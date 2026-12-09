@@ -45,7 +45,10 @@ async function panelPages(page: Page): Promise<string[]> {
         .map((url) => url.pathname + url.search);
 }
 
-/** The pages of a list's first record and its create page, which the list links to. */
+/**
+ * The pages of a list's first record and its create page, which the list links to: the record's edit page, and its
+ * View page where the list links to one, as it does unless the resource goes without.
+ */
 async function recordPages(page: Page, list: string): Promise<string[]> {
     const base = new URL(list, page.url()).pathname;
     const hrefs = (
@@ -62,7 +65,8 @@ async function recordPages(page: Page, list: string): Promise<string[]> {
     const record = hrefs.find((href) => href !== `${base}/create` && !href.slice(base.length + 1).includes('?'));
     if (!record) return create;
     const key = record.slice(base.length + 1).split('/')[0];
-    return [...create, `${base}/${key}`, `${base}/${key}/edit`];
+    const view = hrefs.includes(`${base}/${key}`) ? [`${base}/${key}`] : [];
+    return [...create, ...view, `${base}/${key}/edit`];
 }
 
 /** The pages of the cluster whose member the page is, which its sub-navigation links to. */
