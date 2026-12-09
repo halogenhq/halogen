@@ -152,7 +152,7 @@ fn form(form: Form<Customer>) -> Form<Customer> {
 
 `Section::aside` moves the heading and description beside the fields when the section reaches 48 rem wide. At narrower widths, they stay above the fields.
 
-```rust,standalone_crate {preview="A Contact section whose heading and description sit beside Ethan Carter’s Email and Phone inputs."}
+```rust,standalone_crate
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Customer;
@@ -231,7 +231,7 @@ fn form(form: Form<Customer>) -> Form<Customer> {
 
 `collapsed` adds a collapse button and folds the fields initially. A validation error opens the section.
 
-```rust,standalone_crate {preview="A Contact section with its collapse button and its Email and Phone fields folded away."}
+```rust,standalone_crate {preview="A collapsed Contact section showing only its heading and expand button, its Email and Phone fields folded away."}
 # use app::*;
 use crate::models::Customer;
 use halogen::form::*;

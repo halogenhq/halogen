@@ -216,7 +216,7 @@ fn form(form: Form<Customer>) -> Form<Customer> {
 
 `grid` puts the item cards in columns. Numeric counts adapt to preserve at least 14 rem per column.
 
-```rust,standalone_crate {preview="Home and Office address cards side by side, each showing its label and street."}
+```rust,standalone_crate {preview="Home and Office address cards side by side, each with its Label, Street, City and Country inputs."}
 # use app::*;
 use crate::models::Address;
 use crate::models::Customer;
@@ -259,7 +259,7 @@ Repeater::new(Customer::addresses).simple(TextInput::new(Address::street).requir
 
 `compact` reduces spacing in card bodies and table cells.
 
-```rust,standalone_crate {preview="Home and Office address cards with compact spacing around their label and street inputs."}
+```rust,standalone_crate {preview="Home and Office address cards with compact spacing around their Label, Street, City and Country inputs."}
 # use app::*;
 use crate::models::Address;
 use crate::models::Customer;
@@ -286,7 +286,7 @@ fn form(form: Form<Customer>) -> Form<Customer> {
 
 `item_label` uses a typed item column as the card heading.
 
-```rust,standalone_crate {preview="Address cards headed Home and Office, each showing its label and street."}
+```rust,standalone_crate {preview="Address cards headed Home and Office, each with its Label, Street, City and Country inputs."}
 # use app::*;
 use crate::models::Address;
 use crate::models::Customer;

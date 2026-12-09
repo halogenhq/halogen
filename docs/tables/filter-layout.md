@@ -74,7 +74,7 @@ Choose their position with `filters_layout`:
 
 An aside keeps frequently used order filters in view:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Orders 10263, 10264 and 10265 beside Status, Customer, Placed and Shipped filters with a Hide filters control."}
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
 use halogen::HasOptions;
 use halogen::form::{Form, TextInput};
@@ -132,7 +132,7 @@ Inline controls apply edits as they change. Typed query-builder rules and custom
 
 Use `defer_filters()` to give inline controls an **Apply** button:
 
-```rust,standalone_crate {preview="Status, Placed and Shipped filters above orders 10263, 10264 and 10265 with a disabled Apply button."}
+```rust,standalone_crate
 # use app::*;
 use halogen::table::{
     DateFilter, FiltersLayout, SelectFilter, Table, TernaryFilter, TextColumn,
@@ -162,7 +162,7 @@ Controls place labels above their inputs; switches and checkboxes use adjacent l
 
 Pass a maximum count or a responsive declaration to `filters_form_columns`:
 
-```rust,standalone_crate {preview="Status, Placed and Shipped filters arranged across the top of the three-order list."}
+```rust,standalone_crate
 # use app::*;
 use halogen::table::{
     ContainerSize, DateFilter, FiltersLayout, Responsive, SelectFilter, Table,

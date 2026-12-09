@@ -87,7 +87,7 @@ table.groups([Group::relationship(Product::category, Category::name).collapsible
 
 Use `default_group` to group visits whose URL has no group parameter. Include the order number and placement time so each heading has records to identify:
 
-```rust,standalone_crate {preview="Orders 10265, 10264 and 10263 under the day headings November 21, November 20 and November 14, 2026."}
+```rust,standalone_crate {preview="Orders 10265, 10264 and 10263 under the day headings Saturday, November 21, Friday, November 20 and Saturday, November 14, 2026."}
 # use app::*;
 use halogen::table::{Group, Table, TextColumn};
 use crate::models::*;

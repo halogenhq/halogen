@@ -215,7 +215,7 @@ fn form(form: Form<Order>) -> Form<Order> {
 
 `EmptyState` explains missing content and gives the user a next step. `new` sets the heading, `description` adds supporting text and `icon` appears above it. This form starts with no addresses:
 
-```rust,standalone_crate {preview="An empty Addresses repeater with an add button above a No address yet panel with a map pin icon."}
+```rust,standalone_crate {preview="An empty Addresses repeater with an Add to Addresses button above a No address yet panel with a map pin icon."}
 # use app::*;
 use crate::models::Address;
 use halogen::Icon;
@@ -258,7 +258,7 @@ The `halogen::form::prime` module supplies individual pieces of display content.
 
 `prime::Text` draws muted text. Set `color` to use a semantic `Color`:
 
-```rust,standalone_crate {preview="A line of blue text on an order’s form saying refunds go back to the card the customer paid with."}
+```rust,standalone_crate {preview="A line of blue text saying refunds go back to the card the customer paid with."}
 # use app::*;
 # use halogen::form::*;
 use halogen::Color;

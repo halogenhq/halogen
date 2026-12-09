@@ -94,7 +94,7 @@ The URL stores the selected label's slug, such as `?tab=pricing`, so links and r
 
 `vertical` places labels beside their content from the window’s 48 rem breakpoint. Below it, labels use a horizontally scrolling strip. Arrow keys follow the orientation.
 
-```rust,standalone_crate {preview="Details and Pricing tab labels beside the Name input holding Aria Wireless Headphones."}
+```rust,standalone_crate
 # use app::*;
 use crate::models::Product;
 use halogen::form::*;

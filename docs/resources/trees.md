@@ -19,7 +19,7 @@ Before you start: declare a nullable parent key and a `#[belongs_to]` relation. 
 
 Construct the picker with `Select::tree(key, title, parent)`. A picker for the same model needs `ignore_record()` to exclude the edited record and its descendants:
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs" preview="A Categories list showing Headphones and the slug headphones."}
+```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -60,7 +60,7 @@ A nullable key lets users clear the selection. Clearing a category’s parent ma
 
 Use another model’s hierarchy when choosing a relation. This product form chooses its category from the category tree:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Products list showing Aria Wireless Headphones with AUD-1001 and Pulse Sport Earbuds with AUD-1002."}
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};

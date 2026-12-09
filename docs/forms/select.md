@@ -595,7 +595,7 @@ fn form(form: Form<Customer>) -> Form<Customer> {
 
 `Select::suffix` displays text after the control without storing it in the value.
 
-```rust,standalone_crate {preview="A Discount select on 10 with a % off add-on after it, for Ethan Carter."}
+```rust,standalone_crate {preview="A Discount select on 10 with a % off add-on after it."}
 # use app::*;
 # use halogen::form::{Form, Select};
 # use crate::models::{Customer};

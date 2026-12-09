@@ -178,7 +178,7 @@ The heading is centered unless `alignment` specifies otherwise. `wrap_header()` 
 
 **Compact** and **Comfortable** set density. Changes wait for **Apply**; **Reset layout** restores the resource declaration:
 
-```rust,standalone_crate {preview="Orders 10263, 10264 and 10265 with status and dollar totals in comfortable rows and a View button."}
+```rust,standalone_crate {preview="Orders 10263, 10264 and 10265 with their statuses and dollar totals in comfortable rows, under a View button."}
 # use app::*;
 use halogen::table::{ColumnManagerLayout, Table, TableDensity, TextColumn};
 use crate::models::*;

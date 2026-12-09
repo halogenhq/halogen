@@ -143,7 +143,7 @@ fn form(form: Form<Order>) -> Form<Order> {
 
 A layout’s condition governs all its children. Declare the controlling fields alongside it; the stock field also controls this form’s warning:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs" preview="An Active product with Stock 25 and its Featured switch on, with no Running low warning."}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="Aria Wireless Headphones with Active status, Stock 25 units and the Featured switch on, with no Running low warning."}
 # use app::*;
 use halogen::Status;
 use halogen::form::{Callout, Form, Group, Select, TextInput, Toggle, field};
@@ -206,7 +206,7 @@ The featured choice survives when a user selects Archived. Without this option, 
 
 Use `Operation` to restrict a field by page. The form keeps a status field available to its ship-date condition:
 
-```rust,standalone_crate {preview="An Edit form with disabled Number and Customer id controls, Shipped status and the Shipped at date."}
+```rust,standalone_crate {preview="An order’s Edit form with Number 10263 and Customer id Ethan Carter disabled, Shipped status and a Shipped at date of November 15, 2026."}
 # use app::*;
 use crate::models::Customer;
 use crate::models::Order;

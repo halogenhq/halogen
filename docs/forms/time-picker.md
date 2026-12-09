@@ -122,7 +122,7 @@ TimePicker::new(Order::deliver_after).default(civil::time(17, 0, 0, 0))
 
 `without_seconds` shows hours and minutes. The panel’s [form defaults](field-basics.md) can also omit seconds. Saving an untouched value preserves its stored seconds.
 
-```rust,standalone_crate {preview="A Deliver after picker holding 18:30 with no seconds segment."}
+```rust,standalone_crate {preview="A Deliver after picker holding 06:30 PM, with hour, minute and AM or PM segments and no seconds."}
 # use app::*;
 use crate::models::Order;
 use halogen::form::*;
@@ -138,7 +138,7 @@ fn form(form: Form<Order>) -> Form<Order> {
 
 `seconds` shows a seconds segment even when panel defaults omit it:
 
-```rust,standalone_crate {preview="A Deliver after picker with hour, minute and second segments holding 18:30:00."}
+```rust,standalone_crate {preview="A Deliver after picker with hour, minute, second and AM or PM segments holding 06:30:00 PM."}
 # use app::*;
 use crate::models::Order;
 use halogen::form::*;

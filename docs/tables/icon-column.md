@@ -342,7 +342,7 @@ impl CustomerResource {
 
 Allow list icons to continue onto more lines in a narrow cell. This method belongs to `IconColumn::list`. The narrow width makes Ethan's two contact icons wrap:
 
-```rust,standalone_crate {preview="Customer names beside a narrow Reach by column with Ethan Carter’s mail and speech bubble icons on separate lines and Poppy Turner’s mail icon."}
+```rust,standalone_crate {preview="Customer names beside a narrow Reach by column with Ethan Carter’s mail and speech bubble icons side by side and Poppy Turner’s mail icon."}
 # use app::*;
 use halogen::table::{IconColumn, Table, TextColumn};
 use crate::models::*;

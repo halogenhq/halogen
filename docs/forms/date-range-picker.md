@@ -213,7 +213,7 @@ fn form(form: Form<Product>) -> Form<Product> {
 
 `seconds` includes seconds at both ends, overriding a panel default that omits them.
 
-```rust,standalone_crate {preview="A sale range with seconds segments at both ends, showing 00:00:00 and 23:45:00."}
+```rust,standalone_crate {preview="A sale range with seconds segments at both ends, showing 12:00:00 AM and 11:45:00 PM."}
 # use app::*;
 use crate::models::Product;
 use halogen::form::*;
@@ -233,7 +233,7 @@ fn form(form: Form<Product>) -> Form<Product> {
 
 `timezone` displays both instants in an IANA zone. An invalid zone, a repeated declaration or use on a date or wall-time column stops boot, as with [`DateTimePicker::timezone`](date-time-picker.md#timezone):
 
-```rust,standalone_crate {preview="A Sale starts at range shown in New York time, from November 26 at 19:00 to November 30 at 18:45, with its GMT-5 offset."}
+```rust,standalone_crate {preview="A Sale starts at range shown in New York time, from November 26 at 7:00 PM to November 30 at 6:45 PM, with its GMT-5 offset."}
 # use app::*;
 # use halogen::form::{DateRangePicker, Form};
 # use crate::models::Product;
@@ -310,7 +310,7 @@ DateRangePicker::new(Product::sale_starts_at, Product::sale_ends_at)
 
 `seconds_step` displays seconds and requires them to be divisible by a step between 1 and 59. A step outside that range stops boot.
 
-```rust,standalone_crate {preview="A sale range with seconds shown at both ends, reading 00:00:00 and 23:45:00."}
+```rust,standalone_crate {preview="A sale range with seconds shown at both ends, reading 12:00:00 AM and 11:45:00 PM."}
 # use app::*;
 use crate::models::Product;
 use halogen::form::*;
