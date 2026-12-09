@@ -147,6 +147,8 @@ const chunks = {
     CodeEditor: () => import('@/components/fields/code-editor'),
     Tabs: () => import('@/components/layouts/tabs'),
     Wizard: () => import('@/components/layouts/wizard'),
+    // Only the profile places the user's AI access.
+    AiAccess: () => import('@/components/ai-access'),
 } satisfies Partial<Record<BuiltinComponent['component'], () => Promise<unknown>>>;
 const entryChunk = () => import('@/components/entries/entry');
 const valueChunk = () => import('@/components/entries/field-value');
@@ -173,6 +175,7 @@ const FileUploadField = lazyExport(chunks.FileUpload, 'FileUploadField');
 const RepeaterField = lazyExport(chunks.Repeater, 'RepeaterField');
 const BuilderField = lazyExport(chunks.Builder, 'BuilderField');
 const RichEditorField = lazyExport(chunks.RichEditor, 'RichEditorField');
+const AiAccessContent = lazyExport(chunks.AiAccess, 'AiAccessContent');
 const MarkdownEditorField = lazyExport(chunks.MarkdownEditor, 'MarkdownEditorField');
 const CodeEditorField = lazyExport(chunks.CodeEditor, 'CodeEditorField');
 const TabsLayout = lazyExport(chunks.Tabs, 'TabsLayout');
@@ -565,7 +568,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
     }
 }
 
-/** A content component: a callout, a row of actions, a placeholder, or a prime. */
+/** A content component: a callout, a row of actions, a placeholder, a prime, or the user's AI access. */
 function Content({ component }: { component: ContentComponent }) {
     switch (component.component) {
         case 'Callout':
@@ -582,6 +585,12 @@ function Content({ component }: { component: ContentComponent }) {
             return <content.ImageView component={component} />;
         case 'UnorderedList':
             return <content.UnorderedListView component={component} />;
+        case 'AiAccess':
+            return (
+                <Suspense fallback={null}>
+                    <AiAccessContent />
+                </Suspense>
+            );
         default:
             return unreachable(component);
     }

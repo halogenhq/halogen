@@ -849,6 +849,7 @@ async fn record_page<U: PanelUser>(
     };
     if operation == Operation::View {
         props = crate::activity_log::timeline::record_props(panel, user, resource, key, props).await?;
+        props = crate::ai::account::record_props(panel, user, resource, key, props);
     }
     props = crate::discussions::context::record_props(panel, user, resource, key, props).await?;
     let props = props

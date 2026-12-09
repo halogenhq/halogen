@@ -14,11 +14,12 @@ use crate::cluster::InCluster;
 use crate::collaboration;
 use crate::http::PanelUser;
 use crate::http::handlers::{
-    action_runs, activity, app_authentication, assets, auth, bulk_action_runs, column_updates, dashboard,
-    database_notifications, discussions, email_authentication, email_authentication_codes, exports, field_options,
-    filter_options, form_action_runs, form_states, global_search, imports, manifest, multi_factor_challenge,
-    multi_factor_set_up, password_confirmations, passwords, recovery_codes, relation_managers, relation_pages,
-    resource_action_runs, resources, saved_views, tenant_menu_actions, undo, uploads, user_menu_actions,
+    access_tokens, action_runs, activity, app_authentication, assets, auth, bulk_action_runs, column_updates,
+    dashboard, database_notifications, discussions, email_authentication, email_authentication_codes, exports,
+    field_options, filter_options, form_action_runs, form_states, global_search, imports, manifest,
+    multi_factor_challenge, multi_factor_set_up, password_confirmations, passwords, recovery_codes, relation_managers,
+    relation_pages, resource_action_runs, resources, saved_views, tenant_menu_actions, undo, uploads,
+    user_menu_actions,
 };
 use crate::http::middleware::{
     AllowGuests, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
@@ -335,6 +336,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
 fn account_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_profile: bool, has_database_notifications: bool) {
     route.post("/uploads", uploads::store::<U, I>);
     route.delete("/queued-runs/{id}", action_runs::queued::destroy::<U>);
+    access_tokens::routes::<U, I>(route);
     route
         .post("/user-menu/actions/{action}", user_menu_actions::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
@@ -560,6 +562,7 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views
         "/{resource}/{key}/relations/{relation}/fields/{field}/options",
         relation_managers::field_options::index::<U, I>,
     );
+    access_tokens::record_routes::<U, I>(route);
     route.get("/{resource}/{key}/discussion", discussions::index::<U, I>);
     route.post("/{resource}/{key}/discussion", discussions::store::<U, I>);
     route.get("/{resource}/{key}/discussion/mentions", discussions::mentions::<U, I>);

@@ -24,6 +24,7 @@ This guide ships inside the `halogen` crate. The copy in your Cargo registry is 
 
 - [Discussions](discussions.md): threads about a record or a page beside it, with replies, Markdown and mentions that notify only the people who may read what the thread is about.
 - [Activity log](activity-log.md): who did what to which record and when, with the fields each write changed, a record's timeline and the panel's Activity page.
+- [AI access](ai-access.md): AI clients that work in the panel as its users, through personal access tokens, OAuth or the organization's identity provider, within scopes that never widen what the user may do.
 
 ## Running a panel
 

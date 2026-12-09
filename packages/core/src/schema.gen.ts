@@ -448,6 +448,180 @@ createdAt: string,
 lastUsedAt?: string | null, };
 
 /**
+ * A user's AI access as one page shows it: their tokens and connected clients, with New token on
+ * their own profile, and Revoke wherever the page shows it.
+ */
+export type AiAccessState = {
+/**
+ * The user's tokens that aren't revoked, newest first, the expired ones included.
+ */
+tokens: Array<AccessTokenItem>,
+/**
+ * The AI clients that the user connected, newest first.
+ */
+clients: Array<AiClientItem>,
+/**
+ * The URL of the user's tokens: New token posts to it, and Revoke deletes `{tokensUrl}/{id}`.
+ */
+tokensUrl: string,
+/**
+ * The URL of the user's connected clients, whose Revoke deletes `{clientsUrl}/{id}`.
+ */
+clientsUrl: string,
+/**
+ * What New token offers: none where the page shows another user's access.
+ */
+newToken?: NewAccessTokenOptions | null,
+/**
+ * The panel's MCP server, which a client connects to with a token.
+ */
+mcpUrl: string, };
+
+/**
+ * A personal access token as the account page lists it, without its plain text or its hash.
+ */
+export type AccessTokenItem = {
+/**
+ * The token's ID, which Revoke names.
+ */
+id: string,
+/**
+ * The name its user gave it, such as the client it's for.
+ */
+name: string,
+/**
+ * What the token lets a client do.
+ */
+grant: AiGrantSummary,
+/**
+ * When it was created, as an RFC 3339 instant.
+ */
+createdAt: string,
+/**
+ * When it last authenticated a request, to the minute.
+ */
+lastUsedAt?: string | null,
+/**
+ * When it stops working.
+ */
+expiresAt: string,
+/**
+ * Whether it stopped working already.
+ */
+isExpired: boolean, };
+
+/**
+ * An AI client that the user connected through OAuth, or that their organization's identity
+ * provider granted access.
+ */
+export type AiClientItem = {
+/**
+ * The client's ID, which Revoke names.
+ */
+id: string,
+/**
+ * The client's name, from its metadata.
+ */
+name: string,
+/**
+ * The host that the client's metadata names, such as `claude.ai`.
+ */
+host?: string | null,
+/**
+ * The URL of the client's logo.
+ */
+logoUrl?: string | null,
+/**
+ * What the client may do.
+ */
+grant: AiGrantSummary,
+/**
+ * The identity provider that granted the access, for a connection that the organization
+ * manages, or none for the user's own consent.
+ */
+issuer?: string | null,
+/**
+ * When the user, or the identity provider, first granted it access, as an RFC 3339 instant.
+ */
+connectedAt: string,
+/**
+ * When it last called the panel.
+ */
+lastUsedAt?: string | null, };
+
+/**
+ * What a credential's grant lets a client do, as a list shows it: its scopes, and the resources
+ * they cover.
+ */
+export type AiGrantSummary = {
+/**
+ * The scopes, `read`, `write`, `delete` and `actions`, from the least to the most privileged.
+ */
+scopes: Array<string>,
+/**
+ * The labels of the resources that the scopes cover, or none for every resource of the panel.
+ */
+resources?: Array<string> | null, };
+
+/**
+ * What New token offers the user: the scopes and resources that they reach, and the lifetimes that
+ * the panel allows.
+ */
+export type NewAccessTokenOptions = {
+/**
+ * The scopes that some resource the user reaches allows, from the least privileged: `read`
+ * alone for a user who only reads.
+ */
+scopes: Array<string>,
+/**
+ * The resources that the user reaches, which the token covers all of unless the user picks some.
+ */
+resources: Array<AiResourceOption>,
+/**
+ * The lifetimes that the user picks from, in days, the shortest first. Every token expires.
+ */
+expiresInDays: Array<number>,
+/**
+ * The lifetime that the modal starts on, in days.
+ */
+defaultExpiresInDays: number,
+/**
+ * The confirm page, which a user who hasn't confirmed it's them recently passes first.
+ */
+confirmUrl: string, };
+
+/**
+ * A resource that a token may be narrowed to.
+ */
+export type AiResourceOption = {
+/**
+ * The resource's slug, which the token's scopes name.
+ */
+value: string,
+/**
+ * The resource's label, such as `Posts`.
+ */
+label: string, };
+
+/**
+ * The answer to New token, which alone holds the token's plain text: the response is
+ * `Cache-Control: no-store`, and the modal shows it once.
+ */
+export type CreatedAccessToken = {
+/**
+ * The token, which the client sends as `Authorization: Bearer ..`.
+ */
+plainText: string,
+/**
+ * The token as the list shows it.
+ */
+token: AccessTokenItem,
+/**
+ * The panel's MCP server, which the client connects to with the token.
+ */
+mcpUrl: string, };
+
+/**
  * The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard
  * sends the shared ones alone.
  */
@@ -526,6 +700,10 @@ isProfile: boolean,
  * The profile's section of the user's multi-factor authentication, when the panel has it.
  */
 multiFactorAuthentication?: MultiFactorAuthenticationState | null,
+/**
+ * The user's AI access, which the form's `AiAccess` component shows, when it places one.
+ */
+aiAccess?: AiAccessState | null,
 /**
  * The labels of the records that the form's relationship selects hold, by field.
  */
@@ -886,6 +1064,11 @@ activity?: ActivityPage | null,
  * The panel's Activity page filtered by the record, when the user may open it.
  */
 activityUrl?: string | null,
+/**
+ * The AI access of the user whom the record is, which the resource's policy's
+ * `revoke_ai_access` lets an admin see and revoke here.
+ */
+aiAccess?: AiAccessState | null,
 /**
  * The record's discussion, for a user who may read it, when the resource has one.
  */
@@ -3073,7 +3256,7 @@ export type Operation = "create" | "edit" | "view";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions | { "component": "DateRangePicker" } & DateRangePicker | { "component": "Slider" } & Slider | { "component": "CodeEditor" } & CodeEditor | { "component": "Flex" } & Flex | { "component": "FusedGroup" } & FusedGroup | { "component": "EmptyState" } & EmptyState | { "component": "Text" } & TextPrime | { "component": "Icon" } & IconPrime | { "component": "Image" } & ImagePrime | { "component": "UnorderedList" } & UnorderedList | { "component": "TreeSelect" } & TreeSelect | { "component": "ColorEntry" } & ColorEntry | { "component": "CodeEntry" } & CodeEntry | { "component": "OneTimeCodeInput" } & OneTimeCodeInput;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions | { "component": "DateRangePicker" } & DateRangePicker | { "component": "Slider" } & Slider | { "component": "CodeEditor" } & CodeEditor | { "component": "Flex" } & Flex | { "component": "FusedGroup" } & FusedGroup | { "component": "EmptyState" } & EmptyState | { "component": "AiAccess" } & AiAccess | { "component": "Text" } & TextPrime | { "component": "Icon" } & IconPrime | { "component": "Image" } & ImagePrime | { "component": "UnorderedList" } & UnorderedList | { "component": "TreeSelect" } & TreeSelect | { "component": "ColorEntry" } & ColorEntry | { "component": "CodeEntry" } & CodeEntry | { "component": "OneTimeCodeInput" } & OneTimeCodeInput;
 
 /**
  * The props every built-in field has.
@@ -10421,6 +10604,37 @@ columnSpan?: Responsive<ColumnSpan>,
 columnStart?: Responsive<number>,
 /**
  * Where the placeholder sits in its parent's grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
+
+/**
+ * The place among a page's components where the user's AI access shows: their personal access
+ * tokens, with New token and Revoke, and the AI clients that they connected. The page sends the
+ * state as its `aiAccess` prop, which the component draws. It writes nothing.
+ */
+export type AiAccess = {
+/**
+ * How many of its parent's grid columns the section spans. It defaults to all of them.
+ */
+columnSpan?: Responsive<ColumnSpan>,
+/**
+ * The column of its parent's grid that the section starts at.
+ */
+columnStart?: Responsive<number>,
+/**
+ * Where the section sits in its parent's grid's order: before the others below zero, after them above it.
  */
 columnOrder?: Responsive<number>,
 /**

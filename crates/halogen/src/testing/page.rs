@@ -707,6 +707,17 @@ impl<R> AssertableHalogenPage<R> {
         })
     }
 
+    /// The AI access that the page shows: the user's own on a page that places
+    /// [`AiAccess`](crate::form::AiAccess), such as the profile, or on a user's View page the
+    /// access of the user whom the record is, which the resource's policy's `revoke_ai_access` lets
+    /// the viewer see. None where the page shows none to the viewer.
+    #[track_caller]
+    pub fn ai_access(&self) -> Option<schema::props::AiAccessState> {
+        let access = self.page.prop("aiAccess").cloned().unwrap_or(Value::Null);
+        serde_json::from_value(access)
+            .unwrap_or_else(|error| self.fail(format!("the prop `aiAccess` doesn't read as one: {error}")))
+    }
+
     /// The notifications that the page shows as toasts, in the order they were sent.
     fn toasts(&self) -> Vec<Value> {
         match self.page.page().flash.get("toasts") {

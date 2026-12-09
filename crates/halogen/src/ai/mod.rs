@@ -11,6 +11,7 @@
 //!   and the origins its MCP server accepts besides its own.
 
 mod access;
+pub(crate) mod account;
 mod scope;
 mod tokens;
 

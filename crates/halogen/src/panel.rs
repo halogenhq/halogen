@@ -20,7 +20,7 @@ use serde::Serialize;
 use crate::ModelColumn;
 use crate::action::PageActions;
 use crate::activity_log::{ActivityLog, ActivityLogStore};
-use crate::ai::{AccessTokenStore, AccessTokens};
+use crate::ai::{AccessTokenStore, AccessTokens, Mcp};
 use crate::auth::confirmation;
 use crate::auth::email_change::EmailChangeRoutes;
 use crate::auth::impersonation::ImpersonationRoutes;
@@ -215,6 +215,8 @@ pub struct AnyPanel<U> {
     pub(crate) collaboration_drafts: Option<Drafts>,
     /// The users' personal access tokens, which [`access_tokens`](Panel::access_tokens) keeps.
     pub(crate) access_tokens: Option<AccessTokens<U>>,
+    /// The settings of the panel's AI access, which [`mcp`](Panel::mcp) sets.
+    pub(crate) mcp: Mcp,
     pub(crate) middleware: MiddlewareGroup,
     pub(crate) auth_middleware: MiddlewareGroup,
     pub(crate) content_security_policy: Arc<ContentSecurityPolicy>,
@@ -380,6 +382,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             saved_views: None,
             collaboration_drafts: None,
             access_tokens: None,
+            mcp: Mcp::default(),
             middleware: MiddlewareGroup::new(),
             auth_middleware: MiddlewareGroup::new(),
             content_security_policy: Arc::default(),
@@ -1661,6 +1664,14 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         self
     }
 
+    /// The settings of the panel's AI access, such as
+    /// `Mcp::new().token_prefix("forge_").max_token_lifetime(30.days())`: the personal access tokens'
+    /// prefix and longest lifetime, and the origins that its MCP server accepts besides its own.
+    pub fn mcp(mut self, mcp: Mcp) -> Self {
+        self.mcp = mcp;
+        self
+    }
+
     /// Where the toasts show: the top or bottom edge of the page, at its start, center or end, which
     /// follow the writing direction. They show at the bottom end unless set.
     pub fn notifications_position(mut self, position: NotificationsPosition) -> Self {
@@ -2511,6 +2522,7 @@ impl<U> Clone for AnyPanel<U> {
             saved_views: self.saved_views.clone(),
             collaboration_drafts: self.collaboration_drafts.clone(),
             access_tokens: self.access_tokens.clone(),
+            mcp: self.mcp.clone(),
             middleware: self.middleware.clone(),
             auth_middleware: self.auth_middleware.clone(),
             content_security_policy: Arc::clone(&self.content_security_policy),

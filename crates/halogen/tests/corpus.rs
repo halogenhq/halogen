@@ -27,14 +27,14 @@ use halogen::entries::{
 };
 use halogen::form::FormState;
 use halogen::form::{
-    AspectRatio, Autocapitalize, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout, Pattern, SplitKey,
+    AiAccess, Builder, Callout, Checkbox, CheckboxList, CodeEditor, ColorPicker, DatePicker, DateRangePicker,
+    DateTimePicker, Derive, EmptyState, FileUpload, Flex, Form, FusedGroup, Grid, Group, Hidden, KeyValue, Language,
+    MarkdownEditor, MarkdownEditorTool, OneTimeCodeInput, Operation, Radio, Repeater, RichEditor, RichEditorNode,
+    RichEditorTool, Section, Select, Slider, Slot, Step, Tab, Tabs, TagsInput, Text, TextInput, Textarea, TimePicker,
+    Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, Wizard, field, prime,
 };
 use halogen::form::{
-    Builder, Callout, Checkbox, CheckboxList, CodeEditor, ColorPicker, DatePicker, DateRangePicker, DateTimePicker,
-    Derive, EmptyState, FileUpload, Flex, Form, FusedGroup, Grid, Group, Hidden, KeyValue, Language, MarkdownEditor,
-    MarkdownEditorTool, OneTimeCodeInput, Operation, Radio, Repeater, RichEditor, RichEditorNode, RichEditorTool,
-    Section, Select, Slider, Slot, Step, Tab, Tabs, TagsInput, Text, TextInput, Textarea, TimePicker, Toggle,
-    ToggleButtons, ToolbarButtonGroup, ToolbarItem, Wizard, field, prime,
+    AspectRatio, Autocapitalize, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout, Pattern, SplitKey,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::macro_support::RecordPage;
@@ -2062,6 +2062,59 @@ fn layouts() -> Vec<Value> {
             vec![role("textbox", "Title"), text("Created")],
         ),
     ]
+}
+
+fn ai_access() -> Vec<Value> {
+    vec![with_props(
+        form(
+            "the user's AI access, with a token, a client that their organization manages and New token",
+            Operation::Edit,
+            Form::<Post>::new().components((AiAccess::new(),)),
+            json!({ "id": 1 }),
+            vec![
+                role("heading", "AI access"),
+                text("Claude Code"),
+                text("Read · Posts, Comments"),
+                text("Read, Write · All resources"),
+                text("Claude"),
+                text("Managed by https://idp.example.com"),
+                role("button", "New token"),
+                role("button", "Revoke Claude Code"),
+                role("button", "Revoke Claude"),
+            ],
+        ),
+        json!({
+            "aiAccess": {
+                "tokens": [{
+                    "id": "01KC0Z3J1T6Q9M8V7X5N4B2A0R",
+                    "name": "Claude Code",
+                    "grant": { "scopes": ["read"], "resources": ["Posts", "Comments"] },
+                    "createdAt": "2026-12-01T03:00:00Z",
+                    "lastUsedAt": "2026-12-08T03:00:00Z",
+                    "expiresAt": "2026-12-31T03:00:00Z",
+                    "isExpired": false,
+                }],
+                "clients": [{
+                    "id": "https://claude.ai/oauth/client.json",
+                    "name": "Claude",
+                    "host": "claude.ai",
+                    "grant": { "scopes": ["read", "write"] },
+                    "issuer": "https://idp.example.com",
+                    "connectedAt": "2026-12-02T03:00:00Z",
+                }],
+                "tokensUrl": "/admin/access-tokens",
+                "clientsUrl": "/admin/ai-clients",
+                "newToken": {
+                    "scopes": ["read", "write", "delete", "actions"],
+                    "resources": [{ "value": "posts", "label": "Posts" }, { "value": "comments", "label": "Comments" }],
+                    "expiresInDays": [7, 30, 90],
+                    "defaultExpiresInDays": 30,
+                    "confirmUrl": "/admin/confirm-password",
+                },
+                "mcpUrl": "http://localhost/admin/mcp",
+            },
+        }),
+    )]
 }
 
 fn layout_options() -> Vec<Value> {
@@ -4255,6 +4308,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "field-presentation",
             "Required marks, Markdown hints and helper text, slots, a character count and inline labels.",
             field_presentation(),
+        ),
+        (
+            "ai-access",
+            "The profile's AI access: the user's tokens and connected clients, and New token.",
+            ai_access(),
         ),
         ("text-entry", "TextEntry.", text_entry()),
         ("icon-entry", "IconEntry.", icon_entry()),
