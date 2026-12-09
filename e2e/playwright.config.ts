@@ -17,7 +17,9 @@ const renderers = ['react'];
 // `migrate:fresh --seed` and write its stderr to SERVER_LOG.
 const port = Number(process.env.E2E_PORT ?? 8001);
 const server = process.env.BASE_URL;
-const baseURL = (index: number) => server ?? `http://127.0.0.1:${port + index}`;
+// On `localhost` rather than an IP address, which WebAuthn refuses as a passkey's relying party: the panel's relying
+// party is the host the browser is on.
+const baseURL = (index: number) => server ?? `http://localhost:${port + index}`;
 // The `log` mailer writes the emails, and so the links that `auth-pages.spec.ts` follows, to the server's stderr.
 process.env.SERVER_LOG ??= join(tmpdir(), `halogen-demo-e2e-${port}.log`);
 const target = process.env.CARGO_TARGET_DIR ?? fileURLToPath(new URL('../../../target', import.meta.url));
