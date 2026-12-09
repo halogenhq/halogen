@@ -293,7 +293,12 @@ async fn a_chunk_that_runs_again_after_its_worker_stopped_skips_the_rows_that_it
         .collect();
     let headers = vec!["Email".to_owned(), "First name".to_owned()];
     let mapping = vec![("email".to_owned(), 0), ("first_name".to_owned(), 1)];
-    let import = QueuedImport::store("subscribers", &moderator, importer, None, headers, mapping, rows).await?;
+    // The import was asked for under The Forge, whose readers its jobs write.
+    let import = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .scope(async || QueuedImport::store("subscribers", &moderator, importer, None, headers, mapping, rows).await)
+        .await?;
     // The worker stopped in the first chunk after it had written 40 rows, each recorded with its write.
     for line in 0..40_i64 {
         create!(Subscriber::factory() { email: format!("reader{line}@example.com"), first_name: "Written" })
@@ -350,7 +355,12 @@ async fn an_import_that_stopped_when_its_moderator_left_the_audience_goes_on_onc
         .collect();
     let headers = vec!["Email".to_owned(), "First name".to_owned()];
     let mapping = vec![("email".to_owned(), 0), ("first_name".to_owned(), 1)];
-    let import = QueuedImport::store("subscribers", &moderator, importer, None, headers, mapping, rows).await?;
+    // The import was asked for under The Forge, whose readers its jobs write.
+    let import = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .scope(async || QueuedImport::store("subscribers", &moderator, importer, None, headers, mapping, rows).await)
+        .await?;
     // The first chunk's job wrote 40 rows before its worker stopped, and the moderator then moved to
     // the newsroom, where nobody sees the readers.
     for line in 0..40_i64 {

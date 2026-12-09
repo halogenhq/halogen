@@ -3,7 +3,7 @@
 //! change.
 
 use app::admin::resources::CommentResource;
-use app::models::{Comment, Role};
+use app::models::{Comment, Role, User};
 use halogen::testing::prelude::*;
 use laravel::http::client::Attachment;
 use laravel::model::create;
@@ -133,7 +133,11 @@ async fn a_comment_added_from_a_post_starts_on_that_post(app: Application) -> la
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Ownership in practice").await?;
 
-    let url = CommentResource::create_url_with(|data| data.set(Comment::post_id, post.id))?;
+    let url = app
+        .halogen::<User>()
+        .tenant(&forge().await?)
+        .scope(async || CommentResource::create_url_with(|data| data.set(Comment::post_id, post.id)))
+        .await?;
     assert!(
         url.ends_with(&format!("/admin/forge/comments/create?fill%5Bpost_id%5D={}", post.id)),
         "{url}"

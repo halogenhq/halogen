@@ -658,8 +658,14 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
 
     // A save forced through all the same meets the lock, which the page then shows as a toast.
     let input = Map::from_iter([("subject".to_owned(), json!("Changed"))]);
-    let forced = IssueResource::new()
-        .update(&editor, &sent.id.to_string(), input, &[], false)
+    let forced = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .scope(async || {
+            IssueResource::new()
+                .update(&editor, &sent.id.to_string(), input, &[], false)
+                .await
+        })
         .await;
     assert_eq!(forced.err().map(|error| error.status().as_u16()), Some(409));
 

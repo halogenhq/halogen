@@ -5,7 +5,7 @@
 //! which the browser sorts and searches. The editors keep them.
 
 use app::admin::resources::CategoryResource;
-use app::models::{Category, Post, Role};
+use app::models::{Category, Post, Role, User};
 use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::testing::prelude::*;
 use halogen::{Resource, Status};
@@ -398,7 +398,7 @@ async fn a_category_never_nests_under_a_section_of_its_own(app: Application) -> 
 }
 
 #[laravel::test]
-async fn a_select_finds_a_category_by_its_key_and_its_pages_by_its_slug(_app: Application) -> laravel::Result<()> {
+async fn a_select_finds_a_category_by_its_key_and_its_pages_by_its_slug(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let news = create!(Category::factory() { name: "News", slug: "news" })
@@ -407,13 +407,21 @@ async fn a_select_finds_a_category_by_its_key_and_its_pages_by_its_slug(_app: Ap
     let categories = CategoryResource::new();
 
     // A relationship select holds a category's key, which an option form's URL carries, and the
-    // resource finds the category's pages by its slug.
-    assert_eq!(
-        categories.route_key_of(&editor, &news.id.to_string()).await?.as_deref(),
-        Some("news")
-    );
-    assert_eq!(categories.route_key_of(&editor, "424242").await?, None);
-    assert_eq!(categories.route_key_of(&editor, "news").await?, None);
+    // resource finds the category's pages by its slug, among The Forge's sections.
+    app.halogen::<User>()
+        .tenant(&forge)
+        .scope(async || {
+            assert_eq!(
+                categories.route_key_of(&editor, &news.id.to_string()).await?.as_deref(),
+                Some("news")
+            );
+            assert_eq!(categories.route_key_of(&editor, "424242").await?, None);
+            assert_eq!(categories.route_key_of(&editor, "news").await?, None);
+            Ok(())
+        })
+        .await?;
+    // Outside a tenant, no section is reached.
+    assert_eq!(categories.route_key_of(&editor, &news.id.to_string()).await?, None);
     Ok(())
 }
 

@@ -4,7 +4,7 @@
 
 use app::admin::actions::{Approve, ApproveSelected, MarkAsSpam, MarkSelectedAsSpam};
 use app::admin::resources::CommentResource;
-use app::models::{Comment, CommentStatus, Role};
+use app::models::{Comment, CommentStatus, Role, User};
 use halogen::action::DeleteBulkAction;
 use halogen::testing::prelude::*;
 use halogen::{Color, Notification, NotificationAction, Status, schema};
@@ -207,8 +207,12 @@ async fn the_bulk_group_moderates_the_selection(app: Application) -> laravel::Re
 async fn a_toasts_button_runs_approve_under_its_policy(app: Application) -> laravel::Result<()> {
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let comment = pending_comment(&post).await?;
-    let approve = NotificationAction::new("Approve")
-        .run::<CommentResource, Approve>(&comment.id)?
+    // A listener that the comment's request ran would build the toast under The Forge.
+    let approve = app
+        .halogen::<User>()
+        .tenant(&forge().await?)
+        .scope(async || NotificationAction::new("Approve").run::<CommentResource, Approve>(&comment.id))
+        .await?
         .close();
     let toast = schema::Notification::from(Notification::new("New comment").actions([approve]));
     let url = toast.actions[0].run_url.clone().unwrap_or_default();

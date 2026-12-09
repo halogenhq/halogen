@@ -331,8 +331,14 @@ async fn a_published_post_is_unpublished_before_it_is_deleted(app: Application) 
         .map(ToString::to_string)
         .chain(["not-a-key".to_owned()])
         .collect();
-    let outcome = PostResource::new()
-        .run_bulk_action(&editor, "delete", &keys, Default::default(), Map::new(), &[], true)
+    let outcome = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .scope(async || {
+            PostResource::new()
+                .run_bulk_action(&editor, "delete", &keys, Default::default(), Map::new(), &[], true)
+                .await
+        })
         .await?;
     assert_eq!(
         (outcome.total(), outcome.succeeded(), outcome.failed()),
