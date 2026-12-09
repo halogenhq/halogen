@@ -158,8 +158,8 @@ pub struct AnyPanel<U> {
     /// The home dashboard, at the panel's own path, which [`dashboard`](Panel::dashboard) adds.
     pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
     /// Where the panel's own path and its logo lead without a home dashboard, which
-    /// [`home_url`](Panel::home_url) sets.
-    pub(crate) home_url: Option<Cow<'static, str>>,
+    /// [`home_url`](Panel::home_url) and [`home_url_using`](Panel::home_url_using) set.
+    pub(crate) home_url: Option<HomeUrl<U>>,
     pub(crate) asset_modules: Vec<AssetModule>,
     pub(crate) render_hooks: Vec<RegisteredHook<U>>,
     /// The stylesheets that the page links after Halogen's own, which [`stylesheet`](Panel::stylesheet)
@@ -283,6 +283,23 @@ pub(crate) type BoxUserAvatar<U> = Arc<dyn Fn(&U) -> Option<String> + Send + Syn
 pub(crate) type BoxRoutes = Arc<dyn Fn(&mut Router) + Send + Sync>;
 /// Runs once the application boots, with the panel.
 pub(crate) type BoxBoot<U, P> = Arc<dyn for<'a> Fn(&'a Panel<U, P>) -> BoxFuture<'a, ()> + Send + Sync>;
+
+/// Where the panel's own path and its logo lead without a home dashboard.
+pub(crate) enum HomeUrl<U> {
+    /// A URL that every user shares.
+    Url(Cow<'static, str>),
+    /// The URL for the user, under the request's tenant.
+    Using(crate::navigation::BoxUrl<U>),
+}
+
+impl<U> Clone for HomeUrl<U> {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Url(url) => Self::Url(url.clone()),
+            Self::Using(url) => Self::Using(Arc::clone(url)),
+        }
+    }
+}
 
 impl<U: Authenticatable + Serialize> Panel<U> {
     /// Creates the panel [`Admin`] that lets in the users the `access` policy method allows, such as
@@ -1131,11 +1148,32 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Sends the user who opens the panel's own path to `url`, such as `/admin/posts`, and makes the
-    /// panel's logo lead there, as Filament's `homeUrl`, for a panel without a home dashboard: the
-    /// sidebar has no Dashboard item then. The panel fails to boot when a dashboard is its home page.
+    /// Sends the user who opens the panel's own path to `url`, such as another site's address, and
+    /// makes the panel's logo lead there, as Filament's `homeUrl`, for a panel without a home
+    /// dashboard: the sidebar has no Dashboard item then. A page of the panel's own is a typed URL,
+    /// which [`home_url_using`](Self::home_url_using) takes. The panel fails to boot when a dashboard
+    /// is its home page.
     pub fn home_url(mut self, url: impl Into<Cow<'static, str>>) -> Self {
-        self.home_url = Some(url.into());
+        self.home_url = Some(HomeUrl::Url(url.into()));
+        self
+    }
+
+    /// Sends the user who opens the panel's own path, or its tenant's home in a panel with
+    /// [`tenant`](Self::tenant)s, to the URL that `url` gives for them, and makes the panel's logo lead
+    /// there, as [`home_url`](Self::home_url) does. The URL is typed, such as a resource's list, and
+    /// follows the request's tenant:
+    ///
+    /// ```ignore
+    /// Panel::new(PortalPolicy::view_portal)
+    ///     .id::<Write>()
+    ///     .tenant::<Publication>()
+    ///     .home_url_using(|_user: &User| DraftResource::url_in::<Write>(ResourcePage::Index))
+    /// ```
+    pub fn home_url_using<F>(mut self, url: F) -> Self
+    where
+        F: Fn(&U) -> laravel::Result<String> + Send + Sync + 'static,
+    {
+        self.home_url = Some(HomeUrl::Using(Arc::new(url)));
         self
     }
 
@@ -2044,12 +2082,25 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         self.tenancy.is_enabled() && self.tenant_path().is_none()
     }
 
-    /// The page where users log in: the panel's, or else the application's.
+    /// Where the panel's own path and its logo lead `user` in place of a home dashboard: none without a
+    /// [`home_url`](Panel::home_url), for a guest when the URL is the user's, and outside a tenant in a
+    /// panel with tenants, whose home is a tenant's.
+    pub(crate) fn home_url_for(&self, user: Option<&U>) -> laravel::Result<Option<String>> {
+        match (&self.home_url, user) {
+            (None, _) | (Some(HomeUrl::Using(_)), None) => Ok(None),
+            (Some(_), _) if self.is_outside_tenant() => Ok(None),
+            (Some(HomeUrl::Url(url)), _) => Ok(Some(url.to_string())),
+            (Some(HomeUrl::Using(url)), Some(user)) => url(user).map(Some),
+        }
+    }
+
+    /// The page where users log in: the panel's, or else the panel's own path, where the application's
+    /// login page, marked `#[laravel::auth::page(login)]`, takes a guest and returns them once they log
+    /// in.
     pub(crate) fn login_url(&self) -> String {
-        if self.login.is_some() {
-            self.root_url(&format!("/{}", self.auth_slugs.login))
-        } else {
-            laravel::url::to("/")
+        match self.login {
+            Some(_) => self.root_url(&format!("/{}", self.auth_slugs.login)),
+            None => self.root_url(""),
         }
     }
 

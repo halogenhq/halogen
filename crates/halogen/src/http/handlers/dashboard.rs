@@ -12,9 +12,10 @@ use crate::tenancy::Segments;
 /// The panel's own path, `GET {panel}`: its home page, or in a panel with
 /// [`tenant`](Panel::tenant)s, a redirect to the user's default tenant's home, as Filament's
 /// `RedirectToTenantController`. A user without a tenant goes to the page that registers one when the
-/// panel has it and they may open it, and gets a `403` otherwise. With a
-/// [tenant domain](Panel::tenant_domain), the tenant's home is on another host, which an Inertia
-/// visit, such as the login's, reaches through a full page load (`inertia::location`).
+/// panel has it and they may open it, or else waits for someone to add them to one: a `403` whose
+/// page says so. With a [tenant domain](Panel::tenant_domain), the tenant's home is on another
+/// host, which an Inertia visit, such as the login's, reaches through a full page load
+/// (`inertia::location`).
 pub async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -41,7 +42,7 @@ pub async fn show<U: PanelUser, I: PanelId>(
         Some(page) if page.can_access(&user).await? => {
             Ok(Redirect::to(panel.root_url(&format!("/{}", page.slug()))).into_response())
         }
-        _ => Err(laravel::abort(403)),
+        _ => Err(laravel::abort_with(403, panel.trans("tenancy.waiting", &[]))),
     }
 }
 
@@ -63,15 +64,17 @@ async fn home_page<U: PanelUser, I: PanelId>(
     user: &U,
     request: &Request,
 ) -> laravel::Result<Response> {
-    let props = match (&panel.dashboard, &panel.home_url) {
-        (Some(dashboard), _) => {
+    let props = match &panel.dashboard {
+        Some(dashboard) => {
             dashboard.authorize(user).await?.authorize()?;
             dashboard
                 .props(panel, user, request.uri().query().unwrap_or_default())
                 .await?
         }
-        (None, Some(home)) => return Ok(Redirect::to(home.to_string()).into_response()),
-        (None, None) => Props::new(),
+        None => match panel.home_url_for(Some(user))? {
+            Some(home) => return Ok(Redirect::to(home).into_response()),
+            None => Props::new(),
+        },
     };
     Ok(inertia::render(PageComponent::Dashboard, props)
         .without_ssr()

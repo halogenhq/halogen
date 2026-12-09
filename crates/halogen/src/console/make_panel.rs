@@ -120,7 +120,7 @@ pub fn configure() -> ApplicationBuilder {
             scratch.write("src/app.rs", APP_RS);
             scratch.write(
                 "src/lib.rs",
-                "pub mod admin;\nmod app;\npub mod models;\npub mod policies;\n",
+                "pub mod admin;\nmod app;\npub mod models;\npub mod policies;\n\npub use app::create;\n\n#[cfg(doctest)]\nmod docs;\n",
             );
             scratch
         }
@@ -164,12 +164,12 @@ pub fn configure() -> ApplicationBuilder {
         );
         assert_eq!(
             project.read("src/lib.rs"),
-            "pub mod admin;\nmod app;\npub mod models;\npub mod policies;\npub mod write;\n"
+            "pub mod admin;\nmod app;\npub mod models;\npub mod policies;\npub mod write;\n\npub use app::create;\n\n#[cfg(doctest)]\nmod docs;\n"
         );
         let app = project.read("src/app.rs");
         assert!(app.contains("use crate::admin;\nuse crate::write;\n"), "{app}");
         assert!(
-            app.contains("        providers.add(write::panel());\n        providers.add(admin::panel());\n"),
+            app.contains("        providers.add(admin::panel());\n        providers.add(write::panel());\n"),
             "{app}"
         );
         assert!(

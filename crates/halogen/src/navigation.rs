@@ -344,8 +344,8 @@ impl NavigationGroup {
     }
 }
 
-/// The URL of a [`NavigationItem`] for a user.
-type BoxUrl<U> = Arc<dyn Fn(&U) -> laravel::Result<String> + Send + Sync>;
+/// A URL for a user, such as a [`NavigationItem`]'s or the panel's home.
+pub(crate) type BoxUrl<U> = Arc<dyn Fn(&U) -> laravel::Result<String> + Send + Sync>;
 
 /// A resource or a page by its type, which a [`NavigationItem`] stands for or nests under.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -35,14 +35,12 @@ export default function Register({ form, url, loginUrl }: Props) {
                     </SubmitButton>
                 </FieldGroup>
             </form>
-            {loginUrl && (
-                <p className="text-center text-sm text-muted-foreground">
-                    {t('auth.registration.have_account')}{' '}
-                    <Link href={loginUrl} className="text-primary-text underline underline-offset-4 hover:no-underline">
-                        {t('auth.registration.log_in')}
-                    </Link>
-                </p>
-            )}
+            <p className="text-center text-sm text-muted-foreground">
+                {t('auth.registration.have_account')}{' '}
+                <Link href={loginUrl} className="text-primary-text underline underline-offset-4 hover:no-underline">
+                    {t('auth.registration.log_in')}
+                </Link>
+            </p>
         </>
     );
 }

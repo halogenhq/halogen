@@ -40,6 +40,11 @@ pub(crate) async fn panel_access<U: PanelUser>(panel: &AnyPanel<U>, user: &U) ->
 impl<U: PanelUser, P: PanelId> Middleware for Authenticate<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let Some(user) = request.user::<U>().await? else {
+            // The application's login page is no Inertia page: an Inertia visit, such as the sign-up's
+            // link to the login, loads the page in full, which the application then takes there.
+            if self.0.login.is_none() && *request.method() == Method::GET && request.header("x-inertia").is_some() {
+                return Ok(laravel::inertia::location(request.full_url())?.into_response());
+            }
             if self.0.login.is_none() || request.expects_json() {
                 return laravel::auth::Authenticate.handle(request, next).await;
             }

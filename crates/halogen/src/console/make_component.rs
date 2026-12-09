@@ -116,11 +116,13 @@ impl Module<'_> {
     }
 
     /// Registers the component or page `name`, written at `file`, with the registry's `function`, or as
-    /// a custom element `tag`, with the import the module needs. A missing module is created, with
-    /// what builds and loads it (`create`).
+    /// a custom element `tag`, with the import the module needs, and loads the module in the panel whose
+    /// file is `panel`. A missing module is created, with what builds it (`create`).
+    #[expect(clippy::too_many_arguments, reason = "each says where the registration goes")]
     pub(super) fn register(
         &self,
         project: &Project,
+        panel: &str,
         function: &str,
         name: &str,
         tag: &str,
@@ -147,12 +149,13 @@ impl Module<'_> {
             Ok(source) => source,
             Err(_) => self.create(project, notes)?,
         };
+        self.load_in(project, panel, notes)?;
         register_in(project, entry, &source, function, &registration, notes)
     }
 
     /// The header of a new module. For the renderer's module, it writes the Vite configuration that
     /// builds it from the renderer's template, with the panel's modules left external, and the scripts
-    /// that run it; either module it loads in the panel.
+    /// that run it.
     fn create(&self, project: &Project, notes: &mut Vec<Note>) -> Result<String, String> {
         match self {
             Self::Extensions(renderer) => {
@@ -179,35 +182,41 @@ impl Module<'_> {
                     "Install the renderer's package and the build's, then build the module".into(),
                     format!("npm install --save-dev {packages}\nnpm run build:halogen"),
                 ));
-                load_in_panel(
-                    project,
-                    &format!(
-                        r#".asset_module(halogen::AssetModule::new::<{}>("{BUILT}"))"#,
-                        renderer.path
-                    ),
-                    BUILT,
-                    notes,
-                )?;
                 Ok(
                     "// Registers the host's components and pages with the panel, which loads it through \
                     `Panel::asset_module`.\n"
                         .to_owned(),
                 )
             }
-            Self::Elements => {
-                load_in_panel(
-                    project,
-                    r#".asset_module(halogen::AssetModule::new::<halogen::CustomElements>("/halogen/elements.js"))"#,
-                    "/halogen/elements.js",
-                    notes,
-                )?;
-                Ok(
-                    "// Registers the host's components and pages written as custom elements, which every renderer \
-                    hosts. A plain ES\n// module that imports no framework and needs no build, which the panel \
-                    loads through `Panel::asset_module`.\n"
-                        .to_owned(),
-                )
-            }
+            Self::Elements => Ok(
+                "// Registers the host's components and pages written as custom elements, which every renderer \
+                hosts. A plain ES\n// module that imports no framework and needs no build, which the panel \
+                loads through `Panel::asset_module`.\n"
+                    .to_owned(),
+            ),
+        }
+    }
+
+    /// Loads the module in the panel whose file is `panel`, unless the panel loads it already.
+    fn load_in(&self, project: &Project, panel: &str, notes: &mut Vec<Note>) -> Result<(), String> {
+        match self {
+            Self::Extensions(renderer) => load_in_panel(
+                project,
+                panel,
+                &format!(
+                    r#".asset_module(halogen::AssetModule::new::<{}>("{BUILT}"))"#,
+                    renderer.path
+                ),
+                BUILT,
+                notes,
+            ),
+            Self::Elements => load_in_panel(
+                project,
+                panel,
+                r#".asset_module(halogen::AssetModule::new::<halogen::CustomElements>("/halogen/elements.js"))"#,
+                "/halogen/elements.js",
+                notes,
+            ),
         }
     }
 }
@@ -281,10 +290,10 @@ fn imported_packages(source: &str) -> impl Iterator<Item = &str> {
         })
 }
 
-/// Adds `call`, which loads the module at `url`, to the panel, unless the panel loads that URL
-/// already; a note gives the call when there's no panel to add it to.
-fn load_in_panel(project: &Project, call: &str, url: &str, notes: &mut Vec<Note>) -> Result<(), String> {
-    let source = project.read(PANEL).ok();
+/// Adds `call`, which loads the module at `url`, to the panel whose file is `panel`, unless the panel
+/// loads that URL already; a note gives the call when there's no panel to add it to.
+fn load_in_panel(project: &Project, panel: &str, call: &str, url: &str, notes: &mut Vec<Note>) -> Result<(), String> {
+    let source = project.read(panel).ok();
     if source
         .as_deref()
         .is_some_and(|source| source.contains(&format!("\"{url}\"")))
@@ -293,11 +302,11 @@ fn load_in_panel(project: &Project, call: &str, url: &str, notes: &mut Vec<Note>
     }
     match source.as_deref().and_then(|source| edit::add_to_panel(source, call)) {
         Some(edited) => {
-            project.write(PANEL, &edited)?;
-            notes.push(Note::Done(format!("Loaded the module in the panel in {PANEL}.")));
+            project.write(panel, &edited)?;
+            notes.push(Note::Done(format!("Loaded the module in the panel in {panel}.")));
         }
         None => notes.push(Note::Snippet(
-            format!("Load the module in the panel in {PANEL}"),
+            format!("Load the module in the panel in {panel}"),
             call.to_owned(),
         )),
     }
@@ -370,6 +379,7 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
     notes.push(Note::Done(format!("Created {component}.")));
     module.register(
         &project,
+        PANEL,
         "registerHalogenComponent",
         &studly,
         &tag,
@@ -543,7 +553,9 @@ mod tests {
         let notes = make(&project.0, &module, "MapPicker", Kind::Field, true).unwrap();
         assert_eq!(project.read(EXTENSIONS).matches("'MapPicker'").count(), 1);
         assert!(
-            !notes.iter().any(|note| matches!(note, Note::Snippet(..))),
+            !notes
+                .iter()
+                .any(|note| matches!(note, Note::Snippet(title, _) if title.starts_with("Install"))),
             "the module exists now"
         );
     }

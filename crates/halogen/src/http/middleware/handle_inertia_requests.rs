@@ -146,7 +146,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
                 .filter(|_| !outside_tenant)
                 .and_then(|_| self.0.global_search_schema()),
             login_url: user.is_none().then(|| self.0.login_url()),
-            home_url: self.0.home_url.as_deref().map(Into::into),
+            home_url: None,
             without_breadcrumbs: self.0.shell.without_breadcrumbs,
             max_content_width: self.0.max_content_width,
             simple_page_max_content_width: self.0.simple_page_max_content_width,
@@ -167,6 +167,14 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             panel = self.with_navigation(panel, user, attributes, tenant_segment, &locale);
         } else if user.is_none() && self.0.guest_access {
             panel = self.with_guest_navigation(panel, &locale);
+        }
+        if self.0.home_url.is_some() {
+            // The home follows the tenant, which `IdentifyTenant` identifies after this runs.
+            let (shell, member) = (self.0.clone(), member.clone());
+            panel = panel.with(
+                "homeUrl",
+                inertia::lazy(async move || shell.home_url_for(member.as_ref())),
+            );
         }
         if self.0.tenancy.is_enabled() {
             panel = self.with_tenant(panel, member.clone());
