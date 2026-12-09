@@ -6,11 +6,19 @@
         },
         "components": [
             {
-                "component": "UnorderedList",
-                "items": [
-                    "Check every item against the packing slip.",
-                    "Seal the parcel and print the label."
-                ]
+                "component": "Callout",
+                "footerActions": [
+                    {
+                        "name": "copy-number",
+                        "label": "Copy number",
+                        "requiresConfirmation": false,
+                        "transform": {
+                            "type": "copy",
+                            "field": "number"
+                        }
+                    }
+                ],
+                "heading": "Gift order"
             }
         ]
     },

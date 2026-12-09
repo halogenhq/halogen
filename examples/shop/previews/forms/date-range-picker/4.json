@@ -13,19 +13,18 @@
                         "inputWidth": "10rem",
                         "name": "sale_starts_at",
                         "label": "Sale starts at",
-                        "required": false,
-                        "timezone": "America/New_York"
+                        "required": false
                     },
                     {
                         "component": "DateTimePicker",
                         "inputWidth": "10rem",
                         "name": "sale_ends_at",
                         "label": "Sale ends at",
-                        "required": false,
-                        "timezone": "America/New_York"
+                        "required": false
                     }
                 ],
-                "label": "Sale starts at"
+                "label": "Sale",
+                "helperText": "The store shows the sale price between these times."
             }
         ]
     },

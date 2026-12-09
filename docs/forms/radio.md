@@ -13,7 +13,7 @@ prerequisites:
 filament: Radio
 ---
 
-`Radio` lets the user choose one value from options displayed together as radio buttons.
+`Radio` displays all its options together so users can choose one without opening a list.
 
 ## Usage
 
@@ -94,6 +94,8 @@ Use the shared [field options](field-basics.md) for labels, helper text and fiel
 
 ## Options and values
 
+
+
 ### `options`
 
 `Radio::options` accepts `(value, label)` pairs and preserves their order. Values must serialize as strings, numbers or booleans compatible with the column.
@@ -121,7 +123,7 @@ Boot rejects incompatible or duplicate values, boolean values mixed with other k
 
 `Radio::enum_options` reads variants in declaration order and labels them through `HasLabel`. The enum must derive `halogen::HasLabel` and `halogen::HasOptions`.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="Standard, Express and Pickup radio options with Express selected."}
 # use app::*;
 # use halogen::form::{Form, Radio};
 # use crate::models::Order;
@@ -185,11 +187,13 @@ Radio::new(Order::shipping_method)
 
 ## Describing and disabling options
 
+
+
 ### `descriptions`
 
 `Radio::descriptions` places explanatory text below labels. After declaring options, pass matching `(value, text)` pairs or `HasDescription`'s enum `descriptions()`. Boot rejects descriptions for unknown options.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="Shipping method options with delivery descriptions, and Express selected."}
 # use app::*;
 # use halogen::HasDescription;
 # use halogen::form::{Form, Radio};
@@ -229,21 +233,62 @@ Radio::new(Order::shipping_method)
 
 ## Layout
 
+
+
 ### `inline`
 
-`Radio::inline` places choices in a horizontal row rather than a vertical list.
+`inline` puts the choices in a wrapping row instead of a vertical list:
+
+```rust,standalone_crate {preview="Standard, Express and Pickup radio choices in a row, with Express selected."}
+# use app::*;
+use crate::models::Order;
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((Radio::new(Order::shipping_method).enum_options().inline(),))
+}
+# fn main() {}
+```
 
 [`inline` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.inline)
 
 ### `columns`
 
-`Radio::columns` arranges choices in a grid. Numeric counts shrink to fit columns at least 14 rem wide. Use `Responsive::new(1).at(ContainerSize::Md, 3)` for explicit [container sizes](layout.md).
+`columns` lays out the options in a grid. Numeric counts adapt to retain at least 14 rem per column; `Responsive` chooses explicit [container sizes](layout.md).
+
+```rust,standalone_crate {preview="Five Status radio choices in two columns filled across, with Shipped selected."}
+# use app::*;
+use crate::models::Order;
+use crate::models::OrderStatus;
+use halogen::HasOptions;
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((Radio::new(Order::status)
+        .options(OrderStatus::options())
+        .columns(2),))
+}
+# fn main() {}
+```
 
 [`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.columns)
 
 ### `grid_direction`
 
-`Radio::grid_direction` controls grid traversal: `GridDirection::Row` fills across, and `GridDirection::Column` fills down.
+`grid_direction` chooses how options fill the columns. `GridDirection::Row` fills across by default; `GridDirection::Column` fills down.
+
+```rust,standalone_crate {preview="Five Status radio choices filling down two columns, with Shipped selected."}
+# use app::*;
+use crate::models::Order;
+use crate::models::OrderStatus;
+use halogen::HasOptions;
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((Radio::new(Order::status)
+        .options(OrderStatus::options())
+        .columns(2)
+        .grid_direction(GridDirection::Column),))
+}
+# fn main() {}
+```
 
 [`grid_direction` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.grid_direction)
 

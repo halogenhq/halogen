@@ -14,7 +14,7 @@ filament: Select
 roadmap: [P28]
 ---
 
-`Select` presents a list from which the user chooses one value or several values.
+`Select` offers labelled choices and stores the value of each selected option.
 
 ## Usage
 
@@ -115,11 +115,13 @@ Configure labels, access and shared rules through [field options](field-basics.m
 
 ## Options and values
 
+
+
 ### `options`
 
-`Select::options` takes `(value, label)` pairs in display order. Each serialized value must fit the column or, for lists, its item type.
+`options` accepts `(value, label)` pairs in display order. Values must serialize to the column’s scalar type, or its item type for a list. Include the stored value among the choices. Duplicate or incompatible values and repeated option sources stop boot with an error naming the field.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Status select showing With the carrier for the shipped order."}
 # use app::*;
 # use halogen::form::{Form, Select};
 # use crate::models::{Order, OrderStatus};
@@ -128,13 +130,12 @@ Configure labels, access and shared rules through [field options](field-basics.m
 Select::new(Order::status).options([
     (OrderStatus::Pending, "Waiting for payment"),
     (OrderStatus::Processing, "Being packed"),
+    (OrderStatus::Shipped, "With the carrier"),
 ])
 #     ,))
 # }
 # fn main() {}
 ```
-
-Duplicate values, incompatible values and repeated option-source declarations prevent boot. The error names the select.
 
 [`options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.options)
 
@@ -293,19 +294,19 @@ Select::new(Order::status)
 
 ## Several values
 
+
+
 ### `multiple`
 
 `Select::multiple` makes the list-valued intent explicit. A list column already displays and writes multiple selections.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Newsletters select holding New arrivals and Offers."}
 # use app::*;
-# use halogen::form::{Form, Select};
-# use crate::models::{Customer};
-# fn form(form: Form<Customer>) -> Form<Customer> {
-#     form.components((
-Select::new(Customer::newsletters).enum_options().multiple()
-#     ,))
-# }
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Select::new(Customer::newsletters).enum_options().multiple(),))
+}
 # fn main() {}
 ```
 
@@ -374,6 +375,8 @@ Select::new(Customer::newsletters).enum_options().multiple().reorderable()
 
 ## Searching
 
+
+
 ### `searchable`
 
 `Select::searchable` filters loaded option labels in the browser. Relationship selects use server search automatically.
@@ -417,6 +420,8 @@ Select::relationship(Order::customer_id, Customer::name)
 
 ## Describing options
 
+
+
 ### `descriptions`
 
 `Select::descriptions` accepts `(value, text)` pairs or an enum's `descriptions()` and displays that text below option labels.
@@ -442,20 +447,19 @@ Set options before descriptions. An unknown value prevents boot with "a descript
 
 ### `icons`
 
-`Select::icons` puts an icon before each matching label. Supply `(value, Icon)` pairs, including enum `icons()`, after declaring options.
+`icons` adds an icon to matching options after their options are declared. Pass `(value, Icon)` pairs or an enum’s `icons()`. Open the list to see the icons; the closed control displays the selected label.
 
 ```rust,standalone_crate
 # use app::*;
-# use halogen::HasIcon;
-# use halogen::form::{Form, Select};
-# use crate::models::{Order, OrderStatus};
-# fn form(form: Form<Order>) -> Form<Order> {
-#     form.components((
-Select::new(Order::status)
-    .enum_options()
-    .icons(OrderStatus::icons())
-#     ,))
-# }
+use crate::models::Order;
+use crate::models::OrderStatus;
+use halogen::HasIcon;
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((Select::new(Order::status)
+        .enum_options()
+        .icons(OrderStatus::icons()),))
+}
 # fn main() {}
 ```
 
@@ -533,6 +537,8 @@ Select::relationship(Order::customer_id, Customer::name)
 
 ## Look
 
+
+
 ### `without_selectable_placeholder`
 
 `Select::without_selectable_placeholder` hides the empty option and clear button on nullable selects. Once a choice is made, those controls cannot clear it.
@@ -569,7 +575,19 @@ Select::new(Customer::country)
 
 ### `prefix`
 
-`Select::prefix` displays text before the control without storing it in the value.
+`prefix` places text before the control without adding it to the stored value:
+
+```rust,standalone_crate {preview="A Discount select showing 10 with Discount text before the control."}
+# use app::*;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Select::new(Customer::discount)
+        .options([(0, "0"), (5, "5"), (10, "10"), (15, "15")])
+        .prefix("Discount"),))
+}
+# fn main() {}
+```
 
 [`prefix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.prefix)
 
@@ -597,11 +615,35 @@ Select::new(Customer::discount)
 
 `Select::prefix_icon` places an icon between prefix text and the control.
 
+```rust,standalone_crate {preview="A Status select showing Shipped with a truck icon before the control."}
+# use app::*;
+use crate::models::Order;
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((Select::new(Order::status)
+        .enum_options()
+        .prefix_icon(halogen::Icon::Truck),))
+}
+# fn main() {}
+```
+
 [`prefix_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.prefix_icon)
 
 ### `suffix_icon`
 
 `Select::suffix_icon` places an icon between the control and suffix text.
+
+```rust,standalone_crate {preview="A Status select showing Shipped with a truck icon after the control."}
+# use app::*;
+use crate::models::Order;
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((Select::new(Order::status)
+        .enum_options()
+        .suffix_icon(halogen::Icon::Truck),))
+}
+# fn main() {}
+```
 
 [`suffix_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.suffix_icon)
 

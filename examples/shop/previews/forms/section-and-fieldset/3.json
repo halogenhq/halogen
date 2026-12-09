@@ -6,14 +6,14 @@
         },
         "components": [
             {
-                "component": "Fieldset",
+                "component": "Section",
                 "children": [
                     {
                         "component": "TextInput",
                         "type": "email",
                         "name": "email",
                         "label": "Email",
-                        "required": true
+                        "required": false
                     },
                     {
                         "component": "TextInput",
@@ -21,15 +21,11 @@
                         "name": "phone",
                         "label": "Phone",
                         "required": false,
-                        "nullable": true,
-                        "maxLength": 32
+                        "nullable": true
                     }
                 ],
-                "label": "Contact",
-                "columns": {
-                    "default": 1,
-                    "md": 2
-                }
+                "heading": "Contact",
+                "icon": "mail"
             }
         ]
     },

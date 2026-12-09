@@ -13,13 +13,13 @@ prerequisites:
 filament: Conditional fields
 ---
 
-Show, hide or disable fields as users enter values, using conditions evaluated in the browser and enforced on save.
+Control field visibility, requirements and editing with conditions over the values in the same form. The browser evaluates them as users type; the server enforces them on save.
 
-Before you start: [Field basics](field-basics.md) introduces fields, and [Lay out a form](layout.md) introduces layouts.
+Before you start: read [Field basics](field-basics.md) and [Lay out a form](layout.md) for fields and their containers.
 
 ## Show a field while another holds a value
 
-An order's ship date can appear and become required when its status is shipped:
+Declare both the status and ship-date fields. Selecting a shipped status can reveal the date and require it:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order form with #10263, Shipped chosen among the status buttons and a required Shipped at picker holding its November 15 ship date."}
 # use app::*;
@@ -60,7 +60,7 @@ impl OrderResource {
 
 ## Write a condition
 
-Start with `halogen::form::field` and a typed column. The column's type determines the available predicates:
+Build a condition with `halogen::form::field` and a typed column. Its column type controls which predicates compile:
 
 | Condition | On columns of | Holds when the field's value |
 |---|---|---|
@@ -78,63 +78,75 @@ Ordered comparisons accept a literal or another field: `field(Order::shipped_at)
 
 ## Combine conditions
 
-Use `and`, `or` and `not`, or `!condition` for negation:
+Combine predicates with `and`, `or` and `not`, or negate one with `!`. This form displays the featured switch for an active product with stock available:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {preview="An Active status select and Stock input holding 25 above the Featured switch, which is on."}
 # use app::*;
-use halogen::form::{Toggle, field};
 use crate::models::Product;
-# fn main() { let _ =
-Toggle::new(Product::featured)
-    .visible_when(field(Product::status).eq("active").and(field(Product::stock).gt(0)))
-# ; }
+use halogen::form::*;
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((
+        Select::new(Product::status).enum_options(),
+        TextInput::new(Product::stock),
+        Toggle::new(Product::featured).visible_when(
+            field(Product::status)
+                .eq("active")
+                .and(field(Product::stock).gt(0)),
+        ),
+    ))
+}
+# fn main() {}
 ```
-
-This switch appears only for active products with stock available.
 
 ## Require a field under a condition
 
-`required_when` controls both the browser's required mark and the server rule:
+`required_when` adds a required mark and a server requirement while the condition holds. Include the status field so that users can change the condition:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {preview="A Shipped status select and a Notes textarea without a required mark."}
 # use app::*;
-use halogen::form::{Textarea, field};
 use crate::models::Order;
-# fn main() { let _ =
-Textarea::new(Order::notes)
-    .rows(3)
-    .required_when(field(Order::status).eq("cancelled"))
-    .helper_text("Why the order was cancelled.")
-# ; }
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((
+        Select::new(Order::status).enum_options(),
+        Textarea::new(Order::notes)
+            .rows(3)
+            .required_when(field(Order::status).eq("cancelled"))
+            .helper_text("Why the order was cancelled."),
+    ))
+}
+# fn main() {}
 ```
 
-`required_if(Order::status, OrderStatus::Cancelled)` expresses an equality test with a typed value. [Require a value](validation.md#require-a-value) covers the other shorthands. Requirements accumulate: any matching requirement makes the field required.
+`required_if(Order::status, OrderStatus::Cancelled)` is the typed equality shorthand. [Require a value](validation.md#require-a-value) covers the other shorthands. Requirements accumulate: any matching requirement requires a value.
 
 ## Disable a field under a condition
 
-`disabled_when` keeps a control visible but excludes its value from submission, validation and writes:
+`disabled_when` leaves a control visible while excluding its value from submission, validation and writes. A shipped order keeps its stored shipping country:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {preview="A Shipped status select above a disabled Shipping country input holding United States."}
 # use app::*;
-use halogen::form::{TextInput, field};
 use crate::models::Order;
-# fn main() { let _ =
-TextInput::new(Order::shipping_country)
-    .required()
-    .disabled_when(field(Order::status).is_in(["shipped", "delivered"]))
-# ; }
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((
+        Select::new(Order::status).enum_options(),
+        TextInput::new(Order::shipping_country)
+            .required()
+            .disabled_when(field(Order::status).is_in(["shipped", "delivered"])),
+    ))
+}
+# fn main() {}
 ```
-
-Editing a shipped order therefore preserves its shipping country.
 
 ## Show or hide a group of fields
 
-Put conditions on a layout to control its children together. Content components can also react to form state:
+A layout’s condition governs all its children. Declare the controlling fields alongside it; the stock field also controls this form’s warning:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="An Active product with Stock 25 and its Featured switch on, with no Running low warning."}
 # use app::*;
 use halogen::Status;
-use halogen::form::{Callout, Form, Group, TextInput, Toggle, field};
+use halogen::form::{Callout, Form, Group, Select, TextInput, Toggle, field};
 use halogen::table::{Table, TextColumn};
 
 use crate::models::{Product, ProductPolicy};
@@ -148,6 +160,7 @@ impl ProductResource {
     fn form(form: Form<Product>) -> Form<Product> {
         form.components((
             TextInput::new(Product::name).required().max_length(255),
+            Select::new(Product::status).enum_options(),
             TextInput::new(Product::stock).min_value(0).default(0).suffix("units"),
             Callout::new("Running low")
                 .description("Fewer than 10 units are left. Reorder before they run out.")
@@ -166,62 +179,97 @@ impl ProductResource {
 # fn main() {}
 ```
 
-`Section`, `Grid`, `Flex`, `Group`, `Fieldset`, `FusedGroup`, `Tabs`, individual tabs and wizard steps support conditions. Layouts disappear when all their children are hidden. A [wizard](wizard.md) skips hidden steps.
+Conditions work on `Section`, `Grid`, `Flex`, `Group`, `Fieldset`, `FusedGroup`, `Tabs`, tabs and wizard steps. A layout with no visible children disappears, and a [wizard](wizard.md) skips hidden steps.
 
 ## Keep a hidden field's value
 
-`dehydrated_when_hidden()` retains a condition-hidden value for other conditions and includes it in validation and writes:
+`dehydrated_when_hidden()` keeps a condition-hidden field available to other conditions and includes it in validation and writes:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate
 # use app::*;
-use halogen::form::{Toggle, field};
 use crate::models::Product;
-# fn main() { let _ =
-Toggle::new(Product::featured)
-    .visible_when(field(Product::status).eq("active"))
-    .dehydrated_when_hidden()
-# ; }
-```
-
-The featured choice survives while its switch is hidden for an archived product. Without this method, a condition-hidden field submits nothing and other conditions read it as `null`. Page-hidden, disabled and read-only fields remain excluded regardless of this option.
-
-## Show a field on some pages only
-
-Use `hidden_on`, `visible_on` or `disabled_on` with an `Operation` for page-specific behavior:
-
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{DateTimePicker, Operation, Select, TextInput};
-use crate::models::{Customer, Order};
-# fn main() { let _ = (
-TextInput::new(Order::number).required().disabled_on(Operation::Edit),
-Select::relationship(Order::customer_id, Customer::name).disabled_on(Operation::Edit),
-DateTimePicker::new(Order::shipped_at).hidden_on(Operation::Create),
-# ); }
-```
-
-The order number and customer are chosen on create, while a ship date belongs to later operations. [Field basics](field-basics.md#hide-and-disable) lists the operation options.
-
-## Disable the whole form
-
-`Form::disabled_when` evaluates the stored record to decide whether an edit form is read-only:
-
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput, field};
-use crate::models::Order;
-# fn form(form: Form<Order>) -> Form<Order> {
-form.disabled_when(field(Order::status).is_in(["delivered", "cancelled"]))
-    .components((TextInput::new(Order::number).required(),))
-# }
+use halogen::form::*;
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((
+        Select::new(Product::status).enum_options(),
+        Toggle::new(Product::featured)
+            .visible_when(field(Product::status).eq("active"))
+            .dehydrated_when_hidden(),
+    ))
+}
 # fn main() {}
 ```
 
-A matching edit form omits its Save button, save shortcut and autosave; the server writes none of its fields. Create remains enabled because it has no stored record. To give a lock reason or consult the user, use the resource's [`form_locked`](field-authorization.md#lock-a-form).
+The featured choice survives when a user selects Archived. Without this option, a condition-hidden field submits nothing and other conditions read it as `null`. Page-hidden, disabled and read-only fields stay excluded.
+
+## Show a field on some pages only
+
+Use `Operation` to restrict a field by page. The form keeps a status field available to its ship-date condition:
+
+```rust,standalone_crate {preview="An Edit form with disabled Number and Customer id controls, Shipped status and the Shipped at date."}
+# use app::*;
+use crate::models::Customer;
+use crate::models::Order;
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((
+        TextInput::new(Order::number)
+            .required()
+            .disabled_on(Operation::Edit),
+        Select::relationship(Order::customer_id, Customer::name)
+            .disabled_on(Operation::Edit),
+        Select::new(Order::status).enum_options(),
+        DateTimePicker::new(Order::shipped_at)
+            .hidden_on(Operation::Create)
+            .visible_when(field(Order::status).eq("shipped")),
+    ))
+}
+# fn main() {}
+```
+
+`hidden_on` excludes the named operation. `visible_on` limits a field to the operations named by repeated calls:
+
+```rust,standalone_crate {preview="A Shipped status select and Shipped at picker on the order’s Edit form."}
+# use app::*;
+use crate::models::Order;
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((
+        Select::new(Order::status).enum_options(),
+        DateTimePicker::new(Order::shipped_at)
+            .visible_on(Operation::Edit)
+            .visible_on(Operation::View)
+            .visible_when(field(Order::status).eq("shipped")),
+    ))
+}
+# fn main() {}
+```
+
+[Field basics](field-basics.md#hide-and-disable) describes the operation restrictions and their write behavior.
+
+## Disable the whole form
+
+`Form::disabled_when` reads the stored record to lock an Edit form. Include the status in the form so its reason is visible:
+
+```rust,standalone_crate
+# use app::*;
+use crate::models::Order;
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.disabled_when(field(Order::status).is_in(["delivered", "cancelled"]))
+        .components((
+            Select::new(Order::status).enum_options(),
+            TextInput::new(Order::number).required(),
+        ))
+}
+# fn main() {}
+```
+
+A matching form offers no Save button, save shortcut or autosave, and the server writes none of its fields. Create stays enabled because there is no stored record. The resource’s [`form_locked`](field-authorization.md#lock-a-form) can consult the user and supply a reason.
 
 ## How conditions run
 
-The browser evaluates the schema while users edit. The server evaluates submitted values after applying create defaults. A shared test corpus checks both evaluators.
+The browser evaluates conditions while users edit. The server evaluates submitted values after create defaults are applied. Both evaluators share a test corpus.
 
 Hidden and disabled values read as `null`, except condition-hidden values retained with `dehydrated_when_hidden`. Conditions inside repeater items or builder blocks read that item's values. Cycles among visibility or disabling dependencies stop boot, including dependencies introduced through field comparisons.
 
@@ -229,13 +277,15 @@ Use a [live field](live-fields.md) when a decision needs database access. A hook
 
 ## Troubleshooting
 
+
+
 ### A field shows in the browser but its value isn't saved
 
-Check page restrictions and the submitted values used by server conditions. Enum conditions must use serde values such as `"shipped"`, rather than display labels.
+Check the field’s page restrictions and the submitted values its server condition reads. Compare enum serde values, such as `"shipped"`, rather than display labels.
 
 ### The panel doesn't boot after adding a condition
 
-A dependency cycle prevents the fields' states from settling. Remove a dependency so the fields do not read one another in a loop.
+A cycle prevents dependent states from settling. Remove a dependency so fields do not read one another in a loop.
 
 ## See also
 

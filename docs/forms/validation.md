@@ -13,13 +13,13 @@ prerequisites:
 filament: Validation
 ---
 
-Validate form input before writing records and show server messages beneath the fields that failed.
+Reject invalid input before a record is written, and show the server’s errors beneath the affected controls.
 
-Before you start: [Field basics](field-basics.md) describes how options chain onto fields.
+Before you start: [Field basics](field-basics.md) explains how to configure a field in a resource form.
 
 ## Add rules to a field
 
-Declare constraints on the field that collects the value:
+Place the constraints on the field that receives the value:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -66,9 +66,7 @@ The schema carries browser constraints where available: requirements, length lim
 
 ## Require a value
 
-`required()` applies on Create and Edit. `required_on(Operation::Create)` limits the requirement to one operation. Default [trimming](text-input.md#trim) makes whitespace-only text empty.
-
-Conditional requirements also update the required mark while the user edits:
+`required()` applies on Create and Edit; `required_on(Operation::Create)` applies only on Create. [Trimming](text-input.md#trim) treats whitespace-only text as empty.
 
 | Rule | Requires the field while |
 |---|---|
@@ -79,20 +77,28 @@ Conditional requirements also update the required mark while the user edits:
 | `required_if_accepted(Product::featured)` | the other field, a `bool`, is on |
 | `required_when(condition)` | the [condition](conditions.md#require-a-field-under-a-condition) holds |
 
-Requirements accumulate, so any matching rule requires a value. For example, require the ship date when shipping an order:
+Conditional rules read another field in the same form. This shipped order requires its ship date:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {preview="A Shipped status select and Shipped at picker with a required asterisk."}
 # use app::*;
-use halogen::form::DateTimePicker;
-use crate::models::{Order, OrderStatus};
-# fn main() { let _ =
-DateTimePicker::new(Order::shipped_at).required_if(Order::status, OrderStatus::Shipped)
-# ; }
+use crate::models::Order;
+use crate::models::OrderStatus;
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((
+        Select::new(Order::status).enum_options(),
+        DateTimePicker::new(Order::shipped_at)
+            .required_if(Order::status, OrderStatus::Shipped),
+    ))
+}
+# fn main() {}
 ```
+
+Requirements accumulate. A value is required whenever any of its requirements matches.
 
 ## Check the text [#text-rules]
 
-Text columns on `TextInput`, `Textarea` and `MarkdownEditor` support these rules:
+Use these rules on text columns in `TextInput`, `Textarea` or `MarkdownEditor`:
 
 | Rule | Checks |
 |---|---|
@@ -128,7 +134,7 @@ Invalid Rust regular expressions stop boot. Browser patterns use JavaScript's `v
 
 ## Keep a value unique
 
-`unique()` checks the model's table and connection, excluding the edited record. `unique_where` modifies that column's Laravel for Rust `Unique` query while preserving the exclusion:
+`unique()` checks the model’s connection and table while excluding the edited record. Use `unique_where` to narrow the Laravel for Rust `Unique` query without losing that exclusion:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -147,13 +153,13 @@ Within [`Repeater`](repeater.md) items and builder blocks, `distinct()` checks f
 
 ## Check a value against another table
 
-`exists_in(Category::id)` requires a matching row and checks compatible column types at compile time. `exists_in_where(Category::id, |rule| rule.filter(Category::parent_id.is_null()))` narrows that lookup.
+Require a matching row with `exists_in(Category::id)`. Column compatibility is checked during compilation. Narrow the lookup with `exists_in_where(Category::id, |rule| rule.filter(Category::parent_id.is_null()))`.
 
 Use a [relationship select](relationship-select.md) when choosing a related record. It both offers and validates records through the related resource's scope.
 
 ## Compare with other fields
 
-Reference other submitted fields through typed columns:
+Use typed columns to compare the values that a form submits:
 
 | Rule | Checks |
 |---|---|
@@ -167,7 +173,7 @@ A confirmation field is usually an [extra input](extra-inputs.md#confirm-a-value
 
 ## Add any other rule
 
-Pass a `laravel::validation::Rule` to `rule` for a constraint without a field method:
+When no field method expresses a constraint, pass a `laravel::validation::Rule` to `rule`:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -183,7 +189,7 @@ Such a rule supplies no browser constraint. Prefer the field method when one exi
 
 ## Check what depends on the user or the record
 
-The resource's `rules` method can inspect the acting user and the edited record. Its record argument is `None` on create:
+Implement the resource’s `rules` method for checks that need the acting user or edited record. Create passes `None` as the record:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -227,25 +233,31 @@ A resource rule targeting a column the form never writes stops boot. For a datab
 
 ## Word the messages
 
-`validation_attribute` replaces the field name used in messages. `validation_message` replaces one `RuleKind` message and accepts `:attribute` as a placeholder:
+`validation_attribute` names the field in errors. Use `validation_message` with a `RuleKind` to replace a rule’s message; `:attribute` inserts that name. The form declares the status that its requirement reads:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate
 # use app::*;
-use halogen::form::{DateTimePicker, RuleKind};
-use crate::models::{Order, OrderStatus};
-# fn main() { let _ =
-DateTimePicker::new(Order::shipped_at)
-    .required_if(Order::status, OrderStatus::Shipped)
-    .validation_attribute("ship date")
-    .validation_message(RuleKind::Required, "A shipped order needs its :attribute.")
-# ; }
+use crate::models::Order;
+use crate::models::OrderStatus;
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((
+        Select::new(Order::status).enum_options(),
+        DateTimePicker::new(Order::shipped_at)
+            .required_if(Order::status, OrderStatus::Shipped)
+            .validation_attribute("ship date")
+            .validation_message(
+                RuleKind::Required,
+                "A shipped order needs its :attribute.",
+            ),
+    ))
+}
+# fn main() {}
 ```
-
-Choose the kind corresponding to the field rule, such as `Required`, `Unique`, `MaxLength`, `Regex` or `OneOf`.
 
 ## Validate a field as the user leaves it
 
-`live_validation()` checks a changed field when it loses focus:
+Add `live_validation()` to check a changed value when its field loses focus:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -264,13 +276,15 @@ Enable this across the panel with `FormDefaults::new().live_validation()`, or op
 
 ## How errors show
 
-Panel forms disable browser validation bubbles and display server messages linked to their controls. A failed save focuses the first error. [Tabs](tabs.md) count their errors, and a [wizard](wizard.md) returns to the first failing step. While submission runs, its button retains focus and width, shows a spinner and prevents a second submission.
+Forms display server errors beside their associated controls and suppress browser validation bubbles. A failed save focuses the first failing field. [Tabs](tabs.md) count errors, while a [wizard](wizard.md) opens the first failing step. During submission the button keeps its focus and width, displays a spinner and blocks repeated submission.
 
 ## Troubleshooting
 
+
+
 ### The panel doesn't boot after adding a `regex`
 
-The boot error identifies the field and invalid Rust expression:
+An invalid Rust expression stops boot with the field name and expression:
 
 ```text
 `sku` has an invalid regex `[A-Z`: regex parse error: …
@@ -280,11 +294,11 @@ Check brackets and string escaping. Write a digit class as `r"\d"` or `"\\d"` in
 
 ### The browser accepts a value the server refuses, or the other way round
 
-Check the differences between the Rust expression and JavaScript's whole-value pattern matching. Use anchors and escape hyphens in character classes.
+Compare the Rust expression with JavaScript’s whole-value pattern match. Anchor the server expression and escape hyphens in character classes.
 
 ### A field with rules is never validated
 
-Page-hidden, disabled and read-only fields do not participate in validation. A condition-hidden field can participate through [`dehydrated_when_hidden`](conditions.md#keep-a-hidden-fields-value). Resource rules do not override those exclusions.
+Hidden-by-page, disabled and read-only fields are excluded from validation. [`dehydrated_when_hidden`](conditions.md#keep-a-hidden-fields-value) can retain a condition-hidden field. Resource rules do not bypass these exclusions.
 
 ## See also
 

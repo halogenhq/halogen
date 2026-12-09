@@ -7,12 +7,11 @@
         "components": [
             {
                 "component": "TagsInput",
-                "color": "info",
+                "tagPrefix": "#",
                 "name": "tags",
                 "label": "Tags",
                 "required": false,
-                "default": [],
-                "tagPrefix": "#"
+                "default": []
             }
         ]
     },

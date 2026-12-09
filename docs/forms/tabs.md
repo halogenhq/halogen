@@ -12,7 +12,7 @@ prerequisites:
 filament: Tabs
 ---
 
-`Tabs` divides form components into labelled groups and displays one group's content at a time.
+`Tabs` groups fields under labelled tabs and displays the selected group’s content.
 
 ## Usage
 
@@ -72,6 +72,8 @@ The URL stores the selected label's slug, such as `?tab=pricing`, so links and r
 
 ## Tabs
 
+
+
 ### `tab`
 
 `Tabs::tab` appends a tab configured with these methods:
@@ -90,13 +92,39 @@ The URL stores the selected label's slug, such as `?tab=pricing`, so links and r
 
 ### `vertical`
 
-`Tabs::vertical` places labels beside the content at the window's 48 rem `md` breakpoint. Below that width, labels form a horizontally scrolling strip. Arrow-key navigation follows the orientation.
+`vertical` places labels beside their content from the window’s 48 rem breakpoint. Below it, labels use a horizontally scrolling strip. Arrow keys follow the orientation.
+
+```rust,standalone_crate {preview="Details and Pricing tab labels beside the Name input holding Aria Wireless Headphones."}
+# use app::*;
+use crate::models::Product;
+use halogen::form::*;
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((Tabs::new()
+        .vertical()
+        .tab(Tab::new("Details").schema((TextInput::new(Product::name),)))
+        .tab(Tab::new("Pricing").schema((TextInput::new(Product::price),))),))
+}
+# fn main() {}
+```
 
 [`vertical` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.vertical)
 
 ### `active_tab`
 
-`Tabs::active_tab` sets a one-based initial position when the URL has no selection. A missing or hidden position resolves to the first visible tab.
+`active_tab` selects a one-based initial position when the URL names none. A missing or hidden position falls back to the first visible tab.
+
+```rust,standalone_crate {preview="Details and Pricing tabs open on Pricing, with Price 249.00."}
+# use app::*;
+use crate::models::Product;
+use halogen::form::*;
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((Tabs::new()
+        .active_tab(2)
+        .tab(Tab::new("Details").schema((TextInput::new(Product::name),)))
+        .tab(Tab::new("Pricing").schema((TextInput::new(Product::price),))),))
+}
+# fn main() {}
+```
 
 [`active_tab` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.active_tab)
 
@@ -108,20 +136,18 @@ The URL stores the selected label's slug, such as `?tab=pricing`, so links and r
 
 ### `without_container`
 
-`Tabs::without_container` omits the surrounding box, allowing tabs to sit inside an existing card or section.
+`without_container` removes the surrounding box so a tab group can sit within another card:
 
-```rust,standalone_crate {preview="Details and Pricing tabs open on Pricing, the second tab, with the Aria headphones’ Price input holding 249.00."}
+```rust,standalone_crate {preview="Details and Pricing tabs without a surrounding box, open on the Name input holding Aria Wireless Headphones."}
 # use app::*;
-# use halogen::form::*;
-# use crate::models::Product;
-# fn form(form: Form<Product>) -> Form<Product> { form.components((
-Tabs::new()
-    .vertical()
-    .active_tab(2)
-    .persist_tab()
-    .tab(Tab::new("Details").schema((TextInput::new(Product::name).required(),)))
-    .tab(Tab::new("Pricing").schema((TextInput::new(Product::price).required(),)))
-# ,)) }
+use crate::models::Product;
+use halogen::form::*;
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((Tabs::new()
+        .without_container()
+        .tab(Tab::new("Details").schema((TextInput::new(Product::name),)))
+        .tab(Tab::new("Pricing").schema((TextInput::new(Product::price),))),))
+}
 # fn main() {}
 ```
 
@@ -129,15 +155,28 @@ Tabs::new()
 
 ### `inline_label`
 
-`Tabs::inline_label` places labels beside controls from a 24 rem field-container width, using [`Section::inline_label`](section-and-fieldset.md#inline_label) behavior.
+`inline_label` moves labels beside controls once their field container reaches 24 rem, following [`Section::inline_label`](section-and-fieldset.md#inline_label).
 
-The tab group also accepts [grid placement](grid-and-flex.md#column_span) and [section visibility](section-and-fieldset.md#visibility) methods.
+```rust,standalone_crate {preview="Details and Pricing tabs with the Name label beside Aria Wireless Headphones."}
+# use app::*;
+use crate::models::Product;
+use halogen::form::*;
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((Tabs::new()
+        .inline_label()
+        .tab(Tab::new("Details").schema((TextInput::new(Product::name),)))
+        .tab(Tab::new("Pricing").schema((TextInput::new(Product::price),))),))
+}
+# fn main() {}
+```
 
 [`Tabs` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html)
 
 [`inline_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.inline_label)
 
 ## Tab
+
+
 
 ### `Tab::new`
 
@@ -165,19 +204,72 @@ The tab group also accepts [grid placement](grid-and-flex.md#column_span) and [s
 
 ### `Tab::badge`
 
-`Tab::badge` displays badge text after the label.
+`Tab::badge` places fixed text after the tab label:
+
+```rust,standalone_crate {preview="A Details tab with a Public badge above the product Name input."}
+# use app::*;
+use crate::models::Product;
+use halogen::form::*;
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((Tabs::new().tab(
+        Tab::new("Details")
+            .badge("Public")
+            .schema((TextInput::new(Product::name),)),
+    ),))
+}
+# fn main() {}
+```
 
 [`badge` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.badge)
 
 ### `Tab::badge_color`
 
-`Tab::badge_color` changes the badge from its default gray color.
+`Tab::badge_color` changes a badge from gray to a semantic color:
+
+```rust,standalone_crate {preview="A Details tab with a green Public badge above the product Name input."}
+# use app::*;
+use crate::models::Product;
+use halogen::Color;
+use halogen::form::*;
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((Tabs::new().tab(
+        Tab::new("Details")
+            .badge("Public")
+            .badge_color(Color::Success)
+            .schema((TextInput::new(Product::name),)),
+    ),))
+}
+# fn main() {}
+```
 
 [`badge_color` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.badge_color)
 
 ### `Tab::badge_count`
 
-`Tab::badge_count` follows a relationship field's item count as the form changes. For instance, `badge_count(Order::items)` counts the items in an order's [`Repeater::has_many`](repeater.md#repeaterhas_many).
+`Tab::badge_count` tracks the number of items in a relationship field as the form changes. Declare that field inside the tab:
+
+```rust,standalone_crate {preview="An Items tab with a badge of 2 above the order’s two item forms."}
+# use app::*;
+use crate::models::Order;
+use crate::models::{OrderItem, Product};
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((Tabs::new().tab(
+        Tab::new("Items")
+            .badge_count(Order::items)
+            .schema((Repeater::has_many(Order::items).schema(
+                |item: Form<OrderItem>| {
+                    item.components((
+                        Select::relationship(OrderItem::product_id, Product::name),
+                        TextInput::new(OrderItem::quantity),
+                        TextInput::new(OrderItem::unit_price).prefix("$"),
+                    ))
+                },
+            ),)),
+    ),))
+}
+# fn main() {}
+```
 
 [`badge_count` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.badge_count)
 

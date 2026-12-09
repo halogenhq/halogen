@@ -12,7 +12,7 @@ prerequisites:
 filament: Repeater
 ---
 
-`Repeater` gives each item in a list its own instance of a typed form.
+`Repeater` edits a list by repeating a typed item form for every stored item.
 
 ## Usage
 
@@ -151,6 +151,8 @@ Labels, field access and shared rules use [field options](field-basics.md) and [
 
 ## Items
 
+
+
 ### `schema`
 
 `Repeater::schema` starts an empty, one-column `Form<T>` for each item. It supports layouts, nested JSON lists and conditions evaluated against that item's values.
@@ -183,11 +185,57 @@ the `addresses` repeater's table has 3 columns for the 6 components of its items
 
 Configure headers and cells through `TableColumn`'s `mark_as_required`, `hidden_header_label`, `wrap_header`, `alignment` and CSS `width`. The [has-many example](#repeaterhas_many) shows order items in this layout.
 
+```rust,standalone_crate {preview="An Addresses table with Home and Office rows under Label, Street, City and Country headers."}
+# use app::*;
+use crate::models::Address;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Repeater::new(Customer::addresses)
+        .schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label),
+                TextInput::new(Address::street),
+                TextInput::new(Address::city),
+                TextInput::new(Address::country),
+            ))
+        })
+        .table([
+            TableColumn::new("Label"),
+            TableColumn::new("Street"),
+            TableColumn::new("City"),
+            TableColumn::new("Country"),
+        ]),))
+}
+# fn main() {}
+```
+
 [`table` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.table)
 
 ### `grid`
 
-`Repeater::grid` places cards in numeric or responsive columns. Numeric counts adapt to the container while retaining a 14 rem minimum column width.
+`grid` puts the item cards in columns. Numeric counts adapt to preserve at least 14 rem per column.
+
+```rust,standalone_crate {preview="Home and Office address cards side by side, each showing its label and street."}
+# use app::*;
+use crate::models::Address;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Repeater::new(Customer::addresses)
+        .schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label),
+                TextInput::new(Address::street),
+                TextInput::new(Address::city),
+                TextInput::new(Address::country),
+            ))
+        })
+        .item_label(Address::label)
+        .grid(2),))
+}
+# fn main() {}
+```
 
 [`grid` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.grid)
 
@@ -209,45 +257,194 @@ Repeater::new(Customer::addresses).simple(TextInput::new(Address::street).requir
 
 ### `compact`
 
-`Repeater::compact` tightens spacing inside cards or table cells.
+`compact` reduces spacing in card bodies and table cells.
+
+```rust,standalone_crate {preview="Home and Office address cards with compact spacing around their label and street inputs."}
+# use app::*;
+use crate::models::Address;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Repeater::new(Customer::addresses)
+        .schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label),
+                TextInput::new(Address::street),
+                TextInput::new(Address::city),
+                TextInput::new(Address::country),
+            ))
+        })
+        .item_label(Address::label)
+        .compact(),))
+}
+# fn main() {}
+```
 
 [`compact` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.compact)
 
 ### `item_label`
 
-`Repeater::item_label` takes an item column for its heading. For example, `Address::label` displays **Home**.
+`item_label` uses a typed item column as the card heading.
+
+```rust,standalone_crate {preview="Address cards headed Home and Office, each showing its label and street."}
+# use app::*;
+use crate::models::Address;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Repeater::new(Customer::addresses)
+        .schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label),
+                TextInput::new(Address::street),
+                TextInput::new(Address::city),
+                TextInput::new(Address::country),
+            ))
+        })
+        .item_label(Address::label),))
+}
+# fn main() {}
+```
 
 [`item_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.item_label)
 
 ### `item_numbers`
 
-`Repeater::item_numbers` adds the item's position before its heading, such as **2. Office**.
+`item_numbers` prefixes a labelled card heading with its one-based position.
+
+```rust,standalone_crate {preview="Address cards headed 1. Home and 2. Office."}
+# use app::*;
+use crate::models::Address;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Repeater::new(Customer::addresses)
+        .schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label),
+                TextInput::new(Address::street),
+                TextInput::new(Address::city),
+                TextInput::new(Address::country),
+            ))
+        })
+        .item_label(Address::label)
+        .item_numbers(),))
+}
+# fn main() {}
+```
 
 [`item_numbers` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.item_numbers)
 
 ### `without_item_label_truncation`
 
-`Repeater::without_item_label_truncation` lets headings wrap across lines.
+`without_item_label_truncation` lets a long heading wrap.
+
+```rust,standalone_crate
+# use app::*;
+use crate::models::Address;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Repeater::new(Customer::addresses)
+        .schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label),
+                TextInput::new(Address::street),
+                TextInput::new(Address::city),
+                TextInput::new(Address::country),
+            ))
+        })
+        .item_label(Address::street)
+        .without_item_label_truncation(),))
+}
+# fn main() {}
+```
 
 [`without_item_label_truncation` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.without_item_label_truncation)
 
 ## Adding and deleting
 
+
+
 ### `add_action_label`
 
-`Repeater::add_action_label` replaces the default **Add to** plus field-label text on the add button.
+`add_action_label` replaces the default Add to plus field-label wording.
+
+```rust,standalone_crate {preview="Home and Office address cards above an Add address button."}
+# use app::*;
+use crate::models::Address;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Repeater::new(Customer::addresses)
+        .schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label),
+                TextInput::new(Address::street),
+                TextInput::new(Address::city),
+                TextInput::new(Address::country),
+            ))
+        })
+        .item_label(Address::label)
+        .add_action_label("Add address"),))
+}
+# fn main() {}
+```
 
 [`add_action_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.add_action_label)
 
 ### `add_action_alignment`
 
-`Repeater::add_action_alignment` moves the add button from `Alignment::Start` to `Center` or `End`.
+`add_action_alignment` places the add button at `Alignment::Center` or `End` instead of `Start`.
+
+```rust,standalone_crate {preview="Home and Office address cards with the Add to Addresses button aligned to the end."}
+# use app::*;
+use crate::models::Address;
+use crate::models::Customer;
+use halogen::form::*;
+use halogen::schema::Alignment;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Repeater::new(Customer::addresses)
+        .schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label),
+                TextInput::new(Address::street),
+                TextInput::new(Address::city),
+                TextInput::new(Address::country),
+            ))
+        })
+        .item_label(Address::label)
+        .add_action_alignment(Alignment::End),))
+}
+# fn main() {}
+```
 
 [`add_action_alignment` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.add_action_alignment)
 
 ### `add_between`
 
-`Repeater::add_between` places insertion controls between cards. Grid and table layouts offer insertion at the end only.
+`add_between` adds insertion controls between cards. A grid or table offers insertion at the end only.
+
+```rust,standalone_crate {preview="Home and Office address cards with an insertion button between them."}
+# use app::*;
+use crate::models::Address;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Repeater::new(Customer::addresses)
+        .schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label),
+                TextInput::new(Address::street),
+                TextInput::new(Address::city),
+                TextInput::new(Address::country),
+            ))
+        })
+        .item_label(Address::label)
+        .add_between(),))
+}
+# fn main() {}
+```
 
 [`add_between` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.add_between)
 
@@ -259,7 +456,28 @@ Repeater::new(Customer::addresses).simple(TextInput::new(Address::street).requir
 
 ### `max_items`
 
-`Repeater::max_items` validates the upper count and prevents adding or cloning past it in the browser.
+`max_items` validates the upper count and prevents adding or cloning when the stored list reaches it.
+
+```rust,standalone_crate {preview="Home and Office address cards at the two-item limit, with no add button."}
+# use app::*;
+use crate::models::Address;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Repeater::new(Customer::addresses)
+        .schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label),
+                TextInput::new(Address::street),
+                TextInput::new(Address::city),
+                TextInput::new(Address::country),
+            ))
+        })
+        .item_label(Address::label)
+        .max_items(2),))
+}
+# fn main() {}
+```
 
 [`max_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.max_items)
 
@@ -275,54 +493,189 @@ the `addresses` repeater starts with 6 items, but holds at most 5
 
 ### `cloneable`
 
-`Repeater::cloneable` adds a button that inserts an item's copy immediately after it.
+`cloneable` adds a copy control that inserts a duplicate immediately after the original.
+
+```rust,standalone_crate {preview="Home and Office address cards with copy controls beside their headings."}
+# use app::*;
+use crate::models::Address;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Repeater::new(Customer::addresses)
+        .schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label),
+                TextInput::new(Address::street),
+                TextInput::new(Address::city),
+                TextInput::new(Address::country),
+            ))
+        })
+        .item_label(Address::label)
+        .cloneable(),))
+}
+# fn main() {}
+```
 
 [`cloneable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.cloneable)
 
 ### `collapsible`
 
-`Repeater::collapsible` lets users fold cards to their headings; cards begin expanded.
+`collapsible` gives each card a collapse control and leaves the fields expanded initially.
+
+```rust,standalone_crate {preview="Expanded Home and Office address cards with collapse controls."}
+# use app::*;
+use crate::models::Address;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Repeater::new(Customer::addresses)
+        .schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label),
+                TextInput::new(Address::street),
+                TextInput::new(Address::city),
+                TextInput::new(Address::country),
+            ))
+        })
+        .item_label(Address::label)
+        .collapsible(),))
+}
+# fn main() {}
+```
 
 [`collapsible` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.collapsible)
 
 ### `collapsed`
 
-`Repeater::collapsed` starts cards folded and enables their collapse controls. A validation error opens the affected item.
+`collapsed` enables collapse controls and starts with fields folded away. Validation errors open the affected item.
+
+```rust,standalone_crate {preview="Home and Office address headings with their fields folded away."}
+# use app::*;
+use crate::models::Address;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Repeater::new(Customer::addresses)
+        .schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label),
+                TextInput::new(Address::street),
+                TextInput::new(Address::city),
+                TextInput::new(Address::country),
+            ))
+        })
+        .item_label(Address::label)
+        .collapsed(),))
+}
+# fn main() {}
+```
 
 [`collapsed` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.collapsed)
 
 ### `without_adding`
 
-`Repeater::without_adding` removes add controls. Enforce a submitted upper count with `max_items`.
+`without_adding` removes add controls. Use `max_items` to enforce a submitted count.
+
+```rust,standalone_crate {preview="Home and Office address cards with no add button below them."}
+# use app::*;
+use crate::models::Address;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Repeater::new(Customer::addresses)
+        .schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label),
+                TextInput::new(Address::street),
+                TextInput::new(Address::city),
+                TextInput::new(Address::country),
+            ))
+        })
+        .item_label(Address::label)
+        .without_adding(),))
+}
+# fn main() {}
+```
 
 [`without_adding` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.without_adding)
 
 ### `without_deleting`
 
-`Repeater::without_deleting` removes delete controls and preserves omitted related records in has-many saves. Use `min_items` to validate a lower submitted count.
+`without_deleting` removes deletion controls. Has-many saves preserve omitted related records; `min_items` enforces a submitted lower count.
+
+```rust,standalone_crate {preview="Home and Office address cards with drag handles and no delete controls."}
+# use app::*;
+use crate::models::Address;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Repeater::new(Customer::addresses)
+        .schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label),
+                TextInput::new(Address::street),
+                TextInput::new(Address::city),
+                TextInput::new(Address::country),
+            ))
+        })
+        .item_label(Address::label)
+        .without_deleting(),))
+}
+# fn main() {}
+```
 
 [`without_deleting` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.without_deleting)
 
 ### `requires_delete_confirmation`
 
-`Repeater::requires_delete_confirmation` asks the user to confirm an item's removal.
+`requires_delete_confirmation` asks the user to confirm before removing an item.
+
+```rust,standalone_crate
+# use app::*;
+use crate::models::Address;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Repeater::new(Customer::addresses)
+        .schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label),
+                TextInput::new(Address::street),
+                TextInput::new(Address::city),
+                TextInput::new(Address::country),
+            ))
+        })
+        .item_label(Address::label)
+        .requires_delete_confirmation(),))
+}
+# fn main() {}
+```
 
 [`requires_delete_confirmation` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.requires_delete_confirmation)
 
 ### `extra_item_actions`
 
-`Repeater::extra_item_actions` attaches [client actions](form-actions.md#client-actions) to item values, such as copying or filling a field. Boot rejects an action targeting a field outside the item form.
+`extra_item_actions` adds [client actions](form-actions.md#client-actions) that read the current item’s values. Declare their target fields in the item form; a target outside it stops boot.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="Home and Office address cards with a Copy street action on each."}
 # use app::*;
-# use halogen::form::*;
+use crate::models::Address;
+use crate::models::Customer;
 use halogen::action::ClientAction;
-# use crate::models::{Address, Customer};
-# fn form(form: Form<Customer>) -> Form<Customer> { form.components((
-
-Repeater::new(Customer::addresses)
-    .extra_item_actions([ClientAction::copy("Copy street", Address::street)])
-# ,)) }
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Repeater::new(Customer::addresses)
+        .schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label),
+                TextInput::new(Address::street),
+                TextInput::new(Address::city),
+                TextInput::new(Address::country),
+            ))
+        })
+        .item_label(Address::label)
+        .extra_item_actions([ClientAction::copy("Copy street", Address::street)]),))
+}
 # fn main() {}
 ```
 
@@ -334,17 +687,61 @@ Items move by their drag handles in card, row and simple layouts. On a handle, p
 
 ### `without_reordering`
 
-`Repeater::without_reordering` removes ordering controls and keeps items in insertion order.
+`without_reordering` removes movement controls and retains insertion order.
+
+```rust,standalone_crate {preview="Home and Office address cards without drag handles."}
+# use app::*;
+use crate::models::Address;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Repeater::new(Customer::addresses)
+        .schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label),
+                TextInput::new(Address::street),
+                TextInput::new(Address::city),
+                TextInput::new(Address::country),
+            ))
+        })
+        .item_label(Address::label)
+        .without_reordering(),))
+}
+# fn main() {}
+```
 
 [`without_reordering` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.without_reordering)
 
 ### `reorderable_with_buttons`
 
-`Repeater::reorderable_with_buttons` adds up/down buttons beside each drag handle.
+`reorderable_with_buttons` adds up/down movement controls alongside drag handles.
+
+```rust,standalone_crate {preview="Home and Office address cards with up and down movement buttons beside their drag handles."}
+# use app::*;
+use crate::models::Address;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Repeater::new(Customer::addresses)
+        .schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label),
+                TextInput::new(Address::street),
+                TextInput::new(Address::city),
+                TextInput::new(Address::country),
+            ))
+        })
+        .item_label(Address::label)
+        .reorderable_with_buttons(),))
+}
+# fn main() {}
+```
 
 [`reorderable_with_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.reorderable_with_buttons)
 
 ## Limits
+
+
 
 ### `max_items_for_processing`
 

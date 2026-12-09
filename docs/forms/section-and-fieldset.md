@@ -13,7 +13,7 @@ filament: Section
 roadmap: [P32]
 ---
 
-`Section` gives fields a heading, `Fieldset` encloses them beneath a legend, and `Group` organizes them without a visible frame.
+`Section` groups fields under a heading, `Fieldset` frames them beneath a legend, and `Group` arranges them without a heading or border.
 
 ## Usage
 
@@ -90,6 +90,8 @@ These layouts carry no stored value; their fields use ordinary validation and wr
 
 ## Building them
 
+
+
 ### `new`
 
 `Section::new` takes a heading, and `Fieldset::new` takes a legend. Construct an unlabelled group with `Group::new()`.
@@ -104,15 +106,45 @@ The layouts' `schema` methods append children. Pass a tuple mixing up to 32 comp
 
 ## Section
 
+
+
 ### `description`
 
-`Section::description` displays supporting text beneath the heading.
+`description` places supporting text beneath a section’s heading.
+
+```rust,standalone_crate {preview="A Contact section with a description above Ethan Carter’s Email and Phone inputs."}
+# use app::*;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Section::new("Contact")
+        .description("Where the shop reaches the customer about an order.")
+        .schema((
+            TextInput::new(Customer::email).email(),
+            TextInput::new(Customer::phone).tel(),
+        )),))
+}
+# fn main() {}
+```
 
 [`description` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.description)
 
 ### `icon`
 
-`Section::icon` displays an icon ahead of the heading.
+`icon` draws a built-in or registered icon before the section heading.
+
+```rust,standalone_crate {preview="A Contact section with a mail icon before its heading above Email and Phone inputs."}
+# use app::*;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Section::new("Contact").icon(halogen::Icon::Mail).schema((
+        TextInput::new(Customer::email).email(),
+        TextInput::new(Customer::phone).tel(),
+    )),))
+}
+# fn main() {}
+```
 
 [`icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.icon)
 
@@ -140,25 +172,77 @@ Section::new("Contact")
 
 ### `compact`
 
-`Section::compact` tightens the section's internal spacing.
+`compact` reduces padding and spacing inside the section.
+
+```rust,standalone_crate {preview="A Contact section with compact spacing around Ethan Carter’s Email and Phone inputs."}
+# use app::*;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Section::new("Contact").compact().schema((
+        TextInput::new(Customer::email).email(),
+        TextInput::new(Customer::phone).tel(),
+    )),))
+}
+# fn main() {}
+```
 
 [`compact` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.compact)
 
 ### `secondary`
 
-`Section::secondary` draws the section with an inset surface.
+`secondary` uses an inset surface for a section outside another card.
+
+```rust,standalone_crate {preview="A Contact section on an inset surface containing Ethan Carter’s Email and Phone inputs."}
+# use app::*;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Section::new("Contact").secondary().schema((
+        TextInput::new(Customer::email).email(),
+        TextInput::new(Customer::phone).tel(),
+    )),))
+}
+# fn main() {}
+```
 
 [`secondary` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.secondary)
 
 ### `collapsible`
 
-`Section::collapsible` adds a collapse button and leaves the section expanded initially.
+`collapsible` adds a collapse button and opens the section initially.
+
+```rust,standalone_crate {preview="An expanded Contact section with a collapse button above Email and Phone inputs."}
+# use app::*;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Section::new("Contact").collapsible().schema((
+        TextInput::new(Customer::email).email(),
+        TextInput::new(Customer::phone).tel(),
+    )),))
+}
+# fn main() {}
+```
 
 [`collapsible` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.collapsible)
 
 ### `collapsed`
 
-`Section::collapsed` adds the collapse button and begins with fields folded away. Validation errors open the section.
+`collapsed` adds a collapse button and folds the fields initially. A validation error opens the section.
+
+```rust,standalone_crate {preview="A Contact section with its collapse button and its Email and Phone fields folded away."}
+# use app::*;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Section::new("Contact").collapsed().schema((
+        TextInput::new(Customer::email).email(),
+        TextInput::new(Customer::phone).tel(),
+    )),))
+}
+# fn main() {}
+```
 
 [`collapsed` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.collapsed)
 
@@ -199,31 +283,62 @@ Fieldset::new("Contact").schema((
 
 ### `without_border`
 
-`Fieldset::without_border` retains the legend heading while removing its enclosing border.
+`Fieldset::without_border` keeps the legend and removes its border:
+
+```rust,standalone_crate {preview="A Contact legend above Email and Phone inputs without an enclosing fieldset border."}
+# use app::*;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Fieldset::new("Contact").without_border().schema((
+        TextInput::new(Customer::email).email(),
+        TextInput::new(Customer::phone).tel(),
+    )),))
+}
+# fn main() {}
+```
 
 [`without_border` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.without_border)
 
 ## Group
 
-A group starts with one column. Use it to share a condition, define a child grid or stack sections in a [`Flex`](grid-and-flex.md#flex) aside:
+`Group` has no visible frame and starts with one child column. Use it for shared conditions, a child grid or sections in a [`Flex`](grid-and-flex.md#flex) aside. Include the field its condition reads:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Shipped status select above a required Shipped at picker."}
 # use app::*;
-# use halogen::form::*;
-# use crate::models::Order;
-# fn form(form: Form<Order>) -> Form<Order> { form.components((
-Group::new()
-    .visible_when(field(Order::status).eq("shipped"))
-    .schema((DateTimePicker::new(Order::shipped_at).required(),))
-# ,)) }
+use crate::models::Order;
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((
+        Select::new(Order::status).enum_options(),
+        Group::new()
+            .visible_when(field(Order::status).eq("shipped"))
+            .schema((DateTimePicker::new(Order::shipped_at).required(),)),
+    ))
+}
 # fn main() {}
 ```
 
 ## Layout
 
+
+
 ### `columns`
 
-The layouts' `columns` methods define a child grid. Numeric counts adapt to preserve 14 rem columns; `Responsive` defines explicit [container-size steps](grid-and-flex.md#container-sizes). Children default to one column. Without its own columns, a section inherits the form grid and its children span full rows.
+`columns` establishes a child grid for `Section`, `Fieldset` or `Group`. Numeric counts adapt to keep columns at least 14 rem wide. `Responsive` specifies [container-size steps](grid-and-flex.md#container-sizes). Children occupy one column unless they set a span; a section without columns inherits the form grid and its full-row spans.
+
+```rust,standalone_crate {preview="A Contact section with Ethan Carter’s Email and Phone inputs in two columns."}
+# use app::*;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Section::new("Contact").columns(2).schema((
+        TextInput::new(Customer::email).email(),
+        TextInput::new(Customer::phone).tel(),
+    )),))
+}
+# fn main() {}
+```
 
 [`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.columns)
 
@@ -235,7 +350,20 @@ The layouts' `columns` methods define a child grid. Numeric counts adapt to pres
 
 ### `inline_label`
 
-`inline_label` puts labels beside controls once a field container reaches 24 rem wide. Labels occupy a third of the row; narrower fields place them above.
+`inline_label` puts labels beside their controls when the field container reaches 24 rem. Labels use one third of the row; narrower containers put them above.
+
+```rust,standalone_crate {preview="A Contact section with Email and Phone labels beside their inputs."}
+# use app::*;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((Section::new("Contact").inline_label().schema((
+        TextInput::new(Customer::email).email(),
+        TextInput::new(Customer::phone).tel(),
+    )),))
+}
+# fn main() {}
+```
 
 [`inline_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.inline_label)
 
@@ -312,6 +440,8 @@ Section::new("Status")
 The **Save** button submits that section's fields and the record version through the standard update pipeline. Authorization, validation, hooks and stale-save checks apply. The record stays open, with unsaved edits outside the section preserved in the form.
 
 ## Related records in place
+
+
 
 ### `Group::belongs_to`
 

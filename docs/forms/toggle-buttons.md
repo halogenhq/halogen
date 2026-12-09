@@ -13,7 +13,7 @@ prerequisites:
 filament: ToggleButtons
 ---
 
-`ToggleButtons` lets the user select options through buttons that can display labels, colors and icons.
+`ToggleButtons` presents choices as buttons, with a pressed state for each selected value.
 
 ## Usage
 
@@ -102,6 +102,8 @@ Use shared [field options](field-basics.md) for labels, defaults and access rest
 
 ## Options and values
 
+
+
 ### `options`
 
 `ToggleButtons::options` preserves the order of `(value, label)` pairs. Values must fit the scalar column or list item type. An enum deriving `HasOptions` supplies these pairs through `options()`.
@@ -177,22 +179,23 @@ ToggleButtons::new(Customer::newsletters)
 
 ## Look
 
+
+
 ### `colors`
 
-`ToggleButtons::colors` assigns selected-button colors through `(value, Color)` pairs. Other selections use `Color::Primary`. Declare options first; colors for unknown values prevent boot.
+`colors` assigns a selected button’s color with `(value, Color)` pairs. Declare options first; a color for an unknown option stops boot. Choices without a color use `Color::Primary`.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="Draft, Active and Archived status buttons with Active selected in green."}
 # use app::*;
-# use halogen::{HasColor, HasOptions};
-# use halogen::form::{Form, ToggleButtons};
-# use crate::models::{Order, OrderStatus};
-# fn form(form: Form<Order>) -> Form<Order> {
-#     form.components((
-ToggleButtons::new(Order::status)
-    .options(OrderStatus::options())
-    .colors(OrderStatus::colors())
-#     ,))
-# }
+use crate::models::Product;
+use crate::models::ProductStatus;
+use halogen::form::*;
+use halogen::{HasColor, HasOptions};
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((ToggleButtons::new(Product::status)
+        .options(ProductStatus::options())
+        .colors(ProductStatus::colors()),))
+}
 # fn main() {}
 ```
 
@@ -201,6 +204,20 @@ ToggleButtons::new(Order::status)
 ### `icons`
 
 `ToggleButtons::icons` displays icons from `(value, Icon)` pairs after options are declared. Enums implementing `HasIcon` can provide `icons()`.
+
+```rust,standalone_crate {preview="Draft, Active and Archived status buttons with pencil, circle-check and archive icons."}
+# use app::*;
+use crate::models::Product;
+use crate::models::ProductStatus;
+use halogen::form::*;
+use halogen::{HasIcon, HasOptions};
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((ToggleButtons::new(Product::status)
+        .options(ProductStatus::options())
+        .icons(ProductStatus::icons()),))
+}
+# fn main() {}
+```
 
 [`icons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.icons)
 
@@ -238,7 +255,7 @@ ToggleButtons::new(Customer::newsletters)
 
 `ToggleButtons::disable_option_when` leaves matching buttons visible but disables selection. Its closure receives each value as text. The server rejects disabled choices too.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="Five Status buttons with Shipped selected and Delivered disabled."}
 # use app::*;
 # use halogen::HasOptions;
 # use halogen::form::{Form, ToggleButtons};
@@ -258,21 +275,66 @@ ToggleButtons::new(Order::status)
 
 ## Layout
 
+
+
 ### `grouped`
 
 `ToggleButtons::grouped` connects the buttons into one segmented control.
+
+```rust,standalone_crate {preview="Joined Draft, Active and Archived status buttons with Active selected."}
+# use app::*;
+use crate::models::Product;
+use crate::models::ProductStatus;
+use halogen::form::*;
+use halogen::{HasIcon, HasOptions};
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((ToggleButtons::new(Product::status)
+        .options(ProductStatus::options())
+        .grouped(),))
+}
+# fn main() {}
+```
 
 [`grouped` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.grouped)
 
 ### `columns`
 
-`ToggleButtons::columns` arranges buttons in a grid instead of a wrapping row. Numeric counts adapt to keep columns at least 14 rem wide; `Responsive` selects counts by container size. Use `columns(1)` to stack choices in an aside.
+`columns` lays out the options in a grid. Numeric counts adapt to retain at least 14 rem per column; `Responsive` chooses explicit [container sizes](layout.md).
+
+```rust,standalone_crate {preview="Five Status buttons in two columns filled across, with Shipped selected."}
+# use app::*;
+use crate::models::Order;
+use crate::models::OrderStatus;
+use halogen::HasOptions;
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((ToggleButtons::new(Order::status)
+        .options(OrderStatus::options())
+        .columns(2),))
+}
+# fn main() {}
+```
 
 [`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.columns)
 
 ### `grid_direction`
 
-`ToggleButtons::grid_direction` defaults to `GridDirection::Row`, filling across. Choose `GridDirection::Column` to fill down.
+`grid_direction` chooses how options fill the columns. `GridDirection::Row` fills across by default; `GridDirection::Column` fills down.
+
+```rust,standalone_crate {preview="Five Status buttons filling down two columns, with Shipped selected."}
+# use app::*;
+use crate::models::Order;
+use crate::models::OrderStatus;
+use halogen::HasOptions;
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((ToggleButtons::new(Order::status)
+        .options(OrderStatus::options())
+        .columns(2)
+        .grid_direction(GridDirection::Column),))
+}
+# fn main() {}
+```
 
 [`grid_direction` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.grid_direction)
 
@@ -301,6 +363,20 @@ ToggleButtons::new(Product::status)
 ### `full_width`
 
 `ToggleButtons::full_width` stretches the buttons to fill the field's available width.
+
+```rust,standalone_crate {preview="Draft, Active and Archived buttons stretched across the Status field, with Active selected."}
+# use app::*;
+use crate::models::Product;
+use crate::models::ProductStatus;
+use halogen::form::*;
+use halogen::{HasIcon, HasOptions};
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((ToggleButtons::new(Product::status)
+        .options(ProductStatus::options())
+        .full_width(),))
+}
+# fn main() {}
+```
 
 [`full_width` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.full_width)
 

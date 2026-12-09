@@ -7,7 +7,7 @@
         "components": [
             {
                 "component": "Select",
-                "suffix": "% off",
+                "prefix": "Discount",
                 "name": "discount",
                 "label": "Discount",
                 "required": false,

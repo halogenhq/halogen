@@ -12,7 +12,7 @@ prerequisites:
   - forms
 ---
 
-`DateRangePicker` uses one calendar to select a start and an end stored in separate columns.
+`DateRangePicker` presents two date inputs backed by one calendar, storing the start and end in separate columns.
 
 ## Usage
 
@@ -103,15 +103,31 @@ This is a layout containing two fields. It supports the methods listed here rath
 
 ## Labels
 
+
+
 ### `label`
 
-`DateRangePicker::label` names the pair with text or a catalog key. Without an explicit label, it uses the start column's label, such as **Sale starts at**.
+`label` names the range with text or a catalog key. The start column supplies the default label, such as **Sale starts at**.
+
+```rust,standalone_crate {preview="A Sale window range showing November 27 through November 30, 2026."}
+# use app::*;
+use crate::models::Product;
+use halogen::form::*;
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((DateRangePicker::new(
+        Product::sale_starts_at,
+        Product::sale_ends_at,
+    )
+    .label("Sale window"),))
+}
+# fn main() {}
+```
 
 [`label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.label)
 
 ### `helper_text`
 
-`DateRangePicker::helper_text` places supporting text below the inputs:
+`helper_text` puts supporting text beneath the two inputs:
 
 ```rust,standalone_crate {preview="A Sale date range from November 27 to November 30, 2026, with each end’s time and the helper text about the sale price under it."}
 # use app::*;
@@ -131,33 +147,91 @@ DateRangePicker::new(Product::sale_starts_at, Product::sale_ends_at)
 
 ## Values
 
+
+
 ### `required`
 
-`DateRangePicker::required` requires both ends on Create and Edit. A non-nullable start already requires the range.
+`required` requires both ends on Create and Edit. A non-nullable start already makes the range required.
+
+```rust,standalone_crate {preview="A Sale starts at range with required marks on both date inputs."}
+# use app::*;
+use crate::models::Product;
+use halogen::form::*;
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((DateRangePicker::new(
+        Product::sale_starts_at,
+        Product::sale_ends_at,
+    )
+    .required(),))
+}
+# fn main() {}
+```
 
 [`required` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.required)
 
 ### `without_time`
 
-`DateRangePicker::without_time` selects calendar days at both ends. Each day on a `Timestamp` column stores midnight UTC.
+`without_time` restricts the pair to calendar days. A `Timestamp` stores each selected day at midnight UTC.
+
+```rust,standalone_crate {preview="A range from November 27 to November 30, 2026, with date inputs and no time controls."}
+# use app::*;
+use crate::models::Product;
+use halogen::form::*;
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((DateRangePicker::new(
+        Product::sale_starts_at,
+        Product::sale_ends_at,
+    )
+    .without_time(),))
+}
+# fn main() {}
+```
 
 [`without_time` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.without_time)
 
 ### `without_seconds`
 
-`DateRangePicker::without_seconds` restricts time entry to hours and minutes. The panel's [form defaults](field-basics.md) can omit seconds too, as Shop's do.
+`without_seconds` omits seconds from time entry. The panel’s [form defaults](field-basics.md) can apply the same setting.
+
+```rust,standalone_crate {preview="A sale range with hours and minutes at each end and no seconds segments."}
+# use app::*;
+use crate::models::Product;
+use halogen::form::*;
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((DateRangePicker::new(
+        Product::sale_starts_at,
+        Product::sale_ends_at,
+    )
+    .without_seconds(),))
+}
+# fn main() {}
+```
 
 [`without_seconds` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.without_seconds)
 
 ### `seconds`
 
-`DateRangePicker::seconds` displays seconds for both ends even when the panel default omits them.
+`seconds` includes seconds at both ends, overriding a panel default that omits them.
+
+```rust,standalone_crate {preview="A sale range with seconds segments at both ends, showing 00:00:00 and 23:45:00."}
+# use app::*;
+use crate::models::Product;
+use halogen::form::*;
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((DateRangePicker::new(
+        Product::sale_starts_at,
+        Product::sale_ends_at,
+    )
+    .seconds(),))
+}
+# fn main() {}
+```
 
 [`seconds` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.seconds)
 
 ### `timezone`
 
-`DateRangePicker::timezone` displays both instants in an IANA zone. Invalid names, repeated declarations and use on date or wall-time columns stop boot, following [`DateTimePicker::timezone`](date-time-picker.md#timezone):
+`timezone` displays both instants in an IANA zone. An invalid zone, a repeated declaration or use on a date or wall-time column stops boot, as with [`DateTimePicker::timezone`](date-time-picker.md#timezone):
 
 ```rust,standalone_crate {preview="A Sale starts at range shown in New York time, from November 26 at 19:00 to November 30 at 18:45, with its GMT-5 offset."}
 # use app::*;
@@ -177,21 +251,23 @@ DateRangePicker::new(Product::sale_starts_at, Product::sale_ends_at)
 
 ## Bounds
 
+
+
 ### `min_date`
 
-`DateRangePicker::min_date` sets the earliest day either end may contain.
+`min_date` sets the earliest calendar day accepted at either end.
 
 [`min_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.min_date)
 
 ### `max_date`
 
-`DateRangePicker::max_date` sets the latest day either end may contain.
+`max_date` sets the latest calendar day accepted at either end.
 
 [`max_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.max_date)
 
 ### `after_date`
 
-`DateRangePicker::after_date` compares the start with `Date::Now` or `Date::Today` using the server clock and range zone. The end must still be at or after the start:
+`after_date` requires a start after `Date::Now` or `Date::Today`, evaluated with the server clock and the range zone. The end must still follow or equal the start:
 
 ```rust,standalone_crate
 # use app::*;
@@ -210,88 +286,107 @@ DateRangePicker::new(Product::sale_starts_at, Product::sale_ends_at)
 
 ### `disabled_dates`
 
-`DateRangePicker::disabled_dates` prevents either end from choosing listed days and rejects those days on save. Repeated calls add to the excluded dates.
+`disabled_dates` excludes listed days from both the calendar and server validation. Repeated calls add excluded dates.
 
 [`disabled_dates` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.disabled_dates)
 
 ## Steps and calendar
 
+
+
 ### `hours_step`
 
-`DateRangePicker::hours_step` requires each hour to be divisible by a step from 1 to 23.
+`hours_step` requires hours divisible by a step between 1 and 23.
 
 [`hours_step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.hours_step)
 
 ### `minutes_step`
 
-`DateRangePicker::minutes_step` requires each minute to be divisible by a step from 1 to 59. Controls list permitted times. Hour or minute steps require whole minutes unless `seconds_step` supplies a seconds step.
+`minutes_step` requires minutes divisible by a step between 1 and 59. Controls list the permitted times. An hour or minute step requires whole minutes unless a `seconds_step` is set.
 
 [`minutes_step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.minutes_step)
 
 ### `seconds_step`
 
-`DateRangePicker::seconds_step` displays seconds and requires each second to be divisible by a step from 1 to 59. An out-of-range step stops boot.
+`seconds_step` displays seconds and requires them to be divisible by a step between 1 and 59. A step outside that range stops boot.
+
+```rust,standalone_crate {preview="A sale range with seconds shown at both ends, reading 00:00:00 and 23:45:00."}
+# use app::*;
+use crate::models::Product;
+use halogen::form::*;
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((DateRangePicker::new(
+        Product::sale_starts_at,
+        Product::sale_ends_at,
+    )
+    .seconds_step(15),))
+}
+# fn main() {}
+```
 
 [`seconds_step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.seconds_step)
 
 ### `first_day_of_week`
 
-`DateRangePicker::first_day_of_week` chooses the weekday that starts the calendar, such as `Weekday::Monday`.
+`first_day_of_week` selects which weekday starts each calendar row, such as `Weekday::Monday`.
 
 [`first_day_of_week` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.first_day_of_week)
 
 ### `default_focused_date`
 
-`DateRangePicker::default_focused_date` selects the day an empty range's calendar opens on rather than today.
+`default_focused_date` chooses the initial calendar month for an empty range instead of using today.
 
 [`default_focused_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.default_focused_date)
 
 ## Place and visibility
 
+
+
 ### `column_span`
 
-`DateRangePicker::column_span` sets how many parent-grid columns the range occupies, with fixed or `Responsive` spans.
+`column_span` sets the pair’s span in its parent grid with a fixed count or `Responsive` value.
 
 [`column_span` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.column_span)
 
 ### `column_span_full`
 
-`DateRangePicker::column_span_full` fills every column of the parent grid.
+`column_span_full` makes the pair occupy a complete parent-grid row.
 
 [`column_span_full` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.column_span_full)
 
 ### `column_start`
 
-`DateRangePicker::column_start` chooses the starting column within the parent grid.
+`column_start` chooses the pair’s one-based starting column in the parent grid.
 
 [`column_start` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.column_start)
 
 ### `column_order`
 
-`DateRangePicker::column_order` changes visual order. Negative values precede unordered components; positive values follow them. `Responsive` varies order by container size.
+`column_order` puts negative values ahead of unordered components and positive values after them. Use `Responsive` to vary that order by container width.
 
 [`column_order` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.column_order)
 
 ### `hidden_on`
 
-`DateRangePicker::hidden_on` hides the pair and both underlying fields for the specified operation.
+`hidden_on` excludes the range and its two fields from the named operation.
 
 [`hidden_on` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.hidden_on)
 
 ### `visible_when`
 
-`DateRangePicker::visible_when` displays the pair while a [condition](conditions.md) holds. When hidden, the range submits neither end:
+`visible_when` displays both inputs while its condition holds. Include the controlling field in the form. Hiding the range excludes both ends from submission:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="Sale price $199.00 above a visible date range from November 27 to November 30, 2026."}
 # use app::*;
-# use halogen::form::{DateRangePicker, Form, field};
-# use crate::models::Product;
-# fn form(form: Form<Product>) -> Form<Product> {
-#     form.components((
-DateRangePicker::new(Product::sale_starts_at, Product::sale_ends_at)
-    .visible_when(field(Product::sale_price).filled())
-#     ,))
-# }
+use crate::models::Product;
+use halogen::form::*;
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((
+        TextInput::new(Product::sale_price).prefix("$"),
+        DateRangePicker::new(Product::sale_starts_at, Product::sale_ends_at)
+            .visible_when(field(Product::sale_price).filled()),
+    ))
+}
 # fn main() {}
 ```
 
@@ -299,7 +394,7 @@ DateRangePicker::new(Product::sale_starts_at, Product::sale_ends_at)
 
 ### `hidden_when`
 
-`DateRangePicker::hidden_when` hides the pair while its condition holds. Field [authorization](field-authorization.md) must allow both ends; denial for either omits the entire range.
+`hidden_when` hides the range whenever its condition holds. Field [authorization](field-authorization.md) must permit both ends; denying either omits the whole pair.
 
 [`hidden_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.hidden_when)
 

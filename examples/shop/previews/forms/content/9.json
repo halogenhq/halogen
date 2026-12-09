@@ -1,0 +1,65 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Repeater",
+                "children": [
+                    {
+                        "component": "TextInput",
+                        "required": true,
+                        "name": "label",
+                        "label": "Label"
+                    },
+                    {
+                        "component": "TextInput",
+                        "required": true,
+                        "name": "street",
+                        "label": "Street"
+                    },
+                    {
+                        "component": "TextInput",
+                        "required": true,
+                        "name": "city",
+                        "label": "City"
+                    },
+                    {
+                        "component": "TextInput",
+                        "required": true,
+                        "name": "country",
+                        "label": "Country"
+                    }
+                ],
+                "name": "addresses",
+                "label": "Addresses",
+                "required": false,
+                "default": [],
+                "columns": {
+                    "default": 1
+                }
+            },
+            {
+                "component": "EmptyState",
+                "visibleWhen": {
+                    "op": "not",
+                    "expr": {
+                        "op": "filled",
+                        "field": "addresses"
+                    }
+                },
+                "heading": "No address yet",
+                "description": "Add the address the customer ships to.",
+                "icon": "map-pin"
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

@@ -10,9 +10,27 @@
                 "children": [
                     {
                         "component": "TextInput",
-                        "required": true,
+                        "required": false,
+                        "name": "label",
+                        "label": "Label"
+                    },
+                    {
+                        "component": "TextInput",
+                        "required": false,
                         "name": "street",
                         "label": "Street"
+                    },
+                    {
+                        "component": "TextInput",
+                        "required": false,
+                        "name": "city",
+                        "label": "City"
+                    },
+                    {
+                        "component": "TextInput",
+                        "required": false,
+                        "name": "country",
+                        "label": "Country"
                     }
                 ],
                 "name": "addresses",
@@ -22,7 +40,20 @@
                 "columns": {
                     "default": 1
                 },
-                "simple": true
+                "table": [
+                    {
+                        "label": "Label"
+                    },
+                    {
+                        "label": "Street"
+                    },
+                    {
+                        "label": "City"
+                    },
+                    {
+                        "label": "Country"
+                    }
+                ]
             }
         ]
     },

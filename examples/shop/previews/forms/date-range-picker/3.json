@@ -23,8 +23,7 @@
                         "required": false
                     }
                 ],
-                "label": "Sale",
-                "helperText": "The store shows the sale price between these times."
+                "label": "Sale window"
             }
         ]
     },

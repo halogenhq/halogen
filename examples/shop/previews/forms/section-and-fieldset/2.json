@@ -13,7 +13,7 @@
                         "type": "email",
                         "name": "email",
                         "label": "Email",
-                        "required": true
+                        "required": false
                     },
                     {
                         "component": "TextInput",
@@ -21,13 +21,11 @@
                         "name": "phone",
                         "label": "Phone",
                         "required": false,
-                        "nullable": true,
-                        "maxLength": 32
+                        "nullable": true
                     }
                 ],
                 "heading": "Contact",
-                "description": "Where the shop reaches the customer about an order.",
-                "aside": true
+                "description": "Where the shop reaches the customer about an order."
             }
         ]
     },

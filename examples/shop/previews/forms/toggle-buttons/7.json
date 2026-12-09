@@ -7,141 +7,156 @@
         "components": [
             {
                 "component": "ToggleButtons",
-                "hiddenButtonLabels": true,
-                "name": "newsletters",
-                "label": "Newsletters",
+                "icons": {
+                    "active": "circle-check",
+                    "archived": "archive",
+                    "draft": "pencil"
+                },
+                "name": "status",
+                "label": "Status",
                 "required": false,
-                "default": [],
-                "nullable": true,
                 "options": [
                     {
-                        "value": "new_arrivals",
-                        "label": "New arrivals"
+                        "value": "draft",
+                        "label": "Draft"
                     },
                     {
-                        "value": "offers",
-                        "label": "Offers"
+                        "value": "active",
+                        "label": "Active"
                     },
                     {
-                        "value": "back_in_stock",
-                        "label": "Back in stock"
+                        "value": "archived",
+                        "label": "Archived"
                     }
-                ],
-                "icons": {
-                    "back_in_stock": "package-check",
-                    "new_arrivals": "sparkles",
-                    "offers": "badge-percent"
-                },
-                "multiple": true,
-                "tooltips": {
-                    "back_in_stock": "A product the customer looked at is in stock again.",
-                    "new_arrivals": "The products added to the catalog each week.",
-                    "offers": "Sales and coupons, a few times a month."
-                }
+                ]
             }
         ]
     },
     "operation": "edit",
     "record": {
-        "id": 2,
-        "name": "Ethan Carter",
-        "email": "ethan.carter@example.com",
-        "phone": "+1 415 555 0142",
-        "country": "United States",
-        "region": "California",
-        "newsletters": [
-            "new_arrivals",
-            "offers"
+        "id": 1,
+        "category_id": 5,
+        "name": "Aria Wireless Headphones",
+        "slug": "aria-wireless-headphones",
+        "description": "<p>Over-ear headphones with <strong>active noise cancelling</strong> and 40 hours of battery.</p><ul><li>Folds flat into its case</li><li>USB-C fast charging</li></ul>",
+        "sku": "AUD-1001",
+        "price": "249.00",
+        "stock": 25,
+        "status": "active",
+        "featured": true,
+        "colors": [
+            "#1f2937",
+            "#e5e7eb",
+            "#1d4ed8"
         ],
-        "discount": 10,
+        "specifications": {
+            "Weight": "250 g",
+            "Battery": "40 hours",
+            "Bluetooth": "5.3"
+        },
+        "structured_data": "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Product\",\n  \"brand\": { \"@type\": \"Brand\", \"name\": \"Aria\" },\n  \"gtin13\": \"4006381333931\"\n}",
+        "sale_price": "199.00",
+        "sale_starts_at": "2026-11-27T00:00:00Z",
+        "sale_ends_at": "2026-11-30T23:45:00Z",
+        "cost": "118.50",
+        "keywords": "over-ear,noise cancelling,bluetooth,travel",
+        "category__name": "Headphones",
         "tags": [
-            "wholesale",
-            "vip"
+            1,
+            2,
+            3,
+            5
         ],
-        "birthday": "1988-04-12",
-        "created_at": "2025-11-03T10:15:00Z",
-        "contact_channels": [
-            "email",
-            "sms"
+        "stock_levels": [
+            10,
+            60
         ],
-        "orders_count": 7,
-        "orders_sum_total": "1149.00",
-        "orders_avg_total": "164.14",
-        "orders_exists": true,
-        "addresses": [
-            {
-                "label": "Home",
-                "street": "1480 Valencia Street",
-                "postal_code": "94110",
-                "city": "San Francisco",
-                "country": "United States",
-                "primary": true
-            },
-            {
-                "label": "Office",
-                "street": "600 Montgomery Street",
-                "postal_code": "94111",
-                "city": "San Francisco",
-                "country": "United States",
-                "primary": false
-            }
+        "images": [
+            "products/aria-front.jpg",
+            "products/aria-side.jpg",
+            "products/aria-case.jpg"
         ],
-        "orders": [
-            {
-                "number": "10263",
-                "status": "shipped",
-                "total": "378.00",
-                "placed_at": "2026-11-14T09:30:00Z"
-            },
-            {
-                "number": "10198",
-                "status": "delivered",
-                "total": "129.00",
-                "placed_at": "2026-10-02T17:41:00Z"
-            },
-            {
-                "number": "10154",
-                "status": "delivered",
-                "total": "64.50",
-                "placed_at": "2026-08-21T11:02:00Z"
-            },
-            {
-                "number": "10121",
-                "status": "delivered",
-                "total": "249.00",
-                "placed_at": "2026-07-09T15:26:00Z"
-            },
-            {
-                "number": "10087",
-                "status": "delivered",
-                "total": "42.00",
-                "placed_at": "2026-05-30T10:13:00Z"
-            },
-            {
-                "number": "10042",
-                "status": "delivered",
-                "total": "199.00",
-                "placed_at": "2026-03-12T19:48:00Z"
-            },
-            {
-                "number": "10013",
-                "status": "delivered",
-                "total": "87.50",
-                "placed_at": "2026-01-18T08:55:00Z"
-            }
-        ],
-        "orders__number": [
-            "10263",
-            "10198",
-            "10154",
-            "10121",
-            "10087",
-            "10042",
-            "10013"
-        ]
+        "order_items_exists": true
     },
     "props": {
-        "optionLabels": {}
+        "optionLabels": {
+            "category_id": "Headphones",
+            "tags": [
+                {
+                    "value": "1",
+                    "label": "Wireless"
+                },
+                {
+                    "value": "2",
+                    "label": "Noise cancelling"
+                },
+                {
+                    "value": "3",
+                    "label": "Bestseller"
+                },
+                {
+                    "value": "5",
+                    "label": "Travel"
+                }
+            ]
+        }
     },
-    "options": {}
+    "options": {
+        "category_id": [
+            {
+                "value": "1",
+                "label": "Audio"
+            },
+            {
+                "value": "5",
+                "label": "Headphones",
+                "parent": "1"
+            },
+            {
+                "value": "6",
+                "label": "Speakers",
+                "parent": "1"
+            },
+            {
+                "value": "2",
+                "label": "Kitchen"
+            },
+            {
+                "value": "7",
+                "label": "Coffee",
+                "parent": "2"
+            },
+            {
+                "value": "8",
+                "label": "Cookware",
+                "parent": "2"
+            }
+        ],
+        "tags": [
+            {
+                "value": "1",
+                "label": "Wireless"
+            },
+            {
+                "value": "2",
+                "label": "Noise cancelling"
+            },
+            {
+                "value": "3",
+                "label": "Bestseller"
+            },
+            {
+                "value": "4",
+                "label": "Gift idea"
+            },
+            {
+                "value": "5",
+                "label": "Travel"
+            },
+            {
+                "value": "6",
+                "label": "Sport"
+            }
+        ]
+    }
 }

@@ -12,7 +12,7 @@ prerequisites:
 filament: Callout
 ---
 
-Content components display notices, empty states and individual visual elements among fields without submitting values.
+Content components place notices, text and other display elements among a form’s inputs. They submit no values.
 
 ## Usage
 
@@ -56,7 +56,7 @@ The warning appears when **Shipping country** is **United States** and disappear
 
 ## Options
 
-Content uses [grid placement](grid-and-flex.md#column_span) to sit among fields and [conditions](conditions.md) to respond to their values:
+Use [grid placement](grid-and-flex.md#column_span) to arrange content beside inputs, and [conditions](conditions.md) to follow the form’s values:
 
 | Method | Takes | Does |
 |---|---|---|
@@ -66,7 +66,7 @@ Content uses [grid placement](grid-and-flex.md#column_span) to sit among fields 
 
 ## Callout
 
-A `Callout` groups a notice heading with supporting text, an optional status and action rows:
+A callout combines a heading, description, optional status and action rows:
 
 | Method | Takes | Does |
 |---|---|---|
@@ -79,59 +79,131 @@ A `Callout` groups a notice heading with supporting text, an optional status and
 
 ### `new`
 
-`Callout::new` sets the notice heading.
+`Callout::new` sets the heading.
+
+```rust,standalone_crate {preview="A callout headed Check the shipping address."}
+# use app::*;
+use crate::models::Order;
+use halogen::action::ClientAction;
+use halogen::form::*;
+use halogen::{Color, Icon, Status};
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((Callout::new("Check the shipping address"),))
+}
+# fn main() {}
+```
 
 [`new` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.new)
 
 ### `description`
 
-`Callout::description` places explanatory text below the heading.
+`description` places supporting text beneath the heading.
+
+```rust,standalone_crate {preview="A Gift order callout with a reminder to leave the price off the packing slip."}
+# use app::*;
+use crate::models::Order;
+use halogen::action::ClientAction;
+use halogen::form::*;
+use halogen::{Color, Icon, Status};
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((
+        Callout::new("Gift order").description("Leave the price off the packing slip."),
+    ))
+}
+# fn main() {}
+```
 
 [`description` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.description)
 
 ### `status`
 
-`Callout::status` selects `Status::Info`, `Success`, `Warning` or `Danger`. Each status supplies an icon and color, and screen readers announce it before the heading.
+`status` chooses `Status::Info`, `Success`, `Warning` or `Danger`. It supplies a color and icon, and screen readers announce the status before the heading.
+
+```rust,standalone_crate {preview="An amber warning callout headed Check the shipping address."}
+# use app::*;
+use crate::models::Order;
+use halogen::action::ClientAction;
+use halogen::form::*;
+use halogen::{Color, Icon, Status};
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((Callout::new("Check the shipping address").status(Status::Warning),))
+}
+# fn main() {}
+```
 
 [`status` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.status)
 
 ### `icon`
 
-`Callout::icon` selects an icon in place of the status icon.
+`icon` replaces the status icon.
+
+```rust,standalone_crate {preview="A Gift order callout with a gift icon before its heading."}
+# use app::*;
+use crate::models::Order;
+use halogen::action::ClientAction;
+use halogen::form::*;
+use halogen::{Color, Icon, Status};
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((Callout::new("Gift order").icon(Icon::Gift),))
+}
+# fn main() {}
+```
 
 [`icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.icon)
 
 ### `color`
 
-`Callout::color` selects a color in place of the status color. A callout with neither option uses gray.
+`color` replaces the status color. Without either setting a callout uses gray.
+
+```rust,standalone_crate {preview="A green Gift order callout."}
+# use app::*;
+use crate::models::Order;
+use halogen::action::ClientAction;
+use halogen::form::*;
+use halogen::{Color, Icon, Status};
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((Callout::new("Gift order").color(Color::Success),))
+}
+# fn main() {}
+```
 
 [`color` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.color)
 
 ### `footer_actions`
 
-`Callout::footer_actions` places a [form-action](form-actions.md) row below the description.
+`footer_actions` places [form actions](form-actions.md) beneath the description.
+
+```rust,standalone_crate {preview="A Gift order callout with a Copy number button below its heading."}
+# use app::*;
+use crate::models::Order;
+use halogen::action::ClientAction;
+use halogen::form::*;
+use halogen::{Color, Icon, Status};
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((Callout::new("Gift order").footer_actions(
+        Actions::new().add_client(ClientAction::copy("Copy number", Order::number)),
+    ),))
+}
+# fn main() {}
+```
 
 [`footer_actions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.footer_actions)
 
 ### `control_actions`
 
-`Callout::control_actions` places actions at the end of the heading row. The following callout instead uses a footer row for its copy action:
+`control_actions` places [form actions](form-actions.md) at the end of the heading row.
 
-```rust,standalone_crate {preview="A blue Gift order callout with an info icon, a note to leave the price off the packing slip and a Copy number button."}
+```rust,standalone_crate {preview="A Gift order callout with a Copy number button at the end of the heading row."}
 # use app::*;
-# use halogen::form::*;
-use halogen::Status;
+use crate::models::Order;
 use halogen::action::ClientAction;
-# use crate::models::Order;
-# fn form(form: Form<Order>) -> Form<Order> { form.components((
-
-Callout::new("Gift order")
-    .description("Leave the price off the packing slip.")
-    .status(Status::Info)
-    .footer_actions(
+use halogen::form::*;
+use halogen::{Color, Icon, Status};
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((Callout::new("Gift order").control_actions(
         Actions::new().add_client(ClientAction::copy("Copy number", Order::number)),
-    )
-# ,)) }
+    ),))
+}
 # fn main() {}
 ```
 
@@ -141,42 +213,50 @@ Callout::new("Gift order")
 
 ## EmptyState
 
-Use `EmptyState` to explain missing content and the next step the user can take:
+`EmptyState` explains missing content and gives the user a next step. `new` sets the heading, `description` adds supporting text and `icon` appears above it. This form starts with no addresses:
 
-| Method | Takes | Does |
-|---|---|---|
-| `new` | `impl Into<String>` | Creates it under its heading |
-| `description` | `impl Into<String>` | Text under the heading |
-| `icon` | `Icon` | An icon above the heading |
-
-This example displays an address prompt while the customer's address list is blank:
-
-```rust,standalone_crate {preview="An empty state in a bordered panel with a map pin icon, the heading No address yet and a prompt to add a primary address."}
+```rust,standalone_crate {preview="An empty Addresses repeater with an add button above a No address yet panel with a map pin icon."}
 # use app::*;
-# use halogen::form::*;
+use crate::models::Address;
 use halogen::Icon;
-# use crate::models::Customer;
-# fn form(form: Form<Customer>) -> Form<Customer> { form.components((
+use halogen::form::*;
+use laravel::db::Json;
 
-EmptyState::new("No address yet")
-    .description("Add the address the customer ships to, and mark it primary.")
-    .icon(Icon::MapPin)
-    .visible_when(field(Customer::addresses).blank())
-# ,)) }
+#[derive(halogen::Input, serde::Serialize, serde::Deserialize)]
+struct CustomerAddressInput {
+    addresses: Option<Json<Vec<Address>>>,
+}
+
+fn form(form: Form<CustomerAddressInput>) -> Form<CustomerAddressInput> {
+    form.components((
+        Repeater::new(CustomerAddressInput::addresses).schema(|address: Form<Address>| {
+            address.components((
+                TextInput::new(Address::label).required(),
+                TextInput::new(Address::street).required(),
+                TextInput::new(Address::city).required(),
+                TextInput::new(Address::country).required(),
+            ))
+        }),
+        EmptyState::new("No address yet")
+            .description("Add the address the customer ships to.")
+            .icon(Icon::MapPin)
+            .visible_when(field(CustomerAddressInput::addresses).blank()),
+    ))
+}
 # fn main() {}
 ```
 
-`EmptyState::new` supplies the heading. `description` explains the next step, and `icon` draws an icon above the heading. The component occupies a centered panel with a dashed border.
+The panel has a dashed border and centered content. Its [condition](conditions.md) reads the repeater in the same form, so adding an address hides the prompt.
 
 [`EmptyState` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.EmptyState.html)
 
 ## Prime components
 
-For individual pieces of display content, use the types in `halogen::form::prime`.
+The `halogen::form::prime` module supplies individual pieces of display content.
 
 ### `prime::Text`
 
-`prime::Text` displays a line in muted text. Its `color` option chooses a `Color` instead:
+`prime::Text` draws muted text. Set `color` to use a semantic `Color`:
 
 ```rust,standalone_crate {preview="A line of blue text on an order’s form saying refunds go back to the card the customer paid with."}
 # use app::*;
@@ -192,7 +272,7 @@ prime::Text::new("Refunds go back to the card the customer paid with.").color(Co
 
 ### `prime::Icon`
 
-`prime::Icon` draws an icon with an optional color. Give it a `label` to supply an accessible name and tooltip. Without a label, assistive technology treats it as decorative:
+Give `prime::Icon` a `label` for its accessible name and tooltip. An unlabelled icon is decorative to assistive technology. `color` sets its semantic color:
 
 ```rust,standalone_crate
 # use app::*;
@@ -206,22 +286,11 @@ prime::Icon::new(halogen::Icon::Lock).label("Only an admin deletes an order")
 
 ### `prime::Image`
 
-`prime::Image::new(url, alt)` requires a text alternative. Use `decorative(url)` when an image conveys no information. Images fill their column unless `width` sets a width in CSS pixels; `height` can set the height:
-
-```rust,standalone_crate
-# use app::*;
-# use halogen::form::*;
-# use crate::models::Order;
-# fn form(form: Form<Order>) -> Form<Order> { form.components((
-prime::Image::new("/images/packing.png", "A parcel with the packing slip on top")
-    .width(320)
-# ,)) }
-# fn main() {}
-```
+`prime::Image::new(url, alt)` requires a text alternative and a URL your application serves. `decorative(url)` uses an empty alternative for an image carrying no information. Images fill their column unless `width` sets a CSS-pixel width; `height` sets a height.
 
 ### `prime::UnorderedList`
 
-`prime::UnorderedList` renders the supplied strings as bullets in declaration order:
+`prime::UnorderedList` draws strings as bullets in their supplied order:
 
 ```rust,standalone_crate {preview="A bulleted list of two packing steps: check every item against the packing slip, then seal the parcel and print the label."}
 # use app::*;
@@ -240,7 +309,7 @@ prime::UnorderedList::new([
 
 ## Testing
 
-A page request checks that the form schema builds. Content submits no value, so use browser assertions for the notice text and its conditional visibility. [Test forms](../testing/forms.md) explains page requests.
+Request the page to check schema construction, then assert notice text and conditions in a browser. Content writes no form value. [Test forms](../testing/forms.md) describes the page helpers.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;

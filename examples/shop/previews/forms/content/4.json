@@ -6,9 +6,9 @@
         },
         "components": [
             {
-                "component": "Text",
-                "color": "info",
-                "content": "Refunds go back to the card the customer paid with."
+                "component": "Callout",
+                "status": "warning",
+                "heading": "Check the shipping address"
             }
         ]
     },

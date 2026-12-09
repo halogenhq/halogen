@@ -13,7 +13,7 @@
                         "children": [
                             {
                                 "component": "TextInput",
-                                "required": true,
+                                "required": false,
                                 "name": "name",
                                 "label": "Name"
                             }
@@ -36,9 +36,7 @@
                         "label": "Pricing"
                     }
                 ],
-                "vertical": true,
-                "activeTab": "pricing",
-                "persistTab": true
+                "vertical": true
             }
         ]
     },

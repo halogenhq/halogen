@@ -13,7 +13,7 @@ prerequisites:
 filament: Toggle
 ---
 
-`Toggle` lets the user edit a boolean through a switch with on and off states.
+`Toggle` edits a boolean with a switch that shows whether its value is on or off.
 
 ## Usage
 
@@ -91,6 +91,8 @@ Use the shared [field options](field-basics.md) for labels, helper text and fiel
 
 ## Values
 
+
+
 ### `default`
 
 `Toggle::default` sets the Create switch state and supplies a value when the create request omits the field. Without an explicit default, the value is `false`.
@@ -129,6 +131,8 @@ Toggle::new(Product::featured).default_with(|user: &User| user.is_admin())
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.default_with)
 
 ## Look
+
+
 
 ### `on_icon`
 
@@ -184,11 +188,23 @@ Toggle::new(Product::featured).on_color(Color::Success).off_color(Color::Danger)
 
 ### `inline`
 
-`Toggle::inline` controls the label's position. It defaults to beside the switch. Use `inline(false)` to put it above, aligned with other field labels.
+`inline` places the label beside the switch by default. Pass `false` to put the label above it:
+
+```rust,standalone_crate {preview="A Featured label above a switch that is on."}
+# use app::*;
+use crate::models::Product;
+use halogen::form::*;
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((Toggle::new(Product::featured).inline(false),))
+}
+# fn main() {}
+```
 
 [`inline` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.inline)
 
 ## Rules
+
+
 
 ### `accepted`
 

@@ -12,82 +12,35 @@ prerequisites:
 filament: OneTimeCodeInput
 ---
 
-`OneTimeCodeInput` collects a digit code in individual boxes.
+`OneTimeCodeInput` collects a code as individual digit boxes while keeping its value as text.
 
 ## Usage
 
-This action checks a customer's phone-confirmation code. Your application sends the code and caches it under `customers:{id}:phone-code` before the modal opens. The action consumes the cached code on its first attempt:
+Use a text key in an input struct for a code that the record does not store:
 
-```rust,standalone_crate {title="src/admin/actions/confirm_phone.rs"}
+```rust,standalone_crate {title="src/admin/pages/confirm_phone.rs" preview="A required Code input with six empty digit boxes."}
 # use app::*;
-use halogen::form::OneTimeCodeInput;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Input};
-use laravel::auth::Access;
-use laravel::cache;
-use laravel::validation::InvalidInput;
-use serde::{Deserialize, Serialize};
-
-use crate::admin::resources::CustomerResource;
-use crate::models::{Customer, User};
-
-#[derive(Action)]
-pub struct ConfirmPhone;
-
-#[derive(Input, Serialize, Deserialize)]
+use halogen::form::*;
+#[derive(halogen::Input, serde::Serialize, serde::Deserialize)]
 pub struct ConfirmPhoneInput {
     pub code: String,
 }
 
-impl Action<CustomerResource> for ConfirmPhone {
-    type Input = ConfirmPhoneInput;
-
-    fn definition(
-        definition: ActionDefinition<Customer, ConfirmPhoneInput>,
-    ) -> ActionDefinition<Customer, ConfirmPhoneInput> {
-        definition
-            .icon(Icon::Smartphone)
-            .schema((OneTimeCodeInput::new(ConfirmPhoneInput::code)
-                .label("Code")
-                .required()
-                .submit_on_completion(),))
-            .modal_heading("Confirm the phone number")
-            .modal_description("Ask the customer for the code we texted them.")
-    }
-
-    async fn authorize(_user: &User, customer: &Customer) -> laravel::Result<Access> {
-        Ok(match customer.phone {
-            Some(_) => Access::allow(),
-            None => Access::deny("The customer has no phone number."),
-        })
-    }
-
-    async fn handle(
-        customer: &mut Customer,
-        _user: &User,
-        input: ConfirmPhoneInput,
-    ) -> laravel::Result<ActionResult> {
-        let key = format!("customers:{}:phone-code", customer.id);
-        let sent: Option<String> = cache::pull(&key).await?;
-        if sent.as_deref() != Some(input.code.as_str()) {
-            let mut errors = InvalidInput::new();
-            errors.add("code", "The code doesn't match. Text the customer a new one.");
-            return Err(errors.into());
-        }
-        Ok(ActionResult::success("Phone number confirmed."))
-    }
+fn form(form: Form<ConfirmPhoneInput>) -> Form<ConfirmPhoneInput> {
+    form.components((
+        OneTimeCodeInput::new(ConfirmPhoneInput::code).label("Code").required(),
+    ))
 }
 # fn main() {}
 ```
 
-Register it with `actions.add::<ConfirmPhone>()` in `CustomerResource::record_actions`. [Ask for input in a modal](../actions/modals.md) describes action registration and input.
+Pasting or autofilling fills the boxes together. A leading zero stays part of the value, so `012345` has six digits. Your application sends and checks the code; the field checks only its shape. [Ask for input in a modal](../actions/modals.md) explains using input structs in actions.
 
-Pasting or autofilling a code fills the boxes together. Values retain leading zeros, so `012345` is a six-digit code.
+**Binds to:** `String`, `Option<String>` and `PasswordHash`, including text keys in action inputs and schema page data.
 
-**Binds to:** `String`, `Option<String>` and `PasswordHash` columns, including text keys in action inputs and schema page data.
+**Compiles only on:** text columns. A numeric column produces “a text field can’t edit a column of type …”.
 
-**Compiles only on:** text columns. Numeric columns fail with "a text field can't edit a column of type …".
-
-The panel uses this field for its [multi-factor challenge](../users-and-access/mfa.md) and setup.
+The panel uses this field for [multi-factor authentication](../users-and-access/mfa.md).
 
 ## Options
 
@@ -99,6 +52,8 @@ The panel uses this field for its [multi-factor challenge](../users-and-access/m
 `OneTimeCodeInput` takes the shared [field options](field-basics.md#options). It has no text-rule, trimming or default methods.
 
 ## The code
+
+
 
 ### `length`
 

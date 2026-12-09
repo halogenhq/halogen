@@ -13,11 +13,11 @@ prerequisites:
 filament: Field
 ---
 
-Shared field options control labels, help, requirements, placement and actions around an input.
+Field options supply the text around a control, its initial value, its editing restrictions and its position in the form.
 
 ## Usage
 
-Chain options onto a field in the resource's `form`:
+Configure a field by chaining options in the resource’s `form`:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product form: Name with a blue Shown on the store hint, SKU AUD-1001 with helper text and an 8 / 32 count, Stock 25 units."}
 # use app::*;
@@ -109,9 +109,11 @@ Field-specific methods belong to each component's reference, starting with [`Tex
 
 ## Label and help
 
+
+
 ### `label`
 
-Overrides the column-derived label with text or an application catalog key. The panel resolves keys in the request locale; see [Translate a panel](../panels/languages.md).
+`label` replaces the name derived from the column with text or an application catalog key. The request locale resolves catalog keys; see [Translate a panel](../panels/languages.md).
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A text input labelled Order number in place of the column’s name, holding the order’s number 10263."}
 # use app::*;
@@ -126,24 +128,24 @@ TextInput::new(Order::number).label("Order number")
 
 ### `hidden_label`
 
-Hides the visible label while retaining its accessible name. Hidden labels also omit the [required mark](#required).
+`hidden_label` keeps the accessible name while removing the visible label and required mark. Identify the field with its surrounding section:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {preview="A Product name section containing Aria Wireless Headphones in an input without a visible field label."}
 # use app::*;
-use halogen::form::FileUpload;
 use crate::models::Product;
-# fn main() { let _ =
-FileUpload::new(Product::images).image().hidden_label()
-# ; }
+use halogen::form::*;
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((Section::new("Product name")
+        .schema((TextInput::new(Product::name).hidden_label(),)),))
+}
+# fn main() {}
 ```
-
-This suits an images field already identified by its section heading.
 
 [`hidden_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.hidden_label)
 
 ### `inline_label`
 
-Places the label in a third of the row when the field's container reaches 24 rem, the `Sm` [container size](layout.md#container-sizes). Narrower fields put the label above the input.
+`inline_label` gives the label one third of the row once the field container reaches 24 rem, the `Sm` [container size](layout.md#container-sizes). In narrower containers the label stays above the input.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A Phone input with its label set to the left of the box, holding Ethan Carter’s number +1 415 555 0142."}
 # use app::*;
@@ -160,22 +162,29 @@ Layouts can apply this to their fields together; see [Lay out a form](layout.md#
 
 ### `placeholder`
 
-Shows example text while the input is empty. Use helper text for instructions users need after typing starts.
+`placeholder` supplies example text for an empty control. Put lasting instructions in helper text. This input struct starts without a stored phone number:
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {preview="An empty Phone input showing the placeholder +1 555 0100."}
 # use app::*;
-use halogen::form::TextInput;
-use crate::models::Customer;
-# fn main() { let _ =
-TextInput::new(Customer::phone).tel().placeholder("+1 555 0100")
-# ; }
+use halogen::form::*;
+#[derive(halogen::Input, serde::Serialize, serde::Deserialize)]
+struct ContactInput {
+    phone: Option<String>,
+}
+
+fn form(form: Form<ContactInput>) -> Form<ContactInput> {
+    form.components((
+        TextInput::new(ContactInput::phone).tel().placeholder("+1 555 0100"),
+    ))
+}
+# fn main() {}
 ```
 
 [`placeholder` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.placeholder)
 
 ### `helper_text`
 
-Places a description under the input and associates it with the control for screen readers.
+`helper_text` draws a description beneath the input and associates it with the control for screen readers.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Stock input holding 25 with the helper text Reordered below 10 units under the box."}
 # use app::*;
@@ -192,7 +201,7 @@ Pass plain text or `Text::markdown`. Markdown renders on the server and uses the
 
 ### `hint`
 
-Places short text at the end of the label row and includes it in the accessible description. It accepts the same plain-text or Markdown values as `helper_text`.
+`hint` adds a short note at the end of the label row. It forms part of the accessible description and accepts plain text or Markdown, like `helper_text`.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A Shipping country input holding United States, with the hint Where the parcel goes at the end of its label row."}
 # use app::*;
@@ -207,7 +216,7 @@ TextInput::new(Order::shipping_country).hint("Where the parcel goes")
 
 ### `hint_icon`
 
-Adds an icon beside the hint, or alone when no hint text is supplied. Use a built-in `Icon` or one registered by an asset module; see [Icons](../panels/icons.md).
+`hint_icon` draws an icon beside hint text, or on its own when no hint is set. Choose a built-in `Icon` or an asset-module icon; see [Icons](../panels/icons.md).
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A Number input holding 10263, with a lock icon and the hint Set by the store at the end of its label row."}
 # use app::*;
@@ -223,7 +232,7 @@ TextInput::new(Order::number).hint("Set by the store").hint_icon(Icon::Lock)
 
 ### `hint_color`
 
-Colors the hint and its icon with a semantic `Color`.
+`hint_color` applies a semantic `Color` to both the hint text and its icon.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Price input holding 249.00, with an amber Includes tax hint at the end of its label row."}
 # use app::*;
@@ -239,7 +248,7 @@ TextInput::new(Product::price).hint("Includes tax").hint_color(Color::Warning)
 
 ### `hint_icon_tooltip`
 
-Adds a tooltip available on hover and keyboard focus. Screen readers receive it as the icon's description.
+`hint_icon_tooltip` supplies text on hover and keyboard focus. Screen readers receive that text as the icon’s description.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -257,26 +266,28 @@ TextInput::new(Order::number)
 
 ### `after_label`
 
-Appends a `Slot` between the label and hint. `Slot::text` accepts plain text or Markdown; `Slot::icon` supplies an icon. Both accept `color`, and text accepts `with_icon`.
+`after_label` places a `Slot` between the label and hint. Text slots accept plain text or Markdown, `color` and `with_icon`; icon slots accept `color`. A character count belongs in `below_content`; passing it here panics during form construction and stops boot.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {preview="A Name input holding Aria Wireless Headphones with a gray globe icon and Public after its label."}
 # use app::*;
-use halogen::form::{Slot, Textarea};
-use halogen::{Color, Icon};
 use crate::models::Product;
-# fn main() { let _ =
-Textarea::new(Product::description)
-    .after_label(Slot::text("Public").with_icon(Icon::Globe).color(Color::Gray))
-# ; }
+use halogen::form::*;
+use halogen::{Color, Icon};
+fn form(form: Form<Product>) -> Form<Product> {
+    form.components((TextInput::new(Product::name).after_label(
+        Slot::text("Public")
+            .with_icon(Icon::Globe)
+            .color(Color::Gray),
+    ),))
+}
+# fn main() {}
 ```
-
-`Slot::character_count()` belongs below the input. Passing it to `after_label` panics during form construction and stops boot.
 
 [`after_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.after_label)
 
 ### `below_content`
 
-Appends a slot after the helper text. A character-count slot shows the current length and, when set, the `max_length` limit. It turns red beyond that limit.
+`below_content` places a slot after the helper text. `Slot::character_count()` shows the current length, includes a configured `max_length`, and turns red when the value exceeds it.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A SKU input holding AUD-1001 with a character count of 8 / 32 under the box."}
 # use app::*;
@@ -291,11 +302,11 @@ TextInput::new(Product::sku).max_length(32).below_content(Slot::character_count(
 
 ## The required mark
 
-Required labels show an asterisk and an accessible "required" description. The mark follows [conditions](conditions.md#require-a-field-under-a-condition) and [live patches](live-fields.md). The control carries its required state for assistive technology; the server validates it.
+A required label shows an asterisk and an accessible required description. The control also exposes its required state. [Conditions](conditions.md#require-a-field-under-a-condition) and [live patches](live-fields.md) update the mark; server rules validate the value.
 
 ### `required`
 
-Requires a value on Create and Edit. Default [trimming](text-input.md#trim) makes whitespace-only text empty.
+`required` requires a value on both Create and Edit. [Trimming](text-input.md#trim) makes whitespace-only text empty.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A Name input with a required asterisk after its label, holding Ethan Carter."}
 # use app::*;
@@ -312,7 +323,7 @@ Non-nullable numeric inputs are required wherever writable unless a [default](#d
 
 ### `required_on`
 
-Requires a value only for `Operation::Create` or `Operation::Edit`. This suits a password that must be supplied on create but can remain blank on edit.
+`required_on` limits the requirement to `Operation::Create` or `Operation::Edit`. For example, a password can be required during creation and left blank during editing.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A disabled Number input holding 10263 on the order’s edit page, with no required mark on its label."}
 # use app::*;
@@ -327,7 +338,7 @@ TextInput::new(Order::number).required_on(Operation::Create).disabled_on(Operati
 
 ### `without_required_mark`
 
-Removes the visible and label-associated mark without removing the requirement.
+`without_required_mark` removes the label’s visible and accessible required mark while retaining the requirement.
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs" preview="A Name input holding Headphones, with no asterisk on its label although the category’s name is required."}
 # use app::*;
@@ -342,7 +353,7 @@ TextInput::new(Category::name).required().without_required_mark()
 
 ## Defaults
 
-Create forms start with field defaults unless [URL prefill](../resources/linking.md) supplies a value. Users can edit defaults. An omitted create value uses the default only while the field is writable. [`after_state_hydrated`](transforming-values.md#change-the-value-a-page-shows) runs on defaults when the page opens.
+A Create form starts with field defaults unless [URL prefill](../resources/linking.md) supplies values. Defaults remain editable and fill omitted create values only for writable fields. [`after_state_hydrated`](transforming-values.md#change-the-value-a-page-shows) runs when the page loads them.
 
 Required model columns exclude nullable columns, model defaults, keys and timestamps. At boot, their fields need a create requirement, field default or [`Hidden::fill_on_create`](field-authorization.md#set-a-value-the-user-never-chooses) assignment. A field that can be hidden or locked does not count as an unconditional requirement. Missing coverage produces an error naming the column:
 
@@ -352,7 +363,7 @@ a create could leave out `sku`, whose column the model requires: show the field 
 
 ### `default`
 
-Sets a fixed create value compatible with the column. Text inputs, textareas, selects, checkbox lists, radios, toggle buttons, toggles, checkboxes, date and time pickers, color pickers, hidden inputs, Markdown editors and code editors support it. All except `CodeEditor` also support `default_with`.
+`default` accepts a fixed value compatible with the column. Text inputs, textareas, selects, checkbox lists, radios, toggle buttons, toggles, checkboxes, date and time pickers, color pickers, hidden inputs, Markdown editors and code editors support it. All of these except `CodeEditor` also support `default_with`.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -372,7 +383,7 @@ A default rejected by runtime decoding stops boot; typed default methods reject 
 
 ### `default_with`
 
-Computes a create default from the panel user when the page opens. The result must fit the column; `None` can leave a nullable column empty.
+`default_with` calculates a Create value from the panel user opening the form. The result must fit the column; `None` leaves a nullable field empty.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -390,13 +401,13 @@ A wrong user type or incompatible result causes a server error. Use server assig
 
 ## Hide and disable
 
-Page-hidden, disabled and read-only fields are excluded from validation and writes. Updates retain their stored values. Create defaults do not fill excluded fields; use model defaults, resource hooks or server assignments.
+Page-hidden, disabled and read-only fields skip validation and writes. Edit retains their stored values. A Create default does not fill an excluded field; use model defaults, resource hooks or server assignments.
 
 Use [`visible_to`](field-authorization.md#show-a-field-to-some-users) for access restrictions and [`visible_when`](conditions.md#show-a-field-while-another-holds-a-value) for form-value conditions.
 
 ### `hidden_on`
 
-Omits a field for `Operation::Create`, `Edit` or `View`.
+`hidden_on` excludes a field from `Operation::Create`, `Edit` or `View`.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -411,7 +422,7 @@ DateTimePicker::new(Order::shipped_at).hidden_on(Operation::Create)
 
 ### `visible_on`
 
-Shows a field only for the specified operations. Repeated calls add allowed operations.
+`visible_on` limits a field to named operations. Repeat the method to allow several operations.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -426,7 +437,7 @@ TextInput::new(Order::number).visible_on(Operation::Create).visible_on(Operation
 
 ### `disabled`
 
-Displays an inactive field on every page. Its default controls create-page display only. The renderer uses muted text on an inset surface.
+`disabled` shows an inactive control with muted text on an inset surface. A default affects its Create display only.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A disabled SKU input holding AUD-1001, its text muted on an inset surface."}
 # use app::*;
@@ -441,7 +452,7 @@ TextInput::new(Product::sku).disabled()
 
 ### `disabled_on`
 
-Disables the field for one operation.
+`disabled_on` makes a control inactive for the named operation.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A disabled Customer id select showing Ethan Carter on the order’s edit page."}
 # use app::*;
@@ -456,7 +467,7 @@ Select::relationship(Order::customer_id, Customer::name).disabled_on(Operation::
 
 ### `read_only`
 
-Displays a value without editing, using a clear surface and dashed border to distinguish it from disabled controls.
+`read_only` displays the value without accepting edits. A clear surface and dashed border distinguish it from a disabled control.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A read-only Total input with a $ prefix holding 378.00, on a clear surface with a dashed border."}
 # use app::*;
@@ -471,9 +482,11 @@ TextInput::new(Order::total).prefix("$").read_only()
 
 ## Focus
 
+
+
 ### `autofocus`
 
-Requests focus when the page opens. If several visible fields request it, the first receives focus.
+`autofocus` requests focus when the page opens. The first visible field requesting it receives focus.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -492,63 +505,87 @@ TextInput::new(Product::name).required().autofocus()
 
 ### `column_span`
 
-Sets how many columns a field occupies. Fields span the form grid by default, but occupy one column in layouts declaring their own columns.
+`column_span` sets a fixed or responsive span. Fields fill a form row unless they specify a span; children of layouts with their own columns occupy one column by default.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {preview="Number 10263 and Total $378.00 share a row, with Notes spanning both columns below."}
 # use app::*;
-use halogen::form::{ContainerSize, Responsive, Textarea};
 use crate::models::Order;
-# fn main() { let _ =
-Textarea::new(Order::notes).column_span(Responsive::new(1).at(ContainerSize::Md, 2))
-# ; }
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.columns(2).components((
+        TextInput::new(Order::number).column_span(1),
+        TextInput::new(Order::total).prefix("$").column_span(1),
+        Textarea::new(Order::notes).rows(3).column_span(2),
+    ))
+}
+# fn main() {}
 ```
 
 [`column_span` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.column_span)
 
 ### `column_span_full`
 
-Spans every parent-grid column at every width.
+`column_span_full` fills every column at every container width. Other fields can share the preceding row.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {preview="Number and Shipping country share a row above a Notes textarea spanning the full grid."}
 # use app::*;
-use halogen::form::Textarea;
 use crate::models::Order;
-# fn main() { let _ =
-Textarea::new(Order::notes).rows(3).column_span_full()
-# ; }
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.columns(2).components((
+        TextInput::new(Order::number).column_span(1),
+        TextInput::new(Order::shipping_country).column_span(1),
+        Textarea::new(Order::notes).rows(3).column_span_full(),
+    ))
+}
+# fn main() {}
 ```
 
 [`column_span_full` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.column_span_full)
 
 ### `column_start`
 
-Chooses the starting column, counted from one.
+`column_start` sets a one-based starting column. Give the field a span too so that it leaves room for the other columns.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {preview="Number 10263 starts in column one and Total $378.00 in column three, with a gap between them."}
 # use app::*;
-use halogen::form::TextInput;
 use crate::models::Order;
-# fn main() { let _ =
-TextInput::new(Order::total).prefix("$").column_start(2)
-# ; }
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.columns(3).components((
+        TextInput::new(Order::number).column_span(1),
+        TextInput::new(Order::total)
+            .prefix("$")
+            .column_span(1)
+            .column_start(3),
+        TextInput::new(Order::shipping_country).column_span_full(),
+    ))
+}
+# fn main() {}
 ```
 
 [`column_start` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.column_start)
 
 ### `column_order`
 
-Changes visual order: negative values precede unordered components; positive values follow them. Responsive values can change that position at selected widths.
+`column_order` puts negative orders before unordered components and positive orders after them. It accepts `Responsive` values too. Keyboard and screen-reader order follow declaration order.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {preview="Total $378.00 appears before Number 10263, followed by Shipping country on the next row."}
 # use app::*;
-use halogen::form::{ContainerSize, Responsive, TextInput};
 use crate::models::Order;
-# fn main() { let _ =
-TextInput::new(Order::total).column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))
-# ; }
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.columns(2).components((
+        TextInput::new(Order::number).column_span(1),
+        TextInput::new(Order::total)
+            .prefix("$")
+            .column_span(1)
+            .column_order(-1),
+        TextInput::new(Order::shipping_country).column_span(1),
+    ))
+}
+# fn main() {}
 ```
-
-Keyboard and screen-reader order still follow declaration order.
 
 [`column_order` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.column_order)
 
@@ -558,7 +595,7 @@ Keyboard and screen-reader order still follow declaration order.
 
 ### `hint_action`
 
-Places a typed server action beside the hint as a link:
+`hint_action` adds a typed server action beside the hint as a link:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -607,7 +644,7 @@ This action fills shipping country from the customer. The user's save persists t
 
 ### `hint_client_action`
 
-Places a browser action beside the hint. `ClientAction::set` fills a field from another value or derivation; `ClientAction::copy` copies to the clipboard.
+`hint_client_action` adds a browser action beside the hint. Use `ClientAction::set` to fill from another value or derivation, or `ClientAction::copy` to copy to the clipboard.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Slug input holding aria-wireless-headphones, with a Generate from name link at the end of its label row."}
 # use app::*;
@@ -630,7 +667,7 @@ Set values pass normal server validation when the user saves.
 
 ## The panel's form defaults
 
-`Panel::form_defaults` sets panel-wide behavior. A field's explicit option overrides it:
+Set shared behavior with `Panel::form_defaults`. An explicit field option takes precedence:
 
 | By default | For the whole panel | For one field |
 |---|---|---|
@@ -659,7 +696,7 @@ Request defaults reach resource and relation-manager forms, schema and record pa
 
 ## Testing
 
-Inspect page props for field presentation and use [`FormData`](../testing/forms.md) to check writes and validation. This request omits a required SKU:
+Inspect page props to check presentation. Use [`FormData`](../testing/forms.md) for write and validation assertions, such as rejecting a product without a required SKU:
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;

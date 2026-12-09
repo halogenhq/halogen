@@ -7,20 +7,7 @@
         "components": [
             {
                 "component": "Callout",
-                "footerActions": [
-                    {
-                        "name": "copy-number",
-                        "label": "Copy number",
-                        "requiresConfirmation": false,
-                        "transform": {
-                            "type": "copy",
-                            "field": "number"
-                        }
-                    }
-                ],
-                "heading": "Gift order",
-                "description": "Leave the price off the packing slip.",
-                "status": "info"
+                "heading": "Check the shipping address"
             }
         ]
     },

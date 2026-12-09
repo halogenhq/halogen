@@ -12,7 +12,7 @@ prerequisites:
 filament: TagsInput
 ---
 
-`TagsInput` displays short text values as chips the user can add and remove.
+`TagsInput` turns a list of short text values into editable chips.
 
 ## Usage
 
@@ -112,6 +112,8 @@ Form construction panics and prevents boot if the separator is empty or contains
 
 ## Adding tags
 
+
+
 ### `suggestions`
 
 `TagsInput::suggestions` offers matching choices as the user types, without restricting tags to those suggestions.
@@ -136,15 +138,37 @@ TagsInput::new(Customer::tags).split_keys([SplitKey::Comma, SplitKey::Space])
 
 ## Look
 
+
+
 ### `tag_prefix`
 
-`TagsInput::tag_prefix` places display text before each tag inside its chip. The stored value excludes the prefix.
+`tag_prefix` adds text before each displayed tag without storing that prefix:
+
+```rust,standalone_crate {preview="Tags chips displaying #wholesale and #vip."}
+# use app::*;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((TagsInput::new(Customer::tags).tag_prefix("#"),))
+}
+# fn main() {}
+```
 
 [`tag_prefix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.tag_prefix)
 
 ### `tag_suffix`
 
-`TagsInput::tag_suffix` places display text after each tag, leaving the stored value untouched.
+`tag_suffix` adds text after each displayed tag without storing that suffix:
+
+```rust,standalone_crate {preview="Tags chips displaying wholesale customer and vip customer."}
+# use app::*;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((TagsInput::new(Customer::tags).tag_suffix(" customer"),))
+}
+# fn main() {}
+```
 
 [`tag_suffix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.tag_suffix)
 
@@ -167,6 +191,8 @@ TagsInput::new(Customer::tags).tag_prefix("#").color(Color::Info)
 [`color` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.color)
 
 ## Validation
+
+
 
 ### `min_items`
 
@@ -212,19 +238,43 @@ TagsInput::new(Customer::tags).tag_rules([Rule::alpha_dash(), Rule::max_length(2
 
 ## Order
 
+
+
 ### `reorderable`
 
-`TagsInput::reorderable` adds drag handles and saves tag order. On a handle, Space or Enter picks up a tag; arrows, Home and End move it; Space or Enter drops it. Arrow keys within the input still navigate chips.
+`reorderable` adds drag handles and preserves tag order. Space or Enter picks up a handle; arrows, Home and End move it; Space or Enter drops it. Input arrow keys still navigate chips.
+
+```rust,standalone_crate {preview="Wholesale and vip tags in stored order, each with a drag handle."}
+# use app::*;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((TagsInput::new(Customer::tags).reorderable(),))
+}
+# fn main() {}
+```
 
 [`reorderable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.reorderable)
 
 ### `reorderable_with_buttons`
 
-`TagsInput::reorderable_with_buttons` adds backward and forward movement buttons beside each handle.
+`reorderable_with_buttons` adds backward and forward controls beside each drag handle:
+
+```rust,standalone_crate {preview="Wholesale and vip tags with drag handles and backward and forward movement controls."}
+# use app::*;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((TagsInput::new(Customer::tags).reorderable_with_buttons(),))
+}
+# fn main() {}
+```
 
 [`reorderable_with_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.reorderable_with_buttons)
 
 ## Cleaning the value
+
+
 
 ### `trim`
 

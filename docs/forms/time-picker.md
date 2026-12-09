@@ -12,7 +12,7 @@ prerequisites:
 filament: TimePicker
 ---
 
-`TimePicker` edits a time of day with neither a date nor a time zone.
+`TimePicker` collects a time of day independently of any date or time zone.
 
 ## Usage
 
@@ -91,6 +91,8 @@ Labels, helper text and access restrictions use the shared [field options](field
 
 ## Values
 
+
+
 ### `default`
 
 `TimePicker::default` supplies the Create time, including when the create request omits the field.
@@ -118,17 +120,39 @@ TimePicker::new(Order::deliver_after).default(civil::time(17, 0, 0, 0))
 
 ### `without_seconds`
 
-`TimePicker::without_seconds` limits entered times to hours and minutes. Seconds otherwise appear unless the panel's [form defaults](field-basics.md) hide them. Saving without editing the field preserves stored seconds.
+`without_seconds` shows hours and minutes. The panel’s [form defaults](field-basics.md) can also omit seconds. Saving an untouched value preserves its stored seconds.
+
+```rust,standalone_crate {preview="A Deliver after picker holding 18:30 with no seconds segment."}
+# use app::*;
+use crate::models::Order;
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((TimePicker::new(Order::deliver_after).without_seconds(),))
+}
+# fn main() {}
+```
 
 [`without_seconds` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.without_seconds)
 
 ### `seconds`
 
-`TimePicker::seconds` shows the seconds segment even when the panel default hides it.
+`seconds` shows a seconds segment even when panel defaults omit it:
+
+```rust,standalone_crate {preview="A Deliver after picker with hour, minute and second segments holding 18:30:00."}
+# use app::*;
+use crate::models::Order;
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((TimePicker::new(Order::deliver_after).seconds(),))
+}
+# fn main() {}
+```
 
 [`seconds` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.seconds)
 
 ## Bounds
+
+
 
 ### `min_time`
 
@@ -162,7 +186,19 @@ TimePicker::new(Order::deliver_after).minutes_step(15)
 
 ### `native`
 
-`TimePicker::native` uses the browser's time input with the configured bounds. It omits the designed stepped-time list; server validation still checks the minute step.
+`native` uses the browser’s time input with the configured bounds. It omits the designed stepped-time list; the server still validates a minute step. Appearance follows the browser and locale.
+
+```rust,standalone_crate {preview="A native Deliver after time input holding 18:30."}
+# use app::*;
+use crate::models::Order;
+use halogen::form::*;
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((TimePicker::new(Order::deliver_after)
+        .without_seconds()
+        .native(),))
+}
+# fn main() {}
+```
 
 [`native` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.native)
 
