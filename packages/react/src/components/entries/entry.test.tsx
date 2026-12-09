@@ -72,7 +72,12 @@ describe('EntryView', () => {
         expect(group.querySelector('.text-end')?.querySelector('p')?.textContent).toBe('42');
         cleanup();
         render(<EntryView component={{ ...entry, inlineLabel: true }} value={42} />);
-        expect(screen.getByRole('group', { name: 'Views' }).dataset.orientation).toBe('horizontal');
+        const inline = screen.getByRole('group', { name: 'Views' });
+        expect(inline.dataset.orientation).toBe('horizontal');
+        // The label keeps its column beside a long value, level with its first line.
+        expect(inline.className).toContain('items-start');
+        expect(inline.className).not.toContain('items-center');
+        expect(screen.getByText('Views').className).toContain('flex-none!');
     });
 
     it('formats its value as a text column does', () => {

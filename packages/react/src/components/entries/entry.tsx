@@ -93,13 +93,20 @@ export function EntryView({ component, value, url, renderSchema, renderSuffixAct
         );
     }
     return (
-        <Field role="group" aria-labelledby={labelId} orientation={inlineLabel ? 'horizontal' : 'vertical'}>
+        // An inline label keeps its column, which the registry's horizontal field would grow, level with the value's
+        // first line.
+        <Field
+            role="group"
+            aria-labelledby={labelId}
+            orientation={inlineLabel ? 'horizontal' : 'vertical'}
+            className={cn(inlineLabel && 'items-start')}
+        >
             <FieldTitle
                 id={labelId}
                 className={cn(
                     'text-xs font-medium text-muted-foreground',
                     hiddenLabel && 'sr-only',
-                    inlineLabel && 'w-32 shrink-0 pt-0.5 sm:w-40',
+                    inlineLabel && 'w-32 flex-none! pt-0.5 sm:w-40',
                 )}
             >
                 {label}
