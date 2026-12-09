@@ -30,11 +30,12 @@ use self::actions::ClearMyDrafts;
 use self::auth::StaffLogin;
 use self::components::{LocationColumn, LocationEntry, MapPicker};
 use self::navigation::Desk;
-use self::pages::CalendarPage;
+use self::pages::{CalendarPage, EditPublicationProfilePage, RegisterPublicationPage};
 use self::resources::PostResource;
 use self::widgets::NextMeetupData;
 use crate::models::{
-    ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, PostPolicy, SavedView, User,
+    ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, PostPolicy, Publication, SavedView,
+    User,
 };
 use crate::policies::{AdminPolicy, PortalPolicy};
 use crate::write;
@@ -69,7 +70,13 @@ pub fn panel() -> Panel<User> {
         // `GITHUB_CLIENT_SECRET` are set: the public deployment has no OAuth app, so it shows none.
         .social_login([Provider::github()])
         // Admins act as a writer from the Staff list to see what they see.
-        .impersonation();
+        .impersonation()
+        // The publisher's titles, The Forge and The Anvil: each owns its posts, sections, tags, newsletter and
+        // readers, under `/admin/forge` and `/admin/anvil`, and the staff switch between the titles they work for
+        // in the publication menu, where the admins launch a title and edit the current one's profile.
+        .tenant::<Publication>()
+        .tenant_registration::<RegisterPublicationPage>()
+        .tenant_profile::<EditPublicationProfilePage>();
     // Staff log in with a second factor that they set up on their profile: their authenticator app, with
     // recovery codes for a lost phone, a code by email, or a passkey. Admins and editors must have one. A public
     // deployment's visitors share its accounts, where one visitor's second factor would lock the others out.

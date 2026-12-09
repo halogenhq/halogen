@@ -17,7 +17,7 @@ use crate::admin::actions::{EmailSelectedSubscribers, UnsubscribeSelected};
 use crate::admin::navigation::Desk;
 use crate::admin::widgets::{AudienceGrowth, SubscribersByStatus};
 use crate::http::handlers::subscriptions;
-use crate::models::{EDITIONS, Subscriber, SubscriberPolicy, SubscriberStatus, User};
+use crate::models::{EDITIONS, Publication, Subscriber, SubscriberPolicy, SubscriberStatus, User};
 
 /// The languages the newsletter is written in.
 const LOCALES: [(&str, &str); 2] = [("en", "English"), ("vi", "Vietnamese")];
@@ -39,6 +39,8 @@ pub struct SubscriberInput {
 #[halogen::resource(
     model = Subscriber,
     policy = SubscriberPolicy,
+    tenant = Publication,
+    tenant_ownership_relationship = Subscriber::publication_id,
     input = SubscriberInput,
     view = true,
     database_transactions = false,

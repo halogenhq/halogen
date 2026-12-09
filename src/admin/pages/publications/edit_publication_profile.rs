@@ -18,9 +18,10 @@ pub struct PublicationProfile {
     pub color: Option<String>,
 }
 
-/// The current title's profile, at `{publication}/profile`, which the publication menu links to for the admins,
-/// whom the policy's `update` lets edit it: its name, its tagline, its logo and its accent.
-#[halogen::page(slug = "profile", title = "Publication profile", policy = PublicationPolicy::update)]
+/// The current title's profile, at `{publication}/publication` beside the user's own `profile`, which the publication
+/// menu links to for the admins, whom the policy's `update` lets edit it: its name, its tagline, its logo and its
+/// accent.
+#[halogen::page(slug = "publication", title = "Publication profile", policy = PublicationPolicy::update)]
 impl EditPublicationProfilePage {
     fn components(form: Form<PublicationProfile>) -> Form<PublicationProfile> {
         form.components((

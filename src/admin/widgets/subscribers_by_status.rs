@@ -13,10 +13,11 @@ impl Widget for SubscribersByStatus {
 
     const HEADING: Option<&'static str> = Some("Subscribers by status");
 
-    async fn content(_context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
+    async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
         let mut counts = Vec::with_capacity(SubscriberStatus::VALUES.len());
         for status in SubscriberStatus::VALUES {
-            let count = Subscriber::query()
+            let count = context
+                .scope::<Subscriber>(Subscriber::query())
                 .filter(Subscriber::status.eq(*status))
                 .count()
                 .await?;

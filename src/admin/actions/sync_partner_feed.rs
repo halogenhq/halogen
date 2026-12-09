@@ -7,7 +7,7 @@ use laravel::http::client;
 use serde::Deserialize;
 
 use crate::admin::resources::PostResource;
-use crate::models::{Post, PostPolicy, User};
+use crate::models::{Post, PostPolicy, Publication, User};
 
 /// Where the syndication partners offer their articles to the magazine.
 #[derive(Clone, Section)]
@@ -50,11 +50,14 @@ impl ResourceAction<PostResource> for SyncPartnerFeed {
     async fn handle(user: &User, _input: ()) -> laravel::Result<ActionResult> {
         let url = laravel::config().section::<PartnerFeedConfig>().url.clone();
         let articles: Vec<FeedArticle> = client::get(&url).ensure_successful().await?.json()?;
+        // The partner syndicates to the title whose posts the editor syncs.
+        let publication = halogen::tenancy::key::<Publication>()?;
         // A filed article is locked as it's read, so that an editor's save waits for the sync's.
         let (filed, updated) = db::transaction_with_attempts(3, async |_| {
             let (mut filed, mut updated) = (0, 0);
             for article in &articles {
                 let found = Post::query()
+                    .filter(Post::publication_id.eq(publication))
                     .filter(Post::canonical_url.eq(article.url.as_str()))
                     .lock_for_update()
                     .first()
@@ -69,6 +72,7 @@ impl ResourceAction<PostResource> for SyncPartnerFeed {
                     }
                     None => {
                         Post::create()
+                            .publication_id(publication)
                             .user_id(user.id)
                             .title(article.title.clone())
                             .excerpt(article.excerpt.clone())

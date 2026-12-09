@@ -3,12 +3,13 @@ use halogen::events::{ACTOR, PANEL};
 use laravel::queue::{Queueable, job};
 use serde_json::Value;
 
-use crate::models::ActivityEntry;
+use crate::models::{ActivityEntry, Publication};
 
-/// Updates the website's search index with a saved post, and notes in the activity log who saved it.
-/// `PostResource::after_save` dispatches it, so it runs once the save commits, for the staff member
-/// who saved: the job inherits the request's hidden `halogen.actor` and `halogen.panel` context values.
-/// A job's writes dispatch no write events, so it writes its entry itself.
+/// Updates the website's search index of the post's title with a saved post, and notes in the activity log who
+/// saved it. `PostResource::after_save` dispatches it, so it runs once the save commits, for the staff member who
+/// saved, under the title that the save ran under: the job inherits the request's hidden `halogen.actor` and
+/// `halogen.panel` context values, and the tenant's, which `halogen::tenancy::key` reads. A job's writes dispatch
+/// no write events, so it writes its entry itself.
 #[derive(Queueable)]
 pub struct ReindexPost {
     pub post_id: i64,
@@ -24,7 +25,7 @@ impl ReindexPost {
             record_key: Some(self.post_id.to_string()),
             event: "reindexed".to_owned(),
             batch: None,
-            tenant: None,
+            tenant: Some(halogen::tenancy::key::<Publication>()?.to_string()),
             changes: Vec::new(),
         })
         .await

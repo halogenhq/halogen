@@ -13,7 +13,7 @@ use crate::admin::widgets::{
     AudienceOverview, NewSubscribers, NextMeetup, PendingComments, PostsByCategory, WriterFees,
 };
 use crate::models::{
-    Category, CategoryPolicy, Comment, PostPolicy, Subscriber, SubscriberPolicy, SubscriberStatus, User,
+    Category, CategoryPolicy, Comment, PostPolicy, Publication, Subscriber, SubscriberPolicy, SubscriberStatus, User,
 };
 
 /// What the dashboards' widgets count, from the query string, as `filters[from]=2026-11-01`: the
@@ -153,6 +153,7 @@ impl PageAction<AudienceDashboard> for RemoveBouncedReaders {
 
     async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
         let removed = Subscriber::query()
+            .filter(Subscriber::publication_id.eq(halogen::tenancy::key::<Publication>()?))
             .filter(Subscriber::status.eq(SubscriberStatus::Bounced))
             .delete()
             .await?;

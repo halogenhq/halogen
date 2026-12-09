@@ -1,20 +1,24 @@
 use laravel::auth::{Access, policy};
-use laravel::model::{BelongsToMany, Faker, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, BelongsToMany, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::models::{Post, Role, User};
+use crate::models::{Post, Publication, Role, User};
 
 /// A topic that posts are tagged with, through the `post_tag` join table, curated by the editors
 /// from a post.
 #[model]
 pub struct Tag {
     pub id: i64,
+    /// The title that the tag belongs to.
+    pub publication_id: i64,
     pub name: String,
     /// The hashtag, lowercase and without dashes, that editors paste into social posts.
     pub handle: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
+    #[belongs_to]
+    pub publication: BelongsTo<Publication>,
     #[belongs_to_many]
     pub posts: BelongsToMany<Post>,
 }
@@ -62,6 +66,7 @@ impl TagFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Tag> {
         let name = fake.unique().word();
         create!(Tag {
+            publication: Publication::factory(),
             handle: name
                 .to_lowercase()
                 .replace(|char: char| !char.is_ascii_alphanumeric(), ""),

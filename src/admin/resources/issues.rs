@@ -12,7 +12,8 @@ use laravel::time::{Timestamp, Weekday};
 use crate::admin::actions::{SendIssue, SendTestIssue};
 use crate::admin::navigation::Desk;
 use crate::models::{
-    HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Post, SponsorBlock, StoryBlock, SubscriberTag, User,
+    HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Post, Publication, SponsorBlock, StoryBlock,
+    SubscriberTag, User,
 };
 
 /// The time zone that the newsletter goes out in.
@@ -31,6 +32,8 @@ fn next_monday_morning() -> Option<Timestamp> {
 #[halogen::resource(
     model = Issue,
     policy = IssuePolicy,
+    tenant = Publication,
+    tenant_ownership_relationship = Issue::publication_id,
     discussions,
     navigation_icon = Icon::Send,
     navigation_group = Desk::Audience,
