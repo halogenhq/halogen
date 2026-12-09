@@ -188,13 +188,13 @@ help: the following traits which provide `create` are implemented but not in sco
    |
  1 + use halogen::SavedViewStore;
    |
+ 1 + use halogen::ai::AccessTokenStore;
+   |
  1 + use halogen::collaboration::CollaborationDraftStore;
    |
  1 + use halogen::store::RecordStore;
    |
- 1 + use laravel::workflow::erased_store::ErasedStore;
-   |
-   = and 2 other candidates
+   = and 3 other candidates
 
 error[E0599]: no method named `update` found for mutable reference `&mut !` in the current scope
   --> tests/ui/model_that_is_not_a_model.rs:11:1
