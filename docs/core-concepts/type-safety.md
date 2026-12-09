@@ -122,10 +122,12 @@ error[E0277]: `CustomerPolicy` lacks a method that `#[halogen::resource]` author
  7 |     policy = CustomerPolicy,
    |              ^^^^^^^^^^^^^^ this policy needs `view_any`, `create`, `update` and `delete`
    |
+   = note: a resource's policy has `pub fn view_any(user: &User)`, `pub fn create(user: &User)`, `pub fn update(user: &User, record: &Post)` and `pub fn delete(user: &User, record: &Post)`, and with `view = true`, `pub fn view(user: &User, record: &Post)`
+   = note: a resource with `soft_deletes` also has `pub fn restore(user: &User, record: &Post)` and `pub fn force_delete(user: &User, record: &Post)`
    = note: each returns `bool`, `Access`, or a `laravel::Result` of either, and may be `async`
 ```
 
-Here `CustomerPolicy` had no `view_any`.
+Here `CustomerPolicy` had no `view_any`. The compiler reports the one error, however many places the resource authorizes with the missing method.
 
 **An action of another resource.** Actions are types, and `MarkAsShipped` implements `Action<OrderResource>`. Running it on products in a test, `call_action::<ProductResource, MarkAsShipped>(..)`, is "`MarkAsShipped` isn't an action of `ProductResource`".
 
@@ -177,9 +179,9 @@ The last layer is the request, where Halogen fails closed:
 
 Filament names columns by string: `TextInput::make('title')`. A typo there, or a column renamed in a migration, shows up as a blank field or an exception when someone opens the page. Halogen's builders take `Product::name`, which the compiler resolves. Renaming a column in the model makes every place that names it fail to compile, and the compiler lists them.
 
-Types also carry meaning. A `Decimal` column gets a money mask and exact sums, a `bool` column gets a toggle, and an `Option` column decides whether a field may be left empty. Options that don't apply aren't there to be misused.
+Types also carry meaning. A `Decimal` column keeps its exact digits from the input to the database, a `bool` column takes a toggle, and an `Option` column is what lets a field be left empty. Options that don't apply aren't there to be misused.
 
-The trade-offs are real. A model needs its `halogen::columns!` line. A form or a table takes at most 32 components in one tuple, and a longer list calls `.columns(..)` again. Rust's compile times apply to your panel, and a macro-heavy crate takes longer to build than a PHP file takes to save. In exchange, the mistakes on this page never reach a user.
+The trade-offs are real. A model needs its `halogen::columns!` line. A form or a table takes at most 32 components in one tuple, and a longer list calls `.components(..)` or `.columns(..)` again. Rust's compile times apply to your panel, and a macro-heavy crate takes longer to build than a PHP file takes to save. In exchange, the mistakes on this page never reach a user.
 
 ## See also
 

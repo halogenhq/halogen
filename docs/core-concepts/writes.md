@@ -147,7 +147,7 @@ The steps above aren't the edit page's: they are the resource's. A simple resour
 
 **Stale saves on by default.** Filament keeps the last write and drops the first without a word. Halogen compares versions on every save, and answers a conflict with a redirect and a merge rather than an error status, because Inertia reserves `409` for its own version checks.
 
-The cost is work per write: a row lock, a transaction and an event for each record, also in a bulk action of 500.
+The cost is work per record: a bulk action over 500 orders loads, authorizes and writes 500 records and dispatches 500 events, where one `UPDATE` would have changed them all.
 
 ## See also
 

@@ -22,9 +22,9 @@ A panel's records can be reached three ways: through its pages in a browser, thr
 | Who uses it | People, in a browser | AI clients acting for a user | Scripts and services acting for a user |
 | Where | `/admin/...` | `/admin/mcp` | `/admin/api/...` |
 | How it signs in | The session, after the login page | A personal access token or OAuth 2.1, as the user | A personal access token or OAuth 2.1, as the user |
-| Turned on with | The panel | `Panel::mcp(Mcp::new())` | `Panel::api(Api::new())` |
+| Turned on with | Every panel, unless `Panel::without_ui()` | `Panel::mcp(Mcp::new())` | `Panel::api(Api::new())` |
 | What a resource exposes by default | Everything it declares | Reads, under the policies | Nothing |
-| How a delete is confirmed | The panel's confirmation modal | The client asks the user, through MCP elicitation | The request itself; an `If-Match` precondition guards updates |
+| How a delete is confirmed | The panel's confirmation modal | The client asks the user, through MCP elicitation | The request itself, with an `If-Match` precondition on the record's version |
 | How errors read | Field errors and toasts | Tool errors that name each field | `application/problem+json`, one entry per failed input |
 
 ## Opening the doors
@@ -107,7 +107,7 @@ Whichever door a request comes through, it reaches the resource's own handlers, 
 
 - **The user.** An AI client or a script signs in as a user of the panel, never as a service account. Everything it does is something that user could do.
 - **The policies, and only narrower.** What a call may do is the intersection of the user's policies, the credential's scopes (`read`, `write`, `delete` and `actions`, optionally per resource) and what the resource exposes through that door. A token narrows what the user may do, and nothing widens it.
-- **The scope.** A record outside the user's `query` scope or tenant is "not found" through every door, as it is a `404` on the pages.
+- **The scope.** A record outside the user's `query` scope or tenant is "not found" through every door, as it is a `404` on the pages. In a panel with tenants, the MCP server and the API answer under the tenant's path, `/admin/{tenant}/mcp` and `/admin/{tenant}/api/...`, with the same membership check.
 - **The projection.** Lists carry the table's columns and single records the View page's, narrowed by `visible_to`. `.without_fields([..])` keeps a field that the user may see away from one door. `PasswordHash` values, hidden fields and undeclared columns never leave the server.
 - **The write path.** Creates, updates, deletes and actions run [the life of a write](writes.md): validation, hooks, the transaction, the version check and the write events.
 - **The log.** Each write event carries its origin, so the activity log reads "Sam Rivera via Claude" or "via the API" beside a change made through those doors.
@@ -117,7 +117,7 @@ Whichever door a request comes through, it reaches the resource's own handlers, 
 
 **What's exposed by default.** The pages show what a resource declares. MCP lets an AI client describe, list, read and search every resource under its policies, because a user consents to each client with its scopes, and writes are opt-in per resource and per action. The API exposes nothing until a resource opts in, because an API route has no per-client consent.
 
-**How destructive work is confirmed.** On the pages, an action that requires confirmation opens a modal. Through MCP, a delete or a destructive action answers first with a request for the user's confirmation, signed and bound to the user, the tool and its arguments; only the retried call with the user's acceptance runs. A client that can't ask the user is sent to the panel's own confirmation modal.
+**How destructive work is confirmed.** On the pages, an action that requires confirmation opens a modal. Through MCP, a delete or a destructive action answers first with a request for the user's confirmation, signed and bound to the user, the tool and its arguments; only the retried call with the user's acceptance runs. A client without form elicitation sends the user to the panel's own confirmation modal through a link, and the action runs there. A client that can do neither is refused.
 
 **How stale writes are caught.** The pages send the version the form loaded. An MCP client sends the version token that `get-record` returned. An API client sends `If-Match` with the record's `ETag`: without it, an update answers `428 Precondition Required`, and with a stale one `412 Precondition Failed` with the current representation. In each case, a stale write writes nothing.
 

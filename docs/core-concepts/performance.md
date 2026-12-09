@@ -15,9 +15,9 @@ A panel's speed comes down to three questions: how much work each request does o
 
 A request runs the panel's middleware, asks the access rule once, and builds the page's props. Each prop of the list and record pages is a closure that runs only when the visit asks for it:
 
-- **A full visit** to Shop's orders list computes the records of the page, what the user may do with each, the list's query, the filters' options and the page's heading. The tab counts for Pending and Processing load right after the page, so the rows don't wait for them.
+- **A full visit** to Shop's orders list computes the records of the page, what the user may do with each, the list's query and the page's heading. The tab counts for Pending and Processing load right after the page, so the rows don't wait for them.
 - **A partial reload** computes only the props it names. The bell's unread count reloads alone, without reading a single order.
-- **The resource's schema** and the sidebar go to the browser once, which keeps them under a key that changes only when what the user may see changes.
+- **The resource's schema**, the sidebar, the user menu and the translations go to the browser once, which keeps them under a key that changes only when what they hold changes.
 - **Widgets** load when they come into view, each with its own request.
 
 The queries themselves stay lean. A relationship filter's options are a prop of their own, read on a full visit and skipped by a partial reload, and a filter over more than 50 related records searches them rather than listing them all. The labels of the selected options load in one `in (..)` query. A relationship column eager-loads its related records rather than querying per row.
@@ -63,7 +63,7 @@ A visit to another page of the same list carries the total it counted, so paging
 
 ## Searching
 
-A table's search matches each word against its searchable columns, ignoring case and accents. How it reaches the database is the table's `search_mode`:
+A table's search matches each word against its searchable columns, ignoring case and accents, except on SQLite, whose `like` folds the case of ASCII letters alone. How it reaches the database is the table's `search_mode`:
 
 - **`SearchMode::Contains`**, the default, matches each word inside each column. No index can serve a match in the middle of a value, so it scans the rows; fine for thousands, slow for millions.
 - **`SearchMode::Trigram`** matches the same way through a trigram index on PostgreSQL.
@@ -86,9 +86,9 @@ CI holds the size with `size-limit` budgets, gzip measured, on three parts of th
 
 ## The benchmark
 
-The benchmark in `examples/demo/benches/panel` runs Halogen's reference app with 10,000 and 1,000,000 rows in its largest tables, on PostgreSQL, MySQL, MariaDB and SQLite. Each case sends the request the panel's page sends, through the application's routing, middleware, policies, Halogen and the database, built in release mode: a list plain, searched, sorted and filtered, a count, a save, a bulk delete, a partial reload, an export and a global search. For each case it records the p50 and p99 latency, the queries run, the payload after gzip, the peak memory, and each page's JavaScript.
+The benchmark in `examples/demo/benches/panel` runs Halogen's reference app with 10,000 and 1,000,000 rows in its largest tables, on PostgreSQL, MySQL, MariaDB and SQLite. Each case sends the request the panel's page sends, through the application's routing, middleware, policies, Halogen and the database, built in release mode: a list plain, searched, sorted, filtered and paged deep, an edit page, a save, a bulk delete of 50 records, the bell's partial reload, an export of the whole list and the dashboard. For each case it records the p50 and p99 latency, the queries run, the payload after gzip, the peak memory, and each page's JavaScript.
 
-The `bench` workflow runs it on every change, on every engine, and keeps each run's report. A pull request fails where it does worse than the main branch's latest report: one more query, a payload or bundle over 5% larger, a heap over 25% larger, or a median over 30% slower. A change that is meant to cost more passes with the `accept-bench-regression` label and a reason. The latest reports are the bench workflow's artifacts on GitHub, and [Halogen and its alternatives](../project/alternatives.md) publishes the figures of each release.
+The `bench` workflow runs it on every engine for each pull request that touches the crates or the demo, and on each push to the main branch, and keeps each run's report. A pull request fails where it does worse than the main branch's latest report: one more query, a payload or bundle over 5% larger, a heap over 25% larger, or a median over 30% slower. A change that is meant to cost more passes with the `accept-bench-regression` label and a reason. The latest reports are the bench workflow's artifacts on GitHub, and [Halogen and its alternatives](../project/alternatives.md) publishes the figures of each release.
 
 ```shell
 DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 \

@@ -65,8 +65,8 @@ Keys are camelCase, with Filament's names where Filament has the concept (`maxLe
 
 Each page is an Inertia page component, named by its kind: `Halogen/Resources/Index` for a list, `Halogen/Resources/Edit` for an edit page, `Halogen/Dashboard`, `Halogen/Auth/Login`. Its props are Rust types too, so every page's props have one definition:
 
-- **Shared props**, on every page: the panel with its brand, sidebar and user menu, the logged-in user as a typed `PanelUser`, the messages of the request's locale, the bell's unread count, and the toasts that the last request flashed.
-- **The resource**, on its pages: its labels, slug, form, table, infolist, breadcrumbs and heading, each in the request's locale. It carries the schema's version as `v`.
+- **Shared props**, on every page: the panel with its brand, sidebar and user menu, the logged-in user as a typed `PanelUser`, the messages of the request's locale and the bell's unread count. The toasts that the last request flashed come with them.
+- **The resource**, on its pages: its labels, slug, form, table and infolist, worded in the request's locale. It carries the schema's version as `v`. Beside it, the page carries its heading and breadcrumbs.
 - **The data**: the page of records, or the one record, with what the user may do with each, the list's query, the tab counts, the widgets' data.
 
 The types are generated into TypeScript in `@halogenhq/core`, so a renderer that misses a page or reads a renamed key fails to compile. Halogen's test helpers read every page a test receives into its Rust type, so a key renamed on the server fails a test too.
@@ -75,7 +75,7 @@ The types are generated into TypeScript in `@halogenhq/core`, so a renderer that
 
 The schema is built for one user on one request. What that user may not read stays on the server:
 
-- **Columns the page doesn't show.** `#[halogen::resource]` generates a struct per page with the route key, the record's title and the columns its table or form shows. A column with no field or table column has no place in it, so a `Customer`'s columns that no page shows can't reach the browser by mistake. `PasswordHash` values and the model's `#[serde(skip)]` fields never enter it.
+- **Columns the resource doesn't show.** `#[halogen::resource]` generates a struct for each resource with the route key, the record's title and the columns its table or form shows, and the pages receive their records as that struct. A column with no field or table column has no place in it, so a `Customer`'s columns that no page shows can't reach the browser by mistake. `PasswordHash` values and the model's `#[serde(skip)]` fields never enter it.
 - **Fields hidden from the user.** A field behind `visible_to` is left out of the form, and its value out of the record, for a user the policy method refuses. A field the user may see but not change arrives read-only, and the server ignores what it would send.
 - **Policies and closures.** A policy method, a hook, a scope or a closure such as `icon_using` runs on the server, and only its answer is sent: which rows offer Delete, which icon a row shows. A condition that hides a field as the user types, such as `visible_when(field(Order::status).eq(..))`, is the one kind of logic that travels, as data: the browser evaluates it while the user edits, and the server evaluates it again on the values it receives.
 - **Options the user may not pick.** A relationship select's options come from the related resource's scoped query, on request, so a user sees only the categories they may view. A key outside those options fails validation.
@@ -84,7 +84,7 @@ The schema is built for one user on one request. What that user may not read sta
 
 ## The browser keeps what doesn't change
 
-A resource's schema is the same from one visit to the next for the same user and locale. The panel sends it as an Inertia `once` prop, under a key that hashes the schema the user may see. The list, create and edit pages share it, so moving between them sends it once. When a deployment or a change of role changes what the user may see, the key changes and the browser takes the new schema.
+A resource's schema is the same from one visit to the next for the same user and locale. The panel sends it as an Inertia `once` prop, under a key that hashes the schema the user may see. The list, create and edit pages share it, so moving between them sends it once. When a deployment or a change of role changes what the user may see, the key changes and the browser takes the schema again.
 
 The browser keeps every page in its history, props included. The panel encrypts that history and drops the key at logout, so records shown before logout can't be restored from the history after it.
 

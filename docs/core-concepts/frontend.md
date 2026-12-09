@@ -46,7 +46,7 @@ The renderer decides which bundle the pages load, the import map your own module
 
 `halogen-react` holds the React renderer's built bundle and embeds it into your binary with `laravel::embed!`. The panel serves it from `/vendor/halogen-react/`, compressed, each file at its content hash and cached by the browser as immutable. A release build is one binary with the whole panel inside, so deploying it takes no `npm install`, no asset build and no copy of files into `public/`.
 
-A new release of the bundle changes the hashes, which joins the panel's Inertia version, so pages already open reload once when you deploy a release with a different bundle.
+The bundle's hashes are part of the panel's Inertia version, so pages already open reload once when you deploy a release with a different bundle.
 
 ## When you write TSX
 

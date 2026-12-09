@@ -16,8 +16,8 @@ Most of what a panel does, and most of what surprises you about it, follows from
 
 1. **The panel's routes.** The panel registers its routes under its own path, `/admin`, with a middleware stack of its own. Your application's `web` group never sees the request.
 2. **The panel's middleware.** Compression, encrypted cookies, the session, the request's locale, the user's light or dark appearance, Inertia, and the CSRF check run in that order, then any middleware you add with `Panel::middleware`.
-3. **Who the user is.** `Authenticate` sends a guest to the panel's login page and remembers the URL they asked for. A logged-in user meets the panel's access rule, `AdminPolicy::view_panel` in Shop. A user it refuses gets a `403`.
-4. **The gates.** A user who must verify their email address, answer a second-factor challenge, set up a second factor or confirm their password is stopped at that page before any other. Middleware you add with `Panel::auth_middleware` runs here.
+3. **Who the user is.** `Authenticate` sends a guest to the panel's login page and remembers the URL they asked for. A logged-in user meets the panel's access rule, `AdminPolicy::view_panel` in Shop. A user it refuses gets a `403`. Middleware you add with `Panel::auth_middleware` runs next.
+4. **The gates.** A user who must verify their email address, answer a second-factor challenge, set up a second factor or confirm their password is stopped at that page before any other.
 5. **The tenant.** In a panel with tenants, the panel finds the tenant that the URL or the host names. A tenant that doesn't exist and one the user doesn't belong to both answer `404`. The tenant's key goes into the request's hidden context, where every query of the request reads it.
 6. **The handler.** The resource's handler asks the policy, `OrderPolicy::update` for an edit page. It looks the record up by its route key within the tenant's records and the resource's `query` scope. A record outside the scope, or a key that doesn't parse as the model's key type, answers `404`.
 7. **The props.** The handler builds the page's props: the resource's [schema](schema.md) as this user may see it, the record cut down to the columns the page shows, what the user may do with it, the page's heading and breadcrumbs. Each prop is a closure that runs only when the visit asks for it.
@@ -25,8 +25,9 @@ Most of what a panel does, and most of what surprises you about it, follows from
 9. **The renderer.** In the browser, the [renderer](frontend.md) draws the page from its props. The browser keeps the page in its history, encrypted with a key that the logout drops.
 
 ```text
-request ─► panel routes ─► panel middleware ─► Authenticate ─► gates ─► tenant
-        ─► handler: policy, scope, record ─► props ─► Inertia response ─► renderer
+request ─► panel routes ─► panel middleware ─► Authenticate ─► auth middleware
+        ─► gates ─► tenant ─► handler: policy, scope, record ─► props
+        ─► Inertia response ─► renderer
 ```
 
 ## The checks run on every request
@@ -37,7 +38,7 @@ The access rule runs once per request even when several parts of the page ask fo
 
 ## A write takes the same road
 
-When the staff member saves the order, the browser sends the form to the same URL with Inertia. The request passes the same middleware, the CSRF check, the access rule, the gates and the tenant. The handler then runs the steps of [the life of a write](writes.md): the policy, the version check, validation, the hooks, the write and its event, in a transaction. It answers with a redirect and a toast, and the browser follows the redirect with a visit that asks only for the props that changed.
+When the staff member saves the order, the browser sends the form with Inertia as a `PATCH` to `/admin/orders/10263`. The request passes the same middleware, the CSRF check, the access rule, the gates and the tenant. The handler then runs the steps of [the life of a write](writes.md): the policy, the version check, validation, the hooks, the write and its event, in a transaction. It answers with a redirect and a toast, and the browser follows the redirect with a visit that asks only for the props that changed.
 
 A save whose session expired meanwhile doesn't lose the form. The CSRF check fails, and the panel answers an Inertia visit with a redirect back and a toast that asks the user to try again, so the page and what they typed stay.
 

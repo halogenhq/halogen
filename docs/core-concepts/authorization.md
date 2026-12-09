@@ -26,7 +26,7 @@ Each resource names a policy, and calls its methods by name before it reads or w
 | `view(user, record)` | The View page, when the resource sets `view = true` |
 | `delete(user, record)` | A delete, and each record of a bulk delete |
 | `restore(user, record)`, `force_delete(user, record)` | Restoring a record from the trash, and deleting it for good, on a resource with soft deletes |
-| `export(user)`, `import(user)` | Exports and imports; optional, falling back on `view_any` and `create` |
+| `export(user)`, `import(user)` | Optional. An export asks `view_any`, then `export` when the policy has it. An import asks `import`, or else `create`, and each row again as the save it makes |
 
 A method returns a `bool`, a `laravel::auth::Access`, or a `laravel::Result` of either, and may be `async` when it reads the database. `Access` carries a reason, which the user sees. Shop's orders are taken and shipped by the whole team, and deleted only by an admin:
 
