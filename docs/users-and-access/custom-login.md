@@ -13,13 +13,13 @@ prerequisites:
 filament: login
 ---
 
-Customize the login form or check extra input before the panel checks credentials. The panel keeps its login throttles and uniform credential errors.
+Customize account forms and validate extra input before the panel checks credentials or reset tokens.
 
-Before you start: read [Login, password reset and email verification](auth-pages.md) for what the panel's own pages do.
+Before you start: read [Login, password reset and email verification](auth-pages.md) for the built-in flows and their limits.
 
 ## Lay out the login form
 
-A login page is a type that implements `halogen::auth::Login`, and `Panel::login` makes it the panel's. Its `form` arranges the panel's fields. This login adds a notice for Shop's team:
+Implement `halogen::auth::Login` to build a login form. This page places a notice above the supplied fields:
 
 ```rust,standalone_crate {title="src/admin/login.rs"}
 # use app::*;
@@ -46,6 +46,8 @@ impl Login for TeamLogin {
 # fn main() {}
 ```
 
+Register the type with `Panel::login`:
+
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
 # mod login {
@@ -67,11 +69,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The form starts with one column. It accepts the fields and [layout components](../forms/layout.md) used in resource forms. Without a `form` override, it shows the panel's fields alone.
+The form starts with one column and accepts resource-form fields and [layout components](../forms/layout.md). The default `form` implementation displays the supplied fields without additional components. The panel handles credentials, admission and throttling.
 
 ## Place the panel's fields one by one
 
-`LoginFields` holds the panel's three fields: `login`, `password` and `remember`. Each is a field builder. Apply its options and place it in the layout:
+Destructure `LoginFields` to arrange `login`, `password` and `remember` separately. Each accepts its builder's field options:
 
 ```rust,standalone_crate {title="src/admin/login.rs"}
 # use app::*;
@@ -104,11 +106,11 @@ impl Login for TeamLogin {
 # fn main() {}
 ```
 
-A form without the login and the password logs nobody in. The login the form validates is the one checked against the password and counted by the throttle, so an option that changes what the field writes, such as a `dehydrate_state` that lowercases the address, changes which login logs in.
+Keep the login and password fields: a form without them cannot authenticate. The panel checks the login value after field dehydration and uses it for the login throttle. A `dehydrate_state` that lowercases an address therefore also changes the value used for authentication.
 
 ## Check the request before the password
 
-`authenticate` runs after the form validates and before the password is checked. An error refuses the login and counts as a failed attempt. An `InvalidInput` on a field shows beside that field. Since the password is still unchecked, the refusal tells nothing about the account. Shop's panel takes logins from the shop's own network alone:
+Override `authenticate` to reject requests after form validation and before credential checking. This example restricts login to the shop's network addresses:
 
 ```rust,standalone_crate {title="src/admin/login.rs"}
 # use app::*;
@@ -144,13 +146,11 @@ impl Login for TeamLogin {
 # fn main() {}
 ```
 
-`request.ip()` is the client's address only once the application trusts its proxies, as [Security](../production/security.md) explains.
+An error refuses login and counts as a failed attempt. `InvalidInput` errors appear beside their fields. The password is unchecked at this point, so the hook cannot establish that the credentials are valid. Configure trusted proxies before relying on `request.ip()` behind a proxy; [Security](../production/security.md) covers this setup.
 
 ## Collect more than the panel's fields
 
-`type Data` holds input beyond the panel's login, password and **Remember me** fields.
-Use `()` when there is none, or a struct that derives `halogen::Input`.
-This form requires the colleague to acknowledge that they are using a team account:
+Set `type Data` to `()` for no additional input, or to a struct deriving `halogen::Input`. The form validates its fields before passing that data to `authenticate`. This form requires an acknowledgement:
 
 ```rust,standalone_crate {title="src/admin/login.rs"}
 # use app::*;
@@ -186,17 +186,11 @@ impl Login for TeamLogin {
 # fn main() {}
 ```
 
-Field rules validate this input before `authenticate` receives it.
-The checkbox records an acknowledgement; the password and panel access rule still decide who gets in.
+The acknowledgement does not replace the password or panel admission checks.
 
 ## Replace the password reset pages
 
-`password_reset_pages::<Q, R>()` makes both password reset pages your own, as `login` does for the login. `password_reset()` is this call with the panel's own pages.
-
-- `Q` implements `RequestPasswordReset`, whose `form` lays out `RequestPasswordResetFields`: the `login`. The page looks the login up as its field writes it, and answers every request that its `authenticate` lets through in the same words.
-- `R` implements `ResetPassword`, whose `form` lays out `ResetPasswordFields`: the link's `login`, read-only, then `password` and `password_confirmation`. The page takes the login exactly as the link carries it, since the token was issued for that login.
-
-Each has its own `Data` and `authenticate`. On submission, the panel validates the form, then calls `authenticate` before looking up an account or checking a reset token:
+Use `password_reset_pages::<Q, R>()` to provide both reset page types:
 
 ```rust,standalone_crate {title="src/admin/password_reset.rs"}
 # use app::*;
@@ -251,15 +245,20 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Opening a reset link checks its token and panel access to decide whether to show the expired-link screen. That GET request does not call `ResetPassword::authenticate`; the hook guards the submission.
+`Q` implements `RequestPasswordReset`. Its `RequestPasswordResetFields` contains `login`; the panel looks up that field's dehydrated value. Requests accepted by its hook receive the same response regardless of whether an account matches.
+
+`R` implements `ResetPassword`. Its `ResetPasswordFields` contains read-only `login`, `password` and `password_confirmation`. The login is taken unchanged from the reset link because the token belongs to that value.
+
+Each trait has its own `Data`, `form` and `authenticate`. Submission validates the form and calls the hook before account lookup or token checking. Opening a reset link checks its token and panel admission to select the form or expired-link screen; that GET request does not call `ResetPassword::authenticate`.
+
+`password_reset()` uses the panel's default implementations of these two traits.
 
 ## Use a login page outside the panel
 
-When the login belongs to your application, such as a single login page for several panels and your own pages, `without_login()` drops the panel's and sends guests to the handler marked `#[laravel::auth::page(login)]`. [Use your application's login page](auth-pages.md#use-your-applications-login-page) covers it.
+For an application login shared by several panels, use `without_login()` and mark the application handler with `#[laravel::auth::page(login)]`. [Use your application's login page](auth-pages.md#use-your-applications-login-page) explains the redirect behavior.
 
 ## See also
 
-- How-to: [Login, password reset and email verification](auth-pages.md)
 - Reference: [`Callout`](../forms/content.md)
 - Reference: [Security](../production/security.md)
 - Testing: [Test account flows](../testing/accounts.md)

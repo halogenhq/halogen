@@ -12,13 +12,13 @@ prerequisites:
 filament: Impersonate plugin
 ---
 
-Let an admin act as one of the staff, to see the order list or the button that a colleague can't find, until they stop.
+Let authorized colleagues use the panel as another user to investigate their access and view of the application.
 
-Before you start: impersonation runs from a resource whose model is the panel's user, such as a team list.
+Before you start: create a resource whose model is the panel user, such as a team list.
 
-## Say who may act as whom
+## Define who may impersonate whom
 
-The user model implements `HasImpersonation`. In Shop, admins act as anyone who isn't an admin:
+Implement `HasImpersonation` on the user model. This implementation lets admins impersonate staff:
 
 ```rust,standalone_crate {title="src/models/user.rs"}
 # use app::*;
@@ -70,15 +70,17 @@ impl HasImpersonation for User {
 # fn main() {}
 ```
 
-| Method | Default | Says |
+| Method | Default | Purpose |
 |---|---|---|
-| `can_impersonate()` | `false` | Whether the user may act as others |
-| `can_be_impersonated()` | `!self.can_impersonate()` | Whether others may act as the user, so an admin is never impersonated unless you say so |
-| `find_for_impersonation(id)` | required | The user read again from the database, as the impersonation starts and as it stops |
+| `can_impersonate()` | `false` | Allows the user to start impersonation |
+| `can_be_impersonated()` | `!self.can_impersonate()` | Allows the user to be a target |
+| `find_for_impersonation(id)` | Required | Retrieves the account when starting or stopping |
 
-## Add the action to the team's list
+The default target rule protects anyone allowed to impersonate others. Override it if your application's target rule differs.
 
-`impersonation()` turns it on, and `ImpersonateAction` starts it from the rows or the View page of a resource whose model is the panel's user:
+## Add the action to the team resource
+
+Enable `Panel::impersonation()` and register `ImpersonateAction` on a user resource:
 
 ```rust,standalone_crate {title="src/admin/resources/team.rs"}
 # use app::*;
@@ -155,37 +157,33 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-This team resource edits existing accounts; its policy disables account creation.
+This resource edits existing team accounts and disables creation through its policy. The impersonation action appears in rows or on the View page when the acting user may impersonate, the target may be impersonated and the [panel access rule](panel-access.md) admits the target. It never appears on the acting user's own record. Its icon is `Icon::VenetianMask`.
 
-The action shows to a user whom `can_impersonate` allows, on a record that `can_be_impersonated` allows and that the panel's [access rule](panel-access.md) lets in, and never on the user's own record. Its icon is `Icon::VenetianMask`.
-
-A resource that lists `ImpersonateAction` in a panel without `impersonation()` fails the boot, naming the resource:
+A resource offering this action requires panel impersonation to pass boot checks:
 
 ```text
 the `team` resource's `ImpersonateAction` acts as another user, which the panel's impersonation does: add `impersonation()` to the panel
 ```
 
-## What happens when an admin impersonates
+## Start and stop impersonation
 
-1. The action opens a signed link that lasts one minute. The handler checks the logged-in user's impersonation rights, the target account's eligibility and panel access, and refuses nested impersonation. Starts are limited to 6 a minute per user and per IP address.
-2. The session keeps the admin's key alone, and the guard logs the other user in. Their second factor counts as passed, since the admin passed their own to get there.
-3. The panel's home opens as the other user sees it, and every page shows a banner: "You're acting as Sam Rivera." with **Stop impersonating**.
-4. **Stop impersonating** sends `DELETE {panel}/impersonation`, which logs the admin back in, forgets the key, and leads home with "You're back in your own account."
+Running the action opens a signed link valid for one minute. The handler repeats the eligibility and admission checks and refuses nested impersonation. Starts are limited to 6 a minute per acting user and per IP.
 
-In a panel with [tenants](../panels/tenancy.md), both lead to the home of the default tenant of the user who is then logged in.
+The guard logs in the target account and the session retains the original user's key. The target's second-factor challenge counts as passed because the impersonator has passed their own. The panel home opens with a banner identifying the account: "You're acting as Sam Rivera."
 
-Every policy, query and action receives the impersonated user. The admin sees their pages and acts under their permissions. A [password confirmation](password-confirmation.md) belongs to its user, so the admin's confirmation does not transfer.
+**Stop impersonating** sends `DELETE {panel}/impersonation`, restores the original account, clears impersonation state and returns home with "You're back in your own account." With [tenants](../panels/tenancy.md), starting and stopping lead to the default tenant home of the resulting account.
 
-## Record who acted as whom
+Every policy, query and action receives the impersonated user. Writes therefore use that user's permissions. A [password confirmation](password-confirmation.md) remains tied to its user and does not transfer from the impersonator.
 
-Starting dispatches `ImpersonationStarted`, logged at `warn`, and stopping dispatches `ImpersonationStopped`. Both carry the admin's key as `actor` and the other user's as `impersonated`, so the [activity log](../realtime-and-collaboration/activity-log.md) and your listeners can tell an admin's work as Sam from Sam's own.
+## Trace the acting accounts
 
-The writes made while impersonating record the logged-in user, the impersonated one. Pair them with the two events to trace them back to the admin.
+`ImpersonationStarted` logs at `warn`; `ImpersonationStopped` records restoration of the original account. Both name the impersonator as `actor` and the target as `impersonated`.
 
-## Test it
+Writes during impersonation identify the logged-in target account. Use the start and stop events with the [activity log](../realtime-and-collaboration/activity-log.md) to relate those writes to the impersonator.
 
-Enable `impersonation()` in the test application’s panel before running this test.
-`impersonated_by` sends a request whose session acts as another user, and `AssertsImpersonation` reads the response:
+## Test restoration
+
+Enable impersonation in the test panel. `impersonated_by` supplies a session acting as another user, and `AssertsImpersonation` checks its state:
 
 ```rust,no_run,test_harness {title="tests/impersonation.rs"}
 use app::admin::resources::OrderResource;
@@ -223,7 +221,7 @@ async fn an_admin_stops_acting_as_a_colleague(app: Application) -> laravel::Resu
 }
 ```
 
-`response.impersonation_url()` reads the signed link a run of `ImpersonateAction` leads to, and `assert_impersonated_by(&admin)` checks the session after it.
+To test the start action, `response.impersonation_url()` reads its signed redirect URL. After following it, `assert_impersonated_by(&admin)` checks the session.
 
 ## See also
 

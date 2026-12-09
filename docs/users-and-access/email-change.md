@@ -12,15 +12,13 @@ prerequisites:
 filament: emailChangeVerification
 ---
 
-Keep a user's email address as it is until the new one proves to be theirs, and give the old address a way to undo a change it didn't ask for.
+Verify a replacement email address before saving it, with a separate link that lets the old address block or reverse the change.
 
-Before you start: the change starts from the user's [profile](profile.md).
+Before you start: add a [profile](profile.md) that requires the current password for email changes. This address receives password resets and emailed authentication codes.
 
-Password resets and email codes go to this address. Require the current password before requesting a change, as the profile below does. Verification proves control of the replacement address; the notice lets the owner of the old address block or reverse the change.
+## Enable verified email changes
 
-## Turn it on
-
-`email_change_verification()` turns the flow on. The user model derives `MustVerifyEmail` and converts into a mail `Address`, as for [email verification](auth-pages.md#verify-email-addresses), and implements `HasEmailChangeVerification`:
+Register `email_change_verification()` on the panel:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -37,6 +35,8 @@ pub fn panel() -> Panel<User> {
 }
 # fn main() {}
 ```
+
+The user model needs `MustVerifyEmail`, conversion into a mail `Address`, and `HasEmailChangeVerification`. The first two requirements are shared with [email verification](auth-pages.md#verify-email-addresses). Implement the change trait on your model:
 
 ```rust,standalone_crate {title="src/models/user.rs"}
 # use app::*;
@@ -75,11 +75,11 @@ impl HasEmailChangeVerification for User {
 # fn main() {}
 ```
 
-`change_email` writes the verified address. A unique index on the column refuses an address that another user took meanwhile. `find_for_email_change` reads the user again for the old address's link, which works without a login.
+`change_email` saves the verified address. Keep a unique index on that column to reject an address taken by a concurrent change. `find_for_email_change` retrieves the user for the old address's link, which accepts guests.
 
-## Ask for the change from the profile
+## Request the change from the profile
 
-The profile's `submit` calls `halogen::auth::request_email_change` in place of writing the address. Use this submit function with the [profile form](profile.md#generate-the-profile). Its `current_password()` field rule checks a supplied password before submission. The submit function requires that field for an email change and checks uniqueness:
+Call `halogen::auth::request_email_change` instead of writing the email column. Use this submit function with the [profile form](profile.md#generate-the-profile):
 
 ```rust,standalone_crate {title="src/admin/pages/profile.rs"}
 # use app::*;
@@ -113,30 +113,25 @@ async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> 
 # fn main() {}
 ```
 
-`request_email_change` then:
+The form's `current_password()` rule checks the password when supplied. This submit method requires it for an email change and checks that the replacement address is free. It saves the name independently of verification.
 
-1. mails the new address a link that makes it the user's address, verified. It works once, for 60 minutes, for the logged-in user it was sent to;
-2. mails the old address a notice with a link that puts it back, which works for a day, even without a login;
-3. shows a toast that says where the link went: "We've emailed a link to ana@example.com. Your address changes once you open it."
+`request_email_change` queues a verification email to the replacement address and a notice to the stored address. The verification link lasts 60 minutes; the notice's reversal link lasts 24 hours. The stored address stays intact while verification is pending. The success toast identifies the destination.
 
-The address stays unchanged until the verification link opens. The signed links carry the addresses and user key; there is no pending database row. Each user may request two changes a minute. A third request gets `429` with a toast.
+Each user can request 2 changes a minute. Further requests return `429` with a toast. Both emails require a [queue worker](../production/workers.md), and failure to queue either propagates to the request. Calling the helper without enabling the feature fails with "`request_email_change` needs the panel's `email_change_verification()`".
 
-Both emails go through the queue, so a [worker](../production/workers.md) must run. A failure to queue either email propagates to the request.
+## Follow or reverse the change
 
-Without `email_change_verification()` on the panel, `request_email_change` fails with: "`request_email_change` needs the panel's `email_change_verification()`".
+The signed links carry the user key and both addresses rather than using a pending database row. Both routes allow 6 openings a minute per IP and per user. Signature validation rejects expired links before the handler runs.
 
-## What each link does
+The verification link requires the intended user to be logged in. Another user receives `403`. While the stored address still matches the original and the change is not blocked, opening the link saves the replacement as verified and redirects home. Reusing it or opening a blocked link redirects home with "This link is invalid or has expired."
 
-Both links require a valid signature and allow 6 openings a minute per IP and per user. An expired signature is refused before the handler runs.
+The reversal link requires no login. If verification has completed, it restores the original address; if verification is pending, it blocks that change. It redirects to login with a toast naming the address kept. This lets the owner recover even without access to the active session.
 
-- **The new address's link** makes the address the user's, verified, and leads home with "Your email address is now ana@example.com." It is among the logged-in routes: opened by another user, it is a `403`. Opened twice, or after the old address blocked it, it leads home with "This link is invalid or has expired."
-- **The old address's link** puts the old address back when the change went through, and blocks the new address's link when it hasn't, then leads to the login page with "The email address olivia@example.com is kept." It works without a login, as after a stolen session.
+Requesting, verifying and reversing dispatch `EmailChangeRequested`, `EmailChanged` and `EmailChangeReverted`. Each carries the user key; the last two also carry the client IP. Reversal logs at `warn`. [Events](../reference/events.md) lists the payloads.
 
-Asking, verifying and reverting dispatch `EmailChangeRequested`, `EmailChanged` and `EmailChangeReverted`, which carry the user's key, and the last two the client's address. `EmailChangeReverted` logs at `warn`, since the owner of the old address didn't want the change. [Events](../reference/events.md) lists their fields.
+## Test verification
 
-## Test the change
-
-`EmailChangeLinks` reads both links from `mail::fake()`:
+Use `EmailChangeLinks` with `mail::fake()` to retrieve the mailed URLs:
 
 ```rust,no_run,test_harness {title="tests/profile.rs"}
 use app::admin::pages::{Profile, ProfilePage};
@@ -182,10 +177,10 @@ async fn a_new_address_waits_for_its_link(app: Application) -> laravel::Result<(
 }
 ```
 
-`mail.email_change_revert_url(&user)` reads the old address's link the same way.
+`mail.email_change_verification_url(email)` reads the verification link. `mail.email_change_revert_url(&user)` reads the reversal link for tests of both pending and completed changes.
 
 ## See also
 
-- How-to: [Profile and account page](profile.md)
 - Reference: [Events](../reference/events.md)
 - Testing: [Test account flows](../testing/accounts.md)
+- How-to: [Login, password reset and email verification](auth-pages.md)

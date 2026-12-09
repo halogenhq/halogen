@@ -13,11 +13,11 @@ prerequisites:
 filament: Policies
 ---
 
-Halogen authorizes through Laravel for Rust's policies: plain methods on a struct marked `#[policy]`, which this page lists by where Halogen calls them.
+Look up the policy methods Halogen checks, their arguments and defaults, and the requests they protect.
 
-## How Halogen calls a policy method
+## Policy signatures
 
-A policy method takes the user first, as `&User`, and the record second when it has one, as `&Order`. It returns `bool` or `Access`, or a `laravel::Result` of either, and may be `async`. Shop's order policy:
+Mark a policy implementation with Laravel for Rust's `#[policy]`. Methods take the user first and a record when needed. They may be asynchronous and return `bool`, `Access`, or a `laravel::Result` of either. This example defines Shop's order abilities:
 
 ```rust,standalone_crate {title="src/models/order.rs"}
 # use app::*;
@@ -58,151 +58,122 @@ impl OrderPolicy {
 # fn main() {}
 ```
 
-- **Required methods** are called by name, so a policy that lacks one fails to compile, naming every method the resource needs.
-- **Optional methods** are called when the policy has them, and their default stands in when it doesn't.
-- **The message of a denial** shows where the user meets it: as the `403`'s message, the toast of a refused action, or the alert of a read-only page.
-- **Guests.** A method that takes `&User` denies a guest without running. One that takes `Option<&User>` runs for a guest with `None`, in a panel with [guest access](guest-access.md).
-- **Every request checks afresh.** No answer is cached beyond the request that asked.
+Required resource methods are checked at compile time. Optional methods use the defaults listed below when absent. Denial messages appear in the relevant `403`, action toast or read-only page alert. Decisions are reused only within the request that asks for them.
 
-Methods such as `ship` are yours: your actions and fields call them by path, as `OrderPolicy::ship`.
+Application abilities such as `ship` are called explicitly by your actions or field rules through a path such as `OrderPolicy::ship`. [Authorization](../core-concepts/authorization.md) explains the policy model.
 
 ## The panel
 
-These take a policy method without a record, as a function path such as `AdminPolicy::view_panel`:
+These builders accept a policy method without a record, such as `AdminPolicy::view_panel`:
 
-| Where | Called | If it denies |
+| Where | Check | Denial or result |
 |---|---|---|
-| `Panel::new(ability)` | At the login, and on every request of a logged-in user | The login answers as for a wrong password; a request gets `403` ([Decide who may use a panel](panel-access.md)) |
-| `MultiFactorAuthentication::required_for(ability)` | On every logged-in request | Nothing; if it allows, a user without a second factor sees the set-up page ([Multi-factor authentication](mfa.md)) |
-| `Panel::activity_log_page(ability)` | Before the Activity page and its item | No item; the page is `403` ([Keep an activity log](../realtime-and-collaboration/activity-log.md)) |
-| `NavigationItem::visible(ability)` | As the sidebar is built | The item doesn't show |
-| `MenuItem::visible(ability)` | As the user menu is built | The item doesn't show |
-| A render hook's `visible(ability)` | As the hook's place renders | The component doesn't render; guests never see it |
-| A widget's `can_view(ability)` | Before the widget and every reload of its data | The widget doesn't show and its content never runs |
+| `Panel::new(ability)` | Password login and each protected authenticated request | Uniform credential error at login; `403` on protected requests |
+| `MultiFactorAuthentication::required_for(ability)` | Authenticated requests | An allowed user without a factor must enroll; denial leaves enrollment optional |
+| `Panel::activity_log_page(ability)` | Activity page and navigation item | No item; page returns `403` |
+| `NavigationItem::visible(ability)` | Sidebar construction | Item omitted |
+| `MenuItem::visible(ability)` | User menu construction | Item omitted |
+| Render hook `visible(ability)` | Hook rendering | Component omitted; guests cannot see it |
+| Widget `can_view(ability)` | Initial load and data reloads | Widget omitted; its content does not run |
+
+See [Decide who may use a panel](panel-access.md), [Multi-factor authentication](mfa.md) and [Keep an activity log](../realtime-and-collaboration/activity-log.md) for configuration.
 
 ## Resources
 
-`#[halogen::resource(model = Order, policy = OrderPolicy)]` calls these methods of its policy:
+For `#[halogen::resource(model = Order, policy = OrderPolicy)]`, user arguments are `&User` and record arguments are `&Order`:
 
-| Method | Arguments | Required | Default |
+| Method | Arguments | Required or default | Checked for |
 |---|---|---|---|
-| `view_any` | `&User` | Yes | |
-| `create` | `&User` | Yes | |
-| `update` | `&User, &Order` | Yes | |
-| `delete` | `&User, &Order` | Yes | |
-| `view` | `&User, &Order` | With `view = true` | Without `view = true`, read checks use `update` |
-| `restore` | `&User, &Order` | With `soft_deletes` | |
-| `force_delete` | `&User, &Order` | With `soft_deletes` | |
-| `reorder` | `&User` | With a reorderable table | |
-| `export` | `&User` | No | Allowed, after `view_any` |
-| `import` | `&User` | No | `create`, or `view_any` for an import that only updates |
-| `share_views` | `&User` | No | Denied |
-| `view_activity` | `&User, &Order` | No | The resource’s read access: `view`, or `update` |
-| `discuss` | `&User, &Order` | No | The read access: `view`, or `update` |
-| `moderate_discussion` | `&User, &Order` | No | Denied |
+| `view_any` | User | Required | List reads, searches, filters, tabs, selections and column updates; resource lookups and related-record lists |
+| `create` | User | Required | Create page, record creation and relationship create-option forms |
+| `update` | User, record | Required | Edit page, updates, editable cells, live edit fields and relation mutations |
+| `delete` | User, record | Required | Single and bulk deletes |
+| `view` | User, record | Required with `view = true`; otherwise reads use `update` | View page, relation pages and searchable record links |
+| `restore` | User, record | Required with `soft_deletes` | Restores, including delete undo |
+| `force_delete` | User, record | Required with `soft_deletes` | Permanent deletion of trashed records |
+| `reorder` | User | Required for a reorderable table | Drag controls and reorder writes |
+| `export` | User | Allowed after `view_any` | Export controls, requests and jobs |
+| `import` | User | `create`, or `view_any` for update-only imports | Import controls, requests and jobs |
+| `share_views` | User | Denied | Sharing saved views |
+| `view_activity` | User, record | Resource read ability | Activity on a record's View page |
+| `discuss` | User, record | Resource read ability | [Discussion](#discussions) posts and replies |
+| `moderate_discussion` | User, record | Denied | Changes to other authors' messages |
+| `revoke_ai_access` | User, record | Denied | Viewing and revoking another user's tokens and connected clients |
 
-Before a write, record policy checks receive the stored record. Records first pass through the resource’s [`query` scope](../resources/scoping.md), within the request’s tenant when the panel has tenants. A rule about what the user writes, such as who may become an order's customer, belongs in the resource's [`rules`](../forms/validation.md).
+The resource's [`query` scope](../resources/scoping.md) and tenant scope constrain records before policy checks. Write policies receive the stored record. Validate submitted values in the resource's [`rules`](../forms/validation.md), including restrictions on related records a user can choose.
 
-### When each is called
+Row read, update and delete decisions determine available links and actions. Resource lookups also enforce `view_any`, including [global search](../resources/global-search.md), dashboard and rich-editor lookups, and relationship entries. Export and import requests repeat authorization when starting, running and downloading work, including queued jobs.
 
-- **`view_any`** before the list and every request of it: its search, filters, tabs, exports, selections and column updates. Also before [global search](../resources/global-search.md) searches the resource, before a dashboard's or a rich editor's lookup of its records, and before a View page's relationship entry lists them.
-- **`create`** before the create page, every create, and a relationship select's create-option form.
-- **`view`**, or `update` without `view = true`, before the View page and its relation pages. A global search result needs `view` or `update`.
-- **`update`** before the edit page, every update, an editable cell, a live field's request on the edit page, and an attach, detach, associate or dissociate in a relation manager.
-- **`delete`** before every delete, single or in bulk.
-- **`view`, `update` and `delete` of each row** decide which links and actions the row offers.
-- **`restore`** and **`force_delete`** before each restore and permanent delete of a trashed record, single or in bulk, and the undo of a delete ([Delete, trash and restore records](../resources/soft-deletes.md)).
-- **`reorder`** before each reordering is written, and the list offers dragging only to a user it allows ([Let users reorder records](../tables/reordering.md)).
-- **`export`** and **`import`** decide whether the list offers **Export** and **Import**, and run again on every request that starts, downloads or runs the work, and in every job ([Export records](../resources/exports.md), [Import records](../resources/imports.md)).
-- **`share_views`** decides whether the user may share their saved views of the list with others ([Save and share views](../tables/saved-views.md)).
-- **`view_activity`** decides whether a record's View page shows its activity. The panel's Activity page leaves out the entries of records the user may not `view`.
-- **`discuss`** and **`moderate_discussion`**: see [Discussions](#discussions).
+The task guides cover [soft deletes](../resources/soft-deletes.md), [reordering](../tables/reordering.md), [exports](../resources/exports.md), [imports](../resources/imports.md) and [shared views](../tables/saved-views.md). The panel-wide Activity page omits records the user cannot read.
 
 ### Relation managers
 
-A relation manager reads through the related model's resource, so the related resource's policy and scope apply to every row. The owner record must allow `update` on its edit page, or its read access on its View page and relation pages. Then the related policy's `view_any` lists the rows, `create` creates, `update` edits, attaches, detaches, associates and dissociates, and `delete` deletes ([Manage related records](../resources/relation-managers.md)).
+A manager applies the related resource's policy and scope to its rows. The owner requires `update` on an Edit page or read access on a View or relation page. The related policy then checks `view_any` to list, `create` to create, `update` to edit or change associations, and `delete` to delete. [Manage related records](../resources/relation-managers.md) describes these operations.
 
 ## Fields, columns and entries
 
-These take a policy method without a record. Fields are checked when building the form and validating a save. Columns and entries are checked when their data is read:
+These builders take abilities without a record:
 
-| Where | If it denies |
-|---|---|
-| A field's `visible_to(ability)` | The field and its value are left out of the page, and a save neither validates nor writes it |
-| A field's `editable_by(ability)` | The field shows read-only, and a save neither validates nor writes it |
-| A layout component's `visible_to(ability)` | The component and every field in it are left out |
-| A column's `visible_when(ability)` | The column and its data are omitted, including from search, sort and filter whitelists |
-| An entry's `visible_to(ability)` | The entry and its value are left out |
+| Builder | On denial | Enforcement |
+|---|---|---|
+| Field `visible_to(ability)` | Field and value omitted | Form construction and save validation |
+| Field `editable_by(ability)` | Field read-only | Form construction and save validation |
+| Layout `visible_to(ability)` | Layout and its fields omitted | Form construction and save validation |
+| Column `visible_when(ability)` | Column and data omitted, including search, sort and filter whitelists | Data reads |
+| Entry `visible_to(ability)` | Entry and value omitted | Data reads |
 
-[Control who sees and changes a field](../forms/field-authorization.md) covers them.
+Hidden and read-only fields are neither validated nor written by a save. [Control who sees and changes a field](../forms/field-authorization.md) covers field rules.
 
 ## Pages and dashboards
 
-| Where | Arguments | If it denies |
-|---|---|---|
-| A schema page's `#[halogen::page(policy = ..)]` | `&User` | No item; the page and its requests are `403` |
-| A record page's `policy` | `&User, &Order` | No item; the page and its requests are `403` |
-| A schema page’s `authorize_submit` | `&User` | The form is read-only under an alert with the message, and a submit is `403` |
-| A record page’s `authorize_submit` | `&User, &Order` | The form is read-only, and a submit is `403` |
-| A custom page's or a dashboard's `authorize` | `&User` | No item; the page, its filters' options and its header actions are `403` |
+| Method or attribute | Arguments | Default | On denial |
+|---|---|---|---|
+| Schema page `#[halogen::page(policy = ..)]` | User | Required | No item; page requests return `403` |
+| Record page `policy` | User, record | Resource read ability | No item; page requests return `403` |
+| Schema page `authorize_submit` | User | Allowed | Form read-only with an alert; submit returns `403` |
+| Record page `authorize_submit` | User, record | Resource `update` | Form read-only; submit returns `403` |
+| Custom page `authorize` | User | Required | No item; page, filter options and header actions return `403` |
+| Dashboard `authorize` | User | Allowed | No item; page, filter options and header actions return `403` |
 
-A schema page’s `policy` and a custom page’s `authorize` are required. A dashboard’s `authorize` and a schema page’s `authorize_submit` allow access by default. A record page defaults to the resource’s `view` for access and `update` for submission. Override these methods to narrow access ([Build a page from fields, tables and widgets](../panels/schema-pages.md)).
+[Build a page from fields, tables and widgets](../panels/schema-pages.md) shows page-level authorization.
 
 ## Actions
 
-Each action trait requires `authorize`. The arguments depend on the action’s context:
+Every action trait requires `authorize`; these signatures use `Order` as the resource model:
 
 | Trait | Arguments |
 |---|---|
 | `Action<R>` | `&User, &Order` |
-| `BulkAction<R>`, `BulkCollectionAction<R>` | `&User, &Order`, for each selected record |
+| `BulkAction<R>`, `BulkCollectionAction<R>` | `&User, &Order` for each selected record |
 | `ResourceAction<R>` | `&User` |
 | `PageAction<P>` | `&User` |
 | `UserMenuAction<User>` | `&User` |
-| `FormAction<Order>` | `&User, Option<&Order>`; no record on Create |
+| `FormAction<Order>` | `&User, Option<&Order>`; `None` on Create |
 
-Most implementations call a policy method. Shop’s `MarkAsShipped` calls `OrderPolicy::ship`.
-Before a record action runs, the panel finds the record within the resource’s scope
-and checks that the record offers the action to the user.
-A bulk action checks each selected record and skips those it refuses
-([Write an action](../actions/write-an-action.md)).
+An implementation can delegate to a policy ability; Shop's shipping action calls `OrderPolicy::ship`. A record action resolves the record within scope and checks that the user is offered the action before running. Bulk actions skip records authorization refuses. [Write an action](../actions/write-an-action.md) covers these checks.
 
 ## Discussions
 
-A record's discussion follows its policy ([Discuss records and pages](../realtime-and-collaboration/discussions.md)):
+Discussion reads require the context's read access: the record's `view`, `update` when reached through Edit alone, or the page's own access. Posting and replying use `discuss`, defaulting to resource read access. Authors may edit or delete their messages; `moderate_discussion` permits those operations on other authors' messages. Mention choices include only users who can read the context.
 
-- reading it needs the read access of its context: the record's `view`, or its `update` where the user reaches the record through its edit page alone, or a page's own access;
-- posting and replying need `discuss`, which defaults to that read access;
-- an author may edit or delete their own message; `moderate_discussion` permits this for other authors’ messages;
-- the `@` picker offers only users who may read the context, checked through the policy for each.
-
-A schema page with discussions lets everyone who may open it read and post.
-Its `moderate_discussion(user: &User)` method controls editing and deleting other authors’
-messages and defaults to `false`. It is a method on the page, with no record argument.
+On a schema page, everyone admitted to the page may read and post. The page's `moderate_discussion(user: &User)` controls other authors' messages and defaults to `false`. [Discuss records and pages](../realtime-and-collaboration/discussions.md) covers setup.
 
 ## Impersonation
 
-Impersonation asks the user model rather than a policy, through `HasImpersonation`'s `can_impersonate` and `can_be_impersonated`, and the panel's access rule on the impersonated user ([Impersonate users](impersonation.md)).
+`HasImpersonation::can_impersonate` and `can_be_impersonated` are methods on the user model. Starting impersonation also checks panel admission for the target. [Impersonate users](impersonation.md) describes the action and session behavior.
 
 ## AI access
 
-An AI client acts as a user, and Halogen asks the same policy methods it asks for that user in the panel. Each operation needs all three of:
+An AI operation needs resource AI access, a client grant covering the operation and resource, and the policy ability required for the equivalent panel operation. Per-record checks still apply. Grants restrict user access and cannot expand it. This applies to the MCP tools, HTTP API and in-panel assistant described in [AI and APIs](../ai-and-apis/index.md).
 
-- the resource's AI access, which names what AI clients may do with it at all;
-- the client's grant, the scopes and resources of its token or its OAuth consent;
-- the policy method the panel would call for the same operation, per record where the panel checks per record.
-
-A grant narrows what the user may do and never widens it. The MCP tools, the HTTP API and the in-panel assistant call nothing else ([AI and APIs](../ai-and-apis/index.md)).
-
-The user resource’s `revoke_ai_access` policy method controls whether an admin may see and revoke another user’s tokens and connected clients from their View page. A user manages their own on their [profile](profile.md#manage-ai-access).
+For user resources, `revoke_ai_access` governs another user's tokens and clients. Users manage their own access on the [profile](profile.md#manage-ai-access).
 
 ## Guests
 
-In a panel with [guest access](guest-access.md), a method that takes `Option<&User>` runs for a guest with `None`, and one that takes `&User` denies a guest without running. That holds for `view_any` and `view`, and for a resource's `query`, its filter, search, tab and ternary methods, a column's `visible_when`, an entry's `visible_to` and a navigation item's `visible`.
+With [guest access](guest-access.md), methods accepting `Option<&User>` run with `None`. Methods requiring `&User` deny guests without running. This applies to resource read policies and query, filter, search, tab and ternary hooks, column visibility, entry visibility and navigation visibility.
 
 ## See also
 
-- Concept: [Authorization](../core-concepts/authorization.md)
 - How-to: [Authorize a resource](../resources/authorization.md)
 - How-to: [Control who sees and changes a field](../forms/field-authorization.md)
 - Testing: [Test authorization](../testing/authorization.md)
