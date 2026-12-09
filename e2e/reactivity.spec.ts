@@ -45,12 +45,15 @@ async function submit(page: Page) {
 }
 
 test('the post form shows, hides and submits its fields by their conditions', async ({ page, run }) => {
-    // The requests to the server, apart from the icon chunks that the sidebar still loads.
+    // The requests to the server, apart from the icon chunks that the sidebar still loads and the authorizations of the
+    // channels that the page's realtime connection subscribes to once it opens, after the page has loaded.
     let requests: string[] | null = null;
     page.on(
         'request',
         (request) =>
-            ['fetch', 'xhr'].includes(request.resourceType()) && requests?.push(`${request.method()} ${request.url()}`),
+            ['fetch', 'xhr'].includes(request.resourceType()) &&
+            !request.url().endsWith('/admin/broadcasting/auth') &&
+            requests?.push(`${request.method()} ${request.url()}`),
     );
     await logIn(page);
 

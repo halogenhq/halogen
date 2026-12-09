@@ -64,15 +64,24 @@ export const test = base.extend<{ errors: BrowserErrors; tiles: void; run: strin
         },
         { auto: true },
     ],
+    // The browser's errors, in the test's own context and in each that it opens. Playwright keeps a context that a test
+    // opens with `browser.newContext()` or `browser.newPage()` until the worker ends, where its pages would go on polling
+    // and reloading what the later scenarios' writes broadcast, so each closes with its test.
     errors: [
         async ({ browser, context }, use) => {
             const errors = new BrowserErrors();
-            const watch = (context: BrowserContext) => errors.watch(context);
+            const opened: BrowserContext[] = [];
+            const watch = (context: BrowserContext) => {
+                errors.watch(context);
+                opened.push(context);
+            };
             errors.watch(context);
             browser.on('context', watch);
             await use(errors);
             browser.off('context', watch);
-            expect(errors.unexpected(), 'the browser logs no error').toEqual([]);
+            const unexpected = errors.unexpected();
+            await Promise.all(opened.map((context) => context.close()));
+            expect(unexpected, 'the browser logs no error').toEqual([]);
         },
         { auto: true },
     ],
