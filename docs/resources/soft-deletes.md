@@ -89,7 +89,7 @@ These methods support the same return types as other abilities. A resource using
 
 Set `soft_deletes` to the nullable timestamp column and add the trash filter and actions:
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A Customers list with a Filters button and each customer’s name over their email."}
 # use app::*;
 use halogen::action::{
     ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction,
