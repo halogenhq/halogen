@@ -10,13 +10,14 @@ use std::sync::Arc;
 use laravel::auth::Access;
 use serde_json::{Map, Value};
 
-use super::definition::{Authorization, Denied, RecordFn};
+use super::definition::{self, Authorization, Denied, RecordFn};
 use super::trigger::{Trigger, trigger_methods};
 use super::url::kebab_case;
 use super::{ActionDefinition, ActionName, ActionResult, RateLimit, assert_not_builtin};
 use crate::form::state::Reach;
 use crate::form::{Derive, Field, FieldAccess, Form, FormState, Operation};
 use crate::http::PanelUser;
+use crate::i18n::Label;
 use crate::model_column::{ModelColumn, Text};
 use crate::resource::BoxFuture;
 use crate::schema::{self, FormActionResult, FormTransform, RecordActionState};
@@ -152,12 +153,7 @@ impl<M> ClientAction<M> {
         schema::FormAction {
             action: schema::Action {
                 name: self.name.clone(),
-                label: self
-                    .trigger
-                    .label
-                    .as_ref()
-                    .map(crate::i18n::Label::text)
-                    .unwrap_or_default(),
+                label: self.trigger.label.as_ref().map(Label::text).unwrap_or_default(),
                 icon: self.trigger.icon,
                 color: self.trigger.color,
                 view: self.trigger.view,
@@ -182,6 +178,8 @@ type HandleFn =
 #[derive(Clone)]
 pub struct FormActionEntry {
     schema: schema::FormAction,
+    /// The trigger's label, which each request words in its locale.
+    label: Option<Label>,
     /// The field that shows the action, when one does.
     field: Option<&'static str>,
     /// The pages that leave the action out, as its row's layouts do.
@@ -224,6 +222,7 @@ impl FormActionEntry {
             A::NAME,
         );
         let action = definition.to_schema(A::NAME);
+        let label = definition.trigger_label();
         assert!(
             action.key_bindings.is_empty(),
             "the form action `{}` has no key bindings: only a page's and a table's actions have",
@@ -234,6 +233,7 @@ impl FormActionEntry {
                 action,
                 transform: None,
             },
+            label,
             field,
             hidden_on: Vec::new(),
             server: Some(Arc::new(Server {
@@ -270,6 +270,7 @@ impl FormActionEntry {
     pub(crate) fn client<M>(action: &ClientAction<M>) -> Self {
         Self {
             schema: action.to_schema(),
+            label: action.trigger.label.clone(),
             field: None,
             hidden_on: Vec::new(),
             server: None,
@@ -281,9 +282,12 @@ impl FormActionEntry {
         &self.schema.action.name
     }
 
-    /// The action's schema.
+    /// The action's schema, with its label in the request's locale.
     pub(crate) fn to_schema(&self) -> schema::FormAction {
-        self.schema.clone()
+        schema::FormAction {
+            action: definition::localized(self.schema.action.clone(), self.label.as_ref()),
+            transform: self.schema.transform.clone(),
+        }
     }
 
     /// Leaves the action out on `operation`'s page, as the layout that holds its row does.

@@ -140,6 +140,7 @@ use crate::form::state::live_fields_problem;
 use crate::form::{FileRules, Form, Operation, StoredFiles, has_uploads, store_files, upload_rules};
 use crate::http::PanelUser;
 use crate::http::precognition::Precognition;
+use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::panel_id::PanelKey;
 pub use crate::relation_manager::{
@@ -770,9 +771,9 @@ impl<R: ModelResource> Entry<R> {
 
     fn to_schema(&self) -> schema::ActionItem {
         match self {
-            Self::Action(action) => action.schema.clone().into(),
+            Self::Action(action) => action.localized_schema().into(),
             Self::Group(group) => schema::ActionItem::Group(group.to_schema()),
-            Self::RecordLess(action) => action.schema.clone().into(),
+            Self::RecordLess(action) => action.localized_schema().into(),
         }
     }
 }
@@ -1176,6 +1177,8 @@ impl<R: ModelResource> Default for Actions<R> {
 /// An action that [`Actions::add`] or [`Actions::add_url`] registered, with its type erased.
 pub struct RecordAction<R: ModelResource> {
     schema: schema::Action,
+    /// The trigger's label, which each request words in its locale.
+    label: Option<Label>,
     visible: Option<Box<RecordFn<R::Model>>>,
     disabled: Option<Box<RecordFn<R::Model>>>,
     authorization: Authorization,
@@ -1279,6 +1282,7 @@ impl<R: ModelResource> RecordAction<R> {
             })
             .collect();
         let width = definition.modal.width();
+        let label = definition.trigger_label();
         let mut schema = definition.to_schema(A::NAME);
         schema.modal_content = record_modal.content_schema();
         schema.has_record_modal = fill.is_some() || record_modal.is_set();
@@ -1292,6 +1296,7 @@ impl<R: ModelResource> RecordAction<R> {
         });
         Self {
             schema,
+            label,
             visible: definition.visible,
             disabled: definition.disabled,
             authorization: definition.authorization,
@@ -1313,6 +1318,7 @@ impl<R: ModelResource> RecordAction<R> {
     fn from_url(action: UrlAction<R::Model>) -> Self {
         assert_not_builtin::<UrlAction<R::Model>>(&action.name);
         let schema = action.to_schema();
+        let label = action.trigger_label();
         let url = action.url.unwrap_or_else(|| {
             panic!(
                 "the URL action `{}` has no URL: give it one with `.url(|record| ..)`",
@@ -1321,6 +1327,7 @@ impl<R: ModelResource> RecordAction<R> {
         });
         Self {
             schema,
+            label,
             visible: action.visible,
             disabled: None,
             authorization: Authorization::default(),
@@ -1352,10 +1359,22 @@ impl<R: ModelResource> RecordAction<R> {
         self.selected_records
     }
 
+    /// The action's schema as every record shows it, with its label in the request's locale.
+    fn localized_schema(&self) -> schema::Action {
+        definition::localized(self.schema.clone(), self.label.as_ref())
+    }
+
+    /// The action's label in the request's locale.
+    fn label_text(&self) -> String {
+        self.label
+            .as_ref()
+            .map_or_else(|| self.schema.label.clone(), Label::text)
+    }
+
     /// The action's schema, with its modal and its footer actions' as `user` may see them.
     fn schema_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, schema::Action> {
         Box::pin(async move {
-            let mut schema = self.schema.clone();
+            let mut schema = self.localized_schema();
             if let Kind::Run(runner, _) = &self.kind {
                 schema.schema = runner.modal_for(user).await?;
                 for (footer, action) in schema.extra_footer_actions.iter_mut().zip(runner.footers()) {
@@ -1477,11 +1496,7 @@ impl<R: ModelResource> RecordAction<R> {
             R::record_url(record, crate::resource::RecordPage::View)?,
             self.name()
         );
-        Ok(Some(NotificationAction::undo_run(
-            self.schema.label.clone(),
-            self.name(),
-            url,
-        )))
+        Ok(Some(NotificationAction::undo_run(self.label_text(), self.name(), url)))
     }
 
     /// What the action is on `record` for `user`, as the page receives it: `None` when the record
@@ -1572,7 +1587,7 @@ impl<R: ModelResource> RecordAction<R> {
             if let Some((field, keys)) = selected {
                 input.insert(field.to_owned(), keys);
             }
-            let label = self.schema.label.clone();
+            let label = self.label_text();
             return Ok((ActionResult::pending_queue(input, label), StoredFiles::default()));
         }
         if self.undoable {

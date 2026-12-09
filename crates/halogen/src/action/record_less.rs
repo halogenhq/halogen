@@ -8,13 +8,14 @@ use laravel::auth::Access;
 use serde_json::{Map, Value};
 
 use super::builtin::assert_not_builtin;
-use super::definition::{Authorization, Denied, RecordFn};
+use super::definition::{self, Authorization, Denied, RecordFn};
 use super::{
     ActionDefinition, ActionName, ActionResult, ActionState, Input, RateLimit, Relationships, check_modal, modal_for,
     modal_upload_rules, throttle, validate_with_files,
 };
 use crate::form::{FileRules, Form};
 use crate::http::PanelUser;
+use crate::i18n::Label;
 use crate::resource::{BoxFuture, ModelResource};
 use crate::schema::{self, BuiltinActionName};
 
@@ -76,6 +77,8 @@ pub trait ResourceAction<R: ModelResource>: ActionName + Send + Sync + 'static {
 /// schema page's own, or a built-in that the renderer runs at an endpoint of its own.
 pub struct RecordLessAction<U> {
     pub(super) schema: schema::Action,
+    /// The trigger's label, which each request words in its locale.
+    label: Option<Label>,
     visible: Option<Box<RecordFn<()>>>,
     disabled: Option<Box<RecordFn<()>>>,
     authorization: Authorization,
@@ -132,6 +135,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         );
         let action = Self {
             schema: definition.to_schema(name),
+            label: definition.trigger_label(),
             visible: definition.visible.take(),
             disabled: definition.disabled.take(),
             authorization: definition.authorization,
@@ -158,9 +162,14 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         self.runner.is_none()
     }
 
+    /// The action's schema with its label in the request's locale.
+    pub(super) fn localized_schema(&self) -> schema::Action {
+        definition::localized(self.schema.clone(), self.label.as_ref())
+    }
+
     /// The action's schema, with its modal's fields as `user` may see them.
     pub(super) async fn schema_for(&self, user: &U) -> laravel::Result<schema::Action> {
-        let mut schema = self.schema.clone();
+        let mut schema = self.localized_schema();
         if let Some(runner) = &self.runner {
             schema.schema = runner.modal_for(user).await?;
         }
