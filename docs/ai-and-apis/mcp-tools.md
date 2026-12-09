@@ -41,7 +41,7 @@ Every result carries `structuredContent` that matches the tool's output schema, 
 { "status": { "value": "pending", "label": "Pending" } }
 ```
 
-A text value longer than 2,000 characters is cut, with `truncated: true` beside it; `get-record` with that one `field` reads it whole. A list's page holds at most 50 rows.
+A text value longer than 2,000 characters is cut, with `truncated: true` beside it; `get-record` can read one field whole. A list's page holds at most 50 rows.
 
 ## Errors
 
@@ -94,7 +94,6 @@ One record, as its View page shows it to the user.
 |---|---|---|
 | `resource` | slug | Required |
 | `key` | key | Required: the record's route key, as an order's number |
-| `field` | text | Optional: one field, read whole |
 | `parent` | key | A nested resource's parent |
 
 The result holds the View page's projection, its relationship entries as links to `get-record` on the related resource, and the record's version token for a later `update-record` or action.

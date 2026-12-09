@@ -79,11 +79,13 @@ fn table(table: Table<Product>) -> Table<Product> {
 # fn main() {}
 ```
 
-Each poll reloads the records and keeps the selection. `with_polling_toggle` adds a switch above the list that pauses the polling and resumes it, which the browser keeps per user, so someone reading a long note can stop the rows moving. The panel refuses to boot with a polling toggle on a table that doesn't poll. An interval shorter than a millisecond panics when the panel is built.
+Each poll reloads the records and keeps the selection. Polling pauses while a save is in flight. An infinitely scrolling list polls only while it shows its first page; loading more rows pauses polling.
+
+`with_polling_toggle` adds a switch above the list that pauses the polling and resumes it, which the browser keeps per user, so someone reading a long note can stop the rows moving. The panel refuses to boot with a polling toggle on a table that doesn't poll. An interval shorter than a millisecond panics when the panel is built.
 
 ## Keep a widget live
 
-A [table widget](../dashboards-and-widgets/table-widgets.md) reloads on its resource's writes as the resource's list does, keeping its search, sort, filters and page.
+A [table widget](../dashboards-and-widgets/table-widgets.md) reloads its own prop on its resource's writes, keeping its search, sort, filters and page. It refreshes directly, without the list page's refresh pill.
 
 For a widget whose numbers come from a resource's records, such as Shop's overview of revenue and orders, `live::<M>()` among its options reloads it whenever another browser writes a record of the resource whose model is `M`:
 
@@ -115,9 +117,9 @@ impl Dashboard for ShopDashboard {
 # fn main() {}
 ```
 
-The reload is a partial reload of the widget's own prop, throttled, for a user whom that resource's `view_any` allows. It keeps the dashboard's filters and runs the widget's content again as the user, under their query scope. A widget can be live on several models, one `live` call each.
+The reload is a partial reload of the widget's own prop, throttled, for a user whom that resource's `view_any` allows. It keeps the dashboard's filters and runs the widget's content again for the user. Use `context.scope::<Order>(Order::query())` inside the widget to apply the resource's query scope, as Shop's widgets do. A live subscription doesn't scope arbitrary queries in the widget. A widget can follow several models, one `live` call each.
 
-A live widget doesn't poll where Reverb reaches it. Its `poll(Duration)` takes over where Reverb doesn't, and stays the way to follow data that comes from no resource, such as a payment provider's balance.
+A live widget doesn't poll while it has broadcast listeners. Its `poll(Duration)` takes over without those listeners, and stays the way to follow data that comes from no resource, such as a payment provider's balance.
 
 ## Keep the navigation's badges live
 

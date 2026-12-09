@@ -106,6 +106,7 @@ use halogen::form::Form;
 use halogen::{Icon, Input};
 use serde::{Deserialize, Serialize};
 
+use crate::admin::resources::OrderResource;
 use crate::models::{Order, OrderStatus, User};
 use crate::policies::AdminPolicy;
 
@@ -127,8 +128,8 @@ impl ShippingDeskPage {
         form.components((TextEntry::new(ShippingDesk::to_ship).label("Orders to ship"),))
     }
 
-    async fn mount(_user: &User) -> laravel::Result<ShippingDesk> {
-        let to_ship = Order::query()
+    async fn mount(user: &User) -> laravel::Result<ShippingDesk> {
+        let to_ship = OrderResource::scoped_query(user)?
             .filter(Order::status.eq(OrderStatus::Processing))
             .count()
             .await?;
@@ -236,7 +237,9 @@ In a panel with [tenants](../panels/tenancy.md), a record's discussion is its te
 
 ## See messages as they're posted
 
-In a panel that [broadcasts](set-up.md), each post, edit and delete broadcasts a `DiscussionChanged` on the context's private channel, carrying the message's ID alone. Each open sheet reloads the discussion as its own user, back to the oldest message it loaded, so an edit or a deletion of an older message shows too. A new message from someone else is announced to screen readers. In a panel that doesn't broadcast, an open sheet polls every 10 seconds.
+In a panel that [broadcasts](set-up.md), each post, edit and delete broadcasts a `DiscussionChanged` on the context's private channel, carrying the message's ID alone. Each open sheet reloads the discussion as its own user, back to the oldest message it loaded, so an edit or a deletion of an older message shows too. A new message from someone else is announced to screen readers.
+
+Without a configured Reverb connection, an open sheet polls every 10 seconds. This includes a panel with `broadcasting()` whose default connection is `log` or `discard`. A socket disconnect alone doesn't enable polling.
 
 `halogen:prune` deletes the messages of records that were deleted. Otherwise a record's discussion lasts as long as the record.
 

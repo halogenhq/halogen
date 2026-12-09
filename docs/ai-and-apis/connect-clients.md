@@ -34,7 +34,7 @@ In Claude, open the **Connectors** directory and choose **Add**, then **Add cust
 2. Choose **OAuth** or **Sign in now**. Keep detected settings unless your server requires different ones.
 3. Choose **Add**, then **Connect** if offered. Sign in on the panel's consent page and approve the scopes you need.
 
-For a personal token, choose **API key** where offered, or **No sign-in** with a request header. For an `Authorization` request header, enter the complete value `Bearer <token>`. If the dialog instead offers **Send as: Authorization: Bearer**, enter the token alone.
+For a personal token, choose **API key** where offered and select **Send as: Authorization: Bearer**, entering the token alone. In dialogs that expose **Request headers**, add `Authorization` with the complete value `Bearer <token>`. Open **Advanced** if that section is collapsed. Some dialogs hide headers under **No sign-in**, so use their **API key** option instead.
 
 On Team and Enterprise plans, an owner adds the connector in organization settings. Use OAuth so each member signs in as themselves. A fixed header credential is shared by everyone using that connector and acts as the token's owner.
 
@@ -75,7 +75,7 @@ Workspace permissions govern whether you can add and use the plugin. Halogen sti
 
 ## Connect VS Code
 
-For GitHub Copilot in VS Code, use the portable configuration in `.mcp.json` at the workspace's root. With OAuth, the URL is enough:
+For a GitHub Copilot session in VS Code, use the portable configuration in `.mcp.json` at the workspace's root. With OAuth, the URL is enough:
 
 ```json {title=".mcp.json"}
 {
@@ -104,7 +104,7 @@ Open **MCP: List Servers**, select the server in your session and complete its s
 }
 ```
 
-The portable format uses `mcpServers` and `${NAME}` variables. Editor-managed `.vscode/mcp.json` uses `servers` and `${env:NAME}` instead. VS Code's [MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) lists the other files and fields.
+The portable format uses `mcpServers` and `${NAME}` variables. Set `SHOP_MCP_TOKEN` in the environment where the Copilot session runs, including the remote host or container for a remote session. Editor-managed `.vscode/mcp.json` uses `servers` and `${env:NAME}`; it is a separate configuration format. VS Code's [MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) lists the other files and fields.
 
 ## Check the connection
 

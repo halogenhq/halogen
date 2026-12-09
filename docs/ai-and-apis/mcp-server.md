@@ -85,12 +85,15 @@ This keeps the customer's delivery notes out of the client's results.
 | `relation_manager::<M>()` | A relation manager's attach, detach, associate and dissociate |
 | `without_fields([..])` | Keeps the fields out of every result, search, filter, sort and aggregate |
 | `description("..")` | Tells the model what the resource is for |
+| `action_with::<A>(..)` | Gives an action a tool description and a mapped input type |
 
 An action named here that the resource doesn't declare fails at boot, naming both.
 
 Shop keeps its customers away from AI clients altogether, since their names, emails and phone numbers are personal data:
 
 ```rust,ignore {title="src/admin/resources/customers.rs"}
+use halogen::mcp::McpAccess;
+
 fn mcp() -> McpAccess<Self> {
     McpAccess::none()
 }

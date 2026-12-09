@@ -19,7 +19,7 @@ Before you start: [Set up broadcasting](set-up.md). A record's edit form is live
 
 In a panel that broadcasts, a record's edit form shows the avatars of the others who have it open at its top, under **Also here**, each named by its tooltip. The form joins the record's presence channel, `presence-halogen.{panel}.{resource}.{key}`, which the same users may join as the record's own channel: those who may open its View or edit page.
 
-The others see the user as their key, name and avatar, and nothing else. The name and the avatar are the ones the panel shows elsewhere, so a panel that sets `user_name` or `user_avatar` shows them here too:
+Presence shares the user's key, name and avatar, and nothing else. The name and the avatar are the ones the panel shows elsewhere, so a panel that sets `user_name` or `user_avatar` shows them here too:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -42,7 +42,7 @@ pub fn panel() -> Panel<User> {
 
 Each form tells the others the field its user is in, and shows on each field the avatars of the others in it, with **Also in Total** as their label. An avatar stays until its user leaves the field or the page, or for 30 seconds without word.
 
-The form sends the field's name and never its value, as a client event over Reverb (`client-focus`), which goes from browser to browser without reaching your application. A field that a policy shows to some users alone (`visible_to`), or that a condition shows or hides (`visible_when`, `hidden_when`), sends nothing, so nobody learns of a field they may not see. Shop's admins could keep a cost price that the staff don't see: an admin in that field shows on no one's form.
+The form sends the field's name and never its value, as a client event over Reverb (`client-focus`), which goes from browser to browser without reaching your application. A field that a policy shows to some users alone (`visible_to`), or that a condition shows or hides (`visible_when`, `hidden_when`), sends nothing, so nobody learns of a field they may not see. A field that only admins may see sends no focus indicator, even to another admin.
 
 Reverb accepts client events from a channel's members unless `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM=none` turns them off. The forms then show who is there, without the fields they're in.
 
@@ -62,7 +62,7 @@ At Shop, Olivia corrects an order's shipping country while Sam adds a note for t
 
 ## Know who deleted a record
 
-A record that another user deletes shows a banner on every open form, **Olivia Martin deleted this record**.
+A record that another user deletes shows a banner on every open form, **Olivia Martin deleted this record**. The banner uses the writer's name when they're on the presence channel. Otherwise it reads **Someone deleted this record**; a conflicting save uses **Someone saved this** in the same case.
 
 ## Write one field together
 

@@ -54,7 +54,7 @@ pub struct ActivityEntry {
 |---|---|
 | `id` | A ULID, which orders the entries by when they were written |
 | `user_id` | The user's key, nullable and set to null when the user is deleted, so the record of what happened outlives the account |
-| `panel`, `resource`, `record_key` | The panel's path, the resource's slug and the record's key, as text; a login has neither resource nor key |
+| `panel`, `resource`, `record_key` | The panel's path, the resource's slug and the record's primary key, as text; a login has neither resource nor key |
 | `event` | `created`, `updated`, `deleted`, an action's name such as `mark-as-shipped`, or a security event's such as `logged_in` |
 | `batch` | Shared by the entries of one bulk run |
 | `tenant` | The key of the tenant the write ran under, as text, in a panel with tenants |
@@ -153,6 +153,8 @@ impl OrderPolicy {
 - 25 entries a page, with 50 and 100 to choose from. The page counts no entries, and offers the next page while this one is full.
 
 A row links to its record's View page while the record exists and the user may view it, and to nothing once it's deleted. Each row expands to the fields its entry changed, narrowed as the timeline narrows them.
+
+The page reads entries in chunks of 100 and checks each record's access before showing it. A deep page reads the preceding entries too; the page number isn't a constant-cost database offset.
 
 **Each user reads only what they may see.** The page leaves out the entries of every resource whose list the user may not open, and of each record the user may not `view` or that the resource's [query scope](../resources/scoping.md) keeps from them. The filters offer only those resources and their actions. Entries without a record, such as logins, show to everyone who may open the page, so give it to those who may read who signed in and from where.
 

@@ -66,9 +66,11 @@ The token endpoint is throttled per client and per address.
 
 `{panel}/oauth/authorize` is a page of the panel, in its sign-in layout. It names the client, its logo and its host from the metadata document, the redirect URI, and each scope requested. The user can untick scopes and narrow the resources before **Allow** or **Deny**:
 
-1. Olivia connects Claude to the shop. The consent lists **Read** and **Write** on Orders and Products, and she unticks **Write** on Products.
-2. She allows, and Claude lists the pending orders.
-3. Claude later tries to ship an order, which needs `actions`. The server answers `403 insufficient_scope`, and Claude opens the consent again for that one scope.
+1. Olivia connects Claude to the shop and grants **Read** on Orders and Products.
+2. Claude lists the pending orders.
+3. Claude later tries to ship an order, which needs `actions`. The server answers `403 insufficient_scope`, and Claude opens the consent again for that scope on Orders.
+
+Consent narrows the resource's exposure. It can't enable a write or action that `McpAccess` doesn't expose.
 
 The page requires a signed-in user and, in a panel with [multi-factor authentication](../users-and-access/mfa.md), their second factor. It is protected against cross-site requests and can't be framed (`frame-ancestors 'none'`). A consent is remembered per user and client, so a client asks again only for a scope it doesn't hold yet.
 
