@@ -10,7 +10,10 @@ const CALLBACK = 'http://127.0.0.1:3999/callback';
 /** RFC 7636's example challenge (appendix B). */
 const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
 
-test('Linh connects Claude to The Forge without Delete', async ({ browser, baseURL, run }) => {
+test('Linh connects Claude to The Forge without Delete', async ({ browser, baseURL, errors, run }) => {
+    // Allow leaves the panel for the client's helper through Inertia's external redirect, a 409 with the location,
+    // which the browser logs.
+    errors.allow(/status of 409/);
     const context = await browser.newContext();
     const page = await context.newPage();
     const registered = await context.request.post('/admin/oauth/register', {
