@@ -121,6 +121,23 @@ describe('the table’s chrome', () => {
         expect(page.hasAttribute('data-indeterminate')).toBe(true);
     });
 
+    it('shows a row’s state across all of its cells, the pinned ones taking the row’s own surface', () => {
+        const [row] = within(renderTable()).getAllByRole('row').slice(1);
+        fireEvent.click(within(row).getByRole('checkbox'));
+        // The row's surface is opaque in every state, rather than the registry's grey selection and translucent hover,
+        // so the pinned cells, which must cover what scrolls under them, can show it too.
+        expect(row.classList).toContain('data-[state=selected]:bg-primary-subtle');
+        expect(row.classList).toContain('hover:bg-inset');
+        expect(row.classList).not.toContain('data-[state=selected]:bg-muted');
+        expect(row.classList).not.toContain('hover:bg-muted/50');
+        const pinned = [...row.querySelectorAll<HTMLElement>('td[data-pinned]')];
+        expect(pinned.map((cell) => cell.dataset.pinned)).toEqual(['start', 'start', 'end']);
+        for (const cell of pinned) {
+            expect(cell.classList).toContain('group-data-[state=selected]/row:bg-inherit');
+            expect(cell.classList).toContain('group-hover/row:bg-inherit');
+        }
+    });
+
     it('pins the selection, the title and the actions, which come last by default', () => {
         const heads = within(renderTable()).getAllByRole('columnheader');
         expect(heads.map((head) => head.dataset.pinned ?? null)).toEqual(['start', 'start', null, 'end']);

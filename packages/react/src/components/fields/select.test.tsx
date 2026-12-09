@@ -184,6 +184,11 @@ describe('TreeSelectField', () => {
         );
         const trigger = screen.getByRole('button', { name: 'Parent' });
         expect(trigger.textContent).toContain('Rust');
+        // It looks like the other inputs: their boundary, clear in light mode and tinted in dark mode.
+        expect(trigger.classList).toContain('border-input');
+        expect(trigger.classList).toContain('bg-transparent');
+        expect(trigger.classList).toContain('dark:bg-input/30');
+        expect(trigger.classList).not.toContain('bg-input');
         fireEvent.click(trigger);
         const tree = await screen.findByRole('tree', { name: 'Parent' });
         // The branches above the chosen record start expanded, and the others collapsed.

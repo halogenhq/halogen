@@ -108,6 +108,26 @@ describe('StatsOverviewWidget', () => {
         expect(screen.getByText('Highest fee').nextSibling?.textContent).toBe('—');
     });
 
+    it('formats the text of an exact decimal under its number format, and shows other text as it is', () => {
+        render(
+            <StatsOverviewWidget
+                data={{
+                    stats: [
+                        { label: 'Revenue', value: '19523.00', numeric: { currency: 'USD' } },
+                        { label: 'Margin', value: '12345678901234567.25', numeric: {} },
+                        { label: 'Bounce rate', value: '21%' },
+                        { label: 'Year', value: '2026' },
+                    ],
+                }}
+            />,
+        );
+        const shown = (label: string) => screen.getByText(label).nextSibling?.textContent;
+        expect(shown('Revenue')).toBe('$19,523.00');
+        expect(shown('Margin')).toBe('12,345,678,901,234,567.25');
+        expect(shown('Bounce rate')).toBe('21%');
+        expect(shown('Year')).toBe('2026');
+    });
+
     it('compares a figure with its previous period, and links to the records it counts', () => {
         render(
             <StatsOverviewWidget
