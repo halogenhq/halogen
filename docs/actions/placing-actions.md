@@ -103,7 +103,7 @@ Every table lays out its rows' actions by the same rules, so the panel's lists l
 
 The actions' column comes after the other columns. `Table::record_actions_position(RecordActionsPosition::BeforeColumns)` puts it between the checkboxes and the other columns, and `RecordActionsPosition::BeforeCells` before every column, the checkboxes included. It stays in view while the table scrolls sideways, and on a phone, where each record is a card, the row's actions close the card. [Lay out a table on every screen](../tables/layout.md) covers the rest of the table's layout.
 
-The keyboard moves the focus from row to row, and an action's [key binding](key-bindings.md) runs it on the row that has the focus.
+The keyboard moves the focus from row to row, and an action's [key binding](key-bindings.md) runs it on the row that has the focus. A user for whom a table is read-only gets none of its actions.
 
 ## Fill a page's header
 

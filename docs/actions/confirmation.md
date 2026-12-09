@@ -67,7 +67,7 @@ An action with fields needs no `requires_confirmation()`: its modal is already t
 
 ## Show the record before the user confirms
 
-`content` shows the record's entries, read-only, in the modal, so the user sees what the action runs on before they commit. A modal with content and nothing to fill in behaves as a confirmation.
+`content` shows the record's entries, read-only, in the modal, so the user sees what the action runs on before they commit. A modal with content and nothing to fill in puts the focus where a confirmation does.
 
 ```rust,standalone_crate {title="src/admin/actions/cancel_order.rs"}
 # use app::*;
@@ -230,7 +230,7 @@ A denial without a message, and without an `authorization_message` to fall back 
 
 ## Confirm runs that come from AI clients
 
-An [MCP client](../ai-and-apis/mcp-server.md) runs the panel's actions as the signed-in user. A delete, an action with `requires_confirmation()`, and an action marked `destructive()` ask that user before they run there:
+An [MCP client](../ai-and-apis/mcp-server.md) runs the panel's actions as the user it connects for. A delete, an action with `requires_confirmation()`, and an action marked `destructive()` ask that user before they run there:
 
 ```rust,ignore {title="src/admin/actions/refund_order.rs"}
 fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {

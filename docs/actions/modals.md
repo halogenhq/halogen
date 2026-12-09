@@ -109,7 +109,7 @@ The modal tells the user what the action does and what it runs on before they co
 | `modal_submit_action_label` | The label of the button that runs the action | The action's label |
 | `modal_icon` | The icon beside the heading | A warning sign for a danger action, none for any other |
 | `modal_icon_color` | That icon's color | The action's own color |
-| `modal_width` | The widest the modal grows, as a `halogen::Width` | `Width::Medium` for a confirmation or a slide-over, `Width::TwoExtraLarge` for a modal with fields |
+| `modal_width` | The widest the modal grows, as a `halogen::Width` | `Width::Medium` for a confirmation or a slide-over, `Width::TwoExtraLarge` for a modal with fields, content or footer actions |
 | `modal_alignment` | How the icon, heading, description and buttons align, as a `halogen::schema::Alignment` | Centered in a `Width::Small` modal; elsewhere, the header at the start and the buttons at the end |
 | `sticky_modal_header`, `sticky_modal_footer` | Keeps the heading, or the buttons, in view while the body scrolls | The whole dialog scrolls |
 | `without_closing_by_clicking_away()` | Keeps the modal open on a click outside it, for a form that would be costly to fill in twice | A click outside closes it |

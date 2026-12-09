@@ -200,7 +200,7 @@ impl Action<OrderResource> for DownloadPackingSlip {
 1. The trigger's request authorizes the action and validates the modal's input, then answers with a signed link to the file, which works once, within five minutes, for the user who ran the action alone.
 2. The browser follows the link and saves the file, while the page stays and the modal closes. The link's request reads the record again, authorizes the action, applies its rate limit, runs `handle` and sends its file. No toast follows a download.
 
-A second visit to the link, or another user's, answers `404`. Only record actions download: a bulk action that declares `downloads()` keeps the panel from booting, and any other kind of action that answers with a file fails its run with a `500`. `ExportBulkAction` saves a file of a selection through the [export](../resources/exports.md)'s own endpoint.
+A second visit to the link, or another user's, answers `404`. Only record actions download: a bulk action that declares `downloads()` keeps the panel from booting, and any other kind of action that answers with a file fails its run with a `500`. A [nested resource](../resources/nested-resources.md)'s action can't download either, since the link would name the resource without its parent record, so its run fails with a `500` too. `ExportBulkAction` saves a file of a selection through the [export](../resources/exports.md)'s own endpoint.
 
 ## Report partial work
 

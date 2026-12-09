@@ -75,7 +75,7 @@ The link opens a modal and never runs anything:
 - The page then drops `action` and `record` from its URL, so a reload or the back button doesn't open the modal again.
 - The modal loads the record when it opens, as [Open the modal on the record](modals.md#open-the-modal-on-the-record) describes, so it shows the record as it is when the user arrives.
 
-A record's edit and View pages open their header actions the same way, from `?action=` on their own URL.
+A record's edit and View pages open their header actions the same way.
 
 ## Links the panel builds for you
 

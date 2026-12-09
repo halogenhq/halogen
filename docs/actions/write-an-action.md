@@ -140,7 +140,7 @@ Inside `#[halogen::resource] impl OrderResource`, the function takes and returns
 A click posts to `/admin/orders/10263/actions/cancel-order`. The run takes these steps, in order, and stops at the first that fails:
 
 1. It finds the record within the resource's [query scope](../resources/scoping.md), and answers `404` for a key outside it.
-2. It checks that the record offers the action to this user: `authorize` allows it, `visible` doesn't hide it and `disabled` doesn't disable it. Otherwise it answers `403` with the denial's message.
+2. It checks that the record offers the action to this user: `authorize` allows it, `visible` doesn't hide it and `disabled` doesn't disable it. Otherwise it answers `403`, with the denial's message when `authorize` gives one.
 3. It asks for a [password confirmation](confirmation.md#ask-for-the-password-first) when the action requires one, then counts the run against the action's [rate limit](rate-limits.md).
 4. It validates the modal's input and answers `422` on each invalid field.
 5. It decodes the input and calls `handle`.

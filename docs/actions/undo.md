@@ -79,7 +79,7 @@ The undo lasts as long as its toast. Once the toast closes without the user pick
 
 A staff member who ships ten orders while a colleague cancels one of them gets nine back, and the cancelled one stays cancelled. A resource that turns its version check off with `without_version_check` has no version to compare, so its undo writes every record back.
 
-A resource's record and bulk actions offer an undo, and so do a relation manager's, under the related resource's slug. An action that runs on no record has nothing to put back, so one that sets `undoable()` panics while it is listed, and so does a [queued](queued-actions.md) one.
+A resource's record and bulk actions offer an undo, and so do a relation manager's, under the related resource's slug. A [nested resource](../resources/nested-resources.md)'s runs show no **Undo**, since the undo's URL would name the resource without its parent record. An action that runs on no record has nothing to put back, so one that sets `undoable()` panics while it is listed, and so does a [queued](queued-actions.md) one.
 
 ## Undo with another action
 
