@@ -1,0 +1,246 @@
+pub mod actions;
+pub mod auth;
+pub mod blocks;
+pub mod components;
+pub mod dashboard;
+pub mod navigation;
+pub mod pages;
+pub mod plugins;
+pub mod profile;
+pub mod relation_managers;
+pub mod resources;
+pub mod widgets;
+
+use halogen::auth::social::Provider;
+use halogen::auth::{AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication};
+use halogen::csp::Directive;
+use halogen::custom::{CustomColumn, CustomEntry, CustomField, CustomPage};
+use halogen::form::FormDefaults;
+use halogen::widgets::CustomWidget;
+use halogen::{
+    AssetModule, Colors, DiscussionReason, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel,
+    ResourcePage, ThemeColor,
+};
+use halogen_react::React;
+use laravel::http::StatusCode;
+use laravel::http::middleware::CacheHeaders;
+use laravel::time::ToSpan;
+
+use self::actions::ClearMyDrafts;
+use self::auth::StaffLogin;
+use self::components::{LocationColumn, LocationEntry, MapPicker};
+use self::navigation::Desk;
+use self::pages::{CalendarPage, EditPublicationProfilePage, RegisterPublicationPage};
+use self::resources::PostResource;
+use self::widgets::NextMeetupData;
+use crate::models::{
+    ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, PostPolicy, Publication, SavedView,
+    User,
+};
+use crate::policies::{AdminPolicy, PortalPolicy};
+use crate::write;
+
+/// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
+pub fn panel() -> Panel<User> {
+    // The panel takes the magazine's name, "The Forge", from `APP_NAME`.
+    let panel = Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
+        .brand_logo("/logo.svg")
+        .dark_mode_brand_logo("/logo-dark.svg")
+        .brand_logo_height("2rem")
+        // The anvil alone, where the sidebar collapsed to its icons has no room for the wordmark.
+        .brand_logo_collapsed("/logo-mark.svg")
+        .favicon("/favicon.ico")
+        // Staff add the panel to their phones' home screens, where it opens as an app in the page's colors.
+        .touch_icon("/apple-touch-icon.png")
+        .manifest()
+        .theme_color(ThemeColor::new("#f8f9fb").dark("#0d0e11"))
+        // The blue of the anvil in the magazine's logo, from which the panel derives its accent's shades.
+        .colors(Colors::new().primary("#1447e6"))
+        // The way home in the sidebar wears the anvil of the magazine's logo, in the line of the panel's other icons.
+        .icons([(IconAlias::DashboardNavigationItem, Icon::Anvil)])
+        // The login page tells whoever lands on it that the panel is the staff's. Staff reset their
+        // password, which is how an invitee sets theirs, and verify their email before they use the
+        // panel, and a new address on their profile only once its link is opened.
+        .login::<StaffLogin>()
+        .password_reset()
+        .email_verification()
+        .email_change_verification()
+        // Staff sign in with their GitHub account, whose button shows once `GITHUB_CLIENT_ID` and
+        // `GITHUB_CLIENT_SECRET` are set: the public deployment has no OAuth app, so it shows none.
+        .social_login([Provider::github()])
+        // Admins act as a writer from the Staff list to see what they see.
+        .impersonation()
+        // The publisher's titles, The Forge and The Anvil: each owns its posts, sections, tags, newsletter and
+        // readers, under `/admin/forge` and `/admin/anvil`, and the staff switch between the titles they work for
+        // in the publication menu, where the admins launch a title and edit the current one's profile.
+        .tenant::<Publication>()
+        .tenant_registration::<RegisterPublicationPage>()
+        .tenant_profile::<EditPublicationProfilePage>();
+    // Staff log in with a second factor that they set up on their profile: their authenticator app, with
+    // recovery codes for a lost phone, a code by email, or a passkey. Admins and editors must have one. A public
+    // deployment's visitors share its accounts, where one visitor's second factor would lock the others out.
+    let panel = match auth::shared_account() {
+        Some(_) => panel,
+        None => panel.multi_factor_authentication(
+            MultiFactorAuthentication::new()
+                .app(AppAuthentication::new().recoverable())
+                .email(EmailAuthentication::new())
+                .passkeys(PasskeyAuthentication::new())
+                .required_for(AdminPolicy::requires_multi_factor_authentication),
+        ),
+    };
+    panel
+        .database_transactions()
+        // The magazine's four desks. Every desk folds away: each role works at one or two of them.
+        // Most staff work at the first desks, so Administration starts collapsed.
+        .navigation_groups([
+            NavigationGroup::new(Desk::Newsroom).icon(Icon::Newspaper).collapsible(),
+            NavigationGroup::new(Desk::Events)
+                .icon(Icon::CalendarDays)
+                .collapsible(),
+            NavigationGroup::new(Desk::Audience).icon(Icon::Mail).collapsible(),
+            NavigationGroup::new(Desk::Administration)
+                .icon(Icon::Settings)
+                .collapsed(),
+        ])
+        // Writers start a post from the sidebar, wherever they are.
+        .navigation_item(
+            NavigationItem::new("New post")
+                .url_using(|_| PostResource::url(ResourcePage::Create))
+                .icon(Icon::FilePlus)
+                .group(Desk::Newsroom)
+                .sort(1)
+                .visible(PostPolicy::create),
+        )
+        // Categories file the posts, so the newsroom finds them under Posts.
+        .navigation_item(NavigationItem::resource::<resources::CategoryResource>().parent_item::<PostResource>())
+        .navigation_item(
+            NavigationItem::new("Analytics")
+                .url("https://analytics.theforge.example")
+                .open_url_in_new_tab()
+                .icon(Icon::ChartLine)
+                .group(Desk::Administration)
+                .visible(AdminPolicy::view_analytics),
+        )
+        .user_menu_items([
+            MenuItem::new("Style guide")
+                .url("https://theforge.example/style-guide")
+                .open_url_in_new_tab()
+                .icon(Icon::BookOpen)
+                .visible(AdminPolicy::view_style_guide),
+            // Writers pitch and draft in the contributors' portal, which their session opens as it is.
+            MenuItem::new("Contributor portal")
+                .url(write::PATH)
+                .icon(Icon::PenLine)
+                .visible(PortalPolicy::view_portal),
+        ])
+        // Writers start their pitches over, apart from the links above.
+        .user_menu_items([MenuItem::action::<ClearMyDrafts>()])
+        .user_name(|user: &User| format!("{} ({})", user.name, user.role.label()))
+        .user_avatar(User::avatar_url)
+        .unsaved_changes_alerts()
+        // Posts, meetups and issues are scheduled to the minute.
+        .form_defaults(FormDefaults::new().without_seconds())
+        // Writers attach photos straight from their cameras, which a save over the server's 16 MB refuses.
+        .error_notification(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "Too large to save",
+            "Images must be under 16 MB: export a smaller one and try again.",
+        )
+        .database_notifications::<DatabaseNotification>()
+        // A post's writer and editors talk it over in its review thread, and the editors plan each newsletter issue in
+        // its own; a mention notifies only those who may read the post or the issue, and says whom it didn't. A mention
+        // goes by email too, so that the editors whom a contributor asks in a review thread hear of it away from the
+        // desk; a reply stays in the bell.
+        .discussions::<DiscussionMessage>()
+        .discussion_mail([DiscussionReason::Mention])
+        // Editors and moderators work the same lists and posts: a post or a comment that one of them changes shows in
+        // the others' lists, badges and dashboards, two editors on one post see each other and each other's saves, and
+        // a writer whose post an editor publishes sees it as a toast.
+        .broadcasting()
+        // Moderators keep their sweeps of the comments, and editors share their slices of the posts with the newsroom.
+        .saved_views::<SavedView>()
+        // The writer and the editor of a post in review write its article together, in a draft that reaches the post only
+        // when one of them saves; a draft that nobody touched for a month goes with the schedule's `halogen:prune`.
+        .collaboration_drafts::<CollaborationDraft>()
+        // Every write, action and login lands in the newsroom's activity log, with the fields it changed: a post's
+        // View page shows its own history, and admins and the board review the day's changes on the Activity page.
+        // The magazine keeps a year of it, which the schedule's `halogen:prune` holds to.
+        .activity_log::<ActivityEntry>()
+        .activity_log_page(AdminPolicy::view_activity)
+        .activity_log_retention(1.year())
+        // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
+        // set their `Cache-Control` first.
+        .middleware(CacheHeaders::new().private().no_cache())
+        .auth_middleware(CacheHeaders::new().private().no_store())
+        // The newsroom works on Hanoi time, and staff who work away from it on their own.
+        .timezone("Asia/Ho_Chi_Minh")
+        .timezone_using(|user: &User| user.timezone.clone())
+        .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
+        // A Hanoi newsroom: the staff member's language, or else the browser's first, such as `vi-VN`,
+        // which Halogen matches to the `vi` messages.
+        .locale_using(|request, user: Option<&User>| match user {
+            Some(user) => Some(user.locale.clone()),
+            None => {
+                let language = request.header("accept-language")?.split([',', ';']).next()?;
+                Some(language.trim().to_owned())
+            }
+        })
+        .dashboard::<dashboard::AdminDashboard>()
+        .dashboard::<dashboard::AudienceDashboard>()
+        .resource::<resources::PostResource>()
+        .resource::<resources::CommentResource>()
+        .resource::<resources::CategoryResource>()
+        .resource::<resources::TagResource>()
+        .resource::<resources::MediaResource>()
+        .resource::<resources::MeetupResource>()
+        .resource::<resources::AgendaItemResource>()
+        .resource::<resources::VenueResource>()
+        .resource::<resources::SubscriberResource>()
+        .resource::<resources::IssueResource>()
+        .resource::<resources::StaffResource>()
+        .page::<pages::SettingsPage>()
+        .custom_page::<pages::CalendarPage>()
+        .profile::<profile::ProfilePage>()
+        // The demo's asset module, which Vite builds from `resources/js/halogen` with `vite.halogen.config.ts`, and the
+        // theme that Tailwind compiles from its components' utilities; the repository keeps both built. The module lists
+        // what `resources/js/halogen-extensions.ts` registers, and the boot fails on a component that it leaves out.
+        .asset_module(
+            AssetModule::new::<React>("/build/halogen-extensions.js")
+                .components([
+                    MapPicker::COMPONENT,
+                    LocationColumn::COMPONENT,
+                    LocationEntry::COMPONENT,
+                    NextMeetupData::COMPONENT,
+                ])
+                .pages([CalendarPage::COMPONENT]),
+        )
+        .theme("/build/halogen/theme.css")
+        .plugin::<plugins::Redirects>()
+        // A writer's covers and content images that wait for a save, so that abandoned drafts can't
+        // fill the newsroom's disk.
+        .max_pending_upload_bytes(64 * 1024 * 1024)
+        // The venue's map picker draws OpenStreetMap's tiles, and the newsroom's log shows what the strict policy
+        // refused, as when a plugin's update injects a style.
+        .content_security_policy(|csp| {
+            csp.add(Directive::ImgSrc, ["https://tile.openstreetmap.org"])
+                .report_to_panel()
+        })
+        // Licensed covers that wait for a save and the subscribers' workbooks stay on the private disk,
+        // which the deploy points at a private bucket.
+        .files_disk("local")
+        // The mailing service picks a workbook of readers' addresses up the day it's exported, so the
+        // addresses leave the disk two days later rather than after a week.
+        .exports_retention(2.days())
+        // The deploy sends traffic to a release once its tables, its disk and its queue pass the
+        // checks of `halogen:doctor`.
+        .readiness_route()
+}
+
+/// How the forms show đồng: grouped by thousands and without a fraction, as the magazine's invoices write them.
+pub const DONG: halogen::form::Money = halogen::form::Money {
+    thousands: ',',
+    decimal: '.',
+    precision: 0,
+};

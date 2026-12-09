@@ -1,0 +1,128 @@
+//! Who works under which title: a writer of The Forge alone finds no trace of The Anvil, whose every page and write
+//! answers them as a title that doesn't exist would, while the section editor who serves both titles switches
+//! between them, and the admins run every title without being listed.
+
+use app::admin::resources::PostResource;
+use app::models::{Post, Role, User};
+use halogen::testing::prelude::*;
+use laravel::http::Method;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use serde_json::Value;
+
+use crate::support::{ActingAsStaff, anvil, forge, staff};
+
+/// The names in the tenant menu's list of the user's other titles, which the menu loads as it opens.
+async fn other_titles(page: &AssertableHalogenPage) -> Vec<String> {
+    page.reload_only(&["tenants"])
+        .await
+        .prop("tenants")
+        .and_then(Value::as_array)
+        .map(|titles| {
+            titles
+                .iter()
+                .filter_map(|title| title["name"].as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+#[laravel::test]
+async fn a_writer_of_the_forge_alone_finds_no_trace_of_the_anvil(app: Application) -> laravel::Result<()> {
+    let (forge, anvil) = (forge().await?, anvil().await?);
+    let writer = staff(Role::Author).await?;
+    let theirs = create!(Post::factory() { publication: &anvil, user: &writer, title: "Rust on the RP2350" }).await?;
+
+    // Every route under a title, with The Anvil's slug, and The Anvil's own post wherever the route names a record:
+    // the panel answers each as it answers a title that doesn't exist.
+    let routes: Vec<(Method, String)> = app
+        .routes()
+        .iter()
+        .filter(|route| route.uri.starts_with("/admin/{tenant"))
+        .flat_map(|route| {
+            let path = route
+                .uri
+                .split('/')
+                .map(|segment| match segment {
+                    segment if segment.starts_with("{tenant") => anvil.slug.clone(),
+                    segment if segment.starts_with('{') => theirs.id.to_string(),
+                    segment => segment.to_owned(),
+                })
+                .collect::<Vec<_>>()
+                .join("/");
+            route
+                .methods
+                .iter()
+                .filter(|method| *method != "HEAD")
+                .map(move |method| {
+                    let method = match method.as_str() {
+                        "ANY" => Method::GET,
+                        method => Method::from_bytes(method.as_bytes()).expect("an HTTP method"),
+                    };
+                    (method, path.clone())
+                })
+        })
+        .collect();
+    assert!(routes.len() > 50, "the panel's routes under a title: {}", routes.len());
+    for (method, path) in routes {
+        let response = app
+            .request(method.clone(), &path)
+            .header("accept", "application/json")
+            .acting_as_staff(&writer)
+            .await;
+        assert_eq!(response.status(), 404, "{method} {path}");
+    }
+    assert_eq!(Post::find_or_fail(theirs.id).await?.title, "Rust on the RP2350");
+
+    // The tenant menu names The Forge, and lists no other title.
+    let page = app
+        .halogen()
+        .tenant(&forge)
+        .index::<PostResource>()
+        .acting_as_staff(&writer)
+        .await;
+    let page = page.assert_halogen();
+    page.equals("panel.tenant.name", "The Forge");
+    assert!(other_titles(&page).await.is_empty());
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_section_editor_switches_between_the_titles_she_serves(app: Application) -> laravel::Result<()> {
+    let (forge, anvil) = (forge().await?, anvil().await?);
+    let editor = staff(Role::Editor).await?;
+    anvil.users().attach(&editor).await?;
+
+    // The panel's own path leads to the publisher's first title that she serves.
+    app.get("/admin")
+        .acting_as_staff(&editor)
+        .await
+        .assert_redirect_to("/admin/forge");
+    let page = app
+        .halogen()
+        .tenant(&forge)
+        .index::<PostResource>()
+        .acting_as_staff(&editor)
+        .await;
+    let page = page.assert_halogen();
+    assert_eq!(other_titles(&page).await, ["The Anvil"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_admin_runs_every_title_without_being_listed(app: Application) -> laravel::Result<()> {
+    let (forge, anvil) = (forge().await?, anvil().await?);
+    // An admin whom no title lists.
+    let admin = User::factory().role(Role::Admin).create().await?;
+
+    for title in [&forge, &anvil] {
+        app.halogen()
+            .tenant(title)
+            .index::<PostResource>()
+            .acting_as_staff(&admin)
+            .await
+            .assert_ok();
+    }
+    app.get("/admin/press").acting_as_staff(&admin).await.assert_not_found();
+    Ok(())
+}

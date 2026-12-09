@@ -1,0 +1,167 @@
+// The list's states on the Comments moderation queue, which scrolls infinitely: its tabs with their badges, the list
+// query that the browser remembers across an edit, the Spam tab's badge, which falls as a moderator approves what it
+// held, the post filter that searches the server and shows a chip, and a poll that keeps the selection. The seed's
+// queue holds pending, approved and spam comments, each post's comments in one state. It files two comments from
+// readers named for the run as spam, then approves them, and saves a seeded comment unchanged. On a phone, the
+// selection bar takes the toolbar's row above the queue's cards, ungrouped, with the bulk actions, and selecting a card
+// moves no card.
+import type { Page } from '@playwright/test';
+
+import { cards, expect, logIn, navigation, records, test, toast } from './support';
+
+const sidebarLink = (page: Page, name: string) => navigation(page).getByRole('link', { name, exact: true });
+const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
+/** The authors of the rows, from the column after the selection's. */
+const authors = async (page: Page) =>
+    Promise.all((await rows(page).all()).map((row) => row.getByRole('cell').nth(1).innerText()));
+const number = (text: string) => Number(text.match(/\d+/)![0]);
+
+/** The number on the sidebar's Comments badge, which counts the pending comments. */
+const badge = async (page: Page) => {
+    const link = page.getByRole('link', { name: 'Comments', exact: true });
+    return number(await navigation(page).getByRole('listitem').filter({ has: link }).innerText());
+};
+
+/** The number on the Spam tab's badge. */
+const spam = async (page: Page) => number(await page.getByRole('tab', { name: /^Spam \d+$/ }).innerText());
+
+/** Files a comment from `name` on a seeded post as spam. */
+async function fileSpam(page: Page, name: string) {
+    await page.goto('/admin/forge/comments/create');
+    await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
+    await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
+    await page.getByLabel('Author name', { exact: true }).fill(name);
+    await page
+        .getByLabel('Author email', { exact: true })
+        .fill(`${name.toLowerCase().replaceAll(' ', '.')}@example.net`);
+    await page.getByLabel('Body', { exact: true }).fill('Cheap followers, fast delivery.');
+    await page.getByRole('combobox', { name: 'Status', exact: true }).click();
+    await page.getByRole('option', { name: 'Spam', exact: true }).click();
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
+}
+
+test("the comments queue's tabs, remembered query, filter and poll", async ({ page, run }) => {
+    await page.clock.install();
+    await logIn(page);
+
+    // The tabs: the first one opens, and the queues that need a moderator count their comments.
+    await sidebarLink(page, 'Comments').click();
+    await page.waitForURL('/admin/forge/comments');
+    const pendingTab = page.getByRole('tab', { name: /^Pending \d+$/, selected: true });
+    const pending = number(await pendingTab.innerText());
+    expect(pending, 'the open Pending tab counts its comments in its badge').toBe(await badge(page));
+    await expect(page.getByRole('tab', { name: 'Approved', exact: true }), 'the Approved tab has no badge').toHaveCount(
+        1,
+    );
+    await expect(page.getByRole('tab', { name: /^Spam \d+$/ }), 'the Spam tab counts its comments').toHaveCount(1);
+
+    // The approved comments, searched: an edit and a save, then back to the list by the sidebar.
+    await page.getByRole('tab', { name: 'Approved', exact: true }).click();
+    await page.waitForURL(/tab=approved/);
+    await page.getByLabel('Search').fill('team');
+    await page.waitForURL(/search=team/);
+    await rows(page).first().waitFor();
+    const before = await authors(page);
+    await rows(page).first().getByRole('button', { name: 'Open actions' }).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await toast(page, 'Comment saved').waitFor();
+    await sidebarLink(page, 'Comments').click();
+    await page.waitForURL((url) => url.search.includes('search=team'));
+    const returned = new URL(page.url()).searchParams;
+    expect(
+        Object.fromEntries(['tab', 'search'].map((name) => [name, returned.get(name)])),
+        'the list returns to the approved tab, searched',
+    ).toEqual({ tab: 'approved', search: 'team' });
+    await rows(page).first().waitFor();
+    expect(await authors(page), 'the returned page shows the same comments').toEqual(before);
+
+    // An empty search: nothing matches, and Reset clears the search.
+    await page.getByLabel('Search').fill('No such phrase');
+    await page.getByText('No comments match').waitFor();
+    await page.getByRole('button', { name: 'Reset' }).click();
+    await page.waitForURL((url) => !url.search.includes('search='));
+    await expect(page.getByLabel('Search'), 'Reset clears the search and the input').toHaveValue('');
+
+    // The Spam tab's badge counts what it holds, and falls as a moderator approves it.
+    const seededSpam = await spam(page);
+    await fileSpam(page, `Spammer one ${run}`);
+    await fileSpam(page, `Spammer two ${run}`);
+    await page.goto(`/admin/forge/comments?tab=spam&search=${run}`);
+    await expect(rows(page), 'the Spam tab holds the new spam').toHaveCount(2);
+    expect(await spam(page), 'the Spam badge counts the new spam').toBe(seededSpam + 2);
+    await page.getByRole('checkbox', { name: 'Select page' }).click();
+    await page.getByRole('region', { name: 'Selected comments' }).getByRole('button', { name: 'Approve' }).click();
+    await toast(page, 'Approve: done for 2.').waitFor();
+    await expect(page.getByText('No comments match'), 'the approved comments leave the Spam tab').toBeVisible();
+    await expect(
+        page.getByRole('tab', { name: `Spam ${seededSpam}`, exact: true }),
+        'the Spam badge falls with them',
+    ).toBeVisible();
+
+    // The post filter, in the Filters popover, searches the posts on the server, applies with the popover's Apply and
+    // shows a chip under the toolbar.
+    await page.getByRole('button', { name: 'Reset' }).click();
+    await page.waitForURL((url) => !url.search.includes('search='));
+    await page.getByRole('tab', { name: /^Pending/ }).click();
+    await page.waitForURL(/tab=pending/);
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    const filters = page.getByRole('dialog', { name: 'Filters' });
+    await filters.getByRole('button', { name: 'Post All', exact: true }).click();
+    // The search box is in the popup, which focuses it once it opens: keys typed before then are lost.
+    await expect(page.getByRole('combobox', { name: 'Search Post', exact: true })).toBeFocused();
+    await page.keyboard.type('Rust 1.92 in');
+    await page.getByRole('option', { name: 'Rust 1.92 in practice', exact: true }).click();
+    // The popover waits for Apply, and closes once it applies the filters.
+    await filters.getByRole('button', { name: /^Apply/ }).click();
+    await page.waitForURL(/filter%5Bpost%5D=\d+|filter\[post\]=\d+/);
+    await filters.waitFor({ state: 'detached' });
+    await page.getByText('Post: Rust 1.92 in practice').first().waitFor();
+    await expect(rows(page), 'the post filter keeps the five pending comments on the post').toHaveCount(5);
+    const chip = page.getByRole('button', { name: 'Remove Post: Rust 1.92 in practice' });
+    await expect(chip, 'the active filter shows a chip that removes it').toHaveCount(1);
+    await chip.click();
+    await page.waitForURL((url) => !/filter%5Bpost%5D|filter\[post\]/.test(url.search));
+    await expect
+        .poll(() => rows(page).count(), 'removing the chip shows the other pending comments again')
+        .toBeGreaterThan(5);
+
+    // A poll reloads the records and keeps the selection.
+    const row = rows(page).first().getByRole('checkbox', { name: 'Select row' });
+    await row.check();
+    const polled = page.waitForRequest(
+        (request) =>
+            !!request.headers()['x-inertia-partial-data']?.includes('tabCounts') &&
+            !request.headers()['x-inertia-partial-data'].includes('query'),
+    );
+    await page.clock.runFor(31_000);
+    await polled;
+    await page.waitForLoadState('networkidle');
+    await expect(row, 'the poll keeps the selected row selected').toBeChecked();
+    await expect(page.getByText('1 selected'), 'the selection still counts one row').toHaveCount(1);
+});
+
+test("on a phone, the selection bar takes the toolbar's row, and selecting moves no card", async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await logIn(page);
+    await page.goto('/admin/forge/comments?group=');
+    // A phone shows the queue as cards.
+    const queue = cards(page, 'Comments');
+    await queue.nth(2).waitFor();
+    // Measured once the cards have their fonts and their controls' chunks, which change their height as they load.
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => document.fonts.ready);
+    const before = await queue.nth(2).boundingBox();
+    await queue.first().getByRole('checkbox', { name: 'Select row' }).check();
+    const bar = page.getByRole('region', { name: 'Selected comments' });
+    await expect(bar.getByRole('status')).toHaveText('1 selected');
+    expect(await queue.nth(2).boundingBox(), 'selecting a card moves no card').toEqual(before);
+    await expect(bar.getByRole('button', { name: 'Approve' }), 'the bar shows the bulk actions').toBeVisible();
+    const box = (await bar.boundingBox())!;
+    const first = (await queue.first().boundingBox())!;
+    expect(box.y + box.height, 'the bar sits above the cards').toBeLessThanOrEqual(first.y);
+});

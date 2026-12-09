@@ -1,0 +1,81 @@
+use laravel::auth::{Access, policy};
+use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::str::Str;
+use laravel::time::Timestamp;
+
+use crate::models::{Post, Publication, Role, User};
+
+/// A section of the magazine, such as News or Releases under it, found by its slug in URLs, as in
+/// `/admin/categories/news/edit`.
+#[model(route_key = "slug")]
+pub struct Category {
+    pub id: i64,
+    /// The title that the section belongs to.
+    pub publication_id: i64,
+    pub parent_id: Option<i64>,
+    pub name: String,
+    pub slug: String,
+    /// The section's accent on the website, as hex.
+    pub color: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub publication: BelongsTo<Publication>,
+    #[belongs_to(foreign_key = "parent_id")]
+    pub parent: BelongsTo<Option<Category>>,
+    #[has_many]
+    pub posts: HasMany<Post>,
+}
+
+halogen::columns!(Category);
+
+/// The taxonomy is the editors'. Contributors list no categories; everyone else reads them.
+pub struct CategoryPolicy;
+
+#[policy]
+impl CategoryPolicy {
+    pub fn view_any(user: &User) -> Access {
+        match user.role {
+            Role::Contributor => Access::deny("An editor files your posts."),
+            _ => Access::allow(),
+        }
+    }
+
+    pub fn view(user: &User, _category: &Category) -> bool {
+        user.role != Role::Contributor
+    }
+
+    pub fn create(user: &User) -> Access {
+        edits_taxonomy(user)
+    }
+
+    pub fn update(user: &User, _category: &Category) -> Access {
+        edits_taxonomy(user)
+    }
+
+    pub fn delete(user: &User, _category: &Category) -> Access {
+        edits_taxonomy(user)
+    }
+}
+
+fn edits_taxonomy(user: &User) -> Access {
+    match user.role.can_edit() {
+        true => Access::allow(),
+        false => Access::deny("The editors keep the sections."),
+    }
+}
+
+#[factory(Category)]
+pub struct CategoryFactory;
+
+impl CategoryFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Category> {
+        let name = fake.unique().word();
+        create!(Category {
+            publication: Publication::factory(),
+            slug: name.slug(),
+            name,
+        })
+    }
+}

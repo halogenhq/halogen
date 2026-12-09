@@ -1,0 +1,165 @@
+use std::time::Duration;
+
+use halogen::action::{PageAction, PageActions};
+use halogen::form::{DateRangePicker, Form, Select};
+use halogen::widgets::{ContainerSize, Widgets};
+use halogen::{Action, ActionDefinition, ActionResult, Dashboard, Icon, PanelPage};
+use laravel::auth::Access;
+use laravel::time::{ToSpan, civil, today};
+use serde::{Deserialize, Serialize};
+
+use crate::admin::navigation::Desk;
+use crate::admin::widgets::{
+    AudienceOverview, NewSubscribers, NextMeetup, PendingComments, PostsByCategory, WriterFees,
+};
+use crate::models::{
+    Category, CategoryPolicy, Comment, PostPolicy, Publication, Subscriber, SubscriberPolicy, SubscriberStatus, User,
+};
+
+/// What the dashboards' widgets count, from the query string, as `filters[from]=2026-11-01`: the
+/// days, and on the home dashboard the section.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct DashboardFilters {
+    /// The first day: 29 days before the last, unless set.
+    pub from: Option<civil::Date>,
+    /// The last day: today, unless set.
+    pub to: Option<civil::Date>,
+    /// The section whose posts the charts count, by subsection: every section, unless set.
+    pub category_id: Option<i64>,
+}
+
+impl DashboardFilters {
+    /// The days that the filters name, or else the last 30.
+    pub fn days(&self) -> laravel::Result<(civil::Date, civil::Date)> {
+        let to = self.to.unwrap_or_else(today);
+        let from = match self.from {
+            Some(from) => from.min(to),
+            None => to.checked_sub(29.days())?,
+        };
+        Ok((from, to))
+    }
+}
+
+/// The days on one calendar, from and to, which ends no earlier than it starts.
+fn days() -> DateRangePicker<DashboardFilters, Option<civil::Date>, Option<civil::Date>> {
+    DateRangePicker::new(DashboardFilters::from, DashboardFilters::to).label("Days")
+}
+
+/// The panel's home page: the editor-in-chief's morning.
+pub struct AdminDashboard;
+
+impl PanelPage for AdminDashboard {
+    type User = User;
+    const SLUG: &'static str = "";
+}
+
+impl Dashboard for AdminDashboard {
+    type Filters = DashboardFilters;
+
+    // The editor-in-chief looks at the same days and section each morning, from wherever they open the panel.
+    const SHOULD_PERSIST_FILTERS: bool = true;
+
+    /// The days, and the section whose posts the chart counts by subsection, among those the user may list.
+    fn filters(form: Form<DashboardFilters>) -> Form<DashboardFilters> {
+        form.columns(2).components((
+            days(),
+            Select::relationship(DashboardFilters::category_id, Category::name)
+                .label("Section")
+                .placeholder("Every section")
+                .visible_to(CategoryPolicy::view_any),
+        ))
+    }
+
+    fn widgets(widgets: Widgets<User, DashboardFilters>) -> Widgets<User, DashboardFilters> {
+        widgets
+            // The morning's figures show with the page, rather than right after it.
+            // The pending comments' count follows the moderators' work as they approve and file comments.
+            .add_with::<AudienceOverview>(|widget| widget.eager().column_span_full().live::<Comment>())
+            .add_with::<WriterFees>(|widget| widget.can_view(PostPolicy::view_fee))
+            // Counting the subscribers by day is expensive, and changes slowly.
+            .add_with::<NewSubscribers>(|widget| {
+                widget
+                    .can_view(SubscriberPolicy::view_any)
+                    .cache(10.minutes(), 1.hour())
+            })
+            .add::<PostsByCategory>()
+            // The queue's table follows the comments as they come in and as the moderators work through them, and holds its
+            // place as it loads. Where no Reverb server reaches the panel, it polls instead.
+            .add_with::<PendingComments>(|widget| widget.poll(Duration::from_secs(30)).placeholder_height(320))
+            .add::<NextMeetup>()
+    }
+}
+
+/// The community team's desk: the readers who join, and the comments that wait for them. Readers'
+/// addresses are private, so only those who manage the audience open it.
+pub struct AudienceDashboard;
+
+impl PanelPage for AudienceDashboard {
+    type User = User;
+    const SLUG: &'static str = "audience";
+}
+
+impl Dashboard for AudienceDashboard {
+    type Filters = DashboardFilters;
+
+    const TITLE: Option<&'static str> = Some("Audience");
+    // The item leads its desk, whose name it would repeat.
+    const NAVIGATION_LABEL: Option<&'static str> = Some("Overview");
+    const NAVIGATION_ICON: Option<Icon> = Some(Icon::ChartLine);
+    const NAVIGATION_GROUP: Option<&'static (dyn halogen::HasLabel + Sync)> = Some(&Desk::Audience);
+    const NAVIGATION_SORT: Option<i32> = Some(0);
+    // The widgets fill the page; the days stay a click away, behind the header's Filters.
+    const HAS_FILTERS_IN_MODAL: bool = true;
+
+    async fn authorize(user: &User) -> laravel::Result<Access> {
+        Ok(SubscriberPolicy::view_any(user))
+    }
+
+    fn filters(form: Form<DashboardFilters>) -> Form<DashboardFilters> {
+        form.components((days(),))
+    }
+
+    fn widgets(widgets: Widgets<User, DashboardFilters>) -> Widgets<User, DashboardFilters> {
+        widgets
+            // A phone leaves the daily chart out, where its thirty days would be too narrow to read.
+            .add_with::<NewSubscribers>(|widget| widget.cache(10.minutes(), 1.hour()).visible_from(ContainerSize::Lg))
+            .add_with::<PendingComments>(|widget| widget.poll(Duration::from_secs(30)).placeholder_height(320))
+    }
+
+    fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
+        actions.add::<RemoveBouncedReaders>()
+    }
+}
+
+/// Removes the readers whose address no longer takes mail, whom the mailing service stops sending to
+/// and who only inflate the audience's figures.
+#[derive(Action)]
+pub struct RemoveBouncedReaders;
+
+impl PageAction<AudienceDashboard> for RemoveBouncedReaders {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition
+            .label("Remove bounced readers")
+            .icon(Icon::MailX)
+            .requires_confirmation()
+            .modal_description("The readers whose address bounced leave the mailing list for good.")
+    }
+
+    async fn authorize(user: &User) -> laravel::Result<Access> {
+        Ok(SubscriberPolicy::view_any(user))
+    }
+
+    async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        let removed = Subscriber::query()
+            .filter(Subscriber::publication_id.eq(halogen::tenancy::key::<Publication>()?))
+            .filter(Subscriber::status.eq(SubscriberStatus::Bounced))
+            .delete()
+            .await?;
+        Ok(ActionResult::success(match removed {
+            1 => "One bounced reader was removed.".to_owned(),
+            removed => format!("{removed} bounced readers were removed."),
+        }))
+    }
+}

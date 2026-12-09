@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="robots" content="noindex">
+        <title>Log in · The Forge</title>
+    </head>
+    <body>
+        <main>
+            <h1>Log in to write for The Forge</h1>
+            <form method="POST" action="{{ url("/login") }}">
+                {{ csrf_field() }}
+                <p>
+                    <label for="email">Email address</label>
+                    <input id="email" type="email" name="email" value="{{ old("email", "") }}" autocomplete="username" required autofocus>
+                    {% if error("email") %}<span role="alert">{{ error("email") }}</span>{% endif %}
+                </p>
+                <p>
+                    <label for="password">Password</label>
+                    <input id="password" type="password" name="password" autocomplete="current-password" required>
+                    {% if error("password") %}<span role="alert">{{ error("password") }}</span>{% endif %}
+                </p>
+                <p>
+                    <label><input type="checkbox" name="remember"> Remember me</label>
+                </p>
+                <button type="submit">Log in</button>
+            </form>
+            <p>New to The Forge? <a href="{{ url("/write/register") }}">Sign up to write for us</a>.</p>
+            <p>Staff of the newsroom log in to <a href="{{ url("/admin/login") }}">the admin panel</a>.</p>
+        </main>
+    </body>
+</html>

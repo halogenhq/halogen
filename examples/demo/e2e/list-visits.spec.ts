@@ -1,0 +1,125 @@
+// How the renderer visits the Posts list: the sidebar's icons load as their own chunks, a search keystroke reloads
+// only the table's props, and a save invalidates the list that a sidebar link prefetched. The browser keeps each
+// user's last search of a list, which their logout forgets, and none of the Subscribers list, searched by readers'
+// email addresses. It creates a draft named for the run.
+import type { Page, Request } from '@playwright/test';
+
+import { expect, logIn, navigation, test, toast } from './support';
+
+/** The sidebar's link to `name`, in the navigation that `label` names in the user's language. */
+const sidebarLink = (page: Page, name: string, label?: string) =>
+    navigation(page, label).getByRole('link', { name, exact: true });
+const isInertia = (request: Request) => !!request.headers()['x-inertia'];
+const isPrefetch = (request: Request) => request.headers().purpose === 'prefetch';
+
+/** The number of posts that the list's pagination counts. */
+async function total(page: Page) {
+    const summary = await page.getByText(/^Showing 1 to 10 of \d+ results/).innerText();
+    return Number(summary.match(/of (\d+)/)![1]);
+}
+
+test('the posts list reloads only what changes, and a save invalidates its prefetch', async ({
+    page,
+    run,
+    renderer,
+}) => {
+    const scripts: string[] = [];
+    page.on(
+        'request',
+        (request) => request.resourceType() === 'script' && scripts.push(new URL(request.url()).pathname),
+    );
+    await logIn(page);
+
+    // The sidebar's icons come from their own chunks, not from the layout's: the Newsroom's shows instead of its
+    // items' own.
+    await expect
+        .poll(() => scripts, 'the Newsroom icon loads as its own hashed chunk')
+        .toContainEqual(
+            expect.stringMatching(new RegExp(`^/vendor/halogen-${renderer}/assets/icons/newspaper-[\\w-]+\\.js$`)),
+        );
+
+    // A search keystroke reloads only the records, their groups, abilities, URLs, actions and versions, the filters'
+    // indicators, whether the search stopped at its cap, the query, and the header widget, which follows the list's
+    // search.
+    await page.goto('/admin/forge/posts');
+    await page.getByLabel('Search').waitFor();
+    const searched = page.waitForRequest((request) => isInertia(request) && request.url().includes('search='));
+    await page.getByLabel('Search').fill('a');
+    const request = await searched;
+    const headers = request.headers();
+    expect(headers['x-inertia-partial-component'], 'the search reloads the list').toBe('Halogen/Resources/Index');
+    expect(headers['x-inertia-partial-data'], 'the search asks for the table and the widget alone').toBe(
+        'records,groups,can,recordUrls,recordActions,bulkActions,recordVersions,filterIndicators,searchCapped,query,widget:posts-per-week',
+    );
+    const { props } = await (await request.response())!.json();
+    expect(Object.keys(props), 'the search response holds the records and the query').toEqual(
+        expect.arrayContaining(['records', 'query']),
+    );
+    expect(props, 'the search response leaves out the schema').not.toHaveProperty('resource');
+    expect(props, 'the search response leaves out canCreate').not.toHaveProperty('canCreate');
+
+    // A save invalidates the list that the sidebar prefetched before it.
+    await page.goto('/admin/forge/posts');
+    const before = await total(page);
+    await page.goto('/admin/forge/posts/create');
+    await page.getByLabel('Title', { exact: true }).waitFor();
+    const prefetched = page.waitForResponse(
+        (response) => isPrefetch(response.request()) && new URL(response.url()).pathname === '/admin/forge/posts',
+    );
+    await sidebarLink(page, 'Posts').hover();
+    await prefetched;
+    await page.mouse.move(600, 10);
+
+    await page.getByLabel('Title', { exact: true }).fill(`Fresh from the cache ${run}`);
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await toast(page, 'Post created').waitFor();
+    // A create lands on the new post's edit page.
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit$/);
+
+    await sidebarLink(page, 'Dashboard').click();
+    await page.waitForURL('/admin/forge');
+    await sidebarLink(page, 'Posts').click();
+    await page.waitForURL('/admin/forge/posts');
+    await expect(
+        page.getByText(`of ${before + 1} results`),
+        'after a save, the prefetched sidebar link counts the new post',
+    ).toBeVisible();
+});
+
+test("a list returns to the user's last search, which a logout forgets for the next user", async ({ page }) => {
+    await logIn(page);
+    await page.goto('/admin/forge/posts?search=rust');
+    await page.getByText(/^Showing 1 to \d+ of \d+ results?/).waitFor();
+    await sidebarLink(page, 'Dashboard').click();
+    await page.waitForURL('/admin/forge');
+    await sidebarLink(page, 'Posts').click();
+    await page.waitForURL(/search=rust/);
+    await expect(page.getByLabel('Search'), 'the sidebar returns to the last search').toHaveValue('rust');
+
+    // Subscribers are searched by their email addresses, which the browser never keeps.
+    await page.goto('/admin/forge/subscribers?search=example.net');
+    await page.getByLabel('Search', { exact: true }).waitFor();
+    await sidebarLink(page, 'Dashboard').click();
+    await page.waitForURL('/admin/forge');
+    await sidebarLink(page, 'Subscribers').click();
+    await page.waitForURL('/admin/forge/subscribers');
+    await expect(page.getByLabel('Search', { exact: true }), 'the subscribers list forgets its search').toHaveValue(
+        '',
+    );
+
+    await page.getByRole('button', { name: 'Linh Tran' }).click();
+    await page.getByRole('menuitem', { name: 'Log out' }).click();
+    await page.waitForURL('/admin/login');
+    expect(
+        await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('halogen:list:'))),
+        'the logout forgets the lists of the last user',
+    ).toEqual([]);
+    // The editor works in Vietnamese.
+    await logIn(page, 'editor@example.com');
+    await sidebarLink(page, 'Posts', 'Điều hướng').click();
+    await page.waitForURL('/admin/forge/posts');
+    await expect(
+        page.getByLabel('Tìm kiếm', { exact: true }),
+        "the next user of the browser sees none of the last one's searches",
+    ).toHaveValue('');
+});

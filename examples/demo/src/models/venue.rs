@@ -1,0 +1,126 @@
+use std::collections::BTreeMap;
+
+use laravel::auth::{Access, policy};
+use laravel::db::Json;
+use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::models::{Meetup, Role, User};
+
+/// What a venue offers the meetups held there, each with the icon of its button in the form.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    laravel::Enum,
+    halogen::HasLabel,
+    halogen::HasIcon,
+    halogen::HasOptions,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Amenity {
+    #[label("Wi-Fi")]
+    #[icon(Wifi)]
+    Wifi,
+    #[label("Step-free access")]
+    #[icon(PersonWheelchair)]
+    StepFreeAccess,
+    #[icon(Projector)]
+    Projector,
+    #[icon(Car)]
+    Parking,
+}
+
+/// A place where the magazine holds its meetups, in Vietnam or Singapore.
+#[model]
+pub struct Venue {
+    pub id: i64,
+    pub name: String,
+    /// The street address.
+    pub address: String,
+    pub city: String,
+    /// ISO 3166 alpha-2: `VN`, `SG` or `TH`.
+    pub country_code: String,
+    pub postal_code: Option<String>,
+    pub phone: Option<String>,
+    pub website: Option<String>,
+    /// How many people the room holds.
+    pub capacity: i32,
+    #[default]
+    pub amenities: Json<Vec<Amenity>>,
+    /// What organisers need on the night, such as the Wi-Fi network, the door code and a contact.
+    #[default]
+    pub details: Json<BTreeMap<String, String>>,
+    /// The paths of the venue's photos on the `public` disk, the first leading.
+    #[default]
+    pub photos: Json<Vec<String>>,
+    /// Where the venue is, as `{ "lat": .., "lng": .. }`.
+    pub location: Option<Value>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[has_many]
+    pub meetups: HasMany<Meetup>,
+}
+
+halogen::columns!(Venue);
+
+/// Moderators, editors and admins book venues; everyone reads them, but the door codes and the
+/// Wi-Fi stay with the community team who open the venue on the night.
+pub struct VenuePolicy;
+
+#[policy]
+impl VenuePolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn view(_user: &User, _venue: &Venue) -> bool {
+        true
+    }
+
+    pub fn create(user: &User) -> Access {
+        books(user)
+    }
+
+    pub fn update(user: &User, _venue: &Venue) -> Access {
+        books(user)
+    }
+
+    pub fn delete(user: &User, _venue: &Venue) -> Access {
+        books(user)
+    }
+
+    /// Reads a venue's details: its door code, its Wi-Fi and who to call on the night.
+    pub fn view_details(user: &User) -> bool {
+        matches!(user.role, Role::Admin | Role::Moderator)
+    }
+}
+
+fn books(user: &User) -> Access {
+    match user.role.can_moderate() {
+        true => Access::allow(),
+        false => Access::deny("The community team books venues."),
+    }
+}
+
+#[factory(Venue)]
+pub struct VenueFactory;
+
+impl VenueFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Venue> {
+        create!(Venue {
+            name: fake.company(),
+            address: fake.street_address(),
+            city: "Hanoi",
+            country_code: "VN",
+            capacity: fake.number(20..=200),
+        })
+    }
+}

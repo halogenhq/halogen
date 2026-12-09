@@ -1,0 +1,30 @@
+import { bindings, defineConfig, defineContainer, exports } from "cf/config";
+import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
+
+// The Forge, Halogen's reference app, as one container: its binary, its public assets and views, and a SQLite
+// database that the container migrates and seeds as it starts, so every wake-up serves a fresh demo.
+const forge = defineContainer({
+	name: "halogen-demo",
+	schedulingPolicy: "durable-object",
+	images: {
+		base: { dockerfile: "./container/Dockerfile" },
+	},
+});
+
+export default defineConfig({
+	worker: {
+		name: "halogen-demo",
+		entrypoint,
+		compatibilityDate: "2026-12-07",
+		domains: ["demo.halogenhq.dev"],
+		workersDev: false,
+		env: {
+			APP_KEY: bindings.secret(),
+			FORGE: bindings.durableObject({ worker: "halogen-demo", exportName: "Forge" }),
+		},
+		exports: {
+			Forge: exports.durableObject({ storage: "sqlite", container: forge }),
+		},
+	},
+	containers: [forge],
+});
