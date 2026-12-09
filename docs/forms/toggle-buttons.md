@@ -1,6 +1,6 @@
 ---
 title: ToggleButtons
-description: A field that picks one option, or several, from buttons that carry each option's color and icon, joined into one control or spaced apart.
+description: Choose one or several options through buttons with colors, icons, tooltips and grid or grouped layouts.
 type: reference
 related:
   - forms/radio
@@ -14,9 +14,7 @@ filament: ToggleButtons
 preview: A product's form ending in its status as three joined buttons, Draft, Active and Archived, with Active chosen.
 ---
 
-`ToggleButtons` presents selectable options as buttons with labels, colors and icons.
-
-![An order's status as five joined buttons, Pending, Processing, Shipped, Delivered and Cancelled, with Shipped chosen in the primary color and a truck icon](/previews/forms/toggle-buttons.png)
+`ToggleButtons` lets the user select options through buttons that can display labels, colors and icons.
 
 ## Usage
 
@@ -61,11 +59,11 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Shop's product statuses supply labels, colors and icons through their enum traits. The form saves the chosen variant's serde value and rejects values outside the options.
+Shop's status enum provides its labels, colors and icons through traits. Saving writes the selected variant's serde value. Server validation rejects values outside the declared options.
 
-**Binds to:** writable scalar or list columns, including nullable columns. List columns allow several selections.
+**Binds to:** writable scalar and list columns, including nullable variants. A list column permits multiple choices.
 
-**Compiles only on:** list columns for `multiple` and boolean columns for `boolean`. Hiding button labels requires calling `tooltips` first.
+**Compiles only on:** lists for `multiple` and booleans for `boolean`. Call `tooltips` before `hidden_button_labels` to expose that method.
 
 <details>
 <summary>Hiding labels before declaring tooltips</summary>
@@ -101,13 +99,13 @@ error[E0599]: no method named `hidden_button_labels` found for struct `halogen::
 | [`size`](#size) | `ActionSize` | Sizes the buttons |
 | [`full_width`](#full_width) | | Stretches the buttons across the field |
 
-`ToggleButtons` also takes every [field option](field-basics.md).
+Use shared [field options](field-basics.md) for labels, defaults and access restrictions.
 
 ## Options and values
 
 ### `options`
 
-Declares `(value, label)` pairs in display order. Values must match the scalar column or list item type. For an enum deriving `HasOptions`, pass its `options()`.
+`ToggleButtons::options` preserves the order of `(value, label)` pairs. Values must fit the scalar column or list item type. An enum deriving `HasOptions` supplies these pairs through `options()`.
 
 ```rust,standalone_crate
 # use app::*;
@@ -122,13 +120,13 @@ ToggleButtons::new(Order::status).options(OrderStatus::options())
 # fn main() {}
 ```
 
-The boot check rejects incompatible values, duplicate values and booleans mixed with non-boolean options.
+Boot rejects duplicate or incompatible values and option lists mixing booleans with other value kinds.
 
 [`options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.options)
 
 ### `boolean`
 
-Adds **Yes** and **No**, translated by the request's `values.true` and `values.false` messages.
+`ToggleButtons::boolean` provides **Yes** and **No** through the request's `values.true` and `values.false` translations.
 
 ```rust,standalone_crate
 # use app::*;
@@ -146,19 +144,19 @@ ToggleButtons::new(Order::gift_wrap).boolean().grouped()
 
 ### `default`
 
-Sets the create selection, or a list of selections for a list column. Halogen uses it when a create request omits the field. An incompatible default stops boot.
+`ToggleButtons::default` selects a Create value, or a list of values for list columns. It also supplies an omitted create value. An incompatible default prevents boot.
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.default)
 
 ### `default_with`
 
-Computes the create selection from the panel user when the page opens. An incompatible result causes a server error.
+`ToggleButtons::default_with` computes the Create selection from the user opening the page. An incompatible result produces a server error.
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.default_with)
 
 ### `multiple`
 
-Expresses that the buttons select several values. List columns already select and save a list; the method is available only on those columns.
+`ToggleButtons::multiple` states that the field permits several selections. The method requires a list column, which already selects and stores lists.
 
 ```rust,standalone_crate
 # use app::*;
@@ -182,7 +180,7 @@ ToggleButtons::new(Customer::newsletters)
 
 ### `colors`
 
-Sets selected-button colors with `(value, Color)` pairs. Unspecified colors use `Color::Primary`. Declare options before supplying colors; an unknown value stops boot.
+`ToggleButtons::colors` assigns selected-button colors through `(value, Color)` pairs. Other selections use `Color::Primary`. Declare options first; colors for unknown values prevent boot.
 
 ```rust,standalone_crate
 # use app::*;
@@ -203,19 +201,19 @@ ToggleButtons::new(Order::status)
 
 ### `icons`
 
-Adds icons with `(value, Icon)` pairs, such as an enum's `icons()` from `HasIcon`. Declare the options first.
+`ToggleButtons::icons` displays icons from `(value, Icon)` pairs after options are declared. Enums implementing `HasIcon` can provide `icons()`.
 
 [`icons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.icons)
 
 ### `tooltips`
 
-Adds hover and focus text through `(value, text)` pairs. Declare the options first; these tooltips also support icon-only buttons.
+`ToggleButtons::tooltips` supplies hover and focus text from `(value, text)` pairs. Set options first. Tooltips also provide descriptions for icon-only buttons.
 
 [`tooltips` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.tooltips)
 
 ### `hidden_button_labels`
 
-Displays icons while retaining labels for screen readers. Every option needs both an icon and a tooltip. Otherwise boot fails with "the option `back_in_stock` of the `newsletters` toggle buttons hides its label, so it needs an icon and a tooltip".
+`ToggleButtons::hidden_button_labels` hides visible labels while preserving screen-reader labels. Each option must have an icon and tooltip. Otherwise boot reports "the option `back_in_stock` of the `newsletters` toggle buttons hides its label, so it needs an icon and a tooltip".
 
 ```rust,standalone_crate
 # use app::*;
@@ -239,7 +237,7 @@ ToggleButtons::new(Customer::newsletters)
 
 ### `disable_option_when`
 
-Disables matching buttons without removing them. The closure receives the option value as text, and the server rejects a disabled selection.
+`ToggleButtons::disable_option_when` leaves matching buttons visible but disables selection. Its closure receives each value as text. The server rejects disabled choices too.
 
 ```rust,standalone_crate
 # use app::*;
@@ -263,25 +261,25 @@ ToggleButtons::new(Order::status)
 
 ### `grouped`
 
-Joins adjacent buttons into a segmented control.
+`ToggleButtons::grouped` connects the buttons into one segmented control.
 
 [`grouped` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.grouped)
 
 ### `columns`
 
-Replaces the wrapping row with a grid. Numeric counts use a 14 rem minimum column width; `Responsive` selects counts by container size. `columns(1)` stacks choices in a narrow aside.
+`ToggleButtons::columns` arranges buttons in a grid instead of a wrapping row. Numeric counts adapt to keep columns at least 14 rem wide; `Responsive` selects counts by container size. Use `columns(1)` to stack choices in an aside.
 
 [`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.columns)
 
 ### `grid_direction`
 
-Fills across with `GridDirection::Row`, the default, or down with `GridDirection::Column`.
+`ToggleButtons::grid_direction` defaults to `GridDirection::Row`, filling across. Choose `GridDirection::Column` to fill down.
 
 [`grid_direction` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.grid_direction)
 
 ### `size`
 
-Sets `ActionSize::ExtraSmall`, `Small`, `Medium` or `Large`. The default is `Medium`.
+`ToggleButtons::size` accepts `ActionSize::ExtraSmall`, `Small`, `Medium` or `Large`, with `Medium` as the default.
 
 ```rust,standalone_crate
 # use app::*;
@@ -303,13 +301,13 @@ ToggleButtons::new(Product::status)
 
 ### `full_width`
 
-Expands the buttons to occupy the available field width.
+`ToggleButtons::full_width` stretches the buttons to fill the field's available width.
 
 [`full_width` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.full_width)
 
 ## Testing
 
-Submit the selection with `FormData` and reload the record to verify it. [Test forms](../testing/forms.md) covers the helpers.
+Submit a selected value with `FormData`, then reload the record to check it was stored. The [form testing guide](../testing/forms.md) describes the helpers.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;

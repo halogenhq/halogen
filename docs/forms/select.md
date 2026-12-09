@@ -1,6 +1,6 @@
 ---
 title: Select
-description: A field that picks one value, or several, from a list of options, from your own pairs, an enum's variants, groups, or yes and no.
+description: Choose one or several values from static options, enum variants, grouped choices or server search results.
 type: reference
 related:
   - forms/relationship-select
@@ -15,9 +15,7 @@ roadmap: [P28]
 preview: A customer's form with a searchable country select on United States and a multiple select of newsletters with two chosen.
 ---
 
-`Select` chooses one or several values from a list of options.
-
-![A customer's form: a searchable country select open on "United States", and a multiple select of newsletters with two chosen](/previews/forms/select.png)
+`Select` presents a list from which the user chooses one value or several values.
 
 ## Usage
 
@@ -61,11 +59,11 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The column supplies the label. Only configured option values pass server validation; labels are never written.
+Labels come from the column unless overridden. Server validation accepts the configured values and stores those values rather than their labels.
 
-**Binds to:** writable scalar columns and their nullable equivalents, or lists such as `Json<Vec<String>>` and `Json<Vec<Newsletter>>`. Use a [relationship select](relationship-select.md) for related records.
+**Binds to:** writable scalar columns, nullable scalars and lists such as `Json<Vec<String>>` or `Json<Vec<Newsletter>>`. For related records, use a [relationship select](relationship-select.md).
 
-**Compiles only on:** list columns for `multiple`, item-count rules and `reorderable`; booleans for `boolean`; types implementing `HasOptions` for `enum_options`.
+**Compiles only on:** list columns for `multiple`, count rules and `reorderable`; boolean columns for `boolean`; and types implementing `HasOptions` for `enum_options`.
 
 <details>
 <summary>Multiple selection on a scalar column</summary>
@@ -83,7 +81,7 @@ error[E0277]: a list modifier can't take a column of type `String`
 
 </details>
 
-Invalid option values stop boot. For example, text `"ten"` on the numeric discount column produces "the option `ten` of the `discount` select isn't a value of its column".
+Boot rejects option values incompatible with the column. Giving the numeric discount column `"ten"` produces "the option `ten` of the `discount` select isn't a value of its column".
 
 ## Options
 
@@ -114,13 +112,13 @@ Invalid option values stop boot. For example, text `"ten"` on the numeric discou
 | [`prefix`](#prefix), [`suffix`](#suffix) | `impl Into<String>` | Text outside the select |
 | [`prefix_icon`](#prefix_icon), [`suffix_icon`](#suffix_icon) | `Icon` | An icon outside the select |
 
-`Select` also takes every [field option](field-basics.md) and shared [validation rule](validation.md).
+Configure labels, access and shared rules through [field options](field-basics.md) and [validation](validation.md).
 
 ## Options and values
 
 ### `options`
 
-Declares `(value, label)` pairs in display order. Values must serialize compatibly with the scalar column or list item type.
+`Select::options` takes `(value, label)` pairs in display order. Each serialized value must fit the column or, for lists, its item type.
 
 ```rust,standalone_crate
 # use app::*;
@@ -137,13 +135,13 @@ Select::new(Order::status).options([
 # fn main() {}
 ```
 
-Invalid values, duplicates and repeated option-source declarations stop boot with an error identifying the select.
+Duplicate values, incompatible values and repeated option-source declarations prevent boot. The error names the select.
 
 [`options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.options)
 
 ### `enum_options`
 
-Lists variants in declaration order. Derive `HasLabel` and `HasOptions`; labels use an explicit `#[label]` or the sentence-case variant name, while saved values use serde names.
+`Select::enum_options` uses declaration order and requires `HasLabel` and `HasOptions`. Labels come from `#[label]` or sentence-case variant names; stored values follow serde names.
 
 ```rust,standalone_crate
 # use app::*;
@@ -157,13 +155,13 @@ Select::new(Order::status).enum_options()
 # fn main() {}
 ```
 
-This is shorthand for `options(Enum::options())`. Supply pairs yourself when this form needs different labels.
+The call is equivalent to `options(Enum::options())`. Pass your own pairs to give this form different labels.
 
 [`enum_options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.enum_options)
 
 ### `option_groups`
 
-Organizes options under headings. Each pair contains a group heading and its option pairs. Ungrouped options appear first; values must remain unique across the entire list.
+`Select::option_groups` puts option pairs beneath group headings. Ungrouped options precede the groups, and every value must be unique across them.
 
 ```rust,standalone_crate
 # use app::*;
@@ -184,7 +182,7 @@ Select::new(Customer::country).option_groups([
 
 ### `boolean`
 
-Offers **Yes** and **No** and submits JSON booleans. The request's [language](../panels/languages.md) supplies `values.true` and `values.false` labels. For different wording, declare boolean option pairs yourself.
+`Select::boolean` displays **Yes** and **No** and submits JSON booleans. The request's [language](../panels/languages.md) resolves `values.true` and `values.false`. Pass explicit boolean pairs to use other labels.
 
 ```rust,standalone_crate
 # use app::*;
@@ -202,13 +200,13 @@ Select::new(Product::featured).boolean()
 
 ### `options_from`
 
-Loads options through an async function of a parent column, or a tuple of up to four parents. Empty parents produce no options. Parent changes reload choices and clear invalid selections; saves recheck the parent-dependent choices. [Make options follow other fields](dependent-options.md) covers setup and validation.
+`Select::options_from` loads choices asynchronously from one parent column or a tuple of up to four parents. Empty parents yield no choices. Changing a parent reloads the list and clears invalid selections; saving checks the choices against the submitted parents. [Make options follow other fields](dependent-options.md) explains the setup.
 
-[Make options follow other fields](dependent-options.md) walks through it. [`options_from` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.options_from)
+[`options_from` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.options_from)
 
 ### `search_results_using`
 
-Searches on the server rather than sending every option with the page. The closure receives search text and returns option pairs. This enables [`searchable`](#searchable).
+`Select::search_results_using` sends search text to a server closure that returns option pairs. It enables [`searchable`](#searchable) without loading the full list into the page.
 
 ```rust,ignore
 /// Every country of ISO 3166, by name.
@@ -231,13 +229,13 @@ async fn countries_matching(
 Select::new(Order::shipping_country).search_results_using(countries_matching)
 ```
 
-Configure `option_label_using` to validate submitted values independently of the loaded search results.
+Pair the search closure with `option_label_using` so submitted values can be checked independently of search results.
 
 [`search_results_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.search_results_using)
 
 ### `option_label_using`
 
-Resolves the label of a selected value, including a stored value absent from loaded results. Return `None` to reject it as an invalid choice.
+`Select::option_label_using` looks up a selected value's label, including stored selections absent from loaded results. Returning `None` marks the value invalid.
 
 ```rust,ignore
 Select::new(Order::shipping_country)
@@ -251,7 +249,7 @@ Select::new(Order::shipping_country)
 
 ### `default`
 
-Sets the create selection, using a list for list columns. An omitted create value uses it while the field is writable. Incompatible defaults stop boot.
+`Select::default` sets the Create selection and supplies an omitted create value for a writable field. List columns take a list default. Boot rejects incompatible defaults.
 
 ```rust,standalone_crate
 # use app::*;
@@ -272,7 +270,7 @@ Select::new(Customer::newsletters)
 
 ### `default_with`
 
-Computes the create selection from the panel user when the page opens. An incompatible result causes a server error.
+`Select::default_with` calculates the Create selection from the user opening the page. An incompatible return value causes a server error.
 
 ```rust,standalone_crate
 # use app::*;
@@ -298,7 +296,7 @@ Select::new(Order::status)
 
 ### `multiple`
 
-Expresses multiple selection on a list column. List columns already select and write lists.
+`Select::multiple` makes the list-valued intent explicit. A list column already displays and writes multiple selections.
 
 ```rust,standalone_crate
 # use app::*;
@@ -316,13 +314,13 @@ Select::new(Customer::newsletters).enum_options().multiple()
 
 ### `min_items`
 
-Requires a minimum count on a list column. Add `required` when an empty selection must also fail.
+`Select::min_items` requires a minimum selection count. Add `required` if an empty list must fail too.
 
 [`min_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.min_items)
 
 ### `max_items`
 
-Caps selection count on the server and prevents additional choices in the browser once reached.
+`Select::max_items` validates the upper count on the server and stops the browser offering additional choices at that count.
 
 ```rust,standalone_crate
 # use app::*;
@@ -340,7 +338,7 @@ Select::new(Customer::newsletters).enum_options().min_items(1).max_items(2)
 
 ### `reorderable`
 
-Adds up/down buttons and preserves the selected list's order. Available only on list columns. [`Select::belongs_to_many`](relationship-select.md#selectbelongs_to_many) omits the controls because its join table carries no order.
+`Select::reorderable` adds up/down controls and saves list order. It requires a list column. [`Select::belongs_to_many`](relationship-select.md#selectbelongs_to_many) has no ordering controls because the join table carries no order.
 
 ```rust,standalone_crate
 # use app::*;
@@ -359,19 +357,19 @@ Select::new(Customer::newsletters).enum_options().multiple().reorderable()
 
 ### `max_items_for_processing`
 
-Sets the request-processing cap, which defaults to 500 values. An oversized multiple selection returns `422` before item processing. This is separate from the user-facing `max_items` rule.
+`Select::max_items_for_processing` changes the default cap of 500 submitted values. Exceeding it returns `422` before processing items. Use `max_items` for the form's selection-count rule.
 
 [`max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.max_items_for_processing)
 
 ### `without_max_items_for_processing`
 
-Removes the processing cap.
+`Select::without_max_items_for_processing` allows processing without a value-count cap.
 
 [`without_max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.without_max_items_for_processing)
 
 ### `disable_options_when_selected_in_sibling_repeater_items`
 
-Disables choices already used by another [`Repeater`](repeater.md) item. It also applies `distinct`, so a submitted duplicate fails on the later item.
+`Select::disable_options_when_selected_in_sibling_repeater_items` disables values chosen in another [`Repeater`](repeater.md) item. It also enables `distinct`, making a duplicate submission an error on the later item.
 
 [`disable_options_when_selected_in_sibling_repeater_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.disable_options_when_selected_in_sibling_repeater_items)
 
@@ -379,7 +377,7 @@ Disables choices already used by another [`Repeater`](repeater.md) item. It also
 
 ### `searchable`
 
-Adds label filtering over options loaded in the browser. Relationship selects always search on the server and need no explicit call.
+`Select::searchable` filters loaded option labels in the browser. Relationship selects use server search automatically.
 
 ```rust,standalone_crate
 # use app::*;
@@ -400,7 +398,7 @@ Select::new(Customer::country)
 
 ### `search_debounce`
 
-Sets how long typing must pause before a server search begins.
+`Select::search_debounce` controls the typing pause before the browser sends a server search.
 
 ```rust,standalone_crate
 # use app::*;
@@ -422,7 +420,7 @@ Select::relationship(Order::customer_id, Customer::name)
 
 ### `descriptions`
 
-Adds supporting text beneath labels from `(value, text)` pairs or an enum's `descriptions()`.
+`Select::descriptions` accepts `(value, text)` pairs or an enum's `descriptions()` and displays that text below option labels.
 
 ```rust,standalone_crate
 # use app::*;
@@ -439,13 +437,13 @@ Select::new(Customer::newsletters)
 # fn main() {}
 ```
 
-Declare options first. An unknown value stops boot with "a description of the `newsletters` select isn't for one of its options".
+Set options before descriptions. An unknown value prevents boot with "a description of the `newsletters` select isn't for one of its options".
 
 [`descriptions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.descriptions)
 
 ### `icons`
 
-Adds icons with `(value, Icon)` pairs, such as an enum's `icons()`. Declare the options first.
+`Select::icons` puts an icon before each matching label. Supply `(value, Icon)` pairs, including enum `icons()`, after declaring options.
 
 ```rust,standalone_crate
 # use app::*;
@@ -466,7 +464,7 @@ Select::new(Order::status)
 
 ### `disable_option_when`
 
-Leaves matching options visible but unavailable and rejects them on save. The closure receives the string form of the option value, including `"true"` and `"false"`.
+`Select::disable_option_when` disables matching choices while leaving them visible. Saving a disabled value fails. The closure receives values as strings, including `"true"` and `"false"`.
 
 ```rust,standalone_crate
 # use app::*;
@@ -483,29 +481,29 @@ Select::new(Order::status)
 # fn main() {}
 ```
 
-Combining this with `options_from` stops boot; a dependent source must return only the choices it permits.
+Boot rejects combining disabled-option predicates with `options_from`. Return only permitted choices from the dependent source.
 
 [`disable_option_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.disable_option_when)
 
 ## Messages
 
-Override these messages for one select, including relationship selects.
+These overrides replace list messages for an individual static or relationship select.
 
 ### `loading_message`
 
-Supplies text for the initial options request.
+`Select::loading_message` sets the text displayed while the initial options load.
 
 [`loading_message` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.loading_message)
 
 ### `searching_message`
 
-Supplies text while a server search runs.
+`Select::searching_message` sets the text displayed during a server search.
 
 [`searching_message` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.searching_message)
 
 ### `no_search_results_message`
 
-Supplies text for an empty search result.
+`Select::no_search_results_message` sets the text displayed when a search returns no choices.
 
 ```rust,standalone_crate
 # use app::*;
@@ -524,13 +522,13 @@ Select::relationship(Order::customer_id, Customer::name)
 
 ### `no_options_message`
 
-Supplies text when no options are available.
+`Select::no_options_message` sets the text displayed when the list has no choices.
 
 [`no_options_message` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.no_options_message)
 
 ### `search_prompt`
 
-Supplies the invitation shown before search text is entered.
+`Select::search_prompt` sets the invitation to type into an empty search.
 
 [`search_prompt` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.search_prompt)
 
@@ -538,13 +536,13 @@ Supplies the invitation shown before search text is entered.
 
 ### `without_selectable_placeholder`
 
-Removes a nullable select's empty option and clear button. After choosing a value, users cannot return to an empty choice through those controls.
+`Select::without_selectable_placeholder` hides the empty option and clear button on nullable selects. Once a choice is made, those controls cannot clear it.
 
 [`without_selectable_placeholder` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.without_selectable_placeholder)
 
 ### `position`
 
-Fixes the list to `SelectPosition::Top` or `Bottom` from `halogen::schema`. Without it, the list prefers below and flips above when needed.
+`Select::position` fixes the opening side with `halogen::schema::SelectPosition::Top` or `Bottom`. Otherwise the list opens below when space permits and flips above when needed.
 
 ```rust,standalone_crate
 # use app::*;
@@ -566,19 +564,19 @@ Select::new(Customer::country)
 
 ### `without_option_label_wrapping`
 
-Truncates long option labels onto one line instead of wrapping.
+`Select::without_option_label_wrapping` keeps long labels on one line and truncates the overflow.
 
 [`without_option_label_wrapping` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.without_option_label_wrapping)
 
 ### `prefix`
 
-Places text before the control, outside its value.
+`Select::prefix` displays text before the control without storing it in the value.
 
 [`prefix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.prefix)
 
 ### `suffix`
 
-Places text after the control, outside its value.
+`Select::suffix` displays text after the control without storing it in the value.
 
 ```rust,standalone_crate
 # use app::*;
@@ -598,19 +596,19 @@ Select::new(Customer::discount)
 
 ### `prefix_icon`
 
-Adds an icon before the control, after prefix text.
+`Select::prefix_icon` places an icon between prefix text and the control.
 
 [`prefix_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.prefix_icon)
 
 ### `suffix_icon`
 
-Adds an icon after the control, before suffix text.
+`Select::suffix_icon` places an icon between the control and suffix text.
 
 [`suffix_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.suffix_icon)
 
 ## Testing
 
-Submit an unlisted value and assert a field error while the record remains unchanged. [Test forms](../testing/forms.md) covers the helpers.
+Submit a value outside the options and assert its field error, then verify the record retains its value. The [form testing guide](../testing/forms.md) covers these assertions.
 
 ```rust,no_run,test_harness {title="tests/customers.rs"}
 use app::admin::resources::CustomerResource;

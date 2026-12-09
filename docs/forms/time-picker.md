@@ -1,6 +1,6 @@
 ---
 title: TimePicker
-description: A field that picks a time of day, with no date or time zone, with bounds and a minutes step that the server enforces.
+description: Choose a time of day without a date or time zone, with server-enforced bounds and minute steps.
 type: reference
 related:
   - forms/date-time-picker
@@ -13,9 +13,7 @@ filament: TimePicker
 preview: An order's form ending in a Deliver after time picker set to 18:30.
 ---
 
-`TimePicker` selects a time of day without a date or time zone.
-
-![An order's "Deliver after" picker with its list open on the half hours from 08:00 to 20:00, and 17:30 chosen](/previews/forms/time-picker.png)
+`TimePicker` edits a time of day with neither a date nor a time zone.
 
 ## Usage
 
@@ -56,11 +54,11 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The control displays locale-aware segments for hours, minutes and seconds. Users type each part or step it with arrow keys. Setting a minute step replaces the segments with a list of permitted times.
+The designed control uses locale-aware hour, minute and second segments. Users can type segments or change them with arrow keys. A minute step displays a list of permitted times instead, such as half-hour choices between 08:00 and 20:00.
 
-**Binds to:** `civil::Time` and `Option<civil::Time>`. Values travel as `HH:MM:SS`, or `HH:MM` when seconds are omitted. Clearing a nullable field writes `null`. Use [`DateTimePicker`](date-time-picker.md) for a time attached to a day.
+**Binds to:** `civil::Time` and `Option<civil::Time>`, sent as `HH:MM:SS` or `HH:MM` without seconds. Clearing a nullable value writes `null`. Use [`DateTimePicker`](date-time-picker.md) when the value includes a day.
 
-**Compiles only on:** time-of-day columns.
+**Compiles only on:** columns storing a time of day.
 
 <details>
 <summary>A time picker bound to a timestamp column</summary>
@@ -90,13 +88,13 @@ error[E0277]: a time picker can't edit a column of type `jiff::timestamp::Timest
 | [`minutes_step`](#minutes_step) | `u8` | Allows only the minutes on the step |
 | [`native`](#native) | | Uses the browser's own input |
 
-`TimePicker` also takes every [field option](field-basics.md).
+Labels, helper text and access restrictions use the shared [field options](field-basics.md).
 
 ## Values
 
 ### `default`
 
-Sets the time shown on create and supplies it if a create request omits the field.
+`TimePicker::default` supplies the Create time, including when the create request omits the field.
 
 ```rust,standalone_crate
 # use app::*;
@@ -115,19 +113,19 @@ TimePicker::new(Order::deliver_after).default(civil::time(17, 0, 0, 0))
 
 ### `default_with`
 
-Computes the create time from the panel user when the page opens. The closure returns `civil::Time`.
+`TimePicker::default_with` calculates the Create time from the panel user opening the page. Return a `civil::Time` from the closure.
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.default_with)
 
 ### `without_seconds`
 
-Omits seconds from entered times. Seconds display by default unless the panel's [form defaults](field-basics.md) omit them. Saving an untouched field retains its stored seconds.
+`TimePicker::without_seconds` limits entered times to hours and minutes. Seconds otherwise appear unless the panel's [form defaults](field-basics.md) hide them. Saving without editing the field preserves stored seconds.
 
 [`without_seconds` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.without_seconds)
 
 ### `seconds`
 
-Displays seconds when the panel default omits them.
+`TimePicker::seconds` shows the seconds segment even when the panel default hides it.
 
 [`seconds` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.seconds)
 
@@ -135,19 +133,19 @@ Displays seconds when the panel default omits them.
 
 ### `min_time`
 
-Sets the earliest allowed time in the control and server validation. Repeated calls make the latest bound effective. An earlier submission produces "The deliver after field must be a time after or equal to 08:00:00."
+`TimePicker::min_time` enforces the earliest time in both the control and server validation. Multiple lower bounds retain the latest. An earlier value produces "The deliver after field must be a time after or equal to 08:00:00."
 
 [`min_time` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.min_time)
 
 ### `max_time`
 
-Sets the latest allowed time. Repeated calls make the earliest bound effective.
+`TimePicker::max_time` enforces the latest time. Multiple upper bounds retain the earliest.
 
 [`max_time` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.max_time)
 
 ### `minutes_step`
 
-Requires whole-minute times whose minute is a multiple of a step from 1 to 59. The control lists permitted times within its bounds. An off-step time produces "The deliver after field's minutes must be a multiple of 30." A step outside that range stops boot.
+`TimePicker::minutes_step` accepts steps from 1 to 59 and requires whole-minute times whose minute is a multiple of the step. The list contains permitted times within the bounds. An off-step value produces "The deliver after field's minutes must be a multiple of 30." An invalid step prevents boot.
 
 ```rust,standalone_crate
 # use app::*;
@@ -165,13 +163,13 @@ TimePicker::new(Order::deliver_after).minutes_step(15)
 
 ### `native`
 
-Uses the browser's time input. It receives the bounds but does not show the designed list of stepped times. The server still enforces the step.
+`TimePicker::native` uses the browser's time input with the configured bounds. It omits the designed stepped-time list; server validation still checks the minute step.
 
 [`native` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.native)
 
 ## Testing
 
-Submit an out-of-bounds time with `FormData` and assert the field error. [Test forms](../testing/forms.md) describes the helpers.
+Send an out-of-bounds time through `FormData` and assert its field error. The [form testing guide](../testing/forms.md) explains the helpers.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;

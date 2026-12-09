@@ -1,6 +1,6 @@
 ---
 title: Slider
-description: A field that picks a number, or a range of two, by moving a thumb along a track between bounds that the server enforces.
+description: Select a number or numeric range along a track with bounds enforced by the server.
 type: reference
 related:
   - forms/text-input
@@ -13,9 +13,7 @@ filament: Slider
 preview: A customer's form with a Discount slider set to 10 on a track from 0 to 30.
 ---
 
-`Slider` selects a number along a track, or a pair of numbers with two thumbs.
-
-![A customer's "Discount" slider at 10 on a track from 0 to 30, with the value shown beside the label](/previews/forms/slider.png)
+`Slider` lets the user move one thumb to select a number, or two thumbs to select a numeric range.
 
 ## Usage
 
@@ -51,11 +49,11 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The current value appears beside the label. Arrow keys move one step; Page Up and Page Down move ten. Home and End move to the bounds.
+The label shows the selected value beside it. Arrow keys move by one step, and Page Up or Page Down by ten steps. Home and End move to the track's bounds.
 
-**Binds to:** integer, `f32`, `f64` and `Decimal` columns, including nullable columns. A range binds to `Json<[T; 2]>` or its `Option` equivalent.
+**Binds to:** integer, `f32`, `f64` and `Decimal` columns, including nullable variants. For ranges, use `Json<[T; 2]>` or its nullable variant.
 
-**Compiles only on:** numbers or pairs of numbers.
+**Compiles only on:** supported numeric columns or numeric pairs.
 
 <details>
 <summary>A slider bound to a text column</summary>
@@ -80,19 +78,19 @@ error[E0277]: a slider can't write a column of type `String`
 | [`min_value`](#min_value), [`max_value`](#max_value) | the column's number | The bounds of the track |
 | [`step`](#step) | the column's number | How far each move carries the thumb |
 
-`Slider` also takes every [field option](field-basics.md).
+Configure labels, defaults and access through the shared [field options](field-basics.md).
 
 ## Bounds
 
 ### `min_value`
 
-Sets the lower bound, which defaults to 0. Use the column's number type, such as `1` for `i32` or `0.5` for `f64`. Decimal bounds use `f64`.
+`Slider::min_value` sets the track's lower bound, defaulting to 0. Supply the column's numeric type, such as `1` for `i32` or `0.5` for `f64`; decimal columns take `f64` bounds.
 
 [`min_value` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Slider.html#method.min_value)
 
 ### `max_value`
 
-Sets the upper bound, which defaults to 100. Both bounds apply on the server. This discount field rejects values outside its track with "The discount field must be between 0 and 30."
+`Slider::max_value` sets the track's upper bound, defaulting to 100. Server validation enforces both ends. The discount example reports "The discount field must be between 0 and 30." for an out-of-bounds value.
 
 ```rust,standalone_crate
 # use app::*;
@@ -110,13 +108,13 @@ Slider::new(Customer::discount).min_value(0).max_value(30)
 
 ### `step`
 
-Sets the distance between positions, measured from the lower bound. A step of 5 offers 0, 5, 10 and so on. The server checks bounds but permits values between steps.
+`Slider::step` spaces selectable positions relative to the lower bound. With a lower bound of 0 and a step of 5, positions are 0, 5, 10 and so on. The server enforces bounds but accepts values between steps.
 
 [`step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Slider.html#method.step)
 
 ## Ranges
 
-Binding to `Json<[T; 2]>` produces two thumbs and stores a JSON array such as `[10, 40]`. Screen readers distinguish the low and high ends.
+A `Json<[T; 2]>` column displays two thumbs and stores their values as an array, such as `[10, 40]`. Each thumb has an accessible name identifying the low or high end.
 
 ```rust,standalone_crate
 # use app::*;
@@ -131,13 +129,13 @@ Slider::new(Product::stock_levels).max_value(200).step(10)
 # fn main() {}
 ```
 
-The server rejects an out-of-bounds end with "The stock levels field must be a range within 0 and 200." Reversed ends produce "The stock levels field's low end must not be above its high end."
+An end outside the bounds produces "The stock levels field must be a range within 0 and 200." Reversed ends produce "The stock levels field's low end must not be above its high end."
 
-A nullable range displays its thumbs at the bounds until the user selects a value.
+For an empty nullable range, the thumbs appear at the lower and upper bounds until the user moves one.
 
 ## Testing
 
-Send an out-of-bounds value with `FormData` and assert the validation error. [Test forms](../testing/forms.md) explains the helpers.
+Submit an out-of-bounds number with `FormData` and assert its field error. The [form testing guide](../testing/forms.md) describes these assertions.
 
 ```rust,no_run,test_harness {title="tests/customers.rs"}
 use app::admin::resources::CustomerResource;

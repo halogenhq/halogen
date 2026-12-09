@@ -14,9 +14,7 @@ filament: Checkbox
 preview: An order's form with its number, customer, total, shipping country and placed date, and the Gift wrap checkbox checked under its helper text.
 ---
 
-`Checkbox` edits a boolean value with a box beside its label.
-
-![An order's "Gift wrap" checkbox, checked, with "Ships without its prices on the packing slip" under it](/previews/forms/checkbox.png)
+`Checkbox` presents a boolean field as a box beside its label.
 
 ## Usage
 
@@ -52,14 +50,14 @@ impl OrderResource {
 # fn main() {}
 ```
 
-An order's gift-wrap choice saves as `true` or `false`. An omitted value on create defaults to `false`; strings, numbers and `null` fail validation.
+Shop uses the box for gift wrapping. Checking it writes `true`; clearing it writes `false`. Create requests that omit the field use `false` unless you set a default. Strings, numbers and `null` fail validation.
 
-**Binds to:** `bool` columns and boolean [action inputs](../actions/modals.md).
+**Binds to:** `bool` columns, including boolean [action inputs](../actions/modals.md).
 
 **Compiles only on:** `bool`.
 
 <details>
-<summary>A checkbox bound to a nullable text column</summary>
+<summary>Compiler rejection</summary>
 
 ```text
 error[E0277]: a boolean component can't show a column of type `Option<String>`
@@ -84,13 +82,13 @@ error[E0277]: a boolean component can't show a column of type `Option<String>`
 | [`accepted`](#accepted) | | Requires the box checked |
 | [`declined`](#declined) | | Requires the box unchecked |
 
-`Checkbox` also takes every [field option](field-basics.md).
+Use the shared [field options](field-basics.md) for labels, helper text, visibility and placement.
 
 ## Values
 
 ### `default`
 
-Sets the create form's checked state. Halogen also uses this value when a create request omits the field. The implicit default is `false`.
+`Checkbox::default` sets the initial checked state on Create and the value used when a create request omits the field. Without it, the box starts unchecked.
 
 ```rust,standalone_crate
 # use app::*;
@@ -108,7 +106,7 @@ Checkbox::new(Order::gift_wrap).default(true)
 
 ### `default_with`
 
-Computes the create default from the panel user. The closure receives `&User` and returns `bool`.
+`Checkbox::default_with` derives the create default from the panel user. Its closure takes `&User` and returns `bool`.
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.default_with)
 
@@ -116,7 +114,7 @@ Computes the create default from the panel user. The closure receives `&User` an
 
 ### `accepted`
 
-Requires `true`. The browser marks the box required, and the server validates the submitted value. Use it for a confirmation before an action runs:
+`Checkbox::accepted` requires `true` in server validation and marks the browser control required. In an action modal, it can require confirmation that a refund has been issued:
 
 ```rust,standalone_crate {title="src/admin/actions/cancel_order.rs"}
 # use app::*;
@@ -167,19 +165,19 @@ impl Action<OrderResource> for CancelOrder {
 # fn main() {}
 ```
 
-Combining `accepted` and `declined` stops boot with "the `refunded` checkbox can't be both accepted and declined".
-
 [`accepted` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.accepted)
+
+Applying both `accepted` and `declined` stops boot with "the `refunded` checkbox can't be both accepted and declined".
 
 ### `declined`
 
-Requires `false`. The server checks this rule; the browser has no corresponding constraint.
+`Checkbox::declined` requires `false`. This rule runs on the server because the browser provides no corresponding constraint.
 
 [`declined` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.declined)
 
 ## Testing
 
-Submit a boolean with `FormData`, then reload the order to check its saved gift-wrap choice. [Test forms](../testing/forms.md) describes the helpers.
+Use `FormData` to submit the checked state, then read the order to verify the saved value. [Test forms](../testing/forms.md) explains the request helpers.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;

@@ -13,9 +13,7 @@ filament: MarkdownEditor
 preview: An order's form ending in a Notes Markdown editor on its Write tab, its toolbar over a delivery instruction.
 ---
 
-`MarkdownEditor` edits Markdown with syntax-inserting toolbar buttons and separate Write and Preview tabs.
-
-![An order's notes in the Markdown editor: the Write and Preview tabs, then a toolbar above two lines of Markdown](/previews/forms/markdown-editor.png)
+`MarkdownEditor` provides a Markdown textarea, an insertion toolbar and separate **Write** and **Preview** tabs.
 
 ## Usage
 
@@ -58,14 +56,14 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The column preserves Markdown, including raw HTML. Preview renders with marked and sanitizes with DOMPurify. Your application must sanitize content wherever it renders the stored Markdown, because a request can bypass the editor.
+Stored text includes the Markdown source and any raw HTML. The **Preview** tab renders it with marked and sanitizes the result with DOMPurify. Sanitize the stored content wherever your application renders it; requests can submit text without using the editor.
 
 **Binds to:** `String` and `Option<String>`.
 
 **Compiles only on:** supported text columns.
 
 <details>
-<summary>A Markdown editor bound to a decimal column</summary>
+<summary>Compiler rejection</summary>
 
 ```text
 error[E0277]: a text field can't edit a column of type `laravel::numeric::Decimal`
@@ -94,13 +92,11 @@ error[E0277]: a text field can't edit a column of type `laravel::numeric::Decima
 | [`file_attachments_max_size_kb`](#file_attachments_max_size_kb) | `u32` | The largest image it takes |
 | [`default`](#default), [`default_with`](#default_with) | text, or `Fn(&User) -> S` | The text a create form starts with |
 
-`MarkdownEditor` also takes every [field option](field-basics.md) and [text rule](validation.md).
+Use the shared [field options](field-basics.md) and [text rules](validation.md) for labels, access and length constraints.
 
 ## Toolbar
 
-### `toolbar_buttons`
-
-Supplies groups of tools. The default includes every supported tool except attachments:
+`MarkdownEditor::toolbar_buttons` arranges tools in groups. Without an explicit toolbar, every supported tool except `AttachFiles` is included:
 
 | `MarkdownEditorTool` | Inserts |
 |---|---|
@@ -114,11 +110,15 @@ Supplies groups of tools. The default includes every supported tool except attac
 | `AttachFiles` | Images, which upload before the save (see [Images](#images)) |
 | `Undo`, `Redo` | Takes back a change, or makes it again |
 
-[`MarkdownEditor::toolbar_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.toolbar_buttons)
+### `toolbar_buttons`
+
+Supply groups of `MarkdownEditorTool` values as the opening sample does. Each tool inserts Markdown at the selection or performs the listed editing operation.
+
+[`toolbar_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.toolbar_buttons)
 
 ### `disable_toolbar_buttons`
 
-Removes tools from the default toolbar or a toolbar you supply.
+`MarkdownEditor::disable_toolbar_buttons` removes tools from either the default toolbar or the groups you supply:
 
 ```rust,standalone_crate
 # use app::*;
@@ -137,13 +137,13 @@ MarkdownEditor::new(Order::notes)
 
 ### `min_height`
 
-Sets the minimum height as a CSS length. The default is `10rem`.
+`MarkdownEditor::min_height` accepts a CSS length for the editor's minimum height. The default is `10rem`.
 
 [`min_height` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.min_height)
 
 ### `max_height`
 
-Caps editor height and scrolls content beyond it.
+`MarkdownEditor::max_height` limits the editor's height. Text scrolls inside the editor after it reaches that limit:
 
 ```rust,standalone_crate
 # use app::*;
@@ -159,7 +159,7 @@ MarkdownEditor::new(Order::notes).min_height("8rem").max_height("24rem")
 
 ## Images
 
-Include `AttachFiles` to enable image uploads through the [`FileUpload`](file-upload.md) routes and tokens:
+Add `MarkdownEditorTool::AttachFiles` to enable image uploads through the [`FileUpload`](file-upload.md) routes and token checks:
 
 ```rust,standalone_crate
 # use app::*;
@@ -178,31 +178,31 @@ MarkdownEditor::new(Order::notes)
 # fn main() {}
 ```
 
-An attachment enters Markdown as `![name](token)` with a temporary preview. Saving stores the upload and replaces the token with its public URL. URLs on the attachment disk must already belong to the record; foreign paths or tokens from another session or field fail with `422`. Other image URLs remain unchanged. Removed attachments are deleted after commit.
+While an image uploads, the editor inserts `![name](token)` and shows a temporary preview. Saving stores the file and substitutes its public URL. An image URL on the attachment disk must already belong to the record. Foreign paths and tokens for another session or field fail with `422`; other image URLs are preserved. Attachments removed from the text are deleted after commit.
 
-Defaults allow PNG, JPEG, GIF and WebP up to 12 MB at the root of the `public` disk. Without the tool, the editor uploads nothing and treats image syntax as ordinary Markdown.
+The defaults accept PNG, JPEG, GIF and WebP images up to 12 MB at the root of the `public` disk. Without `AttachFiles`, image syntax remains ordinary Markdown and the editor offers no upload control.
 
 ### `file_attachments_disk`
 
-Chooses a configured disk that serves public URLs. Markdown stores those URLs directly.
+`MarkdownEditor::file_attachments_disk` chooses a configured disk with public URLs. The saved Markdown contains those URLs.
 
 [`file_attachments_disk` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.file_attachments_disk)
 
 ### `file_attachments_directory`
 
-Sets the directory within that disk.
+`MarkdownEditor::file_attachments_directory` selects a directory within the attachment disk.
 
 [`file_attachments_directory` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.file_attachments_directory)
 
 ### `file_attachments_accepted_file_types`
 
-Restricts images by MIME type, validated from file content on the server.
+`MarkdownEditor::file_attachments_accepted_file_types` restricts images by MIME type. The server determines type from file content.
 
 [`file_attachments_accepted_file_types` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.file_attachments_accepted_file_types)
 
 ### `file_attachments_max_size_kb`
 
-Sets the image limit in 1,024-byte kilobytes. The server's request limit also applies: 16 MB unless raised with `LimitUploads`.
+`MarkdownEditor::file_attachments_max_size_kb` sets the image limit in units of 1,024 bytes. The request limit also applies: 16 MB unless `LimitUploads` raises it.
 
 [`file_attachments_max_size_kb` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.file_attachments_max_size_kb)
 
@@ -210,7 +210,7 @@ Sets the image limit in 1,024-byte kilobytes. The server's request limit also ap
 
 ### `default`
 
-Sets create text and supplies it when a create request omits the field.
+`MarkdownEditor::default` supplies initial Create text and fills an omitted field on a create request:
 
 ```rust,standalone_crate
 # use app::*;
@@ -226,7 +226,7 @@ MarkdownEditor::new(Order::notes).default("**Gift wrap:** no")
 
 ### `default_with`
 
-Computes create text from the panel user when the page opens. An incompatible result causes a server error.
+`MarkdownEditor::default_with` derives Create text from the panel user when the page opens. A result incompatible with the column causes a server error:
 
 ```rust,standalone_crate
 # use app::*;
@@ -243,7 +243,7 @@ MarkdownEditor::new(Order::notes)
 
 ## Testing
 
-Submit Markdown text with [`FormData`](../testing/forms.md) and assert field-rule failures:
+Submit text with [`FormData`](../testing/forms.md) and verify that the server enforces the configured length:
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;

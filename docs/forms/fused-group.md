@@ -13,9 +13,7 @@ filament: FusedGroup
 preview: A customer's form with two addresses, Home and Office, each with its postal code and city fused into one control under one label.
 ---
 
-`FusedGroup` joins fields inside one box under a shared visible label.
-
-![A customer's address: the postal code and the city fused in one box under the label "Postal code and city"](/previews/forms/fused-group.png)
+`FusedGroup` places several fields inside one shared box with a single visible label.
 
 ## Usage
 
@@ -63,7 +61,7 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-Postal code and city appear together. Each control keeps its accessible label, validation and saved value. Errors retain individual paths, such as `addresses.0.city`, and appear beneath the shared box.
+Shop joins each address's postal code and city. The controls retain separate accessible labels, validation rules and saved values. Errors appear beneath the box with their individual paths, such as `addresses.0.city`.
 
 ## Options
 
@@ -79,47 +77,47 @@ Postal code and city appear together. Each control keeps its accessible label, v
 
 ### `new`
 
-Sets the visible label identifying the joined controls.
+`FusedGroup::new` supplies the visible label for the combined control.
 
 [`new` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.new)
 
 ### `schema`
 
-Appends fields in display order.
+`FusedGroup::schema` appends child fields in their display order.
 
 [`schema` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.schema)
 
 ### `columns`
 
-Sets a numeric or responsive column count, following [`Grid`](grid-and-flex.md#columns) sizing. Children occupy one column unless they set a span. Without an explicit count, every child gets one column in a shared row.
+`FusedGroup::columns` accepts numeric or responsive counts using [`Grid`](grid-and-flex.md#columns) sizing. Children span one column unless they set a span. Without a count, the group gives each child an equal column in one row.
 
 [`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.columns)
 
 ### `column_span`
 
-Sets the group span in its parent grid. `column_span_full()` fills the row.
+`FusedGroup::column_span` controls the group's width in its parent grid. Use `column_span_full()` to occupy every column.
 
 [`column_span` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.column_span)
 
 ### `column_start`
 
-Chooses its starting parent-grid column.
+`FusedGroup::column_start` selects the parent-grid column where the group begins.
 
 [`column_start` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.column_start)
 
 ### `column_order`
 
-Changes visual placement through the same fixed or responsive ordering as [`Grid` components](grid-and-flex.md#column_order).
-
-The group propagates [section visibility restrictions](section-and-fieldset.md#visibility) to its fields.
-
-[`FusedGroup` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html)
+`FusedGroup::column_order` changes visual order with fixed or responsive values, following [`Grid` components](grid-and-flex.md#column_order).
 
 [`column_order` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.column_order)
 
+The group passes [section visibility restrictions](section-and-fieldset.md#visibility) to its children. A shared condition can hide the box and its fields together.
+
+[`FusedGroup` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html)
+
 ## Testing
 
-Submit each child independently through [`FormData`](../testing/forms.md). A failed child still reports its own field path:
+Submit the address fields through [`FormData`](../testing/forms.md). The city rule still reports the indexed child path even though its input shares a box:
 
 ```rust,no_run,test_harness {title="tests/customers.rs"}
 use app::admin::resources::CustomerResource;
