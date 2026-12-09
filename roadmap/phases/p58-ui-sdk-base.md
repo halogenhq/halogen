@@ -2,7 +2,7 @@
 
 - **Status:** done
 - **Effort:** about 12 d (estimate)
-- **Source:** `roadmap/research/ui-sdk-2026-12-05.md`; D54, D45, D36
+- **Source:** `docs/research/ui-sdk-2026-12-05.md`; D54, D45, D36
 
 - **Milestone:** M6
 - **Depends on:** wave J merged (P8, P22 and P42: the command palette, shortcut sheet, column manager, selection bar and form actions that this phase rewrites), P44 (the Precision tokens and components, D45), P46 (the CSP), P35 (focus and announcements). It runs alone, as wave J2, after wave J and before wave K.
@@ -66,7 +66,7 @@
 - **Chunking:** UI SDK's entries are split per component; Vite and Rolldown's documented code splitting keeps the shell free of every primitive that `app.tsx` no longer imports, with no custom chunking beyond the existing groups.
 - **Budgets:** a budget rises only by the measured amount, with the reason written beside it in `package.json`'s `size-limit` entry and in this spec; a budget is added for the posts list's whole first load, which the current two entries don't cover.
 - **Shared modules:** the core holds the page's layer stack (dismissal, focus return, the topmost layer's shortcuts), so a host's asset module that bundled its own `@ui-sdk/core` would run a second stack. The task decides, with a host component that opens a UI SDK popover inside a panel dialog, whether `@ui-sdk/core` and the `@ui-sdk/react/*` entries the renderer uses join `SHARED_MODULES` and the import map as entries of the build, as React's do, or whether hosts use only `@halogenhq/react`'s re-exports, and documents the answer in `plugins.md` and `panel.md`.
-- **No agent bridge in v1:** the bundle contains no `@ui-sdk/react/agent`, `observe` or `history` code (a check in the build's output), since the bridge comes after v1 (D54, D56).
+- **No agent bridge in v1:** the bundle contains no `@ui-sdk/react/agent`, `observe` or `history` code (a check in the build's output), since the bridge comes after the agent chat (D53, D54).
 
 **T58.4 outcome**
 - **Measured** as `size-limit` measures, the sum of each file's gzip at level 9, over each page's static import closure in `crates/halogen/dist` (before: `2a9dc375`, on Base UI; after: the switch):
@@ -106,7 +106,7 @@
 - The E2E's comments describe UI SDK: the 1 px input that a checkbox, switch or radio renders for its form (`accessibility.spec.ts`), and the modal that makes the page inert and wraps Tab on the key press (`focus-and-announcements.spec.ts`).
 
 **T58.8 outcome**
-- `npm run check` runs two more standard checks after the string lint. oxlint reads `packages/react/.oxlintrc.json`, whose only rule, `no-restricted-imports`, refuses `@base-ui`, `cmdk` and `tinykeys` and any path below them, static or dynamic, with a message that names UI SDK's replacement; the config sets nothing else, so oxlint's default rules stay as they were. `tree:check` is a `git grep` (tracked and untracked files, text mode for the bundle, which `.gitattributes` marks binary) for `@base-ui`, `Base UI`, `cmdk` and `tinykeys` in `packages/react/src`, `packages/react/package.json`, `crates/halogen/dist`, `examples/demo/e2e`, `crates/halogen/docs`, `.agents/skills`, `crates/halogen/resources/agents`, the READMEs and `SECURITY.md`, leaving out the screenshots and fonts; each word is written with a bracket (`cmd[k]`) so the script doesn't match itself in `package.json`. History keeps its names: `CHANGELOG.md`, `roadmap`, `roadmap/research` and `docs/design` aren't searched.
+- `npm run check` runs two more standard checks after the string lint. oxlint reads `packages/react/.oxlintrc.json`, whose only rule, `no-restricted-imports`, refuses `@base-ui`, `cmdk` and `tinykeys` and any path below them, static or dynamic, with a message that names UI SDK's replacement; the config sets nothing else, so oxlint's default rules stay as they were. `tree:check` is a `git grep` (tracked and untracked files, text mode for the bundle, which `.gitattributes` marks binary) for `@base-ui`, `Base UI`, `cmdk` and `tinykeys` in `packages/react/src`, `packages/react/package.json`, `crates/halogen/dist`, `examples/demo/e2e`, `crates/halogen/docs`, `.agents/skills`, `crates/halogen/resources/agents`, the READMEs and `SECURITY.md`, leaving out the screenshots and fonts; each word is written with a bracket (`cmd[k]`) so the script doesn't match itself in `package.json`. History keeps its names: `CHANGELOG.md`, `docs/roadmap`, `docs/research` and `docs/design` aren't searched.
 - Verified on a commit that adds a Base UI import, which both checks refuse, and dropped after.
 
 **T58.7 notes**

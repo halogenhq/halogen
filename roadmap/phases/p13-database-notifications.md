@@ -1,9 +1,9 @@
 # P13: Database notifications
 
 - **Status:** done
-- **Reopened:** on 2026-12-04 by the v1 audit (`roadmap/research/v1-audit-2026-12-04.md`); its additions are T13.6–T13.7, and the earlier tasks stay done.
+- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T13.6–T13.7, and the earlier tasks stay done.
 - **Effort:** about 8 d (estimate) (+4 d for the v1 audit additions)
-- **Source:** `roadmap/research/filament-parity-2026-12-02.md` (section 5, P13); `F6/packages/notifications/docs/02-database-notifications.md`; `LR/docs/notifications.md:242-360` (package channels)
+- **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P13); `F6/packages/notifications/docs/02-database-notifications.md`; `LR/docs/notifications.md:242-360` (package channels)
 
 - **Milestone:** M4; the v1 audit additions (T13.6–T13.7) in M6
 - **Depends on:** R2 (typed `Notification` and `Status`), P8 (the URL scheme allow-list and trigger methods), P23 (header, user menu, `lib/writes`), P35 (catalog, live region). P10 T10.3 waits for T13.5.

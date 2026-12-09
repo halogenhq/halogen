@@ -61,6 +61,7 @@ beforeEach(() => {
         panel: {
             path: '/admin',
             locale: 'en',
+            formattingLocale: 'en',
             timezone: 'UTC',
             brandName: 'The Forge',
             loginField: 'email',
@@ -119,6 +120,8 @@ function Page({ scene }: { scene: Scene }) {
 
 function FormPage({ scene }: { scene: FormScene }) {
     const { form, operation, record } = scene;
+    // The page's own state that a form's component draws, as the profile's AI access.
+    if (scene.props?.aiAccess) page.props.aiAccess = scene.props.aiAccess;
     const actions: ActionsEndpoint = {
         url: '/admin/posts/form-actions',
         action: 'create',

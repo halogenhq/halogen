@@ -323,3 +323,73 @@ jobs:
           name: e2e-traces
           path: examples/demo/e2e/test-results
           if-no-files-found: ignore
+
+  # The MCP conformance suite's authorization-server scenarios against The Forge's OAuth 2.1 server (P54 T54.5): the
+  # RFC 8414 metadata with its Client ID Metadata Document support, and the authorization code grant with PKCE, the
+  # `resource` and the `iss` of its answer. The suite asks a person to complete the browser step, which the job plays
+  # with curl as the seeded author, who has no second factor: a client that registers itself (The Forge turns dynamic
+  # registration on) with the suite's callback, the login, and Allow on the consent page. No failure is expected.
+  mcp-authorization-server:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen_demo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen_demo
+      APP_URL: http://127.0.0.1:8401
+      QUEUE_CONNECTION: sync
+      CONFORMANCE: '@modelcontextprotocol/conformance@0.2.0-alpha.12'
+    defaults:
+      run:
+        working-directory: examples/demo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - run: rustup default stable
+      - run: cargo build -p halogen-demo --locked
+      - name: Serve The Forge on a fresh seed
+        run: |
+          cp .env.example .env && ../../target/debug/halogen-demo key:generate
+          ../../target/debug/halogen-demo migrate:fresh --seed --force
+          ../../target/debug/halogen-demo serve --port 8401 > "$RUNNER_TEMP/forge.log" 2>&1 &
+          for _ in $(seq 60); do curl -fs "$APP_URL/admin/login" > /dev/null && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/forge.log" && exit 1
+      - name: Run the authorization-server scenarios
+        run: |
+          client_id=$(curl -fs "$APP_URL/admin/oauth/register" -H 'content-type: application/json' \
+            -d '{"client_name":"MCP conformance","redirect_uris":["http://127.0.0.1:3000/callback"]}' | jq -r .client_id)
+          npx -y "$CONFORMANCE" authorization --url "$APP_URL/admin" --client-id "$client_id" \
+            --resource "$APP_URL/admin/mcp" --port 3000 > "$RUNNER_TEMP/conformance.log" 2>&1 &
+          suite=$!
+          for _ in $(seq 120); do
+            authorize=$(grep -m1 -o "$APP_URL/admin/oauth/authorize?[^ ]*" "$RUNNER_TEMP/conformance.log" || true)
+            [ -n "$authorize" ] && break
+            sleep 1
+          done
+          # The browser step: the seeded author logs in, opens the consent page and allows the client. Each write
+          # says it comes from the panel's own pages, as a browser's Sec-Fetch-Site does.
+          jar="$RUNNER_TEMP/cookies"
+          curl -fs -c "$jar" -b "$jar" "$APP_URL/admin/login" > /dev/null
+          curl -fs -c "$jar" -b "$jar" -H 'sec-fetch-site: same-origin' "$APP_URL/admin/login" \
+            --data-urlencode email=author@example.com --data-urlencode password=password > /dev/null
+          request=$(curl -fs -c "$jar" -b "$jar" "$authorize" \
+            | grep -oE '(&quot;|")request(&quot;|"):(&quot;|")[A-Za-z0-9]{40}' | grep -oE '[A-Za-z0-9]{40}$')
+          callback=$(curl -fs -o /dev/null -w '%{redirect_url}' -c "$jar" -b "$jar" -H 'sec-fetch-site: same-origin' \
+            -H 'content-type: application/json' "$APP_URL/admin/oauth/authorize" \
+            -d "{\"request\":\"$request\",\"allow\":true,\"scopes\":[\"read\"]}")
+          curl -fs "$callback" > /dev/null
+          wait "$suite" && status=0 || status=$?
+          cat "$RUNNER_TEMP/conformance.log"
+          exit "$status"

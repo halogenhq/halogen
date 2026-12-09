@@ -20,7 +20,7 @@ import {
     SidebarRail,
 } from '@/components/ui/sidebar';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
-import { useTranslator } from '@/lib/i18n';
+import { useDirection, useTranslator } from '@/lib/i18n';
 
 /** The docked sidebar's id, which the toggles that open and close it control. */
 export const SIDEBAR_ID = 'halogen-sidebar';
@@ -50,7 +50,7 @@ export function SidebarToggle() {
             aria-controls={overPage ? undefined : SIDEBAR_ID}
             onClick={toggle}
         >
-            <PanelLeftIcon aria-hidden="true" />
+            <PanelLeftIcon aria-hidden="true" className="rtl:rotate-180" />
         </Button>
     );
 }
@@ -67,6 +67,8 @@ export function AppSidebar() {
     const { panel } = usePage().props;
     const t = useTranslator();
     const { overPage, collapsed, openOverPage, setOpenOverPage } = useShellSidebar();
+    // The sidebar sits at the inline start: the left edge, or the right in a right-to-left page.
+    const side = useDirection() === 'rtl' ? 'right' : 'left';
     const collapsible = panel.sidebar?.collapsible ?? 'icon';
     const body = (
         <>
@@ -81,7 +83,10 @@ export function AppSidebar() {
                                     className="size-8 object-contain"
                                 />
                             ) : panel.brandLogo && !collapsed ? (
-                                <BrandLogo panel={panel} className="max-w-full object-contain object-left" />
+                                <BrandLogo
+                                    panel={panel}
+                                    className="max-w-full object-contain object-left rtl:object-right"
+                                />
                             ) : (
                                 <>
                                     <BrandMonogram panel={panel} />
@@ -116,6 +121,7 @@ export function AppSidebar() {
     if (overPage) {
         return (
             <SidebarSheet
+                side={side}
                 open={openOverPage}
                 onOpenChange={setOpenOverPage}
                 heading={t('layout.sidebar.heading')}
@@ -127,6 +133,7 @@ export function AppSidebar() {
     }
     return (
         <Sidebar
+            side={side}
             collapsible={collapsible}
             id={SIDEBAR_ID}
             role="complementary"
@@ -141,16 +148,18 @@ export function AppSidebar() {
 }
 
 /**
- * The sidebar over the page: a sheet from the window's left edge, as the docked sidebar sits, named by `heading`, with a
- * close button at the end of the brand's row, which makes room for it.
+ * The sidebar over the page: a sheet from the window's edge at `side`, where the docked sidebar sits, named by
+ * `heading`, with a close button at the end of the brand's row, which makes room for it.
  */
 function SidebarSheet({
+    side,
     open,
     onOpenChange,
     heading,
     closeLabel,
     children,
 }: {
+    side: 'left' | 'right';
     open: boolean;
     onOpenChange: (open: boolean) => void;
     heading: string;
@@ -160,7 +169,7 @@ function SidebarSheet({
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
             <SheetContent
-                side="left"
+                side={side}
                 showCloseButton={false}
                 data-sidebar="sidebar"
                 data-slot="sidebar"

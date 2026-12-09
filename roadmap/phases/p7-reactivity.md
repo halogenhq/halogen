@@ -2,7 +2,7 @@
 
 - **Milestone:** M3; the v1 audit additions (T7.4–T7.6) in M6
 - **Status:** in progress
-- **Reopened:** on 2026-12-04 by the v1 audit (`roadmap/research/v1-audit-2026-12-04.md`); its additions are T7.4–T7.6, and the earlier tasks stay done. T7.6 holds what T7.4 left to the forms that send their state through other routes.
+- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T7.4–T7.6, and the earlier tasks stay done. T7.6 holds what T7.4 left to the forms that send their state through other routes.
 - **Effort:** +8 d for the v1 audit additions
 - **Depends on:** P5; T7.3 also depends on R4
 

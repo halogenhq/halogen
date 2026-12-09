@@ -1,8 +1,8 @@
 # P61: Collaborative rich text
 
-- **Status:** review
+- **Status:** review; T61.7 todo
 - **Effort:** about 9 d (estimate)
-- **Source:** `roadmap/research/filament-spec-2026-12-05.md` (section 3.8, S-CA-08, and section 7); Filament's `specification/collaboration-and-agents.md` at `bc124d5` (§ Collaborative rich-text editing); D55
+- **Source:** `docs/research/filament-spec-2026-12-05.md` (section 3.8, S-CA-08, and section 7); Filament's `specification/collaboration-and-agents.md` at `bc124d5` (§ Collaborative rich-text editing); D55
 
 - **Milestone:** M6
 - **Depends on:** P31 (the TipTap rich editor), P38 (T38.1's transport and channel authorization, T38.3's presence, T38.7's live forms), P22 (the version check and the merge, T22.4), P53 (the host-generated store pattern)
@@ -11,17 +11,18 @@
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T61.1 | **The transport, measured first.** See the notes below. | `roadmap/research/collaborative-text-transport-*.md` (new, the measurement), `examples/demo/benches/**` | done |
+| T61.1 | **The transport, measured first.** See the notes below. | `docs/research/collaborative-text-transport-*.md` (new, the measurement), `examples/demo/benches/**` | done |
 | T61.2 | **`RichEditor::collaborative()`.** See the notes below. | `crates/halogen/src/form/fields/rich_editor.rs`, `crates/halogen/src/collaboration/{mod,drafts,sync}.rs` (new), `crates/halogen-macros/src/collaboration_draft.rs` (new), `crates/halogen/src/console/{install,prune}.rs`, `crates/halogen/src/{panel,routes}.rs`, `crates/halogen/Cargo.toml` (`yrs`, if T61.1 keeps a server merge), `packages/react/src/components/fields/{rich-editor,editor-toolbar}.tsx`, `packages/react/package.json` (`yjs`, `@tiptap/extension-collaboration`, `@tiptap/extension-collaboration-caret`) | done |
 | T61.3 | **Test kit, docs and demo (D35).** `halogen::testing` asserts that a draft update reached the draft store and changed no record, over the broadcast fake; Vitest covers two editors merging over an in-memory provider; the guide page section in `fields.md` on `collaborative()`. Demo: see the notes below. | `crates/halogen/src/testing/collaboration.rs` (new), `crates/halogen/src/testing.rs`, `crates/halogen/docs/fields.md`, `examples/demo/src/admin/resources/posts.rs`, `examples/demo/tests/posts/collaboration.rs` (new), `examples/demo/e2e/collaborative-text.spec.ts` (new), `examples/demo/README.md` | done |
 | T61.4 | **A shared document and the form's autosave.** See the notes below. | `packages/react/src/components/resource-form.tsx`, `packages/react/src/components/fields/rich-editor/index.tsx`, `crates/halogen/docs/fields.md`, `examples/demo/e2e/collaborative-text.spec.ts` | done |
 | T61.5 | **Attachments in a shared document.** See the notes below. | `crates/halogen/src/form/fields/{rich_editor,file_upload}.rs`, `crates/halogen/src/collaboration/{drafts,sync}.rs`, `packages/react/src/components/fields/rich-editor/{index.tsx,collaboration.ts}`, `crates/halogen/docs/fields.md`, `examples/demo/tests/posts/collaboration.rs` | done |
 | T61.6 | **A field's live conditions on joining.** See the notes below. | `crates/halogen/src/collaboration/sync.rs`, `examples/demo/tests/posts/collaboration.rs` | done |
+| T61.7 | **A long draft on MySQL and MariaDB (U53, for 0.2).** The draft's `state` is `table.binary("state")`, which the schema builder writes as `blob` on MySQL, MariaDB and SQLite, and a `blob` holds 64 KB on MySQL and MariaDB, while a long article's Yjs state with its history outgrows it. The draft stores its state in a column that holds it on every engine with what the builder offers, `long_text` with the bytes in base64 or a migration that branches on the driver as laravel-rust's migrations guide documents, chosen when the task starts on a measured state size; `halogen:install --collaboration` writes it, and an installed migration gets an upgrade step in `upgrade.md`. If neither holds, the boot refuses `collaborative()` on MySQL and MariaDB with a named error and the guide states the limit. Demo: a test that saves a draft past 64 KB on every engine (the article The Forge edits together, T61.3). | `crates/halogen/src/console/install.rs`, `crates/halogen/src/collaboration/drafts.rs`, `crates/halogen-macros/src/collaboration_draft.rs`, `crates/halogen/docs/{fields,upgrade}.md` | todo |
 
 **T61.1 notes**
 - **The candidates,** read on 2026-12-05: Yjs 13.6.33 with TipTap's `@tiptap/extension-collaboration` and `@tiptap/extension-collaboration-caret` 3.35.1 in the browser, on P31's TipTap 3.35.1; on the server, `yrs` 0.28.2, the Rust port of Yjs, if the server merges.
 - **The question:** whether updates travel as client events on the record's presence channel, which Reverb relays without the application (`LR/docs/websockets.md`, "Client events"), or through an HTTP sync route that stores each update and broadcasts it. Reverb caps a browser's message at `REVERB_APP_MAX_MESSAGE_SIZE`, 10,000 bytes by default, and a managed Reverb's own limits are unverified, so a paste or a first sync can exceed a client event.
-- **The measurement:** update sizes and rates for typing, pasting a long article and a first sync, on the demo's longest post, against both routes, recorded in a research note with the choice and its reason. The maintainer signs the choice off before T61.2 starts (`roadmap/research/filament-spec-2026-12-05.md`, section 7).
+- **The measurement:** update sizes and rates for typing, pasting a long article and a first sync, on the demo's longest post, against both routes, recorded in a research note with the choice and its reason. The maintainer signs the choice off before T61.2 starts (`docs/research/filament-spec-2026-12-05.md`, section 7).
 
 **T61.2 notes**
 - **Opt in per field.** `RichEditor::new(Post::content).collaborative()` turns the field into a shared Yjs document per record and field. A user joins it only with `update` on the record and the field's own access (`visible_to`, `disabled`), checked by the channel's or the sync route's authorization.

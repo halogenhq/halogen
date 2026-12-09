@@ -56,6 +56,8 @@ pub use fields::toggle_buttons::{Tipped, ToggleButtons, Untipped};
 pub use fields::tree_select::TreeSelect;
 pub use input::{FormData, FormValue, List};
 pub(crate) use input::{FormInput, save_alone, to_wire};
+pub use layouts::ai_access::AiAccess;
+pub(crate) use layouts::ai_access::places_ai_access;
 pub use layouts::callout::Callout;
 pub use layouts::empty_state::EmptyState;
 pub use layouts::fieldset::Fieldset;

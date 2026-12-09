@@ -46,6 +46,23 @@ describe('ChartWidget', () => {
         expect(labels).toEqual(['Nov 23', 'Nov 30']);
     });
 
+    it('draws its first bucket at the inline start and its values beside it, on a right-to-left page', () => {
+        vi.stubGlobal('ResizeObserver', undefined);
+        vi.mocked(usePage).mockReturnValue({
+            props: {
+                panel: { locale: 'ar', formattingLocale: 'en-US', timezone: 'Asia/Ho_Chi_Minh' },
+                auth: { user: null },
+                translations: { ...translations, 'layout.direction': 'rtl' },
+            },
+        } as unknown as ReturnType<typeof usePage>);
+        const { container } = draw(weekly);
+        const x = (element: Element | null | undefined) => Number(element?.getAttribute('x'));
+        const [first, last] = [...container.querySelectorAll(`[${CHART_LABELS_HOOK}]`)];
+        expect(x(first)).toBeGreaterThan(x(last));
+        const value = container.querySelector('.recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value');
+        expect(x(value)).toBeGreaterThan(x(first));
+    });
+
     it('lists its values with each bucket in full, and says that the last one is still in progress', () => {
         draw(weekly);
         const rows = screen.getAllByRole('rowheader').map((header) => header.textContent);

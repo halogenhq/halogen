@@ -18,7 +18,10 @@
 //! an enum's variants, which [`Panel::catalog`](crate::Panel::catalog) registers.
 //!
 //! The request's [`timezone`] comes from [`Panel::timezone`](crate::Panel::timezone) or
-//! [`Panel::timezone_using`](crate::Panel::timezone_using).
+//! [`Panel::timezone_using`](crate::Panel::timezone_using), and its [`formatting_locale`], which
+//! writes its numbers, amounts of money and dates, is the request's locale unless
+//! [`Panel::formatting_locale`](crate::Panel::formatting_locale) or
+//! [`Panel::formatting_locale_using`](crate::Panel::formatting_locale_using) picks another.
 
 use std::collections::BTreeMap;
 use std::fmt::{Display, Write};
@@ -27,10 +30,13 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use serde_json::{Map, Value};
 
 mod catalog;
+mod format;
 mod timezone;
 
 pub use catalog::{Catalog, Label, Messages};
 pub(crate) use catalog::{CatalogCheck, problems as catalog_problems};
+pub use format::formatting_locale;
+pub(crate) use format::{is_currency, set_formatting_locale, tag_problem};
 pub use halogen_macros::Catalog;
 pub use timezone::timezone;
 pub(crate) use timezone::{UTC, set_timezone, timezone_name, zone_problem};

@@ -45,6 +45,7 @@ macro_rules! builtin_column {
 }
 
 mod actions;
+mod ai_access;
 mod alignment;
 mod builder;
 mod callout;
@@ -110,6 +111,7 @@ mod widget;
 mod wizard;
 
 pub use actions::Actions;
+pub use ai_access::AiAccess;
 pub use alignment::Alignment;
 pub use builder::{Builder, BuilderBlock};
 pub use callout::Callout;
@@ -276,6 +278,8 @@ pub enum BuiltinComponent {
     FusedGroup(FusedGroup),
     /// An [`EmptyState`].
     EmptyState(EmptyState),
+    /// The place of the user's [`AiAccess`].
+    AiAccess(AiAccess),
     /// A [`prime::Text`].
     Text(prime::Text),
     /// A [`prime::Icon`].

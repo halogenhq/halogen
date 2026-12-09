@@ -1,9 +1,9 @@
 # P14: Auth pages: password reset, email verification, profile
 
 - **Status:** in progress
-- **Reopened:** on 2026-12-04 by the v1 audit (`roadmap/research/v1-audit-2026-12-04.md`); its additions are T14.6–T14.8, and the earlier tasks stay done.
+- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T14.6–T14.8, and the earlier tasks stay done.
 - **Effort:** about 7.5 d (estimate) (+4 d for the v1 audit additions)
-- **Source:** `roadmap/research/filament-parity-2026-12-02.md` (section 5, P14); `F6/packages/panels/src/Panel/Concerns/HasAuth.php:110-275`; `LR/docs/{passwords,verification,authentication}.md`
+- **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P14); `F6/packages/panels/src/Panel/Concerns/HasAuth.php:110-275`; `LR/docs/{passwords,verification,authentication}.md`
 
 - **Milestone:** M4; the v1 audit additions (T14.6–T14.8) in M6
 - **Depends on:** P34 (schema pages, for the profile), P23 (user menu, the `429` toast), P27 (virtual fields), P35 (catalog). U4 isn't needed: the panel's own `Authenticate` and login page cover its guests.
@@ -21,6 +21,7 @@
 | T14.7 | **Customizable auth pages (AUTH-02).** Typed traits for `Login`, `RequestPasswordReset` and `ResetPassword`, with an overridable schema and an `authenticate` hook (a captcha, an extra check), and route slug options. Demo: the login page shows a staff notice through its schema. | `crates/halogen/src/auth/pages.rs` (new), `crates/halogen/src/http/handlers/auth.rs`, `crates/halogen/src/routes.rs` | done |
 | T14.8 | **A panel-owned verify route (AUTH-06).** Once U14 lands, the panel serves its own verify route and the host's verify page goes. | `crates/halogen/src/panel.rs`, `crates/halogen/src/http/handlers/email_verification.rs` | blocked (U14) |
 | T14.9 | **A login that works from the first paint (the UI audit's U18, found by P64).** The server's auth frame (`resources/views/app.html`) draws aria-hidden placeholder bars until the bundle hydrates, so a click or Enter before then is lost. The frame renders a real `<form method="post">` to the login route with the CSRF field and the login field and password, the login handler accepts that plain form post as well as Inertia's and redirects (to the intended page, or back with the error and the old input), and the renderer takes over the same form once it hydrates. Place in the demo: The Forge's `/admin/login`. An E2E scenario submits the form with JavaScript blocked, and a demo feature test posts the plain form. | `crates/halogen/resources/views/app.html`, `crates/halogen/src/auth/**`, `packages/react/src/pages/Auth/**` | todo |
+| T14.10 | **Equal timing for reset requests (U15, D38).** The forgot-password handler and P15's password step run inside a timebox of Halogen's own, as Laravel's `Timebox` does: the work starts, and the answer waits until a fixed budget from the request's start has passed (`tokio::time::sleep_until`), so a request for an existing account and one for an unknown email take the same time. The budget is a panel option with a default above the slowest path, measured on the demo; a path that overruns it answers at once and logs a warning, and nothing returns early. Demo: The Forge's `/admin/forgot-password`; a feature test with the clock faked asserts that both paths wait for the budget, and the acceptance's timing case joins the reset tests. | `crates/halogen/src/auth/timebox.rs` (new), `crates/halogen/src/http/handlers/password_resets.rs`, `crates/halogen/src/auth/**` (the password step), `crates/halogen/src/panel.rs` | todo |
 
 **Acceptance**
 - An unknown email, an existing one, one the panel denies and a repeat within 60 s each get the same status, redirect and toast; only the existing, allowed user gets a `ResetPasswordEmail`, and its link opens the panel's reset page (feature test).
@@ -35,7 +36,7 @@
 **Design notes**
 - **Reset links point at the panel, verification links at the app.** `send_reset_link_with` lets the caller build the link, but `EmailVerification::url` targets only the page marked `verify_email`, and its `{hash}` is private (`REG/laravel-rust-0.1.2/src/auth/verification.rs:144,230`), which Halogen doesn't copy. Upstream ask U14 would let the panel own `{panel}/verify-email/{id}/{hash}`.
 - **Verification always gates.** Filament's `emailVerification(isRequired: false)` keeps the prompt without the gate. With the link on the app's page, an ungated prompt has no way in, so `email_verification()` takes no flag.
-- **Equal content, not yet equal timing.** A request that finds a user does cache and queue work that one for an unknown email skips. Filament wraps the request in Laravel's `Timebox` (`RequestPasswordReset.php:76`); laravel-rust has none, so equal timing waits for U15.
+- **Equal content and equal timing.** A request that finds a user does cache and queue work that one for an unknown email skips. Filament wraps the request in Laravel's `Timebox` (`RequestPasswordReset.php:76`); laravel-rust has none and upstream declined one (U15), so T14.10 gives the panel its own over the public API (D38).
 - **A new email is unverified at once.** Verifying the new address before it replaces the old one, Filament's `emailChangeVerification()`, is later work; until then the gate holds the user on the prompt.
 - **Shared wiring.** `panel.rs`, `routes.rs`, `en.json` and the demo's `admin/mod.rs` also take P13's additions; the README's scheduling notes give each to one lane.
 

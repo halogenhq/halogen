@@ -150,7 +150,8 @@ pub struct StatsOverview {
 pub struct Stat {
     /// What the stat counts.
     pub label: String,
-    /// A number, which the renderer formats in the page's locale, or text shown as it is.
+    /// A number, or under `numeric` the text of an exact one, as a sum of a decimal column arrives,
+    /// which the renderer formats in the page's locale; any other text shows as it is.
     #[cfg_attr(test, ts(type = "number | string | null"))]
     pub value: Value,
     /// How the renderer formats a number, such as an amount of money in a currency.
@@ -296,6 +297,10 @@ pub struct Chart {
     /// How the value axis writes its numbers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub y_axis: Option<NumberFormat>,
+    /// The BCP 47 locale that writes the buckets' dates and the values, as in `"vi-VN"`, rather
+    /// than the page's formatting locale. The value axis's own `locale` comes first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locale: Option<String>,
     /// The tallest the drawing grows, in pixels.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_height: Option<u32>,
@@ -460,6 +465,7 @@ mod tests {
                 compact: true,
                 ..NumberFormat::default()
             }),
+            locale: Some("vi-VN".into()),
             max_height: Some(240),
             collapsible: true,
             curve: Curve::Smooth,
@@ -490,6 +496,7 @@ mod tests {
                 "stacked": true,
                 "horizontal": true,
                 "yAxis": { "compact": true },
+                "locale": "vi-VN",
                 "maxHeight": 240,
                 "collapsible": true,
                 "curve": "smooth",

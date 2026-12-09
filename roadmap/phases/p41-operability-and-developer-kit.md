@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** 9.5 d (+6 d for the v1 audit additions)
-- **Source:** `roadmap/research/rust-first-differentiators-2026-12-02.md`
+- **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
 
 - **Milestone:** M5
 - **Depends on:** P36, P18
@@ -20,6 +20,7 @@
 | T41.7 | **Generators and the installer (DX-29–DX-32, DX-34–DX-38).** The installed panel policy allows `local` and `testing`; `make:halogen-action` (`--resource`, `--bulk`, `--page`, `--input`, with a test); `make:halogen-plugin [--crate]`; `halogen:stubs`; `--generate` maps numbers, lists and times; models found through the module tree or `--path`; edits inserted in sorted position and rustfmt-clean, checked by a generator test; one flag set (`-G`, `-F`, `--model`) for every `make:halogen-*`; `make:halogen-user` with laravel-rust's email rule and the panel's password minimum. Demo: none (generator tests). | `crates/halogen/src/console/**` | done |
 | T41.8 | **Schema-driven `--generate` (DX-34).** `--generate` reads each column's length, unique indexes and long text from the database with `schema()` (`LR/docs/schema.md`, "Inspecting the schema"): `max_length(n)` from a `varchar(n)`, `unique()` from a unique index, and a `Textarea` for long text, which the table leaves out. The `halogen` crate has no database driver and `schema()` needs laravel-rust's `database` feature, so the generator reads the schema through code that the host compiles: the inspection that T41.1's doctor generates into the host. Lands with T41.1. Demo: none (generator tests against a migrated table). | `crates/halogen/src/console/{stub,model}.rs`, T41.1's host-side inspection | todo |
 | T41.9 | **Fields for list and JSON columns in the scaffolder.** `--generate` and `--all` give a `Json<Vec<E>>` of a `HasOptions` enum a `CheckboxList` of the enum's options (a multiple `Select` past a handful), a TipTap `Json<Value>` column a `RichEditor`, and a `Json<BTreeMap<String, String>>` a `KeyValue`; today they get no field, and the command names each such column. Demo: `Venue::amenities`, `Meetup::audiences`, `Meetup::description` and `Venue::details` (generator tests on the demo's models). | `crates/halogen/src/console/{stub,model,make_resource}.rs` | todo |
+| T41.10 | **Maintenance mode (U26, the v1 audit's OPS-04).** laravel-rust has no maintenance mode (#629 was closed), so the panel has its own (D38): `halogen:down` (`--secret`, `--retry`, `--refresh`) writes a marker to the cache store, and `halogen:up` removes it; while it is set, a panel request answers 503 with `Retry-After` and the panel's maintenance page, an Inertia request gets the same page as an Inertia response, and a request with the bypass secret gets a signed cookie that lets it through, as Laravel's `down --secret` does. The readiness route reports it. Demo: The Forge's deploy, with a feature test of the 503, the page, the bypass and the readiness answer. | `crates/halogen/src/console/{mod,down,up}.rs` (`down` and `up` new), `crates/halogen/src/http/middleware/maintenance.rs` (new), `crates/halogen/src/{panel,routes}.rs`, `packages/react/src/pages/Errors/**`, `crates/halogen/docs/deployment.md` | todo |
 
 **T41.1 notes**
 - **Database checks** use `schema().columns/indexes/foreign_keys` (`LR/docs/schema.md:504`, "Inspecting the schema") and report:

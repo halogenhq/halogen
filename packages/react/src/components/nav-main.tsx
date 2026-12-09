@@ -229,7 +229,7 @@ function NavGroup({
                 <AliasedIcon
                     alias="sidebarGroupCollapseButton"
                     fallback={ChevronRightIcon}
-                    className="ms-auto transition-transform group-data-open/label:rotate-90 rtl:rotate-180"
+                    className="ms-auto transition-transform rtl:rotate-180 group-data-open/label:rotate-90 rtl:group-data-open/label:rotate-90"
                 />
             </SidebarGroupLabel>
             <CollapsibleContent>{children}</CollapsibleContent>
@@ -251,7 +251,7 @@ function NavGroupMenu({ group, path, links }: { group: NavigationGroup; path: st
                     <DropdownMenu>
                         <SidebarMenuButton
                             isActive={items.some((item) => item.active)}
-                            tooltip={group.label ?? undefined}
+                            tooltip={group.label ? { children: group.label, side: 'inline-end' } : undefined}
                             render={<DropdownMenuTrigger />}
                         >
                             {group.icon && <Icon name={group.icon} />}
@@ -309,7 +309,7 @@ function NavLinks({ path, collapsed, links }: { path: string; collapsed: boolean
                     <SidebarMenuItem key={item.url}>
                         <SidebarMenuButton
                             isActive={item.active || (collapsed && item.childActive)}
-                            tooltip={collapsed ? item.label : undefined}
+                            tooltip={collapsed ? { children: item.label, side: 'inline-end' } : undefined}
                             className={badge && 'pe-8'}
                             render={linkElement(path, item, badge)}
                         >

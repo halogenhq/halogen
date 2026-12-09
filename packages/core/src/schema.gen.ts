@@ -11,7 +11,7 @@ export const LUCIDE_VERSION = "1.85.0";
  * name, such as `Halogen/Resources/Index`, and has its props type, such as `ResourcesIndexProps`.
  * A host's custom page keeps the name it registers, which is none of these.
  */
-export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/Register" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Auth/MultiFactorChallenge" | "Halogen/Auth/SetUpRequiredMultiFactorAuthentication" | "Halogen/Auth/ConfirmPassword" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View" | "Halogen/Resources/Related" | "Halogen/Activity/Index";
+export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/Register" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Auth/MultiFactorChallenge" | "Halogen/Auth/SetUpRequiredMultiFactorAuthentication" | "Halogen/Auth/ConfirmPassword" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View" | "Halogen/Resources/Related" | "Halogen/Activity/Index" | "Halogen/OAuth/Authorize";
 
 /**
  * The props that every page of the panel shares.
@@ -448,6 +448,187 @@ createdAt: string,
 lastUsedAt?: string | null, };
 
 /**
+ * A user's AI access as one page shows it: their tokens and connected clients, with New token on
+ * their own profile, and Revoke wherever the page shows it.
+ */
+export type AiAccessState = {
+/**
+ * The user's tokens that aren't revoked, newest first, the expired ones included.
+ */
+tokens: Array<AccessTokenItem>,
+/**
+ * The AI clients that the user connected, newest first.
+ */
+clients: Array<AiClientItem>,
+/**
+ * The URL of the user's tokens: New token posts to it, and Revoke deletes `{tokensUrl}/{id}`.
+ * None in a panel that keeps no personal access tokens, whose page lists no tokens.
+ */
+tokensUrl?: string | null,
+/**
+ * The URL of the user's connected clients, whose Revoke deletes `{clientsUrl}/{id}`. None in a
+ * panel without an OAuth server, whose page lists no clients.
+ */
+clientsUrl?: string | null,
+/**
+ * Whether the page is the user's own, rather than a user's View page that an admin sees.
+ */
+isOwn: boolean,
+/**
+ * What New token offers: none where the page shows another user's access, or the panel keeps
+ * no personal access tokens.
+ */
+newToken?: NewAccessTokenOptions | null,
+/**
+ * The panel's MCP server, which a client connects to with a token.
+ */
+mcpUrl: string, };
+
+/**
+ * A personal access token as the account page lists it, without its plain text or its hash.
+ */
+export type AccessTokenItem = {
+/**
+ * The token's ID, which Revoke names.
+ */
+id: string,
+/**
+ * The name its user gave it, such as the client it's for.
+ */
+name: string,
+/**
+ * What the token lets a client do.
+ */
+grant: AiGrantSummary,
+/**
+ * When it was created, as an RFC 3339 instant.
+ */
+createdAt: string,
+/**
+ * When it last authenticated a request, to the minute.
+ */
+lastUsedAt?: string | null,
+/**
+ * When it stops working.
+ */
+expiresAt: string,
+/**
+ * Whether it stopped working already.
+ */
+isExpired: boolean, };
+
+/**
+ * An AI client that the user connected through OAuth, or that their organization's identity
+ * provider granted access.
+ */
+export type AiClientItem = {
+/**
+ * The client's ID, which Revoke names.
+ */
+id: string,
+/**
+ * The client's name, from its metadata.
+ */
+name: string,
+/**
+ * The host that the client's metadata names, such as `claude.ai`.
+ */
+host?: string | null,
+/**
+ * The URL of the client's logo.
+ */
+logoUrl?: string | null,
+/**
+ * What the client may do.
+ */
+grant: AiGrantSummary,
+/**
+ * The identity provider that granted the access, for a connection that the organization
+ * manages, or none for the user's own consent.
+ */
+issuer?: string | null,
+/**
+ * When the user, or the identity provider, first granted it access, as an RFC 3339 instant.
+ */
+connectedAt: string,
+/**
+ * When it last called the panel.
+ */
+lastUsedAt?: string | null, };
+
+/**
+ * What a credential's grant lets a client do, as a list shows it: its scopes, and the resources
+ * they cover.
+ */
+export type AiGrantSummary = {
+/**
+ * The scopes, `read`, `write`, `delete` and `actions`, from the least to the most privileged.
+ */
+scopes: Array<string>,
+/**
+ * The labels of the resources that the scopes cover, or none for every resource of the panel.
+ */
+resources?: Array<string> | null, };
+
+/**
+ * What New token offers the user: the scopes and resources that they reach, and the lifetimes that
+ * the panel allows.
+ */
+export type NewAccessTokenOptions = {
+/**
+ * The scopes that some resource the user reaches allows, from the least privileged: `read`
+ * alone for a user who only reads.
+ */
+scopes: Array<string>,
+/**
+ * The resources that the user reaches, which the token covers all of unless the user picks some.
+ */
+resources: Array<AiResourceOption>,
+/**
+ * The lifetimes that the user picks from, in days, the shortest first. Every token expires.
+ */
+expiresInDays: Array<number>,
+/**
+ * The lifetime that the modal starts on, in days.
+ */
+defaultExpiresInDays: number,
+/**
+ * The confirm page, which a user who hasn't confirmed it's them recently passes first.
+ */
+confirmUrl: string, };
+
+/**
+ * A resource that a token may be narrowed to.
+ */
+export type AiResourceOption = {
+/**
+ * The resource's slug, which the token's scopes name.
+ */
+value: string,
+/**
+ * The resource's label, such as `Posts`.
+ */
+label: string, };
+
+/**
+ * The answer to New token, which alone holds the token's plain text: the response is
+ * `Cache-Control: no-store`, and the modal shows it once.
+ */
+export type CreatedAccessToken = {
+/**
+ * The token, which the client sends as `Authorization: Bearer ..`.
+ */
+plainText: string,
+/**
+ * The token as the list shows it.
+ */
+token: AccessTokenItem,
+/**
+ * The panel's MCP server, which the client connects to with the token.
+ */
+mcpUrl: string, };
+
+/**
  * The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard
  * sends the shared ones alone.
  */
@@ -526,6 +707,10 @@ isProfile: boolean,
  * The profile's section of the user's multi-factor authentication, when the panel has it.
  */
 multiFactorAuthentication?: MultiFactorAuthenticationState | null,
+/**
+ * The user's AI access, which the form's `AiAccess` component shows, when it places one.
+ */
+aiAccess?: AiAccessState | null,
 /**
  * The labels of the records that the form's relationship selects hold, by field.
  */
@@ -887,6 +1072,11 @@ activity?: ActivityPage | null,
  */
 activityUrl?: string | null,
 /**
+ * The AI access of the user whom the record is, which the resource's policy's
+ * `revoke_ai_access` lets an admin see and revoke here.
+ */
+aiAccess?: AiAccessState | null,
+/**
  * The record's discussion, for a user who may read it, when the resource has one.
  */
 discussion?: Discussion | null, } & RelationManagerTables & WidgetData;
@@ -954,6 +1144,108 @@ recordUrls: RecordUrls,
  * The table's search, sort, filters and page.
  */
 query: TableQuery, };
+
+/**
+ * The props of the consent page, `Halogen/OAuth/Authorize`, where a logged-in user lets an MCP
+ * client act as them: it names the client and where it sends the user back, lists the scopes it
+ * asks for, which the user may untick, and the resources that the user may narrow them to, before
+ * Allow or Deny.
+ */
+export type OAuthAuthorizeProps = {
+/**
+ * Where the answer posts, as `{ request, allow, scopes, resources }`.
+ */
+url: string,
+/**
+ * The pending authorization request that the answer is for, which the server takes once.
+ */
+request: string,
+/**
+ * The client that asks.
+ */
+client: OAuthClientInfo,
+/**
+ * Where the client sends the user back, exactly as it registered it.
+ */
+redirectUri: string,
+/**
+ * The scopes that the client asks for, in their order from the least to the most privileged.
+ */
+scopes: Array<ConsentScope>,
+/**
+ * The resources that the user may narrow the scopes to, by their slugs, all of them unless the
+ * user picks some.
+ */
+resources: Array<ConsentResource>,
+/**
+ * The resources that the request narrowed its scopes to already, which the page starts with, or
+ * none for every resource.
+ */
+selectedResources: Array<string>,
+/**
+ * Whether the user let the client in before, so that the page asks only for what the client
+ * adds: a step-up.
+ */
+isStepUp: boolean, };
+
+/**
+ * The client that asks for a user's consent, from its metadata document or its registration.
+ */
+export type OAuthClientInfo = {
+/**
+ * The client's name, such as `Claude`.
+ */
+name: string,
+/**
+ * The host of the client's ID, or of its redirect URI for a registered client, such as
+ * `claude.ai`, which the user checks the name against.
+ */
+host: string,
+/**
+ * The client's logo, when its metadata names one.
+ */
+logoUri?: string | null,
+/**
+ * The client's home page, when its metadata names one.
+ */
+clientUri?: string | null, };
+
+/**
+ * A scope that a client asks for, as the consent page lists it.
+ */
+export type ConsentScope = {
+/**
+ * The scope.
+ */
+scope: AiScope,
+/**
+ * What the scope lets the client do, in the user's language.
+ */
+label: string,
+/**
+ * Whether the user granted it to the client before, so that it stays granted.
+ */
+isGranted: boolean, };
+
+/**
+ * What an AI client may do with a resource's records, as an OAuth scope names it: `read` to
+ * describe, list, read and search, `write` to create and update, `delete`, and `actions` to run the
+ * resource's actions. A scope narrowed to one resource adds its slug, as `read:posts`.
+ */
+export type AiScope = "read" | "write" | "delete" | "actions";
+
+/**
+ * A resource that the consent page offers to narrow the scopes to.
+ */
+export type ConsentResource = {
+/**
+ * The resource's slug, which a narrowed scope names, as `posts` in `read:posts`.
+ */
+slug: string,
+/**
+ * The resource's plural label, such as `Posts`.
+ */
+label: string, };
 
 /**
  * A page of a record's timeline, newest first: an infinite scroll prop, whose cursors travel apart
@@ -1549,6 +1841,12 @@ locale: string,
  * such as `Asia/Ho_Chi_Minh`, whatever the browser's.
  */
 timezone: string,
+/**
+ * The BCP 47 tag of the locale that the page writes its numbers, amounts of money and dates in,
+ * and its number inputs read typed numbers in, such as `vi` or `en-GB`: the page's `locale`
+ * unless the panel sets another, whatever the browser's.
+ */
+formattingLocale: string,
 /**
  * The sidebar: the links to the resources the current user can view, in groups. The browser
  * keeps it from page to page, so a visit from a page that has it leaves it out.
@@ -2747,7 +3045,8 @@ export type Stat = {
  */
 label: string,
 /**
- * A number, which the renderer formats in the page's locale, or text shown as it is.
+ * A number, or under `numeric` the text of an exact one, as a sum of a decimal column arrives,
+ * which the renderer formats in the page's locale; any other text shows as it is.
  */
 value: number | string | null,
 /**
@@ -2832,6 +3131,11 @@ horizontal?: boolean,
  * How the value axis writes its numbers.
  */
 yAxis?: NumberFormat | null,
+/**
+ * The BCP 47 locale that writes the buckets' dates and the values, as in `"vi-VN"`, rather
+ * than the page's formatting locale. The value axis's own `locale` comes first.
+ */
+locale?: string | null,
 /**
  * The tallest the drawing grows, in pixels.
  */
@@ -3062,7 +3366,7 @@ export type Operation = "create" | "edit" | "view";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions | { "component": "DateRangePicker" } & DateRangePicker | { "component": "Slider" } & Slider | { "component": "CodeEditor" } & CodeEditor | { "component": "Flex" } & Flex | { "component": "FusedGroup" } & FusedGroup | { "component": "EmptyState" } & EmptyState | { "component": "Text" } & TextPrime | { "component": "Icon" } & IconPrime | { "component": "Image" } & ImagePrime | { "component": "UnorderedList" } & UnorderedList | { "component": "TreeSelect" } & TreeSelect | { "component": "ColorEntry" } & ColorEntry | { "component": "CodeEntry" } & CodeEntry | { "component": "OneTimeCodeInput" } & OneTimeCodeInput;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions | { "component": "DateRangePicker" } & DateRangePicker | { "component": "Slider" } & Slider | { "component": "CodeEditor" } & CodeEditor | { "component": "Flex" } & Flex | { "component": "FusedGroup" } & FusedGroup | { "component": "EmptyState" } & EmptyState | { "component": "AiAccess" } & AiAccess | { "component": "Text" } & TextPrime | { "component": "Icon" } & IconPrime | { "component": "Image" } & ImagePrime | { "component": "UnorderedList" } & UnorderedList | { "component": "TreeSelect" } & TreeSelect | { "component": "ColorEntry" } & ColorEntry | { "component": "CodeEntry" } & CodeEntry | { "component": "OneTimeCodeInput" } & OneTimeCodeInput;
 
 /**
  * The props every built-in field has.
@@ -3605,6 +3909,12 @@ datalist?: Array<string>,
  * The mask that the input shows its value through, which the value itself doesn't hold.
  */
 mask?: Mask | null,
+/**
+ * The ISO 4217 code of the currency of a money input, as in `"VND"`. The input reads and
+ * groups the amount in the page's formatting locale, with the currency's decimal places, shows
+ * the currency's symbol where the locale writes it, and keeps a JSON number.
+ */
+currency?: string | null,
 /**
  * Whether a button beside the input copies its value to the clipboard.
  */
@@ -10404,6 +10714,37 @@ columnSpan?: Responsive<ColumnSpan>,
 columnStart?: Responsive<number>,
 /**
  * Where the placeholder sits in its parent's grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
+/**
+ * The pages that leave the layout out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Shows the component only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the component while the condition holds.
+ */
+hiddenWhen?: Expr | null, };
+
+/**
+ * The place among a page's components where the user's AI access shows: their personal access
+ * tokens, with New token and Revoke, and the AI clients that they connected. The page sends the
+ * state as its `aiAccess` prop, which the component draws. It writes nothing.
+ */
+export type AiAccess = {
+/**
+ * How many of its parent's grid columns the section spans. It defaults to all of them.
+ */
+columnSpan?: Responsive<ColumnSpan>,
+/**
+ * The column of its parent's grid that the section starts at.
+ */
+columnStart?: Responsive<number>,
+/**
+ * Where the section sits in its parent's grid's order: before the others below zero, after them above it.
  */
 columnOrder?: Responsive<number>,
 /**

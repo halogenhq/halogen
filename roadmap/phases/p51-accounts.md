@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** about 10 d (estimate)
-- **Source:** `roadmap/research/v1-audit-2026-12-04.md` (section 3.16, AUTH-07–AUTH-13)
+- **Source:** `docs/research/v1-audit-2026-12-04.md` (section 3.16, AUTH-07–AUTH-13)
 
 - **Milestone:** M6
 - **Depends on:** P14 (auth pages and profile), P15 (step-up confirmation is MFA-aware), P34 (schema pages), P27 (virtual inputs)

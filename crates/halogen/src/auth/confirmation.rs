@@ -76,6 +76,12 @@ pub(crate) fn note_recent(recent: bool) {
     context::add_hidden(RECENT, recent);
 }
 
+/// Whether the panel's middleware noted that the request's user confirmed it's them recently, as a
+/// step that asks for a recent confirmation of its own, such as a new personal access token, reads.
+pub(crate) fn is_noted_recent() -> bool {
+    context::Context::current().is_some() && context::get_hidden::<bool>(RECENT) == Some(true)
+}
+
 /// Refuses a run of `action` with a `423` when the action
 /// [requires a password confirmation](crate::ActionDefinition::requires_password_confirmation) and
 /// the request's user hasn't confirmed it's them within the panel's timeout. A record action names

@@ -2,7 +2,7 @@
 
 - **Status:** done
 - **Effort:** 5.5 d
-- **Source:** `roadmap/research/filament-parity-2026-12-02.md`; `roadmap/research/rust-first-differentiators-2026-12-02.md` (reserved keys, cache tags, row structs)
+- **Source:** `docs/research/filament-parity-2026-12-02.md`; `docs/research/rust-first-differentiators-2026-12-02.md` (reserved keys, cache tags, row structs)
 
 - **Milestone:** M2 (redo)
 - **Depends on:** R5, which runs after R1 (R1 shares `handle_inertia_requests.rs` and `resources.rs`)

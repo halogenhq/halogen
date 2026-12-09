@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** about 8 d (estimate)
-- **Source:** `roadmap/research/v1-audit-2026-12-04.md` (ACT-27, and section 8, decision 3); D25, D34
+- **Source:** `docs/research/v1-audit-2026-12-04.md` (ACT-27, and section 8, decision 3); D25, D34
 
 - **Milestone:** M6
 - **Depends on:** P22 (write events, D25), P8 (`ActionRan`, `BulkActionRan`), P33 (View page sections), P49 (T49.5's `TableSource`), P46 (T46.3's `halogen:prune`, T46.4's security events)

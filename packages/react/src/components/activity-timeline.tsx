@@ -17,7 +17,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
 import { useInitials } from '@/hooks/use-initials';
-import { useTimeZone } from '@/lib/format';
+import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
 
@@ -38,7 +38,7 @@ export function ActivitySection({ url }: { url?: string | null }) {
                 url && (
                     <Link href={url} className="inline-flex items-center gap-1 text-sm text-primary-text">
                         {t('activity.view_all')}
-                        <ArrowRightIcon aria-hidden="true" className="size-4" />
+                        <ArrowRightIcon aria-hidden="true" className="size-4 rtl:rotate-180" />
                     </Link>
                 )
             }
@@ -75,7 +75,10 @@ function Timeline() {
 
 function ActivityItem({ entry }: { entry: ActivityEntry }) {
     const t = useTranslator();
-    const date = formatDate('since', entry.createdAt, { timeZone: useTimeZone() });
+    const date = formatDate('since', entry.createdAt, {
+        locale: useFormattingLocale(),
+        timeZone: useTimeZone(),
+    });
     return (
         <li className="flex gap-3 border-b py-3 last:border-b-0">
             <ActorAvatar actor={entry.actor} />
@@ -139,7 +142,10 @@ export function ActivityChanges({ changes, className }: { changes: ActivityChang
                         ) : (
                             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                                 <Value change={change} value={change.old} old />
-                                <ArrowRightIcon aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                                <ArrowRightIcon
+                                    aria-hidden="true"
+                                    className="size-3.5 text-muted-foreground rtl:rotate-180"
+                                />
                                 <Value change={change} value={change.new} />
                             </span>
                         )}

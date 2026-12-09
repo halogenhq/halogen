@@ -5,7 +5,8 @@
 //! queue; [`AssertableHalogenPage`] asserts on the pages Halogen renders, typed by their resource;
 //! [`assert_panel_boots`] runs the checks of the panel's boot, [`assert_resource_smoke`] walks a
 //! resource through every page and write, as an allowed user and as denied ones, and
-//! [`assert_schema_snapshot`] keeps what each role may see of a resource in a file of its own.
+//! [`assert_schema_snapshot`] keeps what each role may see of a resource in a file of its own, and
+//! [`TestAccessToken`] creates a user's personal access token for a test's requests as an AI client.
 //! Import them with the framework's own test prelude:
 //!
 //! ```ignore
@@ -42,6 +43,7 @@
 //! }
 //! ```
 
+mod access_tokens;
 mod activity_log;
 mod batches;
 mod boot;
@@ -76,6 +78,7 @@ use laravel::auth::Authenticatable;
 use laravel::testing::{TestRequest, TestResponse};
 use serde::Serialize;
 
+pub use self::access_tokens::TestAccessToken;
 pub use self::activity_log::{ActivityEvent, ActivityLogAssertions, LoggedActivity};
 pub use self::batches::BatchAssertions;
 pub use self::boot::assert_panel_boots;
@@ -115,6 +118,7 @@ pub use self::widgets::WidgetData;
 /// the assertions of write and security events.
 pub mod prelude {
     pub use super::StoreFixtures;
+    pub use super::TestAccessToken;
     pub use super::{ActivityEvent, ActivityLogAssertions};
     pub use super::{AssertableGlobalSearch, AssertsGlobalSearch};
     pub use super::{

@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** about 5 d (estimate)
-- **Source:** `roadmap/research/filament-parity-2026-12-02.md` (section 5, P12); `F6/docs/03-resources/10-global-search.md`; `F6/packages/panels/src/Resources/Resource/Concerns/HasGlobalSearch.php`; `F6/packages/panels/src/GlobalSearch/Providers/DefaultGlobalSearchProvider.php`
+- **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P12); `F6/docs/03-resources/10-global-search.md`; `F6/packages/panels/src/Resources/Resource/Concerns/HasGlobalSearch.php`; `F6/packages/panels/src/GlobalSearch/Providers/DefaultGlobalSearchProvider.php`
 
 - **Milestone:** M6
 - **Depends on:** P22 (query scope), P24 (search terms), P8 (`UrlAction`), P42 (command palette, `KeyBinding`), P58 (the palette on UI SDK's Command). P40's search modes apply when present.
@@ -45,7 +45,7 @@
 - **The top bar (UX-08):** a search field in the top bar opens P42's palette, so search is visible, not only a shortcut.
 - **Scale (PF-26):** each resource reuses P40's search modes, is capped at N results with no count, and resources run concurrently under a total time budget; the palette debounces. T38.2's bench includes global search at 1M rows.
 
-**D55 notes (Filament's specification, `roadmap/research/filament-spec-2026-12-05.md`)**
+**D55 notes (Filament's specification, `docs/research/filament-spec-2026-12-05.md`)**
 - **Parent context (S-PR-22).** A nested resource (P50 T50.4) is searched through its parent: its query joins the parent's own scope, a record whose parent the user may not `view` is never a result, and a result's URL is the nested one under its parent. A missing parent drops the record, never widens the search. Demo: agenda items, once Meetups nests them, are found by title only within meetups the user may see.
 - **One search for every interface.** P55's `search-records` tool and P59's search route run this endpoint's query and authorization, so the palette, an agent and an API client find the same records.
 

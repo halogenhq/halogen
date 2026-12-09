@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** about 12 d (estimate)
-- **Source:** `roadmap/research/v1-audit-2026-12-04.md` (section 3.7, TBL-01–TBL-24)
+- **Source:** `docs/research/v1-audit-2026-12-04.md` (section 3.7, TBL-01–TBL-24)
 
 - **Milestone:** M6
 - **Depends on:** P23 (T23.4, so the page no longer scrolls sideways), P24, P44 (tokens), P8 (typed actions for cell actions)

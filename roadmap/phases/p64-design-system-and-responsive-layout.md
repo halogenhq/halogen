@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** about 14 lane-days (estimate)
-- **Source:** the UI audit, the Filament design research and the frontend inventory of 2026-12-08 (`roadmap/research/ui-audit-2026-12-08.md`); D45, D39, D54, D57, D36
+- **Source:** the UI audit, the Filament design research and the frontend inventory of 2026-12-08 (`docs/research/ui-audit-2026-12-08.md`); D45, D39, D54, D57, D36
 - **Milestone:** M6
 - **Depends on:** wave O merged (P50, P34, P26, P37, P40). It runs alone, as wave O2, after wave O and before wave P, so that the pages of waves P–U are built once on it.
 - **Upstream:** nothing in laravel-rust. UI SDK and shadcn are used at their pinned versions (D54).

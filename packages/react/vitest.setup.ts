@@ -12,7 +12,9 @@ globalThis.__UI_SDK_STRICT__ = true;
 // give the page other props with `vi.mocked(usePage).mockReturnValue(..)`.
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
-    usePage: vi.fn(() => ({ props: { panel: { locale: 'en' }, auth: { user: null }, translations } })),
+    usePage: vi.fn(() => ({
+        props: { panel: { locale: 'en', formattingLocale: 'en' }, auth: { user: null }, translations },
+    })),
 }));
 
 // jsdom has no top layer, animations, layout, scrolling or media queries. These are the stubs of UI SDK's testing guide

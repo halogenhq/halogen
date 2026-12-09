@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** 6 d (+3 d for the v1 audit additions, +2 d for FTS5 on SQLite, the maintainer's decision of 2026-12-04)
-- **Source:** `roadmap/research/rust-first-differentiators-2026-12-02.md`
+- **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
 
 - **Milestone:** M6
 - **Depends on:** P24, P25, P22 (query hook); T40.4 on P49 T49.3 (`search_using`). T40.2 also feeds P12.
@@ -36,7 +36,7 @@
 
 **v1 audit notes**
 - **T40.3 (PF-10):** also skip the count on partial reloads that change only the page, carrying the total in the query state, and run the count concurrently with the page query.
-- **T40.1 (DB-06):** SQLite's large-table search is FTS5 (D41), asked upstream as U30 and handled under D38. SQLite is a production target, so it never falls back to unbounded `LIKE '%x%'` scans.
+- **T40.1 (DB-06):** SQLite's large-table search is FTS5 (D41), Halogen's own under D38 (U30). SQLite is a production target, so it never falls back to unbounded `LIKE '%x%'` scans.
 
 **Acceptance of the v1 audit additions**
 - A Posts search for an author's name at 1M uses an index on Postgres (`EXPLAIN` in the bench).

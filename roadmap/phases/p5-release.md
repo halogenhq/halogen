@@ -1,7 +1,7 @@
 # P5: Generator, install command, docs, release 0.1.0
 
 - **Milestone:** M1
-- **Status:** done (2026-12-02). The local `v0.1.0` tag marks milestone M1. It is not a release: nothing is published until the release gate (D8).
+- **Status:** done (2026-12-02)
 - **Depends on:** P3, P4
 - **Effort:** 4–6 d
 - **Branch:** `phase/P5`

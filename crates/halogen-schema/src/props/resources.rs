@@ -304,6 +304,10 @@ pub struct ResourcesViewProps {
     /// The panel's Activity page filtered by the record, when the user may open it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub activity_url: Option<String>,
+    /// The AI access of the user whom the record is, which the resource's policy's
+    /// `revoke_ai_access` lets an admin see and revoke here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ai_access: Option<super::AiAccessState>,
     /// The record's discussion, for a user who may read it, when the resource has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub discussion: Option<Discussion>,

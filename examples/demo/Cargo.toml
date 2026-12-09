@@ -31,9 +31,15 @@ serde_json.workspace = true
 # The post's collaborative draft, whose tests send its updates in base64 as a browser does (`tests/posts/collaboration.rs`).
 base64 = "0.23.1"
 flate2 = "1"
+# The fixture identity provider of enterprise-managed authorization's tests, which signs its ID-JAGs with a key
+# it generates (`tests/panel/enterprise_authorization.rs`).
+getrandom = "0.4.4"
+jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
+p256 = { version = "0.14.0", features = ["pkcs8"] }
 # The meetups' Excel sign-up sheets that the audience's import tests write (`tests/audience/import.rs`).
 rust_xlsxwriter = "0.105.0"
-tokio = { version = "1", features = ["rt"] }
+# The benchmark's runtime, and the OAuth tests' refresh token replayed while it rotates (`tests/staff/oauth.rs`).
+tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
 # The posts' span test records Halogen's spans with a layer of its own (`tests/posts/spans.rs`).
 tracing = "0.1.44"
 tracing-subscriber = "0.3.23"

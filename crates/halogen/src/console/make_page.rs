@@ -21,7 +21,7 @@ pub(crate) enum Kind {
     ReadOnly,
     /// A `CustomPage`, which a component of the host's asset module renders.
     Custom,
-    /// The user's profile: a schema page of their name and email.
+    /// The user's profile: a schema page of their name and email, and their AI access.
     Profile,
     /// The sign-up page: a [`Registration`](crate::auth::Registration) that creates the user.
     Registration,
@@ -57,7 +57,8 @@ pub async fn make_page(
     /// for the panel's renderer.
     #[arg(long, requires = "custom")]
     element: bool,
-    /// Make the page the user's profile, which edits their name and email and leads the user menu.
+    /// Make the page the user's profile, which edits their name and email, shows their AI access and
+    /// leads the user menu.
     #[arg(long, conflicts_with_all = ["registration", "tenant_registration", "tenant_profile"])]
     profile: bool,
     /// Make the page where guests sign up, whose `register` creates the user.
@@ -688,6 +689,7 @@ mod tests {
         assert!(page.contains("halogen::check_current_password(user, "));
         assert!(page.contains("Rule::unique(User::email).ignore(user.id)"));
         assert!(page.contains(".email_verified_at(None::<Timestamp>)"));
+        assert!(page.contains("AiAccess::new(),"), "{page}");
         let admin = project.read("src/admin/mod.rs");
         assert!(
             admin.contains(
