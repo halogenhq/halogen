@@ -1,6 +1,6 @@
 ---
 title: Add categories, customers and orders
-description: Nest Shop's categories in a tree edited in a modal, add customers and their orders, and list the orders by status with their customer.
+description: Connect categories, customers and orders with relationship selects, related columns, counts and order status tabs.
 type: tutorial
 related:
   - forms/relationship-select
@@ -12,17 +12,17 @@ prerequisites:
   - tutorial/roles
 ---
 
-This chapter connects Shop's records. Categories nest under each other and are edited in a modal over their list. Customers arrive, and with them their orders and each order's lines. The orders' list shows each order's customer and how many items it holds, and its tabs split the orders by status, with the pending and processing ones counted. At the end the sidebar has two groups: Sales, with Orders and Customers, and Catalog.
+Connect the catalog to customers and their orders. Categories gain a parent selector and modal forms. The orders list shows customer names, item counts and status tabs, while the sidebar groups the sales resources above the catalog.
 
-![Shop's orders list: tabs for each status with counts on Pending and Processing, the customer's name over the shipping country, a status badge, the items' count, the total and the time placed](../../art/orders-light.webp)
+![Orders grouped by status tabs, with customer names, item counts and totals](../../art/orders-light.webp)
 
 ## Before you start
 
-You finished [Decide who does what](roles.md): the catalog has its products and a plain list of categories, and only an admin changes them.
+Finish [Decide who does what](roles.md), ending with a catalog that staff can read and admins can change.
 
-## Categories nest in a tree
+## Categories have a parent selector and modal forms
 
-The categories' table has a `parent_id` since [Manage products](products.md), and the seed filed Headphones and Speakers under Audio. A category is two fields and a parent, which needs no page of its own, so the resource becomes `simple`: its list creates and edits categories in a modal. Replace the categories' resource:
+Use the category model and table from [Manage products](products.md). Replace its resource with this simple resource:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -78,11 +78,11 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-Open **Categories**. Each row shows its parent, or "Top level", and how many products it holds. **New category** opens the form in a modal, and the address bar reads `/admin/categories?create=1`, so a reload or a shared link opens it again. The **Parent** select shows the categories as a tree. On a category's edit modal, `ignore_record()` leaves out the category itself and every category under it, so Audio can't move under Headphones, and the server refuses such a move however it's sent. The `/admin/categories/create` page answers `404`: a simple resource has none. [Manage records in modals](../resources/simple-resources.md) covers the modal's URLs and saves.
+Open **Categories** and choose **New category**. The form opens over the list at `/admin/categories?create=1`. Each row shows its parent, or “Top level”, and its product count. In an edit modal, **Parent** excludes the current category and its descendants; the server also refuses a cyclic parent choice. [Manage records in modals](../resources/simple-resources.md) covers these URLs and saves.
 
-## Customers have a place
+## Customers have a model and resource
 
-A customer buys from the shop, and their orders ship to their country. Create the table:
+Add `Sales` before `Catalog` in the existing `Department` enum in `src/admin/mod.rs`. Create the customers migration, then its model and resource:
 
 ```rust,standalone_crate {title="database/migrations/0001_01_01_000003_create_customers_table.rs"}
 use laravel::db::Transaction;
@@ -105,8 +105,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 }
 # fn main() {}
 ```
-
-The whole team looks after the customers, and only an admin deletes one:
 
 ```rust,standalone_crate {title="src/models/customer.rs"}
 # use app::*;
@@ -173,8 +171,6 @@ impl CustomerFactory {
 # fn main() {}
 ```
 
-The customers' resource shows each email under its name and counts each customer's orders with `TextColumn::count`, which the list reads in the same query as the customers:
-
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
 use halogen::Icon;
@@ -223,9 +219,11 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-## Orders belong to their customer
+Declare `mod customer;` in `src/models/mod.rs` and export `Customer`, `CustomerFactory` and `CustomerPolicy`. The customer model refers to `Order`, which you add in the next step. After registering the resources below, open **Customers**: the list shows each customer's email, country and order count.
 
-An order belongs to a customer and holds lines, each a product, a quantity and the price paid for each. Create the two tables, orders first:
+## Orders connect customers to products
+
+Create the orders and order-items migrations in that order:
 
 ```rust,standalone_crate {title="database/migrations/0001_01_01_000006_create_orders_table.rs"}
 use laravel::db::Transaction;
@@ -274,7 +272,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-An order's status is an enum with a color and an icon for each state, which the list's badges and tabs share. Both models go in one file, since a line means nothing without its order:
+Write both models in `src/models/order.rs`:
 
 ```rust,standalone_crate {title="src/models/order.rs"}
 # use app::*;
@@ -419,7 +417,7 @@ impl OrderFactory {
 # fn main() {}
 ```
 
-A product also has the order lines that sold it. Replace the `Product` struct with the following. Keep its enum, policy, factory and `halogen::columns!(Product)` call. Add `HasMany` and `OrderItem` to the existing imports:
+Keep the product's enum, policy, factory and `halogen::columns!(Product)` call. Replace its model declaration with this one, adding the `HasMany` and `OrderItem` imports:
 
 ```rust,standalone_crate {title="src/models/product.rs"}
 # use app::*;
@@ -466,11 +464,11 @@ pub struct Product {
 # fn main() {}
 ```
 
-Export the models from `src/models/mod.rs`: `pub use customer::{Customer, CustomerFactory, CustomerPolicy};` and `pub use order::{Order, OrderFactory, OrderItem, OrderPolicy, OrderStatus};`, each with its `mod` line.
+Declare `mod order;` in `src/models/mod.rs` and export `Order`, `OrderFactory`, `OrderItem`, `OrderPolicy` and `OrderStatus`. Run `cargo check`. The customer, order, item and product relations compile together.
 
-## The shop has six months of sales
+## The database contains customers and sales
 
-Copy Shop's [`database/seeders/sales.rs`](https://github.com/halogenhq/halogen/blob/main/examples/shop/database/seeders/sales.rs): sixty customers who joined over the last year, and 320 orders over the last six months, the newest ones pending and processing. It dates every row at a fixed distance from the moment it runs, through a helper in the seeders' module. Declare it with `mod sales;` and `pub use sales::sales;`, then call it and add the helper:
+Copy [`database/seeders/sales.rs`](https://github.com/halogenhq/halogen/blob/main/examples/shop/database/seeders/sales.rs) into your application. Declare `mod sales;` and `pub use sales::sales;` in the seeders module, then add its call and time helper:
 
 ```rust,standalone_crate {title="database/seeders/mod.rs"}
 # use app::seeders::{catalog, sales, team};
@@ -493,15 +491,15 @@ fn ago(minutes: i64) -> Timestamp {
 # fn main() {}
 ```
 
-Rebuild the development database with `laravel migrate:fresh --seed`. The seed prints `team`, `catalog`, `sales` and `database`.
-
 :::warning
-`migrate:fresh` drops every table. Products, categories and other records you added in earlier chapters are replaced by the seed data.
+`laravel migrate:fresh --seed` drops every table. Use the development database; the seed replaces any records you added during earlier chapters.
 :::
 
-## The orders list works by status
+Run `laravel migrate:fresh --seed`. The sales seeder creates sixty customers and 320 orders dated across six months, with order items referring to the catalog's products.
 
-The orders' resource is where the team spends its day. Its form puts the order beside an aside that keeps the status in view. Its list shows each order's customer through the `customer` relation, with the shipping country under the name, counts the order's items, and splits the orders into a tab per status:
+## The orders list separates work by status
+
+Write the orders resource:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -617,9 +615,7 @@ impl OrderResource {
 # fn main() {}
 ```
 
-`Select::relationship(Order::customer_id, Customer::name)` picks the customer by name, searching on the server as the user types. It offers only the customers that the customers' resource lets the user see, and the save refuses a key that isn't among them. `TextColumn::relationship(Order::customer, Customer::name)` reads the name through the relation, and it sorts and searches by it. A tab's `filter` takes the status as a value of `OrderStatus`, so a typo in a status doesn't compile.
-
-Export both resources from `src/admin/resources/mod.rs`. Then give the panel its Sales group and the two resources. Orders are placed and shipped to the minute, so the panel's date pickers leave out the seconds:
+Declare and export `CustomerResource` and `OrderResource` in `src/admin/resources/mod.rs`. Replace the panel declaration to add **Sales**, register the resources and hide seconds in date-time inputs:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -662,23 +658,18 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Reload `/admin`. The sidebar opens with **Sales**, holding Orders and Customers, above **Catalog**:
+Reload `/admin` and open **Orders**. The newest orders appear first. **Pending** and **Processing** display counts; choosing a tab puts its identifier in the URL, such as `?tab=pending`. Click **Customer** to sort by customer name, then search for `martin` to find matching customers' orders.
 
-- **Orders** lists the newest order first. The **Pending** and **Processing** tabs carry their counts, and each tab keeps its place in the URL, as `?tab=pending`. Search `martin` to find Chloé Martin's orders. PostgreSQL, MySQL and MariaDB also find Lucía Martínez's orders because their search ignores accents; SQLite keeps the accented `í` distinct.
-- Click **Customer** to sort the orders by their customer's name, through the relation.
-- An order's edit page, such as `/admin/orders/10263/edit` for the seed's order 10263, puts the status buttons in an aside beside the order on a wide screen. The **Customer** select searches as you type.
-- **Customers** shows how many orders each customer placed.
-
-The tab counts, the items' counts and the customers' names each come from the list's own queries, never one query per row.
+Open an order's edit form. The customer selector searches customer names and accepts only a customer that the registered resource permits. The status buttons sit beside the form on a wide container. The list's customer names and item counts load through related queries without a query for each row.
 
 ## What you built
 
-- A tree of categories, edited in a modal, whose parent select can't put a category under itself.
-- Customers, with a count of their orders.
-- Orders and their lines, with a customer picked by name and a status enum shared by the badges, the buttons and the tabs.
-- Six months of seeded sales.
-- A Sales group in the sidebar, and date pickers to the minute across the panel.
+- Category forms in modals with a parent selector that prevents cycles.
+- A customer resource with order counts.
+- Order and item models connected to customers and products.
+- Seed data for the sales workflow.
+- An orders resource with customer search and status tabs under **Sales**.
 
 ## Next
 
-[Ship orders with an action](actions.md) adds the button that the team presses most: Mark as shipped.
+[Ship orders with an action](actions.md)

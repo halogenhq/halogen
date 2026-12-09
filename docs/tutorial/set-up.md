@@ -1,6 +1,6 @@
 ---
 title: Set up the shop
-description: Create a Laravel for Rust app, give its users a role, install Halogen, seed the team and log in to the shop's empty panel.
+description: Create Shop's application, assign team roles, install Halogen, seed two users and open the branded panel.
 type: tutorial
 related:
   - getting-started/installation
@@ -11,22 +11,22 @@ prerequisites:
   - tutorial/index
 ---
 
-Create Shop as a Laravel for Rust app, install Halogen and give each team member a role. Add the shop's brand and seed its two users. At the end, log in at `/admin` and open an empty dashboard.
+Create the application and its team accounts, then install a panel at `/admin`. By the end, Olivia and Sam can log in and see Shop's brand above an empty dashboard.
 
 ## Before you start
 
-You need Rust 1.99 or later, the `laravel` command and a PostgreSQL server, as the [Introduction](index.md#what-you-need) lists.
+Have the tools and database listed in the [Introduction](index.md#what-you-need) ready; no application code is required yet.
 
-## The app answers on your machine
+## The application has its database and dependencies
 
-Create the app. When `laravel new` asks for a language, choose Rust:
+Create the application and choose Rust when prompted:
 
 ```shell
 laravel new shop
 cd shop
 ```
 
-The app's `.env` names its database. Point it at a database for the shop, and give the app the shop's name, which the panel shows in each page's title:
+Set the application's name and database connection:
 
 ```ini {title=".env"}
 APP_NAME=Shop
@@ -34,17 +34,17 @@ DB_CONNECTION=postgres
 DATABASE_URL=postgres://postgres@127.0.0.1/shop
 ```
 
-Add Halogen before declaring the role, whose labels and options use its derives:
+Add the panel and renderer crates before declaring the user role:
 
 ```shell
 cargo add halogen halogen-react
 ```
 
-On MySQL or SQLite, swap the app's `database-postgres` feature in `Cargo.toml` for `database-mysql` or `database-sqlite`, and set the URL as the [database guide](https://laravel.com/rust/docs/0.x/database.md) shows. Don't run the migrations yet: the next step changes the users' table first.
+For MySQL or SQLite, replace the application's `database-postgres` feature with `database-mysql` or `database-sqlite`. Set its connection URL following the [database guide](https://laravel.com/rust/docs/0.x/database.md). Keep migrations unapplied until the role column is declared below. The application directory contains `Cargo.toml` and `.env`, ready for the user model.
 
 ## Every user has a role
 
-Shop's users are its team. An admin runs the shop. The staff ship orders, look after customers and read the catalog. A `Role` enum on the user model says which. Replace the `User` model with this one:
+Replace `src/models/user.rs` with the team model. Its factory creates admins by default and provides a `staff` state:
 
 ```rust,standalone_crate {title="src/models/user.rs"}
 # use app::*;
@@ -120,9 +120,7 @@ impl UserFactory {
 # fn main() {}
 ```
 
-`laravel::Enum` stores the role as text, `admin` or `staff`. `halogen::HasLabel` gives each variant the label the panel shows, "Admin" and "Staff", and `halogen::HasOptions` lists them for a select. `src/models/mod.rs` exports the enum beside the model: `pub use user::{Role, User, UserFactory};`.
-
-The users' table gets the column. Nothing has run yet, so edit the app's first migration in place:
+Export the model and role from `src/models/mod.rs` with `pub use user::{Role, User, UserFactory};`. In the application's users migration, include the required `role` column:
 
 ```rust,standalone_crate {title="database/migrations/0001_01_01_000000_create_users_table.rs"}
 use laravel::db::Transaction;
@@ -155,11 +153,11 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-`cargo check` passes once both files are saved.
+Run `cargo check`. The model and migration agree on the role values `admin` and `staff`.
 
-## Halogen is installed
+## The panel is installed
 
-Register Halogen's commands in `src/app.rs`, in a `with_providers` call at the end of `configure`'s builder:
+Add the provider registration below to the existing `configure` builder in `src/app.rs`. Retain its migrations, authentication, routing and middleware calls:
 
 ```rust,standalone_crate {title="src/app.rs"}
 use laravel::Application;
@@ -175,21 +173,19 @@ pub fn configure() -> ApplicationBuilder {
 # fn main() {}
 ```
 
-Then install the panel:
+Run the installer:
 
 ```shell
 laravel halogen:install
 ```
 
-The installer writes the panel in `src/admin/mod.rs` with its dashboard in `src/admin/dashboard.rs`, the rule of who may enter it in `src/policies/admin.rs`, and `tests/panel_boots.rs`, the test that the panel boots, which [Test the shop](tests.md) runs. It declares the `admin` and `policies` modules in `src/lib.rs` and registers the panel in `src/app.rs`.
+It writes `src/admin/mod.rs`, `src/admin/dashboard.rs`, `src/policies/admin.rs` and `tests/panel_boots.rs`. It also declares the application modules and registers the panel in `src/app.rs`. [Test the shop](tests.md) runs the generated boot test. Remove the temporary `HalogenServiceProvider` registration, retaining `providers.add(admin::panel());`.
 
-It also prints the code of a `make:halogen-user` command for you to finish, because `User` requires a `role` that the command doesn't set. Shop seeds its team instead, two steps down, so leave it.
+The required role prevents the generated user command from creating a complete user. The installer prints that command for you to finish; use the team seeder below instead. Check that the generated panel and boot test files exist before continuing.
 
-The panel registers the same commands as the provider, so you can delete the three lines you added to `src/app.rs`, leaving the panel's own `providers.add(admin::panel());`.
+## The panel admits the team
 
-## The whole team gets in
-
-The installer's rule lets users in only while `APP_ENV` is `local` or `testing`, so that a panel nobody configured stays closed in production. Every user of Shop is a member of its team, so the rule lets every user in. Replace the file:
+Replace the generated access policy with Shop's rule:
 
 ```rust,standalone_crate {title="src/policies/admin.rs"}
 # use app::*;
@@ -211,14 +207,14 @@ impl AdminPolicy {
 ```
 
 :::warning
-This rule is right for Shop because only the team has accounts. An app whose customers log in too needs a rule that tells them apart, such as `user.role == Role::Admin`, or customers reach the panel.
+Shop gives accounts only to its team. If customers also have accounts in your application, restrict this rule to team roles before allowing them to sign in.
 :::
 
-What the rule decides, and how it differs from each resource's policy, is in [Decide who may use a panel](../users-and-access/panel-access.md).
+[Decide who may use a panel](../users-and-access/panel-access.md) covers access rules. With this file saved, both `Admin` and `Staff` pass the panel's entry check, including in production.
 
 ## The team can log in
 
-Shop's seed creates its team: an admin and one of the staff, who both log in with the password `password`. Add a seeder for them:
+Create the team seeder:
 
 ```rust,standalone_crate {title="database/seeders/team.rs"}
 # use app::*;
@@ -252,7 +248,7 @@ pub async fn team() -> laravel::Result<()> {
 # fn main() {}
 ```
 
-Declare it in `database/seeders/mod.rs` with `mod team;` and `pub use team::team;`, and make the default seeder call it in place of the test user it creates:
+Declare `mod team;` and `pub use team::team;` in `database/seeders/mod.rs`. Replace the default seeder's test-user creation with this function:
 
 ```rust,standalone_crate {title="database/seeders/mod.rs"}
 # use app::seeders::team;
@@ -267,17 +263,19 @@ pub async fn database() -> laravel::Result<()> {
 # fn main() {}
 ```
 
-Create the tables and seed them:
+:::warning
+`migrate:fresh` drops every table. Run it only against the development database you created for Shop.
+:::
 
 ```shell
 laravel migrate:fresh --seed
 ```
 
-If the database doesn't exist yet, the command offers to create it. The seed prints each seeder with its time and ends with "Database seeded."
+The seed creates Olivia Martin at `admin@example.com` and Sam Rivera at `staff@example.com`. Both use the development password `password`.
 
-## The panel wears the shop's brand
+## The dashboard carries Shop's brand
 
-Copy Shop's logo, its dark-mode logo and its favicon from [`examples/shop/public`](https://github.com/halogenhq/halogen/tree/main/examples/shop/public) into your app's `public/`: `logo.svg`, `logo-dark.svg` and `favicon.svg`. Then give the panel the brand and the shop's blue. The dashboard is the shop's home page, so name it `ShopDashboard`:
+Copy `logo.svg`, `logo-dark.svg` and `favicon.svg` from [`examples/shop/public`](https://github.com/halogenhq/halogen/tree/main/examples/shop/public) into your application's `public/`. Replace the generated dashboard with `ShopDashboard`:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -304,7 +302,7 @@ impl Dashboard for ShopDashboard {
 # fn main() {}
 ```
 
-The panel's file starts with the installer's `pub mod dashboard;` and `pub mod resources;`, followed by the panel:
+Keep `pub mod dashboard;` and `pub mod resources;` at the top of `src/admin/mod.rs`, then use this panel declaration:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -329,21 +327,21 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Start the app:
+Start the application:
 
 ```shell
 laravel dev
 ```
 
-Open `/admin` at the address that `laravel dev` prints, such as `http://127.0.0.1:8000/admin`. The panel sends you to its login page. Log in as `admin@example.com` with the password `password`, and the panel opens on Shop's dashboard: the logo in the sidebar, Olivia Martin in the user menu, and no widgets yet. Log out and in again as `staff@example.com`, and Sam Rivera gets the same empty panel.
+Open `/admin` at the address printed by `laravel dev`. Log in as Olivia, then log out and log in as Sam. Each account reaches the empty dashboard, with the shop's logo in the sidebar and the user's name in the menu.
 
 ## What you built
 
-- A Laravel for Rust app whose users carry a `Role`, `Admin` or `Staff`.
-- Halogen installed, with a panel at `/admin` that lets the whole team in.
-- A deterministic seed of the shop's team of two.
-- The shop's brand on the panel, and a dashboard to fill in later.
+- A user model with `Admin` and `Staff` roles.
+- A panel at `/admin` with a team access policy.
+- A seeder for two development accounts.
+- A branded dashboard ready for resources and widgets.
 
 ## Next
 
-[Manage products](products.md) gives the catalog its tables, its models, and a list and a form for products.
+[Manage products](products.md)
