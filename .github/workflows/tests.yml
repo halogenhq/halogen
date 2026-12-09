@@ -19,8 +19,10 @@ jobs:
       matrix:
         laravel: [minimum, latest, 0.x]
     services:
+      # PostgreSQL's Debian images, here and below, whose database orders text by its en_US.utf8 locale, as a production
+      # server's UTF-8 database does and as the demo's sorts expect (D41). The Alpine images' musl orders it by byte.
       postgres:
-        image: postgres:18-alpine
+        image: postgres:18
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen_demo
@@ -108,11 +110,11 @@ jobs:
         include:
           - name: PostgreSQL 15
             feature: postgres
-            postgres: postgres:15-alpine
+            postgres: postgres:15
             url: postgres://postgres:password@127.0.0.1:5432/halogen_demo
           - name: PostgreSQL 19
             feature: postgres
-            postgres: postgres:19-alpine
+            postgres: postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen_demo
           - name: MySQL 8.4
             feature: mysql
@@ -210,7 +212,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:18-alpine
+        image: postgres:18
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: skeleton
@@ -246,6 +248,15 @@ jobs:
       - run: cargo run -- halogen:install
       - run: cargo run -- make:halogen-resource User --generate
       - run: cargo clippy --all-targets -- -D warnings
+      # The generated snapshot test writes the resource's schema snapshot on its first run and fails, for the newcomer
+      # to review and commit, as installation.md says; the next run holds the resource to it.
+      - name: Record the schema snapshot on the first run
+        run: |
+          if cargo test --test users_resource users_keep_their_schema; then
+            echo "::error::The snapshot test passed with no snapshot to compare with."
+            exit 1
+          fi
+          test -s tests/snapshots/users.user.json
       - run: cargo test
 
   # The oldest toolchain that `rust-version` in Cargo.toml promises, on the committed Cargo.lock.
@@ -283,7 +294,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     services:
       postgres:
-        image: postgres:18-alpine
+        image: postgres:18
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen_demo
