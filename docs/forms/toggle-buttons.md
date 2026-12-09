@@ -11,6 +11,7 @@ related:
 prerequisites:
   - forms
 filament: ToggleButtons
+preview: A product's form ending in its status as three joined buttons, Draft, Active and Archived, with Active chosen.
 ---
 
 `ToggleButtons` is a field that picks one option, or several, from a row of buttons, each in its option's color and with its icon.

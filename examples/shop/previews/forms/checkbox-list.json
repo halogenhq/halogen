@@ -1,0 +1,84 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "maxLength": 255,
+                "name": "name",
+                "label": "Name",
+                "required": true
+            },
+            {
+                "component": "TextInput",
+                "type": "email",
+                "name": "email",
+                "label": "Email",
+                "required": true
+            },
+            {
+                "component": "TextInput",
+                "maxLength": 100,
+                "name": "country",
+                "label": "Country",
+                "required": true
+            },
+            {
+                "component": "CheckboxList",
+                "descriptions": {
+                    "back_in_stock": "A product the customer looked at is in stock again.",
+                    "new_arrivals": "The products added to the catalog each week.",
+                    "offers": "Sales and coupons, a few times a month."
+                },
+                "name": "newsletters",
+                "label": "Newsletters",
+                "required": false,
+                "default": [],
+                "options": [
+                    {
+                        "value": "new_arrivals",
+                        "label": "New arrivals"
+                    },
+                    {
+                        "value": "offers",
+                        "label": "Offers"
+                    },
+                    {
+                        "value": "back_in_stock",
+                        "label": "Back in stock"
+                    }
+                ],
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "bulkToggleable": true
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 2,
+        "name": "Ethan Carter",
+        "email": "ethan.carter@example.com",
+        "phone": "+1 415 555 0142",
+        "country": "United States",
+        "region": "California",
+        "newsletters": [
+            "new_arrivals",
+            "offers"
+        ],
+        "discount": 10,
+        "tags": [
+            "wholesale",
+            "vip"
+        ]
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

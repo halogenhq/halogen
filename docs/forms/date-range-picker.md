@@ -10,6 +10,7 @@ related:
   - testing/forms
 prerequisites:
   - forms
+preview: A product's form with a Sale section holding a sale price and the dates and times the sale runs between.
 ---
 
 `DateRangePicker` is a field that picks a range, from a start to an end, on one calendar, and writes the two ends to two columns.

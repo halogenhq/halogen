@@ -11,6 +11,7 @@ related:
 prerequisites:
   - forms
 filament: Toggle
+preview: A product's form with its name, slug, SKU, price and category, and the Featured toggle switched on under its helper text.
 ---
 
 `Toggle` is a switch that turns a `bool` column on or off.

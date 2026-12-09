@@ -11,6 +11,7 @@ related:
 prerequisites:
   - forms
 filament: DateTimePicker
+preview: An order's form with its number, customer, total and shipping country, and the Placed at and Shipped at pickers filled in.
 ---
 
 `DateTimePicker` is a field that picks a date and a time of day. `DatePicker` is the same field without the time.

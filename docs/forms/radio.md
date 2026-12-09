@@ -11,6 +11,7 @@ related:
 prerequisites:
   - forms
 filament: Radio
+preview: An order's form ending in three shipping methods, Standard, Express and Pickup, each with its delivery time, and Express chosen.
 ---
 
 `Radio` is a field that picks one value from a few options, all shown at once as radio buttons.

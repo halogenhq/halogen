@@ -10,6 +10,7 @@ related:
 prerequisites:
   - tables
 filament: CheckboxColumn
+preview: A list of products with a Featured column of checkboxes, the first one checked.
 ---
 
 `CheckboxColumn` is an editable table column: it shows a `bool` as a checkbox in each row, and checking or clearing the box writes the record.

@@ -1,0 +1,94 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "maxLength": 20,
+                "name": "number",
+                "label": "Number",
+                "required": true
+            },
+            {
+                "component": "Select",
+                "relationship": {
+                    "titleAttribute": "name"
+                },
+                "name": "customer_id",
+                "label": "Customer id",
+                "required": true
+            },
+            {
+                "component": "TextInput",
+                "prefix": "$",
+                "name": "total",
+                "label": "Total",
+                "required": true,
+                "inputMode": "decimal",
+                "minValue": 0.0
+            },
+            {
+                "component": "TextInput",
+                "maxLength": 100,
+                "name": "shipping_country",
+                "label": "Shipping country",
+                "required": true
+            },
+            {
+                "component": "DateTimePicker",
+                "inputWidth": "10rem",
+                "name": "placed_at",
+                "label": "Placed at",
+                "required": true
+            },
+            {
+                "component": "Checkbox",
+                "default": false,
+                "name": "gift_wrap",
+                "label": "Gift wrap",
+                "required": false,
+                "helperText": "Ships without its prices on the packing slip."
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 263,
+        "customer_id": 2,
+        "customer__name": "Ethan Carter",
+        "number": "10263",
+        "status": "shipped",
+        "total": "378.00",
+        "shipping_country": "United States",
+        "notes": "Leave the parcel with the building's front desk.",
+        "placed_at": "2026-11-14T09:30:00Z",
+        "shipped_at": "2026-11-15T16:05:00Z",
+        "shipping_method": "express",
+        "gift_wrap": true,
+        "deliver_after": "18:30:00"
+    },
+    "props": {
+        "optionLabels": {
+            "customer_id": "Ethan Carter"
+        }
+    },
+    "options": {
+        "customer_id": [
+            {
+                "value": "2",
+                "label": "Ethan Carter"
+            },
+            {
+                "value": "3",
+                "label": "Poppy Turner"
+            },
+            {
+                "value": "9",
+                "label": "Hugo Fontaine"
+            }
+        ]
+    }
+}

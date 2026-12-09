@@ -10,6 +10,7 @@ related:
 prerequisites:
   - infolists
 filament: KeyValueEntry
+preview: A product's specifications as a table of keys and values for its weight, battery and Bluetooth version.
 ---
 
 `KeyValueEntry` shows a JSON map of text as a table of two columns, one row per key.

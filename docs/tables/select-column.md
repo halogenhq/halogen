@@ -11,6 +11,7 @@ prerequisites:
   - tables
 filament: SelectColumn
 roadmap: [P26]
+preview: A list of orders with a status select in each row, on Shipped, Processing and Pending.
 ---
 
 `SelectColumn` is an editable table column: it shows a value of a few options, such as an enum's, as a select in each row, and picking another option writes the record.

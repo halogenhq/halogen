@@ -11,6 +11,7 @@ related:
 prerequisites:
   - tables
 filament: TextColumn
+preview: "A list of orders: numbers with their shipping country, status badges, totals in dollars, placed dates and notes cut short."
 ---
 
 `TextColumn` is a table column that shows a record's value as text or as a badge, formatted by the value's type.

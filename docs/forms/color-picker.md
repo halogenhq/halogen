@@ -10,6 +10,7 @@ related:
 prerequisites:
   - forms
 filament: ColorPicker
+preview: A category's form with its name, its slug and a Color field showing its hex value beside a swatch.
 ---
 
 `ColorPicker` is a field that edits a color, which a text column stores as CSS.

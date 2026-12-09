@@ -11,6 +11,7 @@ related:
 prerequisites:
   - forms
 filament: Checkbox
+preview: An order's form with its number, customer, total, shipping country and placed date, and the Gift wrap checkbox checked under its helper text.
 ---
 
 `Checkbox` is a field that checks or unchecks a `bool` column.

@@ -1,0 +1,71 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "prefix": "#",
+                "name": "number",
+                "label": "Number",
+                "required": true,
+                "maxLength": 20
+            },
+            {
+                "component": "Textarea",
+                "autosize": true,
+                "name": "notes",
+                "label": "Notes",
+                "required": false,
+                "helperText": "Gift wrapping or delivery instructions for the packer.",
+                "belowContent": [
+                    {
+                        "type": "characterCount"
+                    }
+                ],
+                "nullable": true,
+                "maxLength": 1000,
+                "rows": 3
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 263,
+        "customer_id": 2,
+        "customer__name": "Ethan Carter",
+        "number": "10263",
+        "status": "shipped",
+        "total": "378.00",
+        "shipping_country": "United States",
+        "notes": "Leave the parcel with the building's front desk.",
+        "placed_at": "2026-11-14T09:30:00Z",
+        "shipped_at": "2026-11-15T16:05:00Z",
+        "shipping_method": "express",
+        "gift_wrap": true,
+        "deliver_after": "18:30:00"
+    },
+    "props": {
+        "optionLabels": {
+            "customer_id": "Ethan Carter"
+        }
+    },
+    "options": {
+        "customer_id": [
+            {
+                "value": "2",
+                "label": "Ethan Carter"
+            },
+            {
+                "value": "3",
+                "label": "Poppy Turner"
+            },
+            {
+                "value": "9",
+                "label": "Hugo Fontaine"
+            }
+        ]
+    }
+}

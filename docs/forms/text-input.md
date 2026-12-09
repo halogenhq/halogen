@@ -11,6 +11,7 @@ related:
 prerequisites:
   - forms
 filament: TextInput
+preview: A customer's form with name, email, phone and country inputs, filled in for Ethan Carter.
 ---
 
 `TextInput` is a field that edits one line of text, a number or a price.

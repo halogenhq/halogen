@@ -10,6 +10,7 @@ related:
 prerequisites:
   - forms
 filament: TagsInput
+preview: A customer's form with a Tags input holding wholesale and vip.
 ---
 
 `TagsInput` is a field that collects short texts, each a chip that the user adds with Enter and removes with its button or with Backspace.

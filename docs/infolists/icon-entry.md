@@ -10,6 +10,7 @@ related:
 prerequisites:
   - infolists
 filament: IconEntry
+preview: A product's status as a green check icon and its Featured state as a check icon.
 ---
 
 `IconEntry` shows a value of the record as an icon, with the value's label beside it or on hover.

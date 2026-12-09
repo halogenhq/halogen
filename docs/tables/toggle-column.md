@@ -10,6 +10,7 @@ related:
 prerequisites:
   - tables
 filament: ToggleColumn
+preview: A list of products with an On the home page column of toggles, the first one switched on.
 ---
 
 `ToggleColumn` is an editable table column: it shows a `bool` as a switch in each row, and flipping the switch writes the record.

@@ -1,0 +1,63 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "maxLength": 255,
+                "name": "name",
+                "label": "Name",
+                "required": true
+            },
+            {
+                "component": "TextInput",
+                "type": "email",
+                "name": "email",
+                "label": "Email",
+                "required": true
+            },
+            {
+                "component": "TextInput",
+                "inputMode": "tel",
+                "name": "phone",
+                "label": "Phone",
+                "required": false,
+                "copyable": true,
+                "nullable": true,
+                "maxLength": 32
+            },
+            {
+                "component": "TextInput",
+                "maxLength": 100,
+                "name": "country",
+                "label": "Country",
+                "required": true
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 2,
+        "name": "Ethan Carter",
+        "email": "ethan.carter@example.com",
+        "phone": "+1 415 555 0142",
+        "country": "United States",
+        "region": "California",
+        "newsletters": [
+            "new_arrivals",
+            "offers"
+        ],
+        "discount": 10,
+        "tags": [
+            "wholesale",
+            "vip"
+        ]
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

@@ -11,6 +11,7 @@ related:
 prerequisites:
   - forms
 filament: Textarea
+preview: An order's form with its number and a Notes textarea holding a delivery instruction, with its character count under it.
 ---
 
 `Textarea` is a field that edits several lines of plain text.

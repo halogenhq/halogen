@@ -10,6 +10,7 @@ related:
 prerequisites:
   - forms
 filament: TimePicker
+preview: An order's form ending in a Deliver after time picker set to 18:30.
 ---
 
 `TimePicker` is a field that picks a time of day, for a column that holds no date and no time zone.

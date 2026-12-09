@@ -10,6 +10,7 @@ related:
 prerequisites:
   - infolists
 filament: ColorEntry
+preview: A product's colors as three swatches.
 ---
 
 `ColorEntry` shows a CSS color as a swatch beside the color's text, or a swatch for each color of a list.

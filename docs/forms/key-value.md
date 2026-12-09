@@ -10,6 +10,7 @@ related:
 prerequisites:
   - forms
 filament: KeyValue
+preview: A product's form ending in its specifications as rows of keys and values, such as Weight and 250 g.
 ---
 
 `KeyValue` is a field that edits pairs of text in two columns, a key and a value per row, and writes them to one JSON object.

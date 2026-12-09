@@ -11,6 +11,7 @@ related:
 prerequisites:
   - tables
 filament: IconColumn
+preview: "A list of orders: each number beside its status as a colored icon, a truck, a package and a clock."
 ---
 
 `IconColumn` is a table column that draws each value as an icon: an enum's variant as its icon, a `bool` as a check or a cross, a list as one icon per item, or whether a record has related records.

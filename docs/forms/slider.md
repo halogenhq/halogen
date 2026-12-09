@@ -10,6 +10,7 @@ related:
 prerequisites:
   - forms
 filament: Slider
+preview: A customer's form with a Discount slider set to 10 on a track from 0 to 30.
 ---
 
 `Slider` is a field that picks a number by moving a thumb along a track, or a range of two numbers with two thumbs.

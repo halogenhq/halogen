@@ -12,6 +12,7 @@ prerequisites:
   - forms
 filament: Select
 roadmap: [P28]
+preview: A customer's form with a searchable country select on United States and a multiple select of newsletters with two chosen.
 ---
 
 `Select` is a field that picks one value, or several, from a list of options.

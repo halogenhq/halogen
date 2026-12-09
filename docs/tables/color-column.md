@@ -10,6 +10,7 @@ related:
 prerequisites:
   - tables
 filament: ColorColumn
+preview: A list of products, each name beside swatches of the colors it comes in.
 ---
 
 `ColorColumn` is a table column that shows a CSS color, such as `#1f2937`, as a small swatch beside the color's text, or a swatch for each color of a list.

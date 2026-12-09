@@ -10,6 +10,7 @@ related:
 prerequisites:
   - infolists
 filament: CodeEntry
+preview: A product's structured data as highlighted JSON-LD with a copy button.
 ---
 
 `CodeEntry` shows code, or any JSON value, read-only in the panel's monospace font, highlighted as its language.

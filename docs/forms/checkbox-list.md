@@ -11,6 +11,7 @@ related:
 prerequisites:
   - forms
 filament: CheckboxList
+preview: A customer's form with a checkbox list of newsletters in two columns, two of the three checked, each with its description.
 ---
 
 `CheckboxList` is a field that shows every option as a checkbox and writes the checked ones as a list.

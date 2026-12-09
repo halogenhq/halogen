@@ -10,6 +10,7 @@ related:
 prerequisites:
   - tables
 filament: TextInputColumn
+preview: A list of products with a stock input in each row, followed by units.
 ---
 
 `TextInputColumn` is an editable table column: it shows text, a number, a `Decimal` or an IP address as a one-line input in each row, and writes the record when the user changes it.

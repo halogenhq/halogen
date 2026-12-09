@@ -1,0 +1,43 @@
+{
+    "infolist": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "ColorEntry",
+                "wrap": true,
+                "name": "colors",
+                "label": "Colors",
+                "placeholder": "One color only",
+                "copyable": true
+            }
+        ]
+    },
+    "record": {
+        "id": 1,
+        "category_id": 5,
+        "name": "Aria Wireless Headphones",
+        "slug": "aria-wireless-headphones",
+        "sku": "AUD-1001",
+        "price": "249.00",
+        "stock": 25,
+        "status": "active",
+        "featured": true,
+        "colors": [
+            "#1f2937",
+            "#e5e7eb",
+            "#1d4ed8"
+        ],
+        "specifications": {
+            "Weight": "250 g",
+            "Battery": "40 hours",
+            "Bluetooth": "5.3"
+        },
+        "structured_data": "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Product\",\n  \"brand\": { \"@type\": \"Brand\", \"name\": \"Aria\" },\n  \"gtin13\": \"4006381333931\"\n}",
+        "sale_price": "199.00",
+        "sale_starts_at": "2026-11-27T00:00:00Z",
+        "sale_ends_at": "2026-11-30T23:45:00Z"
+    }
+}
