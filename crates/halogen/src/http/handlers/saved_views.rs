@@ -158,7 +158,7 @@ pub(crate) fn prop<U: PanelUser>(
 /// Where a visit to the list goes instead, to apply the user's default view: a full visit without a
 /// query, as from the sidebar or a bookmark, while the user has a default view of the list whose
 /// query is left once the table's whitelist has read it. The list's own visits are partial reloads,
-/// so a list whose query the user clears stays cleared.
+/// so a list whose query the user clears stays cleared. The list stays under the request's tenant.
 pub(crate) async fn default_view<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -176,7 +176,7 @@ pub(crate) async fn default_view<U: PanelUser>(
         return Ok(None);
     };
     let query = applied_view(view, table).state.query;
-    Ok((!query.is_empty()).then(|| Redirect::to(format!("{}/{}?{query}", panel.path, resource.slug()))))
+    Ok((!query.is_empty()).then(|| Redirect::to(format!("{}/{}?{query}", panel.base_path(), resource.slug()))))
 }
 
 /// The panel's store and the resource's list as the user may see it, after the policy's
