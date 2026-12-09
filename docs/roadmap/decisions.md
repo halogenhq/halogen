@@ -387,15 +387,15 @@ Superseded by D60: AI access, the MCP server and the agent chat come after 1.0 w
 
 ## Release
 
-### D8: Release gate
+### D8: Releases and the gate
 
-Nothing is published to crates.io or npm until the must-v1 set (D16) is complete and verified.
+1.0 is published when the must-v1 set (D16) is complete and verified: that is the gate. Before it, Halogen publishes 0.x previews of its crates (`halogen`, `halogen-schema`, `halogen-macros`, `halogen-react`) and its npm packages (`@halogenhq/core`, `@halogenhq/react`) from `main`: 0.1.0 on 2026-12-08, 0.2 after wave S, then a minor whenever `main` is green and has something to show (D60). Before 1.0 a minor may change the public API, with a section of `upgrade.md` for each (D36), and each release builds on laravel-rust's current minor. The roadmap's README lists the releases and what the next one needs.
 
-The repository `halogenhq/halogen` is private until the launch, and all work lands through pull requests. Each phase branch passes the full checks locally, then is pushed and opened as a PR, which is merged into `main` straight away. For now, CI runs alongside the merge rather than gating it.
+The repository `halogenhq/halogen` is public, and all work lands through pull requests. Each phase branch passes the full checks locally, then is pushed and opened as a PR, which is merged into `main` straight away. For now, CI runs alongside the merge rather than gating it; P36's hardening makes it the gate before 1.0.
 
-The local `v0.1.0` tag marks milestone M1. It is not a release, it is not pushed, and versions are set at release time.
+A release is tagged `v{version}` on its merge commit, with a GitHub release marked as a prerelease before 1.0; `v0.1.0` marks the merge of PR #57.
 
-A first public impression is set by completeness.
+Why previews before 1.0: Laravel for Rust's ecosystem moves weekly, a host needs a Halogen that builds on the current laravel-rust minor, which 0.1.0, on `^0.2`, no longer does since 0.3.0, and a project that ships often earns the trust that a complete one only promises. The gate governs the 1.0 version number, not visibility. Until the maintainer published 0.1.0 on 2026-12-08 and opened the repository, this decision kept both the packages and the repository private until the gate.
 
 ### D16: Must-v1 set
 
@@ -462,9 +462,9 @@ P7 T7.3 waits for R4's form store.
 
 Each async feature (write events, broadcasts, queued actions, workflows) adds an assertion to `halogen::testing`, built on the framework's fakes, in the same change. Hosts then test async behaviour deterministically in CI, without Reverb, workers or sleeps.
 
-### D36: No legacy before launch
+### D36: No legacy before 1.0
 
-The tree only holds code that is correct and in use. Nothing is published before launch (D8), so:
+The tree only holds code that is correct and in use. Before 1.0 a minor release may change the public API, with a section of `upgrade.md` for each (D8), so:
 - a change deletes whatever it supersedes;
 - there are no compatibility aliases, shims or deprecated paths;
 - dead, unused, redundant or incorrect code, tests, docs and dependencies are removed as soon as they are found.

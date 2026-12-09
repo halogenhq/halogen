@@ -2,11 +2,11 @@
 
 Status legend: `todo` · `in progress` · `review` · `done` · `blocked`
 
-**Release gate (D8, D16):**
-- Nothing is published to crates.io or npm until every phase below is complete and verified.
-- **v1 is complete, not a minimum.** On 2026-12-04 the maintainer decided that v1 ships complete and production ready: every former 1.x phase is in v1, with full Filament 6.x parity (5.x where 6.x changed), what Nova, React-Admin and Refine do better, a design system of Halogen's own, and Postgres, MySQL, MariaDB and SQLite as production targets, in English only. No hacks, workarounds or quick wins. So the gate now follows M5, M6 and M7.
+**Releases and the gate (D8, D16, D60):**
+- Halogen publishes 0.x previews of its crates and npm packages from `main`: 0.1.0 on 2026-12-08, 0.2 next (see Releases). Before 1.0 a minor may change the public API, with a section of `upgrade.md` for each.
+- **1.0 is published when every v1 phase below is complete and verified.** v1 is complete and production ready, as the maintainer decided on 2026-12-04: full Filament 6.x parity (5.x where 6.x changed), Filament's cross-language specification apart from its agent and API interfaces (D55), what Nova, React-Admin and Refine do better, a design system of Halogen's own, and Postgres, MySQL, MariaDB and SQLite as production targets, in English only. No hacks, workarounds or quick wins. The gate follows M5, M6 and M7.
 - **A credible 1.0 first (D60).** On 2026-12-09 the maintainer moved AI access (P54), the MCP server (P55), the agent chat and generative UI (P56), dev-time MCP (P57) and the HTTP API (P59) after 1.0, so that 1.0 lands before Filament's official Rust panel, built in public since 2026-12-04, stabilises, around the first quarter of 2027. P54 finishes in wave S, outside the gate.
-- The repository stays private until launch, and all work lands through pull requests. The local `v0.1.0` tag marks milestone M1 and is not a release.
+- The repository is public, and all work lands through pull requests.
 
 Eight research documents shape the roadmap:
 - The parity research against the latest Filament (5.x stable, 6.x in development) and the wider ecosystem is in [`docs/research/filament-parity-2026-12-02.md`](../research/filament-parity-2026-12-02.md). It defined the first must-v1 set, the redo phases (R1–R4), the phases P22–P38, and the scope additions for P6–P21.
@@ -18,7 +18,7 @@ Eight research documents shape the roadmap:
 - The renderer-neutrality research is in [`docs/research/renderer-neutral-2026-12-06.md`](../research/renderer-neutral-2026-12-06.md). It inventories every React coupling in the crates, the schema, the plugin contract, the theme, the generators, the tests, the docs and CI, and records the maintainer's decision of 2026-12-06 that Halogen is ready for other frontend stacks with React as v1's only renderer, and that plugin components can be written once for every renderer as standard custom elements (D57). It adds P63 between waves J2 and K, and the Vue and Svelte renderers to the Backlog for after v1.
 - The UI audit is in [`docs/research/ui-audit-2026-12-08.md`](../research/ui-audit-2026-12-08.md). It found 19 breakages and 19 UX problems across 21 pages, 6 widths and both themes, traced them to six structural causes, and records the choices the maintainer asked to be made on the evidence on 2026-12-08: shadcn's registry unedited, Halogen's tokens and patterns, and container-first layout (D45). It adds P64 between waves O and P.
 
-P21's spec, not yet written, must include its additions from section 5 of the parity research, and the first npm release of `@halogenhq/react`: `make:halogen-theme` and panel.md's host theming tell a host to `npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/react`, which works only once the package is published (the demo links it with `file:`). P13 and P14 run before P43, which moves their demo usage there.
+P21's spec, not yet written, must include its additions from section 5 of the parity research.
 
 ## Milestones
 
@@ -31,10 +31,30 @@ P21's spec, not yet written, must include its additions from section 5 of the pa
 | **M5** | Production foundations: the design directions, multiple databases, security and reliability, request efficiency, a shell that holds at every width, type coverage and diagnostics, the benchmark and operability | P44 (T44.1–T44.2), P45, P46, P47, P52, P23 (T23.4–T23.7), P38 (T38.2, T38.4–T38.6), P41, P43 (T43.9) | todo |
 | **M6** | Complete v1: the design system, the reopened parity phases, the former 1.x phases, the new parity phases, the activity log, the specification's parity apart from its agent and API interfaces (D55, D60), the renderer on shadcn's UI SDK base, a renderer-neutral core (D57) and the design system rebuilt container-first (D45) | P44 (T44.3–T44.6), P6–P11, P12–P17, P18 (T18.4–T18.5), P22, P24–P35, P37, P38 (T38.1, T38.3, T38.7), P39, P40, P42, P48–P51, P53, P58, P63, P64, P60–P62 | todo |
 | **M7** | Release candidate: the demo's full coverage, the docs, the schema v1 re-freeze | P43 (T43.10), P19, P18 (T18.6) | todo |
-| **Launch** | Publish after the gate | P21 | todo |
+| **Launch** | 1.0, published after the gate | P21 | todo |
 | **After 1.0** | AI and the HTTP API (D53, D60); the Vue and Svelte renderers (D57, Backlog) | P54 (built in wave S), P55, P56, P57, P59 | after the launch |
 
 **Why the gate moved.** Until 2026-12-04 the gate followed M4, and P12, P15, P16, P20, P26 and P37–P42 were should-v1 work for 1.x minors. The maintainer's decision of 2026-12-04 made v1 complete and production ready, so those phases (except P20, dropped the same day, D43), the v1 audit's additions to done phases, the new phases P44–P52 and the activity log (P53) all came before the gate. On 2026-12-05 Filament's cross-language specification became v1's parity contract (D55), adding tasks in the owning phases and the phases P59–P62, and the AI phases joined v1 in part (D56). On 2026-12-09 the maintainer put a credible 1.0 first (D60): the AI phases and the HTTP API moved after 1.0. Schema v1 stays open until the gate: phases after P18 extend the v1 corpus, and T18.6 freezes it again at the gate.
+
+## Releases
+
+| Release | What it is | Status |
+|---|---|---|
+| 0.1.0 | The first preview: the crates and npm packages on laravel-rust `^0.2` (PR #57, tag `v0.1.0`) | published 2026-12-08 |
+| 0.2 | The preview on laravel-rust 0.3, with everything merged since 0.1.0 (`CHANGELOG.md`'s Unreleased) | after wave S, in wave T |
+| 1.0 | Every v1 phase complete and verified (P21) | after wave Z and the gate |
+
+**0.2** is cut from `main` once wave S has merged and the tasks below are done, because 0.1.0 requires laravel-rust `^0.2` and doesn't build in an application on 0.3, which the skeleton uses since 2026-12-08. It needs:
+
+| Task | Where | Status |
+|---|---|---|
+| CI green on `main`: the advisories, the build without default features and the size limits (#81), then the demo's tests on CI's PostgreSQL, the `skeleton` job, the E2E smoke on every engine, and `cargo doc` with a driver feature wherever it runs | P36 T36.5 | in progress |
+| P16's E2E regressions under `{panel}/{tenant}` fixed on every engine | P16 T16.19 | todo |
+| The screenshot baselines re-recorded on the shell under the tenant, so that `visual.spec` gates again | P36 T36.6 | todo |
+| U53 resolved or documented: a collaborative draft's state past 64 KB on MySQL and MariaDB | P61 T61.7 | todo |
+| The `halogen::columns!` bridge removed, a breaking change: Halogen names laravel-rust 0.3's model and database types now that it enables the `database` feature | P52 T52.6 | todo |
+| The published, public reality in writing: D8 (done), and AGENTS.md's "private repository" line and its `cargo doc` command, which lacks the driver feature | D8, AGENTS.md | in progress |
+| `CHANGELOG.md`'s Unreleased becomes `[0.2.0]`, `upgrade.md`'s 0.2 section covers every breaking change, then the crates and npm packages are published, the npm side with the maintainer's two-factor code | the release | todo |
 
 ## Order
 
@@ -150,11 +170,11 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4, M6 | M3 | in progress |
 | [P43](phases/p43-reference-demo-app.md) | Reference demo app: one coherent domain that uses every feature, squashed migrations, a deterministic seed for E2E, tests by domain area | M4, M5, M7 | M3, P11, P13, P14 | in progress |
 | [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4, M6 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | in progress |
-| [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation | M4 | M3 | done |
+| [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation | M4 | M3 | in progress |
 | [P18](phases/p18-plugin-api-and-schema-freeze.md) | Typed plugin API, schema corpus and v1 freeze | M4, M6, M7 | P34, P35, P36 | in progress |
 | [P12](phases/p12-global-search.md) | Global search: typed searchable columns, policy-checked results, in the command palette | M6 | P22, P24, P8, P42 | in progress |
 | [P15](phases/p15-multi-factor-authentication.md) | Multi-factor authentication: TOTP, recovery codes, email codes, a challenge for every session | M6 | P14, P34, P27, P35 | in progress |
-| [P16](phases/p16-multiple-panels-and-tenancy.md) | Multiple panels as types; tenancy with fail-closed ownership; billing hooks | M6 | P22, P23, P34, P27, P11, P14; after P12, P15 and P51 | review |
+| [P16](phases/p16-multiple-panels-and-tenancy.md) | Multiple panels as types; tenancy with fail-closed ownership; billing hooks | M6 | P22, P23, P34, P27, P11, P14; after P12, P15 and P51 | review; T16.19 todo |
 | [P26](phases/p26-inline-editing-and-reordering.md) | Inline-editable columns, reordering, summaries | M6 | P24, P8, P22 | in progress |
 | [P37](phases/p37-soft-deletes.md) | Soft deletes, restore toasts and undo through inverse patches | M6 | P22 | in progress |
 | [P38](phases/p38-realtime-and-performance.md) | Realtime, collaboration and performance evidence | M5, M6 | P25, P13, P22 | in progress |
@@ -181,7 +201,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P57](phases/p57-dev-time-mcp.md) | Dev-time MCP: docs, resource inspection, page schemas and the doctor for coding agents, through Laravel Boost | After 1.0 | P41, P19 (T19.2), P18 (T18.1); U33, U39, U40 for T57.5 | todo |
 | [P59](phases/p59-http-api.md) | HTTP API and API-only panels: opt-in exposure, preconditions, problem details, OpenAPI 3.1 | After 1.0 | P54, P55, P8, P16, P49, P50, P26, P12, P39, P46 | todo |
 | [P60](phases/p60-page-discussions.md) | Page discussions: threads on records and pages, mentions and notifications that disclose nothing | M6 | P13, P38, P22, P34, P53, P31 | review |
-| [P61](phases/p61-collaborative-rich-text.md) | Collaborative rich text: a shared draft that never publishes, with carets, over a measured transport | M6 | P31, P38, P22, P53 | review |
+| [P61](phases/p61-collaborative-rich-text.md) | Collaborative rich text: a shared draft that never publishes, with carets, over a measured transport | M6 | P31, P38, P22, P53 | review; T61.7 todo |
 | [P62](phases/p62-resources-beyond-one-orm.md) | Resources beyond one ORM: replaceable writes and record stores | M6 | P22, P49, P33, P50 | review |
 | [P19](phases/p19-docs-and-agent-skill.md) | Docs and bundled agent skill | M7 | P18; runs after the last M6 phase | todo |
 | P21 | Launch | Launch | gate | todo |
@@ -210,7 +230,6 @@ The maintainer's decisions of 2026-12-04 gave each gap found until then a phase.
 | An action group's label from a catalog in the request's locale: `Trigger::to_group` (`crates/halogen/src/action/trigger.rs`) resolves the label of an `ActionGroup`, a `BulkActionGroup` and a `PageActionGroup` once, as the resource boots, in English, and `Actions::to_schema()` without a user still emits footer actions' labels from the boot. T16.18 resolves a single action's label per request; a group's trigger needs the same, keeping its `Label` until the schema is emitted | The contributors' portal's actions on a draft, once they gather in a group labelled from the `Portal` catalog | P16 wave R2 L2 |
 | A page's title and navigation label per panel from a catalog: `CustomPage::TITLE` is a `&'static str`, `PageOptions` sets no title per panel, and `PageOptions::navigation_label` takes a `&'static str` rather than a catalog key (`crates/halogen/src/{custom,page}.rs`) | The portal's Calendar at `/write/{tenant}/calendar`, whose heading reads "Calendar" in the Vietnamese portal, and whose item "Gặp mặt" and badge tooltip "Gặp mặt tuần này" are literals in `examples/demo/src/write/mod.rs` rather than `Portal` catalog keys | P16 wave R2 L3 |
 | `assert_plugin_conforms` for every panel and for tenant-owned resources: it requires `P: Plugin<U>`, the `Admin` panel alone, and boots the plugin in a panel of its own without tenants (`crates/halogen/src/testing/plugin.rs`), so a plugin of another panel, or one whose resources a tenant owns, can't be checked by it and relies on the boot of the application's own panel. It could take the panel's ID type and an optional tenant type | A plugin of the contributors' portal, or a Redirects plugin whose redirects a title owns, if The Forge ships one | P16 wave R2 L7 |
-| Halogen names laravel-rust's model and database types since 0.3 (it enables the `database` feature, as the packages guide documents), so the bridge built to avoid them, the `columns!` arguments and the queries the macro generates in the host crate where `halogen` could have run them, is now indirection: simplify it where `halogen` can call `laravel::model` and `laravel::db` directly, and reword the ~20 comments that justify it by "builds without a database driver" (`model_column.rs`, `form/field.rs`, `widgets/aggregate.rs`, `table/search.rs`, the activity log, discussions, saved views and database notifications) | None: internal, after P16 lands | The laravel-rust 0.3 upgrade, 2026-12-09 |
 
 Work decided for after v1 that no phase owns yet is listed here too, with its place in the demo, so the phase that takes it lands it there:
 
