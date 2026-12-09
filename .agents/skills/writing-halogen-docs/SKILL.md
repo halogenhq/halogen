@@ -44,6 +44,7 @@ prerequisites:
   - forms
 filament: TextInput
 roadmap: [P49]
+preview: A customer's form with name, email, phone and country inputs, filled in for Ethan Carter.
 ---
 ```
 
@@ -52,6 +53,7 @@ roadmap: [P49]
 - `type`: `tutorial`, `how-to`, `concept` or `reference`.
 - `related`: three to five pages, most useful first, as paths under `docs/` without `.md`. `prerequisites`: the concept pages the reader needs, rarely more than two. `filament`: the Filament 6 name when there is one. All three go into the Markdown served to agents.
 - `roadmap`: only on a page with `rust,ignore` samples, as a one-line list of the phase IDs those samples wait on (`roadmap: [P55, P59]`). See the harness below.
+- `preview`: only on a reference page of `forms/`, `tables/` or `infolists/`, as the alt text of the live preview that the site draws from the page's first sample: one sentence that describes the state shown, quoted when it holds `: `. See [Previews](#previews).
 
 Write each key on one line (`related` and `prerequisites` as block lists); the docs test reads `title`, `description`, `type` and `roadmap` line by line.
 
@@ -72,12 +74,22 @@ Hidden lines (`# `) carry the `use app::*;` and the `fn main() {}`; the site and
 
 Shell, TOML, TSX, JSON and text blocks aren't compiled. Keep them true by running them: a command's output on the page is the output you saw.
 
+### Previews
+
+A component's reference page shows the component live, drawn by the real React renderer in Halogen's default theme, light and dark, and the site turns it into a light and a dark PNG for the page's Markdown, `llms.txt` and readers without JavaScript. Nothing goes into the body: the page's `preview` key asks for it, and the site places it under the opening paragraph.
+
+- **What it draws.** The page's first `rust,standalone_crate` sample, compiled as written, with its builder called: the resource's form on its Edit page for `forms/`, its list page for `tables/`, its infolist for `infolists/` (a free `form` or `infolist` function works too). A list needs the sample's `#[halogen::resource]`.
+- **The data.** The records are Shop's, in the `Sample` impls of `examples/shop/tests/docs_previews.rs`: a few of the seed's customers, products, orders and categories as the page receives them. A relationship or tree select's options come from the model's `options` there, which the preview frame answers its requests with. Every field, column and entry the preview shows needs a value there, or the test fails and names it; add the column's value to the model's `Sample`, never a column to the sample for the preview's sake. A computed state (`state`, `icon_using`) needs a model instance and doesn't show.
+- **The scene.** `cargo test -p halogen-shop --test docs_previews` writes `examples/shop/previews/<section>/<page>.json` and fails when it changed. Commit the file with the page. `examples/shop/build.rs` finds the samples, and `@halogenhq/react`'s preview frame (`packages/react/preview/`) draws them.
+- **Limits.** A relationship entry or column outside a `#[halogen::resource]` doesn't build its schema, so such a page gets its preview once its first sample is a resource. A preview shows the component at rest; a state such as an open calendar is a screenshot's job.
+
 ### The docs test
 
 `cargo test -p halogen --test docs` checks `docs/`:
 
 - every page in a `meta.json` exists, every page and folder is in its folder's `meta.json`, and each `meta.json` holds only pages, folders and separators;
 - every page has a `title` and a valid `type`, and every page with a body has a `description`;
+- every page with a `preview` is a page of `forms/`, `tables/` or `infolists/` whose scene is in `examples/shop/previews/`;
 - every relative link resolves to a file inside `docs/`, and its anchor to a heading of that file;
 - every Rust sample is `standalone_crate`, `test_harness` or `ignore`, its attributes are rustdoc's own, and a `title` sits in braces;
 - **no Rust sample is ignored unless its page's `roadmap` names a phase that isn't `done`** in the Phases table of `roadmap/README.md`; a `roadmap` whose phases are all done fails, and so does an unknown phase ID. When a phase lands, its pages' `rust,ignore` samples become compiled samples and the phase leaves their `roadmap`, in the phase's own change;
@@ -159,7 +171,7 @@ For a field, column, entry, filter, layout component or widget kind.
 
 ```
 <one sentence: what it is>       "`Select` is a field that picks one value, or several, from a list of options."
-<preview, light and dark>
+                                 the live preview goes here, from the `preview` key, never an image in the body
 
 ## Usage
 <the smallest sample in context: the resource's `form`, titled src/admin/resources/products.rs>
@@ -184,7 +196,7 @@ For a field, column, entry, filter, layout component or widget kind.
 - A method that takes a closure says so in the table (`Fn(&Order) -> bool`), and its section shows the closure with typed arguments.
 - Opt-outs (`without_trim`) sit beside the option they turn off.
 - Shared options live on the family's basics page and are linked once, never repeated.
-- Previews are generated from the real renderer, light and dark, with alt text that describes the state shown.
+- The preview is generated from the page's first sample by the real renderer, light and dark, and its `preview` key is alt text that describes the state shown.
 
 ### Reference: a lookup page
 
