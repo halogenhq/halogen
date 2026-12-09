@@ -177,7 +177,7 @@ The containing layout hides the row together with its other children.
 
 `ClientAction::set` fills a text field from another field using a `Derive` transform. The trigger is disabled when the destination cannot be edited and omitted on View:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Slug input holding aria-wireless-headphones, with a Generate from name link at the end of its label row."}
 # use app::*;
 # use halogen::form::*;
 use halogen::action::ClientAction;
@@ -198,7 +198,7 @@ TextInput::new(Product::slug).hint_client_action(ClientAction::set(
 
 `ClientAction::copy` copies a field value to the clipboard and confirms the copy with a toast:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A SKU input holding AUD-1001 with a copy button inside the end of its box."}
 # use app::*;
 # use halogen::form::*;
 use halogen::Icon;

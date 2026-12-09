@@ -119,7 +119,7 @@ Supply groups of `MarkdownEditorTool` values as the opening sample does. Each to
 
 `MarkdownEditor::disable_toolbar_buttons` removes tools from either the default toolbar or the groups you supply:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Notes Markdown editor on its Write tab, its default toolbar without the table and code block buttons, over the front-desk delivery note."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Order;
@@ -160,7 +160,7 @@ MarkdownEditor::new(Order::notes).min_height("8rem").max_height("24rem")
 
 Add `MarkdownEditorTool::AttachFiles` to enable image uploads through the [`FileUpload`](file-upload.md) routes and token checks:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Notes Markdown editor whose toolbar holds Bold, Link and an attach image button, over the front-desk delivery note."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Order;

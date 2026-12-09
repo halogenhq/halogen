@@ -98,7 +98,7 @@ Use the shared [field options](field-basics.md) for labels, helper text and fiel
 
 `Radio::options` accepts `(value, label)` pairs and preserves their order. Values must serialize as strings, numbers or booleans compatible with the column.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Shipping method radio with two options, ‘Standard, free over $50’ and ‘Express, $12’, and Express chosen."}
 # use app::*;
 # use halogen::form::{Form, Radio};
 # use crate::models::{Order, ShippingMethod};
@@ -139,7 +139,7 @@ Radio::new(Order::shipping_method).enum_options()
 
 `Radio::boolean` offers **Yes** and **No** using the request's `values.true` and `values.false` translations. To choose other labels, pass `(true, label)` and `(false, label)` to `options`.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Gift wrap radio with Yes and No in one row, and Yes chosen for order 10263."}
 # use app::*;
 # use halogen::form::{Form, Radio};
 # use crate::models::Order;
@@ -210,7 +210,7 @@ Radio::new(Order::shipping_method)
 
 `Radio::disable_option_when` leaves matching choices visible but disables them. Its closure receives string values, including `"true"` and `"false"` for booleans. A disabled choice submitted directly receives `422`.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Shipping method radio of Standard, Express and Pickup, with Express chosen and Pickup greyed out."}
 # use app::*;
 # use halogen::form::{Form, Radio};
 # use crate::models::Order;

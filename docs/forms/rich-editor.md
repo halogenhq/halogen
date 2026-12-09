@@ -154,7 +154,7 @@ The default toolbar includes text marks, links, H2 and H3, start/center/end alig
 
 `ToolbarButtonGroup` places tools in a dropdown. The trigger uses the active tool's icon or the first tool's icon when none is active. Set `icon` for a fixed trigger and `textual_buttons()` for labels in the menu. Add the group through `ToolbarItem`:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Description rich editor over the Aria headphones’ text, its toolbar holding Bold, Italic and a heading dropdown."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Product;
@@ -175,7 +175,7 @@ RichEditor::new(Product::description).toolbar_buttons::<ToolbarItem>(&[
 
 `RichEditor::disable_toolbar_buttons` removes tools from both ordinary groups and dropdowns. A dropdown disappears if it has no remaining tools.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Description rich editor with the default toolbar, without subscript and superscript, over the Aria headphones’ text and bullet list."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Product;
@@ -262,7 +262,7 @@ Documents store declared color keys rather than CSS values. Keys permit ASCII le
 
 `RichEditor::max_height` limits the editor's height and makes excess content scroll.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Description rich editor 16rem tall, with empty room under the Aria headphones’ text and bullet list."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Product;
@@ -405,7 +405,7 @@ impl CustomBlock for ProductCard {
 
 Register the block on the editor and include the custom-block toolbar tool:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Description rich editor whose toolbar holds Bold, Italic, Link and an insert block menu, over the Aria headphones’ text."}
 # use app::*;
 # use halogen::form::*;
 # use halogen::rich_content::CustomBlock;
@@ -470,7 +470,7 @@ Stored mentions keep the key and label chosen at insertion in `<span data-type="
 
 `RichEditor::merge_tags` declares placeholders for application rendering to replace. Typing `{{` or choosing the `MergeTags` tool opens the declared choices, displayed as `{{ First name }}`:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="An empty order email form with a Subject input and a Message rich editor whose toolbar ends in a merge tags menu."}
 # use app::*;
 use halogen::HasOptions;
 use halogen::form::{Form, RichEditor, RichEditorTool, TextInput};

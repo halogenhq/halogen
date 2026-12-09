@@ -95,7 +95,7 @@ Use shared [field options](field-basics.md) and [validation rules](validation.md
 
 `TagsInput::separated` joins values with a separator into `String` or `Option<String>`. Edit splits the stored text into chips. Typing or pasting a separator commits the preceding text. Clearing a nullable column stores `null`.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Keywords tags input with over-ear, noise cancelling, bluetooth and travel chips, over helper text about shopper searches."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Product;
@@ -152,7 +152,7 @@ TagsInput::new(Customer::tags).split_keys([SplitKey::Comma, SplitKey::Space])
 
 `TagsInput::color` changes neutral chips to a chosen color, such as `Color::Info`.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Tags input with blue wholesale and vip chips, each with a # before the tag."}
 # use app::*;
 # use halogen::form::*;
 use halogen::Color;

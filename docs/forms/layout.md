@@ -21,7 +21,7 @@ Before you start: [Forms](index.md) introduces typed fields; [Field basics](fiel
 
 Use sections for related fields, and combine them with a flex row when the form needs an aside:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product form with Details, Pricing & inventory and Media sections, and Status and Organization sections showing Active, Featured on and the Headphones category."}
 # use app::*;
 use halogen::form::{
     ContainerSize, Derive, FileUpload, Flex, Form, Group, Money, Section, Select,
@@ -138,7 +138,7 @@ Layout breakpoints measure their containing form, modal, slide-over or card. A n
 
 Use `Responsive` to choose explicit counts at different widths:
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A grid of Ethan Carter’s Name, Email, Phone and Country inputs, four side by side in one row."}
 # use app::*;
 use halogen::form::{ContainerSize, Grid, Responsive, TextInput};
 use crate::models::Customer;
@@ -160,7 +160,7 @@ This grid has one column below 24 rem, two from 24 rem and four from 36 rem. Exp
 
 Tabs show one group at a time and remember its label slug in `?tab=`. Each tab announces and displays its validation-error count:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Order and Shipping tabs with cart and truck icons, the Order tab open on the number #10263 and the customer Ethan Carter."}
 # use app::*;
 use halogen::Icon;
 use halogen::form::{Select, Tab, Tabs, TextInput, Textarea};
@@ -184,7 +184,7 @@ Tabs::new()
 
 `inline_label()` is available on sections, grids, groups, fieldsets and tab groups. At 24 rem, each field gives a third of its row to the label. Narrower fields put labels above their inputs.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A Contact section with the Email and Phone labels set to the left of their inputs, holding Ethan Carter’s email and phone."}
 # use app::*;
 use halogen::form::{Section, TextInput};
 use crate::models::Customer;
@@ -219,7 +219,7 @@ form.max_width(Width::FourExtraLarge).components((
 
 `table_of_contents()` adds links to visible section headings. The links stay below the top bar while scrolling and mark the section in view:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product form headed by links to its Details and Inventory sections, above the name and the SKU AUD-1001 in those sections."}
 # use app::*;
 use halogen::form::{Form, Section, TextInput};
 use crate::models::Product;

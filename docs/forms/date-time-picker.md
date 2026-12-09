@@ -103,7 +103,7 @@ Both constructors accept the shared [field options](field-basics.md).
 
 `DatePicker::new(column)` returns `DateTimePicker::new(column).without_time()`, so it accepts the same options. A `civil::Date` column always uses date-only selection:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Birthday date picker holding April 12, 1988, with the helper text The shop sends a coupon on the day under it."}
 # use app::*;
 # use halogen::form::{DatePicker, Form};
 # use crate::models::Customer;
@@ -186,7 +186,7 @@ DateTimePicker::new(Order::placed_at).default_with(|_: &User| Timestamp::now())
 
 `DateTimePicker::timezone` sets the IANA zone used to display and interpret an instant. Bounds and time steps use that zone; the submitted instant remains UTC:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Shipped at picker showing November 15, 2026 at 10:05 in Chicago time, with the GMT-6 offset beside it."}
 # use app::*;
 # use halogen::form::{DateTimePicker, Form};
 # use crate::models::Order;

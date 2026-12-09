@@ -21,7 +21,7 @@ Before you start: [Field basics](field-basics.md) introduces fields, and [Lay ou
 
 An order's ship date can appear and become required when its status is shipped:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order form with #10263, Shipped chosen among the colored status buttons and a required Shipped at picker holding its November 15 ship date."}
 # use app::*;
 use halogen::form::{DateTimePicker, Form, TextInput, ToggleButtons, field};
 use halogen::table::{Table, TextColumn};

@@ -142,7 +142,7 @@ Duplicate values, incompatible values and repeated option-source declarations pr
 
 `Select::enum_options` uses declaration order and requires `HasLabel` and `HasOptions`. Labels come from `#[label]` or sentence-case variant names; stored values follow serde names.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Status select showing Shipped, the label the order status enum gives order 10263."}
 # use app::*;
 # use halogen::form::{Form, Select};
 # use crate::models::{Order};
@@ -183,7 +183,7 @@ Select::new(Customer::country).option_groups([
 
 `Select::boolean` displays **Yes** and **No** and submits JSON booleans. The request's [language](../panels/languages.md) resolves `values.true` and `values.false`. Pass explicit boolean pairs to use other labels.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Featured select showing Yes for the Aria Wireless Headphones."}
 # use app::*;
 # use halogen::form::{Form, Select};
 # use crate::models::{Product};
@@ -339,7 +339,7 @@ Select::new(Customer::newsletters).enum_options().min_items(1).max_items(2)
 
 `Select::reorderable` adds up/down controls and saves list order. It requires a list column. [`Select::belongs_to_many`](relationship-select.md#selectbelongs_to_many) has no ordering controls because the join table carries no order.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Newsletters select holding New arrivals and Offers, listed again below in order with move up and move down buttons."}
 # use app::*;
 # use halogen::form::{Form, Select};
 # use crate::models::{Customer};
@@ -577,7 +577,7 @@ Select::new(Customer::country)
 
 `Select::suffix` displays text after the control without storing it in the value.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Discount select on 10 with a % off add-on after it, for Ethan Carter."}
 # use app::*;
 # use halogen::form::{Form, Select};
 # use crate::models::{Customer};

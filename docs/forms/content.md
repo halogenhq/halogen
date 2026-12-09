@@ -117,7 +117,7 @@ A `Callout` groups a notice heading with supporting text, an optional status and
 
 `Callout::control_actions` places actions at the end of the heading row. The following callout instead uses a footer row for its copy action:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A blue Gift order callout with an info icon, a note to leave the price off the packing slip and a Copy number button."}
 # use app::*;
 # use halogen::form::*;
 use halogen::Status;
@@ -151,7 +151,7 @@ Use `EmptyState` to explain missing content and the next step the user can take:
 
 This example displays an address prompt while the customer's address list is blank:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="An empty state in a dashed panel with a map pin icon, the heading No address yet and a prompt to add a primary address."}
 # use app::*;
 # use halogen::form::*;
 use halogen::Icon;
@@ -178,7 +178,7 @@ For individual pieces of display content, use the types in `halogen::form::prime
 
 `prime::Text` displays a line in muted text. Its `color` option chooses a `Color` instead:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A line of blue text on an order’s form saying refunds go back to the card the customer paid with."}
 # use app::*;
 # use halogen::form::*;
 use halogen::Color;
@@ -223,7 +223,7 @@ prime::Image::new("/images/packing.png", "A parcel with the packing slip on top"
 
 `prime::UnorderedList` renders the supplied strings as bullets in declaration order:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A bulleted list of two packing steps: check every item against the packing slip, then seal the parcel and print the label."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Order;

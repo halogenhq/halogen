@@ -186,7 +186,7 @@ Empty steps and steps hidden by conditions are skipped. A policy-hidden step and
 
 `Wizard::completed_icon` uses a chosen icon instead of the check for completed steps.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A two-step wizard open on Review with a Total of 378.00, its Customer step marked done with a circled check."}
 # use app::*;
 # use halogen::form::*;
 use halogen::Icon;

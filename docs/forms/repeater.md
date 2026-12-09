@@ -195,7 +195,7 @@ Configure headers and cells through `TableColumn`'s `mark_as_required`, `hidden_
 
 `Repeater::simple` displays a single field per item, with no heading or card. Submitted items still have object shape, such as `[{ "street": .. }]`.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="An Addresses list of two plain street inputs, 1480 Valencia Street and 600 Montgomery Street, above an Add to Addresses button."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::{Address, Customer};
@@ -362,7 +362,7 @@ Items move by their drag handles in card, row and simple layouts. On a handle, p
 
 `Repeater::has_many` binds each item's form to the related model:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="An Items table of two rows, Aria Wireless Headphones at $249.00 and Pulse Sport Earbuds at $129.00, one of each, with an Add item button."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::{Order, OrderItem, Product};

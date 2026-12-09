@@ -141,7 +141,7 @@ Editing controls affect the browser interface. They do not constrain submitted p
 
 `KeyValue::without_editing_values` makes the value inputs read-only. To keep a set of editable values under fixed keys, combine the other editing controls in the resource's `form`:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Specifications list whose keys Weight, Battery and Bluetooth are locked beside their editable values, with no add or delete buttons."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Product;

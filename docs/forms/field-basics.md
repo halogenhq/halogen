@@ -19,7 +19,7 @@ Shared field options control labels, help, requirements, placement and actions a
 
 Chain options onto a field in the resource's `form`:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product form: Name with a blue Shown on the store hint, SKU AUD-1001 with helper text and an 8 / 32 count, Stock 25 units."}
 # use app::*;
 use halogen::form::{Form, Slot, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -113,7 +113,7 @@ Field-specific methods belong to each component's reference, starting with [`Tex
 
 Overrides the column-derived label with text or an application catalog key. The panel resolves keys in the request locale; see [Translate a panel](../panels/languages.md).
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A text input labelled Order number in place of the column’s name, holding the order’s number 10263."}
 # use app::*;
 use halogen::form::TextInput;
 use crate::models::Order;
@@ -145,7 +145,7 @@ This suits an images field already identified by its section heading.
 
 Places the label in a third of the row when the field's container reaches 24 rem, the `Sm` [container size](layout.md#container-sizes). Narrower fields put the label above the input.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A Phone input with its label set to the left of the box, holding Ethan Carter’s number +1 415 555 0142."}
 # use app::*;
 use halogen::form::TextInput;
 use crate::models::Customer;
@@ -177,7 +177,7 @@ TextInput::new(Customer::phone).tel().placeholder("+1 555 0100")
 
 Places a description under the input and associates it with the control for screen readers.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Stock input holding 25 with the helper text Reordered below 10 units under the box."}
 # use app::*;
 use halogen::form::TextInput;
 use crate::models::Product;
@@ -194,7 +194,7 @@ Pass plain text or `Text::markdown`. Markdown renders on the server and uses the
 
 Places short text at the end of the label row and includes it in the accessible description. It accepts the same plain-text or Markdown values as `helper_text`.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A Shipping country input holding United States, with the hint Where the parcel goes at the end of its label row."}
 # use app::*;
 use halogen::form::TextInput;
 use crate::models::Order;
@@ -209,7 +209,7 @@ TextInput::new(Order::shipping_country).hint("Where the parcel goes")
 
 Adds an icon beside the hint, or alone when no hint text is supplied. Use a built-in `Icon` or one registered by an asset module; see [Icons](../panels/icons.md).
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A Number input holding 10263, with a lock icon and the hint Set by the store at the end of its label row."}
 # use app::*;
 use halogen::Icon;
 use halogen::form::TextInput;
@@ -225,7 +225,7 @@ TextInput::new(Order::number).hint("Set by the store").hint_icon(Icon::Lock)
 
 Colors the hint and its icon with a semantic `Color`.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Price input holding 249.00, with an amber Includes tax hint at the end of its label row."}
 # use app::*;
 use halogen::Color;
 use halogen::form::TextInput;
@@ -278,7 +278,7 @@ Textarea::new(Product::description)
 
 Appends a slot after the helper text. A character-count slot shows the current length and, when set, the `max_length` limit. It turns red beyond that limit.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A SKU input holding AUD-1001 with a character count of 8 / 32 under the box."}
 # use app::*;
 use halogen::form::{Slot, TextInput};
 use crate::models::Product;
@@ -297,7 +297,7 @@ Required labels show an asterisk and an accessible "required" description. The m
 
 Requires a value on Create and Edit. Default [trimming](text-input.md#trim) makes whitespace-only text empty.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A Name input with a required asterisk after its label, holding Ethan Carter."}
 # use app::*;
 use halogen::form::TextInput;
 use crate::models::Customer;
@@ -314,7 +314,7 @@ Non-nullable numeric inputs are required wherever writable unless a [default](#d
 
 Requires a value only for `Operation::Create` or `Operation::Edit`. This suits a password that must be supplied on create but can remain blank on edit.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A disabled Number input holding 10263 on the order’s edit page, with no required mark on its label."}
 # use app::*;
 use halogen::form::{Operation, TextInput};
 use crate::models::Order;
@@ -329,7 +329,7 @@ TextInput::new(Order::number).required_on(Operation::Create).disabled_on(Operati
 
 Removes the visible and label-associated mark without removing the requirement.
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs"}
+```rust,standalone_crate {title="src/admin/resources/categories.rs" preview="A Name input holding Headphones, with no asterisk on its label although the category’s name is required."}
 # use app::*;
 use halogen::form::TextInput;
 use crate::models::Category;
@@ -428,7 +428,7 @@ TextInput::new(Order::number).visible_on(Operation::Create).visible_on(Operation
 
 Displays an inactive field on every page. Its default controls create-page display only. The renderer uses muted text on an inset surface.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A disabled SKU input holding AUD-1001, its text muted on an inset surface."}
 # use app::*;
 use halogen::form::TextInput;
 use crate::models::Product;
@@ -443,7 +443,7 @@ TextInput::new(Product::sku).disabled()
 
 Disables the field for one operation.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A disabled Customer id select showing Ethan Carter on the order’s edit page."}
 # use app::*;
 use halogen::form::{Operation, Select};
 use crate::models::{Customer, Order};
@@ -458,7 +458,7 @@ Select::relationship(Order::customer_id, Customer::name).disabled_on(Operation::
 
 Displays a value without editing, using a clear surface and dashed border to distinguish it from disabled controls.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A read-only Total input with a $ prefix holding 378.00, on a clear surface with a dashed border."}
 # use app::*;
 use halogen::form::TextInput;
 use crate::models::Order;
@@ -609,7 +609,7 @@ This action fills shipping country from the customer. The user's save persists t
 
 Places a browser action beside the hint. `ClientAction::set` fills a field from another value or derivation; `ClientAction::copy` copies to the clipboard.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Slug input holding aria-wireless-headphones, with a Generate from name link at the end of its label row."}
 # use app::*;
 use halogen::action::ClientAction;
 use halogen::form::{Derive, TextInput};

@@ -104,7 +104,7 @@ The panel uses this field for its [multi-factor challenge](../users-and-access/m
 
 Sets the number of boxes and the required digit count. The default is 6:
 
-```rust,standalone_crate {title="src/admin/actions/confirm_phone.rs"}
+```rust,standalone_crate {title="src/admin/actions/confirm_phone.rs" preview="An empty Code input of eight separate digit boxes, on a phone confirmation form."}
 # use app::*;
 use halogen::form::OneTimeCodeInput;
 use serde::{Deserialize, Serialize};

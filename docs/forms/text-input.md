@@ -183,7 +183,7 @@ A `PasswordHash` column automatically uses password entry; its setter hashes the
 
 Adds a button to show or hide entered password text. Call `password()` first.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="An empty Password input with a show-password button, on a new team member form."}
 # use app::*;
 use halogen::form::TextInput;
 use serde::{Deserialize, Serialize};
@@ -387,7 +387,7 @@ Allows a number equal to or less than the referenced field.
 
 Places text outside the value, in an add-on before the input.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A Number input with a # add-on before it, holding order 10263."}
 # use app::*;
 use halogen::form::TextInput;
 use crate::models::Order;
@@ -402,7 +402,7 @@ TextInput::new(Order::number).prefix("#")
 
 Places text outside the value, in an add-on after the input.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Stock input holding 25 with a units add-on after it, for the Aria Wireless Headphones."}
 # use app::*;
 use halogen::form::TextInput;
 use crate::models::Product;
@@ -417,7 +417,7 @@ TextInput::new(Product::stock).suffix("units")
 
 Places an icon inside the input box, before its text and after any prefix add-on.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="An Email input with an envelope icon before ethan.carter@example.com inside its box."}
 # use app::*;
 use halogen::Icon;
 use halogen::form::TextInput;
@@ -433,7 +433,7 @@ TextInput::new(Customer::email).email().prefix_icon(Icon::Mail)
 
 Places an icon inside the box, after its text and before any suffix add-on.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A Country input holding United States with a globe icon at the end of its box."}
 # use app::*;
 use halogen::Icon;
 use halogen::form::TextInput;
@@ -529,7 +529,7 @@ Places a browser-only action before the input.
 
 Places a browser-only action after the input. This example regenerates the slug from the product name:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Slug input holding aria-wireless-headphones with a wand button inside its box that fills it from the name."}
 # use app::*;
 use halogen::Icon;
 use halogen::action::ClientAction;
@@ -551,7 +551,7 @@ TextInput::new(Product::slug).suffix_client_action(
 
 Formats a numeric column as currency in the request's [formatting locale](../panels/time-zones.md#write-numbers-in-the-readers-locale). Pass an ISO 4217 code such as `USD`. A code other than three ASCII letters stops boot. The locale determines currency-symbol placement.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Price input showing $249.00 as US dollars for the Aria Wireless Headphones."}
 # use app::*;
 use halogen::form::TextInput;
 use crate::models::Product;

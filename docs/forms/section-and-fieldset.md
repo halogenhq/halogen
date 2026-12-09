@@ -120,7 +120,7 @@ The layouts' `schema` methods append children. Pass a tuple mixing up to 32 comp
 
 `Section::aside` moves the heading and description beside the fields when the section reaches 48 rem wide. At narrower widths, they stay above the fields.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Contact section whose heading and description sit beside Ethan Carter’s Email and Phone inputs."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Customer;
@@ -184,7 +184,7 @@ Section::new("Contact")
 
 A fieldset uses at most two columns by default, retaining at least 14 rem for each column:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Contact fieldset framing Ethan Carter’s Email and Phone inputs side by side under its legend."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Customer;

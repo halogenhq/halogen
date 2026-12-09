@@ -115,7 +115,7 @@ Slider::new(Customer::discount).min_value(0).max_value(30)
 
 A `Json<[T; 2]>` column displays two thumbs and stores their values as an array, such as `[10, 40]`. Each thumb has an accessible name identifying the low or high end.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Stock levels range slider with two thumbs at 10 and 60 on a track from 0 to 200."}
 # use app::*;
 # use halogen::form::{Form, Slider};
 # use crate::models::Product;

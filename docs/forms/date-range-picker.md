@@ -113,7 +113,7 @@ This is a layout containing two fields. It supports the methods listed here rath
 
 `DateRangePicker::helper_text` places supporting text below the inputs:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Sale date range from November 27 to November 30, 2026, with each end’s time and the helper text about the sale price under it."}
 # use app::*;
 # use halogen::form::{DateRangePicker, Form};
 # use crate::models::Product;
@@ -159,7 +159,7 @@ DateRangePicker::new(Product::sale_starts_at, Product::sale_ends_at)
 
 `DateRangePicker::timezone` displays both instants in an IANA zone. Invalid names, repeated declarations and use on date or wall-time columns stop boot, following [`DateTimePicker::timezone`](date-time-picker.md#timezone):
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Sale starts at range shown in New York time, from November 26 at 19:00 to November 30 at 18:45, with its GMT-5 offset."}
 # use app::*;
 # use halogen::form::{DateRangePicker, Form};
 # use crate::models::Product;

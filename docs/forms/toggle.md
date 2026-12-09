@@ -140,7 +140,7 @@ Toggle::new(Product::featured).default_with(|user: &User| user.is_admin())
 
 `Toggle::off_icon` displays an icon inside the switch for a `false` value.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Featured toggle switched on with a star icon in its thumb, for the Aria Wireless Headphones."}
 # use app::*;
 # use halogen::Icon;
 # use halogen::form::{Form, Toggle};
@@ -167,7 +167,7 @@ Toggle::new(Product::featured)
 
 `Toggle::off_color` changes the inactive color from its default `Color::Gray`.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Featured toggle switched on in green, for the Aria Wireless Headphones."}
 # use app::*;
 # use halogen::Color;
 # use halogen::form::{Form, Toggle};

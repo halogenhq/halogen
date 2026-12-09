@@ -98,7 +98,7 @@ Use the shared [field options](field-basics.md) for labels, access and placement
 
 `CheckboxList::options` supplies `(value, label)` pairs in display order. Values must serialize as strings or numbers that the list's item type accepts. Invalid values, duplicates or a second options declaration stop boot:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Newsletters checkbox list with two boxes, What’s new this week and Sales and coupons, both checked."}
 # use app::*;
 # use halogen::form::{CheckboxList, Form};
 # use crate::models::{Customer, Newsletter};
@@ -119,7 +119,7 @@ CheckboxList::new(Customer::newsletters).options([
 
 `CheckboxList::enum_options` offers the list enum's variants in declaration order. Derive `HasLabel` and `HasOptions`; the former supplies labels while serde names supply stored values:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Newsletters checkbox list of the enum’s three options, with New arrivals and Offers checked and Back in stock unchecked."}
 # use app::*;
 # use halogen::form::{CheckboxList, Form};
 # use crate::models::Customer;
@@ -165,7 +165,7 @@ CheckboxList::new(Customer::newsletters)
 
 `CheckboxList::descriptions` adds supporting text beneath labels. Declare the options first, then pass `(value, text)` pairs or the enum's `descriptions()` result. A value outside the options stops boot with "a description of the `newsletters` checkbox list isn't for one of its options":
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Newsletters checkbox list with a line of description under each of New arrivals, Offers and Back in stock."}
 # use app::*;
 # use halogen::HasDescription;
 # use halogen::form::{CheckboxList, Form};
@@ -186,7 +186,7 @@ CheckboxList::new(Customer::newsletters)
 
 `CheckboxList::disable_option_when` leaves matching options visible but disabled. The closure receives the option value as `&str`; server validation rejects those values too:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Newsletters checkbox list with New arrivals and Offers checked and the Back in stock box greyed out and disabled."}
 # use app::*;
 # use halogen::form::{CheckboxList, Form};
 # use crate::models::Customer;
@@ -215,7 +215,7 @@ CheckboxList::new(Customer::newsletters)
 
 `CheckboxList::max_items` caps the checked count in server validation. When the count is reached, unchecked boxes are disabled until a choice is cleared:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Newsletters checkbox list with New arrivals and Offers checked and Back in stock greyed out, since two is the most it takes."}
 # use app::*;
 # use halogen::form::{CheckboxList, Form};
 # use crate::models::Customer;
@@ -247,7 +247,7 @@ CheckboxList::new(Customer::newsletters).enum_options().max_items(2)
 
 `CheckboxList::columns` accepts a numeric count or `Responsive` steps. Numeric counts fit as many 14 rem columns as the container permits. Explicit steps set the count at each container threshold:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Newsletters checkbox list laid out in three columns, with New arrivals and Offers checked and Back in stock unchecked."}
 # use app::*;
 # use halogen::form::{CheckboxList, ContainerSize, Form, Responsive};
 # use crate::models::Customer;
@@ -287,7 +287,7 @@ CheckboxList::new(Customer::newsletters)
 
 `CheckboxList::belongs_to_many` displays related records as options and synchronizes the checked keys in the save transaction:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Tags checkbox list in three columns under a search box, with Wireless, Noise cancelling, Bestseller and Travel checked for the headphones."}
 # use app::*;
 # use halogen::form::{CheckboxList, Form};
 # use crate::models::{Product, Tag};

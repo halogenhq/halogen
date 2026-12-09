@@ -106,7 +106,7 @@ Use shared [field options](field-basics.md) for labels, defaults and access rest
 
 `ToggleButtons::options` preserves the order of `(value, label)` pairs. Values must fit the scalar column or list item type. An enum deriving `HasOptions` supplies these pairs through `options()`.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Status field of five buttons, Pending, Processing, Shipped, Delivered and Cancelled, with Shipped chosen."}
 # use app::*;
 # use halogen::HasOptions;
 # use halogen::form::{Form, ToggleButtons};
@@ -127,7 +127,7 @@ Boot rejects duplicate or incompatible values and option lists mixing booleans w
 
 `ToggleButtons::boolean` provides **Yes** and **No** through the request's `values.true` and `values.false` translations.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Gift wrap field of joined Yes and No buttons, with Yes chosen for order 10263."}
 # use app::*;
 # use halogen::form::{Form, ToggleButtons};
 # use crate::models::Order;
@@ -157,7 +157,7 @@ ToggleButtons::new(Order::gift_wrap).boolean().grouped()
 
 `ToggleButtons::multiple` states that the field permits several selections. The method requires a list column, which already selects and stores lists.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Newsletters field of three buttons with icons, New arrivals, Offers and Back in stock, with the first two chosen."}
 # use app::*;
 # use halogen::{HasIcon, HasOptions};
 # use halogen::form::{Form, ToggleButtons};
@@ -214,7 +214,7 @@ ToggleButtons::new(Order::status)
 
 `ToggleButtons::hidden_button_labels` hides visible labels while preserving screen-reader labels. Each option must have an icon and tooltip. Otherwise boot reports "the option `back_in_stock` of the `newsletters` toggle buttons hides its label, so it needs an icon and a tooltip".
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Newsletters field of three icon-only buttons, sparkles, percent badge and package check, with the first two chosen."}
 # use app::*;
 # use halogen::{HasDescription, HasIcon, HasOptions};
 # use halogen::form::{Form, ToggleButtons};
@@ -238,7 +238,7 @@ ToggleButtons::new(Customer::newsletters)
 
 `ToggleButtons::disable_option_when` leaves matching buttons visible but disables selection. Its closure receives each value as text. The server rejects disabled choices too.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Status field of five buttons with Shipped chosen and Delivered greyed out and unavailable."}
 # use app::*;
 # use halogen::HasOptions;
 # use halogen::form::{Form, ToggleButtons};
@@ -280,7 +280,7 @@ ToggleButtons::new(Order::status)
 
 `ToggleButtons::size` accepts `ActionSize::ExtraSmall`, `Small`, `Medium` or `Large`, with `Medium` as the default.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="Three large Status buttons, Draft, Active and Archived, stretched across the form, with Active chosen."}
 # use app::*;
 # use halogen::HasOptions;
 # use halogen::form::{ActionSize, Form, ToggleButtons};

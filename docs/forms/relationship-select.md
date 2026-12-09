@@ -121,7 +121,7 @@ An [action input](../actions/modals.md) can reuse these choices when the resourc
 
 `Select::belongs_to_many` uses a `#[belongs_to_many]` relation to choose several records. The relation name becomes the field name:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A form for the Aria Wireless Headphones with a Category tree select on Headphones and a Tags select holding Wireless, Noise cancelling, Bestseller and Travel."}
 # use app::*;
 use halogen::form::{Derive, Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -169,7 +169,7 @@ For an always-visible set of checkboxes, use [`CheckboxList::belongs_to_many`](c
 
 `Select::tree` presents records connected by a parent key. Pass the destination key, related title column and related parent column:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A required Category tree select on Headphones, for the Aria Wireless Headphones."}
 # use app::*;
 # use halogen::form::{Form, Select};
 # use crate::models::{Category, Product};

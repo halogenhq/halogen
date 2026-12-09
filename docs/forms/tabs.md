@@ -110,7 +110,7 @@ The URL stores the selected label's slug, such as `?tab=pricing`, so links and r
 
 `Tabs::without_container` omits the surrounding box, allowing tabs to sit inside an existing card or section.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="Details and Pricing tabs open on Pricing, the second tab, with the Aria headphones’ Price input holding 249.00."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Product;

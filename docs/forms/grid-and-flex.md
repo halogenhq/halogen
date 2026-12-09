@@ -110,7 +110,7 @@ A numeric count fits columns with a 14 rem minimum. It uses one below `md`, two 
 
 `Grid::column_span` sets how many parent-grid columns the layout occupies. It accepts fixed or responsive spans and `ColumnSpan::Full`. `column_span_full()` fills a row. Children use the same placement API:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A three-column grid holding the Name input, Aria Wireless Headphones, and the SKU input, AUD-1001."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Product;
@@ -149,7 +149,7 @@ Grid::new().columns(3).schema((
 
 A form defaults to `columns(2)`, with each child spanning the full row. Sections, tabs and steps that inherit the form grid keep this behavior. A layout that declares its own columns instead gives each child one column unless it specifies a span:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A customer form with Name across the full row and Email and Phone side by side below it, for Ethan Carter."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Customer;
@@ -169,7 +169,7 @@ Set the form's `max_width` to bound its overall width; [Lay out a form](layout.m
 
 Growing children share the space remaining beside asides. A section or group with `without_grow()` takes a 20 rem aside width. This product layout places status and category beside the details from 48 rem; below that width, the aside stacks beneath the details:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A product form with a Details section of name and slug, a Status section with Featured on and an Organization section showing the Headphones category."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::{Category, Product};
