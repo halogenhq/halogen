@@ -329,12 +329,13 @@ pub async fn newsroom() -> laravel::Result<()> {
     })
     .await?;
 
-    // The moderator opens the comments on their spam sweep, the newest first and ungrouped, and the
-    // editor shares the week's tutorials, by stage, with the newsroom.
+    // The moderator opens The Forge's comments on their spam sweep, the newest first and ungrouped, and
+    // the editor shares The Forge's tutorials of the week, by stage, with the newsroom. Each title keeps
+    // its own views, so The Anvil's lists offer neither.
     let moderator = member("moderator@example.com").await?;
     create!(SavedView {
         user_id: moderator.id,
-        panel: "/admin",
+        panel: format!("/admin/{}", forge.id),
         resource: "comments",
         name: "My spam sweep",
         state: Json(TableState {
@@ -348,7 +349,7 @@ pub async fn newsroom() -> laravel::Result<()> {
     let tutorials = id_of("Tutorials").expect("the Tutorials section is seeded");
     create!(SavedView {
         user_id: editor.id,
-        panel: "/admin",
+        panel: format!("/admin/{}", forge.id),
         resource: "posts",
         name: "This week's tutorials",
         state: Json(TableState {

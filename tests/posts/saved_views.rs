@@ -1,8 +1,9 @@
 //! The posts list's Views menu: the editors' views that they share with the newsroom, which others
-//! apply or copy but only their owner changes, and the views that stay their owner's alone.
+//! apply or copy but only their owner changes, and the views that stay their owner's alone. Each title
+//! keeps its own views, since a view names the title's own sections.
 
 use app::admin::resources::PostResource;
-use app::models::{Category, Post, Role, SavedView, Stage, User};
+use app::models::{Category, Post, Publication, Role, SavedView, Stage, User};
 use halogen::SavedViewChanges;
 use halogen::schema::TableDensity;
 use halogen::schema::props::{TableLayout, TableState};
@@ -12,12 +13,16 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 
 use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{ActingAsStaff, anvil, forge};
 
 async fn views(app: &Application, user: &User) -> AssertableHalogenPage {
-    let forge = forge().await.expect("The Forge");
+    views_of(app, &forge().await.expect("The Forge"), user).await
+}
+
+/// The posts list of `title`, as `user` opens it.
+async fn views_of(app: &Application, title: &Publication, user: &User) -> AssertableHalogenPage {
     app.halogen()
-        .tenant(&forge)
+        .tenant(title)
         .index::<PostResource>()
         .acting_as_staff(user)
         .await
@@ -83,6 +88,13 @@ async fn an_editors_shared_view_applies_for_another_editor_who_copies_it_but_can
         .await
         .assert_status(404);
     views(&app, &editor).await.saved_view("This week's tutorials");
+
+    // The Anvil's posts list offers neither view, which name a section of The Forge.
+    let anvil = anvil().await?;
+    anvil.users().attach(&colleague).await?;
+    let theirs = views_of(&app, &anvil, &colleague).await;
+    theirs.assert_saved_view_missing("This week's tutorials");
+    theirs.assert_saved_view_missing("My tutorials");
     Ok(())
 }
 
@@ -171,12 +183,13 @@ async fn only_the_policys_roles_share_their_views(app: Application) -> laravel::
 
 #[laravel::test]
 async fn a_view_saved_with_a_filter_the_table_dropped_applies_without_it(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     // A view from before the table dropped its `featured` filter, its sort by `views` and its
     // `views` column.
     create!(SavedView {
         user_id: editor.id,
-        panel: "/admin",
+        panel: format!("/admin/{}", forge.id),
         resource: "posts",
         name: "Featured drafts",
         state: Json(TableState {
