@@ -1,6 +1,6 @@
 ---
 title: TextEntry
-description: An entry that shows a value as text or a badge, formatted as a date, a number, money, a list, Markdown or HTML, from a column, a closure or a relation.
+description: An entry that shows a value as text or a badge, formatted as a date, a number, money, a list, Markdown or HTML.
 type: reference
 related:
   - infolists/entry-basics
@@ -11,16 +11,14 @@ related:
 prerequisites:
   - infolists
 filament: TextEntry
-roadmap: [P33, P35]
+roadmap: [P33]
 ---
 
 `TextEntry` shows a value of the record as text or as a badge under its label, formatted by the value's type.
 
-![An order's View page: the number as a headline, a Processing badge with its icon, the total as $149.90, the placed time as "3 days ago", and the customer's name](/previews/infolists/text-entry.png)
-
 ## Usage
 
-An order's View page in Shop reads as a summary, each value in its own form:
+An order’s View page shows its status, customer, total and placed time:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -80,13 +78,6 @@ fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
 
 ```text
 error[E0277]: a date component can't show a column of type `String`
- --> src/admin/resources/orders.rs:6:56
-  |
-6 |     infolist.components((TextEntry::new(Order::number).date_time(),))
-  |                                                        ^^^^^^^^^ this column isn't a `Timestamp`, a `Date` or a `DateTime`
-  |
-  = help: the trait `DateTime` is not implemented for `String`
-  = note: date components take a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one
 ```
 
 </details>
@@ -114,7 +105,8 @@ error[E0277]: a date component can't show a column of type `String`
 | [`money`](#money) | ISO 4217 code | Formats an amount of money |
 | [`locale`](#locale) | BCP 47 tag | Formats a number in another locale |
 | [`list`](#list), [`bulleted`](#bulleted) | | A list's items one per line |
-| [`limit_list`](#limit_list), [`expandable_limited_list`](#expandable_limited_list) | `u32` | Shows a list's first items |
+| [`limit_list`](#limit_list) | `u32` | Shows a list’s first items |
+| [`expandable_limited_list`](#expandable_limited_list) | | Offers to show the remaining items |
 | [`separator`](#separator) | `impl Into<String>` | Cuts text into a list's items |
 | [`markdown`](#markdown), [`html`](#html) | | Renders text as Markdown or HTML |
 
@@ -126,7 +118,7 @@ error[E0277]: a date component can't show a column of type `String`
 
 Writes text before the value, such as a `#` before an order's number.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -142,7 +134,7 @@ TextEntry::new(Order::number).prefix("#")
 
 Writes text after the value, such as a unit.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -170,7 +162,7 @@ Cuts the text after a number of words, with an ellipsis, and shows the whole tex
 
 Caps the text at a number of lines, for a long note that would push the rest of the page down.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -192,7 +184,7 @@ Keeps the text on one line, cut at the entry's edge. Text wraps onto more lines 
 
 Sets the text's size: `TextSize::ExtraSmall`, `Small`, the default, `Medium` or `Large`, as for a headline. `TextSize`, `FontWeight` and `FontFamily` come from `halogen::table`.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use halogen::table::{FontWeight, TextSize};
@@ -215,7 +207,7 @@ Sets the text's weight, from `FontWeight::Thin` to `FontWeight::Black`.
 
 Sets the text in one of the panel's three typefaces: `FontFamily::Sans`, `Serif` or `Mono`, which suits a SKU, a slug or a path.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use halogen::table::FontFamily;
@@ -232,7 +224,7 @@ TextEntry::new(Product::sku).label("SKU").font_family(FontFamily::Mono).copyable
 
 Places an icon before the value, in the muted text's color.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use halogen::Icon;
@@ -259,7 +251,7 @@ Moves the icon after the value with `IconPosition::After`, from `halogen::schema
 
 ### `copyable`
 
-Adds a button after the value that copies it to the clipboard and confirms with a toast. Screen readers announce the button as "Copy" and the entry's label. A list copies its items joined by commas.
+Adds a button after the value that copies it to the clipboard and confirms with a toast. Screen readers announce the button by the entry's label, as **Copy SKU**. A list copies its items joined by commas.
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.copyable)
 
@@ -269,7 +261,7 @@ Adds a button after the value that copies it to the clipboard and confirms with 
 
 Draws the value as a badge, gray unless `color` or `colors` gives it another color. Each item of a list becomes a badge of its own.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use halogen::{HasColor, HasOptions};
@@ -293,7 +285,7 @@ Colors every value that `colors` doesn't name, as text or as a badge: `Color::Pr
 
 ### `colors`
 
-Colors each value by pairs of a value and a `Color`. An enum that derives `halogen::HasColor` gives its own, as `OrderStatus::colors()`, so a status reads in the same color in the form's buttons, the list's badges and the View page. A later pair for the same value replaces the earlier one.
+Colors each value by pairs of a value and a `Color`. An enum that derives `halogen::HasColor` supplies these pairs with `OrderStatus::colors()`. Reuse them in forms, tables and infolists to keep the status colors consistent. A later pair for the same value replaces the earlier one.
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.colors)
 
@@ -305,7 +297,7 @@ Shows a label in place of each value, by pairs of a value and a label, or `Order
 
 ## Dates and times
 
-Each moment shows in the viewer's locale. A `Timestamp` shows in the panel's time zone ([Time zones and formatting](../panels/time-zones.md)), and a `civil::Date` or a `civil::DateTime`, which have no zone, show the day and the wall time they hold for every viewer.
+Dates and times use the viewer’s browser locale. A `Timestamp` uses the panel’s time zone ([Time zones and formatting](../panels/time-zones.md)). A `civil::Date` or `civil::DateTime` keeps its calendar date and wall time. With `since`, a wall time is interpreted in the entry’s time zone, or the panel’s when none is set.
 
 ### `date`
 
@@ -317,7 +309,7 @@ Shows the date without the time, as "Mar 4, 2026".
 
 Shows the date and the time, as "Mar 4, 2026, 2:30 PM".
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -345,7 +337,7 @@ Shows how long ago the moment was, or how far ahead it is, as "3 days ago" or "i
 
 Writes the date of `date` or `date_time` at another length: `DateStyle::Short` ("3/4/26"), `Medium`, the default ("Mar 4, 2026"), `Long` ("March 4, 2026") or `Full` ("Wednesday, March 4, 2026"). `DateStyle` comes from `halogen::table`.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use halogen::table::DateStyle;
@@ -374,7 +366,7 @@ Shows the date on hover or focus of the value. A `tooltip` of the entry's own ta
 
 Shows the date and the time on hover or focus, under a `since`.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -402,7 +394,7 @@ Shows how long ago the moment was on hover or focus, under a `date_time`.
 
 Shows a timestamp in another IANA zone than the panel's, as the warehouse's local time beside an order placed from abroad.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -427,15 +419,15 @@ the `<entry>` entry holds a date or a wall time, which no time zone shifts, so i
 
 ### `numeric`
 
-Shows a number in the viewer's locale with a number of decimal places, as "1,234.50" for `numeric(2)`.
+Shows a number in the panel's formatting locale with a number of decimal places, as "1,234.50" for `numeric(2)`.
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.numeric)
 
 ### `money`
 
-Shows a number as an amount of a currency, by its ISO 4217 code, in the viewer's locale: `money("USD")` shows "$149.90". The amount has the currency's decimal places unless `numeric` sets others.
+Shows a number as an amount of a currency, by its ISO 4217 code, in the panel's formatting locale: `money("USD")` shows "$149.90". The amount has the currency's decimal places unless `numeric` sets others. The code is normalized to uppercase.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -445,23 +437,29 @@ TextEntry::new(Order::total).money("USD")
 # fn main() {}
 ```
 
-A code that isn't three letters fails the panel's boot with ``the currency of the `total` entry is an ISO 4217 code, such as "EUR", not "US$"``.
+A code that isn't three ASCII letters fails the panel's boot with ``the currency of the `total` entry is an ISO 4217 code, such as "EUR", not "US$"``.
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.money)
 
 ### `locale`
 
-Formats the number in a BCP 47 locale of its own rather than the viewer's, so the totals read as the customer paid them, whatever language the team uses.
+Formats the number in a BCP 47 locale of its own instead of the panel’s formatting locale.
 
-```rust,ignore
+```rust,ignore {title="src/admin/resources/orders.rs"}
+use halogen::entries::TextEntry;
+
+use crate::models::Order;
+
 TextEntry::new(Order::total).money("USD").locale("en-US")
 ```
 
-The tag is a BCP 47 language tag, as `"en-US"` or `"vi"`, or the panel fails to boot.
+The tag is a BCP 47 language tag, such as `"en-US"` or `"vi"`.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.locale)
 
 ## Lists
 
-A list column, a computed list or a relationship to many shows its items separated by commas, as "audio, wireless and 1 more" once `limit_list` cuts it.
+A list column, a computed list or a relationship to many shows its items separated by commas. `limit_list` adds a count of the hidden items.
 
 ### `list`
 
@@ -479,7 +477,7 @@ Shows a list's items one per line, after a bullet.
 
 Shows a list's first items, followed by how many more there are.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -506,7 +504,7 @@ Adds a button under a list that `limit_list` cuts, **Show 3 more**, which brings
 
 Cuts a text into a list's items at each separator, without the spaces around them and without empty items, as the comma-separated keywords of a product. The list options then apply.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -532,7 +530,7 @@ Renders the text as Markdown, then sanitizes the HTML with the [rich editor's](.
 
 Sanitizes HTML with the rich editor's allow-list, as a product's description that a `RichEditor` wrote. Images that the editor stored on a private disk show by signed URLs. The rich editor's own blocks aren't on the allow-list, so they don't show.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -551,7 +549,7 @@ TextEntry::new(Product::description)
 
 Shows a column of the record that a relation relates, as the name of a product's category. Through a relation to many it lists the column of each related record, and the list options apply, as the order numbers of a customer above.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -561,7 +559,7 @@ TextEntry::relationship(Product::category, Category::name).label("Category")
 # fn main() {}
 ```
 
-The relation is a relation method of the model, written as a path in the resource's `infolist()`, which names the entry after the relation and the column, as `category__name`. The View page loads each relation that its entries show in one query, through the related model's resource: a related record shows only when it is in that resource's [query scope](../resources/scoping.md), and only to a user whom its policy lets `view_any`. Anyone else sees the entry's placeholder. A related model without a resource in the panel shows all of its records.
+The relation is a relation method of the model, written as a path in the resource's `infolist()`, which names the entry after the relation and the column, as `category__name`. The View page loads each relation that its entries show in one query, through the related model's resource: a related record shows only when it is in that resource's [query scope](../resources/scoping.md), and only to a user whom its policy lets `view_any`. Anyone else sees the entry's placeholder. Without a related resource in the panel, the relation loads without that resource’s scope or policy check.
 
 A relationship entry shows on the View page alone, so a form that holds one doesn't compile, and an infolist that isn't a resource's, such as an action's modal content, can't name its relation:
 
@@ -575,13 +573,16 @@ an infolist can't name the relationship entry of `name`: write its relation as a
 
 Shows what a closure computes from the record, under a name that also gives the default label. Name it apart from the form's fields. A product's margin is its price less its cost, which only the admins see:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
 # fn infolist(infolist: Infolist<Product>) -> Infolist<Product> { infolist.components((
 TextEntry::state("margin", |product: &Product| {
-    product.cost.as_ref().map(|cost| product.price.clone() - cost.clone())
+    product
+        .cost
+        .as_ref()
+        .map(|cost| product.price.clone() - cost.clone())
 })
 .money("USD")
 .placeholder("No cost set")
@@ -598,14 +599,24 @@ The closure's return type is the entry's value type, so the formatting options f
 
 `TextEntry::count`, `sum`, `avg` and `exists` show a figure over a relation's records, worked out in the query that reads the record, as a subquery, rather than by loading the records:
 
-```rust,ignore
-TextEntry::count(Customer::orders).label("Orders"),
-TextEntry::sum(Order::items, OrderItem::quantity).label("Units").suffix(" units"),
-TextEntry::avg(Product::order_items, OrderItem::unit_price).label("Average price paid").money("USD"),
-TextEntry::exists(Customer::orders).label("Has ordered"),
+```rust,ignore {title="src/admin/resources/orders.rs"}
+use halogen::entries::{Infolist, TextEntry};
+
+use crate::models::{Order, OrderItem};
+
+fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+    infolist.components((
+        TextEntry::count(Order::items).label("Order lines"),
+        TextEntry::sum(Order::items, OrderItem::quantity).label("Units"),
+        TextEntry::avg(Order::items, OrderItem::unit_price)
+            .label("Average line price")
+            .money("USD"),
+        TextEntry::exists(Order::items).label("Has items"),
+    ))
+}
 ```
 
-`count` is a number, 0 when there are no records; `sum` is 0 then too, and `avg` shows the placeholder; `exists` reads **Yes** or **No**. They take the options of a number, or of a `bool` for `exists`, and match the [aggregate columns](../tables/relationship-columns.md) of a list.
+These constructors mirror the [aggregate columns](../tables/relationship-columns.md) of a list. Declare them in the resource’s `infolist` so the resource macro can load their subqueries.
 
 ## Testing
 

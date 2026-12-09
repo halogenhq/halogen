@@ -13,9 +13,16 @@ prerequisites:
 filament: Infolist
 ---
 
-An infolist shows a record and lets nobody change it. It is a list of entries, each showing one value of the record under a label: a product's name, its price as money, its status as a badge, its photos, its specifications as a table. A resource's `infolist` lays out the record's View page, an action's modal shows one above its fields, and a form can hold a few entries among its fields.
+An infolist presents a record through read-only entries. Each entry shows a value under a label. A resource’s `infolist` lays out its View page. An action’s modal shows one above its fields, and a form can hold entries among its fields.
 
-![A product's View page in Shop: the name as a headline, the photos side by side, a status badge, the price and the stock, the color swatches and the specifications table](/previews/infolists/index.png)
+```mermaid
+flowchart LR
+    Record --> Entries[Read-only entries]
+    Entries --> Infolist
+    Infolist --> View[View page]
+    Infolist --> Modal[Action modal]
+    Entries --> Form[Form beside editable fields]
+```
 
 ## An infolist in a resource
 
@@ -69,11 +76,11 @@ impl ProductResource {
 
 ## Entries are typed
 
-An entry names a model column, `Product::price`, never the string `"price"`, and its options exist only where the column's type suits them: `money("USD")` on a number, `date_time()` on a timestamp, `html()` on text, `boolean()` on a `bool`. Anything else is a compile error that names the type. Entries share their formatting and their option names with [table columns](../tables/text-column.md), so a value reads the same on the list and on the record's page.
+An entry names a model column, `Product::price`, never the string `"price"`, and its options exist only where the column's type suits them: `money("USD")` on a number, `date_time()` on a timestamp, `html()` on text, `boolean()` on a `bool`. Anything else is a compile error that names the type. Entries share formatting and option names with [table columns](../tables/text-column.md).
 
 ## The page receives what the entries show
 
-The server works out every entry's value before the page leaves it, and the page's record holds those values and nothing else: no form field, no column that no entry shows. An entry that [`visible_to`](entry-basics.md#visible_to) withholds from a user is missing from both the schema and the record, so the browser never receives it. A relationship entry loads its relation through the related resource's query scope and policy, in one query per relation. [Entry basics](entry-basics.md) lists what every entry takes.
+The server computes the entries’ values. The initial `record` holds the route key, the record-title attribute and the entries outside lazy sections. Other model columns stay on the server. [`visible_to`](entry-basics.md#visible_to) leaves an entry out of the schema and its computed state out of the response. Keep sensitive columns out of the record title and route key, which the page receives independently. A relationship entry loads its relation through the related resource's query scope and policy, in one query per relation. [Entry basics](entry-basics.md) lists what every entry takes.
 
 ## Layouts
 
@@ -81,13 +88,13 @@ An infolist lays its entries out on a grid of two columns, which `infolist.colum
 
 ## Where entries show
 
-- **The View page.** With an `infolist`, the page shows its entries. Without one, it shows the form read-only, each field as the value an entry would show.
-- **An action's modal.** `content(Infolist::new().components(..))` on an action's definition shows the record's entries above the modal's fields, as a comment to approve. See [Ask for input in a modal](../actions/modals.md).
+- **The View page.** With an `infolist`, the page shows its entries. Without one, it shows the form read-only. Most fields show their values as text; uploads, repeaters and other structured fields keep their read-only controls.
+- **An action's modal.** `content(Infolist::new().components(..))` on an action's definition shows the record's entries above the modal's fields, as an order to ship. See [Ask for input in a modal](../actions/modals.md).
 - **A form.** A `TextEntry`, `IconEntry`, `ColorEntry`, `CodeEntry` or `KeyValueEntry` can sit among the fields, which the form never validates or saves (see [Entries in forms](entry-basics.md#entries-in-forms)).
 
 ## Why it works this way
 
-Filament's infolists render on the server inside a Livewire component that holds the whole model. Halogen keeps Filament's names, `TextEntry`, `RepeatableEntry`, `placeholder`, `inline_label`, but sends the renderer a schema and the entries' values as Inertia props. What the page doesn't show never leaves the server, a policy decides each entry before the props are built, and the compiler checks every option against the column's type.
+Halogen keeps Filament's entry names and sends the renderer a schema with the entries' values as Inertia props. The server applies visibility rules before building those props. The browser needs no copy of the whole model to display the record.
 
 ## Guides
 

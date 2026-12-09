@@ -1,6 +1,6 @@
 ---
 title: IconEntry
-description: An entry that shows a value as an icon with its label, a bool as a check or a cross, and a list as a row of icons.
+description: An entry that shows a value as an icon with its label, a bool as a check or a cross, and a list as icons.
 type: reference
 related:
   - infolists/entry-basics
@@ -14,11 +14,9 @@ filament: IconEntry
 
 `IconEntry` shows a value of the record as an icon, with the value's label beside it or on hover.
 
-![A product's View page: an Active status as a green circled check labelled Active, and Featured as a green check labelled "On the home page"](/previews/infolists/icon-entry.png)
-
 ## Usage
 
-A product's View page shows its status by the icon the status has everywhere in Shop, and whether the store's home page features it as a check or a cross:
+A product’s View page shows its status icon. A check or cross shows whether the store’s home page features it:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -64,13 +62,6 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
 
 ```text
 error[E0277]: a boolean component can't show a column of type `ProductStatus`
- --> src/admin/resources/products.rs:6:58
-  |
-6 |     infolist.components((IconEntry::new(Product::status).boolean(),))
-  |                                                          ^^^^^^^ this column isn't `bool`
-  |
-  = help: the trait `halogen::Boolean` is not implemented for `ProductStatus`
-  = note: `Toggle`, `Checkbox`, `Radio::boolean`, `ToggleButtons::boolean` and `IconColumn::boolean` take a `bool` column
 ```
 
 </details>
@@ -97,7 +88,7 @@ error[E0277]: a boolean component can't show a column of type `ProductStatus`
 
 Shows `true` as a check in the success color and `false` as a cross in the danger color, named **Yes** and **No** beside the icon unless `labels` names them otherwise. Only on a `bool` column.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -113,7 +104,7 @@ IconEntry::new(Product::featured).boolean()
 
 Sets the icon of `true`, and makes the entry `boolean`.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use halogen::Icon;
@@ -148,9 +139,9 @@ Sets the color of `false`'s icon, `Color::Danger` unless set, and makes the entr
 
 ### `icons`
 
-Shows each value as an icon, by pairs of a value and an `Icon`, or `ProductStatus::icons()` for an enum that derives `halogen::HasIcon`. A value without an icon shows nothing. A later pair for the same value replaces the earlier one. [Icons](../panels/icons.md) lists the set.
+Maps values to icons with pairs of a value and an `Icon`. An enum that derives `halogen::HasIcon` supplies `ProductStatus::icons()`. A value without an icon shows the placeholder, or a dash. A later pair for the same value replaces the earlier one. [Icons](../panels/icons.md) lists the set.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use halogen::{HasColor, HasIcon, HasOptions};
@@ -174,7 +165,7 @@ Colors each value's icon, by pairs of a value and a `Color`, or `OrderStatus::co
 
 ### `labels`
 
-Names each value's icon, by pairs of a value and a label, or `OrderStatus::options()` for an enum that derives `halogen::HasOptions`. The name shows beside the icon, or with `icon_only` on hover and focus of it, and assistive technology reads it in both cases, so an icon never stands alone for someone who can't tell what it means.
+Names each icon with pairs of a value and a label. An enum that derives `halogen::HasOptions` supplies `OrderStatus::options()`. The label appears beside the icon. With `icon_only`, it appears on hover and focus. Assistive technology reads the label in both cases.
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.IconEntry.html#method.labels)
 
@@ -188,9 +179,9 @@ Shows the icon alone, with its value's label on hover and focus of it, for a com
 
 ### `size`
 
-Sets the icon's size: `IconSize::ExtraSmall`, `Small`, `Medium`, `Large`, the default, or `ExtraLarge`. `IconSize` comes from `halogen::table`.
+Sets the icon's size: `IconSize::ExtraSmall`, `Small`, `Medium`, `Large`, the default, `ExtraLarge` or `TwoExtraLarge`. `IconSize` comes from `halogen::table`.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use halogen::table::IconSize;
@@ -212,6 +203,31 @@ Lets the icons of a list run onto more lines when they don't fit on one. A list 
 ## Testing
 
 The page receives the value, not the icon: `assert_infolist_entry_state("featured", true)` checks a `bool`, and `assert_infolist_entry_state("status", "active")` an enum, as it serializes. [Entry basics](entry-basics.md#testing) shows a whole test, and [Test resource pages and writes](../testing/resources.md) covers the rest.
+
+```rust,no_run,test_harness {title="tests/product_view.rs"}
+use app::admin::resources::ProductResource;
+use app::models::{Product, User};
+use halogen::testing::prelude::*;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn a_product_shows_its_featured(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let product = create!(Product::factory() {
+        featured: true,
+    })
+    .await?;
+
+    app.halogen()
+        .show::<ProductResource>(&product.slug)
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .assert_infolist_entry_state("featured", true);
+    Ok(())
+}
+```
 
 ## See also
 

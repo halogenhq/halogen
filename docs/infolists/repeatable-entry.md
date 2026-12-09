@@ -1,6 +1,6 @@
 ---
 title: RepeatableEntry
-description: An entry that repeats its entries for each record of a relation or each item of a JSON list, as cards, a grid or the rows of a table.
+description: An entry that repeats entries for each related record or JSON list item, as cards, a grid or the rows of a table.
 type: reference
 related:
   - infolists/entry-basics
@@ -13,9 +13,7 @@ prerequisites:
 filament: RepeatableEntry
 ---
 
-`RepeatableEntry` repeats a schema of entries once for each record that a relation relates, or for each item of a JSON list.
-
-![A customer's View page: a table of their orders with the number, a status badge, the total aligned to the end and the placed date, under two address cards side by side](/previews/infolists/repeatable-entry.png)
+`RepeatableEntry` repeats a schema of entries for each related record or JSON list item.
 
 ## Usage
 
@@ -70,15 +68,15 @@ The function is the resource's `infolist` (see [Infolists](index.md#an-infolist-
 | [`grid`](#grid) | a number or `Responsive` | Lays the items out side by side |
 | [`table`](#table) | `TableColumn`s | Shows the items as a table's rows |
 | [`without_container`](#without_container) | | Drops the card around each item |
-| [`max_items_for_processing`](#max_items_for_processing), [`without_max_items_for_processing`](#without_max_items_for_processing) | `usize` | Moves or lifts the 1,000-item cap |
+| [`max_items_for_processing`](#max_items_for_processing), [`without_max_items_for_processing`](#without_max_items_for_processing) | `usize` for the cap; no argument to lift it | Moves or lifts the 1,000-item cap |
 
 `RepeatableEntry` also takes every [entry option](entry-basics.md), such as `label`, `placeholder`, `column_span_full` and `visible_to`.
 
 ## RepeatableEntry::relationship
 
-Repeats the schema for each record that a relation to many relates to the record, as a customer's orders. The relation is a relation method of the model, written as a path in the resource's `infolist()`, which names the entry after it, as `orders`.
+Repeats the schema for each record in a relation to many, such as a customer’s orders. Pass the model’s relation method as a path in the resource’s `infolist()`. The entry takes the relation’s name, such as `orders`.
 
-The View page loads the relation with the record, in one query, through the related model's resource: only the records in that resource's [query scope](../resources/scoping.md) show, and none to a user whom its policy doesn't let `view_any`, who sees the placeholder instead. A related model without a resource in the panel shows all of its records. When the related resource soft-deletes its records, the ones in the trash stay out.
+The View page loads the relation with the record, in one query, through the related model's resource: only the records in that resource's [query scope](../resources/scoping.md) show, and none to a user whom its policy doesn't let `view_any`, who sees the placeholder instead. Without a related resource in the panel, the relation loads without that resource’s scope or policy check. When the related resource soft-deletes its records, the ones in the trash stay out.
 
 An infolist that isn't a resource's, as an action modal's `content`, can't name the relation, and the panel fails to boot with:
 
@@ -92,23 +90,20 @@ The item's own entries show the item's columns and what `TextEntry::state` compu
 
 ## RepeatableEntry::new
 
-Repeats the schema for each item of a JSON list column, such as the addresses a customer ships to. The item type derives `halogen::Input`, which gives it typed columns, so the entries name its fields as they name a model's:
+Repeats the schema for each item of a JSON list column, such as the addresses a customer ships to. The item type derives `Deserialize` and `Serialize`. Deriving `halogen::Input` also gives it typed columns, so the entries name its fields as they name a model's:
 
 ```rust,standalone_crate {title="src/models/customer.rs"}
 # use app::*;
 use serde::{Deserialize, Serialize};
 
-/// An address that a customer ships to, one of the list on their record.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, halogen::Input)]
 pub struct Address {
-    /// What the customer calls it, such as "Home" or "Office".
     pub label: String,
     pub street: String,
     pub city: String,
     #[serde(default)]
     pub postal_code: Option<String>,
     pub country: String,
-    /// Where an order ships unless the customer picks another.
     #[serde(default)]
     pub primary: bool,
 }
@@ -166,15 +161,6 @@ fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
 
 ```text
 error[E0277]: a repeatable entry can't repeat a column of type `Option<String>`
- --> src/admin/resources/orders.rs:6:47
-  |
-6 |     infolist.components((RepeatableEntry::new(Order::notes),))
-  |                          -------------------- ^^^^^^^^^^^^ this column isn't a JSON list of items
-  |                          |
-  |                          required by a bound introduced by this call
-  |
-  = help: the trait `EntryItems` is not implemented for `Option<String>`
-  = note: `RepeatableEntry::new` takes a `Json<Vec<T>>` column, or an `Option` of one, of a type `T` that derives `Deserialize` and `Serialize`; `RepeatableEntry::relationship` repeats a relation's records
 ```
 
 </details>
@@ -197,13 +183,13 @@ Sets the columns that each item lays its components out in, one unless set, as [
 
 ### `grid`
 
-Lays the items out side by side: a number, of which the container shows as many as keep 14rem each, or a [`Responsive`](../forms/grid-and-flex.md) of them. The items stack, one under the other, unless set.
+Lays the items out side by side. With `grid(2)`, items stack below 28rem of container width and sit two to a row from there up. A [`Responsive`](../forms/grid-and-flex.md) sets other steps. The items stack, one under the other, unless set.
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.grid)
 
 ### `table`
 
-Shows the items as the rows of a table, with a `TableColumn` heading each component of the schema, in the same order. Each cell shows its entry without the entry's label, which the column's header gives, and screen readers still read. Call it after `schema`: the panel fails to boot when the columns don't pair off one for one with the schema's components, with ``the `orders` entry's table has a column for each component of its schema``.
+Shows the items as the rows of a table, with a `TableColumn` heading each component of the schema, in the same order. Each cell shows its entry without the entry's label, which the column's header gives, and screen readers still read. Call it after `schema`: when the columns don't pair off one for one with the schema's components, the panel fails to boot with ``the `addresses` entry's table has a column for each component of its schema``. A relationship entry takes its name from the relation later, so its message leaves the name empty.
 
 `TableColumn::new` takes the header, as words or a catalog key, and four options:
 
@@ -236,7 +222,7 @@ The cap is a guard, not a pager: a relation that grows without bound, as the ord
 
 Moves the cap, down so that a page fails early on a list that should never be long, or up for a list you know stays bounded:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -282,7 +268,10 @@ async fn a_customer_shows_their_addresses(app: Application) -> laravel::Result<(
         country: "United States".into(),
         primary: true,
     };
-    let customer = create!(Customer::factory() { addresses: Some(Json(vec![home])) }).await?;
+    let customer = create!(Customer::factory() {
+        addresses: Some(Json(vec![home])),
+    })
+    .await?;
 
     app.halogen()
         .show::<CustomerResource>(customer.id)

@@ -14,8 +14,6 @@ filament: ColorEntry
 
 `ColorEntry` shows a CSS color as a swatch beside the color's text, or a swatch for each color of a list.
 
-![A product's View page: three swatches, charcoal, sand and sage, each beside its hex code](/previews/infolists/color-entry.png)
-
 ## Usage
 
 A product in Shop comes in a few colors, which its View page shows as swatches:
@@ -58,13 +56,6 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
 
 ```text
 error[E0277]: a color column or entry can't show a column of type `i32`
- --> src/admin/resources/products.rs:6:26
-  |
-6 |     infolist.components((ColorEntry::new(Product::stock),))
-  |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this column doesn't hold colors as text
-  |
-  = help: the trait `halogen::table::Colors` is not implemented for `i32`
-  = note: `ColorColumn::new` and `ColorEntry::new` take a `String` or `Json<Vec<String>>` column, or an `Option` of one, holding CSS colors such as `#2563eb`
 ```
 
 </details>
@@ -77,6 +68,8 @@ error[E0277]: a color column or entry can't show a column of type `i32`
 | [`wrap`](#wrap) | | Lets a list's swatches run onto more lines |
 
 `ColorEntry` also takes every [entry option](entry-basics.md), such as `label`, `placeholder` and `inline_label`. It can sit among a form's fields too, as a read-only swatch (see [Entries in forms](entry-basics.md#entries-in-forms)).
+
+## Swatches
 
 ### `copyable`
 
@@ -93,6 +86,32 @@ Lets the swatches of a list run onto more lines when they don't fit on one. Only
 ## Testing
 
 The page receives the colors as the record holds them, so `assert_infolist_entry_state("colors", ["#1f2937", "#d6c7a1"])` checks a list. [Entry basics](entry-basics.md#testing) shows a whole test, and [Test resource pages and writes](../testing/resources.md) covers the rest.
+
+```rust,no_run,test_harness {title="tests/product_view.rs"}
+use app::admin::resources::ProductResource;
+use app::models::{Product, User};
+use halogen::testing::prelude::*;
+use laravel::db::Json;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn a_product_shows_its_colors(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let product = create!(Product::factory() {
+        colors: Some(Json(vec!["#1f2937".into()])),
+    })
+    .await?;
+
+    app.halogen()
+        .show::<ProductResource>(&product.slug)
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .assert_infolist_entry_state("colors", ["#1f2937"]);
+    Ok(())
+}
+```
 
 ## See also
 

@@ -14,8 +14,6 @@ filament: CodeEntry
 
 `CodeEntry` shows code, or any JSON value, read-only in the panel's monospace font, highlighted as its language.
 
-![A product's View page: a block of JSON-LD with its keys and strings highlighted, and a copy button](/previews/infolists/code-entry.png)
-
 ## Usage
 
 Shop adds JSON-LD to a product's store page for search engines, and the product's View page shows it as JSON:
@@ -42,7 +40,7 @@ The function is the resource's `infolist` (see [Infolists](index.md#an-infolist-
 
 **Binds to:** a column of any type. A text column shows its text exactly as stored, and any other value, such as a `Json<T>` column, shows as JSON, indented by two spaces.
 
-The highlighter is the code editor's, which loads in a chunk of its own on the first page that shows code, so a panel that never shows any never downloads it. A screen reader announces the code by the entry's label.
+The highlighter loads in a separate chunk on the first page that shows code. Pages without code do not download it. A screen reader announces the code by the entry’s label.
 
 ## Options
 
@@ -52,6 +50,8 @@ The highlighter is the code editor's, which loads in a chunk of its own on the f
 | [`copyable`](#copyable) | | A button that copies the code |
 
 `CodeEntry` also takes every [entry option](entry-basics.md), such as `label`, `placeholder` and `column_span_full`. It can sit among a form's fields too (see [Entries in forms](entry-basics.md#entries-in-forms)).
+
+## Code
 
 ### `language`
 
@@ -68,6 +68,35 @@ Adds a button after the code that copies it, as the page shows it, and confirms 
 ## Testing
 
 The page receives the value as the record holds it: a text column's text, or a JSON column's value, which `assert_infolist_entry_state` compares as JSON. [Entry basics](entry-basics.md#testing) shows a whole test, and [Test resource pages and writes](../testing/resources.md) covers the rest.
+
+Shop places structured data in a lazy section. Reload that section before checking its value:
+
+```rust,no_run,test_harness {title="tests/product_view.rs"}
+use app::admin::resources::ProductResource;
+use app::models::{Product, User};
+use halogen::testing::prelude::*;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn a_product_shows_its_structured_data(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let product = create!(Product::factory() {
+        structured_data: Some("{}".to_owned()),
+    })
+    .await?;
+
+    app.halogen()
+        .show::<ProductResource>(&product.slug)
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .reload_only(&["lazyEntries.search-engines"])
+        .await
+        .equals("lazyEntries.search-engines.values.structured_data", "{}");
+    Ok(())
+}
+```
 
 ## See also
 

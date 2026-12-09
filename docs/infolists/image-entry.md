@@ -1,6 +1,6 @@
 ---
 title: ImageEntry
-description: An entry that shows an image, or a list of them, from a URL or from a disk's files, with the text alternative every image needs.
+description: An entry that shows an image, or a list of them, from a URL or a disk's files, with a required text alternative.
 type: reference
 related:
   - infolists/entry-basics
@@ -15,8 +15,6 @@ roadmap: [P33]
 ---
 
 `ImageEntry` shows the image at a URL or a path in the record, or the images of a list of them.
-
-![A product's View page: four photos of headphones overlapping in a row, followed by "and 2 more"](/previews/infolists/image-entry.png)
 
 ## Usage
 
@@ -64,16 +62,6 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
 
 ```text
 error[E0277]: `ImageEntry<Product, Option<Json<Vec<String>>>>` isn't a component of an `Infolist<app::models::Product>`
- --> src/admin/resources/products.rs:6:26
-  |
-6 |     infolist.components((ImageEntry::new(Product::images).disk("public"),))
-  |              ----------  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ an infolist holds entries and layouts of them, such as `TextEntry::new(Post::title)`
-  |              |
-  |              required by a bound introduced by this call
-  |
-  = note: an infolist shows the record and writes nothing, so it holds no fields
-help: the trait `InfolistComponent<app::models::Product>` is not implemented for `ImageEntry<_, _, Undescribed>`
-      but it is implemented for `ImageEntry<_, _, Described>`
 ```
 
 </details>
@@ -111,7 +99,7 @@ Describes each image with text that assistive technology reads in its place, as 
 
 Marks the images as decorative: they add nothing that the page doesn't already say, so assistive technology skips them.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -129,9 +117,9 @@ Without `disk`, the column holds the images' URLs, which the page shows as they 
 
 ### `disk`
 
-Reads the images from a disk of your application's storage: the column holds their paths, and the View page shows them by their URLs. The files of the disk named `public` have public URLs, and any other disk's have signed URLs that last 30 minutes, so a copied link to a private disk's image stops working after that.
+Reads image paths from an application storage disk and resolves them to URLs. The disk named `public` uses public URLs. Other disks use signed URLs that expire after 30 minutes. Use `visibility` to override this choice.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -151,20 +139,26 @@ Chooses public URLs, `FileVisibility::Public`, or signed ones, `FileVisibility::
 
 ### `check_file_existence`
 
-Asks the disk whether each file is there before the page receives its URL, and leaves out a file that is gone, so the entry shows its `default_url` or its placeholder rather than a broken image. It costs one call to the disk per image.
+Asks the disk whether each file is there before the page receives its URL, using `FileStorage::exists`.
 
-```rust,ignore
+```rust,ignore {title="src/admin/resources/products.rs"}
+use halogen::entries::ImageEntry;
+
+use crate::models::Product;
+
 ImageEntry::new(Product::images)
     .alt("Photo of the product")
     .disk("public")
     .check_file_existence()
 ```
 
+[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.check_file_existence)
+
 ### `default_url`
 
 Shows the image at a URL when the record has none, as the shop's "No photo yet" picture.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -189,7 +183,7 @@ Sets each image's height in CSS pixels, 128 unless set.
 
 ### `image_width`
 
-Sets each image's width in CSS pixels. Without one, an image keeps its proportions at its height.
+Sets each image's width in CSS pixels. Without one, an image keeps its proportions unless `circular`, `square` or `stacked` crops it to its height.
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.image_width)
 
@@ -223,7 +217,7 @@ Shows a list's first images, followed by how many more there are, as "and 2 more
 
 Sets the width of the ring, in the page's background color, that sets each stacked image apart from the one it overlaps: 0 to 8 pixels, 2 unless set. A wider ring panics when the panel boots with `a stacked image's ring is at most 8 pixels wide`.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -256,6 +250,32 @@ Lets the images of a list run onto more lines when they don't fit on one.
 ## Testing
 
 The page receives each image's URL in place of its path, so `assert_infolist_entry_state("images", ..)` compares URLs: the public disk's as they are, and a private disk's signed URLs, which change with each request, are better checked with `has("record.images.0")`. [Entry basics](entry-basics.md#testing) shows a whole test, and [Test resource pages and writes](../testing/resources.md) covers the rest.
+
+```rust,no_run,test_harness {title="tests/product_view.rs"}
+use app::admin::resources::ProductResource;
+use app::models::{Product, User};
+use halogen::testing::prelude::*;
+use laravel::db::Json;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn a_product_shows_its_images(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let product = create!(Product::factory() {
+        images: Some(Json(vec!["products/headphones.jpg".into()])),
+    })
+    .await?;
+
+    app.halogen()
+        .show::<ProductResource>(&product.slug)
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .has("record.images.0");
+    Ok(())
+}
+```
 
 ## See also
 
