@@ -132,7 +132,7 @@ impl PanelDiscussions {
     pub(crate) fn of<U: PanelUser>(panel: &Arc<AnyPanel<U>>) -> Option<Self> {
         let discussions = panel.discussions.as_ref()?;
         Some(Self {
-            name: name(panel),
+            name: panel.name(),
             deliver: Arc::new(PanelDelivery {
                 panel: Arc::clone(panel),
                 store: Arc::clone(&discussions.store),
@@ -144,12 +144,6 @@ impl PanelDiscussions {
     pub(crate) fn is(&self, name: &str) -> bool {
         self.name == name
     }
-}
-
-/// The name of `panel` that its deliveries carry: its user type's and its ID type's paths, since
-/// panels of two user types may share an ID.
-pub(crate) fn name<U>(panel: &AnyPanel<U>) -> String {
-    format!("{}@{}", panel.id.name, std::any::type_name::<U>())
 }
 
 /// What delivers the notifications of the panel named `name`.

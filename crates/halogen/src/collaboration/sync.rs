@@ -109,7 +109,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         false => merge(drafts, &document, &update).await?,
     };
     if accepted && is_connected(&panel) {
-        relay(&document, &update, true).await;
+        relay(&panel.channel_path(), &document, &update, true).await;
     }
     Ok(Json(CollaborationAccepted { accepted }))
 }
@@ -136,16 +136,17 @@ fn changed_meanwhile(document: &Document<'_>) -> laravel::Error {
     ))
 }
 
-/// Tells the document's browsers of `update`, which the draft took: the others than the one that
+/// Tells the document's browsers of `update`, which the draft took, on its channel in the panel whose
+/// [channel path](crate::panel::AnyPanel::channel_path) is `channel_path`: the others than the one that
 /// sent it when `to_others`, as its own document already holds it. A relay that fails is reported,
 /// and the browsers catch up as they next sync.
-async fn relay(document: &Document<'_>, update: &[u8], to_others: bool) {
+async fn relay(channel_path: &str, document: &Document<'_>, update: &[u8], to_others: bool) {
     let relayed = CollaborationUpdated {
         update: (update.len() <= MAX_RELAYED).then(|| STANDARD.encode(update)),
     };
     let tenant = crate::tenancy::current_segment();
     let channel = channel(
-        document.panel,
+        channel_path,
         tenant.as_deref(),
         document.resource,
         document.key,
@@ -306,7 +307,7 @@ pub(crate) async fn settle_attachments<U>(panel: &AnyPanel<U>, resource: &dyn Re
             field,
         };
         match settle(&*drafts.store, &document, attachments).await {
-            Ok(Some(update)) if is_connected(panel) => relay(&document, &update, false).await,
+            Ok(Some(update)) if is_connected(panel) => relay(&panel.channel_path(), &document, &update, false).await,
             Ok(_) => {}
             Err(error) => laravel::report(error),
         }

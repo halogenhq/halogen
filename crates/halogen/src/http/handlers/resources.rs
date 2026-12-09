@@ -108,7 +108,7 @@ async fn list<U: PanelUser>(
     // reloads its rows from the first page on the event they bring.
     let listeners = match crate::broadcast::is_connected(panel) {
         true => crate::broadcast::records_listeners(
-            &panel.path,
+            &panel.channel_path(),
             crate::tenancy::current_segment().as_deref(),
             resource.slug(),
         )?,

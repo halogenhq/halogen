@@ -454,7 +454,7 @@ async fn notify<U: PanelUser>(
             NotificationAction::new(panel.trans("discussions.notifications.open", &[])).url(context.link(panel)),
         ]);
     let delivery = DiscussionDelivery {
-        panel: crate::discussions::notifications::name(panel),
+        panel: panel.name(),
         context_type: context.context_type.clone(),
         context_key: context.key.clone(),
         tenant: context.tenant.clone(),

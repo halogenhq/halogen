@@ -22,7 +22,7 @@ use crate::tenancy::{Identified, Routing};
 /// it, and the stack holds each future that carries them.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Origin {
-    /// The panel's ID type's path.
+    /// The panel's [name](AnyPanel::name).
     panel: Option<String>,
     /// The panel's own URL.
     panel_url: Option<String>,
@@ -53,7 +53,7 @@ impl Origin {
     ) -> Self {
         let root = panel.root_url("");
         Self {
-            panel: Some(panel.id.name.to_owned()),
+            panel: Some(panel.name()),
             routing: panel
                 .tenancy
                 .is_enabled()
@@ -127,7 +127,7 @@ mod tests {
     #[test]
     fn an_origin_travels_with_its_job() {
         let origin = Origin {
-            panel: Some("app::write::Write".into()),
+            panel: Some("app::write::Write@app::models::User".into()),
             panel_url: Some("http://localhost/write".into()),
             routing: None,
             tenant: Some(Box::new(Identified {

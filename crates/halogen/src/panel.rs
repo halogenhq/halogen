@@ -1934,6 +1934,24 @@ fn is_segment(segment: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
+impl<U> AnyPanel<U> {
+    /// The panel's name in the context: its ID type's and its user type's paths, as
+    /// `halogen::Admin@app::models::User`, since panels of two user types may share an ID, and two
+    /// panels on two hosts a path.
+    pub(crate) fn name(&self) -> String {
+        format!("{}@{}", self.id.name, std::any::type_name::<U>())
+    }
+
+    /// The panel's path after its domain when it has one, as `write.example.com/admin`, which its
+    /// channels' names hold, so that two panels on two hosts that share a path broadcast apart.
+    pub(crate) fn channel_path(&self) -> String {
+        match &self.domain {
+            Some(domain) => format!("{}{}", domain.to_ascii_lowercase(), self.path),
+            None => self.path.to_string(),
+        }
+    }
+}
+
 impl<U: Authenticatable + Serialize> AnyPanel<U> {
     /// The message of `key` in the request's locale, with its `:name` placeholders replaced.
     pub(crate) fn trans(&self, key: &str, replacements: &[(&str, &dyn Display)]) -> String {
@@ -2070,10 +2088,8 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
     }
 
     /// Whether the panel serves the current request, or served the request that dispatched the job.
-    fn is_current(&self) -> bool {
-        laravel::context::Context::current()
-            .and_then(|_| laravel::context::get_hidden::<String>(CURRENT))
-            .is_some_and(|current| current == self.id.name)
+    pub(crate) fn is_current(&self) -> bool {
+        current_name().is_some_and(|current| current == self.name())
     }
 
     /// Whether the panel has tenants and the request identified none, as on the page that registers a
@@ -2245,7 +2261,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I>
             store.register(app);
         }
         if panel.broadcasting {
-            crate::broadcast::listen(app, &panel.path);
+            crate::broadcast::listen(app, &panel);
         }
         if let Some(log) = &panel.activity_log {
             let without = panel
@@ -2254,7 +2270,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I>
                 .filter(|resource| !resource.has_activity_log())
                 .map(|resource| resource.slug().to_owned())
                 .collect();
-            crate::activity_log::listeners::listen(app, &panel.path, Arc::clone(&log.store), without);
+            crate::activity_log::listeners::listen(app, &panel, Arc::clone(&log.store), without);
         }
 
         // A panel that can't boot registers no routes, which could collide, so that its boot reports
@@ -2494,9 +2510,19 @@ fn root<U: Authenticatable + Serialize, P: PanelId>() -> laravel::Result<String>
     laravel::url::route(crate::http::handlers::dashboard::show::<U, P>, ())
 }
 
-/// The key of the request's or the job's panel in the context, the path of its ID type, which
+/// The key of the request's or the job's panel in the context, its [name](AnyPanel::name), which
 /// [`SetLocale`](crate::http::middleware::SetLocale) adds.
 pub(crate) const CURRENT: &str = "halogen.panel_type";
+
+/// The [name](AnyPanel::name) of the request's or the job's panel, which the context holds.
+pub(crate) fn current_name() -> Option<String> {
+    laravel::context::Context::current().and_then(|_| laravel::context::get_hidden::<String>(CURRENT))
+}
+
+/// The path of the ID type of the request's or the job's panel, as `halogen::Admin`.
+pub(crate) fn current_id() -> Option<String> {
+    current_name().map(|name| name.split('@').next().unwrap_or_default().to_owned())
+}
 
 /// The key of the own URL of the request's or the job's panel in the context, which
 /// [`SetLocale`](crate::http::middleware::SetLocale) adds, and which the URLs of the resources' pages
@@ -2585,8 +2611,6 @@ impl Panels {
             .cloned()
     }
 
-    /// The panel of the users `U` whose ID type's path is `name`, or without one, the first that
-    /// booted.
     /// The panels of the users `U`, in the order they booted.
     pub(crate) fn all<U: Send + Sync + 'static>(&self) -> Vec<Arc<AnyPanel<U>>> {
         let panels = self.0.read().unwrap_or_else(PoisonError::into_inner);
@@ -2597,6 +2621,8 @@ impl Panels {
             .collect()
     }
 
+    /// The panel of the users `U` whose ID type's path is `name`, or without one, the first that
+    /// booted.
     pub(crate) fn find<U: Send + Sync + 'static>(&self, name: Option<&str>) -> Option<Arc<AnyPanel<U>>> {
         let panels = self.0.read().unwrap_or_else(PoisonError::into_inner);
         panels
@@ -2615,7 +2641,7 @@ impl Panels {
 ///
 /// Fails when the application has no panel of the users `U`.
 pub(crate) async fn current<U: Send + Sync + 'static>() -> laravel::Result<Arc<AnyPanel<U>>> {
-    let name = laravel::context::Context::current().and_then(|_| laravel::context::get_hidden::<String>(CURRENT));
+    let name = current_id();
     let panels = laravel::resolve::<Panels>().await?;
     panels
         .find::<U>(name.as_deref())
@@ -2694,6 +2720,25 @@ mod tests {
         panels.mount(write().erased()).unwrap();
         assert!(panels.find::<User>(Some(std::any::type_name::<Write>())).is_some());
         assert_eq!(panels.find::<User>(None).unwrap().id.id, "admin");
+    }
+
+    #[test]
+    fn two_panels_on_two_hosts_at_one_path_have_names_and_channels_of_their_own() {
+        let staff = admin().domain("Admin.Example.com").path("/").erased();
+        let readers = Panel::new(any_user::<Reader>)
+            .domain("app.example.com")
+            .path("/")
+            .erased();
+        let panels = Panels::default();
+        panels.mount(Arc::clone(&staff)).unwrap();
+        panels.mount(Arc::clone(&readers)).unwrap();
+        assert_eq!(
+            staff.name(),
+            format!("{}@{}", std::any::type_name::<Admin>(), std::any::type_name::<User>())
+        );
+        assert_ne!(staff.name(), readers.name(), "two user types share the ID `admin`");
+        assert_eq!(staff.channel_path(), "admin.example.com/");
+        assert_ne!(staff.channel_path(), readers.channel_path());
     }
 
     #[test]

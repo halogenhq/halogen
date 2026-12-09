@@ -59,9 +59,7 @@ impl PanelKey {
 /// such as an action's handler, a page's `mount` or a resource's `query`, differs by panel without
 /// naming it by a string. Outside a panel's request, no panel is current.
 pub fn is_panel<P: PanelId>() -> bool {
-    laravel::context::Context::current()
-        .and_then(|_| laravel::context::get_hidden::<String>(crate::panel::CURRENT))
-        .is_some_and(|current| current == type_name::<P>())
+    crate::panel::current_id().is_some_and(|current| current == type_name::<P>())
 }
 
 #[cfg(test)]

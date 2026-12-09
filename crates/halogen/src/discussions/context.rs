@@ -113,7 +113,7 @@ pub(crate) async fn record<U: PanelUser>(
             format!("/{slug}/{route_key}/edit")
         },
         channel: broadcast::record_channel(
-            &panel.path,
+            &panel.channel_path(),
             crate::tenancy::current_segment().as_deref(),
             slug,
             &Value::String(record.key.clone()),
@@ -157,7 +157,11 @@ async fn page_under<U: PanelUser>(
             .map_or_else(|| slug.to_owned(), |navigation| navigation.label.to_owned()),
         path: format!("/{slug}"),
         url: panel.url(&format!("/{slug}/discussion")),
-        channel: broadcast::resource_channel(&panel.path, crate::tenancy::current_segment().as_deref(), slug),
+        channel: broadcast::resource_channel(
+            &panel.channel_path(),
+            crate::tenancy::current_segment().as_deref(),
+            slug,
+        ),
         key: tenant,
         tenant: under,
         can_post: true,

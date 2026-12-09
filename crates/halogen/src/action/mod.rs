@@ -1121,9 +1121,7 @@ pub(crate) fn shows_in(panel: Option<PanelKey>) -> bool {
     let Some(panel) = panel else {
         return true;
     };
-    laravel::context::Context::current()
-        .and_then(|_| laravel::context::get_hidden::<String>(crate::panel::CURRENT))
-        .is_none_or(|current| current == panel.name)
+    crate::panel::current_id().is_none_or(|current| current == panel.name)
 }
 
 /// Whether two entries of a place, each shown in one panel or in every panel, show in one panel

@@ -910,7 +910,7 @@ static RUN: LazyLock<u64> = LazyLock::new(|| RandomState::new().hash_one("haloge
 pub(crate) fn key<U>(panel: &AnyPanel<U>, attributes: &Value, tenant: Option<&str>, locale: &str) -> String {
     let mut hasher = DefaultHasher::new();
     (
-        &panel.path,
+        panel.channel_path(),
         attributes.to_string(),
         tenant,
         locale,
@@ -1343,7 +1343,7 @@ pub(crate) async fn badges_prop<U: PanelUser>(
                 && resource.can_view_any(Some(&user)).await?
             {
                 listeners.extend(crate::broadcast::records_listeners(
-                    &panel.path,
+                    &panel.channel_path(),
                     tenant,
                     resource.slug(),
                 )?);

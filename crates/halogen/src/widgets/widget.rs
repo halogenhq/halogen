@@ -624,7 +624,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
                 && resource.can_view_any(Some(user)).await?
             {
                 listeners.extend(crate::broadcast::records_listeners(
-                    &panel.path,
+                    &panel.channel_path(),
                     crate::tenancy::current_segment().as_deref(),
                     resource.slug(),
                 )?);
