@@ -54,5 +54,17 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 
             table.index(["user_id", "oauth_client_id"]);
         })
+        .await?;
+    tx.schema()
+        .create("halogen_oauth_identities", |table| {
+            table.ulid("id").primary();
+            table.foreign_id("user_id").constrained().cascade_on_delete();
+            table.string("issuer");
+            table.string("tenant").nullable();
+            table.string("subject");
+            table.timestamp("created_at");
+
+            table.unique(["issuer", "tenant", "subject"]);
+        })
         .await
 }

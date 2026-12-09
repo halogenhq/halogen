@@ -13,9 +13,10 @@ use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 
 use super::oauth_consents::server;
+use crate::ai::Grant;
+use crate::ai::oauth::enterprise::{self, AssertionRequest, JWT_BEARER};
 use crate::ai::oauth::{AuthorizationRequest, OAuthError};
 use crate::ai::resource_server::mcp_url;
-use crate::ai::{Grant, oauth};
 use crate::http::PanelUser;
 use crate::{Panel, PanelId};
 
@@ -86,10 +87,21 @@ pub async fn store<U: PanelUser, I: PanelId>(
                 )),
             },
         },
-        Some(oauth::JWT_BEARER) => match params.get("assertion") {
+        Some(JWT_BEARER) => match params.get("assertion") {
             Some(assertion) => {
-                let ip = request.ip().to_string();
-                oauth::enterprise::grant(&panel, oauth, &client, assertion, &ip).await
+                let issuer = panel.root_url("");
+                let asked = AssertionRequest {
+                    assertion,
+                    client_id: &client.client_id,
+                    issuer: &issuer,
+                    resource: &resource,
+                };
+                match enterprise::exchange(&panel, oauth.identities(), &asked, &request.ip().to_string()).await? {
+                    Ok(granted) => Ok(oauth
+                        .issue(&granted.user, &client, granted.grant, &granted.resource, true)
+                        .await?),
+                    Err(refusal) => Err(OAuthError::new(refusal.error.as_str(), refusal.reason)),
+                }
             }
             None => Err(OAuthError::invalid_request("the request has no `assertion`")),
         },

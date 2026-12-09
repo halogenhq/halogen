@@ -16,28 +16,30 @@ const COLUMNS: [&str; 8] = [
     "created_at",
 ];
 
-/// The arguments: the panel's user and the models of the other three tables, each with the name that
+/// The arguments: the panel's user and the models of the other four tables, each with the name that
 /// `halogen:install --ai` gives it in `crate::models` unless named.
 struct Args {
     user: Path,
     consents: Path,
     codes: Path,
     tokens: Path,
+    identities: Path,
 }
 
 const USAGE: &str = "#[halogen::oauth_store(user = User)]";
 
 fn parse_args(args: TokenStream) -> syn::Result<Args> {
-    let (mut user, mut consents, mut codes, mut tokens) = (None, None, None, None);
+    let (mut user, mut consents, mut codes, mut tokens, mut identities) = (None, None, None, None, None);
     syn::meta::parser(|meta: ParseNestedMeta| {
         let slot = match meta.path.get_ident().map(ToString::to_string).as_deref() {
             Some("user") => &mut user,
             Some("consents") => &mut consents,
             Some("codes") => &mut codes,
             Some("tokens") => &mut tokens,
+            Some("identities") => &mut identities,
             _ => {
                 return Err(meta.error(format!(
-                    "expected `{USAGE}`, with `consents`, `codes` and `tokens` to name other models"
+                    "expected `{USAGE}`, with `consents`, `codes`, `tokens` and `identities` to name other models"
                 )));
             }
         };
@@ -53,6 +55,7 @@ fn parse_args(args: TokenStream) -> syn::Result<Args> {
         consents: consents.unwrap_or_else(|| syn::parse_quote!(crate::models::OAuthConsent)),
         codes: codes.unwrap_or_else(|| syn::parse_quote!(crate::models::OAuthAuthorizationCode)),
         tokens: tokens.unwrap_or_else(|| syn::parse_quote!(crate::models::OAuthToken)),
+        identities: identities.unwrap_or_else(|| syn::parse_quote!(crate::models::OAuthIdentity)),
     })
 }
 
@@ -63,6 +66,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         consents,
         codes,
         tokens,
+        identities,
     } = parse_args(args)?;
     let model: ItemStruct = syn::parse2(item)?;
     check_columns(&model)?;
@@ -83,6 +87,18 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         }
     };
     let token_user = find_user(quote!(&row.user_id));
+    let enterprise = quote!(::halogen::ai::oauth::enterprise);
+    let identity_of = quote! {
+        {
+            let query = #identities::query()
+                .filter(#identities::issuer.eq(identity.issuer.as_str()))
+                .filter(#identities::subject.eq(identity.subject.as_str()));
+            match &identity.tenant {
+                #some(tenant) => query.filter(#identities::tenant.eq(tenant.as_str())),
+                #none => query.filter(#identities::tenant.is_null()),
+            }
+        }
+    };
 
     let to_client = quote! {
         |row: #clients| #oauth::OAuthClient {
@@ -335,6 +351,36 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 #ok(codes + tokens)
             }
         }
+
+        impl #enterprise::EnterpriseIdentityStore<#user> for #clients {
+            async fn find(
+                identity: &#enterprise::EnterpriseIdentity,
+            ) -> ::laravel::Result<::core::option::Option<#user>> {
+                let #some(row) = #identity_of.first().await? else {
+                    return #ok(#none);
+                };
+                #user::query()
+                    .filter(#user_meta.key.eq(::core::clone::Clone::clone(&row.user_id)))
+                    .first()
+                    .await
+            }
+
+            async fn find_verified(email: &str) -> ::laravel::Result<::core::option::Option<#user>> {
+                let user = #user::query().filter(#user::email.eq(email)).first().await?;
+                #ok(user.filter(|user| ::laravel::auth::MustVerifyEmail::has_verified_email(user)))
+            }
+
+            async fn link(identity: &#enterprise::EnterpriseIdentity, user: &#user) -> ::laravel::Result<()> {
+                if #identity_of.first().await?.is_none() {
+                    let user_id = #user_key;
+                    let issuer = ::core::clone::Clone::clone(&identity.issuer);
+                    let tenant = ::core::clone::Clone::clone(&identity.tenant);
+                    let subject = ::core::clone::Clone::clone(&identity.subject);
+                    ::laravel::model::create!(#identities { user_id, issuer, tenant, subject }).await?;
+                }
+                #ok(())
+            }
+        }
     })
 }
 
@@ -398,6 +444,14 @@ mod tests {
             "{tokens}"
         );
         assert!(tokens.contains("crate :: models :: OAuthToken :: query ()"), "{tokens}");
+        assert!(
+            tokens.contains("enterprise :: EnterpriseIdentityStore < User > for OAuthClient"),
+            "{tokens}"
+        );
+        assert!(
+            tokens.contains("crate :: models :: OAuthIdentity :: query ()"),
+            "{tokens}"
+        );
     }
 
     #[test]

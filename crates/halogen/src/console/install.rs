@@ -872,8 +872,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {{
 
 /// The models of the panel's OAuth server, by their module and name: the clients, which carry the
 /// store, the users' consents, the authorization codes and the tokens, whose hashes their JSON leaves
-/// out.
-fn oauth_models(key: &UserKey) -> [(&'static str, &'static str, String); 4] {
+/// out, and the identity provider's users linked to the panel's.
+fn oauth_models(key: &UserKey) -> [(&'static str, &'static str, String); 5] {
     let ids = match key.ty {
         "Uuid" => "{Ulid, Uuid}",
         _ => "Ulid",
@@ -989,12 +989,34 @@ pub struct OAuthToken {{
 "
             ),
         ),
+        (
+            "oauth_identity",
+            "OAuthIdentity",
+            format!(
+                "use laravel::model::model;
+use laravel::str::{ids};
+use laravel::time::Timestamp;
+
+/// A user of an organization's identity provider, by its issuer, tenant and subject, linked to the
+/// panel's user whom its grants act as.
+#[model(table = \"halogen_oauth_identities\")]
+pub struct OAuthIdentity {{
+    pub id: Ulid,
+    pub user_id: {ty},
+    pub issuer: String,
+    pub tenant: Option<String>,
+    pub subject: String,
+    pub created_at: Timestamp,
+}}
+"
+            ),
+        ),
     ]
 }
 
 /// The migration of the OAuth server's tables. A client's consents, codes and tokens go with it, and
-/// a user's with the user. The server finds a code or a token by its hash, and a user's consent to a
-/// client is one row.
+/// a user's with the user, their identity provider's links included. The server finds a code or a
+/// token by its hash, a user's consent to a client is one row, and so is an identity's link.
 fn oauth_migration(key: &UserKey) -> String {
     format!(
         "use laravel::db::Transaction;
@@ -1052,6 +1074,18 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {{
             table.timestamp(\"created_at\");
 
             table.index([\"user_id\", \"oauth_client_id\"]);
+        }})
+        .await?;
+    tx.schema()
+        .create(\"halogen_oauth_identities\", |table| {{
+            table.ulid(\"id\").primary();
+            table.{column}(\"user_id\").constrained().cascade_on_delete();
+            table.string(\"issuer\");
+            table.string(\"tenant\").nullable();
+            table.string(\"subject\");
+            table.timestamp(\"created_at\");
+
+            table.unique([\"issuer\", \"tenant\", \"subject\"]);
         }})
         .await
 }}
@@ -1969,9 +2003,10 @@ pub struct User {
         assert!(tokens.contains("    #[serde(skip)]\n    pub refresh_token_hash: Option<String>,\n"));
         assert_eq!(
             project.read(MODELS),
-            "mod access_token;\nmod oauth_authorization_code;\nmod oauth_client;\nmod oauth_consent;\nmod oauth_token;\n\
-             mod user;\n\npub use access_token::AccessToken;\npub use oauth_authorization_code::OAuthAuthorizationCode;\n\
-             pub use oauth_client::OAuthClient;\npub use oauth_consent::OAuthConsent;\npub use oauth_token::OAuthToken;\n\
+            "mod access_token;\nmod oauth_authorization_code;\nmod oauth_client;\nmod oauth_consent;\nmod oauth_identity;\n\
+             mod oauth_token;\nmod user;\n\npub use access_token::AccessToken;\n\
+             pub use oauth_authorization_code::OAuthAuthorizationCode;\npub use oauth_client::OAuthClient;\n\
+             pub use oauth_consent::OAuthConsent;\npub use oauth_identity::OAuthIdentity;\npub use oauth_token::OAuthToken;\n\
              pub use user::User;\n"
         );
         let [tokens_migration, oauth_migration] = &migrations(&project)[..] else {
@@ -1991,6 +2026,7 @@ pub struct User {
         assert!(migration.contains(".create(\"halogen_oauth_consents\""));
         assert!(migration.contains("table.unique([\"user_id\", \"oauth_client_id\"]);"));
         assert!(migration.contains("table.string(\"refresh_token_hash\").length(64).nullable().unique();"));
+        assert!(migration.contains("table.unique([\"issuer\", \"tenant\", \"subject\"]);"));
         assert!(
             notes
                 .iter()

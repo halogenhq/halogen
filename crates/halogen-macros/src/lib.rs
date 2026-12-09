@@ -767,7 +767,8 @@ pub fn access_token(args: TokenStream, item: TokenStream) -> TokenStream {
 
 /// Makes a `#[model]` the table of the clients of a panel's OAuth 2.1 authorization server, and
 /// implements the server's store over it and the models of the users' consents, the authorization
-/// codes and the tokens, which `halogen:install --ai` writes with their migration:
+/// codes, the tokens and the identity provider's users linked to the panel's, which
+/// `halogen:install --ai` writes with their migration:
 ///
 /// ```ignore
 /// #[model(table = "halogen_oauth_clients")]
@@ -790,13 +791,17 @@ pub fn access_token(args: TokenStream, item: TokenStream) -> TokenStream {
 /// ```
 ///
 /// The macro implements `halogen::ai::oauth::OAuthStore<User>` for the model, with typed queries
-/// that filter a user's consents by the user's key and find a code or a token by its SHA-256 alone.
+/// that filter a user's consents by the user's key and find a code or a token by its SHA-256 alone,
+/// and `halogen::ai::oauth::enterprise::EnterpriseIdentityStore<User>`, which finds the user of an
+/// identity provider's subject by its link, or the first time by a verified email address: the user
+/// model needs an `email` column and `MustVerifyEmail`.
 ///
 /// Arguments:
 ///
 /// - `user`: the panel's user model, `crate::models::User` by default.
-/// - `consents`, `codes` and `tokens`: the models of the other tables, `crate::models::OAuthConsent`,
-///   `OAuthAuthorizationCode` and `OAuthToken` by default.
+/// - `consents`, `codes`, `tokens` and `identities`: the models of the other tables,
+///   `crate::models::OAuthConsent`, `OAuthAuthorizationCode`, `OAuthToken` and `OAuthIdentity` by
+///   default.
 #[proc_macro_attribute]
 pub fn oauth_store(args: TokenStream, item: TokenStream) -> TokenStream {
     oauth_store::expand(args.into(), item.into())

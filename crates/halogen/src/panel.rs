@@ -21,6 +21,7 @@ use crate::ModelColumn;
 use crate::action::PageActions;
 use crate::activity_log::{ActivityLog, ActivityLogStore};
 use crate::ai::oauth::OAuthStore;
+use crate::ai::oauth::enterprise::EnterpriseIdentityStore;
 use crate::ai::{AccessTokenStore, AccessTokens, Mcp, OAuth};
 use crate::auth::confirmation;
 use crate::auth::email_change::EmailChangeRoutes;
@@ -1681,10 +1682,11 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
 
     /// Keeps the tables of the panel's OAuth 2.1 authorization server, which [`Mcp::oauth`] turns
     /// on, in the host type `S`, which `#[halogen::oauth_store]` declares over the models that
-    /// `halogen:install --ai` writes: the clients, the users' consents, the authorization codes and
-    /// the tokens. `halogen:prune` deletes the codes and tokens that expired or were revoked more than
-    /// a day ago.
-    pub fn oauth_store<S: OAuthStore<U>>(mut self) -> Self {
+    /// `halogen:install --ai` writes: the clients, the users' consents, the authorization codes,
+    /// the tokens, and the links between an organization's identity provider's users and the panel's,
+    /// which its grant finds a user through. `halogen:prune` deletes the codes and tokens that expired
+    /// or were revoked more than a day ago.
+    pub fn oauth_store<S: OAuthStore<U> + EnterpriseIdentityStore<U>>(mut self) -> Self {
         self.oauth = Some(OAuth::of::<S>());
         self
     }

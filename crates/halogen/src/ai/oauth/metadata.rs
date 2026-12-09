@@ -3,13 +3,8 @@
 
 use serde_json::{Value, json};
 
+use super::enterprise::{ID_JAG_PROFILE, JWT_BEARER};
 use crate::ai::{Mcp, Scope};
-
-/// The grant type of an identity provider's assertion (RFC 7523).
-pub(crate) const JWT_BEARER: &str = "urn:ietf:params:oauth:grant-type:jwt-bearer";
-
-/// The profile of that grant that MCP's Enterprise-Managed Authorization extension names.
-const ID_JAG: &str = "urn:ietf:params:oauth:grant-profile:id-jag";
 
 /// The four scopes' wire names.
 fn scopes() -> Vec<&'static str> {
@@ -55,7 +50,7 @@ pub(crate) fn authorization_server_metadata(issuer: &str, mcp: &Mcp, enterprise:
         metadata["registration_endpoint"] = json!(format!("{issuer}/oauth/register"));
     }
     if enterprise {
-        metadata["authorization_grant_profiles_supported"] = json!([ID_JAG]);
+        metadata["authorization_grant_profiles_supported"] = json!([ID_JAG_PROFILE]);
     }
     metadata
 }
@@ -107,6 +102,9 @@ mod tests {
             metadata["grant_types_supported"],
             json!(["authorization_code", "refresh_token", JWT_BEARER])
         );
-        assert_eq!(metadata["authorization_grant_profiles_supported"], json!([ID_JAG]));
+        assert_eq!(
+            metadata["authorization_grant_profiles_supported"],
+            json!([ID_JAG_PROFILE])
+        );
     }
 }

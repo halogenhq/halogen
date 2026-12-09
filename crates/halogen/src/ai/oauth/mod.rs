@@ -19,8 +19,8 @@
 //! panel moves to it and this module goes.
 
 mod authorization;
-mod client_metadata;
-pub(crate) mod enterprise;
+pub mod client_metadata;
+pub mod enterprise;
 mod metadata;
 mod store;
 
@@ -35,12 +35,14 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 pub(crate) use authorization::{AuthorizationError, AuthorizationRequest, PendingAuthorization, redirect_with};
-pub(crate) use metadata::{JWT_BEARER, authorization_server_metadata, protected_resource_metadata};
+pub(crate) use metadata::{authorization_server_metadata, protected_resource_metadata};
 pub use store::{
     AuthorizationCode, AuthorizationCodeRow, ConnectedClient, OAuthClient, OAuthClientRow, OAuthCredential, OAuthStore,
     OAuthToken, OAuthTokenRow,
 };
 
+use self::client_metadata::ClientMetadataError;
+use self::enterprise::{EnterpriseIdentities, EnterpriseIdentityStore};
 use self::store::{Store, UserOAuthStore};
 use super::{Grant, Mcp};
 use crate::events::{self, AiClientAuthorized, AiClientRevoked, AiScopeElevated};
@@ -68,12 +70,14 @@ const _: () = assert!(
 /// the access token that a request to the MCP server carries.
 pub struct OAuth<U> {
     store: Arc<dyn UserOAuthStore<U>>,
+    identities: EnterpriseIdentities<U>,
 }
 
 impl<U> Clone for OAuth<U> {
     fn clone(&self) -> Self {
         Self {
             store: Arc::clone(&self.store),
+            identities: self.identities.clone(),
         }
     }
 }
@@ -148,6 +152,7 @@ impl OAuthError {
     fn status(&self) -> StatusCode {
         match self.error {
             "invalid_client" => StatusCode::UNAUTHORIZED,
+            "temporarily_unavailable" => StatusCode::SERVICE_UNAVAILABLE,
             _ => StatusCode::BAD_REQUEST,
         }
     }
@@ -183,11 +188,19 @@ impl<U> OAuth<U> {
 }
 
 impl<U: Authenticatable> OAuth<U> {
-    /// The server over the store that the host type `S` implements.
-    pub fn of<S: OAuthStore<U>>() -> Self {
+    /// The server over the store that the host type `S` implements, which links an identity
+    /// provider's users to the panel's too.
+    pub fn of<S: OAuthStore<U> + EnterpriseIdentityStore<U>>() -> Self {
         Self {
             store: Arc::new(Store::<S, U>(std::marker::PhantomData)),
+            identities: EnterpriseIdentities::of::<S>(),
         }
+    }
+
+    /// The links between an identity provider's users and the panel's, which an identity
+    /// provider's grant finds its user through.
+    pub(crate) fn identities(&self) -> &EnterpriseIdentities<U> {
+        &self.identities
     }
 
     /// The clients that `user` let act as them, the newest first, with what each may do.
@@ -297,10 +310,18 @@ impl<U: Authenticatable> OAuth<U> {
     /// The client whose `client_id` a request sends: one known by its metadata document, which the
     /// server fetches and keeps up to date, or with dynamic registration on, one that registered.
     pub(crate) async fn client(&self, mcp: &Mcp, client_id: &str) -> Result<OAuthClient, OAuthError> {
-        if client_id.starts_with("https://") {
-            let document = client_metadata::fetch(client_id)
+        if client_metadata::is_client_id_url(client_id) {
+            let document = client_metadata::client_metadata(client_id)
                 .await
-                .map_err(|error| OAuthError::invalid_client(format!("the client's metadata document: {error}")))?;
+                .map_err(|error| match error {
+                    ClientMetadataError::Invalid(reason) => {
+                        OAuthError::invalid_client(format!("the client's metadata document: {reason}"))
+                    }
+                    ClientMetadataError::Unavailable(reason) => OAuthError::new(
+                        "temporarily_unavailable",
+                        format!("the client's metadata document: {reason}"),
+                    ),
+                })?;
             let row = OAuthClientRow {
                 client_id: client_id.to_owned(),
                 name: document.client_name.unwrap_or_else(|| host_of(client_id)),
@@ -556,6 +577,10 @@ mod tests {
     fn a_token_error_is_json_with_its_status() {
         assert_eq!(OAuthError::invalid_client("unknown").status(), StatusCode::UNAUTHORIZED);
         assert_eq!(OAuthError::invalid_grant("used").status(), StatusCode::BAD_REQUEST);
+        assert_eq!(
+            OAuthError::new("temporarily_unavailable", "the document").status(),
+            StatusCode::SERVICE_UNAVAILABLE
+        );
         assert_eq!(OAuthError::invalid_grant("used").to_string(), "invalid_grant: used");
     }
 

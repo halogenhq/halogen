@@ -10,6 +10,7 @@ mod meetup;
 mod oauth_authorization_code;
 mod oauth_client;
 mod oauth_consent;
+mod oauth_identity;
 mod oauth_token;
 mod post;
 mod publication;
@@ -33,6 +34,7 @@ pub use meetup::{Audience, Level, Meetup, MeetupFactory, MeetupKind, MeetupPolic
 pub use oauth_authorization_code::OAuthAuthorizationCode;
 pub use oauth_client::OAuthClient;
 pub use oauth_consent::OAuthConsent;
+pub use oauth_identity::OAuthIdentity;
 pub use oauth_token::OAuthToken;
 pub use post::{Post, PostFactory, PostPolicy, Stage, Visibility};
 pub use publication::{Publication, PublicationFactory};
