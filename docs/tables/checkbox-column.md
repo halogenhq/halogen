@@ -23,7 +23,11 @@ use halogen::table::{CheckboxColumn, Table, TextColumn};
 
 use crate::models::{Product, ProductPolicy};
 
-#[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
+#[halogen::resource(
+    model = Product,
+    policy = ProductPolicy,
+    record_title_attribute = Product::name
+)]
 impl ProductResource {
     fn form(form: Form<Product>) -> Form<Product> {
         form.components((

@@ -23,7 +23,11 @@ use halogen::table::{ColorColumn, Table, TextColumn};
 
 use crate::models::{Product, ProductPolicy};
 
-#[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
+#[halogen::resource(
+    model = Product,
+    policy = ProductPolicy,
+    record_title_attribute = Product::name
+)]
 impl ProductResource {
     fn form(form: Form<Product>) -> Form<Product> {
         form.components((TextInput::new(Product::name).required().max_length(255),))
@@ -32,7 +36,10 @@ impl ProductResource {
     fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
             TextColumn::new(Product::name).searchable(),
-            ColorColumn::new(Product::colors).label("Comes in").copyable().wrap(),
+            ColorColumn::new(Product::colors)
+                .label("Comes in")
+                .copyable()
+                .wrap(),
         ))
     }
 }
@@ -123,7 +130,9 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn the_list_shows_the_colors_a_product_comes_in(app: Application) -> laravel::Result<()> {
+async fn the_list_shows_the_colors_a_product_comes_in(
+    app: Application,
+) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
     let colors = Json(vec!["#1f2937".to_owned(), "#f5f5f4".to_owned()]);
     create!(Product::factory() { colors: Some(colors) }).await?;

@@ -23,7 +23,11 @@ use halogen::table::{Table, TextColumn, TextInputColumn};
 
 use crate::models::{Product, ProductPolicy};
 
-#[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
+#[halogen::resource(
+    model = Product,
+    policy = ProductPolicy,
+    record_title_attribute = Product::name
+)]
 impl ProductResource {
     fn form(form: Form<Product>) -> Form<Product> {
         form.components((
@@ -35,7 +39,9 @@ impl ProductResource {
     fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
             TextColumn::new(Product::name).searchable(),
-            TextInputColumn::new(Product::stock).suffix("units").width("8rem"),
+            TextInputColumn::new(Product::stock)
+                .suffix("units")
+                .width("8rem"),
         ))
     }
 }
@@ -44,7 +50,7 @@ impl ProductResource {
 
 After a count of the shelves, an admin corrects each product's stock in its row. The input writes when the user leaves it or presses Enter, if the text changed, and Escape puts the record's value back. The write goes through the form's field of the same column, as the edit page's save of that one field, so the field's rules check the value: a stock of `-3` breaks `min_value(0)`, and its error shows under the input while the record keeps its count. The policy's `update`, the field's `editable_by`, the save's hooks and events, and the row's version apply too, and the toast "Product saved" confirms a write that passes.
 
-An integer column asks the browser for a number, and a `Decimal` column opens a phone's decimal keyboard. An empty input writes `NULL` on a nullable column.
+An integer or float column asks the browser for a number, and a `Decimal` column opens a phone's decimal keyboard. An empty input writes `NULL` on a nullable column.
 
 [Edit records in the table](editable-cells.md) explains the write, its errors and its conflicts for every editable column.
 
@@ -116,7 +122,9 @@ Opens a phone's keyboard of one kind: `InputMode::Tel` for a phone number, `Nume
 # use halogen::schema::InputMode;
 # use halogen::table::TextInputColumn;
 # fn main() {
-TextInputColumn::new(Customer::phone).input_mode(InputMode::Tel).placeholder("No phone");
+TextInputColumn::new(Customer::phone)
+    .input_mode(InputMode::Tel)
+    .placeholder("No phone");
 # }
 ```
 
@@ -150,7 +158,9 @@ Text before the input, such as a currency's sign. It isn't part of the value.
 # use app::models::Product;
 # use halogen::table::TextInputColumn;
 # fn main() {
-TextInputColumn::new(Product::price).prefix("$").width("9rem");
+TextInputColumn::new(Product::price)
+    .prefix("$")
+    .width("9rem");
 # }
 ```
 

@@ -25,7 +25,11 @@ use halogen::{HasColor, HasIcon};
 
 use crate::models::{Order, OrderPolicy, OrderStatus};
 
-#[halogen::resource(model = Order, policy = OrderPolicy, record_title_attribute = Order::number)]
+#[halogen::resource(
+    model = Order,
+    policy = OrderPolicy,
+    record_title_attribute = Order::number
+)]
 impl OrderResource {
     fn form(form: Form<Order>) -> Form<Order> {
         form.components((TextInput::new(Order::number).required().max_length(20),))
@@ -134,7 +138,9 @@ Sizes the icons, from `IconSize::ExtraSmall`, 12 pixels, to `IconSize::TwoExtraL
 # use halogen::table::{IconColumn, IconSize};
 # use halogen::HasIcon;
 # fn main() {
-IconColumn::new(Order::status).icons(OrderStatus::icons()).size(IconSize::Small);
+IconColumn::new(Order::status)
+    .icons(OrderStatus::icons())
+    .size(IconSize::Small);
 # }
 ```
 
@@ -205,7 +211,8 @@ Picks the record's icon, in place of the icon by value.
 IconColumn::new(Order::status)
     .icons(OrderStatus::icons())
     .icon_using(|order: &Order| {
-        (order.status.is_open() && order.notes.is_some()).then_some(Icon::MessageSquare)
+        (order.status.is_open() && order.notes.is_some())
+            .then_some(Icon::MessageSquare)
     });
 # }
 ```
@@ -264,13 +271,17 @@ Draws an icon for each item of a list column, keyed by item, on one line. A cust
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
+use halogen::HasIcon;
 use halogen::form::{Form, TextInput};
 use halogen::table::{IconColumn, IconSize, Table, TextColumn};
-use halogen::HasIcon;
 
 use crate::models::{ContactChannel, Customer, CustomerPolicy};
 
-#[halogen::resource(model = Customer, policy = CustomerPolicy, record_title_attribute = Customer::name)]
+#[halogen::resource(
+    model = Customer,
+    policy = CustomerPolicy,
+    record_title_attribute = Customer::name
+)]
 impl CustomerResource {
     fn form(form: Form<Customer>) -> Form<Customer> {
         form.components((TextInput::new(Customer::name).required().max_length(255),))

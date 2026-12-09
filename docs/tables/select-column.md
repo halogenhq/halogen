@@ -19,13 +19,17 @@ roadmap: [P26]
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
+use halogen::HasOptions;
 use halogen::form::{Form, TextInput, ToggleButtons};
 use halogen::table::{SelectColumn, Table, TextColumn};
-use halogen::HasOptions;
 
 use crate::models::{Order, OrderPolicy, OrderStatus};
 
-#[halogen::resource(model = Order, policy = OrderPolicy, record_title_attribute = Order::number)]
+#[halogen::resource(
+    model = Order,
+    policy = OrderPolicy,
+    record_title_attribute = Order::number
+)]
 impl OrderResource {
     fn form(form: Form<Order>) -> Form<Order> {
         form.components((
@@ -37,7 +41,9 @@ impl OrderResource {
     fn table(table: Table<Order>) -> Table<Order> {
         table.columns((
             TextColumn::new(Order::number).searchable(),
-            SelectColumn::new(Order::status).enum_options().width("10rem"),
+            SelectColumn::new(Order::status)
+                .enum_options()
+                .width("10rem"),
         ))
     }
 }
@@ -181,8 +187,8 @@ Adds the column's stored text to the table's search. Only on a `String` or `Opti
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
 use app::models::{Order, OrderStatus, User};
-use halogen::testing::prelude::*;
 use halogen::Status;
+use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
@@ -191,14 +197,21 @@ async fn the_staff_move_an_order_to_processing(app: Application) -> laravel::Res
     let order = Order::factory().create().await?;
 
     app.halogen()
-        .update_column::<OrderResource, _>(&order.number, Order::status, OrderStatus::Processing)
+        .update_column::<OrderResource, _>(
+            &order.number,
+            Order::status,
+            OrderStatus::Processing,
+        )
         .acting_as(&staff)
         .from("/admin/orders")
         .follow_redirects()
         .await
         .assert_halogen()
         .assert_notified(Status::Success, "Order saved");
-    assert_eq!(Order::find_or_fail(order.id).await?.status, OrderStatus::Processing);
+    assert_eq!(
+        Order::find_or_fail(order.id).await?.status,
+        OrderStatus::Processing
+    );
 
     app.halogen()
         .update_column::<OrderResource, _>(&order.number, Order::status, "lost")

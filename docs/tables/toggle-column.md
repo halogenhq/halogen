@@ -23,7 +23,11 @@ use halogen::table::{Table, TextColumn, ToggleColumn};
 
 use crate::models::{Product, ProductPolicy};
 
-#[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
+#[halogen::resource(
+    model = Product,
+    policy = ProductPolicy,
+    record_title_attribute = Product::name
+)]
 impl ProductResource {
     fn form(form: Form<Product>) -> Form<Product> {
         form.components((
@@ -146,13 +150,18 @@ Lets users sort the list by the column, `false` before `true` in ascending order
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
 use app::models::{Product, User};
-use halogen::testing::prelude::*;
 use halogen::Status;
+use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn an_admin_features_a_product_from_the_list(app: Application) -> laravel::Result<()> {
-    let (admin, staff) = (User::factory().create().await?, User::factory().staff().create().await?);
+async fn an_admin_features_a_product_from_the_list(
+    app: Application,
+) -> laravel::Result<()> {
+    let (admin, staff) = (
+        User::factory().create().await?,
+        User::factory().staff().create().await?,
+    );
     let product = Product::factory().create().await?;
 
     app.halogen()

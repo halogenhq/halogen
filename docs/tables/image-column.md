@@ -24,7 +24,11 @@ use halogen::table::{ImageColumn, Table, TextColumn};
 
 use crate::models::{Product, ProductPolicy};
 
-#[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
+#[halogen::resource(
+    model = Product,
+    policy = ProductPolicy,
+    record_title_attribute = Product::name
+)]
 impl ProductResource {
     fn form(form: Form<Product>) -> Form<Product> {
         form.components((TextInput::new(Product::name).required().max_length(255),))
@@ -103,7 +107,9 @@ The text that screen readers read in each image's place. It is the same for ever
 # use app::models::Product;
 # use halogen::table::ImageColumn;
 # fn main() {
-ImageColumn::new(Product::images).alt("Product photo").disk("public");
+ImageColumn::new(Product::images)
+    .alt("Product photo")
+    .disk("public");
 # }
 ```
 
@@ -117,7 +123,10 @@ Marks the images as decorative: they add nothing that the row doesn't say in tex
 # use app::models::Product;
 # use halogen::table::ImageColumn;
 # fn main() {
-ImageColumn::new(Product::images).decorative().disk("public").limit(1);
+ImageColumn::new(Product::images)
+    .decorative()
+    .disk("public")
+    .limit(1);
 # }
 ```
 
@@ -135,7 +144,9 @@ Files on the `public` disk load from their public URLs. Files on any other disk 
 # use app::models::Product;
 # use halogen::table::ImageColumn;
 # fn main() {
-ImageColumn::new(Product::images).alt("Product photo").disk("public");
+ImageColumn::new(Product::images)
+    .alt("Product photo")
+    .disk("public");
 # }
 ```
 
@@ -194,7 +205,11 @@ Sets the height and the width to the same number of pixels.
 # use app::models::Product;
 # use halogen::table::ImageColumn;
 # fn main() {
-ImageColumn::new(Product::images).decorative().disk("public").image_size(32).limit(1);
+ImageColumn::new(Product::images)
+    .decorative()
+    .disk("public")
+    .image_size(32)
+    .limit(1);
 # }
 ```
 
@@ -272,9 +287,19 @@ async fn the_list_shows_a_products_photos(app: Application) -> laravel::Result<(
     let photos = Json(vec!["products/aria-front.jpg".to_owned()]);
     create!(Product::factory() { images: Some(photos) }).await?;
 
-    let page = app.halogen().index::<ProductResource>().acting_as(&admin).await;
-    let url = page.assert_halogen().prop("records.data.0.images.0").cloned();
-    assert!(url.is_some_and(|url| url.as_str().is_some_and(|url| url.ends_with("aria-front.jpg"))));
+    let page = app
+        .halogen()
+        .index::<ProductResource>()
+        .acting_as(&admin)
+        .await;
+    let url = page
+        .assert_halogen()
+        .prop("records.data.0.images.0")
+        .cloned();
+    assert!(url.is_some_and(|url| {
+        url.as_str()
+            .is_some_and(|url| url.ends_with("aria-front.jpg"))
+    }));
     Ok(())
 }
 ```
