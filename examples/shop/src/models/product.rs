@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
 use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
@@ -64,6 +66,17 @@ pub struct Product {
     pub images: Option<Json<Vec<String>>>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    /// What the shop pays its supplier for one, which only the admins see.
+    pub cost: Option<Decimal>,
+    /// The colors the product comes in, as CSS colors such as `#1f2937`.
+    pub colors: Option<Json<Vec<String>>>,
+    /// Words the store's search matches besides the name, such as "earbuds" for headphones,
+    /// joined by commas as the page's meta keywords read.
+    pub keywords: Option<String>,
+    /// The specifications table of the store page, as "Weight" and "250 g".
+    pub specifications: Option<Json<BTreeMap<String, String>>>,
+    /// JSON-LD that the store page adds to the product's own for search engines.
+    pub structured_data: Option<String>,
 
     #[belongs_to]
     pub category: BelongsTo<Category>,
@@ -80,6 +93,15 @@ pub struct ProductPolicy;
 impl ProductPolicy {
     pub fn view_any(_user: &User) -> bool {
         true
+    }
+
+    pub fn view(_user: &User, _product: &Product) -> bool {
+        true
+    }
+
+    /// What the shop pays for its products is the admins' business.
+    pub fn view_cost(user: &User) -> bool {
+        user.is_admin()
     }
 
     pub fn create(user: &User) -> Access {
