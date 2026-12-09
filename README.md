@@ -95,7 +95,9 @@ cargo run -- migrate:fresh --seed --force
 cargo run -- serve --port 8001
 ```
 
-Open `http://127.0.0.1:8001/admin` and log in with any of the [logins](#logins).
+Open `http://localhost:8001/admin` and log in with any of the [logins](#logins). Passkeys need the `localhost` name, since WebAuthn refuses an IP address as their relying party.
+
+The lists, the forms and the toasts follow the other staff's writes once the app broadcasts through Reverb. Set `BROADCAST_CONNECTION=reverb` and the `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`, `REVERB_HOST`, `REVERB_PORT` and `REVERB_SCHEME` of the [broadcasting guide](https://laravel.com/rust/docs/broadcasting#configuration) in `.env`, then run Laravel's local Reverb server beside the app with `cargo run -- reverb:start`. Without it the lists poll.
 
 ## Building the theme
 
@@ -197,7 +199,9 @@ Playwright builds nothing, so prepare a run first:
 3. Set `DATABASE_URL` in the environment to a database that the run is allowed to empty. Without it the config refuses to start the app, so a run can never empty the database that `.env` names.
 4. Start Docker. `visual.spec.ts` takes its screenshots in the same browser on every machine: the config starts Playwright's Linux image, at the release that `e2e/` installs, as one more web server on port `E2E_PORT` + 1000, and each renderer's `visual.spec.ts` project drives the browser inside it. The baselines in `__screenshots__/react/` come from the image's arm64 build, which runs natively on an Apple silicon Mac and on CI's arm64 runner.
 
-The config then runs `migrate:fresh --seed` and serves the app on port 8001, or on `E2E_PORT` when that is set, giving each further renderer the next port. The server runs with `QUEUE_CONNECTION=sync`, with `APP_URL` set to its own address and with no Node on its `PATH`. It writes its stderr to `SERVER_LOG`, where the `log` mailer leaves the links that `auth-pages.spec.ts` and `multi-factor-authentication.spec.ts` follow.
+The config then runs `migrate:fresh --seed` and serves the app at `http://localhost:8001`, or on `E2E_PORT` when that is set, giving each further renderer the next port. The address is `localhost` rather than `127.0.0.1` because the panel's passkeys take the page's host as their relying party, and WebAuthn accepts a domain there, never an IP address. The server runs with `QUEUE_CONNECTION=sync`, with `APP_URL` set to its own address and with no Node on its `PATH`. It writes its stderr to `SERVER_LOG`, where the `log` mailer leaves the links that `auth-pages.spec.ts` and `multi-factor-authentication.spec.ts` follow.
+
+The panel broadcasts its writes through a Reverb server of the run's own: the config starts the app's `reverb:start`, which the `reverb` feature of `laravel-rust` adds, on `127.0.0.1` 2000 ports above `E2E_PORT`, or on `REVERB_PORT` when that is set, and gives the app the same `REVERB_*` credentials with `BROADCAST_CONNECTION=reverb`. The realtime scenarios need it, and the lists that poll keep polling beside it.
 
 ```sh
 cargo build -p halogen-demo            # or --no-default-features --features mysql or sqlite

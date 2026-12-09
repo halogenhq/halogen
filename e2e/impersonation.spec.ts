@@ -3,7 +3,9 @@
 // admin's own row offers no impersonation.
 import { expect, logIn, records, test } from './support';
 
-test('an admin sees the panel as a writer, then stops', async ({ page }) => {
+test('an admin sees the panel as a writer, then stops', async ({ page, errors }) => {
+    // The run leads to the impersonation's signed link as an Inertia location visit, whose 409 the browser reports.
+    errors.allow(/status of 409/);
     const staff = records(page.getByRole('table', { name: 'Staff', exact: true }));
     await logIn(page);
     await page.goto('/admin/staff?search=An%20Pham');

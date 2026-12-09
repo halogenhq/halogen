@@ -17,13 +17,16 @@ async function staffPage(browser: Browser, email: string) {
 const title = (page: Page) => page.getByLabel('Title', { exact: true });
 const excerpt = (page: Page) => page.getByLabel('Excerpt', { exact: true });
 
-/** Saves the page's edit form and waits for the edit page it lands back on. */
-async function save(page: Page) {
+/**
+ * Saves the page's edit form with its button, which `label` names in the user's language, and waits for the edit page
+ * it lands back on.
+ */
+async function save(page: Page, label = 'Save changes') {
     const edit = page.url().split('?')[0];
     const landed = page.waitForResponse(
         (response) => response.request().method() === 'GET' && response.url().split('?')[0] === edit,
     );
-    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await page.getByRole('button', { name: label, exact: true }).click();
     await landed;
 }
 
@@ -38,10 +41,10 @@ test("another editor's save goes into the fields the user left alone", async ({ 
     await minh.goto(edit);
     await expect(linh.getByRole('group', { name: 'Also here' }), 'the other editor is shown').toBeVisible();
 
-    // Linh retitles the post while Minh writes its excerpt and saves.
+    // Linh retitles the post while Minh, who reads the panel in Vietnamese, writes its excerpt and saves.
     await title(linh).fill(`Live draft ${run}, retitled`);
     await excerpt(minh).fill('A first teaser.');
-    await save(minh);
+    await save(minh, 'Lưu thay đổi');
     await expect(excerpt(linh), 'the untouched excerpt takes the saved value').toHaveValue('A first teaser.');
     await expect(title(linh), "the title being typed keeps the user's value").toHaveValue(
         `Live draft ${run}, retitled`,
@@ -51,7 +54,7 @@ test("another editor's save goes into the fields the user left alone", async ({ 
     // Both change the excerpt: Linh's form keeps hers and says who saved theirs.
     await excerpt(linh).fill('My teaser.');
     await excerpt(minh).fill('Their teaser.');
-    await save(minh);
+    await save(minh, 'Lưu thay đổi');
     const review = linh.getByRole('button', { name: 'Review changes' });
     await expect(review, 'the conflict shows a banner').toBeVisible();
     await expect(linh.getByText(/Minh Nguyen.* saved this/)).toBeVisible();
@@ -71,8 +74,12 @@ test("another editor's save goes into the fields the user left alone", async ({ 
     await expect(excerpt(minh)).toHaveValue('My teaser.');
     await expect(title(minh)).toHaveValue(`Live draft ${run}, retitled`);
 
-    // A delete tells the other form that the post is gone.
-    await minh.getByRole('button', { name: 'Xóa', exact: true }).click();
-    await minh.getByRole('alertdialog').getByRole('button', { name: 'Xóa', exact: true }).click();
+    // A delete, from the header's "More" menu where destructive actions go apart, tells the other form that the post is
+    // gone. Minh's reloaded form first joins the post's channels and its article's document, as it does before anyone
+    // works in it.
+    await minh.waitForLoadState('networkidle');
+    await minh.getByRole('group', { name: 'Thao tác của trang' }).getByRole('button', { name: 'Thêm' }).click();
+    await minh.getByRole('menuitem', { name: 'Xóa', exact: true }).click();
+    await minh.getByRole('alertdialog').getByRole('button', { name: 'Xóa post', exact: true }).click();
     await expect(linh.getByText(/Minh Nguyen.* deleted this record/)).toBeVisible();
 });

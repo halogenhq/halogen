@@ -2,19 +2,25 @@
 // role from the Staff list, the run leads to the confirm page, which asks for her authenticator app's code since she
 // has one, and the list opens the Change role modal on An Pham again once she answers. Within the confirmation's time
 // her next change runs at once, which puts An Pham back as an author, as the seed has her.
-import { SECRETS, expect, freshCode, logIn, records, test, toast } from './support';
+import { SECRETS, expect, freshCode, passChallenge, records, test, toast } from './support';
 
-test('a role change waits for the admin to confirm it is them, then resumes', async ({ page }) => {
+test('a role change waits for the admin to confirm it is them, then resumes', async ({ browser }) => {
+    // A login of its own rather than the run's shared session, where another scenario may have confirmed it's her.
+    const page = await (await browser.newContext()).newPage();
     const staff = records(page.getByRole('table', { name: 'Staff', exact: true }));
     const row = staff.filter({ hasText: 'An Pham' });
     const modal = page.getByRole('dialog', { name: 'Change their role' });
     const role = modal.getByRole('combobox', { name: 'Role' });
-    await logIn(page);
+    await page.goto('/admin/login');
+    await page.getByLabel('Email address').fill('test@example.com');
+    await page.getByLabel('Password', { exact: true }).fill('password');
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await passChallenge(page);
     await page.goto('/admin/staff?search=An%20Pham');
 
     await row.getByRole('button', { name: 'Open actions' }).click();
     await page.getByRole('menuitem', { name: 'Change role' }).click();
-    await expect(role, 'the modal opens on her current role').toHaveValue('Author');
+    await expect(role, 'the modal opens on her current role').toHaveText('Author');
     await role.click();
     await page.getByRole('option', { name: 'Editor', exact: true }).click();
     await modal.getByRole('button', { name: 'Change role' }).click();
@@ -26,7 +32,7 @@ test('a role change waits for the admin to confirm it is them, then resumes', as
 
     // The confirmation resumes on the list, with the modal open again on An Pham.
     await page.waitForURL((url) => url.pathname === '/admin/staff');
-    await expect(role, 'the modal opens again on her role, which the first run left as it was').toHaveValue('Author');
+    await expect(role, 'the modal opens again on her role, which the first run left as it was').toHaveText('Author');
     await role.click();
     await page.getByRole('option', { name: 'Editor', exact: true }).click();
     await modal.getByRole('button', { name: 'Change role' }).click();

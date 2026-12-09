@@ -17,11 +17,27 @@ const renderers = ['react'];
 // `migrate:fresh --seed` and write its stderr to SERVER_LOG.
 const port = Number(process.env.E2E_PORT ?? 8001);
 const server = process.env.BASE_URL;
-const baseURL = (index: number) => server ?? `http://127.0.0.1:${port + index}`;
+// On `localhost` rather than an IP address, which WebAuthn refuses as a passkey's relying party: the panel's relying
+// party is the host the browser is on.
+const baseURL = (index: number) => server ?? `http://localhost:${port + index}`;
 // The `log` mailer writes the emails, and so the links that `auth-pages.spec.ts` follows, to the server's stderr.
 process.env.SERVER_LOG ??= join(tmpdir(), `halogen-demo-e2e-${port}.log`);
 const target = process.env.CARGO_TARGET_DIR ?? fileURLToPath(new URL('../../../target', import.meta.url));
 const demo = join(target, 'debug/halogen-demo');
+
+// The panel broadcasts its writes through a Reverb server of the run's own, which the demo starts with laravel-rust's
+// `reverb:start` 2000 ports above it, or on REVERB_PORT. The realtime scenarios need it; the lists that poll keep
+// polling beside it.
+const reverbPort = Number(process.env.REVERB_PORT ?? port + 2000);
+const reverb = {
+    BROADCAST_CONNECTION: 'reverb',
+    REVERB_APP_ID: 'the-forge',
+    REVERB_APP_KEY: 'the-forge-key',
+    REVERB_APP_SECRET: 'the-forge-secret',
+    REVERB_HOST: '127.0.0.1',
+    REVERB_PORT: String(reverbPort),
+    REVERB_SCHEME: 'http',
+};
 
 // Rendering differs between operating systems, so the screenshots come from one browser wherever the suite runs:
 // Playwright's Linux image, of the release installed here, which `run-server` serves from Docker. The visual scenarios
@@ -76,6 +92,23 @@ export default defineConfig({
     webServer: [
         ...(server
             ? []
+            : [
+                  {
+                      command: `exec "${demo}" reverb:start`,
+                      cwd: '..',
+                      port: reverbPort,
+                      env: {
+                          ...reverb,
+                          REVERB_SERVER_HOST: '127.0.0.1',
+                          REVERB_SERVER_PORT: String(reverbPort),
+                          DATABASE_URL: database(),
+                          PATH: '/usr/bin:/bin',
+                      },
+                      timeout: 60_000,
+                  },
+              ]),
+        ...(server
+            ? []
             : renderers.map((_, index) => ({
                   command: `"${demo}" migrate:fresh --seed --force && exec "${demo}" serve --port ${port + index} 2> "${process.env.SERVER_LOG}"`,
                   // The demo's directory, for its `.env`.
@@ -83,6 +116,7 @@ export default defineConfig({
                   url: `${baseURL(index)}/admin/login`,
                   // Without Node on its PATH, which proves that the host needs none.
                   env: {
+                      ...reverb,
                       APP_URL: baseURL(index),
                       DATABASE_URL: database(),
                       QUEUE_CONNECTION: 'sync',

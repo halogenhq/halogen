@@ -60,7 +60,8 @@ test("a writer's message reaches his editor's open sheet without a reload", asyn
         minhSheet.getByRole('article', { name: 'Bao Le' }),
         'the message arrives in the other browser without a reload',
     ).toContainText(`cold-start numbers? ${run}`);
-    await expect(minhSheet.getByRole('status').filter({ hasText: 'New message from Bao Le' })).toBeAttached();
+    // The page's live region, which every announcement shares, reads it out.
+    await expect(minh.getByRole('status').filter({ hasText: 'New message from Bao Le' })).toBeAttached();
 
     await audit(bao, 'the discussion sheet');
 });
