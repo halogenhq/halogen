@@ -10,6 +10,12 @@ import { expect, logIn, records, test } from './support';
 
 test.use({ locale: 'en-US' });
 
+/**
+ * The posts list narrowed to Bao Le's articles on WebAssembly components, which the seed pays 2,500,000 đồng each, so
+ * that the posts that earlier scenarios created don't push them off the first page.
+ */
+const PAID_POSTS = '/admin/forge/posts?search=WebAssembly+components';
+
 /** An amount of đồng as Vietnamese writes it: dots between the thousands, then a no-break space and the sign. */
 const VIETNAMESE_DONG = /^\d{1,3}(\.\d{3})* ₫$/;
 
@@ -33,7 +39,7 @@ test("an admin reads and types the writers' fees in her language", async ({ page
     const fees = page.getByRole('region', { name: 'Writer fees this month' });
     await expect(fees.getByText(VIETNAMESE_DONG).first(), 'the Writer fees widget writes đồng in Vietnamese').toBeVisible();
 
-    await page.goto('/admin/forge/posts');
+    await page.goto(PAID_POSTS);
     const table = page.getByRole('table', { name: 'Posts', exact: true });
     const paid = records(table).filter({ has: page.getByRole('cell', { name: '2.500.000 ₫', exact: true }) });
     await expect(paid.first(), "the posts' fee column writes the fee in Vietnamese").toBeVisible();
@@ -52,7 +58,7 @@ test("an admin reads and types the writers' fees in her language", async ({ page
     await expect(fee, 'with no error under it').toHaveAttribute('aria-invalid', 'false');
 
     await chooseLanguage(page, 'English', 'Lưu thay đổi', 'Save changes');
-    await page.goto('/admin/forge/posts');
+    await page.goto(PAID_POSTS);
     await expect(
         records(page.getByRole('table', { name: 'Posts', exact: true })).getByRole('cell', {
             name: '₫2,500,000',
