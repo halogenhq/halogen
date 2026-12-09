@@ -87,20 +87,21 @@ pub fn panel() -> Panel<User> {
 | Area | Methods | Page |
 |---|---|---|
 | Identity and access | `new`, `id`, `path`, `domain`, `renderer` | [Run several panels](multiple-panels.md) |
-| Accounts | `login`, `without_login`, `password_reset`, `email_verification`, `registration`, `profile`, `multi_factor_authentication`, `social_login`, `impersonation`, `guest_access` | [Users and access](../users-and-access/index.md) |
-| Tenants | `tenant`, `tenant_domain`, `tenant_registration`, `tenant_profile`, `tenant_billing_provider`, `requires_tenant_subscription` | [Multi-tenancy](tenancy.md) |
-| Pages | `resource`, `dashboard`, `page`, `page_with`, `custom_page`, `custom_page_with`, `home_url`, `home_url_using` | This section |
+| Accounts | `login`, `login_route_slug`, `login_rate_limit`, `without_login`, `password_reset`, `password_reset_pages`, `request_password_reset_route_slug`, `reset_password_route_slug`, `email_verification`, `email_change_verification`, `password_confirmation`, `registration`, `registration_route_slug`, `profile`, `multi_factor_authentication`, `social_login`, `impersonation`, `guest_access`, `without_revealable_passwords` | [Users and access](../users-and-access/index.md) |
+| Tenants | `tenant`, `tenant_slug_attribute`, `tenant_route_prefix`, `tenant_domain`, `tenant_middleware`, `tenant_menu_items`, `without_tenant_menu`, `without_tenant_switcher`, `tenant_registration`, `tenant_profile`, `tenant_billing_provider`, `tenant_billing_route_slug`, `requires_tenant_subscription` | [Multi-tenancy](tenancy.md) |
+| Pages | `resource`, `configured_resource`, `resource_create_page_redirect`, `resource_edit_page_redirect`, `dashboard`, `page`, `page_with`, `custom_page`, `custom_page_with`, `home_url`, `home_url_using` | This section |
 | Navigation | `navigation_groups`, `navigation_item`, `navigation_using`, `top_navigation`, `without_navigation`, `without_topbar`, `sub_navigation_position` | [Organize the navigation](navigation.md) |
 | User menu | `user_menu_items`, `user_menu_position`, `without_user_menu`, `user_name`, `user_avatar` | [Customize the user menu](user-menu.md) |
-| Brand | `brand_name`, `brand_logo`, `favicon`, `colors`, `font`, `default_theme_mode`, `density`, `theme`, `icons` | [Brand a panel](branding.md) |
+| Brand | `brand_name`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `brand_logo_collapsed`, `favicon`, `touch_icon`, `theme_color`, `manifest`, `colors`, `font`, `mono_font`, `serif_font`, `default_theme_mode`, `without_theme_switcher`, `without_dark_mode`, `force_dark_mode`, `density`, `theme`, `icons` | [Brand a panel](branding.md) |
 | Layout | `max_content_width`, `simple_page_max_content_width`, `sidebar` | [Set the layout](layout.md) |
 | Keyboard | `global_search_key_bindings`, `global_search_debounce`, `without_global_search` | [Command palette and keyboard shortcuts](command-palette.md) |
 | Errors | `error_notification`, `without_error_notifications`, `notifications_position`, `without_breadcrumbs` | [Error pages and breadcrumbs](errors-and-breadcrumbs.md) |
-| Language and time | `locale`, `locale_using`, `translations`, `catalog`, `timezone`, `timezone_using` | [Translate a panel](languages.md), [Time zones and formatting](time-zones.md) |
-| Requests and writes | `middleware`, `auth_middleware`, `content_security_policy`, `database_transactions`, `form_defaults`, `unsaved_changes_alerts`, `max_pending_upload_bytes`, `files_disk` | [Add middleware and change requests](middleware.md) |
-| Notifications and realtime | `database_notifications`, `broadcasting` | [Database notifications](../notifications/database.md), [Realtime and collaboration](../realtime-and-collaboration/index.md) |
-| Shared data | `saved_views`, `activity_log`, `discussions`, `collaboration_drafts` | [Save and share views](../tables/saved-views.md), [Keep an activity log](../realtime-and-collaboration/activity-log.md) |
-| Extensions | `asset_module`, `stylesheet`, `render_hook`, `plugin`, `routes`, `authenticated_routes`, `boot_using` | [Extending Halogen](../extending/index.md) |
+| Language and time | `locale`, `locale_using`, `translations`, `catalog`, `formatting_locale`, `formatting_locale_using`, `timezone`, `timezone_using` | [Translate a panel](languages.md), [Time zones and formatting](time-zones.md) |
+| Requests and writes | `middleware`, `auth_middleware`, `content_security_policy`, `database_transactions`, `form_defaults`, `unsaved_changes_alerts`, `without_history_encryption`, `max_pending_upload_bytes`, `files_disk`, `allow_public_files_disk` | [Add middleware and change requests](middleware.md) |
+| Notifications and realtime | `database_notifications`, `database_notifications_position`, `database_notifications_polling_interval`, `without_database_notifications_polling`, `broadcasting` | [Database notifications](../notifications/database.md), [Realtime and collaboration](../realtime-and-collaboration/index.md) |
+| Shared data | `saved_views`, `activity_log`, `activity_log_page`, `activity_log_retention`, `discussions`, `discussion_mail`, `collaboration_drafts`, `collaboration_draft_retention` | [Save and share views](../tables/saved-views.md), [Keep an activity log](../realtime-and-collaboration/activity-log.md), [Discuss records and pages](../realtime-and-collaboration/discussions.md) |
+| AI and APIs | `mcp`, `api`, `without_ui`, `assistant` | [Serve an MCP server](../ai-and-apis/mcp-server.md), [Serve an HTTP API](../ai-and-apis/http-api.md), [Add the in-panel assistant](../ai-and-apis/assistant.md) |
+| Extensions | `asset_module`, `stylesheet`, `render_hook`, `render_hook_using`, `plugin`, `routes`, `authenticated_routes`, `boot_using` | [Extending Halogen](../extending/index.md) |
 | Operations | `readiness_route`, `exports_retention` | [Deploy a panel](../production/deployment.md) |
 
 docs.rs lists every method with its signature: [`Panel` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.Panel.html).

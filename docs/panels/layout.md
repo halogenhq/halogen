@@ -120,8 +120,11 @@ Every page has the same header: its breadcrumbs, its heading, and its actions in
 
 A page paints before the renderer's script has loaded. The server writes a frame of the layout into the page's HTML from the props it already holds: the sidebar with the brand and the navigation the user may see, narrowed if the user narrowed it, the bar above the page, and pulsing placeholders where the content goes. The login pages get a card of placeholders instead. The frame uses the design tokens and nothing else, so it looks the same whichever renderer takes over. Screen readers skip it, and its placeholders hold still when the system asks for reduced motion. An error page has no frame, since its layout depends on whether the panel admits the user.
 
+The same HTML preloads the visited page's script chunks with `modulepreload`, so the browser fetches them beside the renderer's entry rather than after it.
+
 From then on, a visit loads only the next page's props:
 
+- A clicked link or row is marked at once. When the next page takes more than about 300 ms, a placeholder shaped like that kind of page, such as a list or a form, holds its place until it arrives.
 - A navigation link prefetches its page while the pointer rests on it. A table row prefetches its record's page as the mouse button goes down, so a pointer that sweeps across a list starts nothing.
 - A list's create button paints the empty create form at once, from the form the list already holds, while the server sends the rest. Anything typed in the meantime stays in the form.
 - After a visit to another page, the focus moves to its heading, and screen readers announce its title, as after a full page load. A visit that keeps the URL, such as a sort or a save that fails validation, leaves the focus where it was.

@@ -118,7 +118,9 @@ What each function does, and what the page does without it:
 | `table()` | A table under the form. | None |
 | `navigation_badge(user)` | A badge on the page's item, which loads after the page. May be `async`. | None |
 
-With the panel's `database_transactions()`, `submit` and the page's actions run in a database transaction, so an error in any of them rolls back every query it ran. A field's [form action](../forms/form-actions.md) works in a schema page's form as in a resource's.
+With the panel's `database_transactions()`, `submit` and the page's actions run in a database transaction, so an error in any of them rolls back every query it ran.
+
+A page's form takes the fields a resource's form takes. A field's [form action](../forms/form-actions.md) works as in a resource's form. A [relationship select](../forms/relationship-select.md) and a select whose [options follow another field](../forms/dependent-options.md) load their options from routes of the page's own, and a `unique` rule checks its table as it does on a resource.
 
 ## Show a table under the form
 
@@ -157,7 +159,7 @@ impl LowStockPage {
 # fn main() {}
 ```
 
-`PageTable::resource` shows the resource's records in the resource's own table, narrowed as a [table widget](../dashboards-and-widgets/table-widgets.md) narrows them. Each row keeps its link to the record's edit page and the resource's row actions. The table needs a user whom the resource's policy lets list its records, and the whole page answers `403` to anyone else, so give such a page a `policy` that admits no one beyond the resource's `view_any`, as `ProductPolicy::view_any` does here.
+`PageTable::resource` shows the resource's records in the resource's own table, narrowed as a [table widget](../dashboards-and-widgets/table-widgets.md) narrows them. Each row keeps its link to the record's edit page and the resource's row actions. A user whom the resource's policy doesn't let list its records sees the page without the table, as a widget they may not view is left out. The page's own `policy` decides who opens it, here everyone who reads the catalog.
 
 `PageTable::source(source, table)` shows rows that come from elsewhere, such as a report from a payment provider's API, through a [`TableSource`](../tables/client-side.md). Those rows have no record pages and no row actions. The panel won't boot when the table sorts, searches or filters in a way the source doesn't offer.
 
@@ -315,7 +317,7 @@ A panel that registers the page with `page_with` gives it another slug, label, g
 laravel make:halogen-page Settings --form
 ```
 
-The command writes the page into `src/admin/pages/settings.rs` with a data struct, a `TextInput`, `mount` and `submit`, registers it on the panel, and writes a test in `tests/settings_page.rs` that opens the form and saves it. Without a flag it writes a page with an empty form. `--read-only` writes a page that shows its data in an entry and has no `submit`. `--panel Write` writes the page for the panel whose ID type is `Write`, in that panel's module.
+The command writes the page into `src/admin/pages/settings.rs` with a data struct, a `TextInput`, `mount` and `submit`, registers it on the panel, and writes a test in `tests/settings_page.rs` that opens the form and saves it. Without a flag it writes a page with an empty form. `--read-only` writes a page that shows its data in an entry and has no `submit`. `--panel Warehouse` writes the page for the panel whose ID type is `Warehouse`, in that panel's module.
 
 A schema page needs no frontend code, so it renders alike under every renderer. A page that a form and a table can't express, such as a screen that reads a barcode scanner, is a [custom page](custom-pages.md).
 

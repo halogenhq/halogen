@@ -127,7 +127,7 @@ The cluster's item takes its place in the navigation as a resource's item does, 
 
 ## Order the sub-navigation
 
-The cluster's sub-navigation lists the members the user may open: a resource under its policy's `view_any`, and a page under its `policy`. They come in the order of their `navigation_sort`, lowest first, then in the order the panel registers them, the resources before the pages. Each shows its navigation label and icon, and the open page is marked as current. A member with `navigation = false` stays out of the list, and its URLs go on working.
+The cluster's sub-navigation lists the members the user may open: a resource under its policy's `view_any`, and a page under its `policy`. They come in the order of their `navigation_sort`, lowest first, then in the order the panel registers them, the resources before the pages. Each shows its navigation label, its icon and its [navigation badge](navigation.md#show-a-count-beside-an-item), and the open page is marked as current. A member with `navigation = false` stays out of the list, and its URLs go on working.
 
 Shop's staff read the catalog, so they see all three members. A user whose policy denies `view_any` on categories would find Products and Low stock alone under the Catalog item.
 
@@ -160,7 +160,6 @@ Under the `lg` breakpoint, a sub-navigation is always a row above the content, w
 - A custom page or a dashboard joins none.
 - A [record page](../resources/record-pages.md) shows in its record's sub-navigation, and joins none.
 - A [nested resource](../resources/nested-resources.md) lives under its parent's record, so it joins none. Let its parent join the cluster instead.
-- A member's navigation badge doesn't show, since the member has no item of its own.
 
 The panel won't boot in these cases, and names the types:
 

@@ -11,6 +11,7 @@ related:
 prerequisites:
   - panels
 filament: Navigation
+roadmap: [P50]
 ---
 
 Arrange what the panel's users find in its navigation: the order of its resources and pages, the groups they fall into, the counts beside them, and links of your own.
@@ -192,6 +193,26 @@ pub fn panel() -> Panel<User> {
 ```
 
 `NavigationItem::resource::<CategoryResource>()` is the item of a resource the panel registers, and `NavigationItem::page::<SettingsPage>()` that of a page or a dashboard. Added with `navigation_item`, it takes the place of the item the resource or page shows by itself, and keeps that item's label, icon, group, sort and badge unless it sets its own. It still shows only to the users whom the resource's `view_any`, or the page's policy, allows. A user who can't see the parent sees the child in its own place in the group.
+
+A resource or a schema page can name its parent in its own macro instead, with `navigation_parent_item`. Its `navigation_active_icon` gives its item another icon while its page is open, as `active_icon` does for a link:
+
+```rust,ignore {title="src/admin/resources/categories.rs"}
+#[halogen::resource(
+    model = Category,
+    policy = CategoryPolicy,
+    simple,
+    navigation_group = Department::Catalog,
+    navigation_parent_item = ProductResource,
+    navigation_icon = Icon::FolderTree,
+    navigation_active_icon = Icon::FolderOpen,
+    record_title_attribute = Category::name
+)]
+impl CategoryResource {
+    // …
+}
+```
+
+`#[halogen::page]` takes the same two arguments. The parent is a type, so a parent that doesn't exist fails to compile, and the boot checks below apply as they do to `parent_item`.
 
 The navigation nests one level, and a child sits in its parent's group. The boot fails, naming the item, for each of these:
 
