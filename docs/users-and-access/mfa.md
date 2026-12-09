@@ -70,7 +70,7 @@ Each provider uses columns on the user model. Derives implement the traits that 
 | `EmailAuthentication` | `HasEmailAuthentication` | `has_email_authentication: bool` |
 | `PasskeyAuthentication` | `HasPasskeys` | `passkeys: Option<Json<Vec<halogen::auth::Passkey>>>` |
 
-The secrets, the recovery codes and the passkeys are `#[serde(skip)]`, so no page ever sends them. The app's derive and the passkeys' also read `email`, which names the account in the authenticator. Shop's user:
+The secrets, the recovery codes and the passkeys are `#[serde(skip)]`, so no page ever sends them. The app and passkey derives also read `email` to name the account. Shop’s user has these columns:
 
 ```rust,standalone_crate {title="src/models/user.rs"}
 # use app::*;
@@ -142,7 +142,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-## The challenge
+## Pass the challenge
 
 A user with a factor on isn't logged in by their password. The login leads them to `{panel}/multi-factor-authentication/challenge`, which logs them in once a provider accepts their answer:
 
@@ -155,7 +155,7 @@ Every logged-in route asks for the challenge too, of a session that logged in an
 
 A user whom `required_for` covers and who has no factor on sees `{panel}/multi-factor-authentication/set-up` on every page until they turn one on there. The challenge, the set-up and the logout are exempt, so a user is never sent in a loop.
 
-## Codes from an authenticator app
+## Offer codes from an authenticator app
 
 `AppAuthentication` gives codes that any authenticator app reads from a QR code: six digits, SHA-1, a new code every 30 seconds, accepted one period before or after the current time. A code passes once: the step that passed goes into the user's row through a conditional update, so the same code fails afterwards, on any server. The secret is encrypted with `APP_KEY`.
 
@@ -181,7 +181,7 @@ pub fn app_codes() -> AppAuthentication<User> {
 # fn main() {}
 ```
 
-## Codes by email
+## Offer codes by email
 
 `EmailAuthentication` mails a six-digit code when the challenge opens. It lasts 4 minutes unless `code_expiry_minutes(n)` sets another duration. The cache stores its hash for that browser's session, so another browser cannot use it.
 
@@ -189,17 +189,17 @@ pub fn app_codes() -> AppAuthentication<User> {
 
 The email is `halogen::mail::EmailAuthenticationCode`, sent through the queue, so a [worker](../production/workers.md) must run, to the address the user model converts into.
 
-## Passkeys
+## Offer passkeys
 
 `PasskeyAuthentication` lets users confirm it's them with a fingerprint, their face, a PIN or a security key, on WebAuthn. Users add, name and remove passkeys on their profile, and the challenge offers **Use passkey**.
 
-- The passkeys' relying party is `APP_URL`'s host, so they work only on that host, and only over HTTPS or on `localhost`. A passkey made on `staging.example.com` doesn't open `example.com`.
+- Halogen derives the relying-party ID from the URL generator’s host and checks the ceremony against its origin. During a request, these come from the request’s scheme and host; outside one, they come from `APP_URL`. Use the same origin for registration and login, over HTTPS or on `localhost`. A passkey made on `staging.example.com` does not open `example.com`.
 - An assertion must match one of the user's registered passkeys. WebAuthn checks its signature and counter. Authenticators that report zero counters are accepted; a counter is not proof that a passkey has never been copied.
 - Each ceremony is kept for 5 minutes, for the browser that started it, and passes once.
 
 Passkeys come with the `passkeys` [Cargo feature](../reference/cargo-features.md), on by default.
 
-## A provider of your own
+## Add a provider of your own
 
 `provider(..)` adds a second factor of yours, such as codes by text message, which the challenge offers beside the built-in ones. It implements `MultiFactorAuthenticationProvider`:
 

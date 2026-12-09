@@ -9,10 +9,9 @@ related:
   - testing/accounts
 prerequisites:
   - actions/write-an-action
-filament: requiresConfirmation
 ---
 
-Ask a logged-in user to confirm it's them before an action whose damage would be hard to undo, such as cancelling an order.
+Require a recent identity check before a sensitive action, such as cancelling an order.
 
 Before you start: the action is a type of yours, as [Write an action](../actions/write-an-action.md) shows.
 
@@ -103,7 +102,7 @@ pub fn panel() -> Panel<User> {
 
 Use a positive span with a fixed length, such as minutes or hours. A non-positive span, or one containing months or years, panics while the panel is built.
 
-## What's kept and checked
+## Check the session and failure limits
 
 - The session keeps when the user confirmed, and for which user. An admin [acting as another user](impersonation.md) brings no confirmation of their own along, and the other user's account has none until it confirms.
 - Nothing else is stored.

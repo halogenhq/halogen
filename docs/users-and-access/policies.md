@@ -48,7 +48,6 @@ impl OrderPolicy {
         }
     }
 
-    /// Hands an order to the carrier, once it has been paid for or packed.
     pub fn ship(_user: &User, order: &Order) -> Access {
         match order.status.is_open() {
             true => Access::allow(),
@@ -91,14 +90,14 @@ These take a policy method without a record, as a function path such as `AdminPo
 | `create` | `&User` | Yes | |
 | `update` | `&User, &Order` | Yes | |
 | `delete` | `&User, &Order` | Yes | |
-| `view` | `&User, &Order` | With `view = true` | `update` stands for it |
+| `view` | `&User, &Order` | With `view = true` | Without `view = true`, read checks use `update` |
 | `restore` | `&User, &Order` | With `soft_deletes` | |
 | `force_delete` | `&User, &Order` | With `soft_deletes` | |
 | `reorder` | `&User` | With a reorderable table | |
 | `export` | `&User` | No | Allowed, after `view_any` |
 | `import` | `&User` | No | `create`, or `view_any` for an import that only updates |
 | `share_views` | `&User` | No | Denied |
-| `view_activity` | `&User, &Order` | No | `view` |
+| `view_activity` | `&User, &Order` | No | The resource’s read access: `view`, or `update` |
 | `discuss` | `&User, &Order` | No | The read access: `view`, or `update` |
 | `moderate_discussion` | `&User, &Order` | No | Denied |
 
@@ -132,7 +131,7 @@ These take a policy method without a record. Fields are checked when building th
 | A field's `visible_to(ability)` | The field and its value are left out of the page, and a save neither validates nor writes it |
 | A field's `editable_by(ability)` | The field shows read-only, and a save neither validates nor writes it |
 | A layout component's `visible_to(ability)` | The component and every field in it are left out |
-| A column's `visible_when(ability)` | The column is hidden, and a search doesn't search it |
+| A column's `visible_when(ability)` | The column and its data are omitted, including from search, sort and filter whitelists |
 | An entry's `visible_to(ability)` | The entry and its value are left out |
 
 [Control who sees and changes a field](../forms/field-authorization.md) covers them.
@@ -142,7 +141,7 @@ These take a policy method without a record. Fields are checked when building th
 | Where | Arguments | If it denies |
 |---|---|---|
 | A schema page's `#[halogen::page(policy = ..)]` | `&User` | No item; the page and its requests are `403` |
-| A record page's `policy` | `&User, &Order` | The page and its item under the record don't show |
+| A record page's `policy` | `&User, &Order` | No item; the page and its requests are `403` |
 | A schema page’s `authorize_submit` | `&User` | The form is read-only under an alert with the message, and a submit is `403` |
 | A record page’s `authorize_submit` | `&User, &Order` | The form is read-only, and a submit is `403` |
 | A custom page's or a dashboard's `authorize` | `&User` | No item; the page, its filters' options and its header actions are `403` |

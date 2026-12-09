@@ -43,8 +43,8 @@ impl CatalogPolicy {
         true
     }
 
-    pub fn view(_user: Option<&User>, product: &Product) -> bool {
-        product.status == ProductStatus::Active
+    pub fn view(user: Option<&User>, product: &Product) -> bool {
+        user.is_some_and(User::is_admin) || product.status == ProductStatus::Active
     }
 
     pub fn create(user: &User) -> bool {
@@ -126,7 +126,7 @@ The rule holds all the way down: each hook that reads records runs for a guest o
 - **The sidebar** lists the resources a guest may list, outside clusters, and the links whose `visible` takes `Option<&User>` and allows them. A link whose `url_using` builds its URL for a user doesn't show, nor do pages, clusters or a [navigation of each user](../panels/navigation.md), which needs a user.
 - **Log in** sits where the user menu would, and leads to the login page. A guest has no bell, and their command palette lists pages and no records.
 
-The dashboard, Create, Edit and other protected pages send guests to the login page. A policy refusal on a list or View page also redirects them there. After login, they return to the requested page, where their policies run again. A request that expects JSON gets the refusal itself.
+The dashboard, Create, Edit and other protected pages send guests to the login page. A `403` from a list or View page redirects a guest to the panel’s login on a normal page visit. Missing records still return `404`. After login, they return to the requested page, where their policies run again. A request that expects JSON gets the refusal itself.
 
 A logged-in user goes through the panel's [access rule](panel-access.md) and its gates as on any panel. The panel's `auth_middleware` runs for guests on the lists and View pages too.
 

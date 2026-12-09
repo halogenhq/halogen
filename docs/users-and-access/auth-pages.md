@@ -81,21 +81,23 @@ The link opens `{panel}/forgot-password`, where the user asks for a link by thei
 
 Each of the two pages accepts 2 requests a minute from one IP address, and the page that sets the password also 2 for one login. Past that, it keeps its form and names the wait, as the login does.
 
-The user model converts into a mail `Address`, which the reset needs, and the panel doesn't compile without it:
+The user model must convert into a mail `Address`. This example also derives `MustVerifyEmail` for the verification flow below:
 
 ```rust,standalone_crate {title="src/models/user.rs"}
 # use app::*;
 use laravel::mail::Address;
-use laravel::auth::{Authenticatable, RememberToken};
+use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
 use laravel::hash::PasswordHash;
 use laravel::model::model;
+use laravel::time::Timestamp;
 
 #[model]
-#[derive(Authenticatable)]
+#[derive(Authenticatable, MustVerifyEmail)]
 pub struct User {
     pub id: i64,
     pub name: String,
     pub email: String,
+    pub email_verified_at: Option<Timestamp>,
     #[serde(skip)]
     pub password: PasswordHash,
     #[serde(skip)]

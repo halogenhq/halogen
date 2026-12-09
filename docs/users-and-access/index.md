@@ -18,11 +18,13 @@ Shop’s panel serves its team: admins manage the store and staff ship orders. Y
 flowchart LR
     Login[Credentials] --> Access[Panel access rule]
     Access --> Factor[Second factor when enabled]
-    Factor --> Policy[Resource or page policy]
+    Factor --> Verification[Verified email when required]
+    Verification --> Enrollment[Factor set-up when required]
+    Enrollment --> Policy[Resource or page policy]
 ```
 
 Login checks the credentials and panel access rule before asking for an enabled second factor.
-Each later request checks panel admission again, then the resource or page policy.
+Later protected requests check panel admission, email verification, the session’s second factor and required factor set-up before the resource or page policy.
 
 ## The user model types the panel
 

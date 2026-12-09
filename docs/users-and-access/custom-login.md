@@ -13,13 +13,13 @@ prerequisites:
 filament: login
 ---
 
-Put words above the login form, arrange its fields another way, or refuse a request before its password is checked, while the panel keeps its throttles and its answers.
+Customize the login form or check extra input before the panel checks credentials. The panel keeps its login throttles and uniform credential errors.
 
 Before you start: read [Login, password reset and email verification](auth-pages.md) for what the panel's own pages do.
 
 ## Lay out the login form
 
-A login page is a type that implements `halogen::auth::Login`, and `Panel::login` makes it the panel's. Its `form` lays out a Halogen form from the panel's own fields. Shop's tells whoever arrives that the panel is for the team:
+A login page is a type that implements `halogen::auth::Login`, and `Panel::login` makes it the panel's. Its `form` arranges the panel's fields. This login adds a notice for Shop's team:
 
 ```rust,standalone_crate {title="src/admin/login.rs"}
 # use app::*;
@@ -67,11 +67,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The form is a form of one column, with every field and [layout component](../forms/layout.md) a resource's form has. Without a `form`, the page shows the panel's fields alone.
+The form starts with one column. It accepts the fields and [layout components](../forms/layout.md) used in resource forms. Without a `form` override, it shows the panel's fields alone.
 
 ## Place the panel's fields one by one
 
-`LoginFields` holds the panel's three fields: `login`, `password` and `remember`. Each is a field builder that takes further options, so the page can place them apart and dress them:
+`LoginFields` holds the panel's three fields: `login`, `password` and `remember`. Each is a field builder. Apply its options and place it in the layout:
 
 ```rust,standalone_crate {title="src/admin/login.rs"}
 # use app::*;
@@ -196,7 +196,7 @@ The checkbox records an acknowledgement; the password and panel access rule stil
 - `Q` implements `RequestPasswordReset`, whose `form` lays out `RequestPasswordResetFields`: the `login`. The page looks the login up as its field writes it, and answers every request that its `authenticate` lets through in the same words.
 - `R` implements `ResetPassword`, whose `form` lays out `ResetPasswordFields`: the link's `login`, read-only, then `password` and `password_confirmation`. The page takes the login exactly as the link carries it, since the token was issued for that login.
 
-Each has its own `Data` and `authenticate`, which run before any account is looked up and before the token is checked:
+Each has its own `Data` and `authenticate`. On submission, the panel validates the form, then calls `authenticate` before looking up an account or checking a reset token:
 
 ```rust,standalone_crate {title="src/admin/password_reset.rs"}
 # use app::*;
@@ -250,6 +250,8 @@ pub fn panel() -> Panel<User> {
 }
 # fn main() {}
 ```
+
+Opening a reset link checks its token and panel access to decide whether to show the expired-link screen. That GET request does not call `ResetPassword::authenticate`; the hook guards the submission.
 
 ## Use a login page outside the panel
 

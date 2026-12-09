@@ -47,7 +47,7 @@ GITHUB_CLIENT_SECRET=4f1c...
 GITHUB_REDIRECT_URI=/admin/auth/github/callback
 ```
 
-A path alone is relative to `APP_URL`. Without the `*_REDIRECT_URI`, the provider would send the user to `/auth/github/callback`, which isn't the panel's.
+A path alone uses the URL generator’s origin: the request’s scheme and host during login, or `APP_URL` outside a request. Without `GITHUB_REDIRECT_URI`, GitHub returns the user to `/auth/github/callback`, outside the panel.
 
 The button leads to `{panel}/auth/{provider}/redirect`, which sends the user to the provider with the state that Laravel for Rust checks on their return.
 

@@ -19,22 +19,21 @@ Before you start: read [Authorization](../core-concepts/authorization.md) for ho
 
 ## Write the access rule
 
-`Panel::new` takes the rule as a policy method that reads the user and no record. Shop's panel is for its team, and a member of the team uses it once they have verified their email address:
+`Panel::new` takes the rule as a policy method that reads the user and no record. Shop's panel admits both team roles. Email verification is a separate gate, so unverified colleagues can reach its prompt:
 
 ```rust,standalone_crate {title="src/policies/admin.rs"}
 # use app::*;
 use laravel::auth::policy;
 
-use crate::models::User;
+use crate::models::{Role, User};
 
 /// Who may enter the panel, beside what each resource's policy lets them do there.
 pub struct AdminPolicy;
 
 #[policy]
 impl AdminPolicy {
-    /// The team, once they have verified their address.
     pub fn view_panel(user: &User) -> bool {
-        user.email_verified_at.is_some()
+        matches!(user.role, Role::Admin | Role::Staff)
     }
 }
 # fn main() {}
@@ -57,15 +56,15 @@ pub fn panel() -> Panel<User> {
 The rule is a Laravel for Rust ability: it returns `bool` or `Access`, or a `laravel::Result` of either, and may be `async`. It runs:
 
 - **at the login**, after the password passes. A user whom the rule refuses gets the same answer as a wrong password, "These credentials do not match our records.", so the login page never tells who has an account. The [social login](social-login.md) runs it after the provider, and a user who [signs up](registration.md) meets it at their first page.
-- **on every request of a logged-in user**, once per request. A user whose access you withdraw is out at their next click, with a `403`, which dispatches [`AuthorizationDenied`](../reference/events.md).
+- **on each protected request**, once per request. A user whose access you withdraw is out at their next click, with a `403`, which dispatches [`AuthorizationDenied`](../reference/events.md).
 
-Every page of the panel is behind it. Guests go to the login page, unless the panel opens some lists to them with [guest access](guest-access.md).
+The login, reset and sign-up pages accept guests. Protected panel pages require admission. Guests go to the login page, unless the panel opens some lists to them with [guest access](guest-access.md).
 
 A rule that requires a verified address also blocks the panel’s verification prompt. If users verify from the panel, admit their role in this rule and use [`email_verification()`](auth-pages.md#verify-email-addresses) to restrict unverified accounts.
 
 ## Refuse with a reason
 
-Return `Access` to say why: a logged-in user whom it refuses gets a `403` that carries the message.
+Return `Access` to explain a refusal to a logged-in user. This variation limits a panel to admins:
 
 ```rust,standalone_crate {title="src/policies/admin.rs"}
 # use app::*;
@@ -78,9 +77,10 @@ pub struct AdminPolicy;
 #[policy]
 impl AdminPolicy {
     pub fn view_panel(user: &User) -> Access {
-        match user.email_verified_at {
-            Some(_) => Access::allow(),
-            None => Access::deny("Verify your email address to use the panel."),
+        if user.is_admin() {
+            Access::allow()
+        } else {
+            Access::deny("Only an admin may use this panel.")
         }
     }
 }
