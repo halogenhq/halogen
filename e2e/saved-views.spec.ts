@@ -34,7 +34,7 @@ test("a shared view applies for the newsroom, which copies it but doesn't change
     await page.waitForURL(/[?&]group=stage/);
     expect(new URL(page.url()).searchParams.get('filter[category]'), 'the view filters the Tutorials').toMatch(/^\d+$/);
 
-    await page.getByRole('button', { name: 'View', exact: true }).click();
+    // The View popover stays open over the list that the view shows, as it does for its other choices.
     await page.getByRole('button', { name: "Views: This week's tutorials" }).click();
     await expect(page.getByRole('menuitem', { name: 'Save a copy…' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Rename…' })).toHaveCount(0);
