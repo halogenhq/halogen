@@ -1,6 +1,6 @@
 ---
 title: Offer other views of a resource
-description: Give a resource's records another table at a URL of its own, with its own columns and query, under the resource's policy and scope.
+description: Declare a separate table and query for a resource, with its own URL inside the resource’s policy and scope.
 type: how-to
 related:
   - tables/tabs
@@ -12,25 +12,13 @@ prerequisites:
 roadmap: [P49]
 ---
 
-Give the team a "Low stock" view of the products, with the columns a restock needs, beside the products list.
+Give the team a dedicated low-stock table alongside the products list.
 
-Before you start: a lens is a second table of a resource, so set up its [list](list-page.md) first.
-
-## Choose a lens, a tab or a saved view
-
-Three things narrow a resource's records, and they differ in what they keep:
-
-| | Columns | Query | Who makes it |
-|---|---|---|---|
-| A [tab](../tables/tabs.md) | The list's | A condition on the list's query | You, in code |
-| A [saved view](../tables/saved-views.md) | The list's, as the user arranged them | The list's search, filters, sort and group | Each user, in the panel |
-| A lens | Its own | Its own query of the resource's records | You, in code |
-
-A lens is for a question the list's table doesn't answer: other columns, another order, its own filters and actions.
+Before you start: configure the resource's [List page](list-page.md).
 
 ## Add a lens
 
-A lens has a name, a table and a query. Its table is built as the resource's is, and its query is a method of the resource marked with the lens's name:
+Declare its table with `Lens` and its query with a method marked by the lens name:
 
 ```rust,ignore {title="src/admin/resources/products.rs"}
 use halogen::Lens;
@@ -73,17 +61,25 @@ impl ProductResource {
 }
 ```
 
-The lens lives at `/admin/products/lenses/low_stock`, a URL of the resource's own, and its table pages, sorts, searches and filters as the list does, with every query value whitelisted by the lens's table.
+The example serves `/admin/products/lenses/low_stock`. Its URL carries sorting, search, filters and pagination, constrained by the lens's table.
+
+## Choose a lens, a tab or a saved view
+
+| View | Columns | Query | Defined by |
+|---|---|---|---|
+| [Tab](../tables/tabs.md) | Resource table | An additional condition | You, in Rust |
+| [Saved view](../tables/saved-views.md) | Resource table, arranged by the user | Search, filters, sort and groups | The user |
+| Lens | Its own table | A dedicated query within the resource | You, in Rust |
+
+Use a lens when the task needs different columns, filters or actions. Use a tab for a condition on the existing table.
 
 ## What a lens keeps from its resource
 
-- The policy's `view_any` authorizes the lens, as it does the list. A user it refuses gets a `403`.
-- The lens's query runs on the resource's [scope](scoping.md) and, in a panel with tenants, the request's tenant, never in their place: a lens narrows what the list reaches, and never widens it.
-- Each row's actions run under the policy, as the list's rows do, and a row opens the record's pages.
+`view_any` authorizes the lens. The query starts inside the resource's [scope](scoping.md) and the request's tenant; it can't widen either boundary. Rows retain their policy checks and links to the record's pages.
 
 ## Read a lens from an agent or a script
 
-A lens is a named read of the resource. The [MCP server's](../ai-and-apis/mcp-tools.md) `list-records` tool and the [HTTP API's](../ai-and-apis/http-api.md) lists take it by name through `read`, beside the list's tabs, so an agent asking for the products low on stock gets the rows the lens shows, under the same policy.
+Choose the lens by name through `read` in [MCP tools](../ai-and-apis/mcp-tools.md) or [HTTP API](../ai-and-apis/http-api.md) list requests. Both return the named view under the same policy.
 
 ## See also
 

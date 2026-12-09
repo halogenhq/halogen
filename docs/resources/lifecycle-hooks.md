@@ -1,6 +1,6 @@
 ---
 title: Run code before and after a write
-description: Refuse a create, save or delete, change the form's values before they're written, and run work once a record is saved or deleted.
+description: Validate write conditions, mutate form data, and run lifecycle hooks with the resource’s transaction and event handling.
 type: how-to
 related:
   - core-concepts/writes
@@ -12,13 +12,13 @@ prerequisites:
 filament: Lifecycle hooks
 ---
 
-Refuse to delete a customer whose orders are still open, date an order the moment it ships, and clean up a product's photos once it's deleted.
+Run checks and computed changes around resource writes, and perform follow-up work with the saved record.
 
-Before you start: the steps of a write, and where each hook runs among them, are in [The life of a write](../core-concepts/writes.md).
+Before you start: [The life of a write](../core-concepts/writes.md) explains the complete save path.
 
 ## Refuse a write
 
-A `before_*` hook runs once the policy has allowed the write and the input is valid, and an error from it stops the write. A customer with an order still to ship stays:
+Return an error from a `before_*` hook to stop an authorized, validated operation. This customer can't be deleted while they have open orders:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -63,21 +63,19 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The user stays where they were, and the message shows in a danger toast. A client error such as `abort_with(409, ..)` returns a create or edit form with the user's input still in place. A bulk delete goes on past a record whose `before_delete` fails: that record stays, the others are deleted, and the toast counts it among the failed.
+The error appears in a danger toast. A client error preserves create or edit input. During a bulk delete, a refused record remains while processing continues for the others.
 
-There is a hook before each kind of write:
-
-| Hook | Receives | Runs |
+| Hook | Arguments | Operation |
 |---|---|---|
-| `before_create` | the user | Before a create |
-| `before_save` | the record as stored, the user | Before an update, with the record before the save |
-| `before_delete` | the record, the user | Before a delete, a bulk delete's of each record |
+| `before_create` | user | Create |
+| `before_save` | stored record, user | Update |
+| `before_delete` | record, user | Delete, including each bulk record |
 
-A refusal that only depends on who the user is belongs in the [policy](authorization.md), which also hides the button. A `before_*` hook is for what the policy can't see: the record's other data, counts, or what the user changed.
+Use the [policy](authorization.md) for access checks that should also hide the button. Hooks are appropriate for checks involving other application data.
 
 ## Run work after a write
 
-An `after_*` hook receives the saved record. When a product is deleted, its photos leave the `public` disk:
+An `after_*` hook receives the result of the operation. This hook removes a deleted product's photos:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -112,17 +110,17 @@ impl ProductResource {
 # fn main() {}
 ```
 
-| Hook | Receives | Runs |
-|---|---|---|
-| `after_create` | the created record, the user | After a create, once its relationships are synced and its event dispatched |
-| `after_save` | the saved record, the user | After an update, likewise |
-| `after_delete` | a copy of the record as it was, the user | After a delete, a bulk delete's of each record |
+| Hook | Record received |
+|---|---|
+| `after_create` | Created record, after relationship sync and event dispatch |
+| `after_save` | Saved record, after relationship sync and event dispatch |
+| `after_delete` | Copy of the deleted record, including each bulk deletion |
 
-The write's [event](../reference/events.md) is dispatched before the `after_*` hook runs. Work that other parts of the application react to, such as an email or a search index, often reads better as a listener of that event, since it then follows writes from every page, modal and import.
+Each also receives the user. The [record event](../reference/events.md) is dispatched before the hook. Use listeners for work shared across application features.
 
 ## Change the form's values before they're written
 
-`mutate_before_create` and `mutate_before_save` receive the form's valid values as a `&mut FormData<M>`, and change what the model's setters write. An order that the team marks as shipped without a time is dated with the time of the save:
+Mutate validated values through `&mut FormData<M>`:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -180,13 +178,13 @@ fn stamp_shipment(data: &mut FormData<Order>) {
 # fn main() {}
 ```
 
-`data.get(Order::status)` is `None` when the form has no value for the column, and the column's value otherwise, so an `Option` column reads as `Some(None)` when it's empty. `data.set` takes a value of the column's type. The write takes the form's columns and no others: a value set on a column that no field of the form writes is dropped, and so is the column that holds a record's tenant, which the panel writes itself.
+`mutate_before_create` receives data and the user. `mutate_before_save` also receives the stored record. `data.get` distinguishes a missing field from an empty optional value: those return `None` and `Some(None)` respectively. `data.set` requires the column's value type.
 
-These hooks run after validation, so what they set isn't validated again. Keep them to values you compute, not values you take from elsewhere in the input.
+Only writable form columns reach the model setters. Other values are dropped, and the panel supplies tenant ownership itself. These mutations aren't validated again, so use them for computed values you trust.
 
 ## Change what the form shows
 
-`mutate_before_fill(data, record, user)` runs before the edit page, the View page or a simple resource's edit modal shows a record. It changes the values the form starts from, so the user sees the change and a save writes it. Orders brought over from the shop's old system were shipped without a time; one of them opens with the time it was placed, for the team to correct and save:
+`mutate_before_fill(data, record, user)` changes initial values for Edit, View and simple-resource edit modals:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -227,33 +225,35 @@ impl OrderResource {
 # fn main() {}
 ```
 
+The user sees the resulting values; an edit can save them. This hook doesn't itself write the record.
+
 ## Where the hooks run
 
-A create or an update goes through these steps, each hook in its own:
+A resource create or update follows this order:
 
-1. The policy authorizes the write. An update then refuses a record whose [form is locked](create-and-edit-pages.md), locks the record's row and compares its [version](stale-saves.md).
-2. The form's fields and the resource's `rules` validate the input. Relationship choices are checked against the related resource's scope, [extra inputs](../forms/extra-inputs.md) are decoded, and uploads are stored.
-3. `mutate_before_create(data, user)` or `mutate_before_save(data, record, user)` changes the data.
-4. `before_create(user)` runs, or `before_save(record, user)` with the record as it stood before the save.
-5. The model's setters write the record, one per field, so the model's own events run as for any other write. A [replaced write](replacing-writes.md) writes it in their place. A tenant-owned resource writes the request's tenant in and checks that the tenant owns what was written. The relationships the form edits are then synced.
-6. The write's event is dispatched: `RecordCreated`, or `RecordUpdated` when the save changed something.
-7. `after_create(record, user)` or `after_save(record, user)` receives the saved record.
+1. Authorize the operation; for updates, check form locks and the [version](stale-saves.md).
+2. Validate fields and resource rules, check relationship choices, decode [extra inputs](../forms/extra-inputs.md) and store uploads.
+3. Run `mutate_before_create` or `mutate_before_save`.
+4. Run `before_create` or `before_save`.
+5. Apply model setters or the [replacement write](replacing-writes.md), enforce tenant ownership and sync relationships.
+6. Dispatch `RecordCreated`, or `RecordUpdated` when an update changed data.
+7. Run `after_create` or `after_save`.
 
-A delete runs `before_delete(record, user)`, deletes the record through the model, a `delete_using` or into the [trash](soft-deletes.md), dispatches `RecordDeleted`, and runs `after_delete(record, user)`.
+A delete runs `before_delete`, performs the deletion or move to the [trash](soft-deletes.md), dispatches `RecordDeleted`, then runs `after_delete`.
 
-The same steps run wherever the resource writes: its pages, a [simple resource's](simple-resources.md) modals, an [import's](imports.md) rows, and the built-in actions. An action's own `handle` is the action's write, and runs none of the resource's hooks.
+Resource pages, [simple-resource modals](simple-resources.md), built-in actions and [imports](imports.md) use this path. A custom action's `handle` performs its own write and doesn't invoke resource hooks.
 
 ## Errors and transactions
 
-Every hook returns `laravel::Result<()>`, and every one may be `async`. An error stops the write, and inside a transaction rolls it back.
+All hooks return `laravel::Result<()>` and may be async. An error stops the operation. Within a transaction it rolls back the write, including errors from an after hook.
 
-With the panel's `database_transactions()`, each write runs in one database transaction with its hooks, its relationship syncs and the listeners of its event marked `at_dispatch`, so an `after_save` that fails undoes the save. `database_transactions = false` or `true` on the resource decides for it alone: a resource whose `after_create` sends mail or calls another service can opt out, so the write doesn't hold its transaction open while it waits. Listeners that aren't `at_dispatch` run after the transaction commits.
+Panel `database_transactions()` wraps hooks, relationship syncs and `at_dispatch` event listeners in the write transaction. Resource `database_transactions = true` or `false` overrides that preference. Other listeners run after commit. External effects such as mail aren't undone by database rollback.
 
-Some writes run in a transaction whatever you set: a save that syncs a many-to-many field or a has-many repeater, an update with a version to check, and every update of a resource with `form_locked` or a tree in its form.
+Some operations require transactions regardless of that preference: many-to-many and has-many form syncs, version-checked updates, and updates on resources with a form lock or tree field.
 
 ## Take the extra inputs
 
-On a resource with `input = ..`, the hooks that run around a create or an update may take the [extra inputs](../forms/extra-inputs.md) as the argument before the user, typed as the input struct: `before_create(input, user)`, `after_save(record, input, user)`, `mutate_before_save(data, record, input, user)`. Without `input`, that extra argument fails to compile:
+With `input = ..`, create and update hooks can receive the typed input before the user. Examples include `before_create(input, user)` and `after_save(record, input, user)`. Without `input`, that argument fails compilation:
 
 ```text
 `after_save` takes the resource's extra input before the user, which needs `#[halogen::resource(.., input = PostInput)]`
@@ -261,29 +261,29 @@ On a resource with `input = ..`, the hooks that run around a create or an update
 
 ## Keep a hook's queries to the tenant
 
-A hook's own queries run as you write them, across every tenant. In a panel with [tenants](../panels/tenancy.md), narrow them with `halogen::tenancy::key::<Tenant>()`, or start from the resource's `scoped_query(user)`, as in `OrderResource::scoped_query(user)?`, which holds the resource's `query` scope, the request's tenant and nothing from the trash. A count or a lookup then stays within the request's tenant.
+Custom queries don't inherit resource boundaries. In a panel with [tenants](../panels/tenancy.md), use `halogen::tenancy::key::<Tenant>()` to filter them or start from `OrderResource::scoped_query(user)?`. That helper includes tenant ownership, the query hook and exclusion of trashed records.
 
 ## Use something else when it fits
 
-| You want | Use |
+| Task | API |
 |---|---|
-| A value set from who creates the record | `Hidden::fill_on_create`, on the field ([`Hidden`](../forms/hidden.md)) |
-| One field's value cleaned or derived | The field's own transform ([Transform values on the way in and out](../forms/transforming-values.md)) |
-| A rule that needs the user or the record | The resource's `rules` ([Validate input](../forms/validation.md)) |
-| A form nobody may save, with a reason | `form_locked` ([Customize the Create and Edit pages](create-and-edit-pages.md)) |
-| A different write altogether | `create_using`, `save_using`, `delete_using` ([Replace a write](replacing-writes.md)) |
+| Fill a value from the creator | [`Hidden::fill_on_create`](../forms/hidden.md) |
+| Clean or derive a field value | [Field transforms](../forms/transforming-values.md) |
+| Validate using the record or user | Resource `rules`; see [Validate input](../forms/validation.md) |
+| Prevent all form saves with a reason | [`form_locked`](create-and-edit-pages.md) |
+| Perform a different insert, update or delete | [Replacement writes](replacing-writes.md) |
 
 ## Troubleshooting
 
 ### My hook never runs
 
-The macro recognizes a hook by its name, so a misspelt one would be an ordinary method that nothing calls. A name close to a hook's fails to compile instead:
+Check its name and the operation being performed. The macro rejects close misspellings:
 
 ```text
 `after_saved` isn't a function that the resource reads: did you mean `after_save`?
 ```
 
-A hook doesn't run for an action's own `handle`, such as **Mark as shipped**, which writes the record itself.
+A custom action handler must perform or invoke its own application work.
 
 ## See also
 
