@@ -1,0 +1,4 @@
+---
+title: Toggle
+type: reference
+---

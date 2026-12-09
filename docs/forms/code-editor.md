@@ -1,0 +1,4 @@
+---
+title: CodeEditor
+type: reference
+---

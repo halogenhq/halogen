@@ -1,0 +1,4 @@
+---
+title: TrashedFilter
+type: reference
+---

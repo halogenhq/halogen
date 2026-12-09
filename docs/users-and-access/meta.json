@@ -1,0 +1,18 @@
+{
+  "title": "Users and access",
+  "pages": [
+    "index",
+    "panel-access",
+    "auth-pages",
+    "custom-login",
+    "registration",
+    "profile",
+    "email-change",
+    "social-login",
+    "mfa",
+    "password-confirmation",
+    "impersonation",
+    "guest-access",
+    "policies"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "title": "AI and APIs",
+  "pages": [
+    "index",
+    "access",
+    "oauth",
+    "enterprise",
+    "mcp-server",
+    "connect-clients",
+    "mcp-tools",
+    "assistant",
+    "http-api",
+    "http-api-reference"
+  ]
+}

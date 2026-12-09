@@ -1,0 +1,4 @@
+---
+title: IconEntry
+type: reference
+---

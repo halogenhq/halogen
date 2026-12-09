@@ -1,0 +1,4 @@
+---
+title: ColorEntry
+type: reference
+---

@@ -1,0 +1,4 @@
+---
+title: TextColumn
+type: reference
+---

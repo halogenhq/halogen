@@ -1,0 +1,4 @@
+---
+title: TextInputColumn
+type: reference
+---

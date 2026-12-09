@@ -1,0 +1,4 @@
+---
+title: ImageEntry
+type: reference
+---

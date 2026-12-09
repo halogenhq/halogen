@@ -1,0 +1,4 @@
+---
+title: CheckboxColumn
+type: reference
+---

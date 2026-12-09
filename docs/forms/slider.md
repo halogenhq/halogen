@@ -1,0 +1,4 @@
+---
+title: Slider
+type: reference
+---

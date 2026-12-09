@@ -1,0 +1,4 @@
+---
+title: ColorColumn
+type: reference
+---

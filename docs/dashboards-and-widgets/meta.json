@@ -1,0 +1,11 @@
+{
+  "title": "Dashboards and widgets",
+  "pages": [
+    "index",
+    "dashboards",
+    "write-a-widget",
+    "stats",
+    "charts",
+    "table-widgets"
+  ]
+}

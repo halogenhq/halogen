@@ -1,0 +1,14 @@
+{
+  "title": "Core concepts",
+  "pages": [
+    "index",
+    "request-lifecycle",
+    "schema",
+    "type-safety",
+    "authorization",
+    "writes",
+    "frontend",
+    "three-doors",
+    "performance"
+  ]
+}

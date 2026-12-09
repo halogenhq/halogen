@@ -1,0 +1,4 @@
+---
+title: Plugin
+type: reference
+---

@@ -1,0 +1,4 @@
+---
+title: TernaryFilter
+type: reference
+---

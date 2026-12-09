@@ -1,0 +1,4 @@
+---
+title: IconColumn
+type: reference
+---

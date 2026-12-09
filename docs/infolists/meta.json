@@ -1,0 +1,14 @@
+{
+  "title": "Infolists",
+  "pages": [
+    "index",
+    "entry-basics",
+    "text-entry",
+    "icon-entry",
+    "image-entry",
+    "color-entry",
+    "code-entry",
+    "key-value-entry",
+    "repeatable-entry"
+  ]
+}

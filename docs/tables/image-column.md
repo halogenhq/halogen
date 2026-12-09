@@ -1,0 +1,4 @@
+---
+title: ImageColumn
+type: reference
+---

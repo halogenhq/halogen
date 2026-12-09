@@ -1,0 +1,4 @@
+---
+title: Wizard
+type: reference
+---

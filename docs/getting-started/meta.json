@@ -1,0 +1,12 @@
+{
+  "title": "Getting started",
+  "pages": [
+    "index",
+    "installation",
+    "quickstart",
+    "coming-from-filament",
+    "new-to-laravel",
+    "coding-agents",
+    "example-apps"
+  ]
+}

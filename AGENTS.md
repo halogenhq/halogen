@@ -14,6 +14,7 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 | `packages/react` | `@halogenhq/react`, the React renderer: `pages/`, `layouts/`, `components/` (`ui/` is shadcn's ui-sdk base), `hooks/`, and `lib/`'s bindings of core. It builds into `crates/halogen-react/dist`. |
 | `packages/conformance` | `@halogenhq/conformance`, the framework-free suites that say when a renderer is complete: `runCorpus` over the schema corpus (`corpus/`) and `runElements` over the element fixtures (`elements/`) |
 | `examples/demo` | The reference host app, The Forge: one domain that uses every feature (P43), for feature and E2E tests |
+| `docs` | The documentation that halogenhq.dev renders: one folder per section with its `meta.json`, one Markdown page per entry of the outline (`writing-halogen-docs`), every Rust sample compiled in `examples/shop` |
 | `examples/shop` | Shop, the guide's app: a small store (products, categories, orders, customers) that the docs' samples compile against, their previews and the website's screenshots come from, and the tutorial builds. It holds only what the docs need, with a boot test and smoke tests and no feature tests |
 | `roadmap` | Roadmap, phase specs (`phases/*.md`), decisions (`decisions.md`) and the research behind them (`research/`) |
 | `roadmap/spike` | Spike records: S4 (typed writes, which the resource macro's write path is built on) and S5 (typed relations, which `HasRelation` and the relationship columns are built on) |
@@ -69,7 +70,7 @@ Rebuild and commit `crates/halogen-react/dist` and the demo's theme (`npm --pref
   - Wire types come from Rust: ts-rs writes the schema's and the pages' props into `packages/core/src/schema.gen.ts`, beside core's hand-written types; a renderer keeps only its framework's types.
   - Flash messages use `inertia::flash("toast", ..)`.
 - **User docs and skills:**
-  - This covers `crates/halogen/docs/**`, the READMEs, `SECURITY.md`, the skills under `.agents/skills/**` and the bundled skill in `crates/halogen/resources/agents/**`.
+  - This covers `docs/**`, `crates/halogen/docs/**`, the READMEs, `SECURITY.md`, the skills under `.agents/skills/**` and the bundled skill in `crates/halogen/resources/agents/**`.
   - A change that touches one of these pages rewrites the whole page. Re-read it and write it top to bottom as one coherent text that describes the current state, as if it were written for the first time.
   - Never patch: no appended sections or paragraphs bolted on beside the old text, no "Update:" or dated notes, and no "now", "new", "no longer" or "previously" wording.
   - History lives in git and `CHANGELOG.md`.

@@ -1,0 +1,15 @@
+{
+  "title": "Tutorial",
+  "pages": [
+    "index",
+    "set-up",
+    "products",
+    "roles",
+    "relations",
+    "actions",
+    "view-page",
+    "dashboard",
+    "tests",
+    "ship"
+  ]
+}
