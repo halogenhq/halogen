@@ -1,8 +1,9 @@
 //! A post's article, which its writer and its editor write together during review: their edits
 //! meet in a draft that changes no post until one of them saves, only those who may edit the post
-//! join it, an image that one of them attaches is the other's to save too and settles in the draft
-//! once saved, a ready post's frozen article has no draft to join, and a draft that nobody touched
-//! for a month goes with the schedule's `halogen:prune`.
+//! join it, a long feature's draft keeps its whole history on every engine, an image that one of
+//! them attaches is the other's to save too and settles in the draft once saved, a ready post's
+//! frozen article has no draft to join, and a draft that nobody touched for a month goes with the
+//! schedule's `halogen:prune`.
 
 use app::admin::resources::PostResource;
 use app::models::{CollaborationDraft, Post, Role, Stage, User};
@@ -21,7 +22,7 @@ use laravel::time::ToSpan;
 use yrs::updates::decoder::Decode;
 use yrs::{
     Any, Doc, GetString, Out, ReadTxn, StateVector, Text, Transact, Update, Xml, XmlElementPrelim, XmlFragment, XmlOut,
-    XmlTextPrelim,
+    XmlTextPrelim, XmlTextRef,
 };
 
 use crate::support::{ActingAsStaff, forge, staff};
@@ -119,6 +120,56 @@ async fn draft_images(app: &Application, user: &User, post: &Post) -> laravel::R
         .collect())
 }
 
+/// How many paragraphs the long feature has: about 6,200 words.
+const FEATURE_PARAGRAPHS: u32 = 56;
+
+/// The long feature's paragraph `index`, of about 110 words, as Bao drafts it, or once Minh has revised it.
+fn feature_paragraph(index: u32, is_revised: bool) -> String {
+    const SUBJECTS: [&str; 6] = [
+        "Rust 1.92",
+        "Laravel for Rust",
+        "PostgreSQL 18",
+        "TypeScript 6",
+        "WebAssembly components",
+        "zero-downtime deploys",
+    ];
+    let subject = SUBJECTS[index as usize % SUBJECTS.len()];
+    let lead = match is_revised {
+        false => "In practice",
+        true => "In our newsroom's experience",
+    };
+    format!(
+        "{lead}, {subject} rewards the team that measures before it changes anything. Part {index} of this feature \
+         follows one service from its first benchmark to its last deploy, with the numbers that decided each step and \
+         the mistakes that cost the most time. Read it beside your own dashboards: every claim here names the query, \
+         the trace or the log line that backs it, so that you can check it against what your system does today rather \
+         than take it on trust. Where a step went wrong, the paragraph says what we tried first, why it failed under \
+         load, and what the second attempt changed, down to the configuration line."
+    )
+}
+
+/// Types `paragraph` at the end of `text`, a word to each transaction, as a writer's keystrokes reach the document.
+fn type_words(doc: &Doc, text: &XmlTextRef, paragraph: &str) {
+    for word in paragraph.split_inclusive(' ') {
+        text.push(&mut doc.transact_mut(), word);
+    }
+}
+
+/// The text of each paragraph of the draft, as a browser that joins reads it.
+async fn draft_paragraphs(app: &Application, user: &User, post: &Post) -> laravel::Result<Vec<String>> {
+    let doc = Doc::new();
+    let article = doc.get_or_insert_xml_fragment("default");
+    let mut txn = doc.transact_mut();
+    txn.apply_update(draft(app, user, post).await?)?;
+    Ok(article
+        .successors(&txn)
+        .filter_map(|node| match node {
+            XmlOut::Text(text) => Some(text.get_string(&txn)),
+            _ => None,
+        })
+        .collect())
+}
+
 /// Uploads an image for the post's article as `user`, on its edit page, in a session of their own.
 async fn attach(app: &Application, user: &User, post: &Post) -> TestResponse {
     app.post("/admin/forge/uploads")
@@ -211,6 +262,76 @@ async fn only_those_who_may_edit_the_post_join_its_document(app: Application) ->
     };
     subscribe(&viewer).await.assert_forbidden();
     subscribe(&writer).await.assert_ok();
+    Ok(())
+}
+
+#[laravel::test(app = with_reverb)]
+async fn a_long_features_draft_keeps_its_whole_history(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let (writer, editor, post) = in_review().await?;
+    let _broadcasts = broadcast::fake();
+
+    // Bao drafts the feature a paragraph at a time, and his browser sends each paragraph's keystrokes as one update.
+    let doc = Doc::new();
+    let article = doc.get_or_insert_xml_fragment("default");
+    for index in 0..FEATURE_PARAGRAPHS {
+        let before = doc.transact().state_vector();
+        let text = {
+            let mut txn = doc.transact_mut();
+            article
+                .push_back(&mut txn, XmlElementPrelim::empty("paragraph"))
+                .push_back(&mut txn, XmlTextPrelim::new(""))
+        };
+        type_words(&doc, &text, &feature_paragraph(index, false));
+        let update = doc.transact().encode_state_as_update_v1(&before);
+        let panel = app.halogen().tenant(&forge);
+        let sent = match index {
+            0 => panel.start_draft::<PostResource>(post.id, Post::content, &update),
+            _ => panel.sync_draft::<PostResource>(post.id, Post::content, &update),
+        };
+        sent.acting_as_staff(&writer).await.assert_json_path("accepted", true);
+    }
+
+    // Minh opens the draft and rewrites each paragraph. The draft keeps the text that each rewrite replaced, as the
+    // merged updates of a document's history do, so the feature's state outgrows the 64 KB that a MySQL or MariaDB
+    // blob holds.
+    let doc = Doc::new();
+    let article = doc.get_or_insert_xml_fragment("default");
+    doc.transact_mut().apply_update(draft(&app, &editor, &post).await?)?;
+    for index in 0..FEATURE_PARAGRAPHS {
+        let before = doc.transact().state_vector();
+        let text = {
+            let mut txn = doc.transact_mut();
+            let Some(XmlOut::Element(paragraph)) = article.get(&txn, index) else {
+                panic!("the draft holds paragraph {index}");
+            };
+            let Some(XmlOut::Text(text)) = paragraph.get(&txn, 0) else {
+                panic!("paragraph {index} holds its text");
+            };
+            let length = text.len(&txn);
+            text.remove_range(&mut txn, 0, length);
+            text
+        };
+        type_words(&doc, &text, &feature_paragraph(index, true));
+        let update = doc.transact().encode_state_as_update_v1(&before);
+        app.halogen()
+            .tenant(&forge)
+            .sync_draft::<PostResource>(post.id, Post::content, &update)
+            .acting_as_staff(&editor)
+            .await
+            .assert_json_path("accepted", true);
+    }
+
+    let stored = CollaborationDraft::query().first_or_fail().await?;
+    assert!(
+        stored.state.len() > 64 * 1024,
+        "the draft holds {} bytes",
+        stored.state.len()
+    );
+    let revised: Vec<String> = (0..FEATURE_PARAGRAPHS)
+        .map(|index| feature_paragraph(index, true))
+        .collect();
+    assert_eq!(draft_paragraphs(&app, &writer, &post).await?, revised);
     Ok(())
 }
 

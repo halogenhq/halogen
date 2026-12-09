@@ -62,7 +62,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
             await page.goto('/admin/forge/comments');
             await audit(page, 'the Comments queue');
             for (const resource of ['Venues', 'Subscribers']) {
-                await page.goto(`/admin/${resource.toLowerCase()}`);
+                await page.goto(`/admin/forge/${resource.toLowerCase()}`);
                 const view = await editLink(page, resource);
                 await page.goto(view.replace(/\/edit$/, ''));
                 await audit(page, `a ${resource.slice(0, -1).toLowerCase()}'s View page`);

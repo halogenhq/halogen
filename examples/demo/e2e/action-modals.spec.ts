@@ -1,4 +1,5 @@
-// The posts' record actions: a draft's row shows Publish as a link and a menu with Change author, Edit and Delete.
+// The posts' record actions: a draft's row shows Publish as a link and a menu with Submit for review, Change author,
+// Edit and Delete.
 // Change author opens a modal on the post's current author, which stays open when the run halts, asks before a
 // half-filled modal closes, and closes once the action has run; Publish opens its modal with the post's description,
 // and "Schedule instead" opens its own modal over it. Closing a modal returns the focus to its trigger, and in a short
@@ -16,12 +17,13 @@ test("a draft's actions and their modals", async ({ page, run }) => {
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await toast(page, 'Post created').waitFor();
 
-    // A draft's row: Publish as a link, and its menu with Change author, then Edit and Delete.
+    // A draft's row: Publish as a link, and its menu with Submit for review and Change author, then Edit and Delete.
     await page.goto(`/admin/forge/posts?search=${run}`);
     await expect(row.getByRole('button', { name: 'Publish', exact: true }), 'a draft offers Publish').toHaveCount(1);
     const menu = row.getByRole('button', { name: 'Open actions' });
     await menu.click();
     await expect(page.getByRole('menuitem'), 'the row menu holds the actions, then Edit and Delete').toHaveText([
+        'Submit for review',
         'Change author',
         'Edit',
         'Delete',

@@ -39,7 +39,7 @@ jobs:
           - name: PostgreSQL 18
             engine: postgres
             feature: postgres
-            postgres: postgres:18-alpine
+            postgres: postgres:18
             url: postgres://postgres:password@127.0.0.1:5432/halogen_bench
           - name: MySQL 8.4
             engine: mysql

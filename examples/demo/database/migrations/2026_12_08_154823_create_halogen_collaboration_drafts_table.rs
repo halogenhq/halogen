@@ -1,4 +1,4 @@
-use laravel::db::Transaction;
+use laravel::db::{Driver, Transaction};
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
@@ -18,5 +18,14 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .name("halogen_collaboration_drafts_record_field_unique");
             table.index(["panel", "updated_at"]);
         })
-        .await
+        .await?;
+
+    // A binary column is a blob on MySQL and MariaDB, which holds 64 KB, and a long article's state with its history
+    // outgrows it.
+    if matches!(tx.driver(), Driver::MySql | Driver::MariaDb) {
+        tx.query("ALTER TABLE halogen_collaboration_drafts MODIFY state longblob NOT NULL")
+            .statement()
+            .await?;
+    }
+    Ok(())
 }

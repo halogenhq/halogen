@@ -83,7 +83,7 @@ test("a moderator's approval shows at once, and rolls back with a toast when the
         // The run waits at the network until the row showed it, so that the row's first answer is the page's own.
         let release = () => {};
         const held = new Promise<void>((resolve) => (release = resolve));
-        await page.route('**/admin/comments/*/actions/approve**', async (route) => {
+        await page.route('**/admin/forge/comments/*/actions/approve**', async (route) => {
             await held;
             await route.continue();
         });

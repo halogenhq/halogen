@@ -224,6 +224,28 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
         fs::read_to_string(migration).unwrap(),
         include_str!("../database/migrations/0001_01_01_000016_create_notifications_table.rs")
     );
+
+    // So are the collaborative drafts', whose table keeps a long article's draft on every engine.
+    app.command("halogen:install --collaboration")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Created src/models/collaboration_draft.rs.");
+    assert_eq!(
+        skeleton.read("src/models/collaboration_draft.rs"),
+        include_str!("../src/models/collaboration_draft.rs")
+    );
+    let migration = fs::read_dir(skeleton.0.join("database/migrations"))
+        .unwrap()
+        .map(|file| file.unwrap().path())
+        .find(|path| {
+            path.to_string_lossy()
+                .ends_with("_create_halogen_collaboration_drafts_table.rs")
+        })
+        .expect("the collaborative drafts' migration");
+    assert_eq!(
+        fs::read_to_string(migration).unwrap(),
+        include_str!("../database/migrations/2026_12_08_154823_create_halogen_collaboration_drafts_table.rs")
+    );
 }
 
 /// Each `make:halogen-*` generator, run on the installed skeleton with the flags that they all take,
