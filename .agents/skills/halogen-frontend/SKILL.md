@@ -182,7 +182,7 @@ src/lib/            core bindings: form-store/useFormStore, i18n/useTranslator, 
                     code-highlight shared by editor and entry
 src/types/index.ts  core LayoutProps with React header-action nodes
 src/corpus.test.tsx conformance binding through scenePage and SceneView
-src/previews.test.tsx every committed docs scene rendered without unknown components or console errors
+src/previews.test.tsx every committed docs sample scene rendered without unknown components or console errors
 preview/scene.tsx   shared scenePage and SceneView, using the actual page components without a server
 preview/main.tsx    docs frame entry; preview/index.html supplies its document
 vite.preview.config.ts separate relative-path frame build
@@ -502,9 +502,9 @@ The docs frame uses this same scenePage/SceneView. Its sources are preview/index
 npm run build:preview --workspace @halogenhq/react -- --outDir <folder>
 ```
 
-This is a separate Vite root with relative base `./`, no public directory and separate font assets. Default output is preview/dist; the frame is outside the panel bundle and published package. The website builds it from committed sources/scenes, embeds it and makes light/dark PNGs without running Rust.
+This is a separate Vite root with relative base `./`, no public directory and separate font assets. Default output is preview/dist; the frame is outside the panel bundle and published package. The website builds it from committed sources/scenes, embeds one frame under each previewed docs sample and makes light/dark PNGs without running Rust. Every frame on a page is the same document, so the browser fetches its scripts, stylesheet and fonts once and each frame adds only its scene's chunk; keep scenes as lazy glob imports so that stays true.
 
-The entry imports panel CSS and core fonts, loads `examples/shop/previews/<section>/<page>.json` through import.meta.glob using `?page=forms/text-input`, and errors for an unknown page. Initialize dark mode from `?appearance=dark`. Boot createInertiaApp with an explicit page over scenePage, resolving to SceneView; it does not use the production app entry.
+The entry imports panel CSS and core fonts, loads `examples/shop/previews/<section>/<page>/<n>.json` (the page's `n`th fenced block) through import.meta.glob using `?scene=forms/text-input/3`, and errors for an unknown scene. Initialize dark mode from `?appearance=dark`. Boot createInertiaApp with an explicit page over scenePage, resolving to SceneView; it does not use the production app entry.
 
 Inertia owns document history, so embed in an iframe, isolating the site's router and Tailwind from the panel. Cancel every visit with router's before listener. Set Inertia http's client to answer only `fields/{field}/options` from scene.options by decoded path, filtering labels case-insensitively by search; missing options and all other requests throw HttpNetworkError. Local controls can change, but no server-backed saves, sorts or hooks can be demonstrated.
 

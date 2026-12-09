@@ -1,13 +1,13 @@
 ---
 name: writing-halogen-docs
-description: Write Halogen documentation and its writing references as complete pages on every pass. Covers the approved outline, Shop samples and doctests, live preview scenes, front matter, navigation, templates, voice, links, reviews, code syncs and roadmap removal. Use for docs/, examples/shop/src/docs, the docs harness and this skill's references.
+description: Write Halogen documentation and its writing references as complete pages on every pass. Covers the approved outline, Shop samples and doctests, the samples' live previews and their scenes, front matter, navigation, templates, voice, links, reviews, code syncs and roadmap removal. Use for docs/, examples/shop/src/docs, the docs harness and this skill's references.
 ---
 
 # Writing Halogen's docs
 
 Write the guide in top-level `docs/`, beside the code it describes. The separate Fumadocs website at halogenhq.dev renders these pages for people and serves their Markdown and `llms.txt` for agents. Both audiences read the same documentation.
 
-Use [outline.md](outline.md) to choose the page, its title, type, scope, order and research sources. Use [shop.md](shop.md) for the sample application's panel, models, columns, value types, policies, actions, widgets, logins and extension rules. This skill supplies the workflow, formats, templates, code conventions, voice, checks and site contract.
+Use [outline.md](outline.md) to choose the page, its title, type, scope, order and research sources. Use [shop.md](shop.md) for the sample application's panel, models, columns, value types, policies, actions, widgets, logins and extension rules. This skill supplies the workflow, formats, templates, code conventions, previews, voice, checks and site contract.
 
 ## Every pass writes the whole page
 
@@ -55,20 +55,18 @@ related:
 prerequisites:
   - forms
 filament: TextInput
-preview: A customer form with name, email, phone and country filled in for Ethan Carter.
 ---
 ```
 
 - `title` becomes the site's heading; begin the body without an H1. A reference uses the API name without backticks. Quote a title starting with `#` or `@`, or containing `: `.
-- `description` is one standalone sentence of at most 25 words, required on every page. It becomes the search snippet, `llms.txt` note and an agent's first summary.
+- `description` is one standalone sentence of at most 25 words, required on every page. It becomes the search snippet, the `llms.txt` note and an agent's first summary.
 - `type` is `tutorial`, `how-to`, `concept` or `reference`.
 - `related` names three to five pages, most useful first, as paths under `docs/` without `.md`.
 - `prerequisites` names the needed concept pages, rarely more than two.
 - `filament` supplies the equivalent Filament 6 name where one exists. It, `related` and `prerequisites` accompany the Markdown for agents.
 - `roadmap` names the phases behind a page's `rust,ignore` samples, as a one-line list such as `roadmap: [P55, P59]`. Use it only for unbuilt sample APIs.
-- `preview` asks for a live preview on a component reference in `forms/`, `tables/` or `infolists/`. Its value is one sentence of alt text describing the actual state shown. Quote it when it contains `: `.
 
-Write scalar keys on one line and `related` and `prerequisites` as block lists. The structural test reads front matter line by line.
+These are the only keys; the docs test rejects any other. A live preview belongs to its sample's fence, not to the page. Write scalar keys on one line and `related` and `prerequisites` as block lists. The structural test reads front matter line by line.
 
 ### Samples that compile in Shop
 
@@ -87,27 +85,47 @@ Add an attachment with any page beyond the outline. Samples are independent crat
 | Deliberately rejected code | `rust,compile_fail,standalone_crate` | Obtain the quoted compiler error from a real compile. |
 | Unbuilt API | `rust,ignore` | Match its phase spec and list that phase in `roadmap`. |
 
-Title a file block with braces after the attributes: `rust,standalone_crate {title="src/admin/resources/products.rs"}` or `tsx {title="resources/js/components/rating-field.tsx"}`. rustdoc skips that attribute block. A bare `title="…"` silently removes a Rust sample from compilation and the docs test rejects it. Give every fence a language, including `text` for output; rustdoc treats an unlabelled fence as Rust.
+Title a file block with braces after the attributes: `rust,standalone_crate {title="src/admin/resources/products.rs"}` or `tsx {title="resources/js/components/rating-field.tsx"}`. The same block holds a sample's `preview`, described below: `{title="src/admin/resources/products.rs" preview="…"}`. rustdoc skips that attribute block. A bare `title="…"` silently removes a Rust sample from compilation, and so does a value holding a quote, escaped or not; the docs test rejects both, and any key other than `title` and `preview`. Give every fence a language, including `text` for output; rustdoc treats an unlabelled fence as Rust.
 
 Hidden `# ` lines provide harness code such as `use app::*;` and `fn main() {}`. The site and served Markdown omit them. Keep imports and implementation that the reader must write visible. Shell, TOML, TSX, JSON and text are outside the compiler harness: verify them with their commands and tooling, and publish only command output you observed.
 
-### Live previews from the first sample
+### Live previews under samples
 
-A preview draws the page's own component with the real React renderer and Halogen's default theme. The site places it after the opening paragraph from the `preview` key; put no preview image or embed in the body. The website produces light and dark PNGs for Markdown, `llms.txt` and readers without JavaScript.
+A sample whose result is visible UI shows it live, right under its code. The site draws the sample's own component with the real React renderer and Halogen's default theme, light or dark as the reader's site is, and produces light and dark PNGs for Markdown, `llms.txt` and readers without JavaScript. The sample asks for it in its fence:
 
-Write the first successful `rust,standalone_crate` sample as the smallest complete usage of the component. `examples/shop/build.rs` selects the first standalone sample excluding `compile_fail`, restores rustdoc's hidden lines (`# `, a lone `#`, and escaped `##`), parses it with `syn`, and generates modules in Cargo's `OUT_DIR`. The section determines the builder it calls:
+````md
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An Order number input with a # prefix, holding 10263."}
+````
 
-| Section | First sample | Scene |
-|---|---|---|
-| `forms/` | A resource with `form`, or a free `form` function | Its form on Edit, with the model's first sample record and formatted field states |
-| `tables/` | A `#[halogen::resource]` impl | Its list schema over the model's sample records |
-| `infolists/` | A resource with `infolist`, or a free `infolist` function | Its infolist with the model's first sample record |
+Mark each sample whose option changes what the user sees: prefix and suffix, a placeholder on an empty value, helper text and hints, disabled and read-only states, inline labels, badges, colours, icons, formatting of money, dates and numbers, limits and wrapping, a search box, multiple values, layouts, sizes and descriptions. Leave unmarked what the eye can't see at rest: validation rules (a `required` asterisk or a character counter is visible), saving, trimming, authorization, server hooks and keyboard hints. Put no preview image or embed in the body; the attribute is the one way to show a live preview.
 
-A free infolist function must return its model's typed builder. The build wraps it in a resource of that model with its Shop policy and empty form and table, so relationship entries get the same relation names as in an application. A list needs its resource; a detached table chain cannot supply the scene.
+The alt text is one sentence, ending with a period, that describes the state the preview actually shows, with the sample record's real values and the labels as rendered: “A Featured column with a green check for the headphones and a red cross for the earbuds.” It holds no `"` or backslash, which would make rustdoc drop the sample, and none of the rejected words below. Write it from the rendered preview, and name only what a reader can see in it: a colour, a disabled state or an icon that the drawing doesn't show doesn't belong in the alt text.
 
-The `Sample` implementations in `examples/shop/tests/docs_previews.rs` supply a few records from Shop's seed in the shape received by the page. Extend that model's sample data when a real field, column or entry needs a value; do not add a column to a documentation sample to accommodate the preview. The scene test checks named components through layouts against the first record's top-level keys. A named container such as a repeater owns its nested values, so also inspect those values in the rendered result.
+#### What a preview draws
+
+`examples/shop/build.rs` reads every page, counts its fenced code blocks from 1, and gives each previewed sample a scene named `<section>/<page>/<n>`, for the `n`th block: `forms/text-input/3`. It restores rustdoc's hidden lines (`# `, a lone `#`, and escaped `##`), parses the code with `syn` and generates modules in Cargo's `OUT_DIR`. The page's section picks what the scene draws:
+
+| Section | Scene |
+|---|---|
+| `forms/` | The form on a Shop model's Edit page, with its first sample record and formatted field states; on a Create page with empty fields for a struct the sample declares with `derive(halogen::Input)` |
+| `tables/` | The list page over the model's sample records |
+| `infolists/` | The infolist on the View page of the model's first sample record |
+
+The component comes from one of three shapes, so a sample needs no extra code to be previewed:
+
+- a `#[halogen::resource]` impl with the section's builder, `form` or `infolist` (any resource for a list);
+- a free builder function, shown or behind hidden lines: `fn form(form: Form<Product>) -> Form<Product>`, `fn table(table: Table<Order>) -> Table<Order>` or `fn infolist(infolist: Infolist<Order>) -> Infolist<Order>`;
+- `fn main` with one statement, `let _ = <component>;` or `<component>;`, where the component is a field or layout component, a column or an entry.
+
+A list's or an infolist's free function or component goes into a resource of its model with its Shop policy and empty other builders, so relationship columns and entries get the same relation names as in an application. The model of an expression is the path before the first column it names (`Product` in `IconColumn::new(Product::featured)`), so a column or an entry names its model's column first. A filter, a tab, an action, a policy or a panel isn't drawn by these scenes.
+
+#### Sample records and limits
+
+The `Sample` implementations in `examples/shop/tests/docs_previews.rs` supply a few records from Shop's seed in the shape the page receives. Extend that model's sample data when a real field, column or entry needs a value; don't add a column to a documentation sample to suit the preview. The scene test checks named components through layouts against the first record's top-level keys. A named container such as a repeater owns its nested values, so also inspect those values in the rendered result.
 
 Relationship selections need `option_labels`, keyed by field path: `items.product_id` within a repeater, or `page.product.product_id` within a builder block. Supply the labels for the items' choices. Relationship and tree selects load the field's `options`, which the frame serves locally. A repeatable entry's items use the View page's entry states, `{ "values": …, "urls": {} }`.
+
+A scene has no server or model instance. It shows the component at rest from its serialized schema and record values. Computed state such as `state`, `icon_using` or `default_with` doesn't run, and a `default` doesn't show on a model's Edit page; a sample whose option only those would show gets no preview. Visits are cancelled, and only selects' option requests have local answers: saves, live server hooks and other requests can't be shown, and neither can an open dropdown, a hovered tooltip or a validation message. Use a screenshot for such an interaction state. A scene also needs some text, because the renderer test waits for it, so a lone icon gets no preview. Form conditions evaluate against the fields in that form: `visible_when` on a column absent from the form hides the component as it does on Edit. A sample that can't show its option honestly stays unmarked; when the page needs a different sample to show it, that is a whole rewrite of the page.
 
 Generate the committed scenes with:
 
@@ -115,30 +133,28 @@ Generate the committed scenes with:
 cargo test -p halogen-shop --test docs_previews
 ```
 
-The test calls the sample's builder and writes `examples/shop/previews/<section>/<page>.json`. It rewrites changed scenes, removes scenes whose pages lost their marker, and fails that run so the diff is reviewed. Run it again after checking the files and include them with the page. `packages/react/src/previews.test.tsx` renders all committed scenes through the same `SceneView` that conformance uses; `packages/react/preview/` is the site's frame. The frontend and testing skills describe those halves.
-
-A scene has no server or model instance. It shows the component at rest using its serialized schema and record values. Computed state such as `state` or `icon_using` does not run. Visits are cancelled, and only selects' option requests have local answers; saves, live server hooks and other requests cannot demonstrate application behavior. Use a screenshot for an interaction state such as an open calendar. Form conditions evaluate against the fields in that form: `visible_when` on a column absent from the form hides the component as it does on Edit. Make the first sample honestly show the component before adding `preview`, and write its alt text from that rendered state.
+The test calls each sample's builder and writes `examples/shop/previews/<section>/<page>/<n>.json`. It rewrites changed scenes, removes scenes whose samples lost their marker or moved, and fails that run so the diff is reviewed. Run it again after checking the files and include them with the page. `packages/react/src/previews.test.tsx` renders all committed scenes through the same `SceneView` that conformance uses; `packages/react/preview/` is the site's frame. The frontend and testing skills describe those halves.
 
 ### Structural checks, doctests and roadmap removal
 
-Read `crates/halogen/tests/docs.rs` before changing the harness or any format it parses. Run the structural check and affected doctests before a docs lane commits:
+Read `crates/halogen/tests/docs.rs` before changing the harness or any format it parses. Run the structural check and the affected doctests before a docs lane commits:
 
 ```shell
 cargo test -p halogen --test docs
 cargo test -p halogen-shop --doc
 ```
 
-Filter doctests with `forms::` or `forms::TextInput` for a section or page. Preview-bearing changes also require the scene test and renderer preview tests described above.
+Filter doctests with `forms::` or `forms::TextInput` for a section or page. Changes that add, move or change a previewed sample also need the scene test and the renderer's preview test described above.
 
 The structural check verifies:
 
 - Each folder has a titled `meta.json`; pages and subfolders exist, are listed once, and entries are pages, folders or separators.
-- Every page has a nonempty title, description and body and a recognized type.
-- A `preview` has nonempty alt text, belongs to `forms/`, `tables/` or `infolists/`, and has a scene file under `examples/shop/previews/`.
+- Every page has a nonempty title, description and body and a recognized type, and no front-matter key outside the list above.
+- A `preview` has nonempty alt text, sits on a compiled `rust,standalone_crate` sample of `forms/`, `tables/` or `infolists/`, and has its scene file under `examples/shop/previews/`.
 - Relative links stay inside `docs/` and target existing files and anchors; absolute site paths are rejected. Images are outside this link check.
-- Fences name languages; Rust attributes are rustdoc's, with `standalone_crate`, `test_harness` or `ignore`, and file titles use braces.
+- Fences name languages; Rust attributes are rustdoc's, with `standalone_crate`, `test_harness` or `ignore`; an attribute block holds only `title` and `preview`, each once, in braces and without quotes inside.
 - Every ignored Rust sample has a roadmap naming an unfinished phase in the Phases table of `roadmap/README.md`. Unknown phase IDs and roadmaps whose phases are all done fail.
-- Prose and the front-matter title, description and preview alt text contain none of the rejected words below.
+- Prose, the front-matter title and description, and the previews' alt text contain none of the rejected words below.
 - Every page is attached to Shop, checked README links resolve, and placed rows of The Forge's coverage map link to documentation.
 
 Attachment is a structural check; Shop doctests perform compilation. When a phase ships, read its implementation and affected pages and rewrite each page whole in that change. Compile the applicable ignored samples, remove completed phase IDs, and remove `roadmap` when none remain. Do not do this as a fence or front-matter patch.
@@ -224,10 +240,9 @@ Use for fields, columns, entries, filters, layout components and widget kinds:
 
 ```text
 <one sentence defining the component>
-<site inserts the live preview here from preview front matter, where supported>
 
 ## Usage
-<smallest sample in context, e.g. the resource's form, with file title>
+<smallest sample in context, e.g. the resource's form, with file title and preview>
 **Binds to:** <column types for fields, columns, entries and filters>
 **Compiles only on:** <bounds; exact compiler error in a collapsed block>
 ## Options
@@ -237,7 +252,7 @@ Use for fields, columns, entries, filters, layout components and widget kinds:
 ## <Topic group>
 ### `method_name`
 <one or two sentences: behavior and visible result>
-<minimum builder chain>
+<minimum builder chain, with a preview when its result is visible>
 <constraints and boot rejections>
 <docs.rs item link>
 <repeat methods in topic groups>
@@ -250,7 +265,7 @@ Use for fields, columns, entries, filters, layout components and widget kinds:
 
 For example: “`Select` is a field that picks one value, or several, from a list of options.” Use exact method names in code-font headings and a section for each method in the table. A variant constructor gets an H2 such as `## Select::relationship` or its own page. Put `without_trim` beside the option it disables.
 
-A closure's table entry shows its argument type (`Fn(&Order) -> bool`) and its sample uses typed arguments. Shared options live once on the family's basics page. A supported live preview comes from the first sample in light and dark with state-specific alt text; use screenshots for other visible examples.
+A closure's table entry shows its argument type (`Fn(&Order) -> bool`) and its sample uses typed arguments. Shared options live once on the family's basics page. The Usage sample and each option sample with a visible result carry a live preview with state-specific alt text; use screenshots for interaction states a preview can't show.
 
 ### Lookup reference
 
@@ -328,7 +343,7 @@ Put useful advice in the prose. Do not use tips, infos or “good to know” cal
 - Use async only for async APIs, and never await a builder.
 - Follow rustfmt and keep samples within 90 columns for the site's content width. Comments explain non-obvious reasons rather than narrate code.
 - For Rust and frontend pairs, define props in Rust first and then TSX, in separate titled blocks in writing order. Apply this to components, pages, themes, plugins and renderers. Tabs hold alternatives such as engines or operating systems; served Markdown labels each tab's block.
-- Follow visible behavior changes with a preview or screenshot in light and dark. Show test output when it teaches something, such as a readable failure.
+- Follow visible behavior with the sample's live preview, or a screenshot in light and dark for an interaction state. Show test output when it teaches something, such as a readable failure.
 
 ## Voice and terms
 
@@ -354,7 +369,7 @@ Read the opening screen aloud. Rewrite a launch-post opening before handing it o
 
 ### Words the docs test rejects
 
-Keep this exact heading and the following `text` fence, with one entry per line: `crates/halogen/tests/docs.rs` parses them. The test matches whole words and phrases case-insensitively in body prose, title, description and preview alt text. It omits body code spans, fences, link targets and HTML comments; other front-matter keys are not scanned. These entries are the style rules' strict subset with no useful prose use here.
+Keep this exact heading and the following `text` fence, with one entry per line: `crates/halogen/tests/docs.rs` parses them. The test matches whole words and phrases case-insensitively in body prose, the title, the description and the fences' preview alt text. It omits body code spans, the code inside fences, link targets and HTML comments; other front-matter keys are not scanned. These entries are the style rules' strict subset with no useful prose use here.
 
 ```text
 simply
@@ -447,7 +462,7 @@ Average under 20 words per sentence, at most five sentences per paragraph, and a
 
 The site consumes `docs/` from the latest release tag and `main`, at `/docs/<section>/<page>` and `/docs/main/<section>/<page>`. Switching versions preserves the page. People, agents and tests share the source.
 
-Keep Markdown plain, with no JSX. Callouts are admonitions, and previews and cards are site-resolved front matter or directives. Source on GitHub must make sense by itself; site navigation and search surround the same prose. Live previews use the frame and committed scenes above, with light and dark PNG fallbacks.
+Keep Markdown plain, with no JSX. Callouts and cards are admonitions or directives, and previews are fence attributes that the site resolves. Source on GitHub must make sense by itself; site navigation and search surround the same prose. The site draws each live preview under its sample with the frame and the committed scenes above, showing the light or dark PNG until the frame has drawn, and the served Markdown places both PNGs there in a `<picture>`.
 
 ### Agent endpoints
 
