@@ -147,6 +147,7 @@ All notable changes to this project are documented in this file. The format foll
 - **Realtime:** a live edit form keeps saying that another user deleted its record past the run of the action that deleted it, and reloads none of the page's props, which would answer 404; a record whose key holds a dot, as a file's name does, has no channel of its own, since the channels' authorization would read the key as two segments; and the avatars of the others on a record are images named by their tooltips.
 - **Impersonation:** Stop impersonating waits for the page's requests in flight, so a reload that still carries the impersonated user's session no longer logs the impersonator out.
 - **Menus and toasts:** an action menu's group labels align with their items, the command palette's secondary text lines up, a modal's footer wraps its buttons on a phone with no empty icon space, and a toast rises above a form's sticky bar of buttons.
+- **Instant create:** a resource's create link leaves the list's background reloads behind, so the empty form shows at once even while the list's tab counts, badges or widget data are still on their way, where one answering then took the page back until the server answered.
 - **Actions:** a label given as a catalog key reads in the request's locale, where it was worded once, in English, as the panel booted.
 
 ### Removed
