@@ -138,6 +138,12 @@ describe('the table’s chrome', () => {
         }
     });
 
+    it("keeps each row at least the density's row height", () => {
+        const table = renderTable();
+        expect(table.closest('[data-halogen-density]')).not.toBeNull();
+        for (const row of within(table).getAllByRole('row').slice(1)) expect(row.classList).toContain('h-row');
+    });
+
     it('pins the selection, the title and the actions, which come last by default', () => {
         const heads = within(renderTable()).getAllByRole('columnheader');
         expect(heads.map((head) => head.dataset.pinned ?? null)).toEqual(['start', 'start', null, 'end']);

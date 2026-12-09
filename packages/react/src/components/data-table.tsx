@@ -1546,8 +1546,9 @@ function ListTable({
                                                                             row.toggleSelected(),
                                                                         )
                                                                     }
+                                                                    // At least the density's row height.
                                                                     className={cn(
-                                                                        'group/row outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring has-[[data-row-link]]:cursor-pointer',
+                                                                        'group/row h-row outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring has-[[data-row-link]]:cursor-pointer',
                                                                         ROW_STATES,
                                                                         tint,
                                                                         clicks(row.original, row.getCanSelect()) &&
