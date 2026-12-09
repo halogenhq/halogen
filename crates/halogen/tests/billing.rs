@@ -236,6 +236,25 @@ impl PitchResource {
     }
 }
 
+/// The pitches as the style desk reads them, which a publication reads whatever its subscription.
+#[halogen::resource(
+    store = Pitches,
+    policy = PitchPolicy,
+    user = User,
+    slug = "style-desk",
+    without_create_page,
+    requires_tenant_subscription = false
+)]
+impl StyleDeskResource {
+    fn form(form: Form<Pitch>) -> Form<Pitch> {
+        form.components((TextInput::new(Pitch::title).required(),))
+    }
+
+    fn table(table: Table<Pitch>) -> Table<Pitch> {
+        table.columns((TextColumn::new(Pitch::title),))
+    }
+}
+
 /// The masthead, which needs the publication's subscription as the panel's pages do.
 struct Masthead;
 
@@ -290,6 +309,7 @@ fn panel() -> Panel<User> {
         .page::<Masthead>()
         .page::<StyleGuide>()
         .resource::<PitchResource>()
+        .resource::<StyleDeskResource>()
 }
 
 fn create() -> Application {
@@ -414,6 +434,20 @@ async fn an_unsubscribed_tenants_visit_goes_to_its_billing_with_a_toast(app: App
             .await
             .assert_redirect_to("http://localhost/admin/anvil/billing");
     }
+}
+
+#[laravel::test(app = create)]
+async fn a_resource_that_needs_no_subscription_stays_open_to_an_unsubscribed_tenant(app: Application) {
+    app.halogen()
+        .tenant(&ANVIL)
+        .index::<StyleDeskResource>()
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok();
+    app.get("/admin/anvil/pitches")
+        .acting_as(&EDITOR)
+        .await
+        .assert_redirect_to("http://localhost/admin/anvil/billing");
 }
 
 #[laravel::test(app = create)]

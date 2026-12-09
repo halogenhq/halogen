@@ -122,6 +122,9 @@ pub struct StoreDeclaration<R: StoreResource> {
     pub version_check: bool,
     /// Whether the panel's activity log records the resource's writes.
     pub activity_log: bool,
+    /// Whether the resource needs the tenant's subscription, `requires_tenant_subscription = ..`, or
+    /// else what the panel says.
+    pub requires_tenant_subscription: Option<bool>,
     /// The cluster that the resource joins.
     pub cluster: Option<ClusterInfo>,
     /// The pages that the resource has besides its list.
@@ -708,6 +711,10 @@ impl<R: StoreResource> Resource<R::User> for R {
 
     fn tenant_ownership(&self) -> crate::tenancy::TenantOwnership {
         crate::tenancy::TenantOwnership::Store
+    }
+
+    fn requires_tenant_subscription(&self) -> Option<bool> {
+        self.parts().declaration.requires_tenant_subscription
     }
 
     fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, crate::macro_support::Inspection>> {

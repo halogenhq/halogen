@@ -734,6 +734,8 @@ pub struct StoreArgs {
     pub without_edit_page: bool,
     /// Leaves the View page out.
     pub without_view_page: bool,
+    /// Whether the resource needs the tenant's subscription, or else what the panel says.
+    pub requires_tenant_subscription: Option<bool>,
 }
 
 const STORE_USAGE: &str = "expected `#[halogen::resource(store = MediaStore, policy = MediaPolicy)]`";
@@ -794,7 +796,11 @@ impl StoreArgs {
             ("plural_model_label", None),
             ("navigation_label", None),
         ];
-        let mut bools: [(&str, Option<LitBool>); 2] = [("view", None), ("navigation", None)];
+        let mut bools: [(&str, Option<LitBool>); 3] = [
+            ("view", None),
+            ("navigation", None),
+            ("requires_tenant_subscription", None),
+        ];
         let mut flags: [(&str, bool); 6] = [
             ("without_version_check", false),
             ("without_activity_log", false),
@@ -881,14 +887,14 @@ impl StoreArgs {
                  `plural_model_label`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, \
                  `navigation`, `record_title_attribute`, `view`, `without_version_check`, `without_activity_log`, \
                  `max_content_width`, `without_sticky_form_actions`, `autosave`, `cluster`, `without_create_page`, \
-                 `without_edit_page` or `without_view_page`",
+                 `without_edit_page`, `without_view_page` or `requires_tenant_subscription`",
             ))
         });
         parser.parse2(tokens)?;
         let missing = |name: &str| syn::Error::new(Span::call_site(), format!("missing `{name}`: {STORE_USAGE}"));
         let [store, policy, user, cluster] = paths.map(|(_, value)| value);
         let [slug, model_label, plural_model_label, navigation_label] = strings.map(|(_, value)| value);
-        let [view, navigation] = bools.map(|(_, value)| value.map(|value| value.value));
+        let [view, navigation, requires_tenant_subscription] = bools.map(|(_, value)| value.map(|value| value.value));
         let [
             navigation_icon,
             navigation_group,
@@ -933,6 +939,7 @@ impl StoreArgs {
             without_create_page,
             without_edit_page,
             without_view_page,
+            requires_tenant_subscription,
         })
     }
 }

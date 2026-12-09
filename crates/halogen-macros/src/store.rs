@@ -124,6 +124,10 @@ pub fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStream> {
     let form_actions_are_sticky = !args.without_sticky_form_actions;
     let version_check = !args.without_version_check;
     let activity_log = !args.without_activity_log;
+    let requires_tenant_subscription = match args.requires_tenant_subscription {
+        Some(required) => quote!(::core::option::Option::Some(#required)),
+        None => quote!(::core::option::Option::None),
+    };
     let (create_page, edit_page, view_page) = (
         !args.without_create_page,
         !args.without_edit_page,
@@ -200,6 +204,7 @@ pub fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStream> {
                             autosave: #autosave,
                             version_check: #version_check,
                             activity_log: #activity_log,
+                            requires_tenant_subscription: #requires_tenant_subscription,
                             cluster: #cluster,
                             pages: ::halogen::store::StorePages {
                                 create: #create_page,
