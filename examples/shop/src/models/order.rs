@@ -67,6 +67,9 @@ pub struct Order {
     pub shipped_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    /// Counts the order's saves, so that two of the team saving it within the same second conflict.
+    #[default]
+    pub lock_version: i64,
 
     #[belongs_to]
     pub customer: BelongsTo<Customer>,
