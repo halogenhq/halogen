@@ -157,7 +157,7 @@ A retention in months or years, whose length varies, or one that isn't positive,
 
 ### Images disappear after a deploy
 
-They were stored on a local disk of a server whose `storage/` the host replaced. Move the disk to a bucket, and copy the old files across; a read-through disk serves the old files while you move them.
+They were stored on a local disk of a server whose `storage/` your deployment replaced. Move the disk to a bucket, and copy the old files across; a read-through disk serves the old files while you move them.
 
 ### An image preview shows a broken image
 

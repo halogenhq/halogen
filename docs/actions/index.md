@@ -86,7 +86,7 @@ Every kind that runs on the server has two functions it can't leave out. `author
 
 `handle` writes through your models, so their hooks and events run, and inside the panel's write transaction when it has one. Its `ActionResult` is what the user sees next: a toast, a redirect, a download or a summary of partial work.
 
-URL actions and client actions write nothing on the server, so they have neither `authorize` nor `handle`.
+URL actions and client actions have no server-side `handle`. A URL action can use `visible_to` to show its link only to users whom a policy ability allows. The destination checks access again when it opens; [Link out with an action](url-actions.md#show-it-only-to-users-who-may-follow-it) covers the visibility rule.
 
 ## Why actions are types
 

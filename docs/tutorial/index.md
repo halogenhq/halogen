@@ -25,7 +25,7 @@ By the last chapter, Shop has:
 - tests that check the panel boots, that each resource works for each role, that shipping behaves, and what each role sees;
 - a release build that `halogen:doctor` has checked against the database.
 
-The finished app is [`examples/shop`](https://github.com/halogenhq/halogen/tree/main/examples/shop) in Halogen's repository. Its models, migrations, panel, actions, widgets and tests are the code you write here, chapter by chapter. It leaves out the welcome page and the Vite frontend that the starter app comes with, which the tutorial never touches.
+The finished app is [`examples/shop`](https://github.com/halogenhq/halogen/tree/main/examples/shop) in Halogen's repository. Its models, migrations, panel, actions, widgets and tests are the tutorial's finished state. The chapters write the order workflow in full; the testing chapter integrates the companion files for account features and the wider catalog before testing the complete panel. It leaves out the welcome page and the Vite frontend that the starter app comes with, which the tutorial never touches.
 
 ## What you need
 
@@ -38,7 +38,7 @@ You don't need to know Laravel, Filament or React. Where a chapter uses somethin
 
 ## How the chapters work
 
-Each chapter adds one part of Shop and ends with something you can see: a page in the browser, a command's output or a passing test. Every Rust sample is a whole file or a whole function, with its path above it, and the lines that a chapter adds to a file you wrote before are marked. Every sample compiles against Shop in Halogen's CI, so what you paste builds.
+Each chapter adds one part of Shop and ends with something you can see: a page in the browser, a command's output or a passing test. Rust samples show whole files or whole functions, with their paths above them; changed lines are marked. The supporting features use the version-matched companion files, with links to their guides. Every sample compiles against Shop in Halogen's CI, so what you paste builds.
 
 The chapters explain only what the step needs. When you want the reasons behind a step, follow its link to the concept page.
 
@@ -49,7 +49,7 @@ The chapters explain only what the step needs. When you want the reasons behind 
 5. [Ship orders with an action](actions.md): a typed action for one order and for a selection.
 6. [Show an order](view-page.md): a View page with the order's details and its items.
 7. [Build the shop's dashboard](dashboard.md): stats with daily trends and two charts.
-8. [Test the shop](tests.md): the boot check, smoke tests, an action test and schema snapshots.
+8. [Test the shop](tests.md): complete the supporting features, then run the boot check, smoke tests, action tests and schema snapshots.
 9. [Ship it](ship.md): the doctor, a release build and the production environment.
 
 ## Next

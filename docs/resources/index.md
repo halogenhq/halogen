@@ -16,7 +16,7 @@ A resource puts one model in the panel. Shop's team works with orders, customers
 
 ## A resource in one block
 
-`CustomerResource` is Shop's whole customer admin:
+This shortened customer resource declares a form and a searchable list:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;

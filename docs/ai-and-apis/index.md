@@ -65,7 +65,7 @@ The activity log records the caller's origin, such as **Olivia Martin via Claude
 
 ## Why it works this way
 
-Sharing handlers keeps a policy fix effective across all doors. MCP offers eight generic tools; `describe-resources` supplies each resource's shape when a model needs it. Results mark record content as untrusted data. No tool executes SQL, code or a URL supplied by a model. [One panel, three doors](../core-concepts/three-doors.md) explains the shared handlers.
+Sharing handlers keeps a policy fix effective across all doors. MCP offers eight generic resource tools and a composed-view tool; `describe-resources` supplies each resource's shape when a model needs it. Results mark record content as untrusted data. No tool executes SQL, code or a URL supplied by a model. [One panel, three doors](../core-concepts/three-doors.md) explains the shared handlers.
 
 ## Guides
 

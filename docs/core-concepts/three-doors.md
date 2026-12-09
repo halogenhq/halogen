@@ -129,7 +129,7 @@ A panel can also open only the machine doors: `Panel::without_ui()` boots a pane
 
 **One implementation.** A second implementation of the panel's reads and writes for AI clients or scripts would drift from the policies, projection and validation of the pages. Every fix, and every finding of a security review, would have to be made twice. As doors into the same handlers, the pages, the MCP server and the API share each fix.
 
-**A few generic tools.** The MCP server offers eight tools whatever the panel's size: `describe-resources`, `list-records`, `get-record`, `search-records`, `create-record`, `update-record`, `delete-record` and `run-action`. `describe-resources` gives the model each resource's fields, filters and actions on demand, with JSON Schemas generated from the typed forms. A tool per resource and operation would grow past the 30 to 50 tools at which models choose badly.
+**A few generic tools.** The MCP server offers eight resource tools whatever the panel's size: `describe-resources`, `list-records`, `get-record`, `search-records`, `create-record`, `update-record`, `delete-record` and `run-action`. `describe-resources` gives the model each resource's fields, filters and actions on demand, with JSON Schemas generated from the typed forms. The same tools serve a panel of any size. The `render-view` tool composes a screen from the [closed catalog](../ai-and-apis/assistant.md#open-a-composed-screen), resolved under the same access checks.
 
 **HTTP's own standards for the API.** Preconditions are RFC 9110's `If-Match` and `412`, errors RFC 9457's problem details, and the description an OpenAPI 3.1 document generated from the same schemas as the MCP tools. Any HTTP client understands them without a Halogen convention.
 

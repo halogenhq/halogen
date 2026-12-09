@@ -48,7 +48,7 @@ The server's instructions tell the model what the server is, that its tools act 
 
 ## Know what a client sees
 
-The server offers eight generic tools, whatever the number of resources: `describe-resources`, `list-records`, `get-record`, `search-records`, `create-record`, `update-record`, `delete-record` and `run-action`. A model reads each resource's shape from `describe-resources` when it needs it, rather than choosing among dozens of per-resource tools. [MCP tools](mcp-tools.md) lists their inputs, outputs and errors.
+The server offers eight generic resource tools, whatever the number of resources: `describe-resources`, `list-records`, `get-record`, `search-records`, `create-record`, `update-record`, `delete-record` and `run-action`. A model reads each resource's shape from `describe-resources` when it needs it, rather than choosing among dozens of per-resource tools. The `render-view` tool also composes a screen from the panel's catalog. [MCP tools](mcp-tools.md) lists the tools' inputs, outputs and errors.
 
 `tools/list` holds only the tools that the credential's scopes and the user's policies allow, so a read-only token lists only read tools.
 

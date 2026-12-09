@@ -12,11 +12,104 @@ prerequisites:
   - tutorial/dashboard
 ---
 
-Check Shop with four test files: the panel's boot check, resource smoke tests, shipping tests and schema snapshots for each role. The tests send requests through the panel and check its responses and stored orders. At the end, `cargo test` runs eleven tests and they all pass.
+Check Shop with four test files: the panel's boot check, resource smoke tests, shipping tests and schema snapshots for each role. The tests send requests through the panel and check its responses and stored orders. Complete the account and catalog features first, then test the finished panel.
 
 ## Before you start
 
 You finished [Build the shop's dashboard](dashboard.md). The starter app's `src/testing.rs` uses `refresh_database()` to borrow an isolated database built from your migrations. `DATABASE_URL` supplies its connection and base name. On PostgreSQL and MySQL, the database user needs the right to create databases.
+
+## Complete the supporting features
+
+The preceding chapters build the catalog and order workflow. Finish the surrounding account and catalog features before taking snapshots, so the tests capture the same panel as `examples/shop`.
+
+Use the [complete Shop files](https://github.com/halogenhq/halogen/tree/main/examples/shop) from the same Halogen version as your application. Select that release's tag on GitHub; when following the development docs, use their commit. Paths below are relative to `examples/shop` and to your application's root. Copy the complete files, including their module declarations, rather than merging individual fields into the earlier models.
+
+| Add to Shop | Complete files to use | Guide to the feature |
+|---|---|---|
+| Tags shared by products, with creation inside the product form | `src/models/tag.rs`, `src/admin/resources/tags.rs`, and the tags and product-tag migrations | [Relationship selects](../forms/relationship-select.md#selectbelongs_to_many) |
+| The product's View page, with cost visible only to admins and a lazy section for search-engine data | `src/admin/resources/products.rs`, `src/models/product.rs`, and the product-extension migrations | [Entry basics](../infolists/entry-basics.md) |
+| Shipping country filled from the selected customer | `src/admin/actions/use_customer_country.rs`, `src/admin/actions/mod.rs`, and `src/admin/resources/orders.rs` | [Form actions](../forms/form-actions.md) |
+| The team's profile, password resets, verified email changes and optional second factors | `src/models/user.rs`, `src/admin/pages/`, and the locale and second-factor migrations | [Profile and account page](../users-and-access/profile.md), [Multi-factor authentication](../users-and-access/mfa.md) |
+| The notification bell | `src/models/database_notification.rs` and its migration | [Database notifications](../notifications/database.md) |
+| The low-stock notice and CSV download for admins | `src/admin/plugins/`, including `stock_alerts/dist/` | [Build a plugin](../extending/build-a-plugin.md) |
+
+The [models directory](https://github.com/halogenhq/halogen/tree/main/examples/shop/src/models) also supplies the supporting data used by the reference guides: delivery preferences, customer addresses and contact channels, category page blocks, settings, stores, coupons, suppliers, subscriptions, activity entries, discussion messages and collaboration drafts. Copy that directory in full, together with [its migrations](https://github.com/halogenhq/halogen/tree/main/examples/shop/database/migrations), so every stored field has its column and every exported model has its module. Keep the migrations you already wrote under their existing names. Copy each remaining migration once; leave `2026_12_10_001000_index_the_lists_and_relations.rs` for [Ship it](ship.md#the-indexes-it-asks-for), which writes it in full.
+
+Use the companion's complete `src/admin/` directory for the resource and action changes in the table. Keep `src/policies/`, the dashboard and the widgets you wrote. The supporting models don't all become panel resources: the running Shop panel has no tenant, activity log, discussions or collaborative editor configured. Those models let the corresponding guides compile against the same store.
+
+The finished registration in `src/admin/mod.rs` is:
+
+```rust,standalone_crate {title="src/admin/mod.rs"}
+# use app::*;
+use halogen::auth::{AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication};
+use halogen::form::FormDefaults;
+use halogen::{Colors, Icon, NavigationGroup, Panel};
+use halogen_react::React;
+
+use crate::admin::{dashboard, pages, plugins, resources};
+use crate::models::{DatabaseNotification, User};
+use crate::policies::AdminPolicy;
+
+/// A group of the sidebar, which each resource joins by value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, halogen::HasLabel)]
+pub enum Department {
+    Sales,
+    Catalog,
+}
+
+/// The shop's panel at `/admin`, where the team ships the orders and keeps the catalog.
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
+        .brand_logo("/logo.svg")
+        .dark_mode_brand_logo("/logo-dark.svg")
+        .brand_logo_height("1.75rem")
+        .favicon("/favicon.svg")
+        .colors(Colors::new().primary("#3654d5"))
+        .navigation_groups([
+            NavigationGroup::new(Department::Sales).icon(Icon::ShoppingCart),
+            NavigationGroup::new(Department::Catalog).icon(Icon::Store),
+        ])
+        // The team resets a forgotten password, and a new address on the profile changes once its link is
+        // opened, since the address is where resets and codes go.
+        .password_reset()
+        .email_change_verification()
+        .profile::<pages::ProfilePage>()
+        // A second factor that each member of the team turns on from their profile.
+        .multi_factor_authentication(
+            MultiFactorAuthentication::new()
+                .app(AppAuthentication::new().recoverable())
+                .email(EmailAuthentication::new())
+                .passkeys(PasskeyAuthentication::new()),
+        )
+        // Orders are placed and shipped to the minute.
+        .form_defaults(FormDefaults::new().without_seconds())
+        // The bell keeps what waits for each member of the team, such as a product that runs low.
+        .database_notifications::<DatabaseNotification>()
+        .dashboard::<dashboard::ShopDashboard>()
+        .resource::<resources::OrderResource>()
+        .resource::<resources::CustomerResource>()
+        .resource::<resources::ProductResource>()
+        .resource::<resources::CategoryResource>()
+        .resource::<resources::OrderItemResource>()
+        .resource::<resources::TagResource>()
+        .plugin::<plugins::StockAlerts>()
+}
+# fn main() {}
+```
+
+Copy the companion's `public/` logos and favicon if you haven't supplied your own. Keep your application's package name, database feature and environment. No frontend build is needed for the plugin: its committed asset module is embedded from `src/admin/plugins/stock_alerts/dist/`. Copy its companion tests too: `tests/customer_view.rs`, `tests/product_view.rs` and `tests/stock_alerts_plugin.rs`. They check the supporting pages' projections, the lazy entries and the plugin's contract and download. The four test files below cover the workflow you built chapter by chapter.
+
+Run the migrations without resetting the data:
+
+```shell
+laravel migrate
+cargo check
+```
+
+Open **Products** as Olivia. Its form has **Tags**, with a button to create a tag in place, and its View page shows the product details. Sam can read that page but receives no cost value. The sidebar's low-stock notice is visible to Olivia. Open the user menu's **Profile**: each team member can change their details and set up a second factor. The bell opens each user's own notifications.
+
+The complete model files replace the chapter's model definitions; the migrations add their columns without changing the seeded users or orders. The following tests exercise this finished configuration.
 
 ## The panel boots in a test
 
@@ -69,8 +162,9 @@ Two resources on one slug, or a form that could leave out a required column, fai
 
 use app::admin::resources::{
     CategoryResource, CustomerResource, OrderItemResource, OrderResource, ProductResource,
+    TagResource,
 };
-use app::models::{Category, Customer, Order, OrderItem, Product, User};
+use app::models::{Category, Customer, Order, OrderItem, Product, Tag, User};
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
@@ -138,6 +232,16 @@ async fn the_team_keeps_the_orders_lines(app: Application) -> laravel::Result<()
     })
     .await
 }
+
+#[laravel::test]
+async fn admins_keep_the_tags_that_staff_read(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let staff = User::factory().staff().create().await?;
+    assert_resource_smoke::<TagResource>(&app, &admin, [&staff], async || {
+        Tag::factory().create().await
+    })
+    .await
+}
 ```
 
 The factories from the models' files make the records. `User::factory()` makes an admin, and `.staff()` one of the staff. Each test names the resource as a type. A resource missing from the panel fails when the test sends its requests. The order items' policy refuses nobody, so their test lists no denied user.
@@ -146,7 +250,7 @@ The factories from the models' files make the records. `User::factory()` makes a
 cargo test --test smoke
 ```
 
-The five tests pass. A smoke test asks the policy what each denied user is refused, and checks that the panel refuses exactly that, so it catches a page or a write that slips past the policy. It doesn't judge the rules themselves: a `ProductPolicy::update` that let the staff edit products would pass it, as long as the staff are still refused something, such as `delete`. A rule that matters gets a test of its own, as shipping does next. When a step fails, the panic names it, with the status the panel answered and where it led.
+The six tests pass. A smoke test asks the policy what each denied user is refused, and checks that the panel refuses exactly that, so it catches a page or a write that slips past the policy. It doesn't judge the rules themselves: a `ProductPolicy::update` that let the staff edit products would pass it, as long as the staff are still refused something, such as `delete`. A rule that matters gets a test of its own, as shipping does next. When a step fails, the panic names it, with the status the panel answered and where it led.
 
 ## Shipping is tested
 
@@ -284,10 +388,11 @@ The first run fails twice, once per file, each with "didn't exist and has been w
 cargo test
 ```
 
-`cargo test` runs the four files, eleven tests in all, each in its own database, and they pass. Run the same command in CI on every change. [Testing](../testing/index.md) covers the rest of `halogen::testing`: forms and validation errors, tables, uploads, exports and the other actions.
+`cargo test` runs the twelve tests in the four files you wrote, the six companion tests and the library's type-export test. Database tests each borrow an isolated database, and all tests pass. Run the same command in CI on every change. [Testing](../testing/index.md) covers the rest of `halogen::testing`: forms and validation errors, tables, uploads, exports and the other actions.
 
 ## What you built
 
+- The finished catalog, account pages, notification bell and Stock alerts plugin.
 - The boot check as a test, which catches what would stop the panel from starting.
 - A smoke test per resource that also checks what the staff are refused.
 - Feature tests of `MarkAsShipped` and `MarkSelectedAsShipped`, for an open order, a delivered one and a mixed selection.

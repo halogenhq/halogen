@@ -17,7 +17,7 @@ A panel is the admin app your users log in to: a Laravel for Rust service provid
 
 ## A panel in code
 
-Shop's panel is the whole of `src/admin/mod.rs`:
+This panel declares Shop's core resources, brand and dashboard in `src/admin/mod.rs`:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -64,7 +64,7 @@ pub fn panel() -> Panel<User> {
 
 ## How a panel works
 
-**It is named by types.** `Panel<User>` is the panel of the users `User`, whose ID type is `halogen::Admin`. What the panel builds itself it takes by type: `.renderer::<React>()`, `.resource::<OrderResource>()`, `.dashboard::<ShopDashboard>()`. A link into its pages is typed too, as `OrderResource::url(ResourcePage::Create)`. What may change between deployments, such as the path, the brand's URLs or the fonts, takes a string, so configuration can supply it. An application that serves several audiences runs [a panel for each](multiple-panels.md).
+**It is named by types.** `Panel<User>` uses the user model `User` and defaults to the panel identity type `halogen::Admin`. What the panel builds itself it takes by type: `.renderer::<React>()`, `.resource::<OrderResource>()`, `.dashboard::<ShopDashboard>()`. A link into its pages is typed too, as `OrderResource::url(ResourcePage::Create)`. What may change between deployments, such as the path, the brand's URLs or the fonts, takes a string, so configuration can supply it. An application that serves several audiences runs [a panel for each](multiple-panels.md).
 
 **It decides who enters.** `Panel::new` takes a policy method that reads the user and no record, such as `AdminPolicy::view_panel`, which lets Shop's whole team in. The panel asks it again on each request, so a user whose access is withdrawn is out at their next click. Each page then checks its own policy, as [Decide who may use a panel](../users-and-access/panel-access.md) describes.
 

@@ -1,6 +1,6 @@
 ---
 title: MCP tools
-description: The eight tools of a panel's MCP server, with their inputs, results, errors, annotations, confirmation and tasks.
+description: The resource tools and composed views of a panel's MCP server, with their inputs, results, errors, confirmation and tasks.
 type: reference
 related:
   - ai-and-apis/mcp-server
@@ -12,7 +12,7 @@ prerequisites:
 roadmap: [P55]
 ---
 
-A panel's MCP server offers the same eight tools whatever its resources; `describe-resources` tells a model each resource's fields, filters and actions when it needs them.
+A panel's MCP server offers the same eight resource tools whatever its resources; `describe-resources` tells a model each resource's fields, filters and actions when it needs them.
 
 | Tool | Scope | Does | Annotations |
 |---|---|---|---|
@@ -24,6 +24,7 @@ A panel's MCP server offers the same eight tools whatever its resources; `descri
 | [`update-record`](#update-record) | `write` | Updates a record through the resource's update | |
 | [`delete-record`](#delete-record) | `delete` | Deletes a record, after the user confirms | `destructiveHint` |
 | [`run-action`](#run-action) | `actions` | Runs an action on a record, a selection or none | `destructiveHint` on a destructive action |
+| [`render-view`](#render-view) | `read` | Resolves a composed screen from the panel's catalog | |
 
 Every tool carries `openWorldHint: false`. `run-action` is neither read-only nor idempotent. `tools/list` holds only the tools the credential's scopes and the user's policies allow, in a fixed order. A resource whose [`McpAccess`](mcp-server.md#choose-what-each-resource-exposes) doesn't open a tool is unknown to that tool, and a resource whose `McpAccess` is `none()` is unknown to every tool.
 
@@ -159,6 +160,18 @@ Runs an action that the resource's `McpAccess` names: a record action on one key
 | `parent` | key | A nested resource's parent, or the relation manager's owner |
 
 A bulk run reaches at most the action's cap of records. Each record is authorized as in the panel, and the result holds each record's outcome and the action's data, not the toast's words. An action with `requires_version()` also needs each record's version token from `get-record`. A stale version runs nothing and answers the current values.
+
+## `render-view`
+
+Composes a screen under the `read` scope. Its input is the composition's JSON Schema: a title and a tree of declared layout, stat, chart, table, record-view and Markdown parts. [Open a composed screen](assistant.md#open-a-composed-screen) lists the catalog, query options and resolution checks. The tool returns the resolved screen with an MCP App view. An invalid resource, column, filter or aggregate produces an error at its JSON path.
+
+## Interactive MCP App views
+
+`list-records`, `get-record` and `render-view` point to one view resource, `ui://halogen/{panel}/view`, through `_meta.ui.resourceUri`. Its media type is `text/html;profile=mcp-app`. Record data stays in `structuredContent`, where the model reads it. The schema for the table, infolist or screen travels in `_meta`, which only the view reads.
+
+In an AI client that displays MCP Apps, the user pages, sorts and filters the table, opens a record, edits its form or runs an action inside the view. Those controls call the same tools through the MCP Apps bridge's `tools/call`. A delete still requires confirmation: the server applies the same authorization and confirmation to a click as to a model's call.
+
+The view follows the client's light or dark mode and available size through `ui/initialize` and `host-context-changed`. Any resources it loads come from the panel's own origin, declared in `_meta.ui.csp.resourceDomains`; it declares no other domain. Clients that read tool results without displaying the view still receive the records in `structuredContent`.
 
 ## Confirmation
 

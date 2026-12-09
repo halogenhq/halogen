@@ -126,7 +126,7 @@ Your app's own frontend, the welcome page that `laravel new` created, still buil
 
 ## The server has its environment
 
-The production environment sets these, in a `.env` on the server or in the host's variables:
+The production environment sets these, in a `.env` on the server or in the server's environment:
 
 ```ini {title=".env"}
 APP_NAME=Shop

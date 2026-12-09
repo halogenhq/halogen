@@ -134,13 +134,9 @@ A layout takes its own place on its parent's grid with `column_span` and `column
 
 ## Fit the layout to its container [#container-sizes]
 
-Every layout measures the region that holds it, not the window. A grid's columns, a `Flex` row's `from` and a section's `aside` follow the width of the form, the modal, the slide-over or the card the layout sits in, so one form lays out alike on a page, in an [action's modal](../actions/modals.md) and beside a relation manager. These widths are `ContainerSize`s, from `halogen::form`, each the container width from which a value holds:
+Every layout measures the region that holds it, not the window. A grid's columns, a `Flex` row's `from` and a section's `aside` follow the width of the form, modal, slide-over or card. One declaration therefore follows the space available wherever the form appears.
 
-| `ContainerSize` | `Xs` | `Sm` | `Md` | `Lg` | `Xl` | `Xl2` | `Xl3` | `Xl4` | `Xl5` | `Xl6` | `Xl7` |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| From | 20 rem | 24 rem | 28 rem | 32 rem | 36 rem | 42 rem | 48 rem | 56 rem | 64 rem | 72 rem | 80 rem |
-
-A bare count of columns, as in `columns(3)`, shows as many of its columns as keep at least 14 rem each: one below `Md`, two from `Md`, three from `Xl2`, four from `Xl4`, five from `Xl6`, and all of them from `Xl7`. So `columns(2)` sets two fields side by side in a section 28 rem wide and stacks them in a narrower one, such as an aside or a phone's screen, with no step to write.
+A bare `columns(2)` puts two fields side by side once their container is 28 rem wide and stacks them in a narrower one. The [`ContainerSize` reference](grid-and-flex.md#container-sizes) lists every threshold and the automatic steps for other column counts.
 
 A `Responsive` value gives a value at each size, for a layout that wants other steps:
 

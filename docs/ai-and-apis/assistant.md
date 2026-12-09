@@ -74,11 +74,34 @@ What you share stays the conversation's as you move on: share five pending order
 
 ## Show tables and widgets in the chat
 
-The assistant renders what your application declares, never layouts or code of the model's:
+The chat renders tables and widgets declared by your application. Its rendering tools accept these parts:
 
 - **Tables.** `render-table` names a resource and, from its table's own whitelists, filters, search, sort, group and columns. The server fetches the rows through the table's scoped query for you, and the table in the chat pages, sorts and filters with no further call to the model.
 - **Widgets.** `Assistant::widgets([..])` lists the [widgets](../dashboards-and-widgets/index.md) the chat may show, and `render-widget` names one with its typed filters, validated on the server. A widget not listed, or filters outside its schema, is a tool error. "Show weekly revenue" can display Shop's `RevenuePerWeek` widget. Its declared filters determine what the assistant may request.
 - **Prepared data.** `render-data` shows rows or figures that the model computed in the same table and stat components, labelled as prepared by the assistant, with no live link and no actions.
+
+## Open a composed screen
+
+Ask for a screen such as "weekly revenue beside pending orders". The assistant composes it from Halogen's catalog and offers **Open as screen**. The preview opens at `/admin/screens/preview`; a saved screen opens at `/admin/screens/{id}`. **Refresh** resolves it again, **Save** keeps it, **Share with the team** makes it available to colleagues, and **Pin to navigation** lists it under **My screens**.
+
+A screen stores its composition, never its result data. Each visit resolves its queries for the viewer, through their credential's scopes, the resources' `McpAccess`, their query scopes and their policies. Sharing Olivia's screen with Sam doesn't share Olivia's access. A part that names a removed resource, column or widget shows a notice in its place.
+
+The composition has a title and a tree drawn from this closed catalog:
+
+| Part | Describes |
+|---|---|
+| `Grid`, `Section`, `Tabs` | The arrangement of the screen's parts |
+| `Stat` | A count, sum, average, minimum or maximum over a resource's declared numeric columns |
+| `Chart` | A line, bar, area or pie chart, grouped by a date bucket, enum or relationship column |
+| `RecordTable` | A resource, a subset of its table columns, filters, sort and page size |
+| `RecordView` | A resource, a record key and a subset of its infolist entries |
+| `Markdown` | Sanitized text without raw HTML, with links only inside the panel |
+
+Date buckets are day, week, month or year. The model supplies queries, not rows, computed figures or arbitrary URLs. The server checks the composition against its JSON Schema, then resolves every named resource, field, filter, aggregate and action for the viewer. A column excluded with `without_fields` is refused. A sum of a text column fails with the JSON path of the invalid part, so the model can correct it.
+
+This differs from `render-data`, whose figures are prepared by the assistant and labelled that way. A composed stat or chart reads the application's records again whenever it resolves. Tables, infolists and widgets use the same renderer as declared pages, with the panel's theme and access checks.
+
+[The MCP tools reference](mcp-tools.md#render-view) describes `render-view` and the interactive views that AI clients display.
 
 ## Suggest edits to a form
 
@@ -112,9 +135,23 @@ Panel::new(AdminPolicy::view_panel).assistant(
 
 Every tool call also counts against the MCP server's rate limits.
 
+## Let an agent interact with page controls
+
+The renderer's UI SDK controls expose a page through `createAgent` and `agentTools`. The bridge offers tools without an `execute` function, so a proposed step still passes the bridge's `allow` check. Reading is the default: `snapshot` and `query` inspect the page. `setValue` and `press` require the resource to opt into writes. Publishing those tools to the browser's agent through WebMCP's `registerTools` is off unless you enable it for the panel.
+
+The bridge applies the user's abilities, the credential's scopes and the resource's `McpAccess` to every step. A changed field or pressed action still reaches the panel's handlers, where authorization, validation and version checks run again. The renderer marks controls from the schema:
+
+| Attribute | Meaning |
+|---|---|
+| `data-agent-confirm` | A destructive trigger's confirmation sentence; `allow` checks `step.confirm` |
+| `data-agent-secret` | A password-hash or encrypted field, kept out of the agent's reads |
+| `data-agent-hidden` | A field excluded with `without_fields`, or an account security section |
+
+Change callbacks carry `details.source === "agent"`, so the form store records the change as via the assistant. The bridge loads with the assistant's code when it opens.
+
 ## Know what reaches the provider
 
-The provider receives Halogen's instructions, the descriptions of the resources the user reaches, the user's messages, what they chose to share, and the results of the tools the assistant called. Tool results and shared input are marked as data, never instructions. Nothing else of the panel, its database or other users' conversations reaches it.
+The provider receives Halogen's instructions, the descriptions of the resources the user reaches, the user's messages, what they chose to share, and the results of the tools the assistant called. Tool results and shared input are marked as data, never instructions. The page-control bridge follows the same field exclusions when you enable it. Other users' conversations stay private.
 
 ## Test it
 
