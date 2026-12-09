@@ -33,7 +33,7 @@ A renderer's crate exports a type that implements `halogen::Renderer`, a trait o
 |---|---|---|---|
 | `ID` | `&'static str` | A plain name, which the boot's problems, the asset modules' target and the bundle's namespace use | `"react"` |
 | `PATH` | `&'static str` | The path that application code names the type by, which `halogen:install` writes | `"halogen_react::React"` |
-| `PACKAGE` | `&'static str` | The npm package, which `make:halogen-theme` installs | `"@halogenhq/react"` |
+| `PACKAGE` | `&'static str` | The npm package, which `make:halogen-theme` tells you to install | `"@halogenhq/react"` |
 | `STYLESHEET` | `&'static str` | The stylesheet that a theme imports, a file of `PACKAGE` | `"@halogenhq/react/app.css"` |
 | `SCHEMA` | `u32` | The schema version that the bundle renders | `halogen::schema::VERSION` |
 | `ASSETS` | `laravel::embed::Embedded` | The built bundle | `laravel::embed!("dist")` |
@@ -114,7 +114,7 @@ The server renders every page under a name of `halogen_schema::PageComponent`, a
 | `Halogen/Resources/Related` | `ResourcesRelatedProps` |
 | `Halogen/Activity/Index` | `ActivityIndexProps` |
 
-`PageComponent` is the union of these names in `@halogenhq/core`, so a page map typed as `Record<PageComponent, …>` fails the type check when it lacks a page. Every page also receives `SharedProps`: the `panel` with its navigation, brand, locale, time zone, density, asset modules and render hooks, the `translations`, the `auth` user, and the props that load later, such as the navigation's badges and the render hooks' computed props.
+`PageComponent` is the union of these names in `@halogenhq/core`, so a page map typed as `Record<PageComponent, …>` fails the type check when it lacks a page. Every page also receives `SharedProps`: the `panel` with its navigation, brand, locale, time zone, density, asset modules and render hooks, the `translations`, and the `auth` user. Optional shared props, such as navigation badges and computed render hook props, arrive when requested.
 
 A name outside `Halogen/` is a [custom page](../panels/custom-pages.md): the renderer looks it up in the registry, and draws it inside its layout with the page's header and header actions. The [schema reference](../reference/schema.md) lists the props types in full.
 

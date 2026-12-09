@@ -129,16 +129,18 @@ void createInertiaApp({
         await loadAssetModules(props?.panel?.assetModules ?? []);
         if (name in pages) return pages[name as PageComponent]();
         // A custom page: the application's component in this framework, or its custom element.
-        const load = registeredPage(name);
-        if (load) return (await load()) as ResolvedComponent;
-        return registeredElement(name)
+        return registeredPage(name) || registeredElement(name)
             ? { default: HostPage }
             : pages['Halogen/Error']();
     },
 });
 ```
 
-This resolver assumes you have written each page and `HostPage`. `HostPage` hosts a custom page's element by [the custom element contract](element-contract.md). It must draw the server's header actions and handle `halogen-layout`. Attach the persistent app or auth layout to each page as appropriate. When registration or loading fails, pass `describeMissing`'s text to the error page; returning its component alone doesn't supply its error props. The root view that Halogen renders holds the first page's props in Inertia's `#app` element, with a shell that paints the layout until the renderer draws into it. `cspNonce` from `@halogenhq/core` reads the request's nonce, which every `<style>` and `<script>` that the renderer adds carries, since the panel's Content Security Policy is strict.
+This resolver assumes you have written each page and `HostPage`. `HostPage` wraps both kinds of custom page. It loads a registered framework component or hosts an element by [the custom element contract](element-contract.md). It passes the title and content width to the layout and draws the server's header actions for both kinds. For elements, it also handles `halogen-layout`.
+
+Catch loader failures in this wrapper and show the error page with its required props. Attach the persistent app or auth layout to each page as appropriate. When registration or loading fails, pass `describeMissing`'s text to the error page; returning its component alone doesn't supply its error props.
+
+The root view that Halogen renders holds the first page's props in Inertia's `#app` element, with a shell that paints the layout until the renderer draws into it. `cspNonce` from `@halogenhq/core` reads the request's nonce, which every `<style>` and `<script>` that the renderer adds carries, since the panel's Content Security Policy is strict.
 
 ## Write the stylesheet
 

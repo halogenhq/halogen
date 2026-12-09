@@ -18,6 +18,7 @@ filament: Plugin
 ```rust,standalone_crate {title="src/admin/plugins/catalog_links.rs"}
 # use app::*;
 use halogen::{Icon, NavigationItem, Panel, Plugin};
+use halogen_react::React;
 use laravel::config::Section;
 
 use crate::models::User;
@@ -48,7 +49,9 @@ impl Plugin<User> for CatalogLinks {
 }
 
 pub fn panel() -> Panel<User> {
-    Panel::new(crate::policies::AdminPolicy::view_panel).plugin::<CatalogLinks>()
+    Panel::new(crate::policies::AdminPolicy::view_panel)
+        .renderer::<React>()
+        .plugin::<CatalogLinks>()
 }
 # fn main() {}
 ```
@@ -67,7 +70,7 @@ pub fn panel() -> Panel<User> {
 | [`register`](#register) | `fn(&self, Panel<U, P>, &Config) -> Panel<U, P>` | Adds to the panel |
 | [`boot`](#boot) | `async fn(&self, &Panel<U, P>, &Config) -> laravel::Result<()>` | Runs once the application boots; does nothing unless you write it |
 
-`Panel::plugin` also requires `Default`, which the panel builds the plugin with. The trait requires `Send + Sync + 'static`, and `Config` requires `Default + Send + Sync + 'static`. A plugin has no fields to set in code: its settings come from its config section, which each deploy sets.
+`Panel::plugin` also requires `Default`, which the panel builds the plugin with. The trait requires `Send + Sync + 'static`, and `Config` requires `Default + Send + Sync + 'static`. The panel constructs the plugin with `Default`; pass deploy settings through its config section.
 
 ### `ID`
 
@@ -187,7 +190,7 @@ A route answers ahead of the resources' `/{resource}`, so its fixed path wins ov
 
 | Method | Links |
 |---|---|
-| `AssetModule::stylesheets([..])` | Stylesheets with a module: paths in the bundle for an embedded module, such as `stock-alerts.css`, or of the public directory for an application's module |
+| `AssetModule::stylesheets([..])` | Stylesheets with a module: paths in the bundle for an embedded module, such as `stock-alerts.css`, or public paths and external URLs for an application's module |
 | `Panel::stylesheet(url)` | A stylesheet on every page: a path of the public directory, such as `/build/print.css`, or a URL on another origin, such as a web font's |
 
 Both link after Halogen's own stylesheet. Cascade layers and specificity still decide which rule wins. Public and embedded files load at their content hashes, which join the panel's Inertia version. Stylesheets on another origin keep their supplied URLs; their contents aren't hashed or included in that version. The panel fails to boot when a file is missing, or when the panel's [Content Security Policy](../production/csp.md) doesn't allow another origin in `style-src`.

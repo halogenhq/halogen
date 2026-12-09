@@ -54,7 +54,9 @@ A panel built only from Halogen's own components needs no asset module, and no N
 
 ### `new`
 
-`AssetModule::new::<T>(url)` is a module of the application, at a path of its `public` directory, such as `/build/halogen-extensions.js`, without a query or a fragment. The panel reads the file and every file it imports by a relative path, for their content hashes. The panel fails to boot when the path isn't one of the public directory, or when the file isn't there as the server starts.
+`AssetModule::new::<T>(url)` is a module of the application, at a path of its `public` directory, such as `/build/halogen-extensions.js`, without a query or a fragment. The panel hashes the module and the files it can read through relative imports. It fails to boot when the module URL is outside the public directory or the entry file is missing at startup.
+
+Missing imported files are skipped when hashing; they fail in the browser when loaded. Ship the module and all its imported files together.
 
 ### `embedded`
 
@@ -95,7 +97,7 @@ Lists the schema version that the module's bundle was built for: the version of 
 
 ### `stylesheets`
 
-Lists the stylesheets that the page links with the module, after Halogen's own stylesheet; cascade layers and specificity still decide which rules win: paths of the bundle for an embedded module, such as `stock-alerts.css`, and paths of the public directory for an application's module. Each loads at its content hash. The panel fails to boot when one of them isn't there.
+Lists the stylesheets that the page links with the module, after Halogen's own stylesheet; cascade layers and specificity still decide which rules win: paths of the bundle for an embedded module, such as `stock-alerts.css`, and public paths or external URLs for an application's module. Local files load at their content hashes. An external stylesheet keeps its URL and needs its origin allowed by `style-src` in the panel's Content Security Policy. The panel fails to boot when a local file is missing or an external origin is refused.
 
 `Panel::stylesheet(url)` links a stylesheet from every page without a module: [`Plugin`](plugin-reference.md#stylesheets) covers both.
 
@@ -157,9 +159,9 @@ The check runs before the first request, so a component whose module would never
 
 The renderer imports every module of the panel before it renders the layout's first page, and the page preloads each one.
 
-- **Versions.** The page loads a module at a URL that carries its version, as `/build/halogen-extensions.js?id=…`. The version hashes the module with every file that it imports by a relative path, and with whatever those import in turn. The import map points each of those files at its own content hash too.
+- **Versions.** The page loads a module at a URL that carries its version, as `/build/halogen-extensions.js?id=…`. For a public module, the URL's version hashes the module and every readable file reached through relative imports. An embedded module's URL carries its entry file's hash; its full import graph still contributes to the Inertia version. The import map points each of those files at its own content hash too.
 - **Deploys.** The modules' versions are part of the panel's Inertia version, beside the hashes of the renderer's bundle and the page's stylesheets. A deploy that changes a module, or any file behind it, reloads the pages that browsers hold open, so no page runs a stale file.
-- **Reads.** The panel reads an application module's files once, or on each request while `APP_DEBUG` is on. An embedded module's hashes come with the bundle.
+- **Reads.** The panel reads an application module's files once, or on each request while `APP_DEBUG` is on. An embedded module's import graph is read once from its embedded files.
 - **Shared modules.** Through the page's import map, a module shares the panel's own instances of `@halogenhq/core`, `@halogenhq/core/registry`, `@inertiajs/core` and the renderer's own specifiers, such as `react` and `@halogenhq/react` for `React`. Its components run on the panel's one Inertia router and one framework. [The renderer contract](renderer-contract.md#the-import-map) lists the map.
 - **Content Security Policy.** The renderer's script, which carries the request's nonce, imports the modules. Under the panel's strict policy, `'strict-dynamic'` extends trust to what that script loads, so a module needs no source in the policy, and `customElements.define` needs no directive.
 

@@ -161,7 +161,7 @@ The module that registers the component lists it in `components([..])`, as with 
 #     }
 # }
 use halogen::schema::PageComponent;
-use halogen::{Panel, RenderHook};
+use halogen::{AssetModule, CustomElements, Panel, RenderHook};
 use halogen_react::React;
 
 use crate::admin::resources::ProductResource;
@@ -180,6 +180,10 @@ pub fn panel() -> Panel<User> {
             .resource::<ProductResource>()
             .pages([PageComponent::ResourcesCreate, PageComponent::ResourcesEdit])
         })
+        .asset_module(
+            AssetModule::new::<CustomElements>("/halogen/elements.js")
+                .components(["PriceNote"]),
+        )
 }
 # fn main() {}
 ```
@@ -187,7 +191,7 @@ pub fn panel() -> Panel<User> {
 - `resource::<R>()` renders the component only on the pages of the resource `R`: its list, its create, edit and View pages, and its related pages. Call it again to add another resource. Register `R` on the panel when using it as a scope; see [Narrowing a place](render-hook-places.md#narrowing-a-place).
 - `pages([..])` renders it only on those [page components](render-hook-places.md#page-components), here the create and edit pages.
 
-Both together narrow to their intersection: the product's create and edit pages, and no other resource's.
+Register `PriceNote` in `public/halogen/elements.js` and define its element, following the login help example. Both filters together narrow to their intersection: the product's create and edit pages, and no other resource's.
 
 ## Compute the props for each user
 
@@ -208,7 +212,7 @@ Both together narrow to their intersection: the product's create and edit pages,
 #         type Props = OrdersToShipProps;
 #     }
 # }
-use halogen::{Panel, RenderHook};
+use halogen::{AssetModule, CustomElements, Panel, RenderHook};
 use halogen_react::React;
 
 use crate::components::{OrdersToShip, OrdersToShipProps};
@@ -228,11 +232,19 @@ pub fn panel() -> Panel<User> {
             })
             .visible(OrderPolicy::view_any)
         })
+        .asset_module(
+            AssetModule::new::<CustomElements>("/halogen/elements.js")
+                .components(["OrdersToShip"]),
+        )
 }
 # fn main() {}
 ```
 
-The renderer requests the optional shared prop `renderHookProps` when a hook with computed props enters view. That request computes every hook's `props_using` whose `visible` check allows the user, including hooks outside the page's resource or page filters. The initial page response doesn't wait for these queries. In a panel with [tenants](../panels/tenancy.md), the closure runs under the request's tenant, as the page does. Guests never see a component whose props come from the user.
+Register an `OrdersToShip` element in the module and render its `props.count`.
+
+The renderer requests the optional shared prop `renderHookProps` when a hook with computed props enters view. That request computes every hook's `props_using` whose `visible` check allows the user, including hooks outside the page's resource or page filters. The initial page response doesn't wait for these queries.
+
+In a panel with [tenants](../panels/tenancy.md), the closure runs under the request's tenant, as the page does. Guests never see a component whose props come from the user.
 
 `visible(ability)` shows the component only to the users whom a policy method without a record allows, such as `OrderPolicy::view_any` or `ProductPolicy::create`. A user it refuses gets neither the component nor its props.
 

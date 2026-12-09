@@ -38,8 +38,8 @@ Match an empty attribute by its presence, as `[data-halogen-table]`, and one wit
 `Panel::density` sets it on the layout's root, and the density tokens take their values under it: `--control-h`, `--row-h`, `--nav-item-h` and the others. Your own components follow the density when they size themselves with those tokens. A table carries its own value, which each user picks in the table's column manager, and the tokens inside it take the table's values, since CSS variables inherit from the closest element that sets them. Size with the tokens rather than with a selector on the attribute when that difference matters: a selector matches any marked ancestor, the layout's included.
 
 ```css {title="resources/css/halogen/theme.css"}
-[data-halogen-density='compact'] .stock-alerts-notice {
-    padding-block: 0.25rem;
+.stock-alerts-notice {
+    min-block-size: var(--control-h);
 }
 ```
 

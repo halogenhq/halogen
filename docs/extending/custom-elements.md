@@ -30,6 +30,36 @@ The command writes the Rust type in `src/admin/components/stock_stepper.rs`, as 
 
 `--column` and `--entry` write a column's or an entry's element. `--widget` and `--hook` write a widget's content or a [render hook](render-hooks.md)'s component, which this command writes only as elements. `make:halogen-page Restock --custom --element` writes a [custom page](../panels/custom-pages.md)'s element, under the tag `app-restock-page`.
 
+## Type the field's props
+
+Replace the generated Rust type with the stock stepper's props. Use it on `Product::stock` as shown in [Write a custom field, column or entry](custom-components.md#type-the-props-in-rust).
+
+```rust,standalone_crate {title="src/admin/components/stock_stepper.rs"}
+use halogen::custom::CustomField;
+use serde::Serialize;
+
+#[derive(Serialize, halogen::TS)]
+#[ts(
+    crate = "halogen::ts_rs",
+    export,
+    export_to = "../resources/js/halogen/stock-stepper.gen.ts"
+)]
+#[serde(rename_all = "camelCase")]
+pub struct StockStepperProps {
+    pub step: i32,
+}
+
+pub struct StockStepper;
+
+impl CustomField for StockStepper {
+    const COMPONENT: &'static str = "StockStepper";
+    type Props = StockStepperProps;
+}
+# fn main() {}
+```
+
+Run `cargo test` to export the props to TypeScript before checking the element's JavaScript. Pass a positive `step`, such as 10 units, when you build the field.
+
 ## Write the element
 
 The renderer sets the field's props as properties of the element, before it connects and again on each render. The element defines a property for each prop it reads, and announces each value with a bubbling `halogen-change` event:

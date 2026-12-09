@@ -82,7 +82,7 @@ Your classes read the panel's variables: `bg-primary`, `text-muted-foreground`, 
 
 ## Override the tokens
 
-Every color, surface, line, font, radius, shadow, size and layer is a token: a CSS variable with one value for light mode and another for dark. Under its import, the theme may override any of them under `:root` and `.dark`:
+Colors, spacing, sizes and layers use CSS variables. Colors and shadows change in dark mode; density and pointer type adjust control sizes. Under its import, the theme may override any of them under `:root` and `.dark`:
 
 ```css {title="resources/css/halogen/theme.css"}
 @import '@halogenhq/react/app.css';

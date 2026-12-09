@@ -27,7 +27,7 @@ filament: PanelsRenderHook
 #         type Props = SupportChatProps;
 #     }
 # }
-use halogen::{Panel, RenderHook};
+use halogen::{AssetModule, CustomElements, Panel, RenderHook};
 use halogen_react::React;
 
 use crate::components::{SupportChat, SupportChatProps};
@@ -42,6 +42,10 @@ pub fn panel() -> Panel<User> {
             SupportChatProps {
                 team: "shop".into(),
             },
+        )
+        .asset_module(
+            AssetModule::new::<CustomElements>("/halogen/elements.js")
+                .components(["SupportChat"]),
         )
 }
 # fn main() {}
@@ -77,7 +81,7 @@ These render for guests, on their page alone.
 
 ### The layout
 
-These render on every page of the panel's layout, for the users whom the panel lets in.
+These render in the panel's layout, for users whom the panel lets in. A place appears only while its surrounding part is present: sidebar hooks need a sidebar, top bar hooks need a top bar, and tenant menu hooks need a tenant menu.
 
 | Place | Where |
 |---|---|
