@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { EntryComponent, PresentedField, TextEntry } from '@halogenhq/core';
+import type { AnyComponent, EntryComponent, PresentedField, TextEntry } from '@halogenhq/core';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { usePage } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -254,6 +254,30 @@ describe('an entry’s presentation', () => {
         );
         expect(screen.getByRole('columnheader', { name: 'Speaker' })).toBeTruthy();
         expect(screen.getByRole('cell', { name: 'Ada Lovelace' })).toBeTruthy();
+    });
+
+    it('aligns a table column’s cells as its header', () => {
+        const talks = {
+            component: 'RepeatableEntry',
+            name: 'talks',
+            label: 'Talks',
+            columns: {},
+            grid: {},
+            children: [{ component: 'TextEntry', name: 'minutes', label: 'Minutes' }],
+            table: [{ label: 'Minutes', alignment: 'end' }],
+        } as unknown as EntryComponent;
+        const rendered: AnyComponent[] = [];
+        render(
+            <EntryView
+                component={talks}
+                value={[{ values: { minutes: 45 }, urls: {} }]}
+                renderSchema={(children) => {
+                    rendered.push(...children);
+                    return null;
+                }}
+            />,
+        );
+        expect(rendered).toMatchObject([{ name: 'minutes', hiddenLabel: true, alignment: 'end' }]);
     });
 });
 
