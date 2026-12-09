@@ -1,6 +1,6 @@
 ---
 title: Ship orders with an action
-description: Write Shop's Mark as shipped as a typed action with its policy check, an outcome shown at once and a toast, then a bulk action that ships a selection.
+description: Write Shop's Mark as shipped as a typed action with a policy check, an instant outcome and a toast, then ship a selection.
 type: tutorial
 related:
   - actions/write-an-action
@@ -20,13 +20,14 @@ You finished [Add categories, customers and orders](relations.md): the orders li
 
 ## Only an open order ships
 
-Who may ship an order is a rule of the orders' policy, beside the others. An order ships while it's pending or processing, whoever presses the button. Add the method to `OrderPolicy`:
+Who may ship an order is a rule of the orders' policy, beside the others. An order ships while it's pending or processing, whoever presses the button. Replace the `OrderPolicy` block with the following, keeping the model, status enum and factory. Its imports are already in the file:
 
 ```rust,standalone_crate {title="src/models/order.rs"}
 # use app::*;
 use laravel::auth::{Access, policy};
 
-use crate::models::{Order, User};
+# use crate::models::Order;
+use crate::models::User;
 
 /// The whole team takes and ships orders, and only an admin deletes one.
 pub struct OrderPolicy;
@@ -53,12 +54,14 @@ impl OrderPolicy {
     }
 
     /// Hands an order to the carrier, once it has been paid for or packed. // [!code ++]
-    pub fn ship(_user: &User, order: &Order) -> Access { // [!code ++]
-        match order.status.is_open() { // [!code ++]
-            true => Access::allow(), // [!code ++]
-            false => Access::deny("Only a pending or processing order ships."), // [!code ++]
-        } // [!code ++]
-    } // [!code ++]
+    pub fn ship(_user: &User, order: &Order) -> Access {
+        // [!code ++]
+        match order.status.is_open() {
+            // [!code ++]
+            true => Access::allow(),
+            false => Access::deny("Only a pending or processing order ships."),
+        }
+    }
 }
 # fn main() {}
 ```
@@ -77,27 +80,36 @@ use laravel::auth::Access;
 use crate::admin::resources::OrderResource;
 use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
-/// Hands a pending or processing order to the carrier. The row shows it shipped at once, while the
-/// server writes it.
+/// Hands a pending or processing order to the carrier. The row shows it shipped at once,
+/// while the server writes it.
 #[derive(Action)]
 pub struct MarkAsShipped;
 
 impl Action<OrderResource> for MarkAsShipped {
     type Input = ();
 
-    fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
-        definition
-            .icon(Icon::Truck)
-            .optimistic(|_| RowPatch::new().set(Order::status, OrderStatus::Shipped))
+    fn definition(
+        definition: ActionDefinition<Order, ()>,
+    ) -> ActionDefinition<Order, ()> {
+        definition.icon(Icon::Truck).optimistic(|_order: &Order| {
+            RowPatch::new().set(Order::status, OrderStatus::Shipped)
+        })
     }
 
     async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
         Ok(OrderPolicy::ship(user, order))
     }
 
-    async fn handle(order: &mut Order, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+    async fn handle(
+        order: &mut Order,
+        _user: &User,
+        _input: (),
+    ) -> laravel::Result<ActionResult> {
         ship(order).await?;
-        Ok(ActionResult::success(format!("Order #{} shipped.", order.number)))
+        Ok(ActionResult::success(format!(
+            "Order #{} shipped.",
+            order.number
+        )))
     }
 }
 
@@ -117,7 +129,7 @@ async fn ship(order: &mut Order) -> laravel::Result<()> {
 - `authorize` returns the policy's answer. A delivered or cancelled order gets no button at all.
 - `handle` writes through the model, so the model's events run, and returns a success toast.
 
-Export it from `src/admin/actions/mod.rs` with `mod mark_as_shipped;` and `pub use mark_as_shipped::MarkAsShipped;`. Then list it in the orders' resource, in a new `record_actions` function. The row keeps Mark as shipped in view and folds Edit and Delete into a menu:
+Export it from `src/admin/actions/mod.rs` with `mod mark_as_shipped;` and `pub use mark_as_shipped::MarkAsShipped;`. Then list it in the orders' resource, in a `record_actions` function. The row keeps Mark as shipped in view and folds Edit and Delete into a menu:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -137,13 +149,19 @@ use crate::admin::actions::MarkAsShipped;
 #         pub struct MarkAsShipped;
 #         impl Action<OrderResource> for MarkAsShipped {
 #             type Input = ();
-#             fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
+#             fn definition(
+#                 definition: ActionDefinition<Order, ()>,
+#             ) -> ActionDefinition<Order, ()> {
 #                 definition
 #             }
 #             async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
 #                 Ok(OrderPolicy::ship(user, order))
 #             }
-#             async fn handle(_order: &mut Order, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+#             async fn handle(
+#                 _order: &mut Order,
+#                 _user: &User,
+#                 _input: (),
+#             ) -> laravel::Result<ActionResult> {
 #                 Ok(ActionResult::success("Shipped."))
 #             }
 #         }
@@ -167,7 +185,7 @@ use crate::admin::actions::MarkAsShipped;
 # fn main() {}
 ```
 
-Open **Orders**, on the **Pending** tab. Each row has **Mark as shipped**. Press it on the first order: its badge turns to Shipped at once, and a toast confirms it with the order's number, as "Order #10263 shipped." does. The Pending count drops by one, and the order now sits under **Shipped**, where its row has no Mark as shipped. Open the menu at the end of a row to find Edit and Delete.
+Open **Orders**, on the **Pending** tab. Each row has **Mark as shipped**. Press it on the first order, the newest: its badge turns to Shipped at once, and a toast confirms it with the order's number, "Order #10320 shipped." The Pending count drops by one, and the order sits under **Shipped**, where its row has no Mark as shipped. Open the menu at the end of a row to find Edit and Delete.
 
 Log in as `staff@example.com`: Sam ships orders too, since `ship` asks only about the order. The menu holds Edit alone, since `delete` refuses Sam.
 
@@ -177,58 +195,67 @@ At the end of the day, the packer marks a whole batch as shipped. A bulk action 
 
 ```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
 # use app::*;
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Icon, RowPatch}; // [!code highlight]
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Icon, RowPatch};
 use laravel::auth::Access;
 
 use crate::admin::resources::OrderResource;
 use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
-/// Hands a pending or processing order to the carrier. The row shows it shipped at once, while the
-/// server writes it.
+/// Hands a pending or processing order to the carrier. The row shows it shipped at once,
+/// while the server writes it.
 #[derive(Action)]
 pub struct MarkAsShipped;
 
 impl Action<OrderResource> for MarkAsShipped {
     type Input = ();
 
-    fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
-        definition
-            .icon(Icon::Truck)
-            .optimistic(|_| RowPatch::new().set(Order::status, OrderStatus::Shipped))
+    fn definition(
+        definition: ActionDefinition<Order, ()>,
+    ) -> ActionDefinition<Order, ()> {
+        definition.icon(Icon::Truck).optimistic(|_order: &Order| {
+            RowPatch::new().set(Order::status, OrderStatus::Shipped)
+        })
     }
 
     async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
         Ok(OrderPolicy::ship(user, order))
     }
 
-    async fn handle(order: &mut Order, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+    async fn handle(
+        order: &mut Order,
+        _user: &User,
+        _input: (),
+    ) -> laravel::Result<ActionResult> {
         ship(order).await?;
-        Ok(ActionResult::success(format!("Order #{} shipped.", order.number)))
+        Ok(ActionResult::success(format!(
+            "Order #{} shipped.",
+            order.number
+        )))
     }
 }
 
-/// Hands every selected order that is still open to the carrier, and skips the others. // [!code ++]
-#[derive(Action)] // [!code ++]
-pub struct MarkSelectedAsShipped; // [!code ++]
+/// Hands every selected order that is still open to the carrier, and skips the others.
+#[derive(Action)]
+pub struct MarkSelectedAsShipped;
 
-impl BulkAction<OrderResource> for MarkSelectedAsShipped { // [!code ++]
-    type Input = (); // [!code ++]
+impl BulkAction<OrderResource> for MarkSelectedAsShipped {
+    type Input = ();
 
-    fn definition(definition: ActionDefinition<Order>) -> ActionDefinition<Order> { // [!code ++]
-        definition // [!code ++]
-            .label("Mark as shipped") // [!code ++]
-            .icon(Icon::Truck) // [!code ++]
-            .deselect_records_after_completion() // [!code ++]
-    } // [!code ++]
+    fn definition(definition: ActionDefinition<Order>) -> ActionDefinition<Order> {
+        definition
+            .label("Mark as shipped")
+            .icon(Icon::Truck)
+            .deselect_records_after_completion()
+    }
 
-    async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> { // [!code ++]
-        Ok(OrderPolicy::ship(user, order)) // [!code ++]
-    } // [!code ++]
+    async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
+        Ok(OrderPolicy::ship(user, order))
+    }
 
-    async fn handle(order: &mut Order, _user: &User, _input: &()) -> laravel::Result<()> { // [!code ++]
-        ship(order).await // [!code ++]
-    } // [!code ++]
-} // [!code ++]
+    async fn handle(order: &mut Order, _user: &User, _input: &()) -> laravel::Result<()> {
+        ship(order).await
+    }
+}
 
 async fn ship(order: &mut Order) -> laravel::Result<()> {
     order
@@ -260,13 +287,19 @@ use crate::admin::actions::MarkSelectedAsShipped;
 #         pub struct MarkSelectedAsShipped;
 #         impl BulkAction<OrderResource> for MarkSelectedAsShipped {
 #             type Input = ();
-#             fn definition(definition: ActionDefinition<Order>) -> ActionDefinition<Order> {
+#             fn definition(
+#                 definition: ActionDefinition<Order>,
+#             ) -> ActionDefinition<Order> {
 #                 definition
 #             }
 #             async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
 #                 Ok(OrderPolicy::ship(user, order))
 #             }
-#             async fn handle(_order: &mut Order, _user: &User, _input: &()) -> laravel::Result<()> {
+#             async fn handle(
+#                 _order: &mut Order,
+#                 _user: &User,
+#                 _input: &(),
+#             ) -> laravel::Result<()> {
 #                 Ok(())
 #             }
 #         }
@@ -282,7 +315,9 @@ use crate::admin::actions::MarkSelectedAsShipped;
 #     }
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
-        actions.add::<MarkSelectedAsShipped>().add::<DeleteBulkAction>()
+        actions
+            .add::<MarkSelectedAsShipped>()
+            .add::<DeleteBulkAction>()
     }
 # }
 # fn main() {}

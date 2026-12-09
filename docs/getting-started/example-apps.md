@@ -9,7 +9,7 @@ related:
   - getting-started/index
 ---
 
-Halogen's repository holds two apps, built for two jobs. Shop is small: a store's admin panel that every sample in these docs names and the tutorial builds, so the code you read here is code that runs. The Forge is large: a software magazine whose two panels use every feature Halogen has, where its feature tests, browser scenarios and benchmark run. Read Shop to learn a feature's plain use; read The Forge to see it in a real domain, beside everything else.
+Halogen's repository holds two apps. Shop is the small store that the tutorial builds and the docs' samples use. The Forge is a software magazine whose two panels exercise Halogen's features, with HTTP tests, browser scenarios and a benchmark. Read Shop for a feature's basic use. Read The Forge for its place in a larger application.
 
 ![Shop's dashboard, with the last 30 days' revenue, orders, new customers and average order, a chart of revenue per week and a doughnut of the orders by status](../../art/dashboard-light.webp)
 
@@ -28,7 +28,7 @@ Halogen's repository holds two apps, built for two jobs. Shop is small: a store'
 
 The panel's sidebar has two groups. **Sales** holds Orders, with a tab per status, **Mark as shipped** on each open order and for a selection, and a View page with the order's items; and Customers. **Catalog** holds Products, whose form puts the details, the pricing and the photos beside an aside for the status and the category, and Categories, which the list edits in a modal. The dashboard shows the last 30 days against the 30 before. Only an admin changes the catalog or deletes an order or a customer, and an order ships only while it's pending or processing.
 
-Every Rust sample of these docs compiles as a doctest of Shop's crate, so a sample names Shop's real models, columns and enums. The [tutorial](../tutorial/index.md) builds Shop from a new app, and its last chapter's code is Shop's code. Run it:
+The samples name Shop's real models, columns and enums, and its crate supplies the application for the docs' doctests. The [tutorial](../tutorial/index.md) builds Shop from the starter app, and its last chapter's code is Shop's code. Run it:
 
 ```shell
 git clone https://github.com/halogenhq/halogen
@@ -63,7 +63,7 @@ Each member of staff has a role, one of the magazine's personas:
 | `Moderator` | Community managers: comments, meetups, venues and subscribers |
 | `Viewer` | Board members and analysts, who read and don't write |
 
-Every builder, option, page, widget and test helper of Halogen sits in The Forge where the magazine needs it, never as a field that exists only to show it. Its README's [coverage map](https://github.com/halogenhq/halogen/blob/main/examples/demo/README.md#coverage-map) names each feature's place and why it belongs there, and links the page of these docs that covers it. Its tests are Halogen's own: HTTP feature tests by domain area under `examples/demo/tests`, run on PostgreSQL, MySQL, MariaDB and SQLite, browser scenarios under `examples/demo/e2e`, and the benchmark at a million rows.
+Every builder, option, page, widget and test helper of Halogen sits in The Forge where the magazine needs it, never as a field that exists only to show it. Its README's [coverage map](https://github.com/halogenhq/halogen/blob/main/examples/demo/README.md#coverage-map) names each feature's place and why it belongs there, and links the page of these docs that covers it. Its tests are Halogen's own: HTTP feature tests by domain area under `examples/demo/tests`, run on PostgreSQL, MySQL, MariaDB and SQLite, browser scenarios under `examples/demo/e2e`, and the benchmark, at 10,000 and 1,000,000 rows.
 
 [demo.halogenhq.dev](https://demo.halogenhq.dev) runs The Forge with a login filled in, so you can try a feature in the browser before reading its code. To run it on your machine, follow its README: it serves on a port of your choice, logs in each persona with the password `password`, and asks the admin and the editor for a second factor, which its seed sets up.
 

@@ -11,7 +11,7 @@ prerequisites:
   - tutorial/products
 ---
 
-This chapter gives the catalog its rules: an admin changes products and categories, and the staff read them. The rules live in the two models' policies, which the panel asks before every page and every write. At the end you log in as Sam Rivera, Shop's member of staff, and watch the panel leave out what the rules refuse and turn away a request that asks for it anyway.
+Keep catalog changes to admins while the staff read products and categories. Put the rules in the models' policies. Then log in as Sam Rivera to check the missing buttons and the requests the server refuses.
 
 ## Before you start
 
@@ -19,13 +19,14 @@ You finished [Manage products](products.md): the Catalog group lists products an
 
 ## Only an admin changes the catalog
 
-Both policies apply one rule, so write it once, as a function that returns an `Access`. An `Access` allows, or denies with a reason that the panel shows the user. Replace the policy in the category model's file and add the rule under it:
+Both policies apply one rule, so write it once, as a function that returns an `Access`. An `Access` allows, or denies with a reason that the panel shows the user. Keep the category model and factory. Replace its policy and add the rule below. Change the existing `laravel::auth::policy` import to `laravel::auth::{Access, policy}`:
 
 ```rust,standalone_crate {title="src/models/category.rs"}
 # use app::*;
 use laravel::auth::{Access, policy};
 
-use crate::models::{Category, User};
+# use crate::models::Category;
+use crate::models::User;
 
 /// The catalog is the admins'; the rest of the team reads it.
 pub struct CategoryPolicy;
@@ -59,13 +60,14 @@ pub fn keeps_catalog(user: &User) -> Access {
 # fn main() {}
 ```
 
-Export the rule beside the model, so the product's policy can use it: `pub use category::{Category, CategoryFactory, CategoryPolicy, keeps_catalog};` in `src/models/mod.rs`. Then replace the product's policy:
+Export the rule beside the model, so the product's policy can use it: `pub use category::{Category, CategoryFactory, CategoryPolicy, keeps_catalog};` in `src/models/mod.rs`. Then replace the product's policy, keeping its model and factory. Update its auth import too, and add `keeps_catalog` to its imports from `crate::models`:
 
 ```rust,standalone_crate {title="src/models/product.rs"}
 # use app::*;
 use laravel::auth::{Access, policy};
 
-use crate::models::{Product, User, keeps_catalog};
+# use crate::models::Product;
+use crate::models::{User, keeps_catalog};
 
 /// The catalog is the admins'; the rest of the team reads it.
 pub struct ProductPolicy;
@@ -93,7 +95,7 @@ impl ProductPolicy {
 
 `view_any` still returns `true`, so the whole team keeps the Catalog group in the sidebar and reads its lists. The other three methods decide the writes.
 
-A resource calls its policy's methods by name, so a policy that lacks one doesn't compile, and the error lists the four methods a resource's policy needs: there's no way to forget a rule and leave the door open. Why the panel asks the policy on every read and every write, and what it asks when, is in [Authorization](../core-concepts/authorization.md).
+A resource calls its policy's methods by name, so a policy that lacks one doesn't compile, and the error lists the four methods a resource's policy needs. Why the panel asks the policy on every read and every write, and what it asks when, is in [Authorization](../core-concepts/authorization.md).
 
 ## The staff read the catalog
 
@@ -115,15 +117,15 @@ A missing button is only what the page shows. The server asks the policy again o
 /admin/products/create
 ```
 
-The panel answers with its Forbidden page, "You don't have permission to open this page.", and so does a product's edit page, such as `/admin/products/aria-wireless-headphones/edit`.
+The panel answers with its Forbidden page, "You don't have permission to open this page." A product's edit page, such as `/admin/products/aria-wireless-headphones/edit`, answers with the same page, which shows the policy's reason in place of the general one: "Only an admin changes the catalog."
 
-A write that reaches the server from a page opened before the rules changed is refused the same way, with the policy's reason. To see it, log in as Olivia and open a product's edit page. Then, in a terminal, make Olivia one of the staff:
+A write that reaches the server from a page opened before the rules changed is refused the same way. To see it, log in as Olivia and open a product's edit page. Then, in a terminal, make Olivia one of the staff:
 
 ```shell
 psql postgres://postgres@127.0.0.1/shop -c "UPDATE users SET role = 'staff' WHERE email = 'admin@example.com'"
 ```
 
-Back in the browser, change the product's stock and press **Save changes**. The form stays as it was, and a toast says "Only an admin changes the catalog." Nothing is written. Make Olivia an admin again:
+Back in the browser, change the product's stock and press **Save changes**. The server asks the policy again and writes nothing. A toast says "Only an admin changes the catalog.", and the edit page the panel goes back to shows its Forbidden page with the same reason, since Olivia may no longer edit the product. Make Olivia an admin again:
 
 ```shell
 psql postgres://postgres@127.0.0.1/shop -c "UPDATE users SET role = 'admin' WHERE email = 'admin@example.com'"
@@ -133,7 +135,7 @@ On MySQL or SQLite, run the same `UPDATE` through `mysql` or `sqlite3`, against 
 
 ## Who enters, and what they do there
 
-Shop now has rules at two levels:
+Shop has rules at two levels:
 
 - `AdminPolicy::view_panel`, from [Set up the shop](set-up.md), decides who enters the panel at all. It lets in the whole team.
 - Each resource's policy decides what a user who entered may do with that resource's records. `ProductPolicy` and `CategoryPolicy` keep the catalog's writes to admins.

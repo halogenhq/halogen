@@ -11,7 +11,7 @@ prerequisites:
   - getting-started/installation
 ---
 
-In 15 minutes you give an app's products their pages in the panel: a list you can search and sort, a form that validates, a policy that guards both, and a smoke test that passes. The [tutorial](../tutorial/index.md) builds a whole store; this page builds one resource.
+Build a products resource with a searchable list, a validated form and a policy, then run its smoke test. Allow about 15 minutes after installation. The [tutorial](../tutorial/index.md) builds a whole store; this page builds one resource.
 
 ## Before you start
 
@@ -157,15 +157,25 @@ impl ProductResource {
     fn form(form: Form<Product>) -> Form<Product> {
         form.components((
             TextInput::new(Product::name).required().max_length(255),
-            TextInput::new(Product::sku).label("SKU").required().max_length(32).unique(),
-            TextInput::new(Product::price).prefix("$").required().min_value(0.0), // [!code ++]
+            TextInput::new(Product::sku)
+                .label("SKU")
+                .required()
+                .max_length(32)
+                .unique(),
+            TextInput::new(Product::price)
+                .prefix("$")
+                .required()
+                .min_value(0.0), // [!code ++]
             TextInput::new(Product::stock).min_value(0).suffix("units"),
         ))
     }
 
     fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
-            TextColumn::new(Product::name).description(Product::sku).sortable().searchable(),
+            TextColumn::new(Product::name)
+                .description(Product::sku)
+                .sortable()
+                .searchable(),
             TextColumn::new(Product::price).money("USD").sortable(), // [!code ++]
             TextColumn::new(Product::stock).numeric(0).sortable(),
         ))
@@ -191,8 +201,8 @@ Each builder takes a typed column and accepts only the columns it can show: `Tex
 The generator's test exercises the whole resource in one call: it opens the list under each sort, visits the create and edit pages, saves, deletes and creates again, as a user from your `User` factory:
 
 ```rust,no_run,test_harness {title="tests/products_resource.rs"}
-//! `ProductResource` lists, creates, edits and deletes products, and keeps what a user sees of its
-//! form and table in `tests/snapshots/products.user.json`.
+//! `ProductResource` lists, creates, edits and deletes products, and keeps what a user
+//! sees of its form and table in `tests/snapshots/products.user.json`.
 
 use app::admin::resources::ProductResource;
 use app::models::{Product, User};
@@ -203,7 +213,10 @@ use laravel::testing::prelude::*;
 async fn products_pass_the_smoke_test(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     // The users whom the policy denies, such as `[&viewer]`, once it denies anyone.
-    assert_resource_smoke::<ProductResource>(&app, &user, [], async || Product::factory().create().await).await
+    assert_resource_smoke::<ProductResource>(&app, &user, [], async || {
+        Product::factory().create().await
+    })
+    .await
 }
 
 #[laravel::test]

@@ -1,6 +1,6 @@
 ---
 title: Add categories, customers and orders
-description: Nest Shop's categories in a tree edited in a modal, add customers and their orders, and list the orders by status with relationship and count columns.
+description: Nest Shop's categories in a tree edited in a modal, add customers and their orders, and list the orders by status with their customer.
 type: tutorial
 related:
   - forms/relationship-select
@@ -33,8 +33,8 @@ use halogen::table::{Table, TextColumn};
 use crate::admin::Department;
 use crate::models::{Category, CategoryPolicy};
 
-/// The catalog's shelves, in a tree. A category is a few fields, so the list creates and edits them
-/// in its modal, with no page of their own.
+/// The catalog's shelves, in a tree. A category is a few fields, so the list creates and
+/// edits them in its modal, with no page of their own.
 #[halogen::resource(
     model = Category,
     policy = CategoryPolicy,
@@ -53,19 +53,25 @@ impl CategoryResource {
                 .required()
                 .max_length(255)
                 .unique(),
-            Select::tree(Category::parent_id, Category::name, Category::parent_id) // [!code ++]
+            Select::tree(
+                Category::parent_id,
+                Category::name,
+                Category::parent_id,
+            ) // [!code ++]
                 .label("Parent") // [!code ++]
-                .ignore_record(), // [!code ++]
+                .ignore_record(),
         ))
     }
 
     fn table(table: Table<Category>) -> Table<Category> {
         table.columns((
             TextColumn::new(Category::name).sortable().searchable(),
-            TextColumn::relationship(Category::parent, Category::name) // [!code ++]
-                .label("Parent") // [!code ++]
-                .placeholder("Top level"), // [!code ++]
-            TextColumn::count(Category::products).label("Products").sortable(),
+            TextColumn::relationship(Category::parent, Category::name)
+                .label("Parent")
+                .placeholder("Top level"),
+            TextColumn::count(Category::products)
+                .label("Products")
+                .sortable(),
         ))
     }
 }
@@ -204,7 +210,9 @@ impl CustomerResource {
                 .sortable()
                 .searchable(),
             TextColumn::new(Customer::country).sortable(),
-            TextColumn::count(Customer::orders).label("Orders").sortable(),
+            TextColumn::count(Customer::orders)
+                .label("Orders")
+                .sortable(),
             TextColumn::new(Customer::created_at)
                 .label("Customer since")
                 .date()
@@ -252,7 +260,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("order_items", |table| {
             table.id();
-            table.foreign_id("order_id").constrained().cascade_on_delete();
+            table
+                .foreign_id("order_id")
+                .constrained()
+                .cascade_on_delete();
             table.foreign_id("product_id").constrained();
             table.integer("quantity");
             table.decimal("unit_price", 10, 2);
@@ -275,8 +286,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::{Customer, Product, User};
 
-/// Where an order is on its way to the customer. Its label, color and icon are the same in the
-/// list's tabs and badges, the form's buttons and the dashboard.
+/// Where an order is on its way to the customer. Its label, color and icon are the same
+/// in the list's tabs and badges, the form's buttons and the dashboard.
 #[derive(
     Clone,
     Copy,
@@ -345,7 +356,8 @@ pub struct Order {
 
 halogen::columns!(Order);
 
-/// A line of an order: a product, how many of it, and the price the customer paid for each.
+/// A line of an order: a product, how many of it, and the price the customer paid for
+/// each.
 #[model]
 pub struct OrderItem {
     pub id: i64,
@@ -407,7 +419,7 @@ impl OrderFactory {
 # fn main() {}
 ```
 
-A product now has the order lines that sold it. Add the relation to `Product`, after its category:
+A product also has the order lines that sold it. Replace the `Product` struct with the following. Keep its enum, policy, factory and `halogen::columns!(Product)` call. Add `HasMany` and `OrderItem` to the existing imports:
 
 ```rust,standalone_crate {title="src/models/product.rs"}
 # use app::*;
@@ -416,9 +428,11 @@ use laravel::model::{BelongsTo, HasMany, model};
 use laravel::numeric::Decimal;
 use laravel::time::Timestamp;
 
-use crate::models::{Category, OrderItem, ProductStatus};
+# use crate::models::ProductStatus;
+use crate::models::{Category, OrderItem};
 
-/// Something the shop sells, found by its slug in URLs, as in `/admin/products/aria-headphones/edit`.
+/// Something the shop sells, found by its slug in URLs, as in
+/// `/admin/products/aria-headphones/edit`.
 #[model(route_key = "slug")]
 pub struct Product {
     pub id: i64,
@@ -438,20 +452,21 @@ pub struct Product {
     /// Shown on the store's home page.
     #[default]
     pub featured: bool,
-    /// The paths of the product's photos on the `public` disk, the first of them its cover.
+    /// The paths of the product's photos on the `public` disk, the first of them its
+    /// cover.
     pub images: Option<Json<Vec<String>>>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
     #[belongs_to]
     pub category: BelongsTo<Category>,
-    #[has_many] // [!code ++]
-    pub order_items: HasMany<OrderItem>, // [!code ++]
+    #[has_many]
+    pub order_items: HasMany<OrderItem>,
 }
 # fn main() {}
 ```
 
-Export the new models from `src/models/mod.rs`: `pub use customer::{Customer, CustomerFactory, CustomerPolicy};` and `pub use order::{Order, OrderFactory, OrderItem, OrderPolicy, OrderStatus};`, each with its `mod` line.
+Export the models from `src/models/mod.rs`: `pub use customer::{Customer, CustomerFactory, CustomerPolicy};` and `pub use order::{Order, OrderFactory, OrderItem, OrderPolicy, OrderStatus};`, each with its `mod` line.
 
 ## The shop has six months of sales
 
@@ -466,19 +481,23 @@ use laravel::time::{Timestamp, ToSpan};
 pub async fn database() -> laravel::Result<()> {
     team().await?;
     catalog().await?;
-    sales().await?; // [!code ++]
+    sales().await?;
 
     Ok(())
 }
 
 /// The moment that many minutes before the seed runs.
-fn ago(minutes: i64) -> Timestamp { // [!code ++]
-    (laravel::now() - minutes.minutes()).into() // [!code ++]
-} // [!code ++]
+fn ago(minutes: i64) -> Timestamp {
+    (laravel::now() - minutes.minutes()).into()
+}
 # fn main() {}
 ```
 
-Rebuild the database with `laravel migrate:fresh --seed`. The seed prints `team`, `catalog`, `sales` and `database`.
+Rebuild the development database with `laravel migrate:fresh --seed`. The seed prints `team`, `catalog`, `sales` and `database`.
+
+:::warning
+`migrate:fresh` drops every table. Products, categories and other records you added in earlier chapters are replaced by the seed data.
+:::
 
 ## The orders list works by status
 
@@ -486,7 +505,10 @@ The orders' resource is where the team spends its day. Its form puts the order b
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-use halogen::form::{ContainerSize, DateTimePicker, Flex, Form, Section, Select, TextInput, Textarea, ToggleButtons};
+use halogen::form::{
+    ContainerSize, DateTimePicker, Flex, Form, Section, Select, TextInput, Textarea,
+    ToggleButtons,
+};
 use halogen::table::{SortDirection, Tab, Table, TextColumn};
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon};
 
@@ -516,8 +538,13 @@ impl OrderResource {
                     .label("Customer")
                     .searchable()
                     .required(),
-                TextInput::new(Order::total).prefix("$").required().min_value(0.0),
-                TextInput::new(Order::shipping_country).required().max_length(100),
+                TextInput::new(Order::total)
+                    .prefix("$")
+                    .required()
+                    .min_value(0.0),
+                TextInput::new(Order::shipping_country)
+                    .required()
+                    .max_length(100),
                 DateTimePicker::new(Order::placed_at).required(),
                 Textarea::new(Order::notes).rows(3).column_span_full(),
             )),
@@ -533,8 +560,8 @@ impl OrderResource {
         )),))
     }
 
-    /// The team works through the orders by status, from the tabs, and finds one by its number or
-    /// its customer's name.
+    /// The team works through the orders by status, from the tabs, and finds one by its
+    /// number or its customer's name.
     fn table(table: Table<Order>) -> Table<Order> {
         table
             .columns((
@@ -556,7 +583,10 @@ impl OrderResource {
                     .sortable(),
                 TextColumn::count(Order::items).label("Items"),
                 TextColumn::new(Order::total).money("USD").sortable(),
-                TextColumn::new(Order::placed_at).label("Placed").date_time().sortable(),
+                TextColumn::new(Order::placed_at)
+                    .label("Placed")
+                    .date_time()
+                    .sortable(),
             ))
             .tabs([
                 Tab::new("all"),
@@ -589,7 +619,7 @@ impl OrderResource {
 
 `Select::relationship(Order::customer_id, Customer::name)` picks the customer by name, searching on the server as the user types. It offers only the customers that the customers' resource lets the user see, and the save refuses a key that isn't among them. `TextColumn::relationship(Order::customer, Customer::name)` reads the name through the relation, and it sorts and searches by it. A tab's `filter` takes the status as a value of `OrderStatus`, so a typo in a status doesn't compile.
 
-Export both resources from `src/admin/resources/mod.rs`. Then give the panel its Sales group and the new resources. Orders are placed and shipped to the minute, so the panel's date pickers leave out the seconds:
+Export both resources from `src/admin/resources/mod.rs`. Then give the panel its Sales group and the two resources. Orders are placed and shipped to the minute, so the panel's date pickers leave out the seconds:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -604,7 +634,7 @@ use crate::policies::AdminPolicy;
 /// A group of the sidebar, which each resource joins by value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, halogen::HasLabel)]
 pub enum Department {
-    Sales, // [!code ++]
+    Sales,
     Catalog,
 }
 
@@ -618,14 +648,14 @@ pub fn panel() -> Panel<User> {
         .favicon("/favicon.svg")
         .colors(Colors::new().primary("#3654d5"))
         .navigation_groups([
-            NavigationGroup::new(Department::Sales).icon(Icon::ShoppingCart), // [!code ++]
+            NavigationGroup::new(Department::Sales).icon(Icon::ShoppingCart),
             NavigationGroup::new(Department::Catalog).icon(Icon::Store),
         ])
         // Orders are placed and shipped to the minute.
-        .form_defaults(FormDefaults::new().without_seconds()) // [!code ++]
+        .form_defaults(FormDefaults::new().without_seconds())
         .dashboard::<dashboard::ShopDashboard>()
-        .resource::<resources::OrderResource>() // [!code ++]
-        .resource::<resources::CustomerResource>() // [!code ++]
+        .resource::<resources::OrderResource>()
+        .resource::<resources::CustomerResource>()
         .resource::<resources::ProductResource>()
         .resource::<resources::CategoryResource>()
 }
@@ -634,7 +664,7 @@ pub fn panel() -> Panel<User> {
 
 Reload `/admin`. The sidebar opens with **Sales**, holding Orders and Customers, above **Catalog**:
 
-- **Orders** lists the newest order first. The **Pending** and **Processing** tabs carry their counts, and each tab keeps its place in the URL, as `?tab=pending`. Search `martin` and the list keeps the orders of Chloé Martin and of Lucía Martínez, since the search ignores accents.
+- **Orders** lists the newest order first. The **Pending** and **Processing** tabs carry their counts, and each tab keeps its place in the URL, as `?tab=pending`. Search `martin` to find Chloé Martin's orders. PostgreSQL, MySQL and MariaDB also find Lucía Martínez's orders because their search ignores accents; SQLite keeps the accented `í` distinct.
 - Click **Customer** to sort the orders by their customer's name, through the relation.
 - An order's edit page, such as `/admin/orders/10263/edit` for the seed's order 10263, puts the status buttons in an aside beside the order on a wide screen. The **Customer** select searches as you type.
 - **Customers** shows how many orders each customer placed.

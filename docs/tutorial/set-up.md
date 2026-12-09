@@ -11,13 +11,13 @@ prerequisites:
   - tutorial/index
 ---
 
-This chapter creates Shop: a new Laravel for Rust app whose users are the shop's team, each an admin or one of the staff, with Halogen installed and the shop's brand on the panel. At the end you log in at `/admin` as the shop's admin and land on an empty dashboard.
+Create Shop as a Laravel for Rust app, install Halogen and give each team member a role. Add the shop's brand and seed its two users. At the end, log in at `/admin` and open an empty dashboard.
 
 ## Before you start
 
 You need Rust 1.99 or later, the `laravel` command and a PostgreSQL server, as the [Introduction](index.md#what-you-need) lists.
 
-## A new app answers on your machine
+## The app answers on your machine
 
 Create the app. When `laravel new` asks for a language, choose Rust:
 
@@ -34,11 +34,17 @@ DB_CONNECTION=postgres
 DATABASE_URL=postgres://postgres@127.0.0.1/shop
 ```
 
+Add Halogen before declaring the role, whose labels and options use its derives:
+
+```shell
+cargo add halogen halogen-react
+```
+
 On MySQL or SQLite, swap the app's `database-postgres` feature in `Cargo.toml` for `database-mysql` or `database-sqlite`, and set the URL as the [database guide](https://laravel.com/rust/docs/0.x/database.md) shows. Don't run the migrations yet: the next step changes the users' table first.
 
 ## Every user has a role
 
-Shop's users are its team. An admin runs the whole shop, and the staff ship the orders, look after the customers and read the catalog. A `Role` enum on the user model says which. Replace the `User` model with this one:
+Shop's users are its team. An admin runs the shop. The staff ship orders, look after customers and read the catalog. A `Role` enum on the user model says which. Replace the `User` model with this one:
 
 ```rust,standalone_crate {title="src/models/user.rs"}
 # use app::*;
@@ -50,7 +56,16 @@ use serde::{Deserialize, Serialize};
 
 /// What a member of the shop's team does, which decides what the panel lets them do.
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, laravel::Enum, halogen::HasLabel, halogen::HasOptions,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    laravel::Enum,
+    halogen::HasLabel,
+    halogen::HasOptions,
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
@@ -144,12 +159,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 
 ## Halogen is installed
 
-Add Halogen and its React renderer, which draws the panel in the browser:
-
-```shell
-cargo add halogen halogen-react
-```
-
 Register Halogen's commands in `src/app.rs`, in a `with_providers` call at the end of `configure`'s builder:
 
 ```rust,standalone_crate {title="src/app.rs"}
@@ -158,11 +167,10 @@ use laravel::foundation::ApplicationBuilder;
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
-        // .with_migrations(..), .with_auth(..), .with_routing(..) and .with_middleware(..)
-        // stay as they are.
-        .with_providers(|providers| { // [!code ++]
-            providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new()); // [!code ++]
-        }) // [!code ++]
+        // Keep the existing migrations, authentication, routing and middleware.
+        .with_providers(|providers| {
+            providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());
+        })
 }
 # fn main() {}
 ```
@@ -219,7 +227,8 @@ use laravel::model::create;
 
 use crate::models::{Role, User};
 
-/// The shop's team: an admin and one of the staff, who both log in with the password `password`.
+/// The shop's team: an admin and one of the staff, who both log in with the password
+/// `password`.
 const TEAM: [(&str, &str, Role); 2] = [
     ("Olivia Martin", "admin@example.com", Role::Admin),
     ("Sam Rivera", "staff@example.com", Role::Staff),
@@ -310,11 +319,11 @@ use crate::policies::AdminPolicy;
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
         .renderer::<React>()
-        .brand_logo("/logo.svg") // [!code ++]
-        .dark_mode_brand_logo("/logo-dark.svg") // [!code ++]
-        .brand_logo_height("1.75rem") // [!code ++]
-        .favicon("/favicon.svg") // [!code ++]
-        .colors(Colors::new().primary("#3654d5")) // [!code ++]
+        .brand_logo("/logo.svg")
+        .dark_mode_brand_logo("/logo-dark.svg")
+        .brand_logo_height("1.75rem")
+        .favicon("/favicon.svg")
+        .colors(Colors::new().primary("#3654d5"))
         .dashboard::<dashboard::ShopDashboard>()
 }
 # fn main() {}
@@ -332,7 +341,7 @@ Open `/admin` at the address that `laravel dev` prints, such as `http://127.0.0.
 
 - A Laravel for Rust app whose users carry a `Role`, `Admin` or `Staff`.
 - Halogen installed, with a panel at `/admin` that lets the whole team in.
-- A deterministic seed of the shop's two members of staff.
+- A deterministic seed of the shop's team of two.
 - The shop's brand on the panel, and a dashboard to fill in later.
 
 ## Next

@@ -12,7 +12,7 @@ prerequisites:
   - resources/index
 ---
 
-This chapter gives Shop its catalog: the tables and models of products and their categories, a seed of eighteen products on eight shelves, and the panel's pages to list, search, filter, create and edit them. At the end, the sidebar holds a Catalog group with Products and Categories.
+Give Shop its products and categories, with eighteen products seeded across eight shelves. Build the pages to search, filter, create and edit them. At the end, the sidebar holds a Catalog group with Products and Categories.
 
 ![A product's edit page: Details, Pricing & inventory and Media sections in a wide column, beside Status and Organization in an aside](../../art/product-light.webp)
 
@@ -80,16 +80,17 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-The panel's searches match text whatever its accents, so that `alvaro` finds the customer Álvaro García once Shop has customers. On PostgreSQL that takes the `unaccent` extension, which a third migration creates. MySQL, MariaDB and SQLite need none, and the migration does nothing there:
+On PostgreSQL, the panel's searches ignore accents through the `unaccent` extension. Create a third migration with `laravel make:migration create_unaccent_extension` and fill it in below. MySQL and MariaDB use accent-insensitive collations without an extension. SQLite's default search ignores ASCII case but keeps accents; the migration does nothing there.
 
 ```rust,standalone_crate {title="database/migrations/0001_01_01_000002_create_unaccent_extension.rs"}
 use laravel::db::{Driver, Transaction};
 
-/// The panel's search ignores accents on Postgres through `unaccent`. MySQL, MariaDB and SQLite need
-/// no extension for it.
+/// PostgreSQL's accent-insensitive search needs `unaccent`.
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     if tx.driver() == Driver::Postgres {
-        tx.query("CREATE EXTENSION IF NOT EXISTS unaccent").statement().await?;
+        tx.query("CREATE EXTENSION IF NOT EXISTS unaccent")
+            .statement()
+            .await?;
     }
     Ok(())
 }
@@ -112,8 +113,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::{Category, User};
 
-/// Whether the store sells a product. Its label, color and icon are the same in the form's buttons
-/// and the list's badges.
+/// Whether the store sells a product. Its label, color and icon are the same in the
+/// form's buttons and the list's badges.
 #[derive(
     Clone,
     Copy,
@@ -137,13 +138,14 @@ pub enum ProductStatus {
     #[color(Success)]
     #[icon(CircleCheck)]
     Active,
-    /// No longer sold, and kept for the orders that hold it.
+    /// Kept for order history and hidden from the storefront.
     #[color(Warning)]
     #[icon(Archive)]
     Archived,
 }
 
-/// Something the shop sells, found by its slug in URLs, as in `/admin/products/aria-headphones/edit`.
+/// Something the shop sells, found by its slug in URLs, as in
+/// `/admin/products/aria-headphones/edit`.
 #[model(route_key = "slug")]
 pub struct Product {
     pub id: i64,
@@ -163,7 +165,8 @@ pub struct Product {
     /// Shown on the store's home page.
     #[default]
     pub featured: bool,
-    /// The paths of the product's photos on the `public` disk, the first of them its cover.
+    /// The paths of the product's photos on the `public` disk, the first of them its
+    /// cover.
     pub images: Option<Json<Vec<String>>>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
@@ -217,7 +220,7 @@ impl ProductFactory {
 # fn main() {}
 ```
 
-`halogen::columns!(Product)` binds the model's typed columns, such as `Product::name`, to Halogen's builders. Every model that the panel shows calls it once. `#[default]` marks the columns whose table gives them a value, so a create may leave them out.
+`halogen::columns!(Product)` binds the model's typed columns, such as `Product::name`, to Halogen's builders. Every model whose columns appear in builders calls it once. `#[default]` marks the columns whose table gives them a value, so a create may leave them out.
 
 The category points at its parent and lists its products:
 
@@ -305,7 +308,11 @@ pub async fn database() -> laravel::Result<()> {
 # fn main() {}
 ```
 
-Rebuild the database:
+Rebuild the development database:
+
+:::warning
+`migrate:fresh` drops every table before running the migrations and seeders. Use Shop's development database; any records you added there are deleted.
+:::
 
 ```shell
 laravel migrate:fresh --seed
@@ -320,8 +327,8 @@ A resource gives a model its pages in the panel: a list, a create page, an edit 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 use halogen::form::{
-    ContainerSize, Derive, FileUpload, Flex, Form, Group, Money, RichEditor, RichEditorTool, Section, Select,
-    TextInput, Toggle, ToggleButtons,
+    ContainerSize, Derive, FileUpload, Flex, Form, Group, Money, RichEditor,
+    RichEditorTool, Section, Select, TextInput, Toggle, ToggleButtons,
 };
 use halogen::table::{SelectFilter, Table, TextColumn};
 use halogen::{HasColor, HasIcon, HasOptions, Icon};
@@ -329,8 +336,8 @@ use halogen::{HasColor, HasIcon, HasOptions, Icon};
 use crate::admin::Department;
 use crate::models::{Category, Product, ProductPolicy, ProductStatus};
 
-/// The catalog. A product is written in a wide column beside an aside that keeps its status and its
-/// category in view.
+/// The catalog. A product is written in a wide column beside an aside that keeps its
+/// status and its category in view.
 #[halogen::resource(
     model = Product,
     policy = ProductPolicy,
@@ -354,7 +361,11 @@ impl ProductResource {
                         .regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")
                         .unique(),
                     RichEditor::new(Product::description)
-                        .toolbar_buttons(&[&[Bold, Italic, Link], &[H2, H3, BulletList, OrderedList], &[Undo, Redo]])
+                        .toolbar_buttons(&[
+                            &[Bold, Italic, Link],
+                            &[H2, H3, BulletList, OrderedList],
+                            &[Undo, Redo],
+                        ])
                         .column_span_full(),
                 )),
                 Section::new("Pricing & inventory").columns(3).schema((
@@ -395,7 +406,8 @@ impl ProductResource {
                         .default(ProductStatus::Draft)
                         .grouped()
                         .hidden_label(),
-                    Toggle::new(Product::featured).helper_text("Shown on the store's home page."),
+                    Toggle::new(Product::featured)
+                        .helper_text("Shown on the store's home page."),
                 )),
                 Section::new("Organization").schema((Select::tree(
                     Product::category_id,
@@ -415,7 +427,8 @@ impl ProductResource {
                     .description(Product::sku)
                     .sortable()
                     .searchable(),
-                TextColumn::relationship(Product::category, Category::name).label("Category"),
+                TextColumn::relationship(Product::category, Category::name)
+                    .label("Category"),
                 TextColumn::new(Product::price).money("USD").sortable(),
                 TextColumn::new(Product::stock).numeric(0).sortable(),
                 TextColumn::new(Product::status)
@@ -426,7 +439,8 @@ impl ProductResource {
             ))
             .filters((
                 SelectFilter::new(Product::status).options(ProductStatus::options()),
-                SelectFilter::relationship(Product::category, Category::name).label("Category"),
+                SelectFilter::relationship(Product::category, Category::name)
+                    .label("Category"),
             ))
     }
 }
@@ -472,7 +486,9 @@ impl CategoryResource {
     fn table(table: Table<Category>) -> Table<Category> {
         table.columns((
             TextColumn::new(Category::name).sortable().searchable(),
-            TextColumn::count(Category::products).label("Products").sortable(),
+            TextColumn::count(Category::products)
+                .label("Products")
+                .sortable(),
         ))
     }
 }
@@ -505,10 +521,12 @@ pub fn panel() -> Panel<User> {
         .brand_logo_height("1.75rem")
         .favicon("/favicon.svg")
         .colors(Colors::new().primary("#3654d5"))
-        .navigation_groups([NavigationGroup::new(Department::Catalog).icon(Icon::Store)]) // [!code ++]
+        .navigation_groups([
+            NavigationGroup::new(Department::Catalog).icon(Icon::Store), // [!code ++]
+        ])
         .dashboard::<dashboard::ShopDashboard>()
         .resource::<resources::ProductResource>() // [!code ++]
-        .resource::<resources::CategoryResource>() // [!code ++]
+        .resource::<resources::CategoryResource>()
 }
 # fn main() {}
 ```

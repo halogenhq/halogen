@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Add Halogen and its React renderer to a Laravel for Rust app, install the panel, decide who may enter it, create a user and log in.
+description: Add Halogen and its React renderer to a Laravel for Rust app, install the panel, choose who may enter, create a user and log in.
 type: how-to
 related:
   - getting-started/quickstart
@@ -16,10 +16,10 @@ Before you start: you need a Laravel for Rust application, as `laravel new` crea
 
 ## Check the requirements
 
-- **Laravel for Rust** 0.3.0 or later, below 0.4: `laravel-rust` with the feature of your database, `database-postgres`, `database-mysql` or `database-sqlite`. Halogen is tested on PostgreSQL, MySQL, MariaDB and SQLite. A new app has a library crate named `app`, a `User` model in `src/models/user.rs` and session authentication in `src/app.rs`, which the installer builds on.
-- **Rust 1.99** or later, the version Laravel for Rust needs, and rustfmt, which every Rust installation includes and which formats the code that Halogen's generators write.
+- **Laravel for Rust** 0.3.0 or later, below 0.4: `laravel-rust` with the feature of your database, `database-postgres`, `database-mysql` or `database-sqlite`. Halogen is tested on PostgreSQL, MySQL, MariaDB and SQLite. The starter app has a library crate named `app`, a `User` model in `src/models/user.rs` and session authentication in `src/app.rs`, which the installer builds on.
+- **Rust 1.99** or later, the version Laravel for Rust needs, and rustfmt for the code that Halogen's generators write. Install it with `rustup component add rustfmt`.
 - **PostgreSQL's `unaccent` extension**, on PostgreSQL. A list's search uses it to match text whatever its accents. A migration creates it, as [Search a table](../tables/search.md) shows.
-- **Node, only for frontend code of your own.** The panel's frontend comes prebuilt inside its renderer's crate, so the panel needs no Vite and no build. Node builds a theme of your own, as [Write a custom theme](../extending/themes.md) shows, and components written in TypeScript. A component written as a custom element in plain JavaScript needs no build, as [Write a component for every renderer](../extending/custom-elements.md) shows.
+- **Node for the application's frontend.** The starter app's `laravel dev` starts Vite alongside the Rust server and needs Node. The panel's assets come prebuilt inside its renderer crate. Use `laravel serve` to run the Rust server alone. Node also builds themes and TypeScript components of your own; see [Write a custom theme](../extending/themes.md) and [Write a component for every renderer](../extending/custom-elements.md).
 
 ## Add the crates
 
@@ -45,8 +45,7 @@ use laravel::foundation::ApplicationBuilder;
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
-        // .with_migrations(..), .with_auth(..), .with_routing(..) and .with_middleware(..)
-        // stay as they are.
+        // Keep the existing migrations, authentication, routing and middleware.
         .with_providers(|providers| {
             providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());
         })
@@ -79,8 +78,8 @@ These options write more:
 | `--notifications` | The model and migration of the users' notifications, and prints the line that turns them on in the panel: [Database notifications](../notifications/database.md) |
 | `--saved-views` | The model and migration of the users' saved views, and prints the line that gives every list its Views menu: [Save and share views](../tables/saved-views.md) |
 | `--activity-log` | The model and migration of the panel's activity log, and prints the line that keeps it: [Keep an activity log](../realtime-and-collaboration/activity-log.md) |
-| `--discussions` | The model and migration of the discussions of records and pages: [Discuss records and pages](../realtime-and-collaboration/discussions.md) |
-| `--collaboration` | The model and migration of the collaborative fields' drafts: [Write rich text together](../realtime-and-collaboration/collaborative-editing.md) |
+| `--discussions` | The model and migration of the discussions of records and pages, and prints the line that keeps them, after the database notifications they notify through: [Discuss records and pages](../realtime-and-collaboration/discussions.md) |
+| `--collaboration` | The model and migration of the collaborative fields' drafts, and prints the line that keeps them: [Write rich text together](../realtime-and-collaboration/collaborative-editing.md) |
 | `--agents` | The `halogen` skill for coding agents: [Building with coding agents](coding-agents.md) |
 
 Each model's `user_id` takes the type of `User`'s key, as a foreign key that cascades on delete. A later run with the same option leaves the model and the migration as they are.
@@ -98,19 +97,21 @@ use crate::models::User;
 
 pub struct AdminPolicy;
 
-/// Lets users with a verified email address into the panel, in local development and in tests only.
-/// Replace it with your own rule, such as an `is_admin` column.
+/// Lets users with a verified email address into the panel, in local development and in
+/// tests only. Replace it with your own rule, such as an `is_admin` column.
 #[policy]
 impl AdminPolicy {
     pub fn view_panel(user: &User) -> bool {
-        matches!(laravel::config().app.env, Environment::Local | Environment::Testing)
-            && user.email_verified_at.is_some()
+        matches!(
+            laravel::config().app.env,
+            Environment::Local | Environment::Testing
+        ) && user.email_verified_at.is_some()
     }
 }
 # fn main() {}
 ```
 
-It admits a user whose email is verified while `APP_ENV` is `local` or `testing`, and nobody in any other environment, so a panel you haven't configured stays closed in production. For a `User` without `email_verified_at`, it checks the environment alone. Replace it before you deploy, with a rule of your own:
+It admits a user whose email is verified while `APP_ENV` is `local` or `testing`, and nobody in any other environment, so a panel you haven't configured stays closed in production. For a `User` without `email_verified_at`, it checks the environment alone. Replace it before you deploy with your application's access rule. For a `User` with the `Role` column from [Set up the shop](../tutorial/set-up.md#every-user-has-a-role), an admin-only rule is:
 
 ```rust,standalone_crate {title="src/policies/admin.rs"}
 # use app::*;
@@ -133,7 +134,10 @@ The rule decides who enters; each resource's policy then decides what they may d
 
 ## Create a user
 
+Create the database tables before the command checks email uniqueness and inserts the user:
+
 ```shell
+laravel migrate
 laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --verified
 ```
 
@@ -144,7 +148,6 @@ When `User` has a required column that the command can't fill, such as a role, t
 ## Log in
 
 ```shell
-laravel migrate
 laravel dev
 ```
 
@@ -167,18 +170,20 @@ The installer's rule admits users only while `APP_ENV` is `local` or `testing`. 
 ### The app refuses to start: no renderer draws its pages
 
 ```text
-no renderer draws its pages: choose one with `.renderer::<R>()`, ...
+no renderer draws its pages: choose one with `.renderer::<R>()`, where `R` is the type that a renderer crate exports
 ```
 
 The panel has no `.renderer::<React>()`. Add it, with `halogen-react` in your dependencies.
 
 ### The renderer was built for another schema version
 
+For example, a renderer built for schema version 2 used with Halogen's schema version 1 reports:
+
 ```text
-the renderer `react` (React) was built for schema version ..., but this Halogen's is version ...
+the renderer `react` (React) was built for schema version 2, but this Halogen's is version 1: update it to a release built for version 1
 ```
 
-`halogen` and `halogen-react` come from different releases. Bring them to the same one with `cargo update -p halogen -p halogen-react`.
+`halogen` and `halogen-react` disagree on the schema version. Check both requirements in `Cargo.toml`, set them to the same Halogen release, then run `cargo update -p halogen -p halogen-react`.
 
 ### A resource doesn't compile: no `halogen::columns!` line
 

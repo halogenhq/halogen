@@ -1,6 +1,6 @@
 ---
 title: Build the shop's dashboard
-description: Fill Shop's home page with the last 30 days' revenue, orders and customers against the 30 before, a chart of revenue per week and the orders by status.
+description: Fill Shop's home page with the month's revenue, orders and customers against the month before, revenue per week and the orders by status.
 type: tutorial
 related:
   - dashboards-and-widgets/dashboards
@@ -27,13 +27,15 @@ A widget is a type that implements `Widget`. Its `Content` says what kind of wid
 
 ```rust,standalone_crate {title="src/admin/widgets/shop_overview.rs"}
 # use app::*;
-use halogen::widgets::{Context, Interval, Stat, StatsOverviewWidget, Trend, TrendValue, Widget};
+use halogen::widgets::{
+    Context, Interval, Stat, StatsOverviewWidget, Trend, TrendValue, Widget,
+};
 use halogen::{Color, Icon};
 
 use crate::models::{Customer, Order, OrderStatus, User};
 
-/// The last 30 days' revenue, orders, new customers and average order, each against the 30 days
-/// before, with its day-by-day trend. Cancelled orders count for none of them.
+/// The last 30 days' revenue, orders, new customers and average order, each against the
+/// 30 days before, with its day-by-day trend. Cancelled orders count for none of them.
 pub struct ShopOverview;
 
 impl Widget for ShopOverview {
@@ -41,7 +43,9 @@ impl Widget for ShopOverview {
     type Filters = ();
     type Content = StatsOverviewWidget;
 
-    async fn content(context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
+    async fn content(
+        context: &Context<'_, Self>,
+    ) -> laravel::Result<StatsOverviewWidget> {
         let paid = || {
             context
                 .scope::<Order>(Order::query())
@@ -120,10 +124,10 @@ Export the widget from `src/admin/widgets/mod.rs` with `mod shop_overview;` and 
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
-# use app::admin::widgets::ShopOverview;
 use halogen::widgets::Widgets;
 use halogen::{Dashboard, PanelPage};
 
+use crate::admin::widgets::ShopOverview; // [!code ++]
 use crate::models::User;
 
 /// The panel's home page: how the shop did over the last month.
@@ -144,7 +148,7 @@ impl Dashboard for ShopDashboard {
 # fn main() {}
 ```
 
-The dashboard file imports the widget, as `use crate::admin::widgets::ShopOverview;`. Open `/admin`. Four cards fill the top of the dashboard: Revenue and Average order in dollars, New orders and New customers as counts. Each shows its change against the 30 days before in green or red, and a sparkline of its days.
+Open `/admin`. Four cards fill the top of the dashboard: Revenue and Average order in dollars, New orders and New customers as counts. Each shows its change against the 30 days before in green or red, and a sparkline of its days.
 
 ## A chart shows the revenue per week
 
@@ -166,7 +170,8 @@ impl Widget for RevenuePerWeek {
     type Content = ChartWidget;
 
     const HEADING: Option<&'static str> = Some("Revenue per week");
-    const DESCRIPTION: Option<&'static str> = Some("The last 16 weeks, cancelled orders excluded.");
+    const DESCRIPTION: Option<&'static str> =
+        Some("The last 16 weeks, cancelled orders excluded.");
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
         let paid = context
@@ -193,10 +198,10 @@ impl Widget for RevenuePerWeek {
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
-# use app::admin::widgets::{RevenuePerWeek, ShopOverview};
 use halogen::widgets::Widgets;
 use halogen::{Dashboard, PanelPage};
 
+use crate::admin::widgets::{RevenuePerWeek, ShopOverview};
 use crate::models::User;
 
 /// The panel's home page: how the shop did over the last month.
@@ -268,10 +273,10 @@ impl Widget for OrdersByStatus {
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
-# use app::admin::widgets::{OrdersByStatus, RevenuePerWeek, ShopOverview};
 use halogen::widgets::Widgets;
 use halogen::{Dashboard, PanelPage};
 
+use crate::admin::widgets::{OrdersByStatus, RevenuePerWeek, ShopOverview};
 use crate::models::User;
 
 /// The panel's home page: how the shop did over the last month.
@@ -289,7 +294,7 @@ impl Dashboard for ShopDashboard {
         widgets
             .add_with::<ShopOverview>(|widget| widget.eager())
             .add::<RevenuePerWeek>()
-            .add::<OrdersByStatus>() // [!code ++]
+            .add::<OrdersByStatus>()
     }
 }
 # fn main() {}
@@ -297,7 +302,7 @@ impl Dashboard for ShopDashboard {
 
 Reload the dashboard. **Orders by status** sits beside the revenue chart on a wide screen, and under it on a narrow one: a chart covers one column of the dashboard's grid, and the stats overview covers them all. Ship an order from the list and come back: the Shipped slice grows by one.
 
-Each widget's data reaches the page as a prop of its own, which the page asks for right after it renders, so a slow widget holds no other up, and one that fails shows its error in its own place. Log in as Sam, and the dashboard reads the same, since the orders' and customers' resources let the staff list every record.
+Each widget's data reaches the page as a prop of its own: the overview's with the page, since it's `eager`, and each chart's once the chart shows. A slow widget holds no other up, and one that fails shows its error in its own place. Log in as Sam, and the dashboard reads the same, since the orders' and customers' resources let the staff list every record.
 
 ## What you built
 

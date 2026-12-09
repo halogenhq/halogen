@@ -26,7 +26,7 @@ The installer writes Halogen's agent skill into your project:
 
 Agents that read skills from `.agents/skills/` find it there. For an agent that reads another folder, link it, as `ln -s ../.agents/skills .claude/skills` does for one that reads `.claude/skills`.
 
-The skill is yours to edit. A later run leaves a file you changed as it is and says so: "Left .agents/skills/halogen/SKILL.md as it is, which differs from this Halogen's. Delete it and run `halogen:install --agents` again to replace it." Do that after an upgrade to get the new release's skill.
+The skill is yours to edit. A later run leaves a file you changed as it is and says so: "Left .agents/skills/halogen/SKILL.md as it is, which differs from this Halogen's. Delete it and run `halogen:install --agents` again to replace it." Do that after an upgrade to get the skill of the release you upgraded to.
 
 ## Point the agent at the docs of your version
 
@@ -36,7 +36,7 @@ An agent that writes Halogen code from memory mixes versions. The `halogen` crat
 .agents/skills/halogen/scripts/docs-path.sh
 ```
 
-It prints the `docs` folder of the `halogen` package that `cargo metadata` resolves for your project, whether it comes from the registry, a git checkout or a path. It needs `cargo` and `python3` on the `PATH`, and runs from anywhere inside the project. The skill tells the agent to run it and read the page for its task before it writes code, then to check signatures in the same crate's source or on [docs.rs](https://docs.rs/halogen).
+It prints the `docs` folder of the `halogen` package that `cargo metadata` resolves for your project. The dependency may come from the registry, a git checkout or a path. The script needs `cargo`, `rustc` and `python3` on the `PATH`, and runs from anywhere inside the project. The skill tells the agent to read the page for its task before writing code, then check signatures in the same crate's source or on [docs.rs](https://docs.rs/halogen).
 
 ## Serve the docs to an agent on the web
 

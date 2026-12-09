@@ -9,13 +9,13 @@ related:
   - core-concepts/request-lifecycle
 ---
 
-You know Rust, and you need a back office for an app. This page covers the two things these docs assume from there: what an admin panel is, and what Laravel for Rust, the framework Halogen builds on, gives a panel. It ends with the framework guides worth reading before the [tutorial](../tutorial/index.md), and why Halogen leans on the framework rather than on its own machinery.
+An admin panel gives your team a place to manage the app's records. Halogen builds that panel on Laravel for Rust's models, policies and services. This page introduces those parts and links the framework guides you need before the [tutorial](../tutorial/index.md).
 
 ## What an admin panel is
 
 Most apps have two audiences. Customers use the product; the team behind it runs it. The team needs to find a customer, fix an order, publish a product, refund a payment and see how the week went. An admin panel is the app they do it in: lists of records they search, sort and filter, forms that create and edit them, actions such as **Mark as shipped**, and dashboards of figures and charts, each limited to what the user's role allows.
 
-Those pages repeat across every model, so a panel framework builds them from declarations. With Halogen you declare a resource for a model, its form and its table, its actions and its policy, and Halogen serves the pages, validates the input, writes the records, and checks the policy on every request. Shop's products resource is 111 lines of Rust and holds no HTML, SQL or JavaScript.
+Those pages repeat across every model, so a panel framework builds them from declarations. With Halogen you declare a resource for a model, its form and its table, its actions and its policy, and Halogen serves the pages, validates the input, writes the records, and checks the policy on every request. Shop's products resource declares its fields, columns and filters in Rust.
 
 A panel is usually not the public site. Shop's customers never see `/admin`; its team logs in there.
 
@@ -26,7 +26,7 @@ A panel is usually not the public site. Shop's customers never see `/admin`; its
 | The framework's part | What the panel does with it |
 |---|---|
 | [Models](https://laravel.com/rust/docs/0.x/models.md) | A `#[model]` struct reads and writes a table, with typed columns such as `Product::name` and relations such as `Product::category`. Halogen's builders take those columns, and its writes go through the model's setters, so the model's events run. |
-| [Migrations](https://laravel.com/rust/docs/0.x/migrations.md) | Rust files that create and change the tables, compiled into your binary. `halogen:doctor` compares them with what the panel does. |
+| [Migrations](https://laravel.com/rust/docs/0.x/migrations.md) | Rust files that create and change the tables, compiled into your binary. `halogen:doctor` compares the tables they create with what the panel does with them. |
 | [Authorization](https://laravel.com/rust/docs/0.x/authorization.md) | A policy is a struct whose `#[policy]` methods answer `bool` or `Access`, an allow or a denial with a reason. A resource names its policy and calls it on every read and write. |
 | [Service providers](https://laravel.com/rust/docs/0.x/packages.md) | A panel is a service provider: `providers.add(admin::panel())` in `src/app.rs` mounts its routes, its middleware and its renderer's assets. |
 | [Inertia](https://laravel.com/rust/docs/0.x/inertia.md) | Each panel page is an Inertia response whose props carry the schema that the renderer draws, so the panel is a single-page app with no API of its own to write. |

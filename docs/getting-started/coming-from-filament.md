@@ -8,10 +8,9 @@ related:
   - core-concepts/authorization
   - core-concepts/frontend
   - project/alternatives
-filament: Panel
 ---
 
-If you know Filament, you know most of Halogen already. Its panels, resources, forms, tables, actions and widgets are Filament's ideas, under Filament 6's names. What changes is the language, and with it when mistakes surface: a field on a column that doesn't exist, a policy without a method, or an action listed on the wrong resource fails `cargo check` rather than a page load. This page walks through what carries over and what doesn't, with Shop's code beside Filament's habits. [Filament to Halogen](../reference/filament-map.md) holds the full name map.
+Halogen shares Filament 6's vocabulary for panels, resources, forms, tables, actions and widgets. Rust changes when mistakes surface. A field on a nonexistent column fails `cargo check`, as does an action listed on the wrong resource. This page compares Shop's code with Filament's conventions. [Filament to Halogen](../reference/filament-map.md) holds the full name map.
 
 ## The same vocabulary, in Rust form
 
@@ -19,15 +18,15 @@ Halogen keeps Filament 6's name wherever the two share a concept, and never a na
 
 | In Filament | In Halogen | What changed |
 |---|---|---|
-| `TextInput::make('name')` | `TextInput::new(Product::name)` | Constructors are `new`, as in every Rust API, and take a typed column instead of a string. |
+| `TextInput::make('name')` | `TextInput::new(Product::name)` | Constructors are `new` and take a typed column instead of a string. |
 | A `ProductResource` class with static `form()` and `table()` | An `impl ProductResource` block under `#[halogen::resource(model = Product, policy = ProductPolicy)]` | The macro writes the resource's endpoints and its page props from the block. |
 | `Select::make('customer_id')->relationship('customer', 'name')` | `Select::relationship(Order::customer_id, Customer::name)` | The key and the related column are both typed, so a column of the wrong model doesn't compile. |
-| `protected static ?string $navigationGroup = 'Sales'` | `navigation_group = Department::Sales`, an enum that derives `halogen::HasLabel` | Groups are values of your own type. |
+| `protected static string \| UnitEnum \| null $navigationGroup = 'Sales'` | `navigation_group = Department::Sales`, an enum that derives `halogen::HasLabel` | Groups are values of your own type. |
 | An enum that implements `HasLabel`, `HasColor` and `HasIcon` | `#[derive(halogen::HasLabel, HasColor, HasIcon, HasOptions)]` with `#[color(Warning)]` and `#[icon(Clock)]` on each variant | The same contracts, derived. |
 | An action with `->form([...])` and `->action(fn ...)` | A type that implements `Action<OrderResource>`, whose `Input` is a struct deriving `halogen::Input` | An action is a type, not a string, and its input is typed. |
-| `->actions([...])`, `->bulkActions([...])` | `fn record_actions`, `fn toolbar_actions` | The lists are functions of the resource, typed by it. |
+| `->recordActions([...])`, `->toolbarActions([...])` | `fn record_actions`, `fn toolbar_actions` | The same names, as functions of the resource, typed by it. |
 | `getEloquentQuery()` | `fn query(query, user)` | The scope receives the user and bounds every read and write. |
-| `livewire(ListProducts::class)->callTableAction('ship', $order)` | `app.halogen().call_action::<OrderResource, MarkAsShipped>(key, ())` | Tests send HTTP requests, typed by the resource and the action. |
+| `livewire(ListOrders::class)->callAction(TestAction::make('ship')->table($order))` | `app.halogen().call_action::<OrderResource, MarkAsShipped>(key, ())` | Tests send HTTP requests, typed by the resource and the action. |
 | `php artisan make:filament-resource` | `laravel make:halogen-resource` | Commands carry the package's name, `make:halogen-*` and `halogen:*`. |
 
 Options read as Filament's in snake case: `max_length`, `hidden_on(Operation::Edit)`, `record_title_attribute`. Predicates start with `is_`, `has_`, `can_` or `should_`, opt-outs with `without_`, and nothing starts with `get_`.
@@ -43,7 +42,11 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Product, ProductPolicy};
 
-#[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
+#[halogen::resource(
+    model = Product,
+    policy = ProductPolicy,
+    record_title_attribute = Product::name
+)]
 impl ProductResource {
     fn form(form: Form<Product>) -> Form<Product> {
         form.components((Toggle::new(Product::name),))
@@ -57,7 +60,7 @@ impl ProductResource {
 ```
 
 ```text
-error[E0277]: a boolean component can't show a column of type `std::string::String`
+error[E0277]: a boolean component can't show a column of type `String`
    |
    |         form.components((Toggle::new(Product::name),))
    |                          ----------- ^^^^^^^^^^^^^ this column isn't `bool`
@@ -82,11 +85,11 @@ Other checks follow the same rule:
 
 ## A single-page app on Inertia and React
 
-Filament renders on the server with Livewire. Halogen's builders produce a versioned JSON schema instead, which reaches the browser as Inertia props, and the panel's renderer draws it. Every page, the resources' lists and forms included, is a page of one Inertia app, so navigation never reloads the document, and the browser keeps form state, optimistic updates and history as an SPA does.
+Filament renders on the server with Livewire. Halogen's builders produce a versioned JSON schema, which reaches the browser as Inertia props for the renderer to draw. Panel pages belong to one Inertia app. Navigation between them uses Inertia visits, with form state, optimistic updates and browser history handled within the app.
 
 The renderer is a crate. `halogen-react` embeds the prebuilt React bundle, and the panel serves it from your binary, so a panel needs no Node and no frontend build. Some Filament habits change with it:
 
-- **Conditions are data.** Where Filament's `visibleJs` runs JavaScript through `eval()`, a Halogen condition such as `visible_when(field(Product::featured).is_true())` is part of the schema, which the browser interprets and the server checks again. The panel keeps a strict Content Security Policy, with no `'unsafe-eval'`.
+- **Conditions are data.** Where Filament's `visibleJs` takes a JavaScript expression that Alpine.js compiles at run time, which needs `'unsafe-eval'`, a Halogen condition such as `visible_when(field(Product::featured).is_true())` is part of the schema, which the browser interprets and the server checks again. The panel keeps a strict Content Security Policy, with no `'unsafe-eval'`.
 - **Custom components are typed on both sides.** A custom field's props are a Rust struct that ts-rs exports to TypeScript, so the server and the component read one definition. You write the component for the panel's renderer, in React, or as a custom element that every renderer hosts.
 - **No asset publishing.** There's no `filament:assets`, no `filament:optimize` and no `filament:upgrade`: the bundle comes with the crate you compile against, and the panel refuses to boot with one built for another schema version.
 
@@ -98,7 +101,7 @@ Halogen catches mistakes in three places, the earliest first:
 
 1. **The compiler**: a column of another model, a builder that doesn't fit its column's type, an action of a different resource, a policy without a method.
 2. **The boot check**, as the app starts and in the `panel_boots` test that `halogen:install` writes: what types can't express, such as two resources on one slug, a relationship select whose model has no resource in the panel, or a create form that leaves out a column the table requires. It reports every problem at once.
-3. **`halogen:doctor`**, against the database: a `unique()` field without a unique index, a sorted column without an index, a nullable column under a field that isn't optional.
+3. **`halogen:doctor`**, against the database: a `unique()` field without a unique index, a sorted column without an index, a column that allows `NULL` under a model field that isn't an `Option`.
 
 A Filament panel finds most of these when someone opens the page.
 

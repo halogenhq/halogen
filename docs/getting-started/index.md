@@ -1,6 +1,6 @@
 ---
 title: Introduction
-description: Halogen is an admin panel framework for Laravel for Rust, in the spirit of Filament: typed Rust builders, served as a single-page app.
+description: Halogen builds admin panels for Laravel for Rust from typed Rust declarations, served as a single-page app.
 type: concept
 related:
   - getting-started/installation
@@ -10,13 +10,13 @@ related:
   - core-concepts/index
 ---
 
-Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/rust), in the spirit of [Filament](https://filamentphp.com). You describe your back office in Rust, with builders bound to your models' typed columns, and Halogen serves it as a single-page app: lists, forms, actions and dashboards, behind your policies, in light and dark mode. A mistake that Filament finds when a page loads, such as a field on a column that doesn't exist, fails `cargo check` here.
+Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/rust), in the spirit of [Filament](https://filamentphp.com). You declare lists, forms, actions and dashboards in Rust, and Halogen serves them as a single-page app behind your policies. Builders take typed model columns, so a field on a column that doesn't exist fails `cargo check`.
 
 ![Shop's orders list, with a tab for each status, a search, colored status badges, a Mark as shipped button on each open order, and pagination](../../art/orders-light.webp)
 
 ## What a panel looks like
 
-A resource gives a model its pages: a list, a create page, an edit page and a View page. This is Shop's resource for its customers, from the store that these docs are written over:
+A resource gives a model its pages: a list, a create page, an edit page and a View page. Here is a shortened version of Shop's customers resource:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -25,7 +25,11 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Customer, CustomerPolicy};
 
-#[halogen::resource(model = Customer, policy = CustomerPolicy, record_title_attribute = Customer::name)]
+#[halogen::resource(
+    model = Customer,
+    policy = CustomerPolicy,
+    record_title_attribute = Customer::name
+)]
 impl CustomerResource {
     fn form(form: Form<Customer>) -> Form<Customer> {
         form.components((
@@ -37,8 +41,13 @@ impl CustomerResource {
 
     fn table(table: Table<Customer>) -> Table<Customer> {
         table.columns((
-            TextColumn::new(Customer::name).description(Customer::email).sortable().searchable(),
-            TextColumn::count(Customer::orders).label("Orders").sortable(),
+            TextColumn::new(Customer::name)
+                .description(Customer::email)
+                .sortable()
+                .searchable(),
+            TextColumn::count(Customer::orders)
+                .label("Orders")
+                .sortable(),
         ))
     }
 }
@@ -56,13 +65,13 @@ The policy authorizes every read and every write, and a policy that lacks a meth
 ## How the docs are organised
 
 - **Getting started**, this section: installation, a quickstart and the pages for each kind of reader.
-- **[Tutorial](../tutorial/index.md)**: build Shop, a store's admin panel, from a new app to a release.
+- **[Tutorial](../tutorial/index.md)**: build Shop, a store's admin panel, from the starter app to a release.
 - **[Core concepts](../core-concepts/index.md)**: how Halogen works and why, from the schema to the life of a write.
-- **One section per area**: [Resources](../resources/index.md), [Forms](../forms/index.md), [Tables](../tables/index.md), [Infolists](../infolists/index.md), [Actions](../actions/index.md), [Dashboards and widgets](../dashboards-and-widgets/index.md), [Notifications](../notifications/toasts.md), [Panels](../panels/index.md), [Users and access](../users-and-access/index.md), [Realtime and collaboration](../realtime-and-collaboration/index.md), [AI and APIs](../ai-and-apis/index.md) and [Extending Halogen](../extending/index.md). Each opens with an overview, then how-to guides, then a reference page per component.
+- **One section per area**: [Resources](../resources/index.md), [Forms](../forms/index.md), [Tables](../tables/index.md), [Infolists](../infolists/index.md), [Actions](../actions/index.md), [Dashboards and widgets](../dashboards-and-widgets/index.md), [Notifications](../notifications/toasts.md), [Panels](../panels/index.md), [Users and access](../users-and-access/index.md), [Realtime and collaboration](../realtime-and-collaboration/index.md), [AI and APIs](../ai-and-apis/index.md) and [Extending Halogen](../extending/index.md). Most open with an overview, then how-to guides, then a reference page per component.
 - **[Testing](../testing/index.md)** and **[Production](../production/deployment.md)**: proving a panel works, and running it.
 - **[Reference](../reference/index.md)**: commands, configuration, boot errors, events, routes, the schema and the Filament map.
 
-Every Rust sample compiles against Shop in CI, so what you copy builds with the version these docs describe.
+The Rust samples use Shop's models, columns and enums. Shop also supplies the application against which CI compiles the docs' doctests.
 
 ## Where to start
 

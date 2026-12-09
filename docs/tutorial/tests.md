@@ -1,6 +1,6 @@
 ---
 title: Test the shop
-description: Test Shop with the panel's boot check, a smoke test of each resource for each role, feature tests of Mark as shipped and a schema snapshot per role.
+description: Test Shop with the panel's boot check, a smoke test per resource and role, feature tests of Mark as shipped and per-role schema snapshots.
 type: tutorial
 related:
   - testing/index
@@ -12,20 +12,20 @@ prerequisites:
   - tutorial/dashboard
 ---
 
-This chapter makes `cargo test` check what the previous chapters built. Four files cover Shop: one that the panel boots, one that walks each resource through its pages for an admin and refuses the staff what the policies refuse them, one that ships orders as the team does, and one that keeps what each role sees of the orders in a file under version control. At the end, `cargo test` runs eleven tests and they all pass.
+Check Shop with four test files: the panel's boot check, resource smoke tests, shipping tests and schema snapshots for each role. The tests send requests through the panel and check its responses and stored orders. At the end, `cargo test` runs eleven tests and they all pass.
 
 ## Before you start
 
-You finished [Build the shop's dashboard](dashboard.md). The tests run against a database: `src/testing.rs`, which a new app comes with, gives each test a database of its own, copied from the one `DATABASE_URL` names. On PostgreSQL and MySQL, the database user needs the right to create databases.
+You finished [Build the shop's dashboard](dashboard.md). The starter app's `src/testing.rs` uses `refresh_database()` to borrow an isolated database built from your migrations. `DATABASE_URL` supplies its connection and base name. On PostgreSQL and MySQL, the database user needs the right to create databases.
 
 ## The panel boots in a test
 
-The installer wrote `tests/panel_boots.rs` in [Set up the shop](set-up.md):
+The installer wrote `tests/panel_boots.rs` in [Set up the shop](set-up.md). Shop keeps it with a comment of its own:
 
 ```rust,no_run,test_harness {title="tests/panel_boots.rs"}
-//! The panel's resources, pages and widgets fit together, as its boot checks with the application's
-//! configuration: their slugs, their labels, the resources of their relationships' models and what each
-//! resource's builders found wrong.
+//! The panel's resources, pages and widgets fit together, as its boot checks with the
+//! application's configuration: their slugs, their labels, the resources of their
+//! relationships' models and what each resource's builders found wrong.
 
 use laravel::testing::prelude::*;
 
@@ -63,60 +63,98 @@ Two resources on one slug, or a form that could leave out a required column, fai
 `assert_resource_smoke` exercises a whole resource in one call, logged in as a user who holds every ability: it opens the list on each tab, under each filter and sorted by each sortable column, visits the create and edit pages, saves the edit page, deletes a record, and creates one again. Then, for each user in its second list, it makes a record and checks that the panel refuses that user exactly what the policy refuses them. Write one test per resource:
 
 ```rust,no_run,test_harness {title="tests/smoke.rs"}
-//! Each resource walked through its list, pages and writes by an admin, who holds every ability, and
-//! refused to the staff where its policy keeps them out: the catalog's writes and every delete.
+//! Each resource walked through its list, pages and writes by an admin, who holds every
+//! ability, and refused to the staff where its policy keeps them out: the catalog's
+//! writes and every delete.
 
-use app::admin::resources::{CategoryResource, CustomerResource, OrderItemResource, OrderResource, ProductResource};
+use app::admin::resources::{
+    CategoryResource, CustomerResource, OrderItemResource, OrderResource, ProductResource,
+};
 use app::models::{Category, Customer, Order, OrderItem, Product, User};
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn admins_run_the_orders_that_staff_never_delete(app: Application) -> laravel::Result<()> {
-    let (admin, staff) = (User::factory().create().await?, User::factory().staff().create().await?);
-    assert_resource_smoke::<OrderResource>(&app, &admin, [&staff], async || Order::factory().create().await).await
+async fn admins_run_the_orders_that_staff_never_delete(
+    app: Application,
+) -> laravel::Result<()> {
+    let (admin, staff) = (
+        User::factory().create().await?,
+        User::factory().staff().create().await?,
+    );
+    assert_resource_smoke::<OrderResource>(&app, &admin, [&staff], async || {
+        Order::factory().create().await
+    })
+    .await
 }
 
 #[laravel::test]
-async fn admins_run_the_customers_that_staff_never_delete(app: Application) -> laravel::Result<()> {
-    let (admin, staff) = (User::factory().create().await?, User::factory().staff().create().await?);
-    assert_resource_smoke::<CustomerResource>(&app, &admin, [&staff], async || Customer::factory().create().await).await
+async fn admins_run_the_customers_that_staff_never_delete(
+    app: Application,
+) -> laravel::Result<()> {
+    let (admin, staff) = (
+        User::factory().create().await?,
+        User::factory().staff().create().await?,
+    );
+    assert_resource_smoke::<CustomerResource>(&app, &admin, [&staff], async || {
+        Customer::factory().create().await
+    })
+    .await
 }
 
 #[laravel::test]
-async fn admins_keep_the_products_that_staff_read(app: Application) -> laravel::Result<()> {
-    let (admin, staff) = (User::factory().create().await?, User::factory().staff().create().await?);
-    assert_resource_smoke::<ProductResource>(&app, &admin, [&staff], async || Product::factory().create().await).await
+async fn admins_keep_the_products_that_staff_read(
+    app: Application,
+) -> laravel::Result<()> {
+    let (admin, staff) = (
+        User::factory().create().await?,
+        User::factory().staff().create().await?,
+    );
+    assert_resource_smoke::<ProductResource>(&app, &admin, [&staff], async || {
+        Product::factory().create().await
+    })
+    .await
 }
 
 #[laravel::test]
-async fn admins_keep_the_categories_that_staff_read(app: Application) -> laravel::Result<()> {
-    let (admin, staff) = (User::factory().create().await?, User::factory().staff().create().await?);
-    assert_resource_smoke::<CategoryResource>(&app, &admin, [&staff], async || Category::factory().create().await).await
+async fn admins_keep_the_categories_that_staff_read(
+    app: Application,
+) -> laravel::Result<()> {
+    let (admin, staff) = (
+        User::factory().create().await?,
+        User::factory().staff().create().await?,
+    );
+    assert_resource_smoke::<CategoryResource>(&app, &admin, [&staff], async || {
+        Category::factory().create().await
+    })
+    .await
 }
 
 #[laravel::test]
 async fn the_team_keeps_the_orders_lines(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
-    assert_resource_smoke::<OrderItemResource>(&app, &admin, [], async || OrderItem::factory().create().await).await
+    assert_resource_smoke::<OrderItemResource>(&app, &admin, [], async || {
+        OrderItem::factory().create().await
+    })
+    .await
 }
 ```
 
-The factories from the models' files make the records. `User::factory()` makes an admin, and `.staff()` one of the staff. Each test names the resource as a type, so a test of a resource the panel doesn't have doesn't compile. The order items' policy refuses nobody, so their test lists no denied user.
+The factories from the models' files make the records. `User::factory()` makes an admin, and `.staff()` one of the staff. Each test names the resource as a type. A resource missing from the panel fails when the test sends its requests. The order items' policy refuses nobody, so their test lists no denied user.
 
 ```shell
 cargo test --test smoke
 ```
 
-The five tests pass. A smoke test asks the policy what each denied user is refused, and checks that the panel refuses exactly that, so it catches a page or a write that slips past the policy. It doesn't judge the rules themselves: a policy that let the staff change the catalog would pass it. A rule that matters gets a test of its own, as shipping does next. When a step fails, the panic names it, with the status the panel answered and where it led.
+The five tests pass. A smoke test asks the policy what each denied user is refused, and checks that the panel refuses exactly that, so it catches a page or a write that slips past the policy. It doesn't judge the rules themselves: a `ProductPolicy::update` that let the staff edit products would pass it, as long as the staff are still refused something, such as `delete`. A rule that matters gets a test of its own, as shipping does next. When a step fails, the panic names it, with the status the panel answered and where it led.
 
 ## Shipping is tested
 
 A smoke test shows that a resource works at all. What an action does belongs in a test of its own. `app.halogen()` sends the panel's requests by type: `call_action::<OrderResource, MarkAsShipped>(key, input)` runs the action as its button does, on the record with that route key, with the action's input:
 
 ```rust,no_run,test_harness {title="tests/mark_as_shipped.rs"}
-//! The team ships the open orders from the list, one at a time or a selection at once, and an
-//! order that has left the warehouse never ships twice.
+//! The team ships the open orders from the list, one at a time or a selection at once,
+//! and an order that has left the warehouse never ships twice.
 
 use app::admin::actions::{MarkAsShipped, MarkSelectedAsShipped};
 use app::admin::resources::OrderResource;
@@ -168,7 +206,10 @@ async fn a_selection_ships_its_open_orders(app: Application) -> laravel::Result<
     let panel = app.halogen();
 
     panel
-        .call_bulk_action::<OrderResource, MarkSelectedAsShipped>([&pending.number, &delivered.number], ())
+        .call_bulk_action::<OrderResource, MarkSelectedAsShipped>(
+            [&pending.number, &delivered.number],
+            (),
+        )
         .acting_as(&staff)
         .from(&panel.index_url::<OrderResource>())
         .follow_redirects()
@@ -176,7 +217,10 @@ async fn a_selection_ships_its_open_orders(app: Application) -> laravel::Result<
         .assert_halogen()
         .assert_notified(Status::Warning, "Mark as shipped: done for 1, skipped 1.");
 
-    assert_eq!(Order::find_or_fail(pending.id).await?.status, OrderStatus::Shipped);
+    assert_eq!(
+        Order::find_or_fail(pending.id).await?.status,
+        OrderStatus::Shipped
+    );
     Ok(())
 }
 ```
@@ -204,8 +248,9 @@ Put the expected toast back.
 `assert_schema_snapshot` keeps what a role sees of a resource, its form, its table and its actions, in a file under `tests/snapshots/`. When the file is missing or differs, the test writes it and fails, naming it, for you to review the change and commit the file. Write one test per role:
 
 ```rust,no_run,test_harness {title="tests/schema_snapshots.rs"}
-//! What each role sees of the orders, kept in `tests/snapshots/orders.<role>.json`: a change to the
-//! form, the table or the actions that reaches a role shows in that role's file.
+//! What each role sees of the orders, kept in `tests/snapshots/orders.<role>.json`: a
+//! change to the form, the table or the actions that reaches a role shows in that role's
+//! file.
 
 use app::admin::resources::OrderResource;
 use app::models::{Role, User};
@@ -231,7 +276,7 @@ async fn staff_see_the_orders(_app: Application) -> laravel::Result<()> {
 cargo test --test schema_snapshots
 ```
 
-The first run fails twice, once per file, each with "didn't exist and has been written; review and commit it". The second passes. Read `tests/snapshots/orders.admin.json`: it holds the form's fields and the table's columns, tabs and actions, with URLs written as `{APP_URL}` and anything time-dependent redacted, so it reads the same on every machine. Today both roles see the same schema, since Shop's policies decide what each user may do to a record rather than what the page shows. A field that only admins see would appear in `orders.admin.json` alone, and a pull request that changes either file shows the change for review.
+The first run fails twice, once per file, each with "didn't exist and has been written; review and commit it". The second passes. Read `tests/snapshots/orders.admin.json`: it holds the form's fields and the table's columns, tabs and actions, with URLs written as `{APP_URL}` and anything time-dependent redacted, so it reads the same on every machine. Both roles see the same schema, since Shop's policies decide what each user may do to a record rather than what the page shows. A field that only admins see would appear in `orders.admin.json` alone, and a pull request that changes either file shows the change for review.
 
 ## Every test runs together
 
@@ -239,7 +284,7 @@ The first run fails twice, once per file, each with "didn't exist and has been w
 cargo test
 ```
 
-`cargo test` runs the four files, eleven tests in all, each in its own database, and they pass. CI runs the same command on every change. [Testing](../testing/index.md) covers the rest of `halogen::testing`: forms and validation errors, tables, uploads, exports and the other actions.
+`cargo test` runs the four files, eleven tests in all, each in its own database, and they pass. Run the same command in CI on every change. [Testing](../testing/index.md) covers the rest of `halogen::testing`: forms and validation errors, tables, uploads, exports and the other actions.
 
 ## What you built
 

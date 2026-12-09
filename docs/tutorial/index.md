@@ -1,6 +1,6 @@
 ---
 title: Introduction
-description: Build Shop, a small online store's admin panel, from a new Laravel for Rust app to a release build, in nine chapters.
+description: Build Shop, a small online store's admin panel, from a Laravel for Rust app to a release build, in nine chapters.
 type: tutorial
 related:
   - tutorial/set-up
@@ -9,7 +9,7 @@ related:
   - core-concepts/index
 ---
 
-In this tutorial you build Shop: the admin panel of a small online store, where a team of admins and staff takes and ships the orders, looks after the customers, and keeps a catalog of products in categories. You start from a new Laravel for Rust app and end with a tested panel in one release binary.
+Build Shop, the admin panel of a small online store. Admins keep its catalog; the staff look after customers and ship orders. You start with a Laravel for Rust app and end with a tested panel in one release binary.
 
 ![Shop's orders list: tabs for each status with the pending and processing orders counted, a search, colored status badges, a Mark as shipped button on each open order, and pagination](../../art/orders-light.webp)
 
@@ -25,11 +25,12 @@ By the last chapter, Shop has:
 - tests that check the panel boots, that each resource works for each role, that shipping behaves, and what each role sees;
 - a release build that `halogen:doctor` has checked against the database.
 
-The finished app is [`examples/shop`](https://github.com/halogenhq/halogen/tree/main/examples/shop) in Halogen's repository. Its models, migrations, panel, actions, widgets and tests are the code you write here, chapter by chapter. It leaves out the welcome page and the Vite frontend that a new app comes with, which the tutorial never touches.
+The finished app is [`examples/shop`](https://github.com/halogenhq/halogen/tree/main/examples/shop) in Halogen's repository. Its models, migrations, panel, actions, widgets and tests are the code you write here, chapter by chapter. It leaves out the welcome page and the Vite frontend that the starter app comes with, which the tutorial never touches.
 
 ## What you need
 
 - Rust 1.99 or later, and the `laravel` command, as the [Laravel for Rust installation guide](https://laravel.com/rust/docs/0.x/installation.md) installs them.
+- Node.js and Git for the starter application's setup and development commands. Halogen's panel assets come prebuilt in the renderer crate.
 - PostgreSQL running on your machine. MySQL, MariaDB and SQLite work too; the chapters say where a step differs.
 - An hour or two. Each chapter takes 10 to 20 minutes.
 
@@ -41,7 +42,7 @@ Each chapter adds one part of Shop and ends with something you can see: a page i
 
 The chapters explain only what the step needs. When you want the reasons behind a step, follow its link to the concept page.
 
-1. [Set up the shop](set-up.md): a new app, Halogen installed, the team and their roles, the first login.
+1. [Set up the shop](set-up.md): the starter app, Halogen installed, the team and their roles, the first login.
 2. [Manage products](products.md): the catalog's tables and models, and a list and a form for products.
 3. [Decide who does what](roles.md): policies that keep the catalog the admins'.
 4. [Add categories, customers and orders](relations.md): a tree of categories, customers, and orders with their status tabs.
