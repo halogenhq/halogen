@@ -114,10 +114,14 @@ export default defineConfig({
                   // The demo's directory, for its `.env`.
                   cwd: '..',
                   url: `${baseURL(index)}/admin/login`,
-                  // Without Node on its PATH, which proves that the host needs none.
+                  // Without Node on its PATH, which proves that the host needs none. The seed's passwords hash with
+                  // bcrypt's fewest rounds, as Laravel's own tests hash them, so that a login takes milliseconds rather
+                  // than most of a second in a debug build: the login throttle's scenario makes its attempts within
+                  // the seconds before the limit gives one back.
                   env: {
                       ...reverb,
                       APP_URL: baseURL(index),
+                      BCRYPT_ROUNDS: '4',
                       DATABASE_URL: database(),
                       QUEUE_CONNECTION: 'sync',
                       PATH: '/usr/bin:/bin',
