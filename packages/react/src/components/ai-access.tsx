@@ -174,7 +174,7 @@ function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: string }
                 </ul>
             )}
             {state.newToken && (
-                <ResponsiveDialog open={creating} onOpenChange={setCreating}>
+                <ResponsiveDialog open={creating} onOpenChange={setCreating} container={document.body}>
                     <ResponsiveDialogContent>
                         {creating && (
                             <NewToken url={tokensUrl} options={state.newToken} onDone={() => setCreating(false)} />
@@ -286,7 +286,7 @@ function Item(props: { icon: ReactNode; title: string; badge?: string; lines: st
 function Revoke(props: { open: boolean; onClose: () => void; title: string; description: string; url: string | null }) {
     const t = useTranslator();
     return (
-        <AlertDialog open={props.open} onOpenChange={(open) => !open && props.onClose()}>
+        <AlertDialog open={props.open} onOpenChange={(open) => !open && props.onClose()} container={document.body}>
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>{props.title}</AlertDialogTitle>
@@ -382,7 +382,9 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
             <form
                 noValidate
                 onSubmit={(event) => {
+                    // React carries a submit through the portal to the page's own form, which this one isn't part of.
                     event.preventDefault();
+                    event.stopPropagation();
                     void submit();
                 }}
             >
