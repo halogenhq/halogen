@@ -82,6 +82,10 @@ pub struct Product {
     pub specifications: Option<Json<BTreeMap<String, String>>>,
     /// JSON-LD that the store page adds to the product's own for search engines.
     pub structured_data: Option<String>,
+    /// When the product went to the trash, from which an admin restores it.
+    pub deleted_at: Option<Timestamp>,
+    /// The colors the product comes in, as CSS colors such as `#1f2937`.
+    pub colors: Option<Json<Vec<String>>>,
 
     #[belongs_to]
     pub category: BelongsTo<Category>,
@@ -111,6 +115,14 @@ impl ProductPolicy {
     }
 
     pub fn delete(user: &User, _product: &Product) -> Access {
+        keeps_catalog(user)
+    }
+
+    pub fn restore(user: &User, _product: &Product) -> Access {
+        keeps_catalog(user)
+    }
+
+    pub fn force_delete(user: &User, _product: &Product) -> Access {
         keeps_catalog(user)
     }
 }
