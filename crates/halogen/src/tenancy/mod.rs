@@ -183,7 +183,7 @@ const RESERVED_SLUGS: [&str; 12] = [
 /// context once it found the tenant.
 ///
 /// [`IdentifyTenant`]: crate::http::middleware::IdentifyTenant
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Current {
     /// The tenant's model's type, which [`key`] checks.
     pub(crate) model: String,
@@ -194,9 +194,62 @@ pub(crate) struct Current {
     pub(crate) label: Option<String>,
 }
 
+/// A tenant as a request under it keeps it in its hidden context: its key, which [`key`] reads, and
+/// how the panel shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Identified {
+    pub(crate) key: Value,
+    pub(crate) current: Current,
+}
+
+impl Identified {
+    /// `tenant`, whose segment is the value of the slug `attribute`, or its route key.
+    pub(crate) fn of<T: Tenant>(tenant: &T, attribute: Option<&str>) -> laravel::Result<Self> {
+        let key = serde_json::to_value(tenant)?
+            .get(<T as HasKey>::KEY_COLUMN)
+            .cloned()
+            .ok_or_else(|| {
+                laravel::Error::msg(format!(
+                    "the tenant `{}` serializes without its key, `{}`",
+                    crate::boot::short_name::<T>(),
+                    <T as HasKey>::KEY_COLUMN
+                ))
+            })?;
+        Ok(Self {
+            key,
+            current: Current {
+                model: type_name::<T>().to_owned(),
+                segment: segment(tenant, attribute)?,
+                name: tenant.name(),
+                avatar_url: tenant.avatar_url(),
+                label: tenant.current_tenant_label(),
+            },
+        })
+    }
+
+    /// The tenant of the request, or of the request that dispatched the job, when it has one.
+    pub(crate) fn current() -> Option<Self> {
+        let current = current()?;
+        let key = context::get_hidden::<Value>(KEY).filter(|key| !key.is_null())?;
+        Some(Self { key, current })
+    }
+
+    /// Keeps the tenant in the hidden context, as the request under it does.
+    pub(crate) fn enter(&self) {
+        context::add_hidden(KEY, &self.key);
+        context::add_hidden(CURRENT, &self.current);
+    }
+
+    /// Takes the tenant out of the hidden context.
+    pub(crate) fn leave() {
+        context::forget_hidden(KEY);
+        context::forget_hidden(CURRENT);
+    }
+}
+
 /// How the request's panel routes its tenants, which a request of a panel with tenants keeps in its
 /// hidden context, so that [`url`] builds a tenant's URL without the panel's type.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Routing {
     /// The panel's own URL, on its domain when it has one.
     root: String,
@@ -210,6 +263,22 @@ pub(crate) struct Routing {
 }
 
 impl Routing {
+    /// How the request's panel routes its tenants, in a request of a panel with tenants, or in the job
+    /// that it dispatched.
+    pub(crate) fn current() -> Option<Self> {
+        routing()
+    }
+
+    /// Keeps how the panel routes its tenants in the hidden context, as its request does.
+    pub(crate) fn enter(&self) {
+        context::add_hidden(ROUTING, self);
+    }
+
+    /// Takes how a panel routes its tenants out of the hidden context.
+    pub(crate) fn leave() {
+        context::forget_hidden(ROUTING);
+    }
+
     /// The absolute URL of `path` under the tenant whose segment is `segment`.
     fn url(&self, segment: &str, path: &str) -> Option<String> {
         tenant_url(
@@ -539,19 +608,15 @@ impl<U> Tenancy<U> {
             .any(|tenant_page| tenant_page.page == page)
     }
 
-    /// Keeps how the panel at `path`, whose own URL is `root`, routes its tenants in the request's
-    /// hidden context.
-    pub(crate) fn share_routing(&self, root: String, path: &str) {
-        context::add_hidden(
-            ROUTING,
-            Routing {
-                root,
-                path: path.to_owned(),
-                prefix: self.route_prefix.as_deref().map(str::to_owned),
-                attribute: self.slug_attribute.map(|attribute| attribute.column.to_owned()),
-                domain: self.domain.as_deref().map(str::to_owned),
-            },
-        );
+    /// How the panel at `path`, whose own URL is `root`, routes its tenants.
+    pub(crate) fn routing(&self, root: String, path: &str) -> Routing {
+        Routing {
+            root,
+            path: path.to_owned(),
+            prefix: self.route_prefix.as_deref().map(str::to_owned),
+            attribute: self.slug_attribute.map(|attribute| attribute.column.to_owned()),
+            domain: self.domain.as_deref().map(str::to_owned),
+        }
     }
 
     /// The path of the billing route under a tenant, as `/billing`, when the panel has a billing
@@ -594,10 +659,14 @@ pub(crate) trait Members<U>: Send + Sync {
     /// The tenants that `user` belongs to, in their order.
     fn memberships<'a>(&'a self, user: &'a U, attribute: Option<&'a str>) -> BoxFuture<'a, Vec<Membership>>;
 
-    /// The segment of the tenant whose key, as text, is `key`, when `user` belongs to it and may open
-    /// it now: what a discussion's delivery under that tenant checks again before it reaches them.
-    fn segment_of<'a>(&'a self, user: &'a U, key: &'a str, attribute: Option<&'a str>)
-    -> BoxFuture<'a, Option<String>>;
+    /// The tenant whose key, as text, is `key`, when `user` belongs to it and may open it now: what a
+    /// discussion's delivery under that tenant checks again before it reaches them, and enters.
+    fn membership<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        attribute: Option<&'a str>,
+    ) -> BoxFuture<'a, Option<Identified>>;
 }
 
 /// The tenants of the type `T`, whose users implement [`HasTenants<T>`].
@@ -614,27 +683,7 @@ impl<U: PanelUser + HasTenants<T>, T: Tenant> Members<U> for TenantsOf<T> {
             if !user.can_access_tenant(&tenant).await? {
                 return Err(laravel::abort(404));
             }
-            let key = serde_json::to_value(&tenant)?
-                .get(<T as HasKey>::KEY_COLUMN)
-                .cloned()
-                .ok_or_else(|| {
-                    laravel::Error::msg(format!(
-                        "the tenant `{}` serializes without its key, `{}`",
-                        crate::boot::short_name::<T>(),
-                        <T as HasKey>::KEY_COLUMN
-                    ))
-                })?;
-            context::add_hidden(KEY, key);
-            context::add_hidden(
-                CURRENT,
-                Current {
-                    model: type_name::<T>().to_owned(),
-                    segment: segment(&tenant, attribute)?,
-                    name: tenant.name(),
-                    avatar_url: tenant.avatar_url(),
-                    label: tenant.current_tenant_label(),
-                },
-            );
+            Identified::of(&tenant, attribute)?.enter();
             request.extensions_mut().insert(tenant);
             Ok(())
         })
@@ -665,20 +714,18 @@ impl<U: PanelUser + HasTenants<T>, T: Tenant> Members<U> for TenantsOf<T> {
         })
     }
 
-    fn segment_of<'a>(
+    fn membership<'a>(
         &'a self,
         user: &'a U,
         key: &'a str,
         attribute: Option<&'a str>,
-    ) -> BoxFuture<'a, Option<String>> {
+    ) -> BoxFuture<'a, Option<Identified>> {
         Box::pin(async move {
             for tenant in user.tenants().await? {
-                let found = serde_json::to_value(&tenant)?
-                    .get(<T as HasKey>::KEY_COLUMN)
-                    .is_some_and(|candidate| crate::activity_log::key_text(candidate) == key);
-                if found {
+                let identified = Identified::of(&tenant, attribute)?;
+                if crate::activity_log::key_text(&identified.key) == key {
                     return match user.can_access_tenant(&tenant).await? {
-                        true => Ok(Some(segment(&tenant, attribute)?)),
+                        true => Ok(Some(identified)),
                         false => Ok(None),
                     };
                 }

@@ -47,6 +47,7 @@ pub use workflow::{BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, ImportedRow
 use crate::export::{self, file_path, owner, work_directory};
 use crate::form::{Form, FormValue, disk};
 use crate::http::PanelUser;
+use crate::origin::Origin;
 use crate::panel::AnyPanel;
 use crate::resource::ResourceAbility;
 use crate::schema::{self, Status};
@@ -515,6 +516,10 @@ pub struct QueuedImport {
     chunk_size: u64,
     /// The disk that holds the rows and the failures, or the default disk.
     disk: Option<String>,
+    /// The panel and the tenant of the request that asked for the import, which its workflow and its
+    /// jobs enter.
+    #[serde(default)]
+    origin: Origin,
 }
 
 /// A row that the import didn't write, and why.
@@ -528,7 +533,7 @@ impl QueuedImport {
     /// Keeps `rows`, the file's rows after its header, for the jobs of `user`'s import into the
     /// resource `resource`, on the import's file disk, or else on `files_disk`, the panel's, in a
     /// file for each chunk of them. `mapping` names the cell of a row that each of the import's
-    /// columns reads.
+    /// columns reads. The import runs under the panel and the tenant of the current request.
     pub async fn store<U: Authenticatable>(
         resource: &str,
         user: &U,
@@ -547,6 +552,7 @@ impl QueuedImport {
             rows: rows.len() as u64,
             chunk_size: importer.chunk_size,
             disk: importer.file_disk().or(files_disk).map(str::to_owned),
+            origin: Origin::current(),
         };
         let disk = import.disk()?;
         let size = usize::try_from(import.chunk_size).unwrap_or(usize::MAX);
@@ -575,6 +581,7 @@ impl QueuedImport {
         if workflow::is_cancelled(run).await? {
             return Ok(());
         }
+        self.origin.enter();
         let panel = crate::panel::current::<U>().await?;
         panel.access.check(user).await?.authorize()?;
         let resource = &**panel.find(&self.resource)?;
@@ -615,6 +622,7 @@ impl QueuedImport {
     /// asked for the import how it went. The jobs' rows stay until the run, once it has sent the
     /// notification, [discards](Self::discard) them.
     pub async fn finish<U: PanelUser>(&self) -> laravel::Result<Notification> {
+        self.origin.enter();
         let panel = crate::panel::current::<U>().await?;
         let disk = self.disk()?;
         let mut failures = Vec::new();
@@ -649,6 +657,7 @@ impl QueuedImport {
     /// written before it stopped stay written, and the import's files and the record of its rows
     /// stay, so that `workflow:retry` resumes it, until `halogen:prune` deletes them.
     pub async fn fail<U: PanelUser>(&self) -> laravel::Result<Notification> {
+        self.origin.enter();
         let panel = crate::panel::current::<U>().await?;
         Ok(Notification::new(panel.trans("imports.failed.title", &[]))
             .body(panel.trans("imports.failed.body", &[]))

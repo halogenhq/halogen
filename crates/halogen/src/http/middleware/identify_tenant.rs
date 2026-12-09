@@ -23,7 +23,7 @@ impl<U: PanelUser, P: PanelId> Middleware for IdentifyTenant<U, P> {
         let Some(members) = panel.tenancy.members() else {
             return Ok(next.run(request).await);
         };
-        panel.tenancy.share_routing(panel.root_url(""), &panel.path);
+        panel.tenancy.routing(panel.root_url(""), &panel.path).enter();
         let has_tenant = request
             .current_route()
             .is_some_and(|route| route.param("tenant").is_some());

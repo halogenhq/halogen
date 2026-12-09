@@ -36,6 +36,7 @@ mod model_column;
 mod navigation;
 mod notification;
 mod options;
+mod origin;
 mod page;
 mod panel;
 mod panel_id;

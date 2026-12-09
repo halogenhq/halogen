@@ -35,6 +35,7 @@ use super::{ActionDefinition, BulkOutcome, RecordOutcome};
 use crate::Notification;
 use crate::http::PanelUser;
 use crate::i18n::Label;
+use crate::origin::Origin;
 use crate::panel::AnyPanel;
 use crate::schema::{self, Status};
 
@@ -96,6 +97,10 @@ pub struct QueuedRun {
     chunk: usize,
     success_title: Option<String>,
     failure_title: Option<String>,
+    /// The panel and the tenant of the request that ran the action, which the run's jobs and its
+    /// callback enter.
+    #[serde(default)]
+    origin: Origin,
 }
 
 impl QueuedRun {
@@ -150,6 +155,7 @@ impl QueuedRun {
             chunk: usize::MAX,
             success_title: None,
             failure_title: None,
+            origin: Origin::current(),
         }
     }
 
@@ -285,7 +291,7 @@ struct Outcomes {
 }
 
 /// Runs `run`, the part of a queued run that the job `chunk` runs (see [`QueuedRun::chunk`]), as
-/// `user`, once the panel's access rule still lets them in, through the same path as a run during
+/// `user` under the panel and the tenant of the request that ran the action, once the panel's access rule still lets them in, through the same path as a run during
 /// the request, and keeps what it did with each record for the run's notification. A record that
 /// fails or is skipped is counted, not an error of the job.
 ///
@@ -294,6 +300,7 @@ struct Outcomes {
 /// Fails when the user lost access to the panel, the resource or the action is gone, or the cache
 /// can't keep the outcomes.
 pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> laravel::Result<()> {
+    run.origin.enter();
     let panel = crate::panel::current::<U>().await?;
     panel.access.check(user).await?.authorize()?;
     laravel::context::add_hidden(RUNNING, true);
@@ -369,6 +376,7 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
 ///
 /// Fails when the panel isn't registered or the cache can't be read.
 pub async fn finish_run<U: PanelUser>(user: &U, run: &QueuedRun, batch: &Batch) -> laravel::Result<Notification> {
+    run.origin.enter();
     let panel = crate::panel::current::<U>().await?;
     let mut outcome = BulkOutcome::new(&run.keys);
     let mut toast = None;
@@ -570,6 +578,7 @@ mod tests {
             chunk: usize::MAX,
             success_title: None,
             failure_title: None,
+            origin: Origin::default(),
         }
     }
 
