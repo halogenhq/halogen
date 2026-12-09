@@ -341,6 +341,12 @@ const ALIGNMENTS: Record<Alignment, string> = {
     end: 'text-end',
 };
 
+const TITLE_ALIGNMENTS: Record<Alignment, string | undefined> = {
+    start: undefined,
+    center: 'mx-auto',
+    end: 'ms-auto',
+};
+
 const VERTICAL_ALIGNMENTS: Record<VerticalAlignment, string> = {
     start: 'align-top',
     center: 'align-middle',
@@ -1939,7 +1945,12 @@ function DataCell({ column, value, record }: { column: Column; value: unknown; r
     );
     const kept = column.withoutClick === true || editable ? <div data-without-click="">{cell}</div> : cell;
     if (column.name !== rows.title) return kept;
-    return <div className="max-w-48 truncate @3xl:max-w-80">{kept}</div>;
+    // The title's width keeps to the side of the cell that the column aligns its content to, as its header does.
+    return (
+        <div className={cn('max-w-48 truncate @3xl:max-w-80', TITLE_ALIGNMENTS[column.alignment ?? 'start'])}>
+            {kept}
+        </div>
+    );
 }
 
 function ActionsCell({ record }: { record: ResourceRecord }) {

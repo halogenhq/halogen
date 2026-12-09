@@ -145,6 +145,12 @@ describe('the table’s chrome', () => {
         expect(heads[1].style.insetInlineStart).toBe('var(--pin-start-1, 0px)');
     });
 
+    it('keeps an end-aligned title to the end of its cell, under its header', () => {
+        const table = renderTable(undefined, { columns: [{ ...column('title', 'Title'), alignment: 'end' }] });
+        const title = within(table).getByText('Rust in production').closest('td')!.firstElementChild!;
+        expect(title.className).toContain('ms-auto');
+    });
+
     it('moves the actions before the checkboxes, or between them and the columns', () => {
         const before = within(renderTable('beforeCells')).getAllByRole('columnheader');
         expect(before[0].textContent).toBe(t('table.actions.label'));
