@@ -1,6 +1,6 @@
 ---
 title: Events
-description: The write, security, account, realtime and AI events that a panel dispatches, with their fields, when each fires and how to listen.
+description: Write, security, account, AI and realtime events, including payloads and dispatch behavior.
 type: reference
 related:
   - core-concepts/writes
@@ -9,11 +9,11 @@ related:
   - production/observability
 ---
 
-A panel dispatches Laravel for Rust events at each write and at each edge of a security trail. Your `#[listener]` functions hear them as they hear any event, to keep an audit trail, notify someone or raise an alert. Every event lives in `halogen::events` unless noted, and none carries a password or a record's values beyond the changed fields of a write.
+Panel events report record writes, security decisions and account activity to Laravel for Rust listeners.
 
 ## Write events
 
-A resource dispatches one event per record it writes, after the write and inside its database transaction when the panel has [transactions](../core-concepts/writes.md). A bulk action writes each record on its own, so it dispatches one event per record.
+Write events live in `halogen::events`. They identify a record by its primary key and carry changes to form columns. Only panel writes dispatch them; direct model writes dispatch the model's own events.
 
 | Event | When |
 |---|---|
@@ -23,7 +23,7 @@ A resource dispatches one event per record it writes, after the write and inside
 | `ActionRan` | The panel ran an action on a record. Its changes hold the form's fields whose columns the action changed. |
 | `BulkActionRan` | The panel ran a bulk action on one of the selected records, inside that record's transaction. None for a record it skipped or that rolled back. |
 
-Each carries:
+A write dispatches after changing the record, inside its transaction when [panel transactions](../core-concepts/writes.md) are enabled. Bulk runs dispatch for each successful record and omit skipped or rolled-back records.
 
 | Field | Type | Holds |
 |---|---|---|
@@ -34,15 +34,13 @@ Each carries:
 | `action` | `String` | `ActionRan` and `BulkActionRan` only: the action's wire name, such as `mark-as-shipped` |
 | `changes` | `Vec<FieldChange>` | The form's fields whose columns the write changed |
 
-A `FieldChange` holds `field`, the field's name, and `old` and `new`, its JSON values before and after. A create's `old` values are `null`, and a delete's `new` ones. A non-null value of a `PasswordHash` or `Encrypted` column, or one the model doesn't serialize, reads `[redacted]`, the constant `halogen::events::MASKED`. A `#[belongs_to_many]` field's values are the keys it links, as text.
+`FieldChange` contains `field: String`, `old: Value` and `new: Value`. Create changes have `old: null`; delete changes have `new: null`. Non-null secrets use `halogen::events::MASKED`, the string `[redacted]`: this covers `PasswordHash`, `Encrypted` and columns excluded from model serialization. A `#[belongs_to_many]` field contains related keys as strings.
 
-`event.change("status")` returns one field's change as `Option<&FieldChange>`.
-
-Only the panel's own writes dispatch these. A write your code makes through the model directly dispatches the model's events, not Halogen's.
+Use `event.change("status")` to obtain an `Option<&FieldChange>`.
 
 ### Listen inside the write's transaction
 
-A listener marked `#[listener(at_dispatch)]` runs inside the write's transaction, so what it writes commits or rolls back with the record. Every other listener runs once the transaction commits. Shop takes a product off its home page when a save sells its stock out:
+`#[listener(at_dispatch)]` runs with the write, so database work in the listener commits or rolls back with it. Other listeners run after commit. This listener removes a sold-out product from the featured selection:
 
 ```rust,standalone_crate {title="src/listeners/products.rs"}
 # use app::*;
@@ -71,11 +69,11 @@ pub async fn unfeature_sold_out(event: Event<RecordUpdated>) -> laravel::Result<
 # fn main() {}
 ```
 
-A job that a hook or an action dispatches learns who wrote, and in which panel, from the hidden context values `halogen::events::ACTOR` and `halogen::events::PANEL`, and the tenant from `halogen::tenancy::key`.
+Jobs dispatched from hooks or actions inherit hidden context: `halogen::events::ACTOR` holds the user's key and `halogen::events::PANEL` the panel path. Read the tenant with `halogen::tenancy::key`.
 
 ## Security events
 
-The panel dispatches these at each edge that a security trail records, and logs each through `tracing` at the level shown. Their listeners run as they're dispatched, outside any transaction. A listener that fails is reported, and the request goes on.
+Security listeners run when dispatched, outside a transaction. The panel logs each event through `tracing`; listener failures are reported without stopping the request.
 
 | Event | When | Fields | Logged at |
 |---|---|---|---|
@@ -89,13 +87,11 @@ The panel dispatches these at each edge that a security trail records, and logs 
 | `ExportDownloaded` | A streamed export, or a queued export's file, downloaded | `panel`, `resource`, `actor`, `file` | `info` |
 | `ImportStarted` | An import the panel queued | `panel`, `resource`, `actor`, `rows` | `info` |
 
-`login` is what the user typed, such as an email address. `ip` is the client's address. `path` is the request's path without its query string. `file` is a queued export's file name, or `None` for a streamed one. `rows` is how many rows the file holds.
-
-The Rust types are `String` for `panel`, `resource`, `login`, `ip`, `method` and `path`; `Value` for `actor`; `Option<String>` for `file`; and `u64` for `rows`.
+`panel`, `resource`, `login`, `ip`, `method` and `path` are `String`. `actor` is a JSON `Value`; `file` is `Option<String>` and `rows` is `u64`. The path omits the query string. Streamed exports have no file name.
 
 ## Account events
 
-The account flows dispatch these, logged the same way:
+Account flows use the same security-event dispatch and logging behavior:
 
 | Event | When | Fields | Logged at |
 |---|---|---|---|
@@ -108,45 +104,36 @@ The account flows dispatch these, logged the same way:
 | `PasswordConfirmed` | A user [confirmed it's them](../users-and-access/password-confirmation.md), with their password or second factor | `panel`, `actor`, `ip` | `info` |
 | `PasswordConfirmationFailed` | A confirmation with a wrong password, code or passkey | `panel`, `actor`, `ip` | `warn` |
 
-`actor` and `impersonated` are JSON `Value` keys. `panel` and `ip` are `String`.
+`actor` and `impersonated` are JSON keys. `panel` and `ip` are strings. Events contain identifiers, never passwords.
 
 ## AI events
 
-The [AI access](../ai-and-apis/access.md) dispatches these security events, each with the user or the identity provider's issuer that acted, and the token or client acted on:
+[AI access](../ai-and-apis/access.md) dispatches these through `halogen::events`. `Value` below is a JSON value and `Grant` is `halogen::ai::Grant`.
 
-| Event | When |
-|---|---|
-| `AccessTokenCreated` | A user created a personal access token |
-| `AccessTokenRevoked` | A token was revoked, by its user or an admin |
-| `AiClientAuthorized` | A user allowed an AI client on the consent screen, or an identity provider's assertion granted one |
-| `AiClientRevoked` | A connected client was revoked, which revokes its tokens |
-| `AiScopeElevated` | A client gained a scope it didn't hold through a step-up: a new consent that the user allowed |
-| `AiGrantRefused` | An identity provider's assertion was refused, with the reason and never the assertion |
+| Event | Dispatched when | Payload beyond `panel: String` | Level |
+|---|---|---|---|
+| `AccessTokenCreated` | A user creates a personal token | `actor: Value`, `token: String`, `name: String`, `grant: Grant`, `expires_at: Timestamp` | `info` |
+| `AccessTokenRevoked` | A user or administrator revokes a token | `actor: Value`, `user: Value`, `token: String` | `info` |
+| `AiClientAuthorized` | Consent or an identity provider grants client access | `actor: Value`, `client: String`, `grant: Grant`, `issuer: Option<String>` | `info` |
+| `AiClientRevoked` | A user or administrator revokes client access and its tokens | `actor: Value`, `user: Value`, `client: String` | `info` |
+| `AiScopeElevated` | A user grants additional scopes | `actor: Value`, `client: String`, `added: Grant` | `info` |
+| `AiGrantRefused` | An identity-provider grant is refused | `issuer: Option<String>`, `client: String`, `reason: String`, `ip: String` | `warn` |
 
-The [activity log](../realtime-and-collaboration/activity-log.md) records every security, account and AI event beside the writes, with its actor and no record.
+`Timestamp` is `laravel::time::Timestamp`. Creation events omit token secrets; refused grants omit the assertion. The [activity log](../realtime-and-collaboration/activity-log.md) records security, account and AI events with their actor, without a record association.
 
 ## Realtime events
 
-A panel that [broadcasts](../realtime-and-collaboration/set-up.md) sends these to the browsers. Each carries identifiers and a deletion flag, since everyone on the channel receives it, and each browser reloads what it shows under its own user's policy.
+[Broadcasting](../realtime-and-collaboration/set-up.md) sends identifiers to subscribed browsers. Each browser reloads record data under its own user's policy.
 
 | Event | Module | Channels | Fields |
 |---|---|---|---|
 | `RecordsChanged` | `halogen::broadcast` | `halogen.{panel}.{resource}`, and the record's own `halogen.{panel}.{resource}.{key}`, each under the write's tenant | `panel`, `tenant`, `resource`, `key`, `actor`, `deleted` |
 | `DiscussionChanged` | `halogen::discussions` | The discussed record's or page's private channel | `message`, the message's ID |
 
-`RecordsChanged` uses `String` for `panel` and `resource`, `Option<String>` for `tenant`, JSON `Value` for `key` and `actor`, and `bool` for `deleted`. `DiscussionChanged::message` is a `String`.
+`RecordsChanged` contains `panel: String`, `tenant: Option<String>`, `resource: String`, `key: Value`, `actor: Value` and `deleted: bool`. `DiscussionChanged::message` is a string ID.
 
-The channel names strip outer slashes from the panel path and replace inner slashes with `;`. A tenant adds its segment before the resource, as `halogen.admin.north-shop.orders`. A record key containing a dot or an invalid channel character has no record channel; the resource channel still receives the event.
-
-A database notification sent with `Notification::broadcast` reaches its user's channel under the name `halogen.notification`.
+Channel names remove outer slashes from panel paths and replace inner slashes with `;`. A tenant segment precedes the resource: `halogen.admin.north-shop.orders`. Invalid channel characters or dots in a record key prevent its record channel; the resource channel still receives the event. `Notification::broadcast` uses the event name `halogen.notification` on the recipient's channel.
 
 ## Testing events
 
-`halogen::testing` asserts each kind: `assert_write_event` a write event, `assert_security_event` a security, account or AI event, and the broadcast fake `assert_record_broadcast`. See [Test events, notifications and realtime](../testing/events-and-notifications.md).
-
-## See also
-
-- Concept: [The life of a write](../core-concepts/writes.md)
-- Testing: [Test events, notifications and realtime](../testing/events-and-notifications.md)
-- How-to: [Keep an activity log](../realtime-and-collaboration/activity-log.md)
-- How-to: [Trace requests and audit security](../production/observability.md)
+Use `assert_write_event` for write events, `assert_security_event` for security, account and AI events, and `assert_record_broadcast` with the broadcast fake. [Test events, notifications and realtime](../testing/events-and-notifications.md) shows these assertions. [Trace requests and audit security](../production/observability.md) covers their logs.

@@ -13,13 +13,13 @@ filament: CodeEditor
 preview: A product's form ending in its structured data as highlighted JSON-LD in a code editor with numbered lines.
 ---
 
-`CodeEditor` is a field that edits code in a monospaced editor with numbered lines, and writes it to one column as text or as JSON.
+`CodeEditor` edits text or JSON in a monospaced editor with line numbers.
 
 ![A product's structured data in the code editor: numbered lines of indented JSON-LD with its keys highlighted](/previews/forms/code-editor.png)
 
 ## Usage
 
-The store's product pages carry schema.org data for search engines. A product that needs more, such as its energy rating, adds it as JSON-LD of its own:
+The product's structured data supplies JSON-LD for its store page:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -56,14 +56,14 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The page loads CodeMirror, which draws the editor, in a chunk of its own the first time a form shows one.
+The renderer loads CodeMirror in a separate chunk when a form first displays an editor.
 
-**Binds to:** `String`, `serde_json::Value`, or an `Option` of either. On a `String` column the editor writes the code exactly as typed. On a `serde_json::Value` column it shows the column's JSON as indented text, the server refuses text that isn't JSON whatever the language, and the form writes the JSON that the text holds. On a nullable column, an empty editor writes `null`.
+**Binds to:** `String`, `serde_json::Value` and their `Option` equivalents. Text columns preserve the entered code. JSON columns display indented JSON and parse the submitted text into a JSON value. Clearing a nullable editor writes `null`.
 
-**Compiles only on those columns.**
+**Compiles only on:** text or JSON columns.
 
 <details>
-<summary><code>CodeEditor</code> on an <code>i32</code> column</summary>
+<summary>A code editor bound to an integer column</summary>
 
 ```text
 error[E0277]: a code editor can't write a column of type `i32`
@@ -86,19 +86,21 @@ error[E0277]: a code editor can't write a column of type `i32`
 | [`language`](#language) | `Language` | Highlights a language, and checks JSON |
 | [`default`](#default) | `impl Into<String>` | The code a create form starts with |
 
-`CodeEditor` also takes every [field option](field-basics.md) and the field's [validation rules](validation.md).
+`CodeEditor` also takes every [field option](field-basics.md) and [validation rule](validation.md).
 
 ## Code
 
 ### `language`
 
-Highlights the code as `Language::Json`, the one language the editor knows. On a text column it also has the server refuse text that isn't JSON, with "The structured data field must be a valid JSON string." under the field, while the column still stores the text as typed. Without a language, the editor highlights nothing and checks nothing.
+Enables highlighting for `Language::Json`, the supported language. On a text column, it also requires valid JSON while preserving the original text. Invalid input produces "The structured data field must be a valid JSON string."
+
+Without a language, the editor has no syntax highlighting. JSON columns require valid JSON with or without this option.
 
 [`CodeEditor::language` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CodeEditor.html#method.language)
 
 ### `default`
 
-The code a create form starts with, which a create also writes when the input leaves the field out.
+Supplies code for create forms, including create requests that omit the field.
 
 ```rust,standalone_crate
 # use app::*;
@@ -112,9 +114,11 @@ CodeEditor::new(Product::structured_data)
 # fn main() {}
 ```
 
+[`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CodeEditor.html#method.default)
+
 ## Testing
 
-Send the code as text with [`FormData`](../testing/forms.md). Text that isn't JSON fails on the field:
+Send malformed JSON as text with [`FormData`](../testing/forms.md) and check that validation rejects it:
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;

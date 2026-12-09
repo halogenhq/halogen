@@ -1,6 +1,6 @@
 ---
 title: "@halogenhq/core and @halogenhq/react"
-description: What your frontend code imports from Halogen's npm packages, the framework-free core and the React renderer, as type tables.
+description: Frontend package exports for custom components, asset modules, custom elements and renderer integrations.
 type: reference
 related:
   - extending/custom-components
@@ -9,26 +9,24 @@ related:
   - reference/schema
 ---
 
-Halogen's frontend is two npm packages. `@halogenhq/core` is the framework-free half that every renderer and your own code share: the schema's types, the props your components receive, the registry and the custom element contract. `@halogenhq/react` is the React renderer, whose library entry exports the parts a React component of yours composes. A panel needs neither in your app unless you write frontend code: a [custom component](../extending/custom-components.md), a [custom page](../panels/custom-pages.md), a [theme](../extending/themes.md) or a [plugin](../extending/build-a-plugin.md).
+`@halogenhq/core` exports the shared frontend contract, and `@halogenhq/react` exports the React renderer's components and hooks.
 
-Install the release that matches your `halogen` crate, since both carry the same version:
+Install packages when writing a [custom component](../extending/custom-components.md), [custom page](../panels/custom-pages.md), [theme](../extending/themes.md) or [plugin](../extending/build-a-plugin.md). Their release versions match the Rust crates:
 
 ```shell
 npm install --save-dev @halogenhq/core @halogenhq/react
 ```
 
-The peer dependency ranges are:
-
-| Package | Peers |
+| Package | Peer dependency ranges |
 |---|---|
 | `@halogenhq/core` | `@inertiajs/core`: `^3.11.0` |
-| `@halogenhq/react` | `@inertiajs/core` and `@inertiajs/react`: `^3.11.0`; `react` and `react-dom`: `^19.3.0` |
+| `@halogenhq/react` | `@inertiajs/core`, `@inertiajs/react`: `^3.11.0`; `react`, `react-dom`: `^19.3.0` |
 
-The panel's import map shares `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`, `@halogenhq/react` and `@tiptap/core` alongside core's neutral specifiers, `@halogenhq/core`, `@halogenhq/core/registry` and `@inertiajs/core`, so your asset module runs on the panel's one copy of each. Build with these imports external, as the generators' `vite.halogen.config.ts` does.
+The panel import map shares `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`, `@halogenhq/react`, `@tiptap/core`, `@halogenhq/core`, `@halogenhq/core/registry` and `@inertiajs/core`. Mark these imports external in an asset module's build, as the generated `vite.halogen.config.ts` does.
 
 ## A component's props
 
-A column of your own, `StockGauge`, receives its schema, the record's value and the record. Its `Props` struct in Rust derives `TS`, so `cargo test` writes its type beside the component:
+A custom column receives its schema, cell value and record. Its Rust props derive `TS`; `cargo test` generates the corresponding type beside the component:
 
 ```tsx {title="resources/js/halogen/components/stock-gauge.tsx"}
 import type { CustomColumnProps } from '@halogenhq/core';
@@ -40,7 +38,7 @@ export default function StockGauge({ value }: CustomColumnProps<StockGaugeProps>
 }
 ```
 
-These types come from `@halogenhq/core`:
+Import component-props types from `@halogenhq/core`:
 
 | Type | A component of yours receives |
 |---|---|
@@ -54,11 +52,11 @@ These types come from `@halogenhq/core`:
 | `LayoutProps<Node>` | What a page passes its persistent layout: `title`, `heading?`, `description?`, `breadcrumbs?`, `actions?`, `maxContentWidth?` |
 | `BreadcrumbItem` | `{ title, href? }` |
 
-The panel renders a field's label, helper text and error around your control, and an entry's label around your entry.
+The renderer supplies labels, helper text and errors around a custom field, and the label around a custom entry.
 
 ## The registry
 
-`@halogenhq/core/registry` is where your asset module registers what it renders. Each registration is a loader, so the code downloads the first time a page shows it.
+Register component loaders through `@halogenhq/core/registry`. A loader downloads its component when first needed.
 
 | Function | Registers |
 |---|---|
@@ -68,7 +66,7 @@ The panel renders a field's label, helper text and error around your control, an
 | `registerHalogenIcon(name, icon)` | The icon that `Icon::custom(name)` names, as a lucide icon node |
 | `registerHalogenEditorExtensions(name, load)` | The TipTap extensions of a rich editor plugin whose `NAME` is `name` |
 
-Component registrations reject built-in component names. Page registrations reject the `Halogen/` namespace. Components, pages and elements share a name registry; icons and editor extensions each reject duplicate names in their own registry.
+Components, pages and elements share one name registry and reject duplicate registrations. Element component names also reject the `Halogen/` namespace. Icons and editor extensions each check duplicates in a separate registry.
 
 | Type | Is |
 |---|---|
@@ -77,7 +75,7 @@ Component registrations reject built-in component names. Page registrations reje
 
 ## The custom element contract
 
-A component written as a [custom element](../extending/element-contract.md) gets its props as properties, set before it connects and again on each render. These types describe the element:
+The renderer assigns an element's properties before connecting it and updates them on later renders. [The custom element contract](../extending/element-contract.md) defines its lifecycle and events.
 
 | Type or constant | Is |
 |---|---|
@@ -93,19 +91,21 @@ A component written as a [custom element](../extending/element-contract.md) gets
 
 ## Other exports of `@halogenhq/core`
 
-| Export | Is |
+| Export | Result |
 |---|---|
-| `VERSION`, the schema types, the props types | Generated from Rust. See [Schema](schema.md). |
-| `translator({ panel, translations })` | A `Translator`, `(key, replacements?) => string`, over the page's messages, for code where a hook can't run |
-| `MessageKey`, `Replacements` | A key of Halogen's `en` catalog, plurals by their base key, and the values of its `:name` placeholders |
-| `formatNumber(value, format, panelLocale)` | A number, or money, as the panel's columns write it. `null` for a value that isn't a number. |
-| `formatDate(format, text, options?)` | A timestamp, a date or a wall time in the viewer's locale and the `timeZone` you pass, as `{ text, machine, full }` |
+| `VERSION`, schema and page-props types | The generated Rust wire contract; see [Schema](schema.md) |
+| `translator({ panel, translations })` | A `Translator` with `(key, replacements?) => string` |
+| `MessageKey`, `Replacements` | Catalog key types and placeholder values |
+| `formatNumber(value, format, panelLocale)` | Formatted number or money, or `null` for an invalid value. Pass `panel.formattingLocale`. |
+| `formatDate(format, text, options?)` | `{ text, machine, full }`, or `null` for an invalid date. Pass the page's formatting locale and time zone in `options`. |
 
-The package's other entries hold the logic each renderer runs, which a renderer of your own imports: `./upload`, `./image`, `./rich-content`, `./discussions`, `./chart`, `./filters`, `./date-filter`, `./query-builder`, `./import`, `./sortable`, `./table`, `./heading`, `./record-modal`, `./page-cards`, `./tenant-menu` and `./collaboration`. Its stylesheets are `./tokens.css`, the design tokens, `./preset.css`, the Tailwind preset, and `./fonts.css`.
+Separate entries keep feature code outside the shared entry: `./upload`, `./image`, `./rich-content`, `./discussions`, `./chart`, `./filters`, `./date-filter`, `./query-builder`, `./import`, `./sortable`, `./table`, `./heading`, `./record-modal`, `./page-cards`, `./tenant-menu`, `./number-input` and `./collaboration`.
+
+Stylesheet entries are `./tokens.css` for design tokens, `./preset.css` for the Tailwind preset and `./fonts.css` for fonts.
 
 ## `@halogenhq/react`
 
-The library entry exports what a React component of yours composes, so it looks and behaves like the panel's own. Each part is stable API.
+The library entry exposes the layout, controls and patterns used by the panel. Compose these in your own components:
 
 | Group | Exports |
 |---|---|
@@ -114,16 +114,11 @@ The library entry exports what a React component of yours composes, so it looks 
 | Patterns | `ActionButton`, `Banner`, `DescriptionList`, `EmptyState`, `FilterTrigger`, `PageHeader`, `ResponsiveDialog`, `ResponsiveDialogContent`, `Section`, `SelectionBar`, `StatusBadge`, `StickyActionBar`, `Toolbar`, `useIsBelow` |
 | Primitives | `Alert`, `AlertDialog`, `Avatar`, `Badge`, `Breadcrumb`, `Button`, `Card`, `Checkbox`, `Collapsible`, `Combobox`, `Dialog`, `DropdownMenu`, `Field`, `Input`, `InputGroup`, `Label`, `Popover`, `RadioGroup`, `Select`, `Separator`, `Sheet`, `Skeleton`, `Switch`, `Table`, `Tabs`, `Textarea`, `ToggleGroup`, `Tooltip`, with the parts exported by the library entry, such as `CardHeader` and `CardContent`, and `useComboboxAnchor` |
 | Other components | `Icon`, which draws a schema `Icon`; `UnknownComponent`, what the panel shows for a component no module registers |
-| Hooks | `useTranslator`, the page's `t()`; `useTimeZone`, the panel's or the user's zone, for `formatDate`; `useIsRequesting`; `useAppearance`; `useBulkSelection`; `useFilterLabels`; `useFocusFirstError`; `useInitials`; `useQueryKey`; `useRouteFocus`; `useUnsavedChanges` |
+| Hooks | `useTranslator`, the page's `t()`; `useFormattingLocale`, the page's number and date locale; `useTimeZone`, the panel's or the user's zone, for `formatDate`; `useIsRequesting`; `useAppearance`; `useBulkSelection`; `useFilterLabels`; `useFocusFirstError`; `useInitials`; `useQueryKey`; `useRouteFocus`; `useUnsavedChanges` |
 | Pattern types | `ActionAppearance`, `BannerTone`, `DescriptionItem`, `FilterChip`, `SectionVariant`, `ToolbarItem` |
 | Hook types | `Appearance`, `BulkSelection`, `FilterLabels` |
 | Toasts | `toast(notification)`, which shows a toast in the panel's toaster, as `toast({ status: 'success', title: 'Restocked' })` |
 
-The primitives are shadcn's components on UI SDK, the same that the panel draws with, so compose them rather than adding UI SDK to your app. `@halogenhq/react/app.css` is the renderer's stylesheet, which a [custom theme](../extending/themes.md) imports so Tailwind compiles your components' utilities against the same tokens.
+The primitives use shadcn's UI SDK components. A [custom theme](../extending/themes.md) imports `@halogenhq/react/app.css` to compile application utilities against the panel's tokens.
 
-## See also
-
-- How-to: [Write a custom field, column or entry](../extending/custom-components.md)
-- Reference: [The custom element contract](../extending/element-contract.md)
-- Reference: [Asset modules](../extending/asset-modules.md)
-- Reference: [Schema](schema.md)
+[Asset modules](../extending/asset-modules.md) covers registration and shared imports. [Custom elements](../extending/custom-elements.md) covers components usable by every renderer.

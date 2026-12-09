@@ -14,7 +14,7 @@ filament: Checkbox
 preview: An order's form with its number, customer, total, shipping country and placed date, and the Gift wrap checkbox checked under its helper text.
 ---
 
-`Checkbox` is a field that checks or unchecks a `bool` column.
+`Checkbox` edits a boolean value with a box beside its label.
 
 ![An order's "Gift wrap" checkbox, checked, with "Ships without its prices on the packing slip" under it](/previews/forms/checkbox.png)
 
@@ -52,14 +52,14 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The checkbox starts unchecked, so a create whose input leaves it out writes `false`. It writes `true` or `false` and nothing else: the server refuses `"true"`, `1` or `null` with the field's error. Its label sits beside the box.
+An order's gift-wrap choice saves as `true` or `false`. An omitted value on create defaults to `false`; strings, numbers and `null` fail validation.
 
-**Binds to:** a `bool` column, or a `bool` field of an [action's input](../actions/modals.md).
+**Binds to:** `bool` columns and boolean [action inputs](../actions/modals.md).
 
-**Compiles only on a `bool` column:**
+**Compiles only on:** `bool`.
 
 <details>
-<summary><code>Checkbox::new</code> on a column that isn't a <code>bool</code></summary>
+<summary>A checkbox bound to a nullable text column</summary>
 
 ```text
 error[E0277]: a boolean component can't show a column of type `Option<String>`
@@ -76,8 +76,6 @@ error[E0277]: a boolean component can't show a column of type `Option<String>`
 
 </details>
 
-A checkbox and a [`Toggle`](toggle.md) write the same value. A toggle reads as a setting that takes effect, such as a product shown on the home page; a checkbox reads as a choice the form submits, such as wrapping an order as a gift, or a confirmation.
-
 ## Options
 
 | Method | Takes | Does |
@@ -86,13 +84,13 @@ A checkbox and a [`Toggle`](toggle.md) write the same value. A toggle reads as a
 | [`accepted`](#accepted) | | Requires the box checked |
 | [`declined`](#declined) | | Requires the box unchecked |
 
-`Checkbox` also takes every [field option](field-basics.md), such as `label`, `helper_text`, `hidden_on` and `visible_when`.
+`Checkbox` also takes every [field option](field-basics.md).
 
 ## Values
 
 ### `default`
 
-Whether the box starts checked in a create form, which a create also writes when its input leaves the field out. Without it, the box starts unchecked.
+Sets the create form's checked state. Halogen also uses this value when a create request omits the field. The implicit default is `false`.
 
 ```rust,standalone_crate
 # use app::*;
@@ -110,7 +108,7 @@ Checkbox::new(Order::gift_wrap).default(true)
 
 ### `default_with`
 
-Works the starting state out when the create page opens, from the user who opens it. The closure takes the panel's user type and returns a `bool`.
+Computes the create default from the panel user. The closure receives `&User` and returns `bool`.
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.default_with)
 
@@ -118,7 +116,7 @@ Works the starting state out when the create page opens, from the user who opens
 
 ### `accepted`
 
-Requires the box checked, in the browser and through the `accepted` rule on the server. It suits a confirmation in an action's modal, where the struct that derives `halogen::Input` holds the `bool`:
+Requires `true`. The browser marks the box required, and the server validates the submitted value. Use it for a confirmation before an action runs:
 
 ```rust,standalone_crate {title="src/admin/actions/cancel_order.rs"}
 # use app::*;
@@ -169,19 +167,19 @@ impl Action<OrderResource> for CancelOrder {
 # fn main() {}
 ```
 
-The modal's **Cancel order** button submits only once the box is checked, and a request sent without it gets the field's error. A checkbox can't be both accepted and declined: the panel fails to boot with "the `refunded` checkbox can't be both accepted and declined".
+Combining `accepted` and `declined` stops boot with "the `refunded` checkbox can't be both accepted and declined".
 
 [`accepted` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.accepted)
 
 ### `declined`
 
-Requires the box unchecked, through the `declined` rule. The browser has no constraint for it, so only the server checks.
+Requires `false`. The server checks this rule; the browser has no corresponding constraint.
 
 [`declined` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.declined)
 
 ## Testing
 
-Send the box's state with `FormData` and read the record back. [Test forms](../testing/forms.md) covers the helpers.
+Submit a boolean with `FormData`, then reload the order to check its saved gift-wrap choice. [Test forms](../testing/forms.md) describes the helpers.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;

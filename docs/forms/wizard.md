@@ -13,13 +13,11 @@ filament: Wizard
 preview: An order's form as a wizard of three steps, Customer, Items and Review, on its first step with the customer and the shipping country.
 ---
 
-`Wizard` is a layout component that shows a form one step at a time and submits it from its last step.
+`Wizard` divides a form into steps and submits from the final step.
 
 ![Creating an order in three steps: Customer, Items and Review, with Items open on a table of products and quantities](/previews/forms/wizard.png)
 
 ## Usage
-
-A new order takes its customer first, then its items, then the totals the team checks before placing it:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -84,9 +82,9 @@ impl OrderResource {
 # fn main() {}
 ```
 
-**Next** opens the next step only once the server has validated the step's fields. It sends them to the form's own `store` or `update` route as a [Precognition](https://laravel.com/docs/precognition) request: the server authorizes it as it would the save, with the policy and each field's `editable_by`, validates those fields alone, and stops before any write. It answers `204` when they pass, or `422` with their errors, which show under the fields while the step stays open. Each user may make 60 Precognition requests a minute, a budget shared with [live fields](live-fields.md).
+**Next** validates the current step through a [Precognition](https://laravel.com/docs/precognition) request to the form's store or update route. Normal save authorization and field access restrictions apply. Valid fields produce `204`; invalid fields produce `422` and leave the step open. These requests write nothing and share the 60-per-minute panel budget with [live fields](live-fields.md).
 
-The page keeps the open step in the `step` query string, by the slug of its label. The form submits from the last step, whose buttons take the place of the save bar of other forms, and the save validates every field. When a save's errors belong to an earlier step, the wizard goes back to it. In a wizard narrower than the `2xl` container size, 42 rem, the row of steps reads as "Step 2 of 3", and on the View page every step opens from the list of steps.
+The current step's label slug is stored in `?step=`. Final submission validates every field and opens an earlier failing step when needed. The last step's buttons replace the sticky save bar. Below a 42 rem container width, progress reads as "Step 2 of 3". View displays all steps together in order.
 
 ## Options
 
@@ -105,7 +103,7 @@ The page keeps the open step in the `step` query string, by the slug of its labe
 
 ### `step`
 
-Adds a `Step`, in order. A step takes these:
+Appends a step with these options:
 
 | `Step` method | Takes | Does |
 |---|---|---|
@@ -117,33 +115,45 @@ Adds a `Step`, in order. A step takes these:
 | [`after_validation`](#stepafter_validation) | a hook | Runs once the step's fields pass |
 | `hidden_on`, `visible_when`, `hidden_when`, `visible_to` | | Shows, hides or skips the step |
 
+[`step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.step)
+
 ### `Step::new`
 
-Creates a step under a label. The label's slug is its key in the `step` query string.
+Creates a step whose label slug identifies it in the query string.
+
+[`new` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.new)
 
 ### `Step::schema`
 
-Sets the step's components.
+Appends components to the step.
+
+[`schema` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.schema)
 
 ### `Step::description`
 
-Shows text under the label in the row of steps.
+Adds explanatory text below the step label.
+
+[`description` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.description)
 
 ### `Step::icon`
 
-Shows an icon in place of the step's number.
+Replaces the step number with an icon.
+
+[`icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.icon)
 
 ### `Step::columns`
 
-Lays the step's components out in columns of its own, each spanning one unless its `column_span` says otherwise. Without it, the step keeps the form's columns.
+Declares a child grid with one-column default spans. Without it, the step inherits the form's grid.
+
+[`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.columns)
 
 ### `Step::after_validation`
 
-Runs on the server once a step's Precognition request passes, before it answers `204`, with the step's validated state. It can fail the step with errors on its fields, which show as the rules' errors do, or fill in the next step's fields from what this one holds.
+Runs a typed server hook after the step passes validation and before the `204` response. The hook receives validated step state and can return field errors or fill values for the next step.
 
 ### Skipped steps
 
-A step that its conditions hide is skipped, and a step whose components are all hidden doesn't show, so the wizard never stops on an empty step. A user whom `visible_to` denies receives neither the step nor its fields.
+Condition-hidden and empty steps are skipped. Policy-hidden steps and their values are omitted for denied users. The wizard uses [grid placement](grid-and-flex.md#column_span) and [section visibility](section-and-fieldset.md#visibility) methods too.
 
 [`Step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Step.html)
 
@@ -151,25 +161,33 @@ A step that its conditions hide is skipped, and a step whose components are all 
 
 ### `skippable`
 
-Lets the user open any step from the row of steps on the create and edit pages, without validating the steps before it. The save still validates every field.
+Allows direct navigation to any step on Create and Edit. Final submission still validates the whole form.
+
+[`skippable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.skippable)
 
 ### `skippable_on`
 
-Lets the user open any step on one page alone, as `skippable_on(Operation::Edit)` does for an order whose steps were all filled in once.
+Enables direct navigation for one operation, such as `Operation::Edit`.
+
+[`skippable_on` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.skippable_on)
 
 ### `start_on_step`
 
-Opens the step at that position, counted from one, when the URL names none. The first step opens otherwise, and also when no step sits at that position or the user may not see it.
+Sets the initial position, counted from one, when the URL names none. An invalid or hidden position falls back to the first visible step.
+
+[`start_on_step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.start_on_step)
 
 ## Look
 
 ### `submit_label`
 
-Words the button that submits the form on the last step, rather than the page's own.
+Overrides the final step's submit-button text.
+
+[`submit_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.submit_label)
 
 ### `completed_icon`
 
-Marks each step the user has completed with that icon, rather than a check.
+Replaces the check marking completed steps.
 
 ```rust,standalone_crate
 # use app::*;
@@ -189,9 +207,11 @@ Wizard::new()
 
 [`Wizard` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html)
 
+[`completed_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.completed_icon)
+
 ## Testing
 
-A step's **Next** is a `store` or an `update` with the framework's Precognition headers: `precognition: true`, and `precognition-validate-only` listing the step's fields. It answers `204` or `422` and writes nothing. See [Test forms](../testing/forms.md):
+Send a store or update request with `precognition: true` and `precognition-validate-only` listing the step's fields. Assert `204` or `422` and verify that nothing was written. [Test forms](../testing/forms.md) explains these requests.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;

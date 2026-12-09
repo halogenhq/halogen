@@ -1,6 +1,6 @@
 ---
 title: Rust API (docs.rs)
-description: The four Halogen crates, the modules of the halogen crate, what its root re-exports, and how to read them on docs.rs.
+description: The Halogen crates, module map, root exports and macro paths, with guidance for reading signatures on docs.rs.
 type: reference
 related:
   - reference/cargo-features
@@ -9,7 +9,7 @@ related:
   - reference/index
 ---
 
-Halogen's Rust API is four crates, published together under one version. docs.rs builds each from the code, so its signatures, bounds and feature gates are always those of the release you read. These docs explain what an option does in the panel; docs.rs gives its exact signature.
+Halogen publishes four Rust crates under one version, with signatures and trait bounds documented on docs.rs.
 
 ## The crates
 
@@ -20,7 +20,7 @@ Halogen's Rust API is four crates, published together under one version. docs.rs
 | `halogen-schema` | The versioned schema types that the builders produce and the renderer draws, and the props of each page. `halogen` re-exports it as `halogen::schema`. | [docs.rs/halogen-schema](https://docs.rs/halogen-schema/latest/halogen_schema/) |
 | `halogen-macros` | The attribute and derive macros. `halogen` re-exports each of them, so an application never depends on this crate. | [docs.rs/halogen-macros](https://docs.rs/halogen-macros/latest/halogen_macros/) |
 
-An application lists `halogen` and `halogen-react` in its `Cargo.toml`, and nothing else of Halogen's. [Installation](../getting-started/installation.md) shows the lines.
+An application normally depends on `halogen` and `halogen-react`; the former re-exports the schema and macros. [Installation](../getting-started/installation.md) shows the dependency declarations.
 
 ## Modules of `halogen`
 
@@ -61,7 +61,7 @@ An application lists `halogen` and `halogen-react` in its `Cargo.toml`, and noth
 
 ## The crate root
 
-The root re-exports what most files name, so a resource's `use` lines stay short:
+Commonly used types are available directly from `halogen`:
 
 | Group | Items |
 |---|---|
@@ -79,13 +79,11 @@ The root re-exports what most files name, so a resource's `use` lines stay short
 | Extending | `Plugin`, `AssetModule`, `ModuleTarget`, `RenderHook`, `HookComponent`, `HookRegistration`, `Renderer`, `CustomElements`, `TS` |
 | Column kinds | `ModelColumn`, `HasRelation`, `Text`, `Numeric`, `Boolean`, `DateTime`, `Time`, `TextList`, `TextMap`, `FilePath`, `FileNames`, `RichContent`, `Code`, `Searchable`, `TextInputValue`, `SliderValue`, `Ternary`, `IntoModelColumns` |
 
-`TS`, `HookComponent` and `HookRegistration` need the `custom-components` feature.
-
-The column kinds are the traits that decide which builders compile on which column. When the compiler rejects `Toggle::new(Product::name)`, it says "a boolean component can't show a column of type `String`", and its note lists the components that take a `bool`.
+`TS`, `HookComponent` and `HookRegistration` require `custom-components`. Column-kind traits constrain builders to compatible column types. For example, `Toggle::new(Product::name)` fails because `String` does not satisfy the boolean component's bound.
 
 ## The macros
 
-`halogen` re-exports every macro of `halogen-macros`:
+Use macros through their `halogen` paths:
 
 | Macro | Goes on |
 |---|---|
@@ -100,21 +98,17 @@ The column kinds are the traits that decide which builders compile on which colu
 | `#[derive(halogen::Blocks)]` | The enum of a `Builder`'s blocks |
 | `#[derive(HasLabel, HasColor, HasIcon, HasDescription, HasOptions)]` | An enum whose variants a select, a badge or a filter shows |
 | `#[derive(halogen::i18n::Catalog)]` | An enum of the application's message keys |
-| `#[halogen::database_notification(..)]`, `#[halogen::saved_view(..)]`, `#[halogen::activity_log(..)]`, `#[halogen::discussion(..)]`, `#[halogen::collaboration_draft(..)]` | The model that `halogen:install` writes for each store |
+| `#[halogen::database_notification(..)]`, `#[halogen::saved_view(..)]`, `#[halogen::activity_log(..)]`, `#[halogen::discussion(..)]`, `#[halogen::collaboration_draft(..)]`, `#[halogen::access_token(..)]`, `#[halogen::oauth_store(..)]` | The model that `halogen:install` writes for each store |
 | `#[derive(HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication, HasPasskeys)]` | The user model, for multi-factor authentication |
 
 ## Reading docs.rs
 
-- **Start from the type you hold.** A builder's page lists its methods. `TextInput`'s are on [`halogen::form::TextInput`](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html), where shared field options appear alongside the input-specific methods.
-- **Methods that compile only on some columns** carry a bound on the column's value, such as `C::Value: Boolean` on `Toggle::new`, or sit in an `impl` block of their own, such as `TextInput<M, V, Masked>`. The bound names the column kind that takes the method.
-- **Feature gates** control which items the build includes. docs.rs builds `halogen` with its default features and the PostgreSQL driver, so `SearchMode::Engine`, behind `search`, isn't listed there. [Cargo features](cargo-features.md) lists every gate.
-- **Examples in these docs** show the builder in a resource or page. Use its docs.rs method list to check the exact argument and return types.
+Open the type you hold to inspect its methods. [`halogen::form::TextInput`](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html) lists both shared field options and input-specific methods. Methods restricted to a column kind carry a bound or appear in a separate `impl`, such as `TextInput<M, V, Masked>`.
 
-Run `cargo doc --open -p halogen` to read the version in your `Cargo.lock` offline.
+Select the release matching `Cargo.lock`. The docs.rs build enables default features and PostgreSQL, so it omits `SearchMode::Engine`. [Cargo features](cargo-features.md) lists the available gates. Generate local documentation with the features your application uses:
 
-## See also
+```shell
+cargo doc --open -p halogen
+```
 
-- Reference: [Cargo features](cargo-features.md)
-- Reference: [Schema](schema.md)
-- Concept: [What the compiler and the boot check catch](../core-concepts/type-safety.md)
-- Reference: [`halogen::testing`](../testing/reference.md)
+These guides supply usage context; docs.rs supplies complete signatures. [Schema](schema.md) maps wire types, [What the compiler and the boot check catch](../core-concepts/type-safety.md) explains diagnostics, and [`halogen::testing`](../testing/reference.md) lists test helpers.

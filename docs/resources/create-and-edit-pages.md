@@ -1,6 +1,6 @@
 ---
 title: Customize the Create and Edit pages
-description: Choose where a save leads, narrow the form, add header actions, lock a record's form and save one section on its own.
+description: Choose save destinations and notifications, arrange form actions, lock forms, and save individual sections.
 type: how-to
 related:
   - forms/layout
@@ -13,21 +13,13 @@ prerequisites:
 filament: CreateRecord, EditRecord
 ---
 
-Shape the pages where the team creates and edits records, such as Shop's orders, which change until they are delivered and then stay as the customer received them.
+Configure save destinations, notifications and form behavior for the team's create and edit pages.
 
-Before you start: the resource has a form ([Forms](../forms/index.md)). A [simple resource](simple-resources.md) creates and edits in a modal over its list and has neither page.
-
-## Know the two pages
-
-The create page, at `/admin/orders/create`, and the edit page, at `/admin/orders/10263/edit`, both show the resource's form. The form spans the page's content width in cards: each section is a card, and each run of fields between sections shares one. The edit page's [relation managers](relation-managers.md) and [widgets](widgets.md) sit in the same column, with the same edges.
-
-While the form runs past the bottom of the window, its buttons stay in a bar along that edge: **Create** or **Save changes**, and **Cancel**. The bar says "Unsaved changes" as soon as a value changes, and `Cmd+S` or `Ctrl+S` saves from inside any field. `without_sticky_form_actions` on the resource puts the buttons under the form instead. A save button shows a spinner while its request runs, and can't send the form twice.
-
-A saved create opens the record's edit page, and a saved edit stays there, with a toast that names the record: "Order created" or "Order saved", the record's title as its body, and a **View** action when the user may view it.
+Before you start: define the resource's [form](../forms/index.md). A [simple resource](simple-resources.md) uses modals instead of these pages.
 
 ## Return to the list after a create
 
-`create_page_redirect` and `edit_page_redirect` choose where a save leads, from the saved record. They return a `ResourcePage` typed by the model's route key. The team types in wholesale customers from a spreadsheet one after another, so a created customer leads back to the list:
+Choose the save destination with `create_page_redirect` or `edit_page_redirect`. Each returns a `ResourcePage` typed by the record's route key:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -61,7 +53,7 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-For every resource of the panel at once, set the panel's default with `RedirectPage::Index`, `Edit` or `View`:
+To apply a default across the panel, use `RedirectPage::Index`, `Edit` or `View`:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -77,11 +69,19 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A resource's own function wins over the panel's default. When the user may not open the page chosen, the save goes to the first of the edit page, the View page and the list that they may open. Some saves stay where they are whatever you choose: **Create & create another** returns to an empty create page, and a [section that saves alone](#save-one-section-on-its-own) and an [autosave](../forms/drafts-and-autosave.md) stay on the edit page.
+A resource function overrides that default. If the destination is unavailable to the user, Halogen tries Edit, View, then Index. **Create & create another** starts another create form. [Section saves](#save-one-section-on-its-own) and autosaves stay on Edit.
+
+## Know the two pages
+
+Create lives at `/admin/orders/create`; Edit lives at `/admin/orders/10263/edit`. Both use the resource's form. Sections form cards, and fields between sections share a card. [Relation managers](relation-managers.md) and [widgets](widgets.md) follow the edit form in the same column.
+
+The action bar stays at the bottom of the viewport while the form extends below it. It offers **Create** or **Save changes**, plus **Cancel**, and marks unsaved changes. `Cmd+S` or `Ctrl+S` saves. `without_sticky_form_actions` places the buttons below the form instead. During a request, the save button shows progress and prevents duplicate submissions.
+
+By default, creation opens Edit and an edit stays there. The toast names the operation and record, with a **View** link when permitted.
 
 ## Change the save's toast
 
-`created_notification` and `saved_notification` replace the toast with a `Notification` of your own, or with none when they return `None`. Whoever saves an active product learns that the store shows the change:
+Return an `Option<Notification>` from `created_notification` or `saved_notification`. `None` suppresses the toast:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -118,11 +118,11 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Redirects and toasts are plain functions of the saved record, so neither is `async`. [Toasts](../notifications/toasts.md) covers the notification's options.
+These functions and redirect functions are synchronous functions of the saved record. [Toasts](../notifications/toasts.md) lists notification options.
 
 ## Narrow a short form
 
-A form of a few fields stretches across a wide screen. `max_width` keeps it to a width, and the edit page's relation managers narrow with it. In the resource's `form`:
+Set `max_width` in `form` to constrain its cards and the edit page's managers:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -147,11 +147,11 @@ fn form(form: Form<Customer>) -> Form<Customer> {
 # fn main() {}
 ```
 
-The width belongs to the form, so the View page reads at it too. [Lay out a form](../forms/layout.md) covers sections, grids and the columns a form takes by its container's size.
+The read-only form on View uses that width too. An infolist has its own layout. [Lay out a form](../forms/layout.md) covers sections, grids and container sizes.
 
 ## Add actions to the header
 
-`create_header_actions`, `edit_header_actions` and `view_header_actions` list each page's header actions. The edit page's header holds **View** and **Delete** unless the resource lists its own, and the create page's holds none. An order that hasn't left the warehouse can be cancelled from its edit page:
+Use `create_header_actions`, `edit_header_actions` or `view_header_actions` for the corresponding page. This edit header offers a cancellation action:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -214,11 +214,13 @@ impl Action<OrderResource> for CancelOrder {
 # fn main() {}
 ```
 
-The list you return replaces the default whole, so the edit page here has no **View**. A record action shows as the record's row would show it, under its own `authorize`. Since the form's **Save changes** is the page's primary action, every header action is outlined, and **Delete** ends the **More** menu, set apart. [Place actions on pages](../actions/placing-actions.md) lists every page's places.
+The function replaces its page's defaults. Edit defaults to **View** and **Delete**; Create defaults to none. The example therefore leaves out **View**. Each record action uses its own authorization.
+
+Edit's primary action is the form save, so header actions are outlined. **Delete** sits separately at the end of **More**. See [Place actions on pages](../actions/placing-actions.md).
 
 ## Lock a record's form
 
-Some records stop changing once they reach a state, though the team still opens them. `form_locked` returns why the record's form is locked, or `None` while it may change. A delivered or cancelled order stays as it ended:
+Return a reason from `form_locked` to prevent changes while a record is in a particular state:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -256,20 +258,15 @@ impl OrderResource {
 # fn main() {}
 ```
 
-While it returns a reason:
+The edit page and edit modals display read-only fields with the reason. Edit omits saving shortcuts and autosave. Updates return `409` with the reason after authorization and before validation; an [import](imports.md) update fails its row.
 
-- the edit page shows every field read-only, under a warning that gives the reason, with no **Save changes**, no `Cmd+S` and no autosave;
-- a simple resource's or a relation manager's edit modal shows the fields read-only under the reason;
-- an update of the record answers `409` with the reason, after the policy and before anything is validated or written, so a save from a page opened before the lock ends in a toast that gives it;
-- an [import](imports.md) row that would update the record fails with the reason.
+The check runs again on the locked row inside the update transaction. Declaring `form_locked` forces update transactions. The hook may be async and may use the acting user.
 
-The update asks again inside its transaction, on the row it holds locked, so a write that locks the form can't slip between the check and the save. A resource with `form_locked` runs every update in a transaction for that reason. `form_locked` may be `async`, and it receives the user, so a lock can spare an admin. It locks the form and nothing else: the policy still decides who opens the edit page and who deletes the record, and the record's actions run under their own `authorize`.
-
-A form that locks itself from its own values, with no reason to give, uses `Form::disabled_when` ([Show, hide and disable fields](../forms/conditions.md)). A refusal that depends on what the user changed belongs in a `before_save` hook ([Run code before and after a write](lifecycle-hooks.md)).
+This lock governs form saves. Policies still govern page access and deletion; actions authorize themselves. Use [form conditions](../forms/conditions.md) for value-based disabling, or a [before-save hook](lifecycle-hooks.md) for a refusal involving a write.
 
 ## Save one section on its own
 
-On the edit page, a section with `SaveSectionAction` among its `footer_actions` gets its own **Save** button under its fields. A product's price and stock change more often than its description, so the team saves them alone:
+Put `SaveSectionAction` in a section's `footer_actions` to save its fields separately:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -308,17 +305,17 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The button sends that section's fields alone, with the version the page opened at, through the same update as the page's save: its policy, validation, hooks, [version check](stale-saves.md) and toast. The other fields keep the user's changes, unsaved, and the page stays on the record.
+The section sends only its fields and the record version through the resource update path, including authorization, validation, hooks, [version checks](stale-saves.md) and notification. Other edits remain unsaved in the form.
 
 ## Troubleshooting
 
 ### Save does nothing and the toast says the form is locked
 
-`form_locked` returned a reason for the record, perhaps after the page opened. Reload the page to see the reason above the fields.
+The record entered a state that `form_locked` refuses. Reload to display its reason above the fields.
 
 ### A save asks which value to keep
 
-Someone else saved the record after you opened it. [Handle concurrent edits](stale-saves.md) explains the dialog.
+Another write changed the record after the form loaded. [Handle concurrent edits](stale-saves.md) explains the merge dialog.
 
 ## See also
 

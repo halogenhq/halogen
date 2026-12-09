@@ -1,6 +1,6 @@
 ---
 title: Limit how often an action runs
-description: Cap how many times each user runs an action in a minute, an hour or a day, and word the toast a user sees past the limit.
+description: Limit action attempts per user, choose a period, and customize the toast shown when the limit is reached.
 type: how-to
 related:
   - actions/reference
@@ -12,13 +12,13 @@ prerequisites:
 filament: Action
 ---
 
-Stop an action from running more often than it should, such as resending an order confirmation to a customer, whose inbox and whose mail provider shouldn't receive ten copies.
+Limit repeated action runs to protect customers and services from tasks such as sending an order confirmation too often.
 
-Before you start: [Write an action](write-an-action.md) shows the action this page limits.
+Before you start: define the action with [Write an action](write-an-action.md).
 
 ## Limit an action
 
-`rate_limit(5)` lets each user run an action five times a minute, counted by the framework's rate limiter in the default cache store. `rate_limit_with` takes any `laravel::rate_limit::Limit`, such as three an hour, and `rate_limited_notification` words the toast a user sees past it:
+`ActionDefinition::rate_limit(5)` permits five attempts per minute for each user within the action's scope. Choose another period with `rate_limit_with` and a `laravel::rate_limit::Limit`:
 
 ```rust,standalone_crate {title="src/admin/actions/resend_confirmation.rs"}
 # use app::*;
@@ -87,21 +87,25 @@ impl Action<OrderResource> for ResendConfirmation {
 # fn main() {}
 ```
 
-A run past the limit doesn't happen: it answers `429` with the toast. Without `rate_limited_notification`, the toast reads **Too many attempts**, with the seconds left before the next try. The closure receives the `laravel::time::ExactDuration` that remains.
+The example permits three confirmation attempts per hour for each user and order. A fourth attempt on that order returns `429` and does not call `handle`.
 
-`Limit::per_minute`, `Limit::per_hour` and `Limit::per_day` give their attempts back one at a time over their period. `rate_limited_notification` requires `rate_limit` or `rate_limit_with` first: a definition that sets it without a limit panics while it is built, as does one with `rate_limit(0)`.
+`rate_limited_notification` receives the remaining `laravel::time::ExactDuration` and builds the refusal toast. Without it, the title is **Too many attempts** and the message gives the seconds to wait. Set a limit before setting this notification; reversing that order panics while building the definition. A zero-attempt limit also panics.
 
-## Know what counts as a run
+`Limit::per_minute`, `per_hour` and `per_day` replenish attempts individually over their period. The limiter uses the application's default cache store.
 
-Each kind of action counts its runs its own way:
+## Count attempts in the right scope [#know-what-counts-as-a-run]
 
-- A record action and a [form action](../forms/form-actions.md) count each user's runs per record: three confirmations an hour for each order, so a member of the staff can resend for three orders, or one order three times. A [toast's run](results.md#run-an-action-from-a-toast) of the action counts together with the record's own trigger.
-- A bulk action counts each user's runs, whichever records the selection holds.
-- A resource action, a page action and a user menu action count each user's runs, having no record to count by.
-- A download counts the request to its link, because that request is the one that runs the action.
-- A Precognition request doesn't count, since it runs nothing, and neither does a run that stops for a [password confirmation](confirmation.md#ask-for-the-password-first).
+| Action kind | Scope for each user's attempts |
+|---|---|
+| Record or [form action](../forms/form-actions.md) | The action and record |
+| Bulk action | The action, across selections |
+| Resource, page or user menu action | The action |
 
-The limit counts per user, so it protects your services and your customers from one user's repeated clicks. The panel's other throttles, on logins, uploads and every request, are in [Security](../production/security.md).
+A per-order limit lets a user send three confirmations for one order and three for another. A [toast button](results.md#run-an-action-from-a-toast) shares the record action's counter with its other triggers.
+
+A download counts when the browser follows its download link, where `handle` runs. Precognition requests do not count. A request stopped for [password confirmation](confirmation.md#ask-for-the-password-first) also consumes no attempt.
+
+These limits apply per user. [Security](../production/security.md) describes the panel's request, login and upload throttles.
 
 ## See also
 

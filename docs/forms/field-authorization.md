@@ -13,13 +13,13 @@ prerequisites:
 filament: Field visibility and authorization
 ---
 
-Show a field to the users allowed to see it, let only some of them change it, and have the server enforce both.
+Use policy abilities to control which fields a user receives and which values they can change.
 
-Before you start: the abilities on this page are policy methods, as [Authorization](../core-concepts/authorization.md) explains.
+Before you start: [Authorization](../core-concepts/authorization.md) explains policy abilities.
 
 ## Let only some users change a field
 
-`editable_by` takes a policy method without a record. Every user sees the field; those the method denies see it read-only. At Shop, the staff move an order on with **Mark as shipped**, whose policy checks the order is still open, and only an admin sets a status or a ship date by hand:
+Attach `editable_by` to leave a field visible but read-only for denied users. Shop can reserve manual status and ship-date edits for admins:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -60,13 +60,13 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The ability is any function of the panel's user that returns `bool` or `Access`, sync or async: a method of one of your `#[policy]` types, such as `ProductPolicy::create`, or a function like `sets_status`. The server calls it when it builds a page and checks it again on each save request.
+The ability accepts the panel user and returns `bool` or `Access`, synchronously or asynchronously. It can be a policy method or an application function. Halogen checks it when building the page and again on save.
 
-For a user it denies, the field submits nothing. The server neither validates nor writes what a request sends for it, so an edit keeps the record's value. On create, a field default doesn't write a field the user may not change. A model default, resource hook or `Hidden::fill_on_create` must supply any value the column requires. That holds for any request, from the page or from anything else that posts to the panel.
+Denied fields are excluded from validation and writes, including create defaults. A model default, resource hook or server assignment must supply any required create value. Submitted values cannot bypass the restriction.
 
 ## Show a field to some users
 
-`visible_to` shows the field only to the users the method allows. Everyone else receives neither the field nor its value, on any page: the ship date above never reaches a staff member's browser, not even in the page's props.
+`visible_to` removes both the field and its value for denied users:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -78,13 +78,13 @@ DateTimePicker::new(Order::shipped_at).visible_to(sets_status)
 # ; }
 ```
 
-A field hidden this way stays out of everything built from the form: the create, edit and View pages, a simple resource's modal, another resource's [option form](relationship-select.md) that creates the record in place, and the values a create page's URL may fill.
+The restriction applies to Create, Edit, View, simple-resource modals, related-record [option forms](relationship-select.md) and URL-prefilled create values. Denied values never reach page props.
 
-A column the model requires needs a value on every create. For a field restricted by `visible_to` or `editable_by`, use [`Hidden::fill_on_create`](#set-a-value-the-user-never-chooses) beside it to supply that value on the server. A field default also satisfies the boot check, but it doesn't write the column for a denied user.
+For a required column, pair the restricted field with a [server assignment](#set-a-value-the-user-never-chooses). A field default can satisfy the boot check but does not write a value for a denied user.
 
 ## Hide a group of fields from some users
 
-Every layout takes `visible_to`, and hides its components with it. A user it denies receives neither the layout nor its fields, which the server neither validates nor writes:
+Put `visible_to` on a layout to remove all of its children together:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -102,11 +102,11 @@ Section::new("Status").visible_to(sets_status).schema((
 # ; }
 ```
 
-`Section`, `Grid`, `Group`, `Fieldset`, `FusedGroup`, `Flex`, `Tabs`, each `Tab` and each wizard `Step` take it. A tab or a step it denies is left out of the page, as if it had never been declared.
+This works on sections, grids, groups, fieldsets, fused groups, flex layouts, tab groups, individual tabs and wizard steps. Denied layouts and their values are omitted, and the server excludes their fields from validation and writes.
 
 ## Set a value the user never chooses
 
-`Hidden::fill_on_create` writes a column on the server when a record is created, from the user who creates it, whatever the request holds. No page shows it or sends it, and an update leaves the column alone. In a panel where an order is placed when the team enters it:
+`Hidden::fill_on_create` computes a value on the server from the creating user:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -117,17 +117,15 @@ Hidden::fill_on_create(Order::placed_at, |_: &User| laravel::now().timestamp())
 # ; }
 ```
 
-- It counts as the value of a column the model requires, for the boot check.
-- To show the value on the edit and View pages, add another field over the same column, hidden on the create page with `hidden_on(Operation::Create)`.
-- The closure takes the panel's user type, and a closure over another type is a server error when a create runs.
+The value is absent from pages and ignores submitted input. Updates preserve it. This assignment satisfies the boot check for required columns. Its closure must accept the panel's user type; a mismatch causes a server error on create.
 
-`Hidden::new(column)` is different: it writes its `default` from the create page and the record's own value from the edit page, but its value comes from the browser like any other input's, so a user can change it. Use it for a value that is only out of sight, and `fill_on_create` for a value the user mustn't choose.
+To display it later, add another field for the column with `hidden_on(Operation::Create)`. `Hidden::new` instead carries browser-controlled input and provides no protection against changes.
 
-A check that depends on both the user and the values they submitted, such as "staff can't set this status", belongs in the resource's [`rules`](validation.md#check-what-depends-on-the-user-or-the-record).
+Use resource [`rules`](validation.md#check-what-depends-on-the-user-or-the-record) for checks involving both the user and submitted values.
 
 ## Lock a form
 
-Some records stop changing once they reach a state, though users still open them. The resource's `form_locked` returns why the record's form is locked, or `None` while it may change. A delivered order stays as the customer received it:
+Return a reason from the resource's `form_locked` method to make a record's form read-only:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -159,20 +157,15 @@ impl OrderResource {
 # fn main() {}
 ```
 
-While it returns a reason:
+Edit pages and simple-resource edit modals display the reason and offer no Save button, save shortcut or autosave. An authorized update returns `409` with the reason before validation or writes. The browser shows that reason if the record became locked after its page opened.
 
-- the edit page shows every field read-only, under a warning that gives the reason;
-- the page has no Save button, binds neither `Cmd+S` nor `Ctrl+S`, and never autosaves;
-- a simple resource's edit modal shows the fields read-only under the reason, with nothing to save;
-- an update answers `409` with the reason, once the policy has allowed it and before anything is validated or written, so a save sent from a page opened before the lock ends in a toast that gives the reason.
+Halogen rechecks the lock inside the transaction while holding the row lock. The method can be async and can consult the user, for example to allow admins through. It affects form updates; resource access, deletion and record actions retain their own authorization.
 
-The update asks a second time inside its transaction, on the row it holds locked, so a write that locks the form can't slip between the check and the save. `form_locked` may be `async`, and because it receives the user, a lock can spare an admin. It locks the form and nothing more: the policy still decides who opens the edit page and who deletes the record, and the record's actions run under their own authorization.
-
-A form that locks itself from its own values, with no reason to give, uses [`Form::disabled_when`](conditions.md#disable-the-whole-form).
+Use [`Form::disabled_when`](conditions.md#disable-the-whole-form) for a lock based only on stored values that needs no reason text.
 
 ## What the server enforces
 
-Field authorization is enforced on the server, not only drawn by the page:
+These restrictions apply even to requests constructed outside the panel interface:
 
 | A field that | Is shown | Submits | Is validated and written |
 |---|---|---|---|
@@ -182,7 +175,7 @@ Field authorization is enforced on the server, not only drawn by the page:
 | A condition hides | Hidden | Nothing, unless `dehydrated_when_hidden` | Only with `dehydrated_when_hidden` |
 | A condition disables | Disabled | Nothing | No |
 
-In a repeater's or a builder's items, these options hold in every item. A [live field](live-fields.md)'s hook reads only the fields the user may see and sets only those they may change, and a [form action](form-actions.md) is authorized as the page's save.
+Repeater items and builder blocks enforce field restrictions within every item. [Live hooks](live-fields.md) read visible fields and patch editable ones. [Form actions](form-actions.md) require the same authorization as the page's save.
 
 ## See also
 

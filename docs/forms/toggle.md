@@ -14,7 +14,7 @@ filament: Toggle
 preview: A product's form with its name, slug, SKU, price and category, and the Featured toggle switched on under its helper text.
 ---
 
-`Toggle` is a switch that turns a `bool` column on or off.
+`Toggle` edits a boolean value with an on/off switch.
 
 ![A product's "Featured" switch, turned on, with "Shown on the store's home page" under it](/previews/forms/toggle.png)
 
@@ -55,14 +55,14 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The switch starts off, so a create whose input leaves it out writes `false`, and its label sits beside it. It writes `true` or `false` and nothing else: the server refuses `"true"`, `1` or `null` with the field's error.
+The switch's label sits beside it. Create forms start with it off, and an omitted create value writes `false`. The server accepts only JSON `true` and `false`; `"true"`, `1` and `null` fail validation.
 
-**Binds to:** a `bool` column. A nullable `Option<bool>` has three states, which a [`Radio`](radio.md) or a [`Select`](select.md) with `boolean()` shows.
+**Binds to:** `bool`. To represent the third state of `Option<bool>`, use [`Radio`](radio.md) or [`Select`](select.md) with boolean options.
 
-**Compiles only on a `bool` column:**
+**Compiles only on:** `bool` columns.
 
 <details>
-<summary><code>Toggle::new</code> on a text column</summary>
+<summary>A toggle bound to a text column</summary>
 
 ```text
 error[E0277]: a boolean component can't show a column of type `String`
@@ -90,13 +90,13 @@ error[E0277]: a boolean component can't show a column of type `String`
 | [`accepted`](#accepted) | | Requires the switch on |
 | [`declined`](#declined) | | Requires the switch off |
 
-`Toggle` also takes every [field option](field-basics.md), such as `label`, `helper_text`, `hidden_on` and `disabled`.
+`Toggle` also takes every [field option](field-basics.md).
 
 ## Values
 
 ### `default`
 
-Whether the switch starts on in a create form, which a create also writes when its input leaves the field out. Without it, the switch starts off.
+Sets the create form's switch state and supplies it when the create request omits the field. The implicit default is `false`.
 
 ```rust,standalone_crate
 # use app::*;
@@ -114,7 +114,7 @@ Toggle::new(Product::featured).default(true)
 
 ### `default_with`
 
-Works the starting state out when the create page opens, from the user who opens it. The closure takes the panel's user type and returns a `bool`.
+Computes the create default from the panel user. The closure returns `bool`:
 
 ```rust,standalone_crate
 # use app::*;
@@ -135,13 +135,13 @@ Toggle::new(Product::featured).default_with(|user: &User| user.is_admin())
 
 ### `on_icon`
 
-Shows an icon in the switch while it is on.
+Places an icon inside the switch when its value is `true`.
 
 [`on_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.on_icon)
 
 ### `off_icon`
 
-Shows an icon in the switch while it is off.
+Places an icon inside the switch when its value is `false`.
 
 ```rust,standalone_crate
 # use app::*;
@@ -162,13 +162,13 @@ Toggle::new(Product::featured)
 
 ### `on_color`
 
-Colors the switch while it is on: `Color::Primary` unless set.
+Sets the active color, which defaults to `Color::Primary`.
 
 [`on_color` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.on_color)
 
 ### `off_color`
 
-Colors the switch while it is off: `Color::Gray` unless set.
+Sets the inactive color, which defaults to `Color::Gray`.
 
 ```rust,standalone_crate
 # use app::*;
@@ -187,7 +187,7 @@ Toggle::new(Product::featured).on_color(Color::Success).off_color(Color::Danger)
 
 ### `inline`
 
-Whether the label sits beside the switch, as it does unless set, or above it with `inline(false)`, where the form's other fields keep their labels. Use `inline(false)` in a grid of fields whose labels line up.
+Controls label placement. The default puts it beside the switch; `inline(false)` puts it above, aligned with other fields' labels.
 
 [`inline` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.inline)
 
@@ -195,19 +195,19 @@ Whether the label sits beside the switch, as it does unless set, or above it wit
 
 ### `accepted`
 
-Requires the switch on, in the browser and through the `accepted` rule on the server, as for agreeing to terms. A toggle can't be both accepted and declined: the panel fails to boot with "the `featured` toggle can't be both accepted and declined".
+Marks the switch required and requires its submitted value to be true on the server. Combining this with `declined` stops boot with "the `featured` toggle can't be both accepted and declined".
 
 [`accepted` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.accepted)
 
 ### `declined`
 
-Requires the switch off, through the `declined` rule. The browser has no constraint for it, so only the server checks.
+Requires the switch to be off. Only the server enforces this constraint.
 
 [`declined` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.declined)
 
 ## Testing
 
-Send the switch's state with `FormData` and read the record back. In Shop, only an admin changes the catalog. [Test forms](../testing/forms.md) covers the helpers.
+Submit the state with `FormData` and reload the record. Shop permits only admins to edit products; [Test forms](../testing/forms.md) describes test setup.
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;

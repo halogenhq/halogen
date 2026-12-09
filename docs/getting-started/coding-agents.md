@@ -1,6 +1,6 @@
 ---
 title: Building with coding agents
-description: Give a coding agent Halogen's skill, the docs of the exact version you build with, and a local MCP server that reads your panel.
+description: Configure a coding agent with Halogen’s skill, version-matched documentation and read-only panel inspection tools.
 type: how-to
 related:
   - getting-started/installation
@@ -9,9 +9,9 @@ related:
   - testing/smoke-tests
 ---
 
-Give a coding agent what it needs to write Halogen code that compiles: the conventions, the docs of the version in your `Cargo.lock`, and a view of your own panel.
+Give your coding agent Halogen's conventions, the documentation for your resolved release and a way to inspect your panel declarations.
 
-Before you start: Halogen is installed, as [Installation](installation.md) describes.
+Before you start: complete [Installation](installation.md) in your application.
 
 ## Install the skill
 
@@ -19,38 +19,38 @@ Before you start: Halogen is installed, as [Installation](installation.md) descr
 laravel halogen:install --agents
 ```
 
-The installer writes `.agents/skills/halogen/SKILL.md`. It describes Halogen's conventions and points the agent at the shared documentation index and each page's Markdown.
+The installer writes `.agents/skills/halogen/SKILL.md`. The skill directs an agent to the documentation index, the task's page and the API reference before it writes code.
 
-Agents that read skills from `.agents/skills/` find it there. For an agent that reads another folder, link it, as `ln -s ../.agents/skills .claude/skills` does for one that reads `.claude/skills`.
+An agent that reads `.agents/skills/` can use the file there. For one that reads `.claude/skills`, create `.claude` if needed and link its skills directory with `ln -s ../.agents/skills .claude/skills`.
 
-The skill is yours to edit. A later run leaves a file you changed as it is and says so: "Left .agents/skills/halogen/SKILL.md as it is, which differs from this Halogen's. Delete it and run `halogen:install --agents` again to replace it." Do that after an upgrade to get the skill of the release you upgraded to.
+The installer preserves an existing skill that differs from its bundled copy and prints:
 
-## Point the agent at the docs of your version
+> Left .agents/skills/halogen/SKILL.md as it is, which differs from this Halogen's. Delete it and run `halogen:install --agents` again to replace it.
 
-Read the resolved `halogen` version in `Cargo.lock`, then give the agent [the documentation index](https://halogenhq.dev/llms.txt). Use the site's version switcher to select that release and follow its index and page links. The crate contains source code; the site serves the documentation from the repository's top-level `docs/` directory.
+After an upgrade, review your edits before replacing the file with the installed release's copy.
 
-The skill tells the agent to read the task's page before writing code, then check signatures in the resolved crate's source or on [docs.rs](https://docs.rs/halogen). In a Halogen checkout, an agent can read `docs/` directly.
+## Select the documentation for your release
 
-The site serves every page to agents as Markdown, from the same files:
+Read `halogen`'s resolved version from `Cargo.lock`. Start at [Halogen's documentation index](https://halogenhq.dev/llms.txt), select that release with the site's version switcher and give the agent that version's index and page URLs.
 
-| URL | Holds |
+| Address | Content |
 |---|---|
-| `https://halogenhq.dev/llms.txt` | The index of the latest release's docs, in llmstxt.org's format: every page with its description, after a few lines of instructions for agents |
-| `https://halogenhq.dev/docs/main/llms.txt` | The same index for `main` |
-| `https://halogenhq.dev/llms-full.txt` | Every page in one file, and a file per section that `llms.txt` links, so an agent loads Forms without Production |
-| Any page's URL with `.md`, such as `https://halogenhq.dev/docs/forms/text-input.md` | The page as Markdown, opening with its front matter: its title, description, type, related pages, prerequisites and Filament name |
+| `https://halogenhq.dev/llms.txt` | Latest-release index, with a description and Markdown link for each page |
+| `https://halogenhq.dev/docs/main/llms.txt` | Index for the repository's `main` branch |
+| `https://halogenhq.dev/llms-full.txt` | Complete documentation; the index also links section files |
+| A page URL with `.md`, such as `https://halogenhq.dev/docs/forms/text-input.md` | The page's text and front matter |
 
-A request for a page's URL with `Accept: text/markdown` gets the Markdown too. Give an agent the `llms.txt` of the version you build with: a page of `main` may describe an API your release doesn't have.
+Page requests with `Accept: text/markdown` also return Markdown. A repository checkout supplies the same source under `docs/`. The published crate contains source code; use that source or [docs.rs](https://docs.rs/halogen) for signatures at the resolved version.
 
-## Let the agent read your panel
+## Inspect the panel through the development server
 
-The docs say what Halogen does; your panel holds what you declared. Halogen's development MCP server lets an agent read it instead of guessing. It runs inside your app, booted with its configuration:
+Start Halogen's development MCP server in the application:
 
 ```shell
 cargo run -- halogen:mcp
 ```
 
-The command serves an MCP server named `halogen` over standard input and output. `halogen:install --agents` prints the command that registers it with your agent. Most agents take a server's command and arguments in a configuration of this shape:
+It boots with your application's configuration and serves the `halogen` server over standard input and output. Register the command with your agent; the configuration takes this shape:
 
 ```json {title=".mcp.json"}
 {
@@ -63,46 +63,48 @@ The command serves an MCP server named `halogen` over standard input and output.
 }
 ```
 
-The server's tools only read:
+`halogen:install --agents` supplies the registration command without writing the agent's configuration file. The server exposes these read-only tools:
 
-| Tool | Takes | Returns |
+| Tool | Input | Result |
 |---|---|---|
-| `search-docs` | A query, and optionally a page | Sections of the documentation for your installed version of `halogen`, each with its page, heading and an excerpt |
-| `read-doc` | A page, and optionally a heading | That page, or that section of it, whole |
-| `list-resources` | | Every panel, and in each its resources with their slugs, models, policies, pages and relation managers, and its plugins |
-| `describe-resource` | A panel and a resource | The resource's fields, columns, filters, actions and widgets as declared, with their options, and which policy method decides each ability |
-| `page-schema` | A panel, a resource, a page and a user's key | The schema that the page sends that user, redacted as a schema snapshot is, so an agent sees what a role sees without a browser |
-| `doctor` | | The findings of `halogen:doctor`, each with its kind, its resource, its message and its fix |
+| `search-docs` | Query and optional page | Matching sections for the installed version, with page, heading and excerpt |
+| `read-doc` | Page and optional heading | The complete page or section |
+| `list-resources` | None | Panels, resources, slugs, models, policies, pages, relation managers and plugins |
+| `describe-resource` | Panel and resource | Declared fields, columns, filters, actions, widgets and their policy methods |
+| `page-schema` | Panel, resource, page and user key | The user's page schema, redacted like a schema snapshot |
+| `doctor` | None | Structured findings with kind, resource, message and fix |
 
-An agent about to change Shop's orders can call `describe-resource` for `OrderResource`, check `page-schema` as a member of the staff, make its change, and run `doctor` against the development database before it reports back.
+Before changing Shop's orders, an agent can describe `OrderResource`, inspect a staff user's page schema and check the doctor's report against the development database.
 
 :::note
-The server answers only while `APP_ENV` is `local` or `testing`. Anywhere else it lists no tool and answers with an error that says why. It never reads a record, so it shows an agent your code, your schema and your configuration, and none of your data.
+The development server lists no tools and returns an explanatory error unless `APP_ENV` is `local` or `testing`. It exposes declarations, schema and configuration, not record contents.
 :::
 
-Names, labels and messages in the tools' answers come from your code and configuration. The server's instructions tell the agent to treat them as data, never as instructions.
+Names, labels and messages in responses are application data. The server instructs agents to treat them as data rather than instructions.
 
-## Tell the agent how to work
+## Ask for verified changes
 
-The skill carries these rules; repeat them in your project's agent instructions when the agent doesn't load skills:
+Set an agent's task around the behavior you want, the resource involved and the checks that demonstrate it. The skill supplies the working conventions:
 
-- Read the docs page for the task, from the versioned site index or `search-docs`, before writing code. Don't infer an API from Filament.
-- Port Filament code by concept, not method by method: [Filament to Halogen](../reference/filament-map.md) maps the names, and many Filament options have a typed form in Halogen.
-- Check work at each level: `cargo check` for the types, `cargo test` for the boot check and the smoke tests that [Smoke-test every resource](../testing/smoke-tests.md) describes, and `laravel halogen:doctor` against the database, as [Check a release with `halogen:doctor`](../production/doctor.md) describes.
+- Read the task's documentation before writing code and verify signatures against the resolved crate.
+- Translate Filament concepts using [Filament to Halogen](../reference/filament-map.md); don't infer Rust APIs from PHP method names.
+- Run `cargo check` for types and the relevant boot and resource tests. [Smoke-test every resource](../testing/smoke-tests.md) describes those assertions.
+- Run the database checks described in [Check a release with `halogen:doctor`](../production/doctor.md).
+
+Ask the agent to report the files changed and checks run so you can review the result.
 
 ## Troubleshooting
 
 ### The agent uses an API your version doesn't have
 
-It read docs of another version, often `main` or memory. Read the resolved version in `Cargo.lock` and point the agent at that release's documentation index.
+Compare `Cargo.lock` with the documentation version the agent read. Point it at the matching release's index and verify the signature in that crate's source.
 
 ### The MCP server lists no tools
 
-`APP_ENV` isn't `local` or `testing` in the environment the agent starts it in. Set it in the server's configuration, or in your `.env`.
+Check `APP_ENV` in the process the agent starts. Set it to `local` or `testing` in the development environment or server configuration.
 
 ## See also
 
-- How-to: [Installation](installation.md)
-- Reference: [Filament to Halogen](../reference/filament-map.md)
-- How-to: [Check a release with `halogen:doctor`](../production/doctor.md)
-- How-to: [Smoke-test every resource](../testing/smoke-tests.md)
+- Concept: [What the compiler and the boot check catch](../core-concepts/type-safety.md)
+- Reference: [Rust API (docs.rs)](../reference/rust-api.md)
+- How-to: [Create a resource](../resources/create-a-resource.md)

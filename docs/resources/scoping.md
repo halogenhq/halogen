@@ -1,6 +1,6 @@
 ---
 title: Scope the records a user sees
-description: Narrow every read and write of a resource to the records a user may reach, and reuse that scope in your own queries.
+description: Restrict resource reads and writes with a query scope, and reuse its tenant and trash boundaries in custom queries.
 type: how-to
 related:
   - resources/authorization
@@ -12,13 +12,13 @@ prerequisites:
 filament: getEloquentQuery
 ---
 
-Keep a user to the records they may reach, everywhere the panel reads them: Shop's staff never see the products an admin archived.
+Limit every resource operation to the records the user is allowed to reach.
 
-Before you start: the resource has a policy ([Authorize a resource](authorization.md)). The policy decides what a user does with a record; the scope decides which records reach it at all.
+Before you start: [Authorize a resource](authorization.md) covers operation-level checks. A scope determines which records are available for those checks.
 
 ## Narrow the resource's query
 
-`query` receives the resource's query and the user, and returns it narrowed:
+Return a narrowed builder from `query`. Shop's staff can work with active and draft products while archived products remain accessible to admins:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -52,40 +52,21 @@ impl ProductResource {
 # fn main() {}
 ```
 
-A member of the staff sees no archived product in the list, and its edit page answers `404`, so they can't learn that it exists. `query` builds the query without running it, which is why it isn't `async`.
+The hook constructs a query without executing it, so it is synchronous. An archived product disappears from the staff list and answers `404` at its record URLs.
 
 ## Know where the scope holds
 
-The scope narrows every read and write of the resource:
+Resource reads share this boundary: lists, searches, filters, tabs, groups, counts, matching selections, record pages and [nested parents](nested-resources.md). Writes find their records inside it too, including actions, bulk actions, [editable cells](../tables/editable-cells.md), import updates and exports. [Global search](global-search.md) searches the same records.
 
-- the list, with its search, tabs, filters, groups, counts and pages, and a selection of every record that matches;
-- the View and edit pages, the record's other pages, and the lists nested under it;
-- the record actions, the bulk actions and the [editable cells](../tables/editable-cells.md);
-- the exports and the imports' updates;
-- the [global search](global-search.md).
-
-It also holds wherever the panel reaches the model through a relationship:
-
-- another resource's relationship select or filter offers only the records inside it, and a write that picks one outside it fails on the field;
-- a dashboard's relationship filter offers only those records;
-- a relation manager over the model keeps its rows, its **Attach** picker and its writes to the scope;
-- another resource's View page lists, in a relationship entry, only the records inside it;
-- a [nested resource](nested-resources.md) finds its parent record within the parent resource's scope;
-- an import's relationship column looks the related record up within it;
-- a widget that narrows its query with `Context::scope` counts only the records inside it.
+Relationships use the related model's resource scope. It limits select and filter options, manager rows and attach pickers, relationship entries, and import lookups. A submitted relationship value outside that scope fails validation. Widgets apply the boundary through `Context::scope`.
 
 ## Scope by tenant first
 
-In a panel with [tenants](../panels/tenancy.md), the query that `query` receives already holds the request's tenant's records alone. The hook narrows them further and never widens them, so a scope can't leak one tenant's records to another. [Multi-tenancy](../panels/tenancy.md) covers how a resource says whose its records are.
+A panel with [tenants](../panels/tenancy.md) supplies a query already restricted to the request's tenant. Your hook adds conditions inside that boundary.
 
 ## Reuse the scope in your own code
 
-Laravel for Rust has no global scopes, so the scope lives in the resource's generated queries. A query of your own, or a model's finder such as `Product::find`, reaches every row until you narrow it. Two functions give you the resource's scope:
-
-- `ProductResource::query(Product::query(), &user)` applies the hook alone, when it is `pub` as above;
-- `ProductResource::scoped_query(&user)?` gives the records the list starts from: the tenant's, within `query`, and outside the trash.
-
-A count for a custom page, a navigation badge or a widget then counts what the list shows:
+Model queries don't inherit a resource's scope. `Product::find` and `Product::query()` can reach rows outside it. Use `ProductResource::scoped_query(&user)?` for a query that includes tenant ownership, the resource's hook and exclusion of trashed records:
 
 ```rust,standalone_crate {title="src/admin/stock.rs"}
 # use app::*;
@@ -102,21 +83,21 @@ pub async fn running_out(user: &User) -> laravel::Result<u64> {
 # fn main() {}
 ```
 
-`scoped_query` fails where no tenant was identified in a panel with tenants, such as in a console command.
+Calling a public `ProductResource::query(Product::query(), &user)` applies only that hook. It doesn't add tenant ownership or trash handling. In a tenant panel, `scoped_query` fails when no tenant has been identified, such as in a console command without tenant context.
 
 ## Offer a narrower view as a filter
 
-A scope is the hard edge of what a user may reach. A view that a user turns on and off, such as "Only the products running low", is a filter, which the user can clear: [`QueryFilter`](../tables/query-filter.md). Tabs and saved views narrow the list the same way, inside the scope.
+Use a [`QueryFilter`](../tables/query-filter.md), tab or saved view for a condition the user can clear. Those conditions narrow the list inside the scope; they don't change the access boundary.
 
 ## Troubleshooting
 
 ### A record vanished for one user only
 
-The scope leaves it out for them, and its pages answer `404`. Check `query` with that user's role.
+Check the conditions `query` adds for that user's role. A record outside them also answers `404` on its pages.
 
 ### A count disagrees with the list
 
-The count's query isn't scoped. Start it from `scoped_query(&user)?`, not from `Product::query()`.
+Build the count from `scoped_query(&user)?` and apply any table filters the count should follow.
 
 ## See also
 

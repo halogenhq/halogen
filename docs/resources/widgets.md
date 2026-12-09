@@ -1,6 +1,6 @@
 ---
 title: Add widgets to a resource's pages
-description: Show stats and charts above or below a resource's list and its records' edit and View pages, and choose which pages show each.
+description: Register resource widgets, restrict their pages and users, and query figures within resource and tenant scopes.
 type: how-to
 related:
   - dashboards-and-widgets/write-a-widget
@@ -12,13 +12,13 @@ prerequisites:
 filament: Resource widgets
 ---
 
-Show the catalog's stock above the products list, and a customer's orders below their edit page, with the same widgets a dashboard shows.
+Place stats, charts and tables above or below a resource's list and record pages.
 
-Before you start: a widget is a type that implements `Widget`, as [Write a widget](../dashboards-and-widgets/write-a-widget.md) shows.
+Before you start: [Write a widget](../dashboards-and-widgets/write-a-widget.md) describes the `Widget` contract.
 
 ## Show a widget above the list
 
-`header_widgets` lists the widgets above a resource's pages, and `footer_widgets` the widgets below them. Both take and return the panel's `Widgets<User>`, the same list a dashboard fills, so a widget is written once and placed wherever it answers a question. The admins restock from the products list, so it opens with what's running out:
+Register widgets through `header_widgets` or `footer_widgets`. Both use `Widgets<User>`, as a dashboard does:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -84,23 +84,23 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The three stats sit between the page's header and the table. They load right after the page, so the list never waits for them.
+This stock summary appears between the products heading and table. Its data loads after the page, so the list can display before the count finishes.
 
 ## Choose the pages that show a widget
 
-A widget in `header_widgets` or `footer_widgets` shows on the list and on every record's edit and View pages. `on` places it on one page alone; call it once for each page that shows it, as in `widget.on(WidgetPage::Edit).on(WidgetPage::View)`:
+Without a page restriction, resource widgets appear on Index, Edit and View. Call `on` for each page you want to include:
 
-| `WidgetPage` | The page | What the widget reads |
-|---|---|---|
-| `Index` | The list | `context.table_query()`: the list's search, filters, sort and tab |
-| `Edit` | A record's edit page | `context.record_key()`: the record's route key |
-| `View` | A record's View page | `context.record_key()` |
+| Page | Context |
+|---|---|
+| `WidgetPage::Index` | `context.table_query()` supplies search, filters, sorting and tab |
+| `WidgetPage::Edit` | `context.record_key()` supplies the record's route key |
+| `WidgetPage::View` | `context.record_key()` supplies the record's route key |
 
-The pages left out neither show the widget nor compute its data nor load its code. `context.page()` tells the widget which page it is on, and is `None` on a dashboard.
+For example, `.on(WidgetPage::Edit).on(WidgetPage::View)` excludes the list. Excluded pages don't load or compute the widget. `context.page()` identifies the resource page and is `None` on a dashboard.
 
 ## Show a record's figures under its pages
 
-A widget on an edit or View page reads the record's route key and queries what belongs to it. The team checks a customer's history before answering them:
+Use the record key to query data for the record being read or edited:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -161,19 +161,17 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The key is text, as the URL carries it, so the widget parses it as the model's route key: an `i64` for a customer, the slug for a product. The page has already found the record within the resource's scope and the policy, but the widget's own query runs as you write it, so narrow it as the sample does.
+Keys arrive as text. Parse a customer's key as `i64`; a product uses its slug. The page authorizes and scopes its record before loading widgets, but each widget must still narrow its own queries.
 
 ## Count only what the user may see
 
-`context.scope::<M>(query)` narrows a query of a model to what the user reaches through that model's resource in the panel: its [`query` scope](scoping.md), and the request's tenant in a panel with [tenants](../panels/tenancy.md). A widget that counts through it counts what the list shows. A model without a resource keeps its query.
+`context.scope::<M>(query)` applies the model resource's [scope](scoping.md) and the request's [tenant](../panels/tenancy.md). A model without a registered resource retains the supplied query.
 
-A widget on the list can also follow the table's state through `context.table_query()`, whose `search`, `filters` and `sort` are the list's as the URL carries them, so a stat can count the records that the list's filters select.
+On Index, use `context.table_query()` as well when a figure should follow the list's search, filters, tab or sort. Those conditions are separate from the access scope.
 
 ## Set a widget's other options
 
-`add_with` takes every option a dashboard's widget does, and they work the same on a resource's pages: `can_view` to show the widget to some users, `poll` and `live` to refresh it, `cache`, `eager` to send its data with the page, `visible_from` for a container size, and `column_span`. [Write a widget](../dashboards-and-widgets/write-a-widget.md) describes each. A widget the user may not view is neither shown nor computed.
-
-Only the admins restock, so the stock levels show to the users whom `ProductPolicy::create` allows, and refresh every minute while the list is open. In `ProductResource`'s `impl`:
+Use `add_with` for access and refresh options. This registration limits the widget to permitted users and polls once a minute:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -200,19 +198,17 @@ fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
 # fn main() {}
 ```
 
+Dashboard options also apply here: `can_view`, `poll`, `live`, `cache`, `eager`, `visible_from` and `column_span`. A user who can't view a widget receives neither its display nor its computed data.
+
 ## What the boot checks
 
-The panel checks each resource's widgets when it starts, and doesn't boot when:
+Registering the same widget above and below the same page prevents boot. Use `on` to put those registrations on different pages. Dashboard registrations can't use `on`, and custom widget components must be registered by an asset module.
 
-- the same widget is in both `header_widgets` and `footer_widgets` on the same page: place each on other pages with `on`;
-- a dashboard's widget calls `on`, since a dashboard shows each of its widgets;
-- a widget draws a custom component that no asset module registers.
-
-A [nested resource](nested-resources.md) refuses widgets, and a resource over a [record store](record-stores.md) declares none: `header_widgets` there fails to compile.
+[Nested resource](nested-resources.md) widgets run under their parent context. A [store-backed resource](record-stores.md) doesn't accept widget functions.
 
 ## Test the widgets
 
-A widget's data is a prop of the page, which the panel's test helpers read on the list, the edit page and the View page. See [Test pages, dashboards and widgets](../testing/pages-and-widgets.md).
+Read widget data from the list, Edit or View props with the panel test helpers in [Test pages, dashboards and widgets](../testing/pages-and-widgets.md).
 
 ## See also
 

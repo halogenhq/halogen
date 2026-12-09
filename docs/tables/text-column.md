@@ -1,6 +1,6 @@
 ---
 title: TextColumn
-description: A table column that shows a value as text or a badge, formatted as a date, a number, money, a list, Markdown or HTML by the column's type.
+description: Display typed values as text, badges, dates, numbers, money, lists, Markdown or HTML.
 type: reference
 related:
   - tables/column-basics
@@ -14,11 +14,9 @@ filament: TextColumn
 preview: "A list of orders: numbers with their shipping country, status badges, totals in dollars, placed dates and notes cut short."
 ---
 
-`TextColumn` is a table column that shows a record's value as text or as a badge, formatted by the value's type.
+`TextColumn` displays a record value as text, with formatting options selected by the column's type.
 
 ## Usage
-
-The orders list shows each order's number, status, total and time as text, each in its own form:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -64,9 +62,11 @@ impl OrderResource {
 # fn main() {}
 ```
 
-**Binds to:** a column of any type. A `bool` reads **Yes** or **No** in the viewer's language. A value without a formatting option shows as the record holds it.
+The orders list formats its status, total and placement time while keeping the order number as text.
 
-**Compiles only on the right type.** Each formatting option exists only where the value suits it: the date options on a `Timestamp`, a `civil::Date` or a `civil::DateTime`, the number options on an integer, a float or a `Decimal`, the list options on a `Vec` or a `Json<Vec<_>>`, and the search and Markdown options on text, each also inside an `Option`. Anything else is a compile error that names the type:
+**Binds to:** any model column. Booleans display localized **Yes** or **No**. Unformatted values display their stored representation.
+
+**Compiles only on:** the value types supported by each method. Date methods require dates or timestamps; numeric methods require numbers; list methods require lists; search, Markdown and HTML methods require text. Nullable forms are supported. The example below shows the compiler rejecting date formatting on a string.
 
 <details>
 <summary><code>date_time()</code> on a text column</summary>
@@ -138,17 +138,19 @@ error[E0277]: a date component can't show a column of type `String`
 | [`action`](#action) | an action type | Runs a record action from the cell |
 | [`without_click`](#without_click) | | Leaves clicks on the cell alone |
 
-`TextColumn` also takes every [column option](column-basics.md), such as `label`, `toggleable` and `visible_when`. Its other constructors, `relationship`, `count`, `exists`, `sum`, `avg` and `computed`, are on [Relationship and aggregate columns](relationship-columns.md).
+The examples below belong in the resource's `table` method. `TextColumn` also accepts the shared [column options](column-basics.md). For relation, aggregate and computed constructors, see [Relationship and aggregate columns](relationship-columns.md).
 
 ## Finding records
 
 ### `sortable`
 
-Lets users sort the list by the column. [Sort a table](sort.md) covers several levels, default orders and empty values. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.sortable)
+Enables header and menu sorting by the stored value. [Sort a table](sort.md) covers defaults, multiple levels and null placement.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.sortable)
 
 ### `sort_collation`
 
-Sorts a text column by code point with `Collation::Binary`, capitals first, as codes and paths want. Text sorts alphabetically, capitals and small letters together, without it.
+Selects character ordering with `Collation::Binary`. Use it for codes or paths whose case matters. Without it, text follows the database's normal text collation.
 
 ```rust,standalone_crate
 # use app::*;
@@ -164,7 +166,7 @@ TextColumn::new(Product::sku).sortable().sort_collation(Collation::Binary)
 
 ### `searchable`
 
-Adds the column to the list's search, which ignores case and accents. Only on a `String` or an `Option<String>`. [Search a table](search.md) covers the search modes and their indexes.
+Includes a `String` or `Option<String>` column in global search. [Search a table](search.md) explains folding, modes and indexes.
 
 ```rust,standalone_crate
 # use app::*;
@@ -180,7 +182,7 @@ TextColumn::new(Customer::name).searchable()
 
 ### `without_search_folding`
 
-Matches the column's text exactly, case and accents as typed, for codes such as a SKU.
+Preserves case and accents when matching this column, for identifiers such as SKUs.
 
 ```rust,standalone_crate
 # use app::*;
@@ -196,7 +198,7 @@ TextColumn::new(Product::sku).searchable().without_search_folding()
 
 ### `searchable_individually`
 
-Gives the column a search box of its own, as "Search Email", which keeps the records whose column contains each of its words. The URL carries it as `search_columns[email]=..`, and the column stays in the list's search too.
+Adds a separate input for this column. The URL records it as `search_columns[email]=..`. Global search still includes the column unless you opt out.
 
 ```rust,standalone_crate
 # use app::*;
@@ -212,7 +214,7 @@ TextColumn::new(Customer::email).searchable_individually()
 
 ### `without_global_search`
 
-Leaves a column with a box of its own out of the list's search, so it is searched only through that box.
+Excludes an individually searchable column from the global input. Its own input remains available.
 
 ```rust,standalone_crate
 # use app::*;
@@ -232,7 +234,7 @@ TextColumn::new(Customer::phone)
 
 ### `description`
 
-Shows another column of the record under the value, small and muted, as an order's shipping country under its number. On a phone's card it stays under the card's title.
+Displays another model column beneath the value in smaller, muted text. On a mobile card, the description accompanies the title.
 
 ```rust,standalone_crate
 # use app::*;
@@ -248,7 +250,7 @@ TextColumn::new(Order::number).description(Order::shipping_country)
 
 ### `prefix`
 
-Writes text before the value, such as a `#` before an order's number.
+Adds display text before each value. The stored value stays unchanged.
 
 ```rust,standalone_crate
 # use app::*;
@@ -264,7 +266,7 @@ TextColumn::new(Order::number).prefix("#")
 
 ### `suffix`
 
-Writes text after the value, such as a unit.
+Adds display text after each value, such as a unit.
 
 ```rust,standalone_crate
 # use app::*;
@@ -280,7 +282,7 @@ TextColumn::new(Product::stock).numeric(0).suffix(" units")
 
 ### `placeholder`
 
-Fills an empty cell with muted text.
+Displays muted text when the cell has no value.
 
 ```rust,standalone_crate
 # use app::*;
@@ -296,7 +298,7 @@ TextColumn::new(Order::shipped_at).date_time().placeholder("Not shipped")
 
 ### `default`
 
-Fills an empty cell with a value of the column's type, which the column formats and labels like any other value.
+Supplies a display value for an empty cell. The column applies its labels and formatting to that value.
 
 ```rust,standalone_crate
 # use app::*;
@@ -312,7 +314,7 @@ TextColumn::new(Customer::phone).default(String::from("Not given"))
 
 ### `limit`
 
-Cuts long text after that many characters, and shows the whole text on hover.
+Truncates text after the specified number of characters. Hovering reveals the full text.
 
 ```rust,standalone_crate
 # use app::*;
@@ -328,7 +330,7 @@ TextColumn::new(Order::notes).limit(60)
 
 ### `words`
 
-Cuts long text after that many words, and shows the whole text on hover.
+Truncates text by word count, using locale word segmentation. Hovering reveals the full text.
 
 ```rust,standalone_crate
 # use app::*;
@@ -344,7 +346,7 @@ TextColumn::new(Order::notes).words(12)
 
 ### `wrap`
 
-Lets the text run onto several lines rather than keeping it on one.
+Allows text to occupy multiple lines instead of keeping the cell on one line.
 
 ```rust,standalone_crate
 # use app::*;
@@ -360,7 +362,7 @@ TextColumn::new(Order::notes).wrap()
 
 ### `line_clamp`
 
-Wraps the text, and cuts it after that many lines.
+Wraps text and limits its display to the specified number of lines.
 
 ```rust,standalone_crate
 # use app::*;
@@ -376,7 +378,7 @@ TextColumn::new(Order::notes).line_clamp(2)
 
 ### `size`
 
-Sets the text's size, from `TextSize::ExtraSmall` to `Large`. The table's own size is `Small`.
+Chooses a `TextSize` between `ExtraSmall` and `Large`. The table defaults to `Small`.
 
 ```rust,standalone_crate
 # use app::*;
@@ -392,7 +394,7 @@ TextColumn::new(Product::sku).size(TextSize::ExtraSmall)
 
 ### `weight`
 
-Sets the text's weight, from `FontWeight::Thin` to `Black`.
+Chooses a `FontWeight` between `Thin` and `Black`.
 
 ```rust,standalone_crate
 # use app::*;
@@ -408,7 +410,7 @@ TextColumn::new(Product::name).weight(FontWeight::SemiBold)
 
 ### `font_family`
 
-Picks one of the panel's three fonts, `FontFamily::Sans`, `Serif` or `Mono`, as for codes.
+Uses the panel's `Sans`, `Serif` or `Mono` font. Monospace suits identifiers whose characters need to line up.
 
 ```rust,standalone_crate
 # use app::*;
@@ -424,7 +426,7 @@ TextColumn::new(Product::sku).font_family(FontFamily::Mono)
 
 ### `icon`
 
-Puts an icon before every value of the column. [`icon_using`](#icon_using) picks one per record.
+Places the same icon before each value. Use [`icon_using`](#icon_using) to choose it from each record.
 
 ```rust,standalone_crate
 # use app::*;
@@ -442,7 +444,7 @@ TextColumn::new(Order::shipping_country).icon(Icon::MapPin)
 
 ### `copyable`
 
-Adds a button that copies the value and confirms it with a toast, as a SKU the warehouse pastes into its own system.
+Adds a clipboard button and a confirmation toast. The cell does not carry the row link.
 
 ```rust,standalone_crate
 # use app::*;
@@ -454,11 +456,11 @@ TextColumn::new(Product::sku).copyable()
 # fn main() {}
 ```
 
-A column with a copy button never carries the row's link. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.copyable)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.copyable)
 
 ### `tooltip`
 
-Turns the value into a button that explains every cell on hover or focus. [`tooltip_using`](#tooltip_using) gives each record its own.
+Adds an explanation shown on hover or keyboard focus. Use [`tooltip_using`](#tooltip_using) for record-specific text. A tooltip cell does not carry the row link.
 
 ```rust,standalone_crate
 # use app::*;
@@ -476,7 +478,7 @@ TextColumn::new(Order::total).money("USD").tooltip("Shipping included")
 
 ### `badge`
 
-Draws the value as a badge, gray until [`color`](#color) or [`colors`](#colors) colors it. On a list, every item is a badge.
+Displays each value in a badge. A list gets one badge per item. Badges default to gray.
 
 ```rust,standalone_crate
 # use app::*;
@@ -492,7 +494,7 @@ TextColumn::new(Product::status).badge()
 
 ### `color`
 
-Colors the values that [`colors`](#colors) doesn't name. A `Color` is `Primary`, `Gray`, `Success`, `Warning`, `Danger` or `Info`, each following the panel's [colors](../panels/colors.md).
+Sets a fallback color for values without a matching entry in [`colors`](#colors). The panel's [colors](../panels/colors.md) define the available tones.
 
 ```rust,standalone_crate
 # use app::*;
@@ -510,7 +512,7 @@ TextColumn::new(Customer::country).badge().color(Color::Info)
 
 ### `colors`
 
-Colors each value by pairs of a value, typed as the column's values, and its `Color`. When two pairs name one value, the later wins. An enum that derives `halogen::HasColor` gives its colors with `colors()`, so a status looks the same in the form, the list and the View page.
+Maps typed values to colors. Later entries for the same value replace earlier ones. An enum implementing `HasColor` supplies this map through `colors()`.
 
 ```rust,standalone_crate
 # use app::*;
@@ -531,7 +533,7 @@ TextColumn::new(Order::status)
 
 ### `labels`
 
-Shows a label in place of each value it names, by pairs of a value and its label, and the value itself for the others. An enum that implements `halogen::HasOptions` gives its labels with `options()`.
+Replaces matching stored values with labels and displays unmatched values directly. An enum implementing `HasOptions` supplies labels through `options()`.
 
 ```rust,standalone_crate
 # use app::*;
@@ -547,11 +549,11 @@ TextColumn::new(Product::featured).labels([(true, "Featured"), (false, "Not feat
 
 ## Dates and times
 
-The date options format a moment in the request's formatting locale and the [panel's time zone](../panels/time-zones.md). Without one, a timestamp shows as it is stored.
+Date formatting uses the request's formatting locale and the [panel's time zone](../panels/time-zones.md). Calendar dates and wall times retain their stored day and time.
 
 ### `date`
 
-Shows the date without the time, as "Mar 4, 2026".
+Displays a date without a time, for example "Mar 4, 2026" in an English locale.
 
 ```rust,standalone_crate
 # use app::*;
@@ -567,7 +569,7 @@ TextColumn::new(Customer::created_at).label("Customer since").date()
 
 ### `date_time`
 
-Shows the date and the time, as "Mar 4, 2026, 2:30 PM".
+Displays the date and time, for example "Mar 4, 2026, 2:30 PM".
 
 ```rust,standalone_crate
 # use app::*;
@@ -583,7 +585,7 @@ TextColumn::new(Order::placed_at).date_time()
 
 ### `time`
 
-Shows the time without the date, as "2:30 PM".
+Displays the time without its date, for example "2:30 PM".
 
 ```rust,standalone_crate
 # use app::*;
@@ -599,7 +601,7 @@ TextColumn::new(Order::placed_at).time()
 
 ### `since`
 
-Shows how far the moment is from the present, before or after, as "3 days ago", with the date and time on hover.
+Displays relative time, such as "3 days ago" or "in 2 hours". The full date and time appear on hover.
 
 ```rust,standalone_crate
 # use app::*;
@@ -615,7 +617,7 @@ TextColumn::new(Order::placed_at).since()
 
 ### `date_style`
 
-Sets how much of the date is written out, from `DateStyle::Short`, "3/4/26", to `Full`, "Wednesday, March 4, 2026". A date is `Medium` unless set.
+Selects the date's detail level: `Short`, `Medium`, `Long` or `Full`. The default is `Medium`.
 
 ```rust,standalone_crate
 # use app::*;
@@ -631,7 +633,7 @@ TextColumn::new(Order::placed_at).date().date_style(DateStyle::Long)
 
 ### `time_style`
 
-Sets how much of the time is written out. A time is `Short` unless set, and `Medium` adds the seconds.
+Selects the time's detail level. The default `Short` omits seconds; `Medium` includes them.
 
 ```rust,standalone_crate
 # use app::*;
@@ -647,7 +649,7 @@ TextColumn::new(Order::placed_at).date_time().time_style(DateStyle::Medium)
 
 ### `date_tooltip`
 
-Shows the date on hover or focus, as under a [`since`](#since).
+Shows the date in a tooltip while preserving the cell's main format.
 
 ```rust,standalone_crate
 # use app::*;
@@ -663,7 +665,7 @@ TextColumn::new(Order::placed_at).since().date_tooltip()
 
 ### `date_time_tooltip`
 
-Shows the date and the time on hover or focus.
+Shows both date and time in a tooltip.
 
 ```rust,standalone_crate
 # use app::*;
@@ -679,7 +681,7 @@ TextColumn::new(Order::placed_at).since().date_time_tooltip()
 
 ### `time_tooltip`
 
-Shows the time on hover or focus, as beside a [`date`](#date).
+Shows the time in a tooltip, for example beside a displayed date.
 
 ```rust,standalone_crate
 # use app::*;
@@ -695,7 +697,7 @@ TextColumn::new(Order::placed_at).date().time_tooltip()
 
 ### `since_tooltip`
 
-Shows how long ago the moment was on hover or focus, as beside a [`date_time`](#date_time).
+Shows relative time in a tooltip beside the main value.
 
 ```rust,standalone_crate
 # use app::*;
@@ -711,7 +713,7 @@ TextColumn::new(Order::placed_at).date_time().since_tooltip()
 
 ### `timezone`
 
-Shows a timestamp in an IANA zone rather than the request's formatting locale, for a moment that belongs to a place, such as the warehouse's local time.
+Overrides the request's time zone with an IANA zone for timestamp formatting. An unknown zone fails at boot. Applying a zone to `civil::Date` or `civil::DateTime` also fails because those values have no zone.
 
 ```rust,standalone_crate
 # use app::*;
@@ -723,15 +725,15 @@ TextColumn::new(Order::shipped_at).date_time().timezone("Europe/Berlin")
 # fn main() {}
 ```
 
-A zone that the IANA database lacks stops the panel's boot. A `civil::Date` or `civil::DateTime` has no zone and reads the same for every viewer, so `timezone` on one stops the boot too. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.timezone)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.timezone)
 
 ## Numbers
 
-A formatted number sits at the end of its cell, and reads alike in a form, a column and a widget, whatever the viewer's browser.
+Number formatting uses the request's formatting locale. Numeric columns align at the end of their cells unless you set another alignment.
 
 ### `numeric`
 
-Shows a number with that many decimals in the request's formatting locale, as "1,234.50".
+Formats a number with the specified decimal places. For example, `numeric(2)` can display "1,234.50" in an English locale.
 
 ```rust,standalone_crate
 # use app::*;
@@ -747,7 +749,7 @@ TextColumn::new(Product::stock).numeric(0)
 
 ### `money`
 
-Shows a number as an amount of an ISO 4217 currency, with the currency's decimals unless [`numeric`](#numeric) sets others, as "$1,234.50".
+Formats an amount using an ISO 4217 currency code. Currency defaults determine decimal places unless [`numeric`](#numeric) overrides them. Codes must contain three letters or the panel fails to boot.
 
 ```rust,standalone_crate
 # use app::*;
@@ -759,11 +761,11 @@ TextColumn::new(Product::price).money("USD")
 # fn main() {}
 ```
 
-A code that isn't three letters stops the panel's boot. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.money)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.money)
 
 ### `divide_by`
 
-Divides the number before it shows, for amounts stored in cents. Exports divide it the same way. A division by 0 stops the panel's boot.
+Divides before display, such as converting cents to currency units. Exports apply the same division. A zero divisor fails at boot.
 
 ```rust,standalone_crate
 # use app::*;
@@ -779,7 +781,7 @@ TextColumn::new(Product::stock).numeric(1).divide_by(12).suffix(" dozen")
 
 ### `locale`
 
-Formats the number by a BCP 47 locale rather than the request's formatting locale, for figures that readers expect in one country's notation. A value that isn't a language tag stops the panel's boot.
+Overrides the request's number-formatting locale with a BCP 47 language tag. Invalid tags fail at boot.
 
 ```rust,standalone_crate
 # use app::*;
@@ -795,7 +797,7 @@ TextColumn::new(Order::total).money("EUR").locale("de-DE")
 
 ### `compact`
 
-Shortens the number, as "1.2K" or "$12M", for figures that matter for their size rather than their digits.
+Uses abbreviated numeric notation, such as "1.2K" or "$12M", according to the selected locale.
 
 ```rust,standalone_crate
 # use app::*;
@@ -811,11 +813,11 @@ TextColumn::new(Product::stock).numeric(0).compact()
 
 ## Lists
 
-A list's items show with commas between them, as badges with [`badge`](#badge).
+Lists display comma-separated items by default. With [`badge`](#badge), each item occupies its own badge.
 
 ### `list`
 
-Gives each item its own line.
+Places each list item on a separate line.
 
 ```rust,standalone_crate
 # use app::*;
@@ -831,7 +833,7 @@ TextColumn::new(Product::images).label("Files").list()
 
 ### `bulleted`
 
-Gives each item its own line, after a bullet.
+Places each item on a separate line with a bullet.
 
 ```rust,standalone_crate
 # use app::*;
@@ -847,7 +849,7 @@ TextColumn::new(Product::images).label("Files").bulleted()
 
 ### `limit_list`
 
-Shows that many items, then how many more there are.
+Displays the first items up to the limit, then reports how many remain.
 
 ```rust,standalone_crate
 # use app::*;
@@ -863,7 +865,7 @@ TextColumn::new(Product::images).label("Files").list().limit_list(2)
 
 ### `expandable_limited_list`
 
-Adds a button under a [`limit_list`](#limit_list) that shows the other items and hides them again.
+Adds a control to expand and collapse items hidden by [`limit_list`](#limit_list).
 
 ```rust,standalone_crate
 # use app::*;
@@ -882,7 +884,7 @@ TextColumn::new(Product::images)
 
 ### `separator`
 
-Cuts a text column into items at each separator, for a column that keeps its items in one string. The items show with commas between them, or each as a badge with [`badge`](#badge). The list options above need a list column, so they don't compile after `separator`.
+Splits a text value at the specified separator, trims items and omits empty items. Items display with commas or badges. This remains a text column, so methods requiring a typed list do not compile on it.
 
 ```rust,standalone_crate
 # use app::*;
@@ -900,7 +902,7 @@ TextColumn::new(Order::notes).separator(";").badge()
 
 ### `markdown`
 
-Renders a text column as Markdown. The server turns it into HTML and cleans it with the [rich editor's](../forms/rich-editor.md) allow-list before any page receives it, so a `<script>` or an `onerror` in the text never reaches the browser. Emphasis, code and links remain.
+Converts text to HTML on the server and sanitizes it with the [rich editor](../forms/rich-editor.md) allow-list. Formatting and permitted links remain; script elements and event handlers are removed.
 
 ```rust,standalone_crate
 # use app::*;
@@ -916,7 +918,7 @@ TextColumn::new(Order::notes).markdown().line_clamp(2)
 
 ### `html`
 
-Renders a text column as HTML, cleaned with the same allow-list, as a product's description from the rich editor.
+Sanitizes stored HTML on the server before sending it to the page. Search matches the database text. HTML and Markdown cells do not carry the row link because their content can contain links.
 
 ```rust,standalone_crate
 # use app::*;
@@ -928,15 +930,15 @@ TextColumn::new(Product::description).html().line_clamp(3)
 # fn main() {}
 ```
 
-The search looks in the text the database holds. Rendered HTML may hold links of its own, so a Markdown or HTML column never carries the row's link. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.html)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.html)
 
 ## Per record
 
-A fixed option looks the same in every cell. These four closures give each record's cell its own look. They run on the server, on the whole record, once for each row of the page, so they can read columns that the table doesn't show, and those columns never leave the server. Each returns an `Option`, and for `None` the cell keeps what the fixed options give it.
+These closures run on the server once per returned record. They can read model attributes absent from the table without sending those attributes as separate values. A `None` result retains the corresponding fixed option.
 
 ### `description_using`
 
-Writes the line under the value from the record, where [`description`](#description) reads a fixed column.
+Computes the text beneath the value from the record. It replaces a fixed [`description`](#description) when it returns text.
 
 ```rust,standalone_crate
 # use app::*;
@@ -954,7 +956,7 @@ TextColumn::new(Order::number).description_using(|order: &Order| {
 
 ### `tooltip_using`
 
-Gives each value its own text on hover and focus.
+Computes hover and focus text for each record.
 
 ```rust,standalone_crate
 # use app::*;
@@ -970,7 +972,7 @@ TextColumn::new(Order::number).tooltip_using(|order: &Order| order.notes.clone()
 
 ### `color_using`
 
-Picks each value's `Color`, in place of [`color`](#color) and [`colors`](#colors).
+Overrides [`color`](#color) and [`colors`](#colors) when the closure returns a color.
 
 ```rust,standalone_crate
 # use app::*;
@@ -994,7 +996,7 @@ TextColumn::new(Product::stock).numeric(0).color_using(|product: &Product| {
 
 ### `icon_using`
 
-Picks the `Icon` before each value, in place of [`icon`](#icon).
+Overrides the fixed [`icon`](#icon) when the closure returns an icon.
 
 ```rust,standalone_crate
 # use app::*;
@@ -1014,7 +1016,7 @@ TextColumn::new(Order::status).icon_using(|order: &Order| Some(order.status.icon
 
 ### `action`
 
-Turns the value into a button that runs one of the resource's [record actions](../actions/placing-actions.md) on its row, for a value that stands for one action, such as a pending status that a click ships. A row that doesn't offer the action, or on which it is disabled, shows the plain value. A screen reader names the button by the value and the action, as "Pending: Mark as shipped".
+Runs a [record action](../actions/placing-actions.md) from the cell. The action must be declared in `record_actions`, or boot fails. Rows without an enabled action display the ordinary value. The accessible button name combines the value and action, such as "Pending: Mark as shipped".
 
 ```rust,standalone_crate
 # use app::*;
@@ -1028,11 +1030,11 @@ TextColumn::new(Order::status).badge().action::<MarkAsShipped>()
 # fn main() {}
 ```
 
-The action has to be among the resource's `record_actions`, or the panel refuses to boot. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.action)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.action)
 
 ### `without_click`
 
-Takes the column's cells out of the row's click, so a user can select and copy their text.
+Prevents the cell from carrying the row link, allowing text selection without opening the record. Interactive cells with `copyable`, `tooltip` or `action` also stay outside that link.
 
 ```rust,standalone_crate
 # use app::*;
@@ -1044,11 +1046,34 @@ TextColumn::new(Product::sku).without_click()
 # fn main() {}
 ```
 
-A column with `copyable`, `tooltip`, `action` or `without_click` never carries the row's link. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.without_click)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.without_click)
 
 ## Testing
 
-`assert_table_column_exists(Order::total)` asserts that a user's list has the column, and the page's records carry each cell's value under the column's name, which `equals("records.data.0.total", "149.90")` reads. [Test tables](../testing/tables.md) covers the rest.
+Use `assert_table_column_exists(Order::total)` to check that a user receives the column. The records prop exposes values by column name; `equals("records.data.0.total", "149.90")` checks one. [Test tables](../testing/tables.md) describes the response assertions.
+
+```rust,no_run,test_harness {title="tests/tables.rs"}
+use app::admin::resources::OrderResource;
+use app::models::{Order, User};
+use halogen::testing::prelude::*;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn the_list_exposes_its_declared_values(
+    app: Application,
+) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    app.halogen()
+        .index::<OrderResource>()
+        .acting_as(&user)
+        .await
+        .assert_halogen()
+        .resource::<OrderResource>()
+        .assert_table_column_exists(Order::total);
+    Ok(())
+}
+```
 
 ## See also
 

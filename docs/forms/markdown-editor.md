@@ -13,7 +13,7 @@ filament: MarkdownEditor
 preview: An order's form ending in a Notes Markdown editor on its Write tab, its toolbar over a delivery instruction.
 ---
 
-`MarkdownEditor` is a field that edits Markdown in a textarea under a toolbar that inserts its syntax. Its **Write** and **Preview** tabs switch between the text and the result.
+`MarkdownEditor` edits Markdown with syntax-inserting toolbar buttons and separate Write and Preview tabs.
 
 ![An order's notes in the Markdown editor: the Write and Preview tabs, then a toolbar above two lines of Markdown](/previews/forms/markdown-editor.png)
 
@@ -58,14 +58,14 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The editor stores the Markdown exactly as the user wrote it, raw HTML included. The **Preview** tab renders it with marked and sanitizes the HTML with DOMPurify. Sanitize it yourself wherever your application renders it, since the column may hold HTML that a request sent around the editor.
+The column preserves Markdown, including raw HTML. Preview renders with marked and sanitizes with DOMPurify. Your application must sanitize content wherever it renders the stored Markdown, because a request can bypass the editor.
 
-**Binds to:** `String` or `Option<String>`.
+**Binds to:** `String` and `Option<String>`.
 
-**Compiles only on those columns.**
+**Compiles only on:** supported text columns.
 
 <details>
-<summary><code>MarkdownEditor</code> on a <code>Decimal</code> column</summary>
+<summary>A Markdown editor bound to a decimal column</summary>
 
 ```text
 error[E0277]: a text field can't edit a column of type `laravel::numeric::Decimal`
@@ -94,13 +94,13 @@ error[E0277]: a text field can't edit a column of type `laravel::numeric::Decima
 | [`file_attachments_max_size_kb`](#file_attachments_max_size_kb) | `u32` | The largest image it takes |
 | [`default`](#default), [`default_with`](#default_with) | text, or `Fn(&User) -> S` | The text a create form starts with |
 
-`MarkdownEditor` also takes every [field option](field-basics.md) and the [text rules](validation.md), such as `required`, `min_length` and `max_length`.
+`MarkdownEditor` also takes every [field option](field-basics.md) and [text rule](validation.md).
 
 ## Toolbar
 
 ### `toolbar_buttons`
 
-Lays the toolbar out in groups. An editor that sets none shows every tool but `AttachFiles`: Bold, Italic, Strike and Link; Heading; Blockquote, CodeBlock, BulletList and OrderedList; Table; and Undo and Redo.
+Supplies groups of tools. The default includes every supported tool except attachments:
 
 | `MarkdownEditorTool` | Inserts |
 |---|---|
@@ -118,7 +118,7 @@ Lays the toolbar out in groups. An editor that sets none shows every tool but `A
 
 ### `disable_toolbar_buttons`
 
-Takes tools off the default toolbar, or off the one `toolbar_buttons` set:
+Removes tools from the default toolbar or a toolbar you supply.
 
 ```rust,standalone_crate
 # use app::*;
@@ -131,15 +131,19 @@ MarkdownEditor::new(Order::notes)
 # fn main() {}
 ```
 
+[`disable_toolbar_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.disable_toolbar_buttons)
+
 ## Size
 
 ### `min_height`
 
-The editor's least height, a CSS length. It's `10rem` unless set.
+Sets the minimum height as a CSS length. The default is `10rem`.
+
+[`min_height` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.min_height)
 
 ### `max_height`
 
-The editor's greatest height, past which its text scrolls.
+Caps editor height and scrolls content beyond it.
 
 ```rust,standalone_crate
 # use app::*;
@@ -151,18 +155,11 @@ MarkdownEditor::new(Order::notes).min_height("8rem").max_height("24rem")
 # fn main() {}
 ```
 
+[`max_height` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.max_height)
+
 ## Images
 
-With `AttachFiles` in its toolbar, the editor lets the user attach images, which upload as a [`FileUpload`](file-upload.md)'s files do, through the same routes and tokens:
-
-- Each image goes into the text as `![name](token)`, and the preview shows it from the uploaded file.
-- The save stores the file and writes its URL where the token was. Markdown keeps its images' URLs, so the attachments' disk serves public ones: the `public` disk, at its root, unless the options below say otherwise.
-- An image whose URL points at that disk must be one the record already holds, so another record's image, or a token the session didn't upload for the field, is a `422`. An image from anywhere else stays as the user wrote it.
-- Images taken out of the text leave the disk once the save commits.
-
-The editor takes PNG, JPEG, GIF and WebP images of up to 12 MB. An editor without the tool uploads nothing, and an image in its text is text like any other.
-
-The team attaches a photo of a damaged parcel to an order's notes:
+Include `AttachFiles` to enable image uploads through the [`FileUpload`](file-upload.md) routes and tokens:
 
 ```rust,standalone_crate
 # use app::*;
@@ -181,27 +178,39 @@ MarkdownEditor::new(Order::notes)
 # fn main() {}
 ```
 
+An attachment enters Markdown as `![name](token)` with a temporary preview. Saving stores the upload and replaces the token with its public URL. URLs on the attachment disk must already belong to the record; foreign paths or tokens from another session or field fail with `422`. Other image URLs remain unchanged. Removed attachments are deleted after commit.
+
+Defaults allow PNG, JPEG, GIF and WebP up to 12 MB at the root of the `public` disk. Without the tool, the editor uploads nothing and treats image syntax as ordinary Markdown.
+
 ### `file_attachments_disk`
 
-Stores the images on the disk of that name, as `config/filesystems` configures it. The disk must serve public URLs, since the text keeps them.
+Chooses a configured disk that serves public URLs. Markdown stores those URLs directly.
+
+[`file_attachments_disk` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.file_attachments_disk)
 
 ### `file_attachments_directory`
 
-Stores the images in that directory of the disk.
+Sets the directory within that disk.
+
+[`file_attachments_directory` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.file_attachments_directory)
 
 ### `file_attachments_accepted_file_types`
 
-Takes only images of these MIME types, which the server checks against each file's content.
+Restricts images by MIME type, validated from file content on the server.
+
+[`file_attachments_accepted_file_types` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.file_attachments_accepted_file_types)
 
 ### `file_attachments_max_size_kb`
 
-Takes images of at most that many kilobytes of 1,024 bytes. An upload request also stays under the server's upload limit, 16 MB unless `LimitUploads` raises it.
+Sets the image limit in 1,024-byte kilobytes. The server's request limit also applies: 16 MB unless raised with `LimitUploads`.
+
+[`file_attachments_max_size_kb` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.file_attachments_max_size_kb)
 
 ## Defaults
 
 ### `default`
 
-The text a create form starts with, which a create also writes when the input leaves the field out.
+Sets create text and supplies it when a create request omits the field.
 
 ```rust,standalone_crate
 # use app::*;
@@ -213,9 +222,11 @@ MarkdownEditor::new(Order::notes).default("**Gift wrap:** no")
 # fn main() {}
 ```
 
+[`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.default)
+
 ### `default_with`
 
-The text a create form starts with for the user who opens it, from a closure that takes the panel's user. A value the column doesn't take is a server error when the page opens.
+Computes create text from the panel user when the page opens. An incompatible result causes a server error.
 
 ```rust,standalone_crate
 # use app::*;
@@ -228,9 +239,11 @@ MarkdownEditor::new(Order::notes)
 # fn main() {}
 ```
 
+[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.default_with)
+
 ## Testing
 
-The field takes text, so a test sends the Markdown as the user typed it with [`FormData`](../testing/forms.md), and the rules of the field answer as they do in the browser:
+Submit Markdown text with [`FormData`](../testing/forms.md) and assert field-rule failures:
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;

@@ -1,20 +1,36 @@
 # Shop, the docs' app
 
-Shop (`examples/shop`, crate `halogen-shop`, library `app`) is the store used throughout Halogen's documentation. Read its source for the exact declarations. A sample of application code starts with hidden `# use app::*;`, so `crate::models::Product` resolves. A test imports from `app::`.
+Shop is the small online store in `examples/shop`, package `halogen-shop`, with library name `app`. The tutorial builds it, the documentation's Rust samples compile against it, and previews and screenshots come from its panel. Read the app's source for exact declarations. Application samples start with hidden `# use app::*;` so paths such as `crate::models::Product` resolve; test samples import from `app::`.
 
-## The panel
+## Panel and access
 
-`app::admin::panel()` mounts a `Panel<User>` at `/admin`, drawn by `halogen_react::React`. `AdminPolicy::view_panel` admits both team roles. `Department::{Sales, Catalog}` groups navigation. The brand has light and dark logos and primary color `#3654d5`. Form defaults hide seconds.
+`app::admin::panel()` returns a `Panel<User>` mounted at `/admin` and rendered by `halogen_react::React`. `AdminPolicy::view_panel` admits both team roles. `Department::{Sales, Catalog}` groups the navigation. The brand has light and dark logos, primary color `#3654d5` and form defaults that hide seconds.
 
-The panel registers `OrderResource`, `CustomerResource`, `ProductResource`, `CategoryResource`, `OrderItemResource` and `TagResource`. Categories and tags are simple resources. Orders have a View page with an infolist and an items relation manager. Products have a View page. The orders list carries status tabs and row and bulk shipping actions.
+The panel registers `OrderResource`, `CustomerResource`, `ProductResource`, `CategoryResource`, `OrderItemResource` and `TagResource`. Categories and tags are simple resources that edit in modals. Order items sit under their order. Orders have status tabs, row and bulk shipping actions, a View page with an infolist and an items relation manager. Products also have a View page.
 
-The profile uses `ProfilePage` with `AiAccess`. The panel registers `access_tokens::<AccessToken>()` and `oauth_store::<OAuthClient>()` and enables `Mcp::new().oauth()`. Authenticated MCP calls answer `501`. Password reset and email-change verification are enabled. Multi-factor authentication is optional, with authenticator apps and recovery codes, email codes and passkeys. `DatabaseNotification` backs the bell. `StockAlerts` embeds a custom element at the sidebar's end and an authenticated CSV download of products that run low.
+`ProfilePage` includes `AiAccess`. The panel registers `access_tokens::<AccessToken>()`, `oauth_store::<OAuthClient>()` and `Mcp::new().oauth()`. The MCP resource server authenticates credentials and responds `501` to authenticated calls. Password resets and email-change verification are enabled. Users can enable authenticator apps with recovery codes, email codes or passkeys as a second factor. `DatabaseNotification` supplies the bell. `StockAlerts` places a custom element at the sidebar's end and provides an authenticated low-stock CSV download for admins.
 
-The panel has no tenant configured. The tenancy guides declare panels over `Store`, `Coupon`, `Supplier` and `Subscription` using the models below. Activity, discussion and collaborative-draft storage models support those guides' samples.
+The running panel has no tenant configured. The tenancy guides declare panels using `Store`, `Coupon`, `Supplier` and `Subscription`. Activity, discussion and collaborative-draft storage models support the corresponding guide samples.
 
 ## Models and columns
 
-The tables list stored fields. Model sources also declare their relations, policies and factories. `halogen::columns!` exposes typed columns for the catalog, sales and tenancy models. The notification, activity, discussion and collaboration macros implement their storage contracts. `AccessToken` keeps scoped personal tokens. `OAuthClient`, `OAuthConsent`, `OAuthAuthorizationCode`, `OAuthToken` and `OAuthIdentity` keep clients, grants and verified identity-provider links through `#[halogen::oauth_store]`.
+The inventory lists stored fields and their Rust types, with source paths relative to `examples/shop`. Model sources also define relations, policies and factories where applicable. `halogen::columns!` exposes typed columns on the catalog, sales, user and tenancy models. Storage macros supply the notification, activity, discussion and collaboration contracts. `AccessToken` stores scoped personal tokens; `OAuthClient` implements `#[halogen::oauth_store]`, with the companion models holding grants, tokens and identity-provider links.
+
+### `AccessToken`
+
+Source: `src/models/access_token.rs`.
+
+| Column | Type |
+|---|---|
+| `id` | `Ulid` |
+| `user_id` | `i64` |
+| `name` | `String` |
+| `token_hash` | `String` |
+| `scopes` | `Json<Grant>` |
+| `expires_at` | `Timestamp` |
+| `last_used_at` | `Option<Timestamp>` |
+| `revoked_at` | `Option<Timestamp>` |
+| `created_at` | `Timestamp` |
 
 ### `ActivityEntry`
 
@@ -135,6 +151,84 @@ Source: `src/models/discussion_message.rs`.
 | `mentions` | `Json<Vec<Value>>` |
 | `edited_at` | `Option<Timestamp>` |
 | `deleted_at` | `Option<Timestamp>` |
+| `created_at` | `Timestamp` |
+
+### `OAuthAuthorizationCode`
+
+Source: `src/models/oauth_authorization_code.rs`.
+
+| Column | Type |
+|---|---|
+| `id` | `Ulid` |
+| `user_id` | `i64` |
+| `oauth_client_id` | `Ulid` |
+| `code_hash` | `String` |
+| `redirect_uri` | `String` |
+| `code_challenge` | `String` |
+| `scopes` | `Json<Grant>` |
+| `resource` | `String` |
+| `expires_at` | `Timestamp` |
+| `created_at` | `Timestamp` |
+
+### `OAuthClient`
+
+Source: `src/models/oauth_client.rs`.
+
+| Column | Type |
+|---|---|
+| `id` | `Ulid` |
+| `client_id` | `String` |
+| `name` | `String` |
+| `client_uri` | `Option<String>` |
+| `logo_uri` | `Option<String>` |
+| `redirect_uris` | `Json<Vec<String>>` |
+| `is_registered` | `bool` |
+| `created_at` | `Timestamp` |
+| `updated_at` | `Timestamp` |
+
+### `OAuthConsent`
+
+Source: `src/models/oauth_consent.rs`.
+
+| Column | Type |
+|---|---|
+| `id` | `Ulid` |
+| `user_id` | `i64` |
+| `oauth_client_id` | `Ulid` |
+| `scopes` | `Json<Grant>` |
+| `issuer` | `Option<String>` |
+| `created_at` | `Timestamp` |
+| `updated_at` | `Timestamp` |
+
+### `OAuthIdentity`
+
+Source: `src/models/oauth_identity.rs`.
+
+| Column | Type |
+|---|---|
+| `id` | `Ulid` |
+| `user_id` | `i64` |
+| `issuer` | `String` |
+| `tenant` | `Option<String>` |
+| `subject` | `String` |
+| `created_at` | `Timestamp` |
+
+### `OAuthToken`
+
+Source: `src/models/oauth_token.rs`.
+
+| Column | Type |
+|---|---|
+| `id` | `Ulid` |
+| `user_id` | `i64` |
+| `oauth_client_id` | `Ulid` |
+| `token_hash` | `String` |
+| `refresh_token_hash` | `Option<String>` |
+| `scopes` | `Json<Grant>` |
+| `resource` | `String` |
+| `expires_at` | `Timestamp` |
+| `refresh_expires_at` | `Option<Timestamp>` |
+| `revoked_at` | `Option<Timestamp>` |
 | `created_at` | `Timestamp` |
 
 ### `Order`
@@ -307,50 +401,52 @@ Source: `src/models/user.rs`.
 
 ## Enums and value types
 
-- `Role::{Admin, Staff}`: admins keep the catalog and delete orders and customers; staff read the catalog, take orders and look after customers. `User::factory()` creates an admin; `.staff()` creates staff.
-- `ProductStatus::{Draft, Active, Archived}`: gray/pencil, success/circle check and warning/archive respectively.
-- `OrderStatus::{Pending, Processing, Shipped, Delivered, Cancelled}`: `is_open()` accepts pending and processing orders.
-- `ShippingMethod::{Standard, Express, Pickup}` describes delivery choices.
-- `Newsletter::{NewArrivals, Offers, BackInStock}` describes opted-in email lists.
-- `ContactChannel::{Email, Sms, Phone}` describes contact preferences.
-- `Address` holds `label`, `street`, `city`, optional `postal_code`, `country` and `primary` for the customer's JSON list.
-- `PageBlock` holds `TextBlock`, `ProductBlock` and `BannerBlock` for a category's page.
+- `Role::{Admin, Staff}` controls policy behavior. Admins maintain the catalog and may delete orders and customers; staff read the catalog, take orders and look after customers. `User::factory()` creates an admin; `.staff()` creates staff.
+- `ProductStatus::{Draft, Active, Archived}` pairs gray with a pencil, success with a circle check, and warning with an archive icon.
+- `OrderStatus::{Pending, Processing, Shipped, Delivered, Cancelled}` identifies an order's stage. `is_open()` accepts pending and processing orders.
+- `ShippingMethod::{Standard, Express, Pickup}` supplies delivery choices.
+- `Newsletter::{NewArrivals, Offers, BackInStock}` supplies email subscription choices.
+- `ContactChannel::{Email, Sms, Phone}` supplies contact preferences.
+- `Address` contains `label`, `street`, `city`, optional `postal_code`, `country` and `primary` for a customer's JSON address list.
+- `PageBlock::{Banner, Text, Product}` wraps `BannerBlock`, `TextBlock` and `ProductBlock` for category pages.
 
-## Actions, widgets and tests
+## Actions and dashboard
 
-`MarkAsShipped` authorizes through `OrderPolicy::ship`, writes status and shipment time and returns a success toast. `MarkSelectedAsShipped` does the same for each open order in a selection. `UseCustomerCountry` fills the shipping country from the selected customer.
+`MarkAsShipped` authorizes through `OrderPolicy::ship`, updates the status and shipment time, and returns a success toast. Its optimistic row patch displays the shipped status while the request runs. `MarkSelectedAsShipped` ships each authorized open order in a selection and skips denied records. `UseCustomerCountry` fills the order's shipping country from the selected customer.
 
-`ShopDashboard` is the home page. `ShopOverview` compares the last 30 days' revenue, orders, customers and average order with the preceding period. `RevenuePerWeek` charts 16 weeks; `OrdersByStatus` charts 30 days. Cancelled orders do not contribute to revenue.
+`ShopDashboard` is the home page. `ShopOverview` compares revenue, orders, customers and average order over the last 30 days with the preceding period, with daily trends. `RevenuePerWeek` charts 16 weeks, and `OrdersByStatus` charts 30 days. Revenue excludes cancelled orders.
 
-The deterministic seed creates Olivia Martin (`admin@example.com`, Admin), Sam Rivera (`staff@example.com`, Staff), eight categories, eighteen products, sixty customers and 320 orders. Both passwords are `password`.
+## Seed and tests
 
-`app::testing::create()` and `configure()` use `refresh_database()`. `panel_boots.rs` checks boot; `smoke.rs` walks each resource; `mark_as_shipped.rs` and `schema_snapshots.rs` are the tutorial's focused action and schema assertions. `src/docs.rs` and its section modules compile the documentation and the READMEs.
+The deterministic seed creates Olivia Martin (`admin@example.com`, Admin) and Sam Rivera (`staff@example.com`, Staff), both with password `password`. It creates eight categories, eighteen products, sixty customers and 320 orders.
+
+`app::testing::create()` and `configure()` use `refresh_database()`. `panel_boots.rs` checks boot, and `smoke.rs` walks the resources and policy denials. `mark_as_shipped.rs` and `schema_snapshots.rs` contain the tutorial's focused assertions. `stock_alerts_plugin.rs` checks plugin conformance and the download's access and contents. `src/docs.rs` and the modules under `src/docs/` compile the documentation and READMEs. Framework feature tests belong to The Forge.
 
 ## Extending Shop
 
-A page whose samples need what Shop doesn't hold extends Shop, in the page's lane and commit. First check whether the sample can do without it: each sample is a crate of its own, so a sample can declare its own resource, action, widget or page over Shop's models without touching Shop. Extend Shop for data (a model, a column, an enum) that samples need, and for a resource, page or widget only when the tutorial reaches it or a preview or screenshot is taken from it.
+Add what a page needs in its lane and change. First decide whether the sample can declare its own resource, action, widget or page over existing Shop models: each sample is a separate crate, so those declarations do not require extending the running app. Extend Shop for missing data, such as a model, column or enum. Add a resource, page or widget to the app when the tutorial reaches it or a preview or screenshot uses it.
 
-What you add belongs to a small online store: reviews, coupons, suppliers, shipments, refunds, tags. Never The Forge's domain, and never a model that exists only to show a feature.
+Keep additions within a small online store: reviews, coupons, suppliers, shipments, refunds and tags. Do not introduce The Forge's domain or a model whose only purpose is demonstrating a feature. Documentation affected by the addition, including this inventory and Shop's README, follows [SKILL.md](SKILL.md)'s whole-file rewrite workflow. Reviewers report findings for the writer to fold in.
 
-### Add a model
+### Adding a model
 
-Add it in files of its own:
+Use the existing models as the pattern:
 
-1. `src/models/<model>.rs`: the model with `halogen::columns!`, its enums, its policy and its factory, written like the others.
-2. `database/migrations/2026_12_10_<NNNNNN>_create_<table>_table.rs`, with a timestamp in your lane's range (below).
-3. Its lines in `src/models/mod.rs`: `mod <model>;` and its `pub use`.
-4. If the panel shows it: `src/admin/resources/<plural>.rs`, its lines in `src/admin/resources/mod.rs`, one `.resource::<…>()` line at the end of `panel()`'s resources in `src/admin/mod.rs`, and its smoke test at the end of `tests/smoke.rs`.
+1. Create `src/models/<model>.rs` with the model, `halogen::columns!`, its enums, policy and factory as needed.
+2. Create `database/migrations/2026_12_10_<NNNNNN>_create_<table>_table.rs` within the lane's timestamp range.
+3. Declare the module and its public exports in `src/models/mod.rs`.
+4. If the panel displays it, create `src/admin/resources/<plural>.rs`, export it from the resources module, register it in `src/admin/mod.rs` and add its smoke coverage in `tests/smoke.rs`.
 
-### Add a column
+### Adding a column
 
-Add a migration in your lane's range that alters the table (`tx.schema().alter("products", |table| …)`), and the field in the model's struct, after its other columns and before its relations. Make the column nullable or give it a default, so the seed and the factories keep working.
+Create an altering migration in the lane's range, using the schema API, such as `tx.schema().alter("products", |table| …)`. Put the model field after the other stored columns and before relations. Make it nullable or give it a default so factories and seeders remain valid.
 
-### Migration timestamps per lane
+### Migration ranges
 
-Lane L*n* names its migrations `2026_12_10_<n×1000 … n×1000+999>`, zero-padded to six digits: L1 uses `001000`–`001999`, L3 `003000`–`003999`, L12 `012000`–`012999`. Lanes never collide, and every lane's migrations run after Shop's own. A migration may depend only on Shop's tables and your own lane's, since another lane's may not be there.
+Lane L*n* uses `2026_12_10_<n×1000 … n×1000+999>`, padded to six digits. L1 uses `001000`–`001999`, L3 uses `003000`–`003999`, and L12 uses `012000`–`012999`. These ranges follow Shop's base migrations and keep lanes from colliding. Depend only on Shop's base tables and the lane's own additions, since other lanes may be absent.
 
-### Keep Shop working
+### Verification and handoff
 
-- `cargo run -- migrate:fresh --seed` still works: a new table needs no seed, and if it gets one, it is a file of its own in `database/seeders/`, deterministic like the others, called from `database()` with one line.
-- `cargo test -p halogen-shop` passes (the panel boots, the smoke tests run), and `cargo clippy -p halogen-shop --all-targets -- -D warnings` is clean.
-- Shop's `README.md` describes its domain. Don't patch it from a lane: report what you added, and the integration rewrites the README once for every lane, along with this file.
+- Keep `cargo run -- migrate:fresh --seed` working. A table need not be seeded; if it needs data, use its own deterministic file in `database/seeders/` and call it from `database()`.
+- Run `cargo test -p halogen-shop` and `cargo clippy -p halogen-shop --all-targets -- -D warnings`; the panel must boot and smoke tests must pass.
+- In a multi-lane docs effort, report additions for the integrating writer, who rewrites Shop's README and this inventory whole with the combined facts. Do not make lane-specific README patches. In work without that integration handoff, rewrite the affected documentation in the same change.

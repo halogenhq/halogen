@@ -11,13 +11,11 @@ prerequisites:
   - testing
 ---
 
-Write a feature test of your panel the way you test the rest of a Laravel for Rust application: a test under `tests/` that sends a request as some user and asserts on the response.
+Set up isolated feature tests that send panel requests as each role in your application.
 
-Before you start: your application has a panel, as [Install Halogen](../getting-started/installation.md) sets one up.
+Before you start: [Install Halogen](../getting-started/installation.md) and register your panel.
 
 ## Import the preludes
-
-`halogen` ships its test helpers in `halogen::testing`, so `Cargo.toml` needs no extra entry. A test file imports Halogen's prelude next to the framework's:
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -40,11 +38,13 @@ async fn the_team_opens_the_orders(app: Application) -> laravel::Result<()> {
 }
 ```
 
-`app.halogen()` returns a `TestPanel` for the default `Admin` panel at its registered path, `/admin` in Shop. Its helpers take the resource as a type parameter and return the framework's `TestRequest`, which you authenticate with `acting_as` and send with `.await`. `assert_halogen()` reads the Inertia page out of the response and checks its props against the types the renderer is built from. The prelude imports the request and assertion traits, common input types and contract checks. The [reference](reference.md#the-prelude) lists its exports; `assert_renderer_conforms` is imported separately.
+Halogen's helpers ship in `halogen::testing`; they need no separate dependency. Import its prelude beside the framework's testing prelude.
+
+`app.halogen()` returns a `TestPanel` for the default `Admin` panel at its registered path. Resource helpers return a framework `TestRequest`: add authentication with `acting_as`, then await it. `assert_halogen()` checks the page props and exposes Halogen's assertions. The [prelude reference](reference.md#the-prelude) lists the imports; the renderer contract check is imported separately.
 
 ## Give each test its own database
 
-`#[laravel::test]` builds a fresh application for each test from `app::testing::create()`, in `src/testing.rs`. Call `refresh_database()` there, and each test runs against a database of its own, built from your migrations, so tests run in parallel and never see each other's records:
+Configure `app::testing::create()` in `src/testing.rs`, which `#[laravel::test]` uses to build each test's application:
 
 ```rust,standalone_crate {title="src/testing.rs"}
 # use app::*;
@@ -74,9 +74,11 @@ pub fn configure() -> ApplicationBuilder {
 # fn main() {}
 ```
 
-`refresh_database()` reads `DATABASE_URL` from `.env.testing` or `.env`, and the database user needs the right to create databases. A fixed `APP_URL` keeps the URLs that tests compare the same on every machine, and four bcrypt rounds keep each login fast. With `QUEUE_CONNECTION` set to `sync`, queued actions, exports and imports run inside the request unless a test fakes the queue. The framework's [testing guide](https://laravel.com/rust/docs/0.x/testing.md#refreshing-the-database) covers the rest of the set-up.
+`refresh_database()` builds a separate database from your migrations for each test. It reads the connection from `.env.testing` or `.env`; the database user needs permission to create databases. Separate databases let tests run in parallel without sharing records.
 
-Run the tests with Cargo:
+A fixed `APP_URL` makes URL assertions repeatable. Four bcrypt rounds reduce login time. The `sync` queue executes queued work during the request unless a fake intercepts it. See the framework's [database testing setup](https://laravel.com/rust/docs/0.x/testing.md#refreshing-the-database) for connection details.
+
+Run your application's tests from its crate:
 
 ```shell
 cargo test
@@ -84,7 +86,7 @@ cargo test
 
 ## Make a user of each role
 
-A test sends each request as a user, and the panel answers as their role allows. Give the user model's factory one state per role, so a test reads as who does what. Shop's factory makes an admin, and `staff()` makes a member of the staff:
+Give the user factory a state for each role. Shop's default user is an admin; `staff()` creates staff:
 
 ```rust,no_run,test_harness {title="tests/customers.rs"}
 use app::admin::resources::CustomerResource;
@@ -119,37 +121,35 @@ async fn staff_keep_the_customers_that_admins_delete(
 }
 ```
 
-Make the records a test reads with the model's factories, as [factories](https://laravel.com/rust/docs/0.x/factories.md) describes, and name only the values the test checks. A request without `acting_as` is a guest's, which the panel sends to its login page unless it lets guests in (see [Test account flows](accounts.md#test-what-a-guest-reaches)).
+Use [model factories](https://laravel.com/rust/docs/0.x/factories.md) for the records a test needs, setting the values relevant to its assertions. A request without `acting_as` is a guest request; [account tests](accounts.md#test-what-a-guest-reaches) cover its access.
 
 ## Pass the second factor and the tenant
 
-A panel that asks more of each request than a login needs the test to say so:
+Select the context required by your panel before sending a request:
 
-- **A second factor.** `acting_as` logs the user in without the panel's login, and so without its [multi-factor challenge](../users-and-access/mfa.md). For a user who turned a second factor on, add `with_multi_factor_challenge_passed(&user)` to the request, which seeds the session as the challenge leaves it.
-- **Tenants.** In a panel with [tenants](../panels/tenancy.md), `app.halogen().tenant(&store)` sends the requests under one tenant, as `/admin/{tenant}/orders`, and the user must belong to it (see [Test tenant isolation](tenancy.md)).
-- **Another panel.** `app.halogen().panel::<Warehouse>()` sends the requests to the panel whose ID type is `Warehouse`, at its own path (see [Run several panels](../panels/multiple-panels.md)).
+- For [multi-factor authentication](../users-and-access/mfa.md), add `with_multi_factor_challenge_passed(&user)` after `acting_as`. Authentication alone does not pass the challenge.
+- For [tenancy](../panels/tenancy.md), use `app.halogen().tenant(&store)` and create the user's membership in that store. [Tenant isolation tests](tenancy.md) check the boundaries.
+- For [another panel](../panels/multiple-panels.md), call `panel::<Warehouse>()` before its request helpers.
 
-Fold the steps your panel needs into a helper of your test crate, such as a `tests/support/mod.rs` with an `acting_as_staff(&user)`, so each test reads as what it checks.
+Put repeated authentication and session setup in your test crate's support module.
 
 ## Start from the generated tests
 
-The generators write the first tests of the code they write, in files under `tests/` that you extend as the code grows:
+The generators place tests under `tests/` beside the application code they exercise:
 
-| Command | Writes |
+| Command | Test file and purpose |
 |---|---|
-| `halogen:install` | `tests/panel_boots.rs`, which runs the [boot check](smoke-tests.md#check-that-the-panel-boots) |
-| `make:halogen-resource --generate` | `tests/<records>_resource.rs`, such as `tests/orders_resource.rs`, with the resource's [smoke test](smoke-tests.md) and [schema snapshot](authorization.md#keep-each-roles-view-in-a-snapshot) |
-| `make:halogen-action` | `tests/<action>_action.rs`, which runs the action on a record, on a selection with `--bulk`, or from a page's header with `--page` |
-| `make:halogen-page` | `tests/<page>_page.rs`, which opens the page, and saves its form with `--form` |
-| `make:halogen-plugin` | `tests/<plugin>_plugin.rs`, which checks that the plugin [conforms](extensions.md#check-a-plugin) |
+| `halogen:install` | `panel_boots.rs`: [check panel configuration](smoke-tests.md#check-that-the-panel-boots) |
+| `make:halogen-resource --generate` | `<records>_resource.rs`: a [smoke test](smoke-tests.md) and a [schema snapshot](authorization.md#keep-each-roles-view-in-a-snapshot) |
+| `make:halogen-action` | `<action>_action.rs`: run a record action, a bulk action with `--bulk`, or a page action with `--page` |
+| `make:halogen-page` | `<page>_page.rs`: open the page and, with `--form`, submit its form |
+| `make:halogen-plugin` | `<plugin>_plugin.rs`: [check the plugin contract](extensions.md#check-a-plugin) |
 
-The resource and action tests make their users with the user model's factory and their records with the resource model's, and the command warns when either model has no factory. `make:halogen-component` and custom pages write no test: a component's props reach the page that shows it, whose tests read them, while what the component draws needs a [browser test](browser-tests.md).
+Resource and action tests use the user and record factories. Their generators warn if a required model has no factory. Custom pages and `make:halogen-component` generate no tests: test their props through the page that supplies them and their rendering in a [browser](browser-tests.md).
 
 ## Put each test where its feature lives
 
-Group the tests by the part of your application they cover, as `tests/orders.rs` for the orders list and its actions, rather than by Halogen's helpers. A test of a field, a column or an action sits beside the tests of its resource, and reads as what a user of each role can do there.
-
-Test what your configuration decides, such as who may ship an order, which orders a tab counts, or what a save writes. Leave out what Halogen proves itself: that a list paginates, that a form submits, that the schema serializes.
+Group tests by application behavior. Keep the orders list, its fields and its shipping actions together in `tests/orders.rs`. Test the roles, filters and writes your configuration chooses; Halogen's own suite covers the shared pagination, submission and serialization machinery.
 
 ## See also
 

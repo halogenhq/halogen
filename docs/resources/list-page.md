@@ -1,6 +1,6 @@
 ---
 title: Customize the List page
-description: Add header actions, widgets, tabs and an empty state to a resource's list, and set its title and width.
+description: Customize a resource list with header actions, widgets, tabs, empty-state content and a content width.
 type: how-to
 related:
   - tables
@@ -13,26 +13,13 @@ prerequisites:
 filament: ListRecords
 ---
 
-Shape the page a resource opens on, such as Shop's orders, which the team works through by status every day.
+Arrange the actions, widgets and table state the team uses when working through a resource's records.
 
-Before you start: the resource exists ([Create a resource](create-a-resource.md)). The columns, filters, search and pagination of the list belong to its table, which [Tables](../tables/index.md) covers.
-
-## Know the page's regions
-
-The list, at `/admin/orders`, stacks the same regions on every resource, from the top:
-
-1. The header: the page's title, and its actions in one row, with **New order** last as the primary action.
-2. The [header widgets](#put-widgets-above-the-list), when the resource places any there.
-3. The [tabs](#split-the-list-into-tabs), when the table has any.
-4. The toolbar, in one row at every width: the search, the toolbar's actions, the **Filters** button, and a **View** button with the sort, the groups, the column manager and the saved views.
-5. The records, as rows, or as cards on a phone.
-6. The pagination, whose previous and next buttons show at every width, and whose page numbers and summary show as the list's width allows.
-
-Selecting records puts the selection bar in the toolbar's row, with the count and the [bulk actions](../actions/bulk-actions.md). Everything under the header lays out by the width of its own region rather than the window's, so the list reads the same beside a docked sidebar, on a tablet and on a wide screen. [Lay out a table on every screen](../tables/layout.md) covers rows, cards and the filters' place.
+Before you start: [Create a resource](create-a-resource.md). Configure columns, filters and pagination through [Tables](../tables/index.md).
 
 ## Add an action to the header
 
-`index_header_actions` lists the header's actions. An action there runs on no record, so it is a resource action, or the list's export or import. An admin cancels the orders that waited two weeks for a payment that never came:
+Return resource actions from `index_header_actions`. This example lets admins cancel orders awaiting payment:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -101,15 +88,21 @@ impl ResourceAction<OrderResource> for CancelUnpaidOrders {
 # fn main() {}
 ```
 
-The header shows **Cancel unpaid orders** before **New order**, outlined, and asks for confirmation before it runs. A member of the staff doesn't see it, and a request that runs it anyway answers `403`. Actions that don't fit the header's width move into a **More** menu.
+**Cancel unpaid orders** appears before the primary **New order** button and asks for confirmation. Its authorization hides it from staff and refuses a direct run with `403`. Header actions that don't fit move into **More**.
 
-Without `index_header_actions`, the header holds the import and the export that the resource configures, unless its toolbar shows them. Declaring the function replaces that default whole, so add `add_export()` or `add_import()` to keep them. A record action, which needs a record, fails the boot here. [Place actions on pages](../actions/placing-actions.md) lists every place and what it accepts.
+Declaring this function replaces the default import and export placement. Include `add_import()` or `add_export()` to retain them. A header action requiring a record fails the boot check. [Place actions on pages](../actions/placing-actions.md) lists the supported action types.
 
-**New order** shows to a user whom the policy's `create` allows, and the page has it whatever `index_header_actions` returns.
+The policy's `create` controls **New order** independently of your header list.
+
+## Know the page's regions
+
+The list at `/admin/orders` has a header, optional [header widgets](#put-widgets-above-the-list), [tabs](#split-the-list-into-tabs), a toolbar, records and pagination. The toolbar holds search, actions, **Filters**, and **View** for sort, groups, columns and saved views.
+
+Selecting records replaces the toolbar content with the selection count and [bulk actions](../actions/bulk-actions.md). Table regions respond to their container's width. [Lay out a table on every screen](../tables/layout.md) covers row and card layouts and pagination controls.
 
 ## Put widgets above the list
 
-`header_widgets` places widgets above the list, and `footer_widgets` below it. `on(WidgetPage::Index)` keeps a widget to the list, so the orders' pages don't repeat it:
+Place widgets with `header_widgets` or `footer_widgets`. Restrict them to the list with `WidgetPage::Index`:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -141,11 +134,11 @@ impl OrderResource {
 # fn main() {}
 ```
 
-A widget's data loads once the page has shown, so a slow chart never holds up the list. [Add widgets to a resource's pages](widgets.md) covers placing them on the edit and View pages too, and counting what the list shows.
+Widget data loads after the page unless configured eagerly. [Add widgets to a resource's pages](widgets.md) covers record-specific widgets and scoped counts.
 
 ## Split the list into tabs
 
-Tabs are part of the table. Shop's orders open on **All**, with a tab per status, and count the pending and processing orders on their tabs:
+Define tabs on the table. Shop's orders use status tabs with counts for work awaiting attention:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -184,11 +177,11 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The open tab is in the URL, as `/admin/orders?tab=pending`, so a link or a reload opens it again. [Add tabs to a list](../tables/tabs.md) covers tab queries, badges and the default tab.
+The active tab appears in the URL, such as `?tab=pending`, and survives reloads. [Add tabs to a list](../tables/tabs.md) describes conditions, badges and defaults.
 
 ## Design the empty state
 
-A list without a single record shows its empty state in place of the table: "No orders" under an icon, unless the table says otherwise. In the resource's `table`:
+Configure the table's empty-state icon and text:
 
 ```rust,standalone_crate
 # use app::*;
@@ -212,13 +205,13 @@ table
 # fn main() {}
 ```
 
-`empty_state_action::<A>()` offers one of the list's header actions there, such as an import. [Design the empty state](../tables/empty-state.md) covers the action and a component of your own. A search or a filter that matches nothing shows "No orders match" instead, with a button that resets the filters.
+`empty_state_action::<A>()` offers a list header action there. [Design the empty state](../tables/empty-state.md) covers custom content. A search or filter with no matches shows a separate message and a filter-reset button.
 
 ## Set the title and the width
 
-The page's title, heading and breadcrumbs come from the resource's labels: the list of `Order` is titled "Orders", and has no breadcrumbs, since a lone crumb would only repeat the heading. [Set labels, URLs and navigation](labels-and-urls.md) renames them.
+The navigation label supplies the list heading. A top-level list has no breadcrumb repeating that heading; [Set labels, URLs and navigation](labels-and-urls.md) covers its labels.
 
-The list spans the panel's content width. `max_content_width` gives a resource's pages a width of their own, as a list with many columns takes the whole window:
+Use `max_content_width` for a resource-specific width:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -243,7 +236,7 @@ The list spans the panel's content width. `max_content_width` gives a resource's
 # fn main() {}
 ```
 
-[Set the layout](../panels/layout.md) sets the panel's own width.
+Otherwise the panel's width applies. [Set the layout](../panels/layout.md) configures that default.
 
 ## See also
 

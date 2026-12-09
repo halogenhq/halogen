@@ -1,6 +1,6 @@
 ---
 title: Introduction
-description: Build Shop, a small online store's admin panel, from a Laravel for Rust app to a release build, in nine chapters.
+description: Build Shop's admin panel through nine chapters covering its catalog, orders, team, dashboard, tests and deployment.
 type: tutorial
 related:
   - tutorial/set-up
@@ -9,49 +9,42 @@ related:
   - core-concepts/index
 ---
 
-Build Shop, the admin panel of a small online store. Admins keep its catalog; the staff look after customers and ship orders. You start with a Laravel for Rust app and end with a tested panel in one release binary.
+Build Shop, an admin panel for a small online store. Admins maintain the catalog; staff look after customers and ship orders. The tutorial takes you through the order workflow, then integrates Shop's supporting features and prepares the application for deployment.
 
-![Shop's orders list: tabs for each status with the pending and processing orders counted, a search, colored status badges, a Mark as shipped button on each open order, and pagination](../../art/orders-light.webp)
+![Shop's orders list with status tabs, customer names, totals and shipping actions](../../art/orders-light.webp)
 
 ## What you'll build
 
-By the last chapter, Shop has:
+The finished panel has products in nested categories, customers with their orders, and a shipping action for one order or a selection. Each order has a View page with its items. The dashboard compares revenue, order counts and customer signups across 30-day periods and charts weekly revenue and order statuses.
 
-- a login for its team, where an admin runs the whole shop and the staff ship orders, look after customers and read the catalog;
-- a catalog of products, each with a rich-text description, a price, its stock, its status and its photos, filed in a tree of categories;
-- customers, and their orders, which the team works through by status and ships one at a time or a selection at once;
-- a page for each order that shows what the customer bought;
-- a dashboard of the last 30 days' revenue, orders and new customers, with a chart of revenue per week and the orders by status;
-- tests that check the panel boots, that each resource works for each role, that shipping behaves, and what each role sees;
-- a release build that `halogen:doctor` has checked against the database.
+Policies let both roles read the catalog while reserving its writes for admins. Tests exercise the resources, shipping rules and schemas each role receives. The final chapter checks the database with `halogen:doctor` and builds a release binary.
 
-The finished app is [`examples/shop`](https://github.com/halogenhq/halogen/tree/main/examples/shop) in Halogen's repository. Its models, migrations, panel, actions, widgets and tests are the tutorial's finished state. The chapters write the order workflow in full; the testing chapter integrates the companion files for account features and the wider catalog before testing the complete panel. It leaves out the welcome page and the Vite frontend that the starter app comes with, which the tutorial never touches.
+[`examples/shop`](https://github.com/halogenhq/halogen/tree/main/examples/shop) supplies the application code used throughout the tutorial. The chapters write the main workflow in full. The testing chapter brings in its companion files for account features, catalog details and the low-stock plugin. Use companion files from the same release or development commit as the docs you're following.
 
 ## What you need
 
-- Rust 1.99 or later, and the `laravel` command, as the [Laravel for Rust installation guide](https://laravel.com/rust/docs/0.x/installation.md) installs them.
-- Node.js and Git for the starter application's setup and development commands. Halogen's panel assets come prebuilt in the renderer crate.
-- PostgreSQL running on your machine. MySQL, MariaDB and SQLite work too; the chapters say where a step differs.
-- An hour or two. Each chapter takes 10 to 20 minutes.
+Install Rust 1.99 or later, Node.js, Git and the `laravel` command following the [Laravel for Rust installation guide](https://laravel.com/rust/docs/0.x/installation.md). Have a PostgreSQL server available for the application and its tests. The chapters also identify the database settings that differ for MySQL, MariaDB and SQLite.
 
-You don't need to know Laravel, Filament or React. Where a chapter uses something Laravel for Rust provides, such as a migration or a policy, it links to that guide. If you know Rust and want the background first, read [Halogen for Rust developers](../getting-started/new-to-laravel.md). If you know Filament, read [Halogen for Filament developers](../getting-started/coming-from-filament.md).
+The panel's renderer ships prebuilt in its Rust crate. Node.js serves the starter application's frontend during development; you don't build the panel's assets yourself.
+
+For background before starting, read [Halogen for Rust developers](../getting-started/new-to-laravel.md) or [Halogen for Filament developers](../getting-started/coming-from-filament.md).
 
 ## How the chapters work
 
-Each chapter adds one part of Shop and ends with something you can see: a page in the browser, a command's output or a passing test. Rust samples show whole files or whole functions, with their paths above them; changed lines are marked. The supporting features use the version-matched companion files, with links to their guides. Every sample compiles against Shop in Halogen's CI, so what you paste builds.
+Follow the chapters in order. Each starts from the preceding chapter's application and ends with a browser result or a check you can run. Code blocks name their destination files and show complete declarations or functions. Rust samples compile against Shop as documentation tests; hidden harness lines supply their surrounding context.
 
-The chapters explain only what the step needs. When you want the reasons behind a step, follow its link to the concept page.
+## Guides
 
-1. [Set up the shop](set-up.md): the starter app, Halogen installed, the team and their roles, the first login.
-2. [Manage products](products.md): the catalog's tables and models, and a list and a form for products.
-3. [Decide who does what](roles.md): policies that keep the catalog the admins'.
-4. [Add categories, customers and orders](relations.md): a tree of categories, customers, and orders with their status tabs.
-5. [Ship orders with an action](actions.md): a typed action for one order and for a selection.
-6. [Show an order](view-page.md): a View page with the order's details and its items.
-7. [Build the shop's dashboard](dashboard.md): stats with daily trends and two charts.
-8. [Test the shop](tests.md): complete the supporting features, then run the boot check, smoke tests, action tests and schema snapshots.
-9. [Ship it](ship.md): the doctor, a release build and the production environment.
+1. [Set up the shop](set-up.md): create the app, assign team roles and log in.
+2. [Manage products](products.md): create the catalog models, seed data, product form and list.
+3. [Decide who does what](roles.md): restrict catalog writes to admins.
+4. [Add categories, customers and orders](relations.md): connect records and organize orders by status.
+5. [Ship orders with an action](actions.md): ship individual orders and selections.
+6. [Show an order](view-page.md): display order details and manage its items.
+7. [Build the shop's dashboard](dashboard.md): add statistics and charts.
+8. [Test the shop](tests.md): integrate the companion features and test the finished panel.
+9. [Ship it](ship.md): inspect indexes and configure the release.
 
 ## Next
 
-Start with [Set up the shop](set-up.md).
+[Set up the shop](set-up.md)

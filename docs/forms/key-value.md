@@ -13,13 +13,13 @@ filament: KeyValue
 preview: A product's form ending in its specifications as rows of keys and values, such as Weight and 250 g.
 ---
 
-`KeyValue` is a field that edits pairs of text in two columns, a key and a value per row, and writes them to one JSON object.
+`KeyValue` edits text pairs in rows and stores them as one JSON object.
 
 ![A product's specifications: rows of keys and values, "Weight" and "250 g", "Battery" and "30 hours", with a button that adds a row](/previews/forms/key-value.png)
 
 ## Usage
 
-A product page lists its specifications, which differ from one kind of product to the next:
+A product's specifications can have different keys for each product:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -56,14 +56,14 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The browser sends the pairs as a JSON object, leaving out a row without a key, and the field starts without any pair. The pairs form a map, which keeps no order of its own: PostgreSQL's `jsonb` and MySQL's `JSON` store an object's keys in an order of their own, so the user can't reorder the rows. Pairs whose order matters belong in a [`Repeater`](repeater.md) of a struct with a key and a value.
+Create forms start with an empty map. Each row has a key input and a value input. Rows with blank keys are omitted from the submitted object; if keys repeat, the last value wins. The map does not preserve row order. Use a [`Repeater`](repeater.md) when order matters.
 
-**Binds to:** `Json<BTreeMap<String, String>>` or an `Option` of one.
+**Binds to:** `Json<BTreeMap<String, String>>` and its `Option` equivalent.
 
-**Compiles only on those columns.**
+**Compiles only on:** text-map columns.
 
 <details>
-<summary><code>KeyValue</code> on a list column</summary>
+<summary>A key-value editor bound to a list column</summary>
 
 ```text
 error[E0277]: a key-value field can't edit a column of type `Option<laravel::db::json::Json<Vec<String>>>`
@@ -87,48 +87,62 @@ error[E0277]: a key-value field can't edit a column of type `Option<laravel::db:
 | [`key_placeholder`](#key_placeholder), [`value_placeholder`](#value_placeholder) | `impl Into<String>` | Text in an empty key or value |
 | [`without_adding`](#without_adding) | | Offers no button that adds a row |
 | [`without_deleting`](#without_deleting) | | Offers no button that deletes a row |
-| [`without_editing_keys`](#without_editing_keys) | | Shows the keys as text |
-| [`without_editing_values`](#without_editing_values) | | Shows the values as text |
+| [`without_editing_keys`](#without_editing_keys) | | Makes stored key inputs read-only |
+| [`without_editing_values`](#without_editing_values) | | Makes value inputs read-only |
 
-`KeyValue` also takes every [field option](field-basics.md) and the field's [validation rules](validation.md).
+`KeyValue` also takes every [field option](field-basics.md) and [validation rule](validation.md).
 
 ## Labels
 
 ### `key_label`
 
-Heads the keys' column, rather than "Key".
+Replaces the **Key** column heading.
+
+[`key_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.key_label)
 
 ### `value_label`
 
-Heads the values' column, rather than "Value".
+Replaces the **Value** column heading.
+
+[`value_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.value_label)
 
 ### `key_placeholder`
 
-Shows text in an empty key.
+Supplies placeholder text for an empty key input.
+
+[`key_placeholder` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.key_placeholder)
 
 ### `value_placeholder`
 
-Shows text in an empty value.
+Supplies placeholder text for an empty value input.
+
+[`value_placeholder` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.value_placeholder)
 
 ## What the user may change
 
-These four shape the page alone. The server still writes whatever pairs a request sends, so a set of keys that must hold belongs in the resource's [rules](validation.md).
+These options control the browser's editing interface. The server accepts submitted pairs independently of them. Enforce a required set of keys through the resource's [rules](validation.md).
 
 ### `without_adding`
 
-Offers no button that adds a row, so the user edits the rows that are there.
+Hides the button for adding rows.
+
+[`without_adding` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.without_adding)
 
 ### `without_deleting`
 
-Offers no button that deletes a row.
+Hides each row's delete button.
+
+[`without_deleting` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.without_deleting)
 
 ### `without_editing_keys`
 
-Shows the stored keys as text the user can't change, as for a fixed set of properties whose values they fill in.
+Makes stored key inputs read-only. A row added in the browser still accepts its initial key.
+
+[`without_editing_keys` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.without_editing_keys)
 
 ### `without_editing_values`
 
-Shows the values as text the user can't change.
+Makes value inputs read-only.
 
 ```rust,standalone_crate
 # use app::*;
@@ -143,9 +157,11 @@ KeyValue::new(Product::specifications)
 # fn main() {}
 ```
 
+[`without_editing_values` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.without_editing_values)
+
 ## Testing
 
-Send the pairs as a map with [`FormData`](../testing/forms.md), then read the record back:
+Submit a map with [`FormData`](../testing/forms.md), then reload the product and compare its specifications:
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use std::collections::BTreeMap;

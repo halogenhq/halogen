@@ -13,13 +13,11 @@ filament: Repeater
 preview: A customer's form with two addresses, Home and Office, each a card of its label, Primary toggle, street, postal code, city and country, and an Add address button.
 ---
 
-`Repeater` is a field that holds a list of items of one shape, each filled in through a small form of its own.
+`Repeater` edits a list of items that share one typed form.
 
 ![A customer's addresses: two cards headed "Home" and "Office", each with its street, city, postal code and country, and a button that adds an address](/previews/forms/repeater.png)
 
 ## Usage
-
-A customer ships to several addresses, one of them the primary:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -66,7 +64,7 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The item is a struct that derives `halogen::Input`, `Serialize` and `Deserialize`, which gives it a typed key per field, such as `Address::city`. The item form's fields bind to those keys, so a field of the parent model fails to compile there:
+Items derive `halogen::Input`, `Serialize` and `Deserialize`. The derive supplies typed field keys for the item form:
 
 ```rust,standalone_crate {title="src/models/customer.rs"}
 use serde::{Deserialize, Serialize};
@@ -86,14 +84,14 @@ pub struct Address {
 # fn main() {}
 ```
 
-The browser sends the items as a JSON array of objects, and the field starts without any. The server validates each item by its form's rules, with the item's own values in its conditions, and reports an item's errors under its path, such as `addresses.1.city`, so the page marks the field of the right item. Each item keeps only the values of its form's fields, which then decode into the struct, so a field the form doesn't hold takes its `#[serde(default)]`. The list's own rules, such as [`max_items`](#max_items), report on the list, as `addresses`.
+The field starts empty and submits an array of objects. Each item validates against its own fields and conditions. Errors identify item paths, such as `addresses.1.city`; list rules report on `addresses`. Only declared writable fields reach decoding, so omitted struct members need serde defaults.
 
-**Binds to:** `Json<Vec<T>>`, or an `Option` of one, of a struct `T` that derives `halogen::Input`. [`Repeater::has_many`](#repeaterhas_many) binds to a `#[has_many]` relation instead.
+**Binds to:** `Json<Vec<T>>` or its `Option` equivalent, where `T` derives `Input`. The relationship constructor binds to a has-many relation.
 
-**Compiles only on those columns.**
+**Compiles only on:** typed item lists, with item fields bound to that item type.
 
 <details>
-<summary><code>Repeater</code> on a list of strings</summary>
+<summary>A repeater bound to a string list</summary>
 
 ```text
 error[E0277]: the trait bound `String: Input` is not satisfied
@@ -106,12 +104,12 @@ error[E0277]: the trait bound `String: Input` is not satisfied
    = note: required for `Option<laravel::db::json::Json<Vec<String>>>` to implement `ItemList`
 ```
 
-A list of plain texts is a [`TagsInput`](tags-input.md)'s.
+Use [`TagsInput`](tags-input.md) for plain text items.
 
 </details>
 
 <details>
-<summary>A field of the parent model in the item form</summary>
+<summary>A parent-model field inside an item form</summary>
 
 ```text
 error[E0277]: `halogen::form::TagsInput<Customer>` isn't a component of a `Form<Address>`
@@ -152,23 +150,21 @@ error[E0277]: `halogen::form::TagsInput<Customer>` isn't a component of a `Form<
 | [`max_items_for_processing`](#max_items_for_processing), [`without_max_items_for_processing`](#without_max_items_for_processing) | `usize` | Caps how many items a request may carry |
 | [`order_column`](#order_column) | an integer column | Keeps a has-many repeater's order |
 
-`Repeater` also takes every [field option](field-basics.md) and the field's [validation rules](validation.md).
+`Repeater` also takes every [field option](field-basics.md) and shared [validation rule](validation.md).
 
 ## Items
 
 ### `schema`
 
-Builds the form each item fills, from an empty form of one column, which the item form's own `columns` widens. The item form is a form like any other, with layouts, conditions and every kind of field:
+Builds each item from an empty one-column `Form<T>`. The form supports layouts, nested JSON lists and field conditions evaluated within the item.
 
-- **Files.** A [file field](file-upload.md) uploads for its path, the list's name and its own, and its token fills that field in any item and no other field. A save takes, in each item, a token uploaded for the path, `null`, or a path the record holds in that field, and anything else is a `422` under the item's path.
-- **Related records.** A [relationship select](relationship-select.md) needs no `#[belongs_to]` on the item's struct. It offers the records of the related model's resource, from `{panel}/{resource}/fields/{path}/options`, to a user whom that resource lets `view_any`.
-- **Options that follow other fields.** A select's [dependent options](dependent-options.md) read their parents from the item, so each item's options follow its own values.
-- **Who sees and changes it.** `visible_to` and `editable_by` hold for the field in every item. A JSON list is written whole, so a user whom an item field hides from or locks against sees the whole list read-only, without the hidden field's values.
-- **Values that differ between items.** `distinct()` requires a value no other item holds. The error, such as "The primary field has a duplicate value.", marks the later of two items alike. Blank text, `null` and `false` don't count, so on a `Toggle` or a `Checkbox` one item at most may be on. Outside a list's items, `distinct()` checks nothing.
-- **Fields that answer on the server.** A [live field](live-fields.md) in an item runs its hook on that item: the hook reads and sets the item's fields by the item's path.
-- **Choices that another item took.** A select's `disable_options_when_selected_in_sibling_repeater_items()` shows the options another item chose without letting the user pick them, and is `distinct()` as well.
+[Uploads](file-upload.md) bind to the list and field path rather than an item instance. An item may retain paths already held by that field in the record's items or consume a matching upload token. Other paths fail at the item's error path.
 
-A few fields work on the form's own state or record, and the panel fails to boot on them in an item form: a `unique` field, a select with `create_option_form` or `edit_option_form`, a [form action](form-actions.md), and item conditions that read one another in a cycle. The boot error names the field, as in:
+[Relationship selects](relationship-select.md) use the related resource without requiring `#[belongs_to]` on the input struct. [Dependent options](dependent-options.md) read parents within the same item. Item-field `visible_to` and `editable_by` restrictions apply throughout. Because a JSON list is replaced whole, a user denied access to any item field sees the list read-only, with hidden values omitted.
+
+`distinct()` rejects a nonempty value repeated by an earlier item. Blank text, `null` and `false` do not count, allowing at most one checked primary-address toggle. Outside item forms, `distinct()` imposes no check. A select's sibling-selection option also disables choices used elsewhere in the list.
+
+Item forms reject `unique`, server [form actions](form-actions.md), [live hooks](live-fields.md), option-form selects and nested has-many repeaters. Cyclic conditions also fail boot. Errors identify the incompatible field:
 
 ```text
 the `label` field of the `addresses` repeater's items can't be `unique`, which only a model's column can be
@@ -178,25 +174,29 @@ the `label` field of the `addresses` repeater's items can't be `unique`, which o
 
 ## Layout
 
-By default each item is a card under a heading: the value of its [`item_label`](#item_label) field, or "Item 2" while that is blank.
+Cards show their item-label value, falling back to a label such as **Item 2**.
 
 ### `table`
 
-Makes each item a row of a table, whose columns head the item form's components in their order. A cell holds its field without the label, which the column's header shows and screen readers still read. A table wider than the page scrolls sideways. The panel fails to boot when the table has another number of columns than the item form has components:
+Displays items as table rows with one column per item-form component. Headers replace visible cell labels while retaining accessible names. Wide tables scroll horizontally. A component-count mismatch stops boot:
 
 ```text
 the `addresses` repeater's table has 3 columns for the 6 components of its items
 ```
 
-A `TableColumn` takes `mark_as_required()`, which puts the required mark in its header, `hidden_header_label()`, which leaves the header to screen readers, `wrap_header()`, `alignment(Alignment::End)`, and `width("8rem")`, a CSS length. See [`Repeater::has_many`](#repeaterhas_many) for a table of an order's items.
+`TableColumn` supports `mark_as_required`, `hidden_header_label`, `wrap_header`, `alignment` and CSS `width`. The [has-many example](#repeaterhas_many) uses table rows for order items.
+
+[`table` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.table)
 
 ### `grid`
 
-Sets the cards side by side, in as many of these columns as keep 14 rem each in the list's container, or in a `Responsive` count of them.
+Places cards in numeric or responsive columns. Numeric counts fit as many 14 rem columns as the container allows.
+
+[`grid` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.grid)
 
 ### `simple`
 
-Reduces each item to its one field, which shows alone between the item's handle and its buttons, with no card and no heading. The items stay objects of the struct, as `[{ "street": .. }]`, so the column keeps its type.
+Displays one field per item without a card or heading. Values remain objects, such as `[{ "street": .. }]`.
 
 ```rust,standalone_crate
 # use app::*;
@@ -208,79 +208,113 @@ Repeater::new(Customer::addresses).simple(TextInput::new(Address::street).requir
 # fn main() {}
 ```
 
+[`simple` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.simple)
+
 ### `compact`
 
-Fits the items, a table's cells or the cards, into less room.
+Reduces card or cell spacing.
+
+[`compact` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.compact)
 
 ### `item_label`
 
-Heads each item with its value of a field of the struct, as `item_label(Address::label)` reads "Home".
+Uses an item field's value as its heading, such as `Address::label` for **Home**.
+
+[`item_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.item_label)
 
 ### `item_numbers`
 
-Starts each item's heading with its position, as "2. Office".
+Prefixes headings with positions, such as **2. Office**.
+
+[`item_numbers` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.item_numbers)
 
 ### `without_item_label_truncation`
 
-Wraps a heading longer than its line, rather than ending it in an ellipsis.
+Wraps long headings instead of truncating them.
+
+[`without_item_label_truncation` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.without_item_label_truncation)
 
 ## Adding and deleting
 
 ### `add_action_label`
 
-Words the button under the list that adds an item, rather than "Add to" and the field's label.
+Replaces the add button's default label of **Add to** followed by the field label.
+
+[`add_action_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.add_action_label)
 
 ### `add_action_alignment`
 
-Places that button at `Alignment::Center` or `Alignment::End` of the row under the list, rather than at its start.
+Places the add button at `Alignment::Center` or `End` instead of `Start`.
+
+[`add_action_alignment` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.add_action_alignment)
 
 ### `add_between`
 
-Also sets a button between each two items, which adds an item there. A table or a grid adds at its end alone.
+Adds insertion controls between cards. Table and grid modes add only at the end.
+
+[`add_between` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.add_between)
 
 ### `min_items`
 
-Requires at least that many items, with the `min_items` rule. A form without a value starts with that many blank items.
+Requires a minimum count and initializes an unfilled form with at least that many blank items.
+
+[`min_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.min_items)
 
 ### `max_items`
 
-Allows at most that many items, with the `max_items` rule. The add and clone buttons stop at the maximum.
+Limits the count in validation and disables adding or cloning beyond it.
+
+[`max_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.max_items)
 
 ### `default_items`
 
-Starts a form without a value, such as a create page's or an action's modal, with that many items of the item form's defaults, or with `min_items` when that's more, so a modal that needs an item opens with one. An edit page shows the record's items, however few. The panel fails to boot when a form would start with more items than `max_items`:
+Initializes an unfilled form with the requested number of items using their defaults, raised to `min_items` if necessary. Edit uses the record's items. An initial count above `max_items` stops boot:
 
 ```text
 the `addresses` repeater starts with 6 items, but holds at most 5
 ```
 
+[`default_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.default_items)
+
 ### `cloneable`
 
-Adds a button that copies an item right after it.
+Adds a control to copy an item immediately after itself.
+
+[`cloneable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.cloneable)
 
 ### `collapsible`
 
-Lets the user fold each card down to its heading. Items start expanded.
+Allows cards to collapse to headings, starting expanded.
+
+[`collapsible` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.collapsible)
 
 ### `collapsed`
 
-Makes the items collapsible and starts them folded. A folded item unfolds when one of its fields has an error.
+Allows collapsing and starts folded. Validation errors expand affected items.
+
+[`collapsed` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.collapsed)
 
 ### `without_adding`
 
-Leaves out the buttons that add items. `max_items` still validates what a save submits.
+Hides add controls. Use `max_items` to constrain submitted values on the server.
+
+[`without_adding` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.without_adding)
 
 ### `without_deleting`
 
-Leaves out the buttons that delete items. `min_items` still validates what a save submits, and a has-many repeater keeps the related records a save leaves out.
+Hides delete controls. Use `min_items` for a submitted-count requirement. Has-many saves also retain omitted related records when deletion is disabled.
+
+[`without_deleting` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.without_deleting)
 
 ### `requires_delete_confirmation`
 
-Asks the user to confirm before an item goes, for items that take a while to fill in.
+Asks before removing an item.
+
+[`requires_delete_confirmation` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.requires_delete_confirmation)
 
 ### `extra_item_actions`
 
-Adds [client actions](form-actions.md#client-actions) of the item struct to each item, beside its own buttons, and the browser runs them on that item's values: `ClientAction::copy` copies a field's value, and `ClientAction::set` fills a field from another. A JSON list's items have no key a server action could name, so items take browser actions alone. The panel fails to boot on an action that names a field the item form doesn't hold.
+Adds [client actions](form-actions.md#client-actions) operating on the item's values. They can copy a field or fill it from another. An action referencing a field absent from the item form stops boot.
 
 ```rust,standalone_crate
 # use app::*;
@@ -295,31 +329,41 @@ Repeater::new(Customer::addresses)
 # fn main() {}
 ```
 
+[`extra_item_actions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.extra_item_actions)
+
 ## Ordering
 
-Every item has a handle, the grip at the start of its heading, row or line, by which the user drags it. The handle is a button, so the keyboard reaches it too: Space or Enter picks the item up, the arrow keys move it, Home and End take it to the start or the end, Space or Enter drops it, and Escape puts it back. Screen readers hear each step in the panel's language, such as "Dropped Office at position 1 of 3.". A move changes the field once, as the item drops.
+Drag a card, row or line by its handle. Keyboard users pick it up with Space or Enter, move with arrows, Home or End, and drop with Space or Enter. Escape restores its position. Movement is announced in the panel language, and dropping produces one field change.
 
 ### `without_reordering`
 
-Keeps the items in the order they were added, for a list whose order means nothing.
+Removes movement controls and retains insertion order.
+
+[`without_reordering` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.without_reordering)
 
 ### `reorderable_with_buttons`
 
-Adds buttons beside the handle that move an item up and down, for a user who moves it by a step or two.
+Adds up/down controls beside the handle.
+
+[`reorderable_with_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.reorderable_with_buttons)
 
 ## Limits
 
 ### `max_items_for_processing`
 
-A repeater processes 500 items at most. A save that submits a longer list, or an edit page that loads one, fails with a `413` before any item is validated. `max_items_for_processing(n)` sets another limit. It isn't `max_items`, which is a rule whose message the user sees.
+Sets the processing limit, which defaults to 500. Oversized submissions or stored lists loaded for display return `413` before item validation. This differs from the user-facing `max_items` rule.
+
+[`max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.max_items_for_processing)
 
 ### `without_max_items_for_processing`
 
-Processes every item, however many.
+Removes the processing limit.
+
+[`without_max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.without_max_items_for_processing)
 
 ## `Repeater::has_many`
 
-Edits the records of a `#[has_many]` relation rather than a JSON column, and its `schema` takes a form of the related model. An order's items are records of their own, which the order's form edits in a table:
+Edits related records using a form bound to their model:
 
 ```rust,standalone_crate
 # use app::*;
@@ -347,25 +391,23 @@ Repeater::has_many(Order::items)
 # fn main() {}
 ```
 
-Once the order is written, the save writes the items inside the same transaction, through the related model's setters, so its hooks and events run on each:
+After saving the owner, the transaction updates items carrying one of its related keys, creates items without a matching key through the relation, and deletes omitted records unless deletion is disabled. Unchanged items write nothing. Model setters, hooks and events run for each write.
 
-- an item that carries the key of one of the order's items updates it, and an item that changes nothing writes nothing;
-- any other item, such as one the user added or cloned, creates a record through the relation, which fills in its foreign key;
-- a related record that no item names is deleted, unless the repeater has [`without_deleting`](#without_deleting).
+The related resource's policy authorizes every create, update and delete. A missing resource stops boot; a denial returns `403` and rolls back the owner and all children. File uploads and nested has-many repeaters are rejected in these item forms.
 
-The policy of the related model's resource authorizes each of these writes, `create`, `update` or `delete`, so the panel needs a resource for `OrderItem` and fails to boot without one. A denial is a `403` that rolls back the whole save: the order, and every item written before the denial. The items take every kind of field, file uploads included, and a has-many repeater inside them writes its own records in the same transaction, after their parent.
-
-A has-many repeater suits a few records that mean something only with their owner and are edited with it in one save, as an order's lines are. Many records, or records that need a table, a query scope or actions of their own, belong in a [relation manager](../resources/relation-managers.md).
+Choose a [relation manager](../resources/relation-managers.md) when records need their own search, filters, pagination, scoped list or actions. Has-many repeaters suit a few records edited together with their owner.
 
 [`Repeater::has_many` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.has_many)
 
 ### `order_column`
 
-Keeps the items' order in an integer column of the related model, into which each save writes each item's position from 1, and by which the edit page lists the records. It lets the user reorder the items; without it, they follow the order of their keys and don't move. A column that isn't an integer fails to compile.
+Stores positions from 1 in an integer column and reads items in that order. It enables reordering; without it, items follow their keys. Noninteger columns fail compilation.
+
+[`order_column` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.order_column)
 
 ## Testing
 
-Send the items with [`FormData`](../testing/forms.md), as values of the struct. An item's error carries its path:
+Submit item values with [`FormData`](../testing/forms.md) and assert errors at their indexed paths:
 
 ```rust,no_run,test_harness {title="tests/customers.rs"}
 use app::admin::resources::CustomerResource;

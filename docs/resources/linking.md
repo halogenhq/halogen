@@ -1,6 +1,6 @@
 ---
 title: Link to a resource's pages
-description: Build typed URLs to a resource's list, Create, Edit and View pages, to an action's modal and to a prefilled create form.
+description: Build typed resource URLs across panels, open action modals, and prefill create forms.
 type: how-to
 related:
   - resources/labels-and-urls
@@ -11,13 +11,13 @@ prerequisites:
   - resources
 ---
 
-Link a notification to the order it's about, open **Mark as shipped** from an email, or start a new order with its customer already chosen, with URLs the compiler checks.
+Build resource links with typed route keys for notifications, actions and prefilled create forms.
 
-Before you start: a resource's URLs come from its slug and the panel's path, as [Set labels, URLs and navigation](labels-and-urls.md) describes.
+Before you start: [Set labels, URLs and navigation](labels-and-urls.md) explains the segments used in these URLs.
 
 ## Link to one of a resource's pages
 
-Every resource has `url`, which takes a `ResourcePage` and returns the page's absolute URL. A notification about an order links to its edit page:
+Call the resource's `url` helper with a `ResourcePage`. This notification links to an order's Edit page:
 
 ```rust,standalone_crate {title="src/notifications.rs"}
 # use app::*;
@@ -41,14 +41,14 @@ pub fn about_order(
 # fn main() {}
 ```
 
-| `ResourcePage` | The page |
+| Variant | Destination |
 |---|---|
-| `Index` | The list |
-| `Create` | The create page |
-| `Edit(&key)` | A record's edit page |
-| `View(&key)` | A record's View page |
+| `Index` | List |
+| `Create` | Create form |
+| `Edit(&key)` | Edit record |
+| `View(&key)` | View record |
 
-The key is typed as the model's route key: an order's number and a product's slug are `String`s, a customer's key is its `i64` id. A key of another type fails to compile:
+The helper expects the model's route-key type: an order number or product slug is a `String`; a customer id is an `i64`. A product id can't stand in for its slug:
 
 ```rust,compile_fail,standalone_crate
 # use app::*;
@@ -64,21 +64,17 @@ fn edit_url(product: &Product) -> laravel::Result<String> {
 # fn main() {}
 ```
 
-`url` fails only when the panel isn't registered, so in a request it always returns the URL.
+The helper returns an error if the requested panel isn't registered.
 
 ## Know where a URL points
 
-The URL follows the resource wherever it lives:
+Tenant-aware URLs use the request's tenant, including its [domain](../panels/tenant-domains.md). Jobs dispatched by that request retain its tenant context. Without request or job context, links use the panel path, which routes users to their default tenant. See [Multi-tenancy](../panels/tenancy.md).
 
-- In a panel with [tenants](../panels/tenancy.md), it sits under the request's tenant, as `/admin/acme/orders/10263/edit`, or on the tenant's own host with a [tenant domain](../panels/tenant-domains.md). In a job that a request dispatched, it sits under that request's tenant. Outside both, it is the panel's own path, which leads the user to their default tenant.
-- A resource in a [cluster](../panels/clusters.md) lives under the cluster's path, as `/admin/catalog/categories`.
-- A [simple resource](simple-resources.md) creates and edits in a modal over its list, so `CategoryResource::url(ResourcePage::Edit(&category.id))` gives `/admin/categories?edit=12`, which opens the modal.
-- A [nested resource's](nested-resources.md) pages live under a parent record, so its `url` takes the parent's key first: `OrderItemResource::url(&order.number, ResourcePage::Index)`.
-- A [record page](record-pages.md) builds its URL from the record, as `ShippingLabelPage::url(&order)`.
+A [cluster](../panels/clusters.md) adds its prefix. A [simple resource](simple-resources.md) uses modal queries, such as `/admin/categories?edit=12`. A [nested resource](nested-resources.md) takes the parent key first: `OrderItemResource::url(&order.number, ResourcePage::Index)`. A [record page](record-pages.md) uses its record, as in `ShippingLabelPage::url(&order)`.
 
 ## Link into another panel
 
-`url` links into the panel `halogen::Admin`. A resource that two panels register links into the other with `url_in::<P>(page)`, where `P` is that panel's ID type (see [Run several panels](../panels/multiple-panels.md)):
+`url` targets `halogen::Admin`. Use `url_in::<P>` for another panel ID:
 
 ```rust,standalone_crate {title="src/admin/links.rs"}
 # use app::*;
@@ -99,11 +95,11 @@ pub fn in_the_warehouse(order: &Order) -> laravel::Result<String> {
 # fn main() {}
 ```
 
-Code that can't name the resource's type builds the URL from the panel's user type, the panel's ID type and the resource's slug: `ResourcePage::Edit(&key).url::<User, Admin>("orders")`.
+[Run several panels](../panels/multiple-panels.md) describes ID types and registration. When your code can't name the resource type, use `ResourcePage::Edit(&key).url::<User, Admin>("orders")`.
 
 ## Open an action from a link
 
-`action_url::<A>(&key)` opens the list with the action's modal open on a record. The warehouse's daily email links each paid order to **Mark as shipped**:
+`action_url::<A>(&key)` links to the list with that record's action modal open:
 
 ```rust,standalone_crate {title="src/mail/to_ship.rs"}
 # use app::*;
@@ -118,11 +114,11 @@ pub fn ship_link(order: &Order) -> laravel::Result<String> {
 # fn main() {}
 ```
 
-The list opens the modal once the server authorizes the action as it would the run, and an action without a modal opens nothing, so a link never runs one. More in [Open an action from a link](../actions/linking.md).
+The server authorizes opening the modal. Visiting the link never runs the action; an action without a modal opens nothing. [Open an action from a link](../actions/linking.md) covers this flow.
 
 ## Start a create form with values
 
-The create page fills its fields from its URL's `fill` query, as in `/admin/orders/create?fill[customer_id]=42`, with `fill[tags][]=..` repeated for each item of a list. `create_url_with` builds such a URL from typed values. A customer's page offers **New order** with the customer already chosen:
+Use `create_url_with` to populate writable fields through typed values:
 
 ```rust,standalone_crate {title="src/admin/links.rs"}
 # use app::*;
@@ -136,7 +132,9 @@ pub fn new_order_for(customer: &Customer) -> laravel::Result<String> {
 # fn main() {}
 ```
 
-The page takes a value only for a field that a create writes, that the user may see and change, and whose column accepts the value. It ignores the rest: a value for a field hidden from the user or locked by `editable_by`, for a `fill_on_create` column, for the column that holds a record's tenant, for an extra input or for a name it doesn't know, and a value its column doesn't accept. These values only decide where the form starts, so the save validates and authorizes them like anything else the user types.
+The URL carries `fill[customer_id]=42`. List values repeat a query key such as `fill[tags][]`.
+
+Only fields the create writes and the user may see and change accept prefills. Hidden or locked fields, tenant columns, `fill_on_create` columns, extra inputs, unknown names and invalid column values are ignored. Prefills supply initial values; saving still authorizes and validates them.
 
 ## See also
 

@@ -1,6 +1,6 @@
 ---
 title: CodeEntry
-description: An entry that shows code or a JSON value in the panel's monospace font, read-only and highlighted, with a button that copies it.
+description: Display text or JSON in a read-only code block with optional highlighting and a copy button.
 type: reference
 related:
   - infolists/entry-basics
@@ -13,11 +13,11 @@ filament: CodeEntry
 preview: A product's structured data as highlighted JSON-LD with a copy button.
 ---
 
-`CodeEntry` shows code, or any JSON value, read-only in the panel's monospace font, highlighted as its language.
+`CodeEntry` displays stored text or a JSON value in a read-only code block.
 
 ## Usage
 
-Shop adds JSON-LD to a product's store page for search engines, and the product's View page shows it as JSON:
+Show a product's structured data as JSON in the resource's `infolist`:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -37,40 +37,36 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
 # fn main() {}
 ```
 
-The function is the resource's `infolist` (see [Infolists](index.md#an-infolist-in-a-resource)).
+**Binds to:** any model column. Strings keep their stored text; other values are serialized as JSON with two-space indentation.
 
-**Binds to:** a column of any type. A text column shows its text exactly as stored, and any other value, such as a `Json<T>` column, shows as JSON, indented by two spaces.
-
-The highlighter loads in a separate chunk on the first page that shows code. Pages without code do not download it. A screen reader announces the code by the entry’s label.
+[Infolists](index.md#an-infolist-in-a-resource) shows where this function belongs in a resource.
 
 ## Options
 
 | Method | Takes | Does |
 |---|---|---|
-| [`language`](#language) | `Language` | Highlights the code |
-| [`copyable`](#copyable) | | A button that copies the code |
+| [`language`](#language) | `Language` | Selects syntax highlighting |
+| [`copyable`](#copyable) | — | Adds a copy button |
 
-`CodeEntry` also takes every [entry option](entry-basics.md), such as `label`, `placeholder` and `column_span_full`. It can sit among a form's fields too (see [Entries in forms](entry-basics.md#entries-in-forms)).
+`CodeEntry` accepts the shared [entry options](entry-basics.md), including support for [entries in forms](entry-basics.md#entries-in-forms).
 
 ## Code
 
 ### `language`
 
-Highlights the code as a language: `Language::Json`, from `halogen::form`. Without one, the code shows as plain text in the monospace font.
+Set `Language::Json`, imported from `halogen::form`, to highlight JSON. Without a language, the block displays plain monospace text. The highlighter loads in a separate chunk when code first appears; assistive technology identifies the block by its entry label.
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.CodeEntry.html#method.language)
 
 ### `copyable`
 
-Adds a button after the code that copies it, as the page shows it, and confirms with a toast.
+Add a button that copies the stored text or serialized value and confirms with a toast. An array copies its items separated by commas; other JSON objects copy with two-space indentation.
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.CodeEntry.html#method.copyable)
 
 ## Testing
 
-The page receives the value as the record holds it: a text column's text, or a JSON column's value, which `assert_infolist_entry_state` compares as JSON. [Entry basics](entry-basics.md#testing) shows a whole test, and [Test resource pages and writes](../testing/resources.md) covers the rest.
-
-Shop places structured data in a lazy section. Reload that section before checking its value:
+Shop puts structured data in a lazy section. Reload `lazyEntries.search-engines`, then check its `values.structured_data` prop. The assertion compares the stored string, before syntax highlighting. See [Entry basics](entry-basics.md#testing) and [Test resource pages and writes](../testing/resources.md) for response assertions.
 
 ```rust,no_run,test_harness {title="tests/product_view.rs"}
 use app::admin::resources::ProductResource;

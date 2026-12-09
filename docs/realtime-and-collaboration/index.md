@@ -1,6 +1,6 @@
 ---
 title: Realtime and collaboration
-description: How a panel keeps several people's screens in step, and which stores it keeps of what they share beside the records.
+description: Keep shared records current across browsers, merge concurrent work, and store discussions, rich-text drafts and activity beside your records.
 type: concept
 related:
   - realtime-and-collaboration/set-up
@@ -12,22 +12,22 @@ prerequisites:
   - core-concepts/writes
 ---
 
-The shop's team edits the same records at once. Halogen tells each browser when a record changes, then reloads it as the person reading it. Lists stay current, forms keep unsaved input, and discussions sit beside the work they describe.
+Halogen keeps the shop's team working from the same records. A write tells other browsers which record changed. Each browser fetches what its own user may read, while forms preserve unsaved input and identify conflicting edits.
 
 ## The browser reloads as its own user
 
-| Change | What the other browser does |
+| What happens | What another browser shows |
 |---|---|
-| A record is written | Shows a refresh pill on its list |
-| An open record is saved | Merges saved fields into its edit form |
-| A live widget's source changes | Reloads that widget |
-| A notification is broadcast | Shows a toast and refreshes the bell's count |
+| A resource record changes | A refresh pill on the list |
+| An open record is saved | Saved values in untouched fields and conflicts in edited fields |
+| A live widget's source changes | The widget's refreshed content |
+| A notification is broadcast | A toast and a refreshed bell count |
 
-A record-change broadcast carries identifiers and whether the record was deleted. Each browser reloads through its user's query scope, projection and policies. A field hidden from staff stays hidden when an admin changes it.
+The record-change event carries identifiers and a deletion flag. Reloading applies the reader's query scope, projection and policies, so an admin's save doesn't expose a field hidden from staff.
 
 ## Broadcasting connects open pages
 
-Turn on broadcasting and configure the application's Reverb connection:
+Enable broadcasting on the panel and configure the application's Reverb connection:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -45,36 +45,38 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Resource lists and edit forms subscribe without further configuration. A list offers **3 updated · Refresh** instead of moving rows under the pointer. `Table::auto_refresh()` makes it reload on changes. List reloads are throttled to two seconds.
+Resource lists and edit forms subscribe automatically. Lists collect changes behind **3 updated · Refresh**; `Table::auto_refresh()` reloads them without waiting for a click. Table widgets and navigation badges follow their resources. Other widgets choose their sources with `live::<Order>()`.
 
-Table widgets follow their resources. Other widgets opt in with `live::<Order>()`, for example, and navigation badges follow their resource's writes. Edit forms show who else is present, take saved values in untouched fields and mark conflicts in fields you changed.
+Edit forms show the people present and the fields they're using. A save merges into each open form field by field. A collaborative rich editor shares typing and carets within one field, while its document remains a draft until a form saves.
 
-Without a configured Reverb connection, a broadcasting panel's lists poll every 15 seconds. Forms and badges load with the page; widgets can use their own polling interval. Broadcasts use the queue, so run a worker beside Reverb.
+A broadcasting panel without a configured Reverb connection polls lists every 15 seconds. Widgets can poll at their configured intervals; forms and badges load with the page. Record-change broadcasts use the queue, so Reverb needs a queue worker alongside it.
 
 ## Shared work lives beside the records
 
-| Store | What it keeps | Panel method |
-|---|---|---|
-| Activity log | Who wrote, acted or signed in, with field changes | `activity_log::<ActivityEntry>()` |
-| Discussions | Threads, replies and mentions on records and pages | `discussions::<DiscussionMessage>()` |
-| Collaboration drafts | A rich editor's shared document before a save | `collaboration_drafts::<CollaborationDraft>()` |
+Your application's database holds each store:
 
-Each store lives in your application's database. The activity log needs no broadcaster. Discussions poll without one. Collaborative editors need Reverb to share drafts and otherwise behave as plain editors.
+| Store | Contents | Panel method |
+|---|---|---|
+| Activity log | Writes, actions and security events with field changes | `activity_log::<ActivityEntry>()` |
+| Discussions | Messages, replies and mentions on a record or page | `discussions::<DiscussionMessage>()` |
+| Collaboration drafts | Shared rich-text documents awaiting a save | `collaboration_drafts::<CollaborationDraft>()` |
+
+Activity logging works without broadcasting. Discussions poll when they have no live connection. Collaborative fields act as plain editors without Reverb.
 
 ## Why it works this way
 
-Broadcasting values would require a separate projection for each recipient. Reloading through the page's own handler applies the same access checks as opening it. The default refresh pill also keeps rows still while someone chooses an action.
+A page reload uses the same authorization path as opening that page. Sending record values over a shared channel would need a separate projection for every recipient. The refresh pill lets users choose when list rows move while they're selecting records or actions.
 
 ## Guides
 
-- [Set up broadcasting](set-up.md): the Reverb connection, the queue, the channels and what each user may join.
-- [Keep lists, records and widgets live](live-data.md): the refresh pill, `auto_refresh`, live widgets and badges, polling.
-- [Show who else is editing](presence.md): avatars on a form and on its fields, and merging another user's save.
-- [Write rich text together](collaborative-editing.md): a shared draft with live carets that saves through the normal update.
-- [Discuss records and pages](discussions.md): threads, mentions and notifications that reach only those who may read.
-- [Keep an activity log](activity-log.md): who did what, a timeline on each View page, and the Activity page.
+- [Set up broadcasting](set-up.md): connect Reverb, run the queue and authorize channels.
+- [Keep lists, records and widgets live](live-data.md): choose refresh behavior and polling intervals.
+- [Show who else is editing](presence.md): follow other editors and resolve field conflicts.
+- [Write rich text together](collaborative-editing.md): configure shared drafts and carets.
+- [Discuss records and pages](discussions.md): add threads, mentions and notifications.
+- [Keep an activity log](activity-log.md): record writes and read their history.
 
 ## Reference
 
-- [Run realtime in production](../production/realtime.md)
-- [Test events, notifications and realtime](../testing/events-and-notifications.md)
+- [Run realtime in production](../production/realtime.md): operate the connection and workers.
+- [Test events, notifications and realtime](../testing/events-and-notifications.md): assert broadcasts and shared work.

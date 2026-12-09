@@ -8,35 +8,31 @@ related:
   - project/contributing
 ---
 
-Report a vulnerability in Halogen privately, through [GitHub's private vulnerability reporting](https://github.com/halogenhq/halogen/security/advisories/new) for the `halogenhq/halogen` repository. Never report one in a public issue, pull request or discussion.
+Report a Halogen vulnerability through [GitHub’s private vulnerability reporting](https://github.com/halogenhq/halogen/security/advisories/new) for `halogenhq/halogen`; keep the report out of public issues, pull requests and discussions.
 
 ## What to include
 
-| Item | Example |
+| Information | What to send |
 |---|---|
-| The crate or package | `halogen`, `halogen-macros`, `halogen-schema`, `halogen-react`, `@halogenhq/core`, `@halogenhq/react` or `@halogenhq/conformance` |
-| The version or commit | `0.2.0`, or the commit on `main` |
-| How to reproduce it | A resource, a request, or a test that shows it, ideally over [Shop](../getting-started/example-apps.md) |
-| What an attacker gains | Records they may not read, a write a policy should refuse, a script that runs in another user's session |
+| Affected component | The crate or npm package: `halogen`, `halogen-macros`, `halogen-schema`, `halogen-react`, `@halogenhq/core`, `@halogenhq/react` or `@halogenhq/conformance` |
+| Version | The package version or repository commit |
+| Reproduction | The resource declaration, request or test that demonstrates the problem; [Shop](../getting-started/example-apps.md) provides a shared starting point |
+| Impact | What an attacker can read, write or execute, and the access they need to do it |
 
-One version covers every crate and package, so the version you name places the report in all of them ([Version support](versions.md#one-version-for-every-piece)).
+The packages share a release version. [Version support](versions.md#one-version-for-every-piece) describes how their versions fit together.
 
 ## What happens next
 
-1. The maintainers confirm the report with you in the advisory's private thread.
-2. They fix it in every version that gets security fixes, as [Version support](versions.md#security-fixes) lists.
-3. They publish a GitHub security advisory with the release that fixes it, and credit you unless you ask them not to.
+The maintainers confirm the report in the advisory’s private thread and prepare a fix for each version covered by the [security support policy](versions.md#security-fixes). They publish the advisory with the release containing the fix. The advisory credits you unless you ask otherwise.
 
 ## Halogen or Laravel for Rust
 
-A vulnerability in Laravel for Rust itself belongs to [its project](https://github.com/laravel/rust-framework). When you aren't sure which side it's on, report it to Halogen, and the maintainers pass it on.
+Report vulnerabilities in Laravel for Rust to [its project](https://github.com/laravel/rust-framework). If the affected component is uncertain, report to Halogen; the maintainers pass framework reports to that project.
 
 ## What the panel protects
 
-[Security](../production/security.md) describes what the panel protects with no code of yours and what stays your application's job: authorization on every read and write, scoped queries, validated input, sanitized HTML, upload and export protections, CSRF and throttling, processing caps, the [Content Security Policy](../production/csp.md) and the boot check. A report that the panel fails one of those protections is a vulnerability; a policy of your application that allows too much isn't Halogen's.
+The [security guide](../production/security.md) describes Halogen’s authorization, query scoping, validation, HTML sanitization, upload and export protections, CSRF handling, throttles and processing limits. The [Content Security Policy](../production/csp.md) describes the browser’s script and style restrictions.
 
-## See also
+Include the policy and configuration involved in a report. They help distinguish a failure to enforce an application’s rule from a rule that grants the reported access.
 
-- Concept: [Security](../production/security.md)
-- Reference: [Version support](versions.md)
-- How-to: [Contributing](contributing.md)
+For support coverage, consult [Version support](versions.md). For development checks and repository conventions, consult [Contributing](contributing.md).

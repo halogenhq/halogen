@@ -13,7 +13,7 @@ prerequisites:
 filament: Forms
 ---
 
-A form is how a panel user creates and changes records: fields bound to your model's columns, arranged by layouts, checked and written by the server. You declare it once in Rust, and Halogen builds every page that shows it.
+Forms collect the values a panel user creates or edits. You bind fields to typed model columns, arrange them in layouts and declare their rules in Rust. The server authorizes, validates and writes each submission.
 
 ```mermaid
 flowchart LR
@@ -23,11 +23,11 @@ flowchart LR
     Check --> Write[Model write]
 ```
 
-The fields bind to columns. The page gathers input, then the server checks it before the model writes it.
+Typed columns select compatible fields. The form sends input to server validation and authorization before the model writes it.
 
 ## A form in a resource
 
-A resource's `form` function takes an empty `Form` of its model and returns it with its components:
+A resource's `form` method receives an empty `Form<Model>` and returns its fields and layouts:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -58,25 +58,22 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-From this, the panel builds the customer's create and edit pages, and the View page shows the same fields read-only unless the resource gives it an [infolist](../infolists/index.md).
+Halogen uses that definition on Create and Edit. View displays it read-only unless the resource defines an [infolist](../infolists/index.md).
 
 ## Fields bound to typed columns
 
-Every field names its column with a typed value, such as `Customer::email`, never with a string, and compiles only on the column types it can edit: `Toggle::new(Customer::name)` is a compile error whose note names the fields that take a `bool`. Options follow the type too, so `min_value` exists on a number and `email` on text.
-
-The field decodes what the browser sends as its column's Rust type, so a value of the wrong type is an error on the field and never reaches the database. The model's setter writes it, so the model's own hooks and events run as for any other write.
+A field identifies its column with a value such as `Customer::email`. The compiler rejects incompatible fields and methods: a toggle requires a boolean, while numeric bounds require numbers. The server decodes submitted values into the column's Rust type before calling its setter. Model hooks and events participate in the write.
 
 ## The server decides what's written
 
-A field's rules join the server's validation, and each error shows under its field in the server's words. A field that a page hides or disables, or that a policy keeps from the user, submits nothing, and the server neither validates nor writes it. Conditions run twice: in the browser as the user types, with no request, and on the server when the form saves. At boot, the panel checks fields bound to required model columns. Each needs a create requirement, a default or a server-owned value.
+The browser evaluates conditions while users type; the server evaluates them again on save. Hidden, disabled and unauthorized fields are excluded from validation and writes. Each validation error appears beneath its field. At boot, required model columns must have a create requirement, a default or a server assignment.
 
 ## The same fields everywhere
 
-The same fields, rules and layouts build every form of the panel: an [action's modal](../actions/modals.md), a [schema page](../panels/schema-pages.md) such as a settings page, and a [dashboard's filters](../dashboards-and-widgets/dashboards.md). There, a field binds to a key of a struct that derives `halogen::Input` instead of a model's column, and a resource's form takes such keys too, as [extra inputs](extra-inputs.md). Layouts follow the width of the container they sit in, so one form lays out alike on a page, in a modal and on a phone.
+[Action modals](../actions/modals.md), [schema pages](../panels/schema-pages.md) and [dashboard filters](../dashboards-and-widgets/dashboards.md) bind fields to keys from a struct deriving `halogen::Input`. Resource forms can include those keys as [extra inputs](extra-inputs.md). Layouts respond to their container width, so the same definition fits pages, modals and narrow screens.
 
 ## Guides
 
-- [Field basics](field-basics.md): labels, hints, defaults and the grid
 - [Validate input](validation.md)
 - [Show, hide and disable fields](conditions.md)
 - [Make options follow other fields](dependent-options.md)
@@ -88,6 +85,8 @@ The same fields, rules and layouts build every form of the panel: an [action's m
 - [Lay out a form](layout.md)
 
 ## Reference
+
+[Field basics](field-basics.md) covers the options shared by fields.
 
 Fields: [`TextInput`](text-input.md), [`Textarea`](textarea.md), [`OneTimeCodeInput`](one-time-code-input.md), [`Select`](select.md), [relationship selects](relationship-select.md), [`CheckboxList`](checkbox-list.md), [`Radio`](radio.md), [`ToggleButtons`](toggle-buttons.md), [`Toggle`](toggle.md), [`Checkbox`](checkbox.md), [`DateTimePicker` and `DatePicker`](date-time-picker.md), [`DateRangePicker`](date-range-picker.md), [`TimePicker`](time-picker.md), [`ColorPicker`](color-picker.md), [`Slider`](slider.md), [`Hidden`](hidden.md), [`FileUpload`](file-upload.md), [`RichEditor`](rich-editor.md), [`MarkdownEditor`](markdown-editor.md), [`CodeEditor`](code-editor.md), [`TagsInput`](tags-input.md), [`KeyValue`](key-value.md), [`Repeater`](repeater.md), [`Builder`](builder.md).
 

@@ -14,7 +14,7 @@ filament: Radio
 preview: An order's form ending in three shipping methods, Standard, Express and Pickup, each with its delivery time, and Express chosen.
 ---
 
-`Radio` is a field that picks one value from a few options, all shown at once as radio buttons.
+`Radio` presents a single choice as a set of radio buttons.
 
 ![An order's shipping method as three radio buttons, Standard, Express and Pickup, each with its delivery time under its label](/previews/forms/radio.png)
 
@@ -55,16 +55,14 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The radio writes the chosen option's value: `"express"` for `ShippingMethod::Express`, the variant's serde name. It allows only its options' values, so the server refuses any other with the field's error. A radio shows every option at once, which suits two to five of them; for more, a [`Select`](select.md) takes less room.
+A shipping method saves its serde value, such as `"express"`. The server rejects values outside the configured options. Use a [`Select`](select.md) when displaying every choice would take too much space.
 
-**Binds to:** any column that a form writes and that holds one value: text, a number, a `bool`, an enum, or an `Option` of one.
+**Binds to:** writable scalar columns, including nullable text, numbers, booleans and enums.
 
-**Boot check.** A radio on a list column stops the panel's boot with "the `newsletters` radio chooses one value, but its column holds a list: use a multiple select".
-
-**Compiles only where its options make sense.** `boolean` exists on a `bool` column alone, and `enum_options` on a column of a type that implements `HasOptions`:
+**Compiles only on:** a boolean column for `boolean`, or a type implementing `HasOptions` for `enum_options`.
 
 <details>
-<summary><code>boolean()</code> on a column that isn't a <code>bool</code></summary>
+<summary>Boolean options on a non-boolean column</summary>
 
 ```text
 error[E0277]: a boolean component can't show a column of type `OrderStatus`
@@ -78,6 +76,8 @@ error[E0277]: a boolean component can't show a column of type `OrderStatus`
 ```
 
 </details>
+
+A list column fails the boot check with "the `newsletters` radio chooses one value, but its column holds a list: use a multiple select".
 
 ## Options
 
@@ -93,13 +93,13 @@ error[E0277]: a boolean component can't show a column of type `OrderStatus`
 | [`columns`](#columns) | a number, or `Responsive` | Lays the options out in columns |
 | [`grid_direction`](#grid_direction) | `GridDirection` | Fills the columns across or down |
 
-`Radio` also takes every [field option](field-basics.md), such as `label`, `required`, `helper_text` and `hidden_on`.
+`Radio` also takes every [field option](field-basics.md).
 
 ## Options and values
 
 ### `options`
 
-Sets the options as `(value, label)` pairs, in the order shown. A value serializes to a string, a number or a boolean of the column's type.
+Supplies `(value, label)` pairs in display order. Each value must serialize to a string, number or boolean that the column can hold.
 
 ```rust,standalone_crate
 # use app::*;
@@ -116,13 +116,13 @@ Radio::new(Order::shipping_method).options([
 # fn main() {}
 ```
 
-A value the column can't hold, two options with one value, or a boolean mixed with other values stop the panel's boot with a message that names the radio. So does setting the options twice.
+Invalid values, duplicate values, mixed boolean and non-boolean options, or a second options declaration stop boot. The error identifies the field.
 
 [`options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.options)
 
 ### `enum_options`
 
-Offers every variant of the column's enum, in declaration order, labelled by its `HasLabel`. The enum derives `halogen::HasLabel` and `halogen::HasOptions`.
+Lists variants in declaration order, using their `HasLabel` labels. Derive both `halogen::HasLabel` and `halogen::HasOptions` on the enum.
 
 ```rust,standalone_crate
 # use app::*;
@@ -140,7 +140,7 @@ Radio::new(Order::shipping_method).enum_options()
 
 ### `boolean`
 
-Offers **Yes** and **No** on a `bool` column, labelled with the panel's messages `values.true` and `values.false` in the request's language. For words of your own, write `options([(true, "…"), (false, "…")])`.
+Supplies **Yes** and **No**, translated through the request's `values.true` and `values.false` messages. For other labels, provide `(true, label)` and `(false, label)` with `options`.
 
 ```rust,standalone_crate
 # use app::*;
@@ -158,13 +158,13 @@ Radio::new(Order::gift_wrap).boolean().label("Gift wrap").inline()
 
 ### `default`
 
-The option a create page starts with chosen, which a create also writes when its input leaves the field out. A default the column can't hold stops the panel's boot.
+Selects a create default and supplies it when a create request omits the field. A value incompatible with the column stops boot.
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.default)
 
 ### `default_with`
 
-Works the default out when the create page opens, from the user who opens it. The closure takes the panel's user type; a value the column can't hold is a server error when the page opens.
+Computes that default from the panel user when the create page opens. An incompatible result causes a server error.
 
 ```rust,standalone_crate
 # use app::*;
@@ -190,7 +190,7 @@ Radio::new(Order::shipping_method)
 
 ### `descriptions`
 
-Sets a line of text under the labels of some options, as `(value, text)` pairs, most often an enum's `descriptions()` from `#[derive(halogen::HasDescription)]`. Set the options first: a pair whose value isn't among them stops the panel's boot.
+Adds text beneath option labels. Declare the options first, then supply matching `(value, text)` pairs or the enum's `descriptions()` from `HasDescription`. A description for an unknown option stops boot.
 
 ```rust,standalone_crate
 # use app::*;
@@ -211,7 +211,7 @@ Radio::new(Order::shipping_method)
 
 ### `disable_option_when`
 
-Shows the options for which the closure holds without letting anyone choose them, and the server refuses a write that chooses one with a `422`. The closure gets each option's value as text: `"true"` and `"false"` on a `boolean` radio.
+Keeps matching options visible but unavailable. The closure receives each option's string value, including `"true"` or `"false"` for booleans. Submitting a disabled option returns `422`.
 
 ```rust,standalone_crate
 # use app::*;
@@ -234,25 +234,25 @@ Radio::new(Order::shipping_method)
 
 ### `inline`
 
-Sets the options side by side in a row, rather than one under the other.
+Arranges the buttons horizontally instead of stacking them.
 
 [`inline` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.inline)
 
 ### `columns`
 
-Lays the options out in columns, filled row by row. A number keeps each column at least 14 rem wide, so the field's container shows as many as fit and a narrow container shows one; `Responsive` sets the count by container size, as in `Responsive::new(1).at(ContainerSize::Md, 3)`. [Lay out a form](layout.md) explains container sizes.
+Lays out choices in columns. A numeric count gives columns a 14 rem minimum and reduces the count to fit. `Responsive::new(1).at(ContainerSize::Md, 3)` chooses counts by container size; [Lay out a form](layout.md) explains those sizes.
 
 [`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.columns)
 
 ### `grid_direction`
 
-Fills the columns down each column in turn with `GridDirection::Column`, rather than across with the default `GridDirection::Row`.
+Chooses how options fill the grid. `GridDirection::Row` fills across; `GridDirection::Column` fills down.
 
 [`grid_direction` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.grid_direction)
 
 ## Testing
 
-A value outside the options never reaches the column. Send it with `update_raw`, which posts any JSON, and assert the field's error. [Test forms](../testing/forms.md) covers the helpers.
+Submit an unlisted value with `update_raw` and assert its field error. [Test forms](../testing/forms.md) explains raw requests.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;

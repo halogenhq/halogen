@@ -12,13 +12,11 @@ prerequisites:
   - tables
 ---
 
-Test which records a list shows each user, in which order and under which filters, through the query string its controls build.
+Test a list's record selection, ordering and counts through the query string its controls send.
 
-Before you start: [Test resource pages and writes](resources.md), which opens the list and reads its assertions.
+Before you start: [Test resource pages and writes](resources.md) to open a list and read its props.
 
 ## Search, sort and filter the list
-
-Before `index`, give the table the state its controls would give it, as Filament's `searchTable`, `sortTable` and `filterTable` do. The typed helpers take the model's own columns and relations:
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -67,50 +65,47 @@ async fn the_catalog_finds_the_active_headphones(
 }
 ```
 
-Each helper adds to the query string of the requests that follow it:
+Build table state before calling `index`. Typed query helpers accept the resource model's columns and relations; mixing models in the query or opening another model's list fails to compile. Record assertions use route keys, such as a product's slug.
 
-| Helper | Adds |
+| Helper | Query |
 |---|---|
 | `search("headphones")` | `search=headphones` |
 | `sort(Product::name, SortDirection::Desc)` | `sort=-name` |
-| `sort_relationship(Order::customer, Customer::name, SortDirection::Asc)` | `sort=customer__name`, for the relationship column that shows the customer's name |
-| `sort_computed("margin", SortDirection::Asc)` | `sort=margin`, for a computed column that `TextColumn::computed` names |
-| `filter(Product::status, ProductStatus::Active)` | `filter[status]=active`; a list adds each of its values, as `filter[status][]=draft`, and a date filter takes its range as text, `from..until` with either end left out, as `"2026-01-01..2026-01-31"` |
-| `filter_relationship(Product::category, headphones.id)` | `filter[category]=…`, the related record that a relationship filter picks |
-| `filter_named("low_stock", true)` | `filter[low_stock]=true`, for a [query filter](../tables/query-filter.md), a filter renamed with `name`, or a custom filter's form, whose object sets each of its keys |
-| `query([("per_page", 25), ("page", 2)])` | `per_page=25&page=2`, or any other pairs, each one encoded, brackets included |
+| `sort_relationship(Order::customer, Customer::name, SortDirection::Asc)` | `sort=customer__name` |
+| `sort_computed("margin", SortDirection::Asc)` | `sort=margin` |
+| `filter(Product::status, ProductStatus::Active)` | `filter[status]=active` |
+| `filter_relationship(Product::category, headphones.id)` | `filter[category]=…` |
+| `filter_named("low_stock", true)` | `filter[low_stock]=true` |
+| `query([("per_page", 25), ("page", 2)])` | `per_page=25&page=2` |
 
-The typed helpers accept only the model's own columns and relations: naming another model's column, mixing two models' columns in one query string, or asking for another model's list afterwards doesn't compile. A product goes by its slug, so the rows are checked by `aria.slug`. `SortDirection` comes with the prelude.
+A list-valued filter emits repeated `filter[name][]` pairs. Date filters accept `from..until`, with either endpoint optional. Use `filter_named` for a renamed filter, a custom form or a [query filter](../tables/query-filter.md). `query` encodes arbitrary pairs, including brackets. `SortDirection` is in the testing prelude.
 
 ## Open a tab, a group or a sort of several levels
 
-A tab, a group and a sort of several levels are one value each, which `query` sets:
+Use `query` for controls whose values describe more than one column:
 
-- `query([("tab", "pending")])` opens Shop's **Pending** tab of the orders, whose filter the list applies with the user's own;
-- `query([("group", "status")])` groups the list by the [group](../tables/grouping.md) of that name, and `-status` from the highest value down. The server orders the records by the group first, so a group's rows stay together from one page to the next;
-- `query([("sort", "-status,placed_at")])` sorts by up to five levels, and the server drops a level that the table doesn't offer and keeps the others;
-- `query([("search_columns[email]", "mai")])` runs a column's [own search](../tables/search.md).
+| Query pair | Effect |
+|---|---|
+| `("tab", "pending")` | Apply Shop's Pending tab alongside the user's filters |
+| `("group", "status")` | [Group](../tables/grouping.md) by status; `-status` reverses group order |
+| `("sort", "-status,placed_at")` | Sort at up to five levels, dropping unsupported levels |
+| `("search_columns[email]", "mai")` | Run a [column search](../tables/search.md) |
 
-The page answers with what it applied, which `equals` reads:
+Inspect the applied state with `equals`: `query.sort` lists names and descending flags; `query.group` is the active group or `null`; `query.searchColumns` holds accepted column searches. `groups` describes each page's groups with `key`, `title`, `start` and `count`. Group ordering comes before the selected sort so groups remain together across pages.
 
-- `query.sort` lists the levels it sorts by, each with its `name` and whether it is `descending`;
-- `query.group` holds the group's `name` and `descending`, and is `null` when the list is ungrouped, as for a group that the table doesn't offer;
-- `groups` lists the groups on this page, each with its `key`, `title`, the position of its first row in `start`, and the `count` of its rows on the page;
-- `query.searchColumns` holds the column searches that the list ran, by column.
-
-A [full-text search](../tables/search.md) orders the records by relevance when the query names no sort, and each database ranks in its own way, so a test that checks the order of its records sets a `sort`.
+Full-text relevance varies by database. Specify a sort when a test needs a repeatable record order.
 
 ## Count the records
 
-`assert_count_table_records(n)` reads the paginator's `total`, or the rows of the page under simple and cursor pagination, which count nothing. A page that the pager turns to carries the total in its URL as `total`, which the server takes rather than counting again, so a test of a deep page sends it too: `query([("page", "210"), ("total", "10001")])`.
+`assert_count_table_records(n)` checks `records.total` when present, otherwise the number of rows on the current page. Simple and cursor pagination have no total. To test navigation that carries an existing total, send it explicitly, for example `query([("page", "210"), ("total", "10001")])`.
 
-A table with a [count limit](../tables/large-tables.md) counts up to the limit and no further. Past it, `records.total` is the limit plus one, as `10001` for `count_limit(10_000)`, which the pager shows as "10,000+", and `resource.table.countLimit` holds the limit. A search or a filter that brings the list under the limit gives the exact total.
+With a [count limit](../tables/large-tables.md), an over-limit total is the limit plus one: `10001` for `count_limit(10_000)`. The renderer displays "10,000+" using `resource.table.countLimit`. A search or filter with fewer matches returns the exact count.
 
 ## Filter with a custom filter or the query builder
 
-A [custom filter](../tables/filters.md) sends the fields of its form under its name, as `filter[price][min]=50`, and `filter_named("price", json!({ "min": 50, "max": 200 }))` sets them. The resource's filter method receives them once the form's rules accept them, and a value the rules refuse leaves the list unfiltered, as though the filter were off. The chips of the custom filters that apply arrive in the page's `filterIndicators`, by filter name, each with its `label`, whether it is `removable`, and the `field` that removing it clears.
+A [custom filter](../tables/filters.md) nests its form values under its name. `filter_named("price", json!({ "min": 50, "max": 200 }))` sends `filter[price][min]` and `filter[price][max]`. Invalid form values leave that filter inactive. Inspect applied chips in `filterIndicators`, keyed by filter name, with `label`, `removable` and the `field` cleared on removal.
 
-A [query builder](../tables/query-builder.md) reads its rules from `filter[builder]`, keyed by their positions. `filter_named("builder", rules)` takes them as an object whose keys are the positions, each rule with its `constraint`, `operator` and `value`, and each "or" block as `or`, whose groups are keyed by position too:
+A [query builder](../tables/query-builder.md) takes a position-keyed object through `filter_named("builder", rules)`. Each rule names a constraint, operator and value; `or` contains position-keyed groups:
 
 ```json
 {
@@ -122,23 +117,25 @@ A [query builder](../tables/query-builder.md) reads its rules from `filter[build
 }
 ```
 
-An inverse operator ends in `.inverse`, as `starts_with.inverse`. The server checks the rules against the builder's constraints and limits, and drops the whole tree when a rule names a constraint the builder lacks or an operator the constraint doesn't have, or when the tree passes the builder's limits: the list is then unfiltered, and nothing of the tree reaches the database. A constraint whose operators can't compare its column doesn't compile.
+Use `.inverse` on an operator to negate it, such as `starts_with.inverse`. Unsupported constraints, operators or excessive tree size invalidate the whole tree, leaving it unapplied. Column types constrain the operators at compile time.
 
 ## Test saved views
 
-A panel with [saved views](../tables/saved-views.md) answers the **Views** menu's requests, which three helpers send from the list:
+Use these helpers for a table with [saved views](../tables/saved-views.md):
 
-- `save_view::<R>(choice)` saves the list's query, the one that `search`, `sort`, `filter` and `query` build ahead of it, as one of the user's views. `SavedViewChoice::new("Pending in Asia")` is a private view; `as_default()` makes it the user's default, `shared()` shares it with the team, and `layout(..)` keeps the table's column layout;
-- `update_view::<R>(&id, changes)` changes the user's view by what a `halogen::SavedViewChanges` sets: its `name`, its `state`, whether it is `shared`, and whether it `is_default`;
-- `delete_view::<R>(&id)` deletes it.
+- `save_view::<R>(choice)` stores the preceding query. `SavedViewChoice::new("Pending in Asia")` is private; `as_default()`, `shared()` and `layout(..)` set its other choices.
+- `update_view::<R>(&id, changes)` applies `halogen::SavedViewChanges` to its name, state, sharing or default status.
+- `delete_view::<R>(&id)` removes it.
 
-Each answers with a redirect back to the list, which `assert_redirect_back()` checks, and a toast. A view that isn't the user's own answers `404`, whether another user's private view or one the team shares, and so does every request to a table that is `without_saved_views()`. Sharing a view takes the policy's `share_views`, or answers `403`. An empty name or one past 255 characters, a query past 8,000 and a layout that isn't the table's are a `422`.
+Successful writes redirect back with a toast. A view owned by someone else returns `404`, including a shared view; tables with `without_saved_views()` also return `404`. Sharing requires `share_views` or returns `403`. Invalid names, queries over 8,000 characters and invalid layouts return `422`; names must contain 1–255 characters.
 
-On the list, `saved_views()` returns the menu's views, the user's own first, then the team's, with `can_share`. `saved_view(name)` returns one, with its `id`, its `state` (the `query` and the `layout`), and whether it is `shared`, the user's default (`is_default`) and their own (`is_own`). `assert_saved_view_missing(name)` passes when the user may apply no view of that name. A user's default view applies when they open the list without a query: the list redirects to the view's query, which `assert_redirect_to` checks, while a visit with a query and the list's own reloads stay where they are.
+Read the menu with `saved_views()`, which includes `can_share` and puts the user's views before shared ones. `saved_view(name)` returns its ID, query and layout state, and `shared`, `is_default` and `is_own` flags. `assert_saved_view_missing(name)` checks that no accessible view has that name.
+
+A query-free initial visit redirects to the user's default view. Explicit queries and list reloads keep their own state. Check the initial redirect with `assert_redirect_to`.
 
 ## Test a table from another source
 
-A table whose rows come from somewhere other than a model, such as the parcels that a carrier's API reports late, is a `Table` of `#[derive(halogen::Row)]` rows that a [`TableSource`](../resources/record-stores.md) fills. Test the source on its own, as a unit:
+Test an external [`TableSource`](../resources/record-stores.md) directly with typed rows and `SourceQuery`:
 
 ```rust,no_run,test_harness {title="tests/late_parcels.rs"}
 use std::collections::BTreeMap;
@@ -236,17 +233,19 @@ async fn parcels_that_tie_keep_one_order(_app: Application) -> laravel::Result<(
 }
 ```
 
-`source_problems::<User, S>(owner, &table)` lists what the table claims of the source `S` that the source can't do, a sortable column its `SORTABLE` doesn't name, a search without `SEARCHABLE` or a filter its `FILTERABLE` doesn't name, each as the sentence that fails the boot. It is empty when the source keeps every claim. `records(&query, &user)` reads a page for a `SourceQuery`, whose sort ends with the row's key, so rows whose values tie keep one order from page to page.
+`source_problems::<User, S>(owner, &table)` checks that the source's `SORTABLE`, `SEARCHABLE` and `FILTERABLE` declarations support the table's configuration. An empty result means the declarations agree; each problem is a boot-check message.
+
+Include the row key as the last sort level, as the panel's source query does. The sample checks that tied values neither repeat nor disappear between pages.
 
 ## Test the global search
 
-`global_search("aria")` asks the panel's [global search](../resources/global-search.md) what it finds for the user, and `assert_global_search()` reads the answer's groups:
+Call `global_search("aria")`, then `assert_global_search()` to inspect the [global search](../resources/global-search.md) groups:
 
-- `assert_global_search_result::<ProductResource>(&product.slug)` and `assert_global_search_result_missing::<ProductResource>(&product.slug)` check one record;
-- `assert_global_search_result_url::<ProductResource, _>(&product.slug, ResourcePage::Edit(&product.slug))` checks where its result leads;
-- `assert_global_search_group::<CustomerResource>()` and `assert_global_search_group_missing::<CustomerResource>()` check a resource's whole group, as for a user whose policy doesn't let them list its records.
+- `assert_global_search_result::<ProductResource>(&product.slug)` and `assert_global_search_result_missing` check a record.
+- `assert_global_search_result_url::<ProductResource, _>(&product.slug, ResourcePage::Edit(&product.slug))` checks its destination.
+- `assert_global_search_group::<CustomerResource>()` and `assert_global_search_group_missing` check a whole resource group.
 
-The search keeps to each resource's query scope as its list does, so test it as each role that sees different records.
+Global search uses each resource's query scope. Exercise roles whose record access differs.
 
 ## See also
 

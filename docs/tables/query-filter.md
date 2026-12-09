@@ -1,6 +1,6 @@
 ---
 title: QueryFilter (custom filters)
-description: A table filter that runs a query method of your resource, as a checkbox, a switch, or a typed form whose validated input the method receives.
+description: Narrow a table through a resource query method, using a boolean control or a validated typed form.
 type: reference
 related:
   - tables/filter-basics
@@ -12,7 +12,7 @@ prerequisites:
 filament: Filter
 ---
 
-`QueryFilter` is a table filter that hands its question to a method of your resource, which narrows the list's query: a checkbox or a switch for a condition that is on or off, or a form of its own for a filter that needs values, such as a price range.
+`QueryFilter` runs a resource method to apply an on/off condition or values collected by a typed form.
 
 ## Usage
 
@@ -53,11 +53,11 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Before placing an order with the suppliers, an admin switches on "Low stock" and reads what to reorder. `QueryFilter::new("low_stock")` reads `filter[low_stock]`, and while it holds `1` or `true`, the list's query goes through the method marked `#[filter("low_stock")]`. The method receives the query, the user and the raw value, a [`FilterValue`](https://docs.rs/halogen/latest/halogen/table/enum.FilterValue.html), and returns the narrowed query. The filter is a checkbox with its label beside it, or a switch with `toggle()`, and its chip is its label.
+The low-stock filter helps admins prepare supplier orders. `filter[low_stock]=1` or `true` activates the method marked `#[filter("low_stock")]`. The method receives the query, user and raw [`FilterValue`](https://docs.rs/halogen/latest/halogen/table/enum.FilterValue.html), then returns the narrowed query. Its chip uses the filter label.
 
-**Binds to:** a method of the resource, `fn(Builder<Model>, &User, &FilterValue) -> Builder<Model>`, or with a form, `fn(Builder<Model>, &User, &Input) -> Builder<Model>`.
+**Binds to:** `fn(Builder<Model>, &User, &FilterValue) -> Builder<Model>`, or a method taking the form's typed `&Input`.
 
-**Compiles only with its method.** `#[halogen::resource]` pairs each filter with its method by name, and spells out the method to add:
+**Compiles only with:** a matching query method. A declaration without its method fails to compile; a marked method without a declaration fails at boot.
 
 <details>
 <summary>A <code>QueryFilter</code> without its method</summary>
@@ -72,8 +72,6 @@ error: `QueryFilter::new("low_stock")` needs a method that applies it: `#[filter
 
 </details>
 
-A `#[filter]` method that no filter applies fails the boot instead:
-
 ```text
 ProductResource's `#[filter("low_stock")]` method applies no filter: add `QueryFilter::new("low_stock")` to `table()`
 ```
@@ -87,17 +85,19 @@ ProductResource's `#[filter("low_stock")]` method applies no filter: add `QueryF
 | [`schema`](#schema) | `FnOnce(Form<I>) -> Form<I>` | Asks for the filter's value with a form |
 | [`indicators`](#indicators) | `Fn(&I) -> Vec<Indicator>` | The chips that say what a form's input keeps |
 
-`QueryFilter` also takes `label` and `always_on` from the [filter options](filter-basics.md). Its constructor names it, so it has no `name`.
+`QueryFilter` accepts `label` and `always_on` from the shared [filter options](filter-basics.md). Its constructor determines its name.
 
 ## On or off
 
 ### `toggle`
 
-Shows a switch rather than a checkbox, which reads as a setting of the list. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.toggle)
+Displays an on/off switch instead of the default checkbox.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.toggle)
 
 ### `default`
 
-Turns the filter on whenever the list's URL sets none of the table's filters, as when it first opens. The staff work through the orders still to ship, so the orders list opens on them, and turning the switch off shows every order:
+Activates an on/off filter when the URL supplies no table filters. A form-backed filter cannot use it; boot fails with "QueryFilter `…` has a form, which can't be on by default".
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -131,15 +131,17 @@ impl OrderResource {
 # fn main() {}
 ```
 
-A filter with a form has no on state, so `default()` on one panics as the panel builds the table, with "QueryFilter `…` has a form, which can't be on by default". [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.default)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.default)
 
 ## A form of its own
 
 ### `schema`
 
-A filter that needs more than on or off asks for its value with a form. `schema` builds the form over an input type that derives [`halogen::Input`](../forms/extra-inputs.md), as an action's modal does, with the same fields and the same rules. The form's fields go into the URL under the filter's name, as `filter[price][min]=20&filter[price][max]=100`.
+Builds a filter form over a type deriving [`halogen::Input`](../forms/extra-inputs.md). Fields use the same builders and rules as action input. Their values nest under the filter name, such as `filter[price][min]=20`.
 
-The server checks the fields against their rules before the method runs, and the method receives the typed input, `&PriceRange` here, in place of a `FilterValue`. Values that break the rules don't filter at all: the list treats the filter as unset and leaves it out of what it reports as applied.
+Validation runs before the query method receives typed input. If validation fails, the entire filter is treated as unset and omitted from applied state.
+
+Form columns fit the available container, keeping at least 14 rem each. Live forms apply 500 ms after typing stops. Combining a form with `toggle()` or `default()` fails at boot with "QueryFilter `…` with a form is neither a toggle nor on by default".
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -224,21 +226,23 @@ impl ProductResource {
 # fn main() {}
 ```
 
-`form.columns(2)` sets the two fields side by side wherever the filter's place holds two columns of 14 rem, and one above the other in a narrow popover. Where the filters apply as they change, the list waits half a second after the user stops typing in the form before it filters. A form has no on state, so `schema` after `toggle()` or `default()` panics as the panel builds the table, with "QueryFilter `…` with a form is neither a toggle nor on by default". [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.schema)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.schema)
 
 ### `indicators`
 
-Gives the chips that say what the form's input keeps, in place of the one chip that shows the filter's label. The closure receives the validated input and returns a list of [`Indicator`](https://docs.rs/halogen/latest/halogen/table/struct.Indicator.html)s, one chip each:
+Computes chips from validated form input, replacing the default label chip. Return [`Indicator`](https://docs.rs/halogen/latest/halogen/table/struct.Indicator.html) values:
 
-- `Indicator::new(label)` is a chip without a button, so the filter clears only through **Reset** or its form;
-- `.removable()` gives the chip a button that clears the whole filter;
-- `.removing(PriceRange::min)` gives the chip a button that empties one field of the form and keeps the others.
+- `Indicator::new(label)` displays a chip without a removal button.
+- `removable()` clears the entire filter.
+- `removing(PriceRange::min)` clears one field while retaining the others.
 
-`indicators` reads the input of the form that `schema` builds, so it comes after `schema` and takes the same input type. Otherwise it panics as the panel builds the table, with "QueryFilter `…`'s indicators read the input of the form that `schema` builds first". [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.indicators)
+Call this after `schema` with the same input type. A mismatch fails at boot with "QueryFilter `…`'s indicators read the input of the form that `schema` builds first".
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.indicators)
 
 ## Testing
 
-`filter_named` sets a query filter by its name, with `true` to turn it on, or with an object of a form's fields:
+Use `filter_named` with `true` for an on/off filter. For a form, pass an object such as `json!({ "min": "20", "max": "100" })`. Invalid form input leaves the query unfiltered. [Test tables](../testing/tables.md) describes the assertions.
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -266,8 +270,6 @@ async fn low_stock_lists_the_products_to_reorder(
     Ok(())
 }
 ```
-
-A form's fields go as an object, `filter_named("price", json!({ "min": "20", "max": "100" }))`, and values that break the form's rules leave the list unfiltered, as they do in the browser. [Test tables](../testing/tables.md) covers the other helpers.
 
 ## See also
 

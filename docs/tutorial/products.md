@@ -1,6 +1,6 @@
 ---
 title: Manage products
-description: Give Shop's catalog its tables and models, seed eighteen products, and build the products' list and form with a resource.
+description: Create Shop's catalog tables and models, seed products and categories, and register a product form and searchable list.
 type: tutorial
 related:
   - resources/create-a-resource
@@ -12,24 +12,24 @@ prerequisites:
   - resources/index
 ---
 
-Give Shop its products and categories, with eighteen products seeded across eight shelves. Build the pages to search, filter, create and edit them. At the end, the sidebar holds a Catalog group with Products and Categories.
+Add products and categories to Shop, seed the catalog, and build its management pages. The products form holds descriptions, prices, stock and photos; its list supports search, sorting and filters. Both resources appear under **Catalog** in the sidebar.
 
-![A product's edit page: Details, Pricing & inventory and Media sections in a wide column, beside Status and Organization in an aside](../../art/product-light.webp)
+![The product edit form with Details, Pricing & inventory and Media beside Status and Organization](../../art/product-light.webp)
 
 ## Before you start
 
-You finished [Set up the shop](set-up.md): the team logs in at `/admin` and sees an empty dashboard.
+Finish [Set up the shop](set-up.md), ending with two team accounts that can open the empty panel.
 
-## The catalog has its tables
+## The catalog has tables
 
-A category is a shelf of the catalog, which may sit under another: Headphones and Speakers under Audio. A product sits on one shelf. Create the two tables' migrations, categories first, since products refer to them:
+Generate migrations for categories and products in that order:
 
 ```shell
 laravel make:migration create_categories_table
 laravel make:migration create_products_table
 ```
 
-`make:migration` names each file by the time you run it; Shop's files carry the names in the titles below. Fill them in:
+Generated filenames use their creation timestamps; the titles below use Shop's filenames. A category can have a parent, and each product requires a category:
 
 ```rust,standalone_crate {title="database/migrations/0001_01_01_000004_create_categories_table.rs"}
 use laravel::db::Transaction;
@@ -80,7 +80,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-On PostgreSQL, the panel's searches ignore accents through the `unaccent` extension. Create a third migration with `laravel make:migration create_unaccent_extension` and fill it in below. MySQL and MariaDB use accent-insensitive collations without an extension. SQLite's default search ignores ASCII case but keeps accents; the migration does nothing there.
+For PostgreSQL's accent-insensitive search, generate `create_unaccent_extension` with `laravel make:migration create_unaccent_extension` and use this migration:
 
 ```rust,standalone_crate {title="database/migrations/0001_01_01_000002_create_unaccent_extension.rs"}
 use laravel::db::{Driver, Transaction};
@@ -97,9 +97,11 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-## Products and categories are models
+The extension migration does nothing on other engines. MySQL and MariaDB use their accent-insensitive collations; SQLite's default search retains accents. Save all three files before adding the models. Their tables are created when you seed the catalog below.
 
-Each model lives in a file of its own with its policy and its factory. A product's status is an enum, whose label, color and icon the panel shows wherever the status appears:
+## Products and categories have models
+
+Write the product model with its status enum, policy and factory:
 
 ```rust,standalone_crate {title="src/models/product.rs"}
 # use app::*;
@@ -220,9 +222,7 @@ impl ProductFactory {
 # fn main() {}
 ```
 
-`halogen::columns!(Product)` binds the model's typed columns, such as `Product::name`, to Halogen's builders. Every model whose columns appear in builders calls it once. `#[default]` marks the columns whose table gives them a value, so a create may leave them out.
-
-The category points at its parent and lists its products:
+Write the category model with its parent and product relations:
 
 ```rust,standalone_crate {title="src/models/category.rs"}
 # use app::*;
@@ -288,11 +288,13 @@ impl CategoryFactory {
 # fn main() {}
 ```
 
-Declare both in `src/models/mod.rs`, with `mod category;` and `mod product;`, and export them: `pub use category::{Category, CategoryFactory, CategoryPolicy};` and `pub use product::{Product, ProductFactory, ProductPolicy, ProductStatus};`. A policy is a plain [Laravel for Rust policy](https://laravel.com/rust/docs/0.x/authorization.md); [Decide who does what](roles.md) gives these two their rules.
+Declare `mod category;` and `mod product;` in `src/models/mod.rs`. Export `Category`, `CategoryFactory` and `CategoryPolicy` from `category`, and `Product`, `ProductFactory`, `ProductPolicy` and `ProductStatus` from `product`.
 
-## The catalog is seeded
+Run `cargo check` to check both models. Each calls `halogen::columns!` so the resource can use its typed columns. The [Laravel for Rust policy](https://laravel.com/rust/docs/0.x/authorization.md) declarations allow every team member to manage the catalog at this stage.
 
-Shop's catalog is the same on every machine: eight categories two levels deep and eighteen products, written out as constants. Copy [`database/seeders/catalog.rs`](https://github.com/halogenhq/halogen/blob/main/examples/shop/database/seeders/catalog.rs) from Shop into your app, declare it in `database/seeders/mod.rs` with `mod catalog;` and `pub use catalog::catalog;`, and call it after the team:
+## The development catalog contains products
+
+Copy Shop's [`database/seeders/catalog.rs`](https://github.com/halogenhq/halogen/blob/main/examples/shop/database/seeders/catalog.rs) into the same path in your application. Declare `mod catalog;` and `pub use catalog::catalog;` in the seeders module, then call it after `team`:
 
 ```rust,standalone_crate {title="database/seeders/mod.rs"}
 # use app::seeders::{catalog, team};
@@ -308,21 +310,19 @@ pub async fn database() -> laravel::Result<()> {
 # fn main() {}
 ```
 
-Rebuild the development database:
-
 :::warning
-`migrate:fresh` drops every table before running the migrations and seeders. Use Shop's development database; any records you added there are deleted.
+The following command drops every table in Shop's development database and replaces its records with the seed data.
 :::
 
 ```shell
 laravel migrate:fresh --seed
 ```
 
-The seed prints `team`, `catalog` and `database` with their times.
+The seed creates eight categories and eighteen products. Headphones and Speakers belong under Audio; products refer to those categories.
 
-## Products have a list and a form
+## Products have a form and a searchable list
 
-A resource gives a model its pages in the panel: a list, a create page, an edit page and a View page. `#[halogen::resource]` turns an `impl` block into one, from the model, its policy and two functions: `form`, the fields of the create and edit pages, and `table`, the list's columns and filters. Write the products':
+Write the products resource:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -447,11 +447,13 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Each field and column takes a model column, such as `Product::price`, and each builder accepts only the columns it can show: a `Toggle` on `Product::name` doesn't compile. Every field writes its column through the model's setter once its rules pass, and `unique()` checks the products' table. The form's layout puts the details, the pricing and the photos in a wide column, and the status and the category in an aside beside it, which moves under the wide column when the form is narrower than `ContainerSize::Xl3`. `Select::tree` shows the categories as the tree they form, Headphones under Audio. [Forms](../forms/index.md) and [Tables](../tables/index.md) describe each builder.
+The category select requires a registered categories resource. Add that resource and register both in the next step before starting the panel. [Forms](../forms/index.md) and [Tables](../tables/index.md) cover the builders used here.
 
-## Categories have a list
+Once registered, open **Products** and choose **New product**. The form places details, pricing and media beside status and category on a wide container. At narrower widths the groups stack. Type a name to fill its slug, then submit without a price: validation displays an error without creating the product.
 
-The product's category select reads through the categories' own resource, which decides what a user may pick, so the categories need a resource too. A plain one serves until [Add categories, customers and orders](relations.md) gives it the tree:
+## The sidebar opens the catalog
+
+Write the categories resource that supplies the product's category choices:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -495,7 +497,7 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-Export both from `src/admin/resources/mod.rs`, with `mod categories;`, `mod products;`, `pub use categories::CategoryResource;` and `pub use products::ProductResource;`. Then add them to the panel, with a Catalog group in the sidebar that they join by value:
+Declare and export both resources from `src/admin/resources/mod.rs`: `mod categories;`, `mod products;`, `pub use categories::CategoryResource;` and `pub use products::ProductResource;`. Add the shared navigation group and register the resources:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -531,22 +533,18 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Reload `/admin`. The sidebar has a Catalog group with Products and Categories:
+Reload `/admin` and open **Products** under **Catalog**. Search for `head`, sort by **Price**, and filter the status to **Active**. Open a product's edit page, such as `/admin/products/aria-wireless-headphones/edit`, change its stock and press **Save changes**. A toast confirms the save.
 
-- **Products** lists the eighteen products, ten to a page, with each SKU under its name. Type `head` in the search and the list keeps the headphones; click **Price** to sort by it; open **Filters** and pick **Active** to hide the drafts and the archived products.
-- **New product** opens the form. Type a name and the slug follows it. Leave the price empty and press **Create**: the price field shows its error, and nothing is written.
-- A row opens its product's edit page, at the product's slug, such as `/admin/products/aria-wireless-headphones/edit`. Change the stock and press **Save changes**; the panel saves and confirms it in a toast.
-
-The panel checks the resources as it boots. A form that could leave out a column the table requires, such as `category_id`, stops the app with a message that names the resource and the column, so the mistake never reaches a user as a failed `INSERT`.
+Open **Categories** to see each category's product count. [Add categories, customers and orders](relations.md) gives this resource its parent selector and modal forms.
 
 ## What you built
 
-- The catalog's tables, with an extension for accent-free search on PostgreSQL.
-- `Product` and `Category` models with typed columns, a status enum, policies and factories.
-- A seed of eight categories and eighteen products.
-- A products resource with a searchable, sortable, filterable list and a form in sections, and a first categories resource.
-- A Catalog group in the sidebar.
+- Category and product tables, including PostgreSQL's search extension.
+- Models with typed columns, factories and a product status enum.
+- A seeded catalog of eight categories and eighteen products.
+- A product form and searchable, sortable list with status and category filters.
+- A **Catalog** navigation group containing both resources.
 
 ## Next
 
-Every member of the team can still change the catalog. [Decide who does what](roles.md) keeps it the admins'.
+[Decide who does what](roles.md)

@@ -11,9 +11,9 @@ prerequisites:
   - getting-started/installation
 ---
 
-Make the `make:halogen-*` generators write code the way your application writes it, by editing the templates they write from.
+Customize generator templates so later `make:halogen-*` runs produce code matching your application's conventions.
 
-Before you start: [Console commands](../reference/commands.md) lists every generator and its flags. A generator writes a starting point, which then becomes your code; a template changes what every later run writes.
+Before you start: [Console commands](../reference/commands.md) lists generators and their flags. Generated files become application code; templates affect subsequent generation.
 
 ## Publish the templates
 
@@ -21,15 +21,17 @@ Before you start: [Console commands](../reference/commands.md) lists every gener
 laravel halogen:stubs
 ```
 
+For the React renderer, the command copies 40 Rust and custom-element templates plus six renderer templates:
+
 ```text
 Copied 46 templates to stubs/halogen. The `make:halogen-*` commands write from them.
 ```
 
-The command copies 40 Rust and custom-element templates into `stubs/halogen/`. It also copies the [renderer](renderers.md)'s six templates for components, pages, the asset module's build and the theme. Each generator prefers your copy to its bundled template.
+The copies live in `stubs/halogen/`. Each generator uses an application copy when present and its bundled template otherwise.
 
 ## Edit a template
 
-Shop's admins maintain the catalog. To restrict generated write policies to them, change the policy template that `make:halogen-resource` uses:
+To generate catalog write policies restricted to Shop's admins, edit the policy stub:
 
 ```text {title="stubs/halogen/policy.rs.stub"}
 use laravel::auth::policy;
@@ -59,23 +61,23 @@ impl {{ policy }} {
 {{ view }}}
 ```
 
-Each `{{ key }}` marks a value that the generator fills in, such as the policy's name, the model, and the `use` lines it needs. Keep the placeholders that a template has: a generator fills in the keys it knows, and a placeholder you delete leaves its value out of the file. A placeholder you invent stays in the output as you wrote it.
+Placeholders such as `{{ policy }}`, `{{ model }}` and `{{ uses }}` are replaced by generator-provided values. Keep the placeholders the generated file needs. An unrecognized placeholder remains literal output.
 
-Every Rust file that a generator writes or edits goes through rustfmt with your `rustfmt.toml`, and the `mod` declarations and `pub use` lines it adds go to their sorted places, so `cargo fmt --check` passes on the result whatever a template's spacing.
+Generated and edited Rust files pass through rustfmt using the application's configuration. Module declarations and re-exports are inserted in sorted order.
 
 ## Keep only what you change
 
-Delete the copies that you don't change. A generator reads your copy when there is one and its own otherwise, so the templates you keep are the ones you meant to change, and the rest follow Halogen's updates.
+Delete unmodified copies so those templates follow the bundled definitions. Keep overrides in version control and review them when upgrading Halogen.
 
 ```shell
 laravel halogen:stubs
 ```
 
-A second run copies only the templates that you don't have, and leaves your copies as they are. `--force` (`-F`) replaces every copy with Halogen's, which is how you see what an update changed in a template you edited: publish with `--force` on a clean working tree, and read the diff.
+Repeating the command fills missing templates and preserves existing copies. `--force` or `-F` overwrites them all. To compare bundled definitions with your overrides, run it on a clean working tree and inspect the diff.
 
-## The templates
+## Choose the template
 
-Halogen's own templates:
+Halogen supplies the Rust and custom-element templates:
 
 | Templates | Written by |
 |---|---|
@@ -93,7 +95,7 @@ Halogen's own templates:
 | `panel.rs.stub` | `make:halogen-panel` |
 | `plugin.rs.stub`, `plugin.crate.rs.stub`, `plugin.crate.toml.stub`, `plugin.test.rs.stub` | `make:halogen-plugin`, in the application or as a crate, with its test |
 
-The renderer's templates, named by [the renderer contract](renderer-contract.md#stubs) and published in the renderer's file extension, `tsx` for `halogen-react`:
+The selected [renderer](renderers.md) supplies six frontend templates. React publishes these names:
 
 | Template | Written by |
 |---|---|
@@ -102,11 +104,9 @@ The renderer's templates, named by [the renderer contract](renderer-contract.md#
 | `extensions.vite.config.stub` | The Vite configuration that builds the application's asset module, written with the first component |
 | `theme.css.stub` | `make:halogen-theme`, the theme's entry |
 
-A panel drawn by another renderer publishes that renderer's six templates instead, in its extension.
+Other renderers publish component and page files in their own extension. [Stubs](renderer-contract.md#stubs) gives the required contract names.
 
 ## Use the flags they share
-
-Every generator that takes one of these flags reads it the same way:
 
 | Flag | Does |
 |---|---|
@@ -115,9 +115,9 @@ Every generator that takes one of these flags reads it the same way:
 | `--generate`, `-G` | Fills the generated code in from the model's columns |
 | `--force`, `-F` | Overwrites the files that the command writes, which it otherwise refuses to touch |
 
-A generator that reads no model, such as `make:halogen-page`, `make:halogen-cluster` or `make:halogen-theme`, rejects `--model`, `--path` and `--generate` rather than ignoring them. `make:halogen-action`, `make:halogen-importer` and `make:halogen-widget` reject `--generate` too: an action's modal asks for input of its own, an import takes its columns from the form, and a widget writes from the model's name alone. A table widget reads its resource's model, so it rejects `--model` and `--path` as well.
+Commands that read no model, including page, cluster and theme generators, reject model flags. Action, importer and widget generators also reject `--generate`. A table widget reads its resource's model, so it rejects `--model` and `--path`.
 
-The generators find models, resources, pages and policies the way the compiler does, through the `mod` declarations from `src/lib.rs`, or `src/main.rs`, and the `pub use` lines that re-export them. A model in `src/catalog/`, or a policy re-exported from `crate::policies`, is imported from wherever your own code imports it.
+Model discovery follows `mod` declarations from `src/lib.rs` or `src/main.rs` and follows re-exports. Generated imports use the paths exposed by those modules. Use `--path` when the source file isn't reachable through that module tree.
 
 ## Troubleshooting
 
@@ -127,7 +127,7 @@ The generators find models, resources, pages and policies the way the compiler d
 src/admin/resources/products.rs already exists. Pass --force to overwrite it.
 ```
 
-The generator never overwrites your code unless you ask. Pass `--force` to replace the file, after committing what you have.
+Commit the existing file before using `--force` to replace it.
 
 ### "reads no model, so it takes no --model"
 
@@ -135,7 +135,7 @@ The generator never overwrites your code unless you ask. Pass `--force` to repla
 `make:halogen-page` reads no model, so it takes no --model.
 ```
 
-The generator writes nothing from a model, so it refuses a flag that would suggest it does. Drop the flag.
+Remove the model flag from a command that doesn't inspect models.
 
 ### "names the model … and --model names …"
 
@@ -143,11 +143,11 @@ The generator writes nothing from a model, so it refuses a flag that would sugge
 The command names the model `Product` and --model names `Order`: name it once.
 ```
 
-Name the model as the command's argument or with `--model`, not both differently.
+Supply matching names when both the positional argument and `--model` identify a model.
 
 ### A generated file ignores your template
 
-The generator reads `stubs/halogen/<name>` from the application's root, by the exact file name that `halogen:stubs` gave it. A renamed or moved copy isn't found, and the generator falls back to its own.
+Check the exact filename under `stubs/halogen/` at the application root. A moved or renamed override isn't found, so the generator uses its bundled template.
 
 ## See also
 

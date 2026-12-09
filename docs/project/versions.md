@@ -10,100 +10,82 @@ related:
   - project/security-policy
 ---
 
-Halogen follows [Semantic Versioning](https://semver.org): before 1.0, a minor release may break your code, and a patch release never does.
+Halogen’s compatibility policy covers its Rust crates, npm packages and schema; release support starts with publication.
+
+| Release line | Rust | Laravel for Rust | Bug and security fixes before 1.0 |
+|---|---|---|---|
+| 0.2 API line | 1.99 or later | `>=0.3.0, <0.4` | Until publication of 0.3 |
+| 0.1 API line | 1.99 or later | `>=0.2.0, <0.3` | Until publication of 0.2 |
 
 ## Supported versions
 
-These compatibility lines describe the requirements used by the upgrade guides. Support windows apply to published releases.
+The table describes the API lines used by the upgrade guides. The repository’s workspace and npm manifests carry `0.1.0`, while its Laravel for Rust requirement is `0.3.0`. Read the [release history](changelog.md) to distinguish a repository milestone from a published artifact. The local `v0.1.0` tag identifies milestone M1; a tag alone does not start a support window.
 
-| Version | Rust | Laravel for Rust | Bug fixes until | Security fixes until |
-|---|---|---|---|---|
-| 0.2 | 1.99 or later | 0.3.0 or later, below 0.4 | The release of 0.3 | The release of 0.3 |
-| 0.1 | 1.99 or later | 0.2.0 or later, below 0.3 | The release of 0.2 | The release of 0.2 |
-
-The local `v0.1.0` tag identifies milestone M1. A local tag does not establish a published release or start a support window. Check the [release history](changelog.md) before selecting a release.
-
-Before 1.0, only the latest published minor release gets fixes, so upgrade to it to get them. The [upgrade guide](upgrade/index.md) lists what each minor release asks of your code.
+Under [Semantic Versioning](https://semver.org), a patch release preserves compatibility. Before 1.0, a minor release may break the public API. Only the latest published minor release receives fixes; its [upgrade guide](upgrade/index.md) describes the work required to adopt it.
 
 ## One version for every piece
 
-Everything Halogen releases carries the same version, so its pieces always match:
-
-| Piece | What it is |
+| Package | Responsibility |
 |---|---|
-| `halogen` | The crate that describes the panel and serves it |
-| `halogen-macros` | The macros, such as `#[halogen::resource]`, which `halogen` re-exports |
-| `halogen-schema` | The versioned types of the schema and of every page's props, which `halogen` re-exports as `halogen::schema` |
-| `halogen-react` | The crate of the [renderer](../extending/renderers.md) that draws the panel with React, with its bundle embedded |
-| `@halogenhq/core` | The npm package of the frontend's framework-free half, which every renderer and your own frontend code build on |
-| `@halogenhq/react` | The npm package of the React renderer |
-| `@halogenhq/conformance` | The npm package of the suites that every renderer passes |
+| `halogen` | Panel declarations, builders, handlers and the renderer contract |
+| `halogen-macros` | Macros re-exported by `halogen`, including `#[halogen::resource]` |
+| `halogen-schema` | Schema and page-props types, re-exported as `halogen::schema` |
+| `halogen-react` | The React [renderer](../extending/renderers.md) and its embedded bundle |
+| `@halogenhq/core` | Framework-free frontend types, logic, registry and styles |
+| `@halogenhq/react` | The React renderer’s frontend package |
+| `@halogenhq/conformance` | The schema corpus and renderer conformance suites |
 
-An application depends on `halogen` and its renderer's crate, `halogen-react`. It needs the npm packages only for frontend code of its own, such as a [theme](../extending/themes.md) or an [asset module](../extending/asset-modules.md).
+All seven packages use one release version. An application installs `halogen` and `halogen-react` together. It needs npm packages when building frontend code of its own, such as a [theme](../extending/themes.md) or an [asset module](../extending/asset-modules.md).
 
 ## Features
 
-Before 1.0, features land in the latest minor release. From 1.0 on, they land in the latest major release. A pull request that adds a feature targets `main`.
+Feature contributions target `main`. Before 1.0, features ship in the latest minor release. From 1.0 onward, they ship in the latest major release.
 
 ## Bug fixes
 
-Before 1.0, bug fixes ship as patch releases of the latest minor release only. From 1.0 on, the latest major release gets bug fixes, and so does the major release before it, until the next major release ships.
+Before 1.0, bug fixes ship as patches to the latest minor release. From 1.0 onward, the latest major release and its predecessor receive bug fixes until the following major release ships.
 
 ## Security fixes
 
-Before 1.0, security fixes go to the latest minor release only. From 1.0 on, the latest major release gets them, and the major release before it keeps getting them for a year after its successor ships.
+Before 1.0, security fixes cover the latest minor release. From 1.0 onward, the latest major release receives security fixes, and its predecessor receives them for one year after its successor’s publication.
 
-A supported Halogen version may run on a Rust toolchain or a Laravel for Rust release whose own fixes have ended, so keep both up to date as well. To report a vulnerability, follow [Reporting a vulnerability](security-policy.md).
+Halogen’s support window does not extend the support provided by Rust, Laravel for Rust or a database vendor. Keep those dependencies supported too. Use [Reporting a vulnerability](security-policy.md) for private reports.
 
 ## Rust
 
-`rust-version` in Halogen's `Cargo.toml` names the oldest toolchain a release supports, 1.99 for 0.2. CI checks the workspace on that toolchain and runs tests on stable. The compile-fail snapshots use the pinned toolchain in the test workflow. Only a minor release raises it.
+The workspace’s `rust-version` declares a minimum of Rust 1.99. CI checks all workspace targets on that toolchain with the committed lock file. The main test matrix uses stable, with a pinned toolchain for compile-fail snapshots on the minimum-dependency leg. Raising the minimum requires a minor release.
 
 ## Laravel for Rust
 
-Halogen requires `laravel-rust` with a caret requirement, `0.3.0` for Halogen 0.2. A Halogen release therefore works with every Laravel for Rust release of the same minor version from the one it names, and Cargo resolves a single `laravel-rust` for your application and Halogen.
+The workspace requires `laravel-rust = "0.3.0"`, a caret requirement accepting compatible 0.3 releases. CI tests the minimum requirement, the latest compatible release and the framework’s `0.x` branch. Support for another minor line requires a Halogen minor release.
 
-CI tests three releases of the framework: the oldest one Halogen supports, the latest release, and the framework's `0.x` branch. A minor version of Laravel for Rust beyond the supported one, such as 0.4, takes a Halogen minor release, as 0.3 took Halogen 0.2.
-
-Halogen calls only the framework's documented API. It never uses an item that is `#[doc(hidden)]` or whose name starts with `__`, so a framework release that keeps its documented API keeps Halogen working.
+Halogen uses documented framework APIs. Hidden items and names starting with `__` are outside that contract.
 
 ## Databases
 
-Halogen runs on every engine Laravel for Rust drives. CI runs Halogen's whole feature suite and a browser smoke on each engine's oldest and newest supported release:
+The application selects its driver. `halogen` enables Laravel for Rust’s `database` feature without depending on a driver itself.
 
-| Engine | Versions tested | Cargo feature |
+| Engine | CI versions | Application feature |
 |---|---|---|
 | PostgreSQL | 15 and 19 | `database-postgres` |
-| MySQL | 8.4 and 9.7, the long-term releases | `database-mysql` |
-| MariaDB | 10.11 and 12.3, the long-term releases | `database-mysql` |
-| SQLite | The version Laravel for Rust's driver bundles | `database-sqlite` |
+| MySQL | 8.4 and 9.7 | `database-mysql` |
+| MariaDB | 10.11 and 12.3 | `database-mysql` |
+| SQLite | The driver’s bundled version | `database-sqlite` |
 
-`halogen` names no database driver: it enables laravel-rust's `database` feature, and the driver feature your application enables completes it. A version leaves the table when its vendor ends its support. What differs between engines, such as search and ordering, is in [Databases](../production/databases.md).
+The matrix runs The Forge’s feature suite and browser smoke scenarios. A database version leaves the support table when vendor support ends. [Databases](../production/databases.md) describes differences in search, ordering and other engine behavior.
 
 ## The schema
 
-The builders produce JSON, the schema, which the panel's renderer and your components draw. It carries a version of its own, `v`, which is `1`.
+Resources and pages carry the schema version as `v`, whose value is `1`. Its contract includes component keys, page props and the write events `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan` and `BulkActionRan`.
 
-- **`v` changes only when the shape breaks,** which only a major release of Halogen may do. The renderer of a release renders the version before its own as well.
-- **A renderer names the schema version it renders,** as its crate was compiled. The panel refuses to boot with a renderer built for another version than its own, and names the version it needs, so `halogen` and `halogen-react` of different schema versions never serve a page together.
-- **The keys of version 1 are the contract.** The contract covers each page's props too, which are typed in Rust and generated into `@halogenhq/core`'s TypeScript, and the write events your listeners and plugins receive: `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan` and `BulkActionRan`.
-- **Within a version,** a release only adds keys that a payload may leave out, so JSON an older release produced still renders.
+Within a schema version, additions must be optional in payloads, so a renderer can read JSON produced by an older release. A breaking shape requires a major Halogen release and a schema version increment. The renderer contract requires support for the preceding schema version as well.
 
-CI holds the promise. The builders generate a corpus of every built-in component, layout, column, filter and action, in each of its states, into `packages/conformance/corpus/v{n}`. `@halogenhq/conformance` ships the corpus with the cases each renderer runs, and the React renderer renders the corpus of every version it supports with no unknown component, console error or accessibility violation. Each frozen version has a checksum file, `v{n}.sha256`. CI rejects changed or removed cases. An additional case goes in a separate file with its checksum. See [Schema](../reference/schema.md) and [The renderer contract](../extending/renderer-contract.md).
+At boot, the panel compares its schema version with the version declared by the renderer crate. A mismatch prevents the panel from serving pages and reports the version the renderer must target.
+
+The builders generate cases in `packages/conformance/corpus/v{n}`. Each renderer runs these through `@halogenhq/conformance`, checking for unknown components, console errors and accessibility violations. Frozen cases are protected by `v{n}.sha256`; additional cases use separate files with checksums. See [Schema](../reference/schema.md) and [The renderer contract](../extending/renderer-contract.md).
 
 ## Renames
 
-Before 1.0, a minor release renames without an alias: the release that makes a rename updates every use in Halogen, and its upgrade guide gives you the before and after.
+Before 1.0, a minor release can rename an API without a compatibility alias. Its upgrade guide gives the application changes.
 
-From 1.0 on, a minor release removes no name without warning:
-
-- A renamed Rust item, such as a builder method, keeps its old name for one minor release as an alias marked ``#[deprecated(since = "1.1.0", note = "renamed to `new_name`")]``, so the compiler points at every use. The minor release after it removes the alias.
-- A renamed schema key is read under its old name as well for one minor release, by the server and by the renderer, and the corpus of its version keeps rendering.
-- The [upgrade guide](upgrade/index.md) has a page for each minor release, which lists what to change and how likely each change is to affect your application.
-
-## See also
-
-- How-to: [Upgrade guide](upgrade/index.md)
-- Reference: [Changelog](changelog.md)
-- Reference: [Databases](../production/databases.md)
-- Reference: [Schema](../reference/schema.md)
+From 1.0 onward, a renamed Rust item retains a deprecated alias for one minor release. A renamed schema key remains readable under both names by the server and renderer for the same period. The following minor release removes the alias; frozen schema cases remain part of the renderer’s contract.

@@ -1,6 +1,6 @@
 ---
 title: ColorColumn
-description: A table column that shows a CSS color, or a list of them, as swatches beside the colors' text.
+description: Display CSS colors as labelled swatches, with optional clipboard copying and wrapping.
 type: reference
 related:
   - tables/column-basics
@@ -13,7 +13,7 @@ filament: ColorColumn
 preview: A list of products, each name beside swatches of the colors it comes in.
 ---
 
-`ColorColumn` is a table column that shows a CSS color, such as `#1f2937`, as a small swatch beside the color's text, or a swatch for each color of a list.
+`ColorColumn` displays CSS color strings as swatches with their text values.
 
 ## Usage
 
@@ -47,11 +47,11 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Each product shows a swatch for every color it comes in, with the color's text in the panel's monospace font beside it, so a user who can't tell two swatches apart reads the difference. A product without colors shows a dash. The swatch's color is set through the element's style, which the panel's strict Content Security Policy allows, and a value that isn't a CSS color leaves its swatch blank.
+Product colors appear beside monospace text, so users can distinguish values without relying on color perception. Empty values display a dash. Invalid CSS colors leave the swatch blank while retaining the text; valid colors are applied through the element's style.
 
-**Binds to:** `String`, `Vec<String>`, `Json<Vec<String>>`, or an `Option` of one, holding CSS colors.
+**Binds to:** `String`, `Vec<String>`, `Json<Vec<String>>`, or nullable forms.
 
-**Compiles only on those columns.**
+**Compiles only on:** those text and text-list types.
 
 <details>
 <summary>A <code>ColorColumn</code> on a number</summary>
@@ -78,30 +78,33 @@ error[E0277]: a color column or entry can't show a column of type `i32`
 | [`sortable`](#sortable) | | Lets users sort by the column |
 | [`searchable`](#searchable) | | Adds the column to the table's search |
 
-`ColorColumn` also takes every [column option](column-basics.md).
+`ColorColumn` also accepts the shared [column options](column-basics.md).
 
 ## Look
 
 ### `copyable`
 
-Adds a button after the swatches that copies the colors to the clipboard, separated by commas for a list, and confirms with "Copied to the clipboard". Screen readers name the button "Copy" followed by the column's label. A designer who matches the store's banners to a product copies its colors from the list this way. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ColorColumn.html#method.copyable)
+Adds a button that copies the color text. Lists copy as comma-separated values. The button's accessible name combines **Copy** and the column label, and a successful copy confirms "Copied to the clipboard".
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ColorColumn.html#method.copyable)
 
 ### `wrap`
 
-Wraps a list's swatches onto more lines when the column is narrower than they are, rather than keeping them on one. Only on a list column. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ColorColumn.html#method.wrap)
+Allows list swatches to occupy additional lines when the cell is narrow. This requires a list value.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ColorColumn.html#method.wrap)
 
 ## Sorting and search
 
 ### `sortable`
 
-Lets users sort the list by the column's stored text. [Sort a table](sort.md) covers the sort levels. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ColorColumn.html#method.sortable)
+Sorts by the stored value. [Sort a table](sort.md) explains sort levels.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ColorColumn.html#method.sortable)
 
 ### `searchable`
 
-Adds the column to the table's search, so typing `#1f2937` finds the records of that color. Only on a `String` or `Option<String>` column: a list of colors is JSON, which the search doesn't look in.
-
-<details>
-<summary><code>searchable()</code> on a list of colors</summary>
+Includes a `String` or `Option<String>` color in global search, for example to find `#1f2937`. A list cannot use this method because text search does not inspect its JSON items. [Search a table](search.md) describes matching.
 
 ```text
 error[E0277]: a search can't look in a column of type `std::option::Option<laravel::db::Json<Vec<std::string::String>>>`
@@ -114,13 +117,11 @@ error[E0277]: a search can't look in a column of type `std::option::Option<larav
    = note: search matches text with `LIKE`, so only `String` and `Option<String>` columns are searchable
 ```
 
-</details>
-
-[Search a table](search.md) covers how the search runs. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ColorColumn.html#method.searchable)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ColorColumn.html#method.searchable)
 
 ## Testing
 
-The list's records carry the colors as their column holds them, which a test reads from the page's props:
+Check color values directly in the records prop; the server sends their stored text. [Test tables](../testing/tables.md) describes response assertions.
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -147,8 +148,6 @@ async fn the_list_shows_the_colors_a_product_comes_in(
     Ok(())
 }
 ```
-
-[Test tables](../testing/tables.md) covers the list's other props.
 
 ## See also
 

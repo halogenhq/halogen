@@ -13,13 +13,13 @@ prerequisites:
 filament: Panel
 ---
 
-Give a second audience a panel of its own, beside `/admin`, with its own path, navigation, language and pages over the same user model.
+Serve another audience through a panel with its own identity, routes and configuration over shared resources.
 
-Before you start: read [Panels](index.md) for what a panel is and how the application registers it.
+Before you start: read [Panels](index.md) and register the application's first panel.
 
 ## Add a panel
 
-Shop's team uses `/admin`. Give the packing staff a separate panel at `/warehouse`, reusing the orders and customers resources. Each panel has a type implementing `halogen::PanelId`:
+Declare a `PanelId` type and select it immediately after `Panel::new`:
 
 ```rust,standalone_crate {title="src/warehouse/mod.rs"}
 # use app::*;
@@ -63,15 +63,15 @@ pub fn panel() -> Panel<User, Warehouse> {
 # fn main() {}
 ```
 
-`Panel::new` makes the panel `halogen::Admin`, whose ID is `admin`, and `.id::<Warehouse>()` turns it into the panel `Warehouse`, as Filament's `id('warehouse')` does. `src/app.rs` registers every panel with the application's providers, as `providers.add(admin::panel())` and `providers.add(warehouse::panel())`.
+The warehouse mounts at `/warehouse` and reuses the orders and customers [resources](../resources/index.md), including their policies, forms, tables and queries. Register both panels in `src/app.rs` through `providers.add(admin::panel())` and `providers.add(warehouse::panel())`.
 
-Call `.id` right after `Panel::new`. Pages, login pages, plugins and boot callbacks are bound to the panel they are added to, so the panel fails to boot when `.id` follows one of them, and the report names each:
+`Panel::new` starts with `halogen::Admin`, whose ID is `admin`. Calling `.id::<Warehouse>()` produces `Panel<User, Warehouse>`. Pages, login pages, plugins and boot callbacks bind to the identity active when added. Calling `id` after those registrations fails boot:
 
 ```text
 `.id::<Warehouse>()` comes right after `Panel::new`, but its plugins came before it, bound to the panel `admin`: call `.id` first
 ```
 
-The warehouse reuses [`OrderResource`](../resources/index.md), including its policy, form, table and query. It also registers `CustomerResource`, which scopes and authorizes the order form's customer options. Reusing it doesn't restrict the list to open orders; apply that restriction in the resource's query if needed. `top_navigation` places navigation in the bar above the page (see [Organize the navigation](navigation.md)). `home_url_using` sends visits to `/warehouse`, and the logo's link, to the orders list.
+The example's [top navigation](navigation.md) suits the smaller panel. `home_url_using` sends its root and brand link to Orders. Reusing the resource doesn't narrow the list to open orders; express that requirement in its query. Registering Customers makes its scoped, authorized records available to the order form.
 
 ## Generate a panel
 
@@ -79,19 +79,13 @@ The warehouse reuses [`OrderResource`](../resources/index.md), including its pol
 laravel make:halogen-panel Warehouse
 ```
 
-The command writes `src/warehouse/mod.rs` with the ID type `Warehouse` and a panel at `/warehouse` that names it, drawn by the renderer that your `HalogenServiceProvider` names. It declares the module among the crate's other plain modules and registers the panel in `src/app.rs` after the application's other providers. The panel lets in the users of `AdminPolicy::view_panel` until you give it a rule of its own, and has no resources.
+The generator writes the identity and panel in `src/warehouse/mod.rs`, declares the module and registers its provider. It selects the renderer configured by `HalogenServiceProvider`, starts with `AdminPolicy::view_panel` and registers no resources.
 
-`laravel make:halogen-page PackingSlip --panel Warehouse` then writes a page into `src/warehouse/pages/` and registers it in that panel (see [Build a page from fields, tables and widgets](schema-pages.md)).
+Generate pages for it with `laravel make:halogen-page PackingSlip --panel Warehouse`. They go in `src/warehouse/pages/`; see [Build a page from fields, tables and widgets](schema-pages.md).
 
 ## Link between panels
 
-The ID type keeps two panels apart wherever one is meant among several:
-
-- **The container** holds each panel under its own type, `Panel<User, Admin>` and `Panel<User, Warehouse>`, and a handler or a service of yours injects the one it serves, as `Inject<Panel<User, Warehouse>>`.
-- **The routes** of each panel are its own instantiations of Halogen's handlers, so a redirect, such as a delete's back to the list, and a save's next page stay in the panel that serves the request.
-- **The URLs** name the panel by its type. `OrderResource::url(ResourcePage::Index)` links into `Admin`, and `OrderResource::url_in::<Warehouse>(ResourcePage::Index)` into the warehouse. A page's `url_in::<Warehouse>()` does the same.
-
-A misspelled panel type fails to compile. The type check doesn't prove that the application registers that panel or the resource in it. An item of the admin panel's navigation that leads to the warehouse's orders reads:
+Name the destination identity with `url_in::<Warehouse>`:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -125,9 +119,13 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
+`OrderResource::url(page)` targets `Admin`; `OrderResource::url_in::<Warehouse>(page)` targets Warehouse. Page and handler URLs offer the same choice. Misspelled identity types fail compilation, but type checking doesn't prove the panel or destination is registered.
+
+The container stores each `Panel<User, P>` separately. Inject the required type, such as `Inject<Panel<User, Warehouse>>`. Each panel routes separate handler instantiations, keeping built-in save and delete redirects within the serving panel.
+
 ## Mount a panel on a domain
 
-`domain("warehouse.example.com")` mounts a panel on that host, at its path. Its routes answer the requests for that host alone, and its URLs, links and redirects name it, as Laravel for Rust's [domain routing](https://laravel.com/rust/docs/0.x/routing.md) does. Two panels on two hosts may share a path, such as `/` on `admin.example.com` and on `warehouse.example.com`:
+Set a host and path:
 
 ```rust,standalone_crate {title="src/warehouse/mod.rs"}
 # use app::*;
@@ -149,28 +147,32 @@ Panel::new(WarehousePolicy::view_panel)
 # fn main() {}
 ```
 
-A host other than `APP_URL`'s and its subdomains must be one of the application's [trusted hosts](https://laravel.com/rust/docs/0.x/middleware.md#trusting-hosts), or the application refuses its requests in production. A domain that isn't a host, such as one with a scheme or a path, fails the boot:
+Routes answer only on that host, and generated URLs include it. Panels on separate hosts can share `/`. [Laravel for Rust domain routing](https://laravel.com/rust/docs/0.x/routing.md) supplies the route behavior.
+
+Production hosts outside `APP_URL` and its subdomains must join the application's [trusted hosts](https://laravel.com/rust/docs/0.x/middleware.md#trusting-hosts). Invalid hosts fail boot:
 
 ```text
 its domain `https://warehouse.example.com` isn't a host, such as `write.example.com`
 ```
 
-A panel with tenants may also answer each tenant on a host of its own (see [Serve tenants on their own domains](tenant-domains.md)).
+[Serve tenants on their own domains](tenant-domains.md) covers tenant hosts within one panel.
 
 ## Show one page in several panels
 
-A page is a type, written once: its form, its actions, its handlers and its access check. `page_with` and `custom_page_with` register a schema or custom page in a panel as `page` and `custom_page` do, and say how that panel shows it with a `PageOptions`:
+Register the same schema or [custom page](custom-pages.md) type in each panel. `page_with` and `custom_page_with` accept `PageOptions` overrides:
 
-| Method | Takes | Does |
+| Method | Takes | Purpose |
 |---|---|---|
-| `slug` | `impl Into<String>` | The page's path segment in this panel, under its cluster's when it joins one |
-| `navigation_label` | `&'static str` | The label of its navigation item in this panel |
-| `navigation_group` | `&'static (dyn HasLabel + Sync)` | The group its item joins in this panel |
-| `without_navigation_group` | | Leaves the item out of the page's own group, among the items that lead the navigation |
-| `navigation_sort` | `i32` | Its item's place among the others |
-| `navigation_badge` | `for<'a> Fn(&'a User) -> BoxFuture<'a, Option<Badge>>` | Its item's badge in this panel, in place of the page's own |
+| `slug` | `impl Into<String>` | Path segment within this panel and any cluster |
+| `navigation_label` | `&'static str` | Panel-specific item label |
+| `navigation_group` | `&'static (dyn HasLabel + Sync)` | Assign a group |
+| `without_navigation_group` | No argument | Clear the page's group |
+| `navigation_sort` | `i32` | Item order |
+| `navigation_badge` | `for<'a> Fn(&'a User) -> BoxFuture<'a, Option<Badge>>` | Replace the badge resolver |
 
-`BoxFuture` is `halogen::resource::BoxFuture`; its output is a `laravel::Result`, so the badge closure returns `Ok(Some(badge))` or `Ok(None)`. Options override the page's defaults for that panel. For example, register `ShippingRatesPage` as **Rates** in the warehouse and remove its navigation group:
+Here `BoxFuture` is `halogen::resource::BoxFuture`, whose output includes `laravel::Result`. Badge closures return `Ok(Some(badge))` or `Ok(None)`.
+
+Register Shipping Rates under a shorter warehouse label and slug:
 
 ```rust,standalone_crate {title="src/warehouse/mod.rs"}
 # use app::*;
@@ -209,15 +211,15 @@ Panel::new(WarehousePolicy::view_panel)
 # fn main() {}
 ```
 
-Each panel routes its own instantiation of the page's handlers. `ShippingRatesPage::url_in::<Warehouse>()` gives its URL in the warehouse, its policy runs in every panel that shows it, and its header actions run in each panel at that panel's path. A [custom page's](custom-pages.md) handlers are routed in each panel that registers the page, at `{panel}/{slug}/{handler}`, and a handler's `url_in::<Warehouse>()` gives its URL there.
+The page's policy applies in every panel. Its actions and handlers receive routes under each registration. Use `ShippingRatesPage::url_in::<Warehouse>()` or the custom handler's `url_in::<Warehouse>()` to select one.
 
 ## Show an action in one panel
 
-An action is a type too, written once, with its input, handler, authorization, confirmation and outcomes. A resource that several panels register lists it where each panel needs it. `in_panel::<Warehouse>(|actions| ..)` adds actions that show and run in that panel alone, and `add_with` gives an action a label, an icon, a color or a visibility of its own there. A run posted to a panel that doesn't list the action answers `404`. [Place actions on pages](../actions/placing-actions.md) shows both.
+Declare a shared action once, then place it where needed. `in_panel::<Warehouse>(|actions| ..)` adds actions only for Warehouse; `add_with` overrides label, icon, color or visibility at that placement. A request for an action absent from the serving panel returns `404`. [Place actions on pages](../actions/placing-actions.md) covers these builders.
 
 ## Tell panels apart in shared code
 
-A definition that several panels share may differ by panel. `halogen::is_panel::<Warehouse>()` says whether the panel `Warehouse` serves the request, or served the request that queued the current work, so an action's handler, a page's `mount` or a resource's `query` decides by a type rather than a string:
+Ask `halogen::is_panel::<Warehouse>()` when shared behavior depends on the serving panel:
 
 ```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
 # use app::*;
@@ -243,18 +245,16 @@ pub fn shipped_message(order: &Order) -> String {
 # fn main() {}
 ```
 
-A widget reads the same from its context, as `context.is_panel::<Warehouse>()`. Outside a panel's request, and outside the work that one queued, no panel is current, and `is_panel` answers `false`.
+The identity follows dispatched work, so the same check works in queued handlers. Widgets use `context.is_panel::<Warehouse>()`. Outside a panel request or work it dispatched, the check returns `false`.
 
 ## What the boot checks
 
-- Two panels of one user type with the same ID fail the boot.
-- Two panels that share a domain and a path fail it too, whatever their user types, since their routes would answer for each other.
-- [`halogen:doctor`](../production/doctor.md) checks every panel, under a heading for each, and `halogen:prune` cleans the files and logs of each.
+Duplicate IDs for one user type fail boot. Duplicate domain-and-path pairs fail regardless of user type because their routes would collide. [halogen:doctor](../production/doctor.md) reports each panel separately; `halogen:prune` processes each panel's files and logs.
 
-In tests, `app.halogen()` reaches the panel `Admin` and `app.halogen().panel::<Warehouse>()` another, at the path it registered (see [Test pages, dashboards and widgets](../testing/pages-and-widgets.md)).
+Tests target Admin with `app.halogen()` and another identity with `app.halogen().panel::<Warehouse>()`; see [Test pages, dashboards and widgets](../testing/pages-and-widgets.md).
 
 :::note[Coming from Filament]
-There is no current panel to set or read by its string ID. A shared definition asks `is_panel::<Warehouse>()`, and a link names its panel with `url_in::<Warehouse>()`, so a typo is a compile error rather than a wrong link.
+Use panel identity types in links and shared behavior: `url_in::<Warehouse>()` and `is_panel::<Warehouse>()`. There is no current-panel string ID to set.
 :::
 
 ## See also
@@ -262,4 +262,3 @@ There is no current panel to set or read by its string ID. A shared definition a
 - How-to: [Multi-tenancy](tenancy.md)
 - How-to: [Decide who may use a panel](../users-and-access/panel-access.md)
 - Reference: [Routes and query strings](../reference/routes.md)
-- Testing: [Test pages, dashboards and widgets](../testing/pages-and-widgets.md)

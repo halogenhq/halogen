@@ -13,13 +13,11 @@ filament: Builder
 preview: A category's form ending in its page as three blocks, a banner with its heading and subheading, a Markdown text and a featured product, each headed by its icon and type.
 ---
 
-`Builder` is a field that composes a list from blocks of several types, each filled in through the form of its type.
+`Builder` composes an ordered list of typed blocks, with a different form for each block type.
 
 ![A category's page in the builder: a banner block with its heading and picture, a text block, and the picker open on Banner, Text and Product](/previews/forms/builder.png)
 
 ## Usage
-
-Each category has a page on the store, which the team builds from a banner, passages of text and cards of chosen products:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -85,7 +83,7 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-The blocks are the variants of an enum that derives `halogen::Blocks` with `#[serde(tag = "type", content = "data")]`, each holding a struct that derives `halogen::Input`. The derive gives each variant a typed key, such as `PageBlock::banner`, which `block` takes:
+Derive `halogen::Blocks` on an adjacently tagged enum using `#[serde(tag = "type", content = "data")]`. Each variant holds a struct deriving `Input`; the derive creates typed keys such as `PageBlock::banner`:
 
 ```rust,standalone_crate {title="src/models/category.rs"}
 use serde::{Deserialize, Serialize};
@@ -123,16 +121,16 @@ pub enum PageBlock {
 # fn main() {}
 ```
 
-The browser sends the blocks as a JSON array of `{ "type": "banner", "data": { .. } }` objects, as serde reads an adjacently tagged enum, and the field starts without any block. The server validates each block's `data` by its type's form, with the block's own values in its conditions, and reports its errors under a path such as `page.0.data.heading`. A block of a type the builder doesn't declare fails as `page.0`.
+The browser submits `{ "type": "banner", "data": { .. } }` objects in an array. Create starts empty. Each block validates through its declared form and local conditions. Errors use paths such as `page.0.data.heading`; an undeclared block type fails at `page.0`.
 
-A block's form is an item form, with everything that a [repeater's items](repeater.md#schema) take. Its fields' paths carry the block's type, as `page.product.product_id` does, so a file field uploads for its own type of block and a relationship select's options come from `{panel}/{resource}/fields/page.product.product_id/options`.
+Block forms follow [repeater item rules](repeater.md#schema). Upload and option paths include the block type, for example `page.product.product_id`, allowing the server to select the correct field configuration.
 
-**Binds to:** `Json<Vec<E>>`, or an `Option` of one, of an enum `E` that derives `halogen::Blocks`.
+**Binds to:** `Json<Vec<E>>` and its `Option` equivalent, where `E` derives `Blocks`.
 
-**Compiles only on those columns.**
+**Compiles only on:** typed block lists.
 
 <details>
-<summary><code>Builder</code> on a <code>String</code> column</summary>
+<summary>A builder bound to a text column</summary>
 
 ```text
 error[E0277]: a builder can't write a column of type `String`
@@ -167,19 +165,19 @@ error[E0277]: a builder can't write a column of type `String`
 | [`without_reordering`](#without_reordering), [`reorderable_with_buttons`](#reorderable_with_buttons) | | Changes how blocks move |
 | [`max_items_for_processing`](#max_items_for_processing), [`without_max_items_for_processing`](#without_max_items_for_processing) | `usize` | Caps how many blocks a request may carry |
 
-`Builder` also takes every [field option](field-basics.md) and the field's [validation rules](validation.md).
+`Builder` also takes every [field option](field-basics.md) and shared [validation rule](validation.md).
 
 ## Blocks
 
 ### `block`
 
-Declares a type of block, with the form that its blocks fill, built from an empty form of one column. The form takes only the fields of that variant's struct, so a field of another block's struct fails to compile. Declaring a type twice fails the boot:
+Registers a block type and builds its form from an empty one-column form. Fields must belong to the variant's input struct. Registering a type twice stops boot:
 
 ```text
 the `page` builder declares its `banner` block twice
 ```
 
-The picker offers the types in the order the builder declares them, and a builder of one type adds its block without a picker. A `Block` takes options of its own:
+Types appear in registration order; a single type can be added without opening a picker. Each typed `Block` supports these options:
 
 | `Block` method | Does |
 |---|---|
@@ -190,17 +188,41 @@ The picker offers the types in the order the builder declares them, and a builde
 
 [`Builder::block` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.block)
 
-## The picker
+### `Block::label`
 
-The user adds a block from a picker under the list or, with [`add_between`](#add_between), between two blocks.
+Overrides the type name in the picker and block headings.
+
+[`label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Block.html#method.label)
+
+### `Block::icon`
+
+Adds a picker icon, also displayed in headings when `block_icons` is enabled.
+
+[`icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Block.html#method.icon)
+
+### `Block::group`
+
+Places a type beneath a picker heading. Ungrouped types appear first; groups follow their first declaration order.
+
+[`group` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Block.html#method.group)
+
+### `Block::max_items`
+
+Limits blocks of this type in both the picker and server validation. An excess fails on the list, such as "The page field holds at most 1 Banner block."
+
+[`max_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Block.html#method.max_items)
+
+## The picker
 
 ### `block_picker_columns`
 
-Lays the picker's types out in as many of these columns as keep 14 rem each in the picker, or in a `Responsive` count of them. Each group stays whole in one column.
+Arranges available types in numeric or responsive columns. Numeric counts use the 14 rem minimum; groups remain together in one column.
+
+[`block_picker_columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.block_picker_columns)
 
 ### `block_picker_width`
 
-Lets the picker grow as wide as a `Width`, for its columns.
+Sets the picker's maximum `Width` to accommodate its columns.
 
 ```rust,standalone_crate
 # use app::*;
@@ -217,97 +239,139 @@ Builder::new(Category::page)
 # fn main() {}
 ```
 
+[`block_picker_width` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.block_picker_width)
+
 ### `searchable`
 
-Filters the picker's types by label as the user types, in the browser, for a builder of many types.
+Filters available types by label in the browser.
+
+[`searchable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.searchable)
 
 ## Headings
 
-Each block shows under a heading of its position and its type's label, as "2. Text".
+Headings default to position and type, such as **2. Text**.
 
 ### `block_icons`
 
-Shows each block's icon in its heading, beside its type's label.
+Displays each type's icon beside its heading.
+
+[`block_icons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.block_icons)
 
 ### `without_block_numbers`
 
-Leaves each block's position out of its heading.
+Omits the position from headings.
+
+[`without_block_numbers` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.without_block_numbers)
 
 ### `without_block_label_truncation`
 
-Wraps a long heading rather than cutting it to one line.
+Wraps long headings across lines.
+
+[`without_block_label_truncation` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.without_block_label_truncation)
 
 ### `block_previews`
 
-Shows each block's values as a View page would, with a button that opens its form, so a long list reads as the page it makes.
+Displays block values read-only with an edit control that opens their form.
+
+[`block_previews` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.block_previews)
 
 ## Adding, ordering and deleting
 
-A builder adds, moves and deletes its blocks as a [`Repeater`](repeater.md) does its items, with the same handle and keys. It has no table, grid or simple mode, and its blocks take no extra item actions, since each type has a struct of its own. A form without a value starts with no block, since only the user can choose a block's type.
+Blocks share [`Repeater`](repeater.md) movement controls and keyboard behavior. Builder has no table, grid or simple mode and no extra item actions. It cannot initialize a block until the user chooses its type.
 
 ### `add_action_label`
 
-Words the button that adds a block, rather than "Add to" and the field's label.
+Overrides the default add-button text.
+
+[`add_action_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.add_action_label)
 
 ### `add_action_alignment`
 
-Places that button at `Alignment::Center` or `Alignment::End`, rather than at the start of the row.
+Places the button at `Alignment::Center` or `End` instead of the row start.
+
+[`add_action_alignment` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.add_action_alignment)
 
 ### `add_between`
 
-Offers the picker between each two blocks, so a block goes where it belongs.
+Offers insertion pickers between blocks as well as below the list.
+
+[`add_between` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.add_between)
 
 ### `min_items`
 
-Requires at least that many blocks, with the `min_items` rule.
+Requires a minimum block count.
+
+[`min_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.min_items)
 
 ### `max_items`
 
-Allows at most that many blocks, with the `max_items` rule. The picker stops offering blocks at the maximum.
+Sets the maximum in validation and stops the picker offering more blocks at the limit.
+
+[`max_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.max_items)
 
 ### `cloneable`
 
-Adds a button that copies a block right after it.
+Adds a control to copy a block after itself.
+
+[`cloneable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.cloneable)
 
 ### `collapsible`
 
-Lets the user fold each block down to its heading.
+Allows blocks to fold to their headings, starting expanded.
+
+[`collapsible` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.collapsible)
 
 ### `collapsed`
 
-Makes the blocks collapsible and starts them folded. A folded block unfolds when one of its fields has an error.
+Starts collapsible blocks folded. Field errors reopen affected blocks.
+
+[`collapsed` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.collapsed)
 
 ### `without_adding`
 
-Leaves out the buttons that add blocks. `max_items` still validates what a save submits.
+Hides add controls. `max_items` still checks submitted counts.
+
+[`without_adding` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.without_adding)
 
 ### `without_deleting`
 
-Leaves out the buttons that delete blocks. `min_items` still validates what a save submits.
+Hides removal controls. `min_items` still checks submitted counts.
+
+[`without_deleting` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.without_deleting)
 
 ### `requires_delete_confirmation`
 
-Asks the user to confirm before a block goes.
+Asks before removing a block.
+
+[`requires_delete_confirmation` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.requires_delete_confirmation)
 
 ### `without_reordering`
 
-Keeps the blocks in the order they were added.
+Removes movement controls and retains insertion order.
+
+[`without_reordering` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.without_reordering)
 
 ### `reorderable_with_buttons`
 
-Adds buttons beside each block's handle that move it up and down.
+Adds up/down buttons beside drag handles.
+
+[`reorderable_with_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.reorderable_with_buttons)
 
 ### `max_items_for_processing`
 
-A builder processes 500 blocks at most. A save that submits more, or an edit page that loads more, fails with a `413` before any block is validated. `max_items_for_processing(n)` sets another limit.
+Sets the processing cap, which defaults to 500. Oversized submissions and stored lists return `413` before processing blocks.
+
+[`max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.max_items_for_processing)
 
 ### `without_max_items_for_processing`
 
-Processes every block, however many.
+Removes that processing cap.
+
+[`without_max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Builder.html#method.without_max_items_for_processing)
 
 ## Testing
 
-Send the blocks as values of the enum with [`FormData`](../testing/forms.md). A block's error carries its position and `data`:
+Submit enum values with [`FormData`](../testing/forms.md) and assert indexed errors beneath `data`:
 
 ```rust,no_run,test_harness {title="tests/categories.rs"}
 use app::admin::resources::CategoryResource;

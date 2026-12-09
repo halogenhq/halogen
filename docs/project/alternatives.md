@@ -12,83 +12,70 @@ prerequisites:
 filament: Panel
 ---
 
-Halogen describes resources in Rust with typed builders and draws them in a single-page app. Choosing a panel also means choosing its language, extension model and deployment process. This comparison covers Filament on PHP, its Inertia experiment, Filament for Rust and independent Rust admin crates. The sources identify the versions compared.
+Halogen connects Rust model columns, policies and actions to a panel drawn from a versioned schema. Choosing between it and another admin panel means weighing the application’s language, rendering model, extension work and deployment needs. The comparisons below use pinned source commits and published crate versions so you can inspect the behavior behind each claim.
 
 ## Filament 6
 
-Filament 6's `6.x` branch requires PHP 8.3, Livewire 4.4.9 or later, and Laravel 12 or later ([dependencies][f6-composer], [upgrade guide][f6-upgrade]). Halogen uses Filament's names for shared concepts, with Rust constructors and typed arguments. The [Filament map](../reference/filament-map.md) translates those concepts.
+Filament 6 requires PHP 8.3, Livewire 4.4.9 or later and Laravel 12 or later ([dependencies][f6-composer], [upgrade guide][f6-upgrade]). Halogen shares its vocabulary for resources, fields, tables and actions, while expressing declarations through Rust types. The [Filament map](../reference/filament-map.md) lists corresponding names.
 
 | Concern | Filament 6 | Halogen |
 |---|---|---|
-| Rendering | Livewire, Alpine.js and Tailwind CSS. `spa()` uses Livewire navigation ([overview][f6-intro], [panel configuration][f6-panel]). | One Inertia app for resource, account and custom pages. The panel selects its [renderer](../extending/renderers.md) by type. |
-| Fields | String column names, such as `TextInput::make('name')` ([resources][f6-resources]). | Typed columns, such as `TextInput::new(Product::name)`. A missing column or incompatible field type fails to compile. |
-| Conditions | `visibleJs` and `hiddenJs` evaluate JavaScript ([source][f6-hidden]). | [Typed conditions](../forms/conditions.md) evaluated in the browser and checked by the server. |
-| Script policy | Alpine and Livewire require `'unsafe-eval'`. Filament supports script nonces but does not support strict `style-src` ([security][f6-security]). | A nonce-based script policy without `'unsafe-eval'`. Stylesheet elements use nonces; style attributes retain `'unsafe-inline'` ([CSP](../production/csp.md)). |
-| Missing policy method | Allows the operation unless strict authorization is enabled ([authorization][f6-resources]). | Required resource policy methods must exist for the code to compile ([Authorization](../core-concepts/authorization.md)). |
-| Bulk deletion | Checks `deleteAny()` unless individual authorization is enabled ([authorization][f6-resources]). | Checks `delete` for each selected record and skips denied records. |
-| Selection limit | 10,000 records ([upgrade guide][f6-upgrade]). | 1,000 records by default ([Security](../production/security.md)). |
-| Custom fields | Blade views or JavaScript components; PHP signatures do not automatically produce TypeScript types ([custom fields][f6-custom]). | Renderer components or standard custom elements, with props exported from Rust ([Custom components](../extending/custom-components.md)). |
-| Deployment | Asset maintenance through `filament:upgrade` and caches through `filament:optimize` ([deployment][f6-deploy]). | The renderer bundle is embedded in a crate. Your own themes and asset modules need their own build. |
-| Tests | Livewire component tests ([testing][f6-testing]). | Typed HTTP requests through the panel's routes ([Testing](../testing/index.md)). |
+| Rendering | Livewire, Alpine.js and Tailwind CSS; `spa()` uses Livewire navigation ([overview][f6-intro], [panel configuration][f6-panel]) | Inertia resource, account and custom pages, drawn by the panel’s selected [renderer](../extending/renderers.md) |
+| Field binding | String names such as `TextInput::make('name')` ([resources][f6-resources]) | Typed columns such as `TextInput::new(Product::name)`; incompatible field and column types fail compilation |
+| Browser conditions | `visibleJs` and `hiddenJs` evaluate JavaScript ([source][f6-hidden]) | [Typed conditions](../forms/conditions.md), evaluated by the browser and checked on the server |
+| Script policy | Script nonces are supported; Alpine and Livewire require `'unsafe-eval'`, and strict `style-src` is unsupported ([security][f6-security]) | Nonce-based scripts without `'unsafe-eval'`; stylesheet elements use nonces, while style attributes allow `'unsafe-inline'` ([CSP](../production/csp.md)) |
+| Resource policies | Missing methods allow access unless strict authorization is enabled ([authorization][f6-resources]) | Required policy methods are compile-time contracts ([Authorization](../core-concepts/authorization.md)) |
+| Bulk deletion | Uses `deleteAny()` unless individual authorization is enabled ([authorization][f6-resources]) | Checks `delete` per selected record and skips denied records |
+| Selection cap | 10,000 records ([upgrade guide][f6-upgrade]) | 1,000 records by default ([Security](../production/security.md)) |
+| Custom fields | Blade or JavaScript components ([custom fields][f6-custom]) | Renderer components or custom elements with Rust-exported TypeScript props ([Custom components](../extending/custom-components.md)) |
+| Deployment | `filament:upgrade` maintains assets; `filament:optimize` maintains caches ([deployment][f6-deploy]) | Embedded renderer bundle; application themes and asset modules have their own builds |
+| Tests | Livewire component tests ([testing][f6-testing]) | Typed HTTP requests through the panel’s routes ([Testing](../testing/index.md)) |
 
-Both projects protect file paths and spreadsheet exports and cap processing. Filament's upgrade guide documents its defaults and opt-outs; Halogen's [security guide](../production/security.md) records its protections and limits. Compare those details against your application's requirements.
+Both projects protect file paths and spreadsheet exports and limit processing. Their security guides describe the defaults and opt-outs; assess those against the operations your application exposes.
 
 ## Where Filament leads
 
-Filament has an established PHP ecosystem, a [community plugin directory][f-plugins] and first-party packages for Spatie's media library, settings and tags ([packages][f6-packages]). Its panels package includes 65 locale directories ([translations][f6-lang]). Halogen ships English messages; an application supplies its other catalogs ([Languages](../panels/languages.md)).
+Filament provides a [community plugin directory][f-plugins] and first-party integrations for Spatie’s media library, settings and tags ([packages][f6-packages]). Its panels package contains 65 [locale directories][f6-lang]. Halogen supplies English messages, with application catalogs for other [languages](../panels/languages.md).
 
-A custom Filament field can be a Blade view with Alpine.js. A custom Halogen component requires TypeScript and an [asset module](../extending/asset-modules.md) build. Changes to Rust resources also require compilation. That takes time during development, while checking column types and policy contracts before a request runs.
+A Filament field can use a Blade view and Alpine.js. A Halogen component requires TypeScript and an [asset module](../extending/asset-modules.md). Rust resource changes require compilation, which adds development time in exchange for checking column types and policy contracts before requests run.
 
-Halogen uses React as its renderer. The [renderer contract](../extending/renderer-contract.md) permits other implementations, but choosing Halogen also means checking whether its renderer and available plugins suit your application. A contract alone does not provide an ecosystem.
+Halogen supplies one renderer, React. The [renderer contract](../extending/renderer-contract.md) defines how to implement another, but assess the available components and plugins separately from that contract. A plugin that already solves your application’s problem can outweigh architectural preferences.
 
-## Filament's Inertia pages
+## Filament’s Inertia pages
 
-Filament's `feat/inertia-pages` experiment added an `InertiaPlugin` for React, Vue or Svelte custom pages. Livewire retained the shell and navigation. Resource pages were excluded because they depend on Livewire's record lifecycle ([custom pages][fip-pages], [source][fip-interacts]).
+The `feat/inertia-pages` branch defines an `InertiaPlugin` for React, Vue or Svelte custom pages. Livewire owns the shell and navigation. Resource pages are excluded because their record lifecycle depends on Livewire ([page documentation][fip-pages], [implementation][fip-interacts]).
 
-The application supplied Inertia, its adapter, Vite integration and Node dependencies. The experiment depended on Inertia's unreleased external-navigation APIs. Partial reloads changed props without changing the address bar or history ([custom pages][fip-pages]).
+That design requires the application’s Inertia adapter, Vite integration and Node dependencies. Its external-navigation integration allows prop reloads without changing browser history. [Filament pull request #20504][fip-pr] and [Inertia pull request #3259][inertia-pr] are closed and unmerged. The [related discussion][fip-discussion] distinguishes JavaScript components from the Inertia page proposal.
 
-[Filament pull request #20504][fip-pr] and [Inertia pull request #3259][inertia-pr] closed unmerged on 2026-12-02. The linked [discussion][fip-discussion] separates JavaScript components from that experiment. Treat the branch as evidence of a design, rather than an API a released Filament panel provides.
-
-Halogen makes the whole panel an Inertia app, including resource pages and authentication. Its renderer includes the Inertia adapter. An application without custom frontend code needs no Node toolchain to serve the panel.
+Halogen’s whole panel is an Inertia application, including resource and authentication pages. The renderer includes the adapter and its compiled bundle, so serving a panel without custom frontend code requires no Node toolchain.
 
 ## Filament for Rust
 
-Filament's monorepo contains a Rust implementation under `rust/filament`. At the compared commit it depends on Laravel for Rust 0.2 and describes itself as experimental ([manifest][fr-cargo], [README][fr-readme]). Its [overview][fr-overview] covers panels, pages, schemas and forms rendered through React and Inertia, with string field names. The crates.io entry is a `0.1.0-alpha.1` placeholder ([registry][fr-crate]).
+Filament’s `5.x` monorepo contains a Rust implementation under `rust/filament`. The compared commit requires Laravel for Rust 0.2 and labels the implementation experimental ([manifest][fr-cargo], [README][fr-readme]). Its [overview][fr-overview] describes React and Inertia panels, pages, schemas and forms with string field names. The [crates.io entry][fr-crate] is a `0.1.0-alpha.1` placeholder.
 
-Filament also maintains a [cross-language specification][f-spec]. It defines shared concepts, without promising that each implementation supplies every feature. Read the Rust implementation's own documentation when assessing its coverage. Halogen follows that conceptual coverage through its own typed resource, table, action and policy APIs.
+The [cross-language specification][f-spec] defines shared concepts. It does not establish every implementation’s feature coverage; consult the Rust implementation’s own source when evaluating it.
 
 ## Admin crates for Laravel for Rust
 
-The published manifests and READMEs show different choices for frontend integration and field binding:
+| Crate | Compared version | Framework requirement | Rendering and field binding |
+|---|---|---|---|
+| [laravel-rust-admin][lra-crate] | 0.1.1 | 0.1 | Embedded frontend; string field names and application input structs ([README][lra-readme]) |
+| [navis][navis-crate] | 0.2.0 | 0.3 | Server-rendered pages with htmx; typed model columns ([README][navis-readme]) |
+| [laravel-admin][la-crate] | 0.1.0 | 0.2 | Application’s Inertia and React frontend; string field names ([README][la-readme]) |
+| [larakit][larakit-crate] | 0.5.3 | 0.3 | Application’s Inertia and `@larakit/react` frontend; string keys, typed value closures and sort columns ([README][larakit-readme]) |
+| Halogen | Repository workspace | 0.3 | Inertia with an embedded renderer; typed model columns |
 
-| Crate | Compared version | Laravel for Rust | Frontend | Field binding |
-|---|---|---|---|---|
-| [laravel-rust-admin][lra-crate] | 0.1.1 | 0.1 | Prebuilt frontend embedded in the crate | String names and application input structs ([README][lra-readme]) |
-| [navis][navis-crate] | 0.2.0 | 0.3 | Server-rendered pages with htmx; no frontend build | Typed model columns ([README][navis-readme]) |
-| [laravel-admin][la-crate] | 0.1.0 | 0.2 | Inertia and the application's React frontend | String field names ([README][la-readme]) |
-| [larakit][larakit-crate] | 0.5.3 | 0.3 | Inertia and the application's `@larakit/react` package | String keys, typed value closures and typed sort columns ([README][larakit-readme]) |
-| Halogen | Repository workspace | 0.3 | Inertia; prebuilt renderer embedded in its crate | Typed model columns |
+The dependency requirements come from the published manifests: [laravel-rust-admin](https://docs.rs/crate/laravel-rust-admin/0.1.1/source/Cargo.toml), [navis](https://docs.rs/crate/navis/0.2.0/source/Cargo.toml), [laravel-admin](https://docs.rs/crate/laravel-admin/0.1.0/source/Cargo.toml) and [larakit](https://docs.rs/crate/larakit/0.5.3/source/Cargo.toml). Larakit’s manifest requires 0.3 despite its README’s closing 0.2 requirement.
 
-Navis offers typed columns with a server-rendered architecture, so that property alone does not distinguish Halogen. Larakit's manifest requires Laravel for Rust 0.3, although its README's closing requirements paragraph says 0.2. The table uses the published manifest.
-
-Laravel-rust-admin illustrates another trade-off. Its resource writes through the application's validated input structs. Its default authorization hooks allow operations unless overridden, and its source uses undocumented framework query helpers ([resource source][lra-resource], [model source][lra-model]). Halogen requires resource policy methods and generates database access in your application's crate through documented framework APIs.
-
-Laravel-rust-admin's README says its tested engine is SQLite and lists limits around relationship pickers and file uploads. Halogen tests PostgreSQL, MySQL, MariaDB and SQLite and provides relationship fields and uploads. Those differences describe these versions; the linked sources let you reassess them as the projects change.
+Navis combines typed columns with server rendering. Laravel-rust-admin writes through application input structs, allows operations through its default authorization hooks and uses undocumented framework query helpers ([resource source][lra-resource], [model source][lra-model]). Its README identifies SQLite as its tested engine and describes relationship-picker and upload limits. Halogen requires resource policy methods and tests PostgreSQL, MySQL, MariaDB and SQLite.
 
 ## Why it works this way
 
-Halogen uses Rust's types to connect a resource's columns, fields, policies and actions. Its renderer consumes a versioned schema rather than sharing server-side UI state. That gives a single-page panel and shared Rust and TypeScript props, at the cost of compilation and a frontend build for custom components.
+Halogen uses Rust types to connect fields, columns, policies and actions, then sends a schema to the renderer. This separates server behavior from drawing the panel and shares prop definitions between Rust and TypeScript. The costs include compilation and a frontend build for custom components.
 
-Performance requires measurement of your own workload. Halogen's [benchmark](../core-concepts/performance.md) measures its reference app on every supported engine. CI compares requests with a baseline and defined tolerances. It does not measure Filament or the other crates, so it establishes no speed ranking between them.
+The [benchmark](../core-concepts/performance.md) measures Halogen’s reference application against its own baseline. It does not rank these projects. Measure the queries, payloads and interactions your application needs before drawing a performance conclusion.
 
-## Sources
-
-The comparison was checked on 2026-12-09. Filament links pin source commits; crate links pin the published README version. Dependency versions come from the published manifests: [laravel-rust-admin](https://docs.rs/crate/laravel-rust-admin/0.1.1/source/Cargo.toml), [navis](https://docs.rs/crate/navis/0.2.0/source/Cargo.toml), [laravel-admin](https://docs.rs/crate/laravel-admin/0.1.0/source/Cargo.toml) and [larakit](https://docs.rs/crate/larakit/0.5.3/source/Cargo.toml).
-
-- Filament `6.x`: `b49192be4df782a596381f4437e0b711f5efc7f1` for the API and documentation; `78beda3667584168a3b597baacfacc62893950bb` for packages and locale directories.
-- Filament `5.x`: `ff8e36899170d6504dcf7293c658af182557c215` for its Rust implementation and cross-language specification.
-- Filament's Inertia experiment: `1efcefcb1c7506f42b09d37d3aae7df3e0f7b977`, plus the two linked pull requests and discussion.
-- Published crates: laravel-rust-admin 0.1.1, navis 0.2.0, laravel-admin 0.1.0 and larakit 0.5.3.
+Filament links pin the source commits for the compared APIs. Published crate links pin their README and manifest versions. These sources make the scope of the comparison inspectable without treating a project name as a promise of coverage.
 
 ## See also
 

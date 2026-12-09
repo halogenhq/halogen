@@ -12,9 +12,9 @@ prerequisites:
   - core-concepts/type-safety
 ---
 
-Find what the compiler and the boot check can't see, because it lives in the database or the environment: a column the model reads and the table lacks, a `.unique()` field without a unique index, a sorted column without an index, a `sync` queue in production.
+Inspect a release's database and environment with `halogen:doctor`, then use its findings to decide whether the release can take traffic.
 
-Before you start: the panel boots, and its database is migrated. [What the compiler and the boot check catch](../core-concepts/type-safety.md) covers the checks that read the code alone.
+Before you start: migrate the database and confirm that the panel boots. [What the compiler and the boot check catch](../core-concepts/type-safety.md) explains the checks that don't inspect live storage.
 
 ## Run the doctor
 
@@ -22,15 +22,13 @@ Before you start: the panel boots, and its database is migrated. [What the compi
 laravel halogen:doctor
 ```
 
-The doctor reads every panel. For each resource it inspects the model’s table through the model’s connection, prints the policy method behind each ability, and reports findings.
+The command inspects every panel and each resource's table through the model's connection. It prints panel findings, then an ability-to-policy table and findings for each resource. Sections without findings read "No problems found." The final line reports the total problem count or confirms that none were found. With several panels, headings identify each panel.
 
-The doctor prints each panel's findings, then each resource's ability table and findings. A part with no findings reads "No problems found." With several panels, each heading includes the panel's name. The final line gives the total number of problems, or "No problems found."
-
-Read the ability table even when there are no findings. A resource without `view = true` uses its policy’s `update` method for `view`. [Policy methods](../users-and-access/policies.md) lists which method decides each ability.
+Read the ability table even when inspection passes. A resource without a View page uses `update` for record viewing; [Policy methods](../users-and-access/policies.md) explains the mapping.
 
 ## Fix what the doctor reports
 
-Each message names the table and the column. Most fixes are a migration.
+Resource findings name the affected table and column. Apply schema fixes through migrations, then run the command again.
 
 ### A relation's key with no index
 
@@ -38,7 +36,7 @@ Each message names the table and the column. Most fixes are a migration.
 `orders.customer_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.
 ```
 
-A foreign key or a `#[belongs_to]` column that no index starts with. PostgreSQL creates no index for a foreign key, yet the count of a customer's orders, a filter by customer and a relation manager all look records up by it. Index the column:
+The doctor checks declared foreign keys and `#[belongs_to]` columns for an index with those keys at its start. Add the missing index so relation lookups can use it. This migration indexes Shop's customer lookup and order-total sort:
 
 ```rust,standalone_crate {title="database/migrations/2026_12_10_019000_index_the_order_lookups.rs"}
 use laravel::db::Transaction;
@@ -60,7 +58,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 `orders.total` sorts the list with no index, so each sort reads the whole table.
 ```
 
-A sortable column, or the column of the default sort, that no index holds in the list's order. The migration above indexes `orders.total`. A list that every query filters by equality first sorts through an index that starts with those columns: a tenant-owned resource's index starts with the tenant's column, as `(store_id, placed_at)`, and a nested resource's with its parent's key.
+The doctor checks sortable model columns and the default sort. For a tenant-owned or nested list, the index must put the equality-scope columns before the sorted column. When both tenant and parent apply, either order of those leading columns is accepted.
 
 ### A `.unique()` field without a unique index
 
@@ -68,7 +66,7 @@ A sortable column, or the column of the default sort, that no index holds in the
 `products.sku` is `.unique()` with no unique index on it alone, so two saves at once can both pass the check.
 ```
 
-The field's check reads the table before the save, so two saves at the same moment can both pass it. Only a unique index makes the second one fail. The index holds the column alone, or on a resource that a tenant owns through a column, the tenant's column and the field's, as `(store_id, sku)`. Any other composite index allows the value more than once and doesn't count. A field with `unique_where` is left to the partial or composite index that enforces it.
+Validation alone can't prevent two simultaneous saves from accepting the same value. Add a unique index on the column alone, or, for column-based tenant ownership, on the tenant and field columns. An unrelated composite index doesn't enforce that rule. Fields using `unique_where` require you to choose the corresponding partial or composite constraint; the doctor skips their unique-index check.
 
 ### A nullability mismatch
 
@@ -80,7 +78,7 @@ The field's check reads the table before the save, so two saves at the same mome
 `orders.notes` allows `NULL`, but the model's field isn't an `Option`, so a record with none fails to load.
 ```
 
-The doctor compares nullability for model columns bound to form fields. It does not compare every model field. Where a form field and its column disagree, change whichever is wrong: the column's `nullable()` in a migration, or the field's type in the model.
+The comparison covers model columns bound to form fields. Match the model's `Option` type and the database column's `nullable()` setting to the intended data.
 
 ### A missing table or column
 
@@ -92,7 +90,7 @@ The table `orders` doesn't exist: run its migration.
 `orders.shipped_at` is missing, which the model reads.
 ```
 
-The release's migrations haven't run against this database, or a column was renamed in one place only.
+Run the release's migrations against this connection. If they have run, check for a table or column name that differs between the model and migration.
 
 ### A large table searched or counted on every page
 
@@ -104,7 +102,7 @@ The release's migrations haven't run against this database, or a column was rena
 `customers` holds 250000 rows, which each page of the list counts: `simple_paginate()` or `cursor_paginate()` skip the count.
 ```
 
-At 100,000 rows, the doctor warns for each searchable model column and for default pagination. It does not inspect whether a trigram or full-text index exists or whether the table uses one. Inspect the query and its search index before acting on the warning. [Tune performance](performance.md) shows the search modes and the count modes that fix each.
+At 100,000 rows, the doctor flags each searchable model column and default pagination. These are review prompts: it doesn't inspect trigram or full-text indexes, the active search mode, or whether a count limit bounds the query. [Tune performance](performance.md) explains the choices.
 
 ### Whole records sent to the pages
 
@@ -112,37 +110,36 @@ At 100,000 rows, the doctor warns for each searchable model column and for defau
 `without_projection` sends the pages whole records, every column a user may not see included.
 ```
 
-The resource sends each record as the model serializes it. Remove `without_projection`, or keep secrets out of the model's JSON.
+Remove `without_projection` to send only declared page attributes. If you retain it, review the model's entire serialized record for secrets.
 
 ### The panel's own findings
 
-| Message | Cause | Fix |
-|---|---|---|
-| ``The panel lets in every signed-in user (`any_user`): give it a policy method such as `AdminPolicy::view_panel`.`` | `Panel::new(any_user)` outside `local` and `testing` | [Decide who may use a panel](../users-and-access/panel-access.md) |
-| ``The default queue `sync` is `sync`, so queued exports, imports and notifications run inside the request.`` | `QUEUE_CONNECTION=sync` outside `local` and `testing` | [Run a queue worker](workers.md#run-a-queue-worker) |
-| ``The panel's files disk `local` can't be written to: …`` | The disk's directory or bucket refuses a write, which the doctor tries | [Store uploads and files](files.md) |
-| `` `without_history_encryption` lets a browser's history restore the pages a user saw after they log out. `` | `Panel::without_history_encryption()` | Remove it, and serve the panel over HTTPS |
-| `` `allow_public_files_disk` lets anyone with a link download the uploads, exports and failed import rows. `` | `Panel::allow_public_files_disk()` | [Keep the files disk private](files.md#keep-the-files-disk-private) |
-| `The database has no table of notifications, which the bell reads: run its migration.` | `database_notifications` without its table | [Database notifications](../notifications/database.md) |
-| `The database has no table of saved views, which the lists' Views menus read: run its migration.` | `saved_views` without its table | [Save and share views](../tables/saved-views.md) |
-| `The database has no activity log table, which the panel records its writes in: run its migration.` | `activity_log` without its table | [Keep an activity log](../realtime-and-collaboration/activity-log.md) |
-| `The database has no table of discussion messages, which the discussions keep: run its migration.` | Discussions without their table | [Discuss records and pages](../realtime-and-collaboration/discussions.md) |
+| Finding | Action |
+|---|---|
+| `any_user` outside `local` and `testing` | [Decide who may use a panel](../users-and-access/panel-access.md) through a policy method. |
+| A `sync` default queue outside development | [Run a queue worker](workers.md#run-a-queue-worker) and select its connection. |
+| The panel's files disk can't be written to | Check credentials and write/delete permissions as described in [Store uploads and files](files.md). |
+| `without_history_encryption` | Remove the opt-out and serve the panel over HTTPS. |
+| `allow_public_files_disk` | [Keep the files disk private](files.md#keep-the-files-disk-private). |
+| Missing notifications table | Run the [database notifications](../notifications/database.md) migration. |
+| Missing personal access tokens table | Run the token-store migration for enabled AI access. |
+| Missing saved views table | Run the migration for [saved views](../tables/saved-views.md). |
+| Missing activity log table | Run the [activity log](../realtime-and-collaboration/activity-log.md) migration. |
+| Missing discussion messages table | Run the [discussions](../realtime-and-collaboration/discussions.md) migration. |
 
-`local` and `testing` count as development for the `any_user` and `sync` checks, so run the doctor with the release's environment to see them.
+Storage-table inspection errors are reported as findings too. Use the production environment to exercise the access and queue checks that development skips.
 
 ## Stop a deploy on a problem
-
-By default, reported findings leave the exit code at `0`. With `--strict`, findings produce exit code `1`, so a deploy step stops. Errors while inspecting a resource can fail either mode:
 
 ```shell
 ./halogen-shop halogen:doctor --strict
 ```
 
-Run it after the migrations and before the release takes traffic, with the production environment, so it reads the production database and settings.
+Ordinary mode returns `0` even with findings. Strict mode returns `1` when it finds problems. An error inspecting a resource can fail either mode. Run strict mode after migrations and before admitting traffic.
 
 ## Probe a release before it takes traffic
 
-`readiness_route` adds `GET {panel}/ready`, which runs the same checks for that panel:
+Enable `GET {panel}/ready` on the panel:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -160,17 +157,18 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-It answers `204 No Content` when the checks find nothing and `503 Service Unavailable` for reported findings. An inspection error propagates as an application error. It doesn't say which problem; only the command does. It takes no session. Each request inspects every resource’s table, counts its rows and probes the files disk with a write and delete. The route allows 6 requests a minute per address: point a deploy's readiness probe at it, and keep the load balancer's frequent health check on `/up`.
+The route runs that panel's checks without a session. It returns `204 No Content` without findings or `503 Service Unavailable` with findings; it doesn't disclose their details. Inspection errors propagate as application errors.
+
+Each probe inspects resource tables, counts rows and writes then deletes a file on the panel's files disk. The route permits 6 requests per minute per address. Use it during deployment, and keep frequent load-balancer health checks on `/up`.
 
 ## What the doctor doesn't check
 
-- **Types.** It compares columns by presence, nullability and indexes only, since every database engine names its types its own way.
-- **Other tables' keys.** It checks each resource's own table. A related table's keys are checked when its own resource is, so a table with no resource, such as Shop's `order_items`, needs its indexes chosen by hand.
-- **The environment around the panel.** Trusted proxies and hosts, HTTPS, `APP_DEBUG` and the scheduler are yours to check: [Production checklist](checklist.md) lists them beside the doctor's.
+The doctor compares column presence, form-bound nullability and selected index paths. It doesn't compare database types, verify search indexes or inspect tables belonging to models without a registered resource. Choose those tables' indexes yourself.
+
+It also can't validate the surrounding infrastructure: proxy and host trust, HTTPS, `APP_DEBUG`, worker processes and the scheduler. Use the [Production checklist](checklist.md) for those checks.
 
 ## See also
 
-- Reference: [Production checklist](checklist.md)
 - Reference: [Console commands](../reference/commands.md)
 - Reference: [Boot checks and errors](../reference/boot-errors.md)
 - Tutorial: [Ship it](../tutorial/ship.md)

@@ -13,39 +13,35 @@ prerequisites:
 filament: Error notifications
 ---
 
-Explain page and save failures to Shop's staff, and keep their place visible with breadcrumbs.
+Explain failed visits and saves while keeping users oriented in the panel.
 
-Before you start: read [Panels](index.md) for the layout that error pages and breadcrumbs sit in.
+Before you start: read [Panels](index.md) for the surrounding layout.
 
 ## Know what a failed page shows
 
-A user whom the panel admits sees a failed page inside the panel's layout, with the navigation still there:
+A user admitted to the panel sees errors within its layout, retaining navigation and a route-based breadcrumb trail:
 
-| Status | When | What the page says |
+| Status | Situation | Message |
 |---|---|---|
-| `404` | A record that doesn't exist, or one outside the user's [query scope](../resources/scoping.md) | "This page doesn't exist, or what it showed was removed." |
-| `403` | A page that the policy refuses | The policy's own message, such as "Only an admin changes the catalog." for a member of the staff on a product's edit page |
-| `410` | A download that has expired, such as an old export | What expired, and that running the export again makes another |
+| `404` | Missing record or one outside the user's [query scope](../resources/scoping.md) | "This page doesn't exist, or what it showed was removed." |
+| `403` | Policy denial | The policy message, or the catalog's fallback |
+| `410` | Expired download | What expired and how to generate it again |
 
-The breadcrumbs lead to the navigation item that the URL falls under, so a missing order still shows **Orders** in the trail. Below the message, **Go back** appears when the browser has history. **Go to dashboard** leads to the panel's home page. In a panel with [tenants](tenancy.md), a member who belongs to no tenant yet meets this page too, with the message that they wait for one.
+**Go back** appears when browser history permits it. **Go to dashboard** leads to the panel home. A user without a tenant can also receive the waiting message described in [Multi-tenancy](tenancy.md).
 
-Anyone else, such as a visitor who isn't logged in or a user whom the panel's access rule refuses, gets a standalone error page with the status, its title and its message, which offers a guest **Log in**.
+Guests and users denied panel access receive a standalone error page. Guests get a **Log in** link.
 
 ## Keep the form when a save fails
 
-A failed save stays on its form. Validation errors appear beside their fields; other failures show a danger toast. So does a request that the server refuses before the panel sees it, which Inertia would otherwise show in a dialog of its own:
+Validation failures leave input in place and show errors beside fields. Other failures produce danger toasts. Panel error handling also covers pre-handler responses such as `405`, `413` and `503`, which would otherwise open Inertia's error dialog.
 
-- a method that the route doesn't accept (`405`);
-- a body over the server's limit (`413`);
-- a timeout or a server in maintenance (`503`).
+Client errors retain their user-facing messages, including policy denials and `laravel::abort_with(409, "…")`. Server failures use a generic save message in production. With `APP_DEBUG` enabled, the toast includes the error and its source location.
 
-An error that carries a message for the user keeps its message: a policy's refusal, or `laravel::abort_with(409, "..")` from your own hook. A server error's toast says only that the save failed. With `APP_DEBUG` on, it adds the error's message and the file, line and column it came from, as `src/admin/resources/orders.rs:120:9`, so you find the cause without opening a log. A production toast never carries it, since the message may name a table, a query or a value.
-
-An Inertia form whose session expired also stays put when the CSRF check refuses it. Its toast reads "The page expired, so nothing was saved. Try again." JSON and Precognition requests retain the framework's `403` and `X-CSRF-Error: token-mismatch` header. Network failures also keep what the user typed (see [Keep drafts and autosave](../forms/drafts-and-autosave.md)).
+An expired session leaves an Inertia form intact with "The page expired, so nothing was saved. Try again.". JSON and Precognition requests keep the framework's `403` and `X-CSRF-Error: token-mismatch` header. [Keep drafts and autosave](../forms/drafts-and-autosave.md) covers recovery from network failures.
 
 ## Word a status's toast
 
-`error_notification` words the toast of a status in your own terms, in place of Halogen's, as Filament's `registerErrorNotification` does. Shop's product photos are large, so a save over the server's body limit tells the team what to do about it:
+Use `error_notification` to set a title and body for an error status:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -68,27 +64,21 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`error_notification` takes the status, the toast's title and its body. The panel fails to boot when the status isn't an error, or is `422`, whose fields show their own errors:
+Non-error statuses and `422` fail boot. Validation errors belong to fields:
 
 ```text
 `error_notification(422 Unprocessable Entity, ..)` words no toast: a toast tells of a failed request, other than `422`, whose fields show their errors
 ```
 
-An expired page's toast keeps Halogen's wording whatever `error_notification(StatusCode::FORBIDDEN, ..)` says, since a status's wording of `403` speaks of a denial.
+CSRF expiration retains its own wording even if you configure a general `403` toast.
 
 ## Turn the error toasts off
 
-`without_error_notifications()` lets each failure render as it would without the panel's toasts:
-
-- a failed save renders the error page;
-- an expired page answers the framework's `403` with its `X-CSRF-Error: token-mismatch` header;
-- a request that the server refused before the panel saw it opens Inertia's error dialog.
-
-Turn them off when your own frontend code handles these failures, such as a [custom page](custom-pages.md) that reports them its own way.
+`without_error_notifications()` lets failed saves render error pages and pre-handler failures open Inertia's error dialog. CSRF failures retain the framework response. Use this option when your frontend supplies error handling, such as in a [custom page](custom-pages.md).
 
 ## Reword the error pages
 
-The error pages' titles, messages and buttons are messages of Halogen's catalog, under `errors.*`, which `translations` rewords key by key. Shop's team asks an admin when a page is refused:
+Override `errors.*` catalog entries through `translations`:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -109,33 +99,28 @@ Panel::new(AdminPolicy::view_panel)
 # fn main() {}
 ```
 
-A `403` that carries the policy's message still shows that message, and the description shows where the refusal has none. [Translate a panel](languages.md) covers the catalog, and [Translation keys](../reference/translation-keys.md) lists every key.
+This fallback description appears only when a denial supplies no message of its own. [Translate a panel](languages.md) explains catalogs, and [Translation keys](../reference/translation-keys.md) lists their entries.
 
 ## Follow the breadcrumbs
 
-The breadcrumbs are a trail that ends at the current page. They sit in the bar above each page. They head the page's content instead when the bar holds the navigation, or when the panel has no bar (see [Organize the navigation](navigation.md)).
+Breadcrumbs end at the current page. They appear in the top bar unless top navigation occupies it or the bar is absent; then they sit above content. [Organize the navigation](navigation.md) covers these layouts.
 
-A resource's pages build their trail from the resource's labels and the record's title:
-
-| Page | Breadcrumbs |
+| Resource page | Trail |
 |---|---|
-| The orders' list | None, since a lone crumb would only repeat the heading |
-| The create page | Orders, Create |
-| An order's edit page | Orders, 10263, Edit |
-| An order's View page | Orders, 10263, View |
+| List | None; a single crumb would repeat the heading |
+| Create | Orders, Create |
+| Edit | Orders, 10263, Edit |
+| View | Orders, 10263, View |
 
-- On an edit page, the record's crumb leads to its View page when the user may view it.
-- The pages of a [cluster's](clusters.md) members start the trail with the cluster's crumb, which the cluster's `breadcrumb` sets, or else its title.
-- A [nested resource](../resources/nested-resources.md) starts it with its parent's list and record, and a [record page](../resources/record-pages.md) with the resource's list and the record.
-- Every crumb's link follows the request's [tenant](tenancy.md).
+Resource labels and `record_title_attribute` supply the resource and record text; see [Set labels, URLs and navigation](../resources/labels-and-urls.md). Create, edit and View labels use the catalog's `resources.pages.*.breadcrumb` keys. On edit, the record crumb links to View when authorized.
 
-The words come from the panel's catalog: `resources.pages.create.breadcrumb`, `resources.pages.edit.breadcrumb` and `resources.pages.view.breadcrumb`, which `translations` rewords. The record's crumb is its `record_title_attribute`, here the order's number (see [Set labels, URLs and navigation](../resources/labels-and-urls.md)).
+[Clusters](clusters.md) prepend their configured breadcrumb. [Nested resources](../resources/nested-resources.md) prepend the parent list and record; [record pages](../resources/record-pages.md) start with their resource list and record. Links follow the request's tenant.
 
-A trail too long for its row is truncated with an ellipsis. Below `sm` (640 px), the breadcrumbs give way to one link back to the first crumb that leads somewhere, such as **Back to Orders**.
+Long trails truncate with an ellipsis. Below 640 px, a single back link points to the first linked crumb, such as **Back to Orders**.
 
 ## Turn the breadcrumbs off
 
-`without_breadcrumbs()` removes the breadcrumbs from every page, as Filament's `breadcrumbs(false)`:
+Remove trails throughout the panel with `without_breadcrumbs()`:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -151,11 +136,10 @@ Panel::new(AdminPolicy::view_panel)
 # fn main() {}
 ```
 
-The page's heading and the navigation remain the way back. The error pages lose their trail too.
+Users retain page headings and navigation. Error pages also omit their trails.
 
 ## See also
 
 - How-to: [Toasts](../notifications/toasts.md)
 - How-to: [Keep drafts and autosave](../forms/drafts-and-autosave.md)
-- How-to: [Translate a panel](languages.md)
 - Reference: [Translation keys](../reference/translation-keys.md)

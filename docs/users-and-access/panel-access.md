@@ -13,13 +13,13 @@ prerequisites:
 filament: canAccessPanel
 ---
 
-Choose which of your application's users may open a panel, before any resource's policy is asked anything.
+Restrict a panel to the users your application admits, before its resource policies run.
 
-Before you start: read [Authorization](../core-concepts/authorization.md) for how the panel's rule and the resources' policies fit together.
+Before you start: read [Authorization](../core-concepts/authorization.md) for the checks that protect a panel and its records.
 
 ## Write the access rule
 
-`Panel::new` takes the rule as a policy method that reads the user and no record. Shop's panel admits both team roles. Email verification is a separate gate, so unverified colleagues can reach its prompt:
+Define a policy method that takes the panel user without a record. Shop admits both team roles:
 
 ```rust,standalone_crate {title="src/policies/admin.rs"}
 # use app::*;
@@ -39,6 +39,8 @@ impl AdminPolicy {
 # fn main() {}
 ```
 
+Pass the method to `Panel::new`:
+
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
 use halogen::Panel;
@@ -53,18 +55,17 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The rule is a Laravel for Rust ability: it returns `bool` or `Access`, or a `laravel::Result` of either, and may be `async`. It runs:
+The ability may be synchronous or asynchronous. It returns `bool`, `Access`, or a `laravel::Result` of either.
 
-- **at the login**, after the password passes. A user whom the rule refuses gets the same answer as a wrong password, "These credentials do not match our records.", so the login page never tells who has an account. The [social login](social-login.md) runs it after the provider, and a user who [signs up](registration.md) meets it at their first page.
-- **on each protected request**, once per request. A user whose access you withdraw is out at their next click, with a `403`, which dispatches [`AuthorizationDenied`](../reference/events.md).
+At password login, the panel checks admission after validating the password. Denial produces the same message as invalid credentials: "These credentials do not match our records." [Social login](social-login.md) checks admission after resolving the provider profile. [Registration](registration.md) creates and logs in the account; admission runs on its first protected page.
 
-The login, reset and sign-up pages accept guests. Protected panel pages require admission. Guests go to the login page, unless the panel opens some lists to them with [guest access](guest-access.md).
+Protected requests check admission once per request. A refusal returns `403` and dispatches [`AuthorizationDenied`](../reference/events.md). Changing a user's role therefore affects their next request. Guest login, reset and registration pages remain accessible without admission. Other pages redirect guests to login unless [guest access](guest-access.md) permits the read.
 
-A rule that requires a verified address also blocks the panel’s verification prompt. If users verify from the panel, admit their role in this rule and use [`email_verification()`](auth-pages.md#verify-email-addresses) to restrict unverified accounts.
+Keep email verification out of the admission rule when users need the panel's verification prompt. Admit their role here and require a verified address with [`email_verification()`](auth-pages.md#verify-email-addresses).
 
 ## Refuse with a reason
 
-Return `Access` to explain a refusal to a logged-in user. This variation limits a panel to admins:
+Return `Access` when a logged-in user needs an explanation. This rule admits admins alone:
 
 ```rust,standalone_crate {title="src/policies/admin.rs"}
 # use app::*;
@@ -87,11 +88,11 @@ impl AdminPolicy {
 # fn main() {}
 ```
 
-The login still answers a refused user as it answers a wrong password: the message shows only to someone who is already in.
+The denial reason appears on a protected request. Password login keeps its uniform credential error.
 
-## Start from what the installer writes
+## Replace the generated rule
 
-`halogen:install` writes `src/policies/admin.rs` with a `view_panel` that admits users with a verified email address only while `APP_ENV` is `local` or `testing`:
+`halogen:install` generates `src/policies/admin.rs` with this rule for a user model that has `email_verified_at`:
 
 ```rust,standalone_crate {title="src/policies/admin.rs"}
 # use app::*;
@@ -114,11 +115,11 @@ impl AdminPolicy {
 # fn main() {}
 ```
 
-You can log in and run your tests at once, and a deployment stays closed until you write a rule of your own. A user model without `email_verified_at` gets the same rule without the address check.
+It admits verified users in `local` and `testing` environments. In other environments it denies everyone until you supply the application's rule. For a model without `email_verified_at`, the generated rule checks only the environment.
 
-## Let everyone in while you develop
+## Admit every user during development
 
-`halogen::any_user` lets in every user who can log in:
+Use `halogen::any_user` when every authenticated account should enter during development:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -132,7 +133,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-It is for development alone. With [registration](registration.md) on, it admits anyone who signs up. [`halogen:doctor`](../production/doctor.md) reports it whenever `APP_ENV` is anything but `local` or `testing`:
+With registration enabled, this also admits anyone who signs up. Outside `local` and `testing`, [`halogen:doctor`](../production/doctor.md) reports:
 
 ```text
 The panel lets in every signed-in user (`any_user`): give it a policy method such as `AdminPolicy::view_panel`.
@@ -140,11 +141,11 @@ The panel lets in every signed-in user (`any_user`): give it a policy method suc
 
 ## Give each panel its own rule
 
-An application with [several panels](../panels/multiple-panels.md) gives each its own rule, since each has its own `Panel::new`. A user whom one panel refuses can still use another. In a panel with [tenants](../panels/tenancy.md), the membership of the tenant in the URL is checked after the rule, on every request under the tenant.
+Each of [several panels](../panels/multiple-panels.md) has its own `Panel::new` and admission rule. Denial by one leaves the others' rules independent. In a panel with [tenants](../panels/tenancy.md), requests under a tenant check tenant membership after panel admission.
 
-## Test the rule
+## Test admission
 
-Send a request to the panel as each kind of user. Shop lets its whole team in, so a member of the staff opens the orders:
+Request a protected resource as each role and as a guest. This test checks that Shop's staff can open orders and guests are sent to login:
 
 ```rust,no_run,test_harness {title="tests/access.rs"}
 use app::admin::resources::OrderResource;
@@ -169,11 +170,10 @@ async fn the_whole_team_opens_the_panel(app: Application) -> laravel::Result<()>
 }
 ```
 
-[Test authorization](../testing/authorization.md) covers refusals and the resources' policies.
+[Test authorization](../testing/authorization.md) covers denied requests and resource policies.
 
 ## See also
 
 - Reference: [Policy methods](policies.md)
-- Concept: [Authorization](../core-concepts/authorization.md)
 - How-to: [Open pages to guests](guest-access.md)
 - How-to: [Check a release with `halogen:doctor`](../production/doctor.md)

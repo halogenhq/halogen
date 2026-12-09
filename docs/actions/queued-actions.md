@@ -1,6 +1,6 @@
 ---
 title: Run long actions in the background
-description: Run an action on the queue instead of during the request, with progress under the top bar, a cancel button and a notification that sums up the run.
+description: Queue record and bulk actions, track their progress, cancel pending jobs and receive a database notification when work finishes.
 type: how-to
 related:
   - actions/bulk-actions
@@ -12,13 +12,13 @@ prerequisites:
 filament: BulkAction
 ---
 
-Run an action whose work takes longer than a page should wait, such as archiving thousands of products or calling a slow carrier, on the queue: the user goes on working, watches its progress and can cancel it.
+Run slow actions in the background so users can continue working, track progress and cancel work that has not started.
 
-Before you start: the panel needs [database notifications](../notifications/database.md), which bring the user the run's summary, and the application needs a [queue worker](../production/workers.md).
+Before you start: configure [database notifications](../notifications/database.md) for completion summaries and run a [queue worker](../production/workers.md).
 
 ## Queue the action
 
-`queued()` runs an action on the queue rather than during the request. At the end of a season, the shop archives every product of a line it stops selling:
+Add `ActionDefinition::queued()` to move the handler's work onto the queue. This action archives selected products:
 
 ```rust,standalone_crate {title="src/admin/actions/archive_selected.rs"}
 # use app::*;
@@ -59,43 +59,45 @@ impl BulkAction<ProductResource> for ArchiveSelected {
 # fn main() {}
 ```
 
-The action is written as it would be for a run during the request: only `queued()` differs. A record action and a [collection action](bulk-actions.md#handle-the-selection-in-one-call) take it too.
+The action keeps the same authorization, input and handler as an in-request run. Record actions and [collection actions](bulk-actions.md#handle-the-selection-in-one-call) also accept `queued()`.
 
-## What the request does, and what the jobs do
+## Dispatch and authorize the work [#what-the-request-does-and-what-the-jobs-do]
 
-The request validates the input, authorizes the run and counts it against the action's [rate limit](rate-limits.md), then dispatches a queue batch and answers at once. The batch's jobs check the panel's access rule, validate the input and authorize each record again, since the user may have lost access in between, and skip each record the policy refuses them by then:
+The request authorizes the run, validates input, applies the [rate limit](rate-limits.md) and dispatches a queue batch. It returns before the jobs finish.
 
-- a record action runs as one job;
-- a bulk action freezes the selected keys and runs them in chunks of 100 records, one job each, on up to 100,000 records rather than the table's `max_selectable_records`;
-- a bulk collection action runs as one job over every selected record the user may run it on, under the table's `max_selectable_records`.
+| Kind | Jobs and selection limit |
+|---|---|
+| Record action | One job |
+| Bulk action | Frozen route keys in chunks of 100; at most 100,000 records |
+| Collection action | One job for the allowed selection, under `max_selectable_records` |
 
-A run during the request stops after 20 seconds and counts the records it didn't reach as not attempted. A queued run has no such budget, which is the reason to queue an action over a long selection.
+Jobs check panel access, validate input and authorize records again. Records the user cannot act on by execution time are skipped. A relation manager's jobs also check owner access and the related resource policy.
 
-The jobs run in the panel and under the tenant of the request that queued them, so they find the action in the same panel's list, and `halogen::is_panel::<P>()` answers as it did in the request. A queued action that [requires a password confirmation](confirmation.md#ask-for-the-password-first) asks for it in the request that queues it, and its jobs run under that confirmation.
+Jobs retain the originating panel and tenant. `halogen::is_panel::<P>()` reflects that panel during execution. [Password confirmation](confirmation.md#ask-for-the-password-first) happens in the request and carries into its jobs. The resource and relation manager macros generate jobs and batch callbacks in the application crate.
 
-`#[halogen::resource]` generates each resource's job and batch callback in your crate, as it does its queries, and a relation manager's macro does the same for its own queued actions, re-authorized through the owner and the related resource's policy.
+In-request bulk runs have a 20-second processing budget. Queued jobs do not use that budget, allowing longer selections to finish.
 
 ## Follow and cancel a run
 
-While the run goes on, every page shows it under the top bar, with its progress and a button that cancels it. The progress arrives live on the user's channel in a panel that [broadcasts](../realtime-and-collaboration/set-up.md), and the page polls it otherwise. Cancelling skips the jobs that haven't started.
+While work continues, every panel page shows progress below the top bar and offers cancellation. A panel with [broadcasting](../realtime-and-collaboration/set-up.md) receives progress on the user's channel; other panels poll.
 
-Once the run ends, a database notification sums it up as a toast would: what ran, what was skipped and why, and what wasn't attempted, the cancelled jobs' records included. The notification takes the action's [notification titles](bulk-actions.md#report-each-records-outcome) when it sets them.
+Cancellation skips jobs that have not started. At completion, a database notification summarizes successes, skipped records and reasons, and records not attempted, including cancelled work. It uses any configured [bulk notification titles](bulk-actions.md#report-each-records-outcome).
 
-## Know what a queued action can't do
+## Choose options that work on the queue [#know-what-a-queued-action-cant-do]
 
-A queued run answers before its work is done, so it neither downloads a file, nor shows its outcome at once, nor offers an undo. A queued action that sets `downloads()`, `optimistic` or `undoable()` panics while it is listed, so the panel doesn't boot:
+A queued action cannot download a file, patch a row optimistically or offer an automatic undo. Combining `queued` with `downloads`, `optimistic` or `undoable` panics during registration:
 
 ```text
 the action `archive-selected` runs on the queue, after the request: it can't download a file, show its outcome at once or offer an undo
 ```
 
-A panel with a queued action and no `database_notifications()` doesn't boot either, since the run's summary would have nowhere to go.
+Registering a queued action without `database_notifications()` also prevents boot because completion needs a notification destination.
 
 ## Run the workers
 
-Queued actions run on the application's queue connection, through laravel-rust's batches, and a worker started with the `queue:work` command runs their jobs, in development and in production alike. [Run queue workers, the scheduler and pruning](../production/workers.md) covers running it.
+Start `queue:work` on the application's queue connection to process action batches. [Run queue workers, the scheduler and pruning](../production/workers.md) covers worker operation.
 
-In tests, the `sync` connection runs a run's jobs and its callback during the request, so a test asserts on the records and the notification directly. With `laravel::queue::fake()`, `halogen::testing` asserts that a run was queued with `assert_action_queued::<ArchiveSelected>()`, counts its jobs with `assert_bulk_batch(n)`, and hands the test its jobs and callback with `queued_run::<ProductResource, _>()`, to run one at a time while records or access change in between. [Test actions](../testing/actions.md) has the samples.
+For tests, the `sync` connection executes jobs and callbacks during the request, allowing assertions on records and notifications. With `laravel::queue::fake()`, use `assert_action_queued::<ArchiveSelected>()` and `assert_bulk_batch(n)` to check dispatch. `queued_run::<ProductResource, _>()` exposes jobs and the callback for tests that change records or access before execution. See [Test actions](../testing/actions.md).
 
 ## See also
 

@@ -14,13 +14,11 @@ roadmap: [P32]
 preview: "An order's form in two sections: Order, with its fields in two columns, and Status, with the status as a column of buttons on Shipped and the shipped date."
 ---
 
-`Section`, `Fieldset` and `Group` are layout components: each holds some of a form's components and writes nothing of its own. A `Section` sets them under a heading, a `Fieldset` in a border under a legend, and a `Group` without any chrome.
+`Section` groups fields under a heading, `Fieldset` groups them under a bordered legend, and `Group` adds no visible frame.
 
 ![An order's form: an "Order" section of six fields beside a narrow "Status" section, with the customer's contact in a bordered fieldset](/previews/forms/section-and-fieldset.png)
 
 ## Usage
-
-An order's form is a wide section of its details beside a narrow section that keeps its status in view:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -70,7 +68,9 @@ impl OrderResource {
 # fn main() {}
 ```
 
-A layout's fields are validated and written as the form's own fields are. `schema` takes a tuple of up to 32 components, or an array or a `Vec` of one type, and a field bound to another model's column fails to compile, with the error on that field. On a page, each section is a card, and each run of components between sections shares a card of its own; a section inside another card, such as a tab's, is drawn flat. In a modal, the form holds its components without cards.
+Layouts do not write values themselves. Their fields retain ordinary validation and writes. Page sections form cards; runs of fields between them share cards. Nested sections are flat within an existing card, and modal forms omit cards.
+
+**Compiles only on:** components of the form's model. A field from another model fails at that field.
 
 ## Options
 
@@ -95,25 +95,33 @@ A layout's fields are validated and written as the form's own fields are. `schem
 
 ### `new`
 
-`Section::new("Order")` heads the section, `Fieldset::new("Contact")` names the fieldset in its legend, and `Group::new()` takes nothing.
+Pass a heading to `Section::new` or a legend to `Fieldset::new`. `Group::new()` takes no argument.
+
+[`new` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.new)
 
 ### `schema`
 
-Sets the layout's components. A second call adds its components after the first call's, as `Form::components` does.
+Appends children from a tuple of up to 32 mixed component types, or an array or `Vec` of one type. Repeated calls append further children.
+
+[`schema` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.schema)
 
 ## Section
 
 ### `description`
 
-Shows text under the heading.
+Adds text below the heading.
+
+[`description` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.description)
 
 ### `icon`
 
-Shows an icon before the heading.
+Places an icon before the heading.
+
+[`icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.icon)
 
 ### `aside`
 
-Puts the heading and the description beside the components once the section is `3xl` wide, 48 rem, as a settings page reads, and above them in a narrower one.
+Places the heading and description beside the fields at a 48 rem section width. Narrower sections place them above.
 
 ```rust,standalone_crate
 # use app::*;
@@ -131,37 +139,53 @@ Section::new("Contact")
 # fn main() {}
 ```
 
+[`aside` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.aside)
+
 ### `compact`
 
-Draws the section tighter, for a narrow column.
+Reduces spacing for a tighter section.
+
+[`compact` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.compact)
 
 ### `secondary`
 
-Draws the section lighter, on the inset surface, for what matters less than the rest of the form.
+Uses an inset surface to reduce the section's visual weight.
+
+[`secondary` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.secondary)
 
 ### `collapsible`
 
-Lets the user collapse the section. It starts expanded.
+Adds a collapse control and starts expanded.
+
+[`collapsible` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.collapsible)
 
 ### `collapsed`
 
-Makes the section collapsible and starts it collapsed. It opens again when one of its fields has an error.
+Adds a collapse control and starts collapsed. Validation errors reopen the section.
+
+[`collapsed` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.collapsed)
 
 ### `persist_collapsed`
 
-Makes the section collapsible, and has the browser remember the user's choice on every page that shows the section.
+Adds a collapse control and remembers the user's expanded or collapsed state across visits.
+
+[`persist_collapsed` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.persist_collapsed)
 
 ### `header_actions`
 
-Sets [form actions](form-actions.md) beside the heading, as a row of `Actions`, for an action on the section's fields as a whole.
+Places an `Actions` row beside the heading. [Form actions](form-actions.md) describes server and client actions.
+
+[`header_actions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.header_actions)
 
 ### `footer_actions`
 
-Sets form actions under the section's components. A footer can hold `SaveSectionAction` instead, which [saves the section alone](#save-a-section-alone).
+Places actions below the children. A `SaveSectionAction` here can [save only this section](#save-a-section-alone).
+
+[`footer_actions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.footer_actions)
 
 ## Fieldset
 
-A fieldset lays its components out in as many of two columns as keep 14 rem each in its container, unless `columns` sets them.
+Fieldsets default to up to two columns, with at least 14 rem per column:
 
 ```rust,standalone_crate
 # use app::*;
@@ -178,11 +202,13 @@ Fieldset::new("Contact").schema((
 
 ### `without_border`
 
-Leaves the border out, and the legend heads the fields as a heading.
+Removes the border while retaining the legend as a heading.
+
+[`without_border` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.without_border)
 
 ## Group
 
-A group holds components without any frame, in one column unless `columns` sets more. It serves three purposes: one condition shows and hides its components together, it stacks sections in the aside of a [`Flex`](grid-and-flex.md#flex) row, and it lays a few fields out in columns of their own.
+Groups default to one column. They can share a condition, establish a grid or stack sections within a [`Flex`](grid-and-flex.md#flex) aside:
 
 ```rust,standalone_crate
 # use app::*;
@@ -196,57 +222,75 @@ Group::new()
 # fn main() {}
 ```
 
-A field that a group hides submits nothing, so the server neither validates nor writes it.
-
 ## Layout
 
 ### `columns`
 
-Lays the components out in columns of the layout's own: a number, of which the container shows as many as keep 14 rem each, or a `Responsive` count. Each component then spans one column unless its `column_span` widens it. A section without `columns` keeps the form's columns, and each component spans all of them. See [container sizes](grid-and-flex.md#container-sizes).
+Declares a layout's own columns. Numeric counts fit as many 14 rem columns as possible; `Responsive` sets explicit steps. Children occupy one column unless they set a span. A section without its own columns inherits the form's and gives children full-row spans. See [container sizes](grid-and-flex.md#container-sizes).
+
+[`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.columns)
 
 ### `without_grow`
 
-In a [`Flex`](grid-and-flex.md#flex) row, keeps the section or the group at the fixed width of an aside, 20 rem, while the others share the rest of the row.
+Keeps a section or group at the 20 rem aside width in a flex row. Other children share the remaining space.
+
+[`without_grow` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.without_grow)
 
 ### `inline_label`
 
-Sets each field's label beside its input, in a third of the row, once the field's container is `sm` wide, 24 rem. In a narrower one, the labels go back above their inputs.
+Gives labels a third of the field row from a 24 rem container width. Narrower fields place labels above controls.
+
+[`inline_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.inline_label)
 
 ### `column_span`
 
-How many of its parent grid's columns the layout spans: a number, or a `Responsive` of numbers or `ColumnSpan`s. `column_span_full()` spans every column.
+Sets the parent-grid span with a fixed or responsive value. `column_span_full()` occupies all columns.
+
+[`column_span` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.column_span)
 
 ### `column_start`
 
-The column of its parent's grid the layout starts at.
+Chooses the layout's starting parent-grid column.
+
+[`column_start` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.column_start)
 
 ### `column_order`
 
-Moves the layout before the others in its grid's order with a negative number, or after them with a positive one, at every size or at some sizes alone. The keyboard and screen readers follow the form's own order.
+Sets visual grid order with fixed or responsive values. Negative values precede unordered children and positive values follow them; accessible reading order remains unchanged.
+
+[`column_order` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.column_order)
 
 ## Visibility
 
-Every layout shows and hides as a field does, and whatever hides a layout hides its components too. A layout whose components are all hidden doesn't show either, so no empty section remains on the page.
+Restrictions propagate to children. When every child is hidden, the layout disappears.
 
 ### `hidden_on`
 
-Leaves the layout off a page, as `hidden_on(Operation::Create)`.
+Omits the layout for an operation, such as `Operation::Create`.
+
+[`hidden_on` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.hidden_on)
 
 ### `visible_when`
 
-Shows the layout while a [condition](conditions.md) on the form's values holds.
+Shows children while a form-value [condition](conditions.md) holds.
+
+[`visible_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible_when)
 
 ### `hidden_when`
 
-Hides the layout while a condition holds.
+Hides children while the condition holds.
+
+[`hidden_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.hidden_when)
 
 ### `visible_to`
 
-Shows the layout only to the users whom a policy method allows. A user it denies receives neither the layout nor its fields, which the server neither validates nor writes for them. See [Control who sees and changes a field](field-authorization.md).
+Omits the layout and its field values for users denied by the ability. Their submissions cannot validate or write those fields; see [Control who sees and changes a field](field-authorization.md).
+
+[`visible_to` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible_to)
 
 ## Save a section alone
 
-On the edit page, a section with `SaveSectionAction` among its footer actions gets a **Save** button under its fields. The button sends that section's fields alone, with the version the page opened at, through the same update as the page's own save, with its policy, validation, hooks, version check and toast. The other fields keep the user's changes, unsaved, and the page stays on the record. The team moves an order along without saving the rest of the form:
+Add `SaveSectionAction` to a section footer on Edit:
 
 ```rust,standalone_crate
 # use app::*;
@@ -268,11 +312,13 @@ Section::new("Status")
 # fn main() {}
 ```
 
+Its Save button sends only that section's fields and the record version through the ordinary update pipeline. Policy checks, validation, hooks and stale-save checks still apply. Other unsaved field edits remain in the form, and the page stays on the record.
+
 ## Related records in place
 
 ### `Group::belongs_to`
 
-Edits the record of a `#[belongs_to]` relation inside the form, with a form of the related model, and writes it in the same save. An order's form edits its customer's contact details in place:
+Embeds a form for the related model and saves it with the parent:
 
 ```rust,ignore
 Group::belongs_to(Order::customer).schema(|customer: Form<Customer>| {
@@ -283,15 +329,15 @@ Group::belongs_to(Order::customer).schema(|customer: Form<Customer>| {
 })
 ```
 
-The related model's resource authorizes the write with its policy's `update`, as a [has-many repeater](repeater.md#repeaterhas_many) does for its items.
+The related resource's update policy authorizes the change, as for a [has-many repeater](repeater.md#repeaterhas_many).
 
 ### `Fieldset::has_one`
 
-Edits the record of a `#[has_one]` relation in place, under the fieldset's legend, with a form of the related model, and writes it in the same save.
+Embeds and saves a `#[has_one]` record under the fieldset legend, using components bound to that related model.
 
 ## Testing
 
-A section's own save is the edit page's `update` with `query([("_section", 1)])` ahead of it, which sends only the section's fields. See [Test forms](../testing/forms.md):
+Target a section with `query([("_section", 1)])` on an update and assert its values. [Test forms](../testing/forms.md) covers the helpers.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;

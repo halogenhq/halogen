@@ -1,6 +1,6 @@
 ---
 title: Add pages under a record
-description: Spread a record over several pages, with a sub-navigation of its View and edit pages, record pages of your own and relation pages.
+description: Add record forms and relation pages to shared sub-navigation, with scoped records and separate submit authorization.
 type: how-to
 related:
   - resources/relation-managers
@@ -12,13 +12,13 @@ prerequisites:
 filament: Record sub-navigation
 ---
 
-Give a record that holds a lot several pages, each about one thing, with a list of them beside the content: a product's details, its stock, and the orders a customer placed.
+Divide a record's work into separate pages with shared sub-navigation.
 
-Before you start: the resource exists, and any manager you want as a page is declared ([Manage related records](relation-managers.md)).
+Before you start: declare the resource and any [relation managers](relation-managers.md) you want to give a page.
 
 ## List the record's pages
 
-`record_sub_navigation` lists the record's pages in their order. Each of them then shows the list, named **Pages**, beside its content, with the open page marked, and starts its breadcrumbs with the resource's list and the record:
+Return pages in display order from `record_sub_navigation`:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -105,39 +105,41 @@ impl StockPage {
 # fn main() {}
 ```
 
-`SubNavigation` takes the record's pages, each shown to a user who may open it:
+Each page shows the **Pages** navigation with the active item marked. Breadcrumbs start with the resource list and record.
 
-| Item | Page | Shows to a user who may |
+| Item | Destination | Required access |
 |---|---|---|
-| `view()` | The View page | View the record: the policy's `view` with `view = true`, or else its `update` |
-| `edit()` | The edit page | Update the record |
-| `page::<P>()` | A [record page](#add-a-record-page) | View the record, and open the page under its own policy |
-| `relation::<M>()` | A [relation page](#show-a-manager-on-its-own-page) | View the record, and list the related records under their resource's `view_any` |
-| `resource::<N>()` | A [nested resource's](nested-resources.md) list | View the record, and list the nested records under `N`'s `view_any` |
+| `view()` | View | Resource View ability |
+| `edit()` | Edit | Resource `update` |
+| `page::<P>()` | [Record page](#add-a-record-page) | Resource View ability and the page's policy |
+| `relation::<M>()` | [Relation page](#show-a-manager-on-its-own-page) | Resource View ability and related `view_any` |
+| `resource::<N>()` | [Nested list](nested-resources.md) | Resource View ability and nested `view_any` |
 
-A link never leads to a refusal, and a user who types the URL of a page left out of their list gets a `403`, since the page checks the same rules.
+View uses `view` when the resource declares `view = true`, otherwise `update`. Unavailable items are omitted. A direct request still checks authorization and answers `403` when denied.
 
 ## Add a record page
 
-A record page is a form over the record that is neither its edit page nor its View page, at its slug under the record: the Stock page above lives at `/admin/products/aria-headphones/stock`. `#[halogen::page(resource = ProductResource, record)]` declares it, over a struct that derives `halogen::Input`, as a [schema page](../panels/schema-pages.md) is. Its block declares:
+Declare `#[halogen::page(resource = ProductResource, record)]` over an input struct, as for a [schema page](../panels/schema-pages.md). The Stock page in the example lives at `/admin/products/aria-headphones/stock`.
 
-| Function | Does | Without it |
+| Function | Responsibility | Default |
 |---|---|---|
-| `components(form: Form<Data>) -> Form<Data>` | The page's fields, entries and layouts | Required |
-| `mount(user, record) -> laravel::Result<Data>` | Reads the form's data from the record | Required |
-| `submit(user, record, data) -> laravel::Result<ActionResult>` | Writes the data, once the fields' rules pass, with the toast and the redirect of its `ActionResult` | The form is read-only, and a submit answers `404` |
-| `authorize_submit(user, record)` | Whether the user may submit, as a `bool` or an `Access`; a denial shows the form read-only under its message, and refuses a submit with `403` | The resource's policy's `update` |
-| `title(user, record, data) -> String` | The page's heading for the record | The `title` argument, or the type's name in words |
+| `components(form: Form<Data>) -> Form<Data>` | Fields, entries and layout | Required |
+| `mount(user, record) -> laravel::Result<Data>` | Initial data | Required |
+| `submit(user, record, data) -> laravel::Result<ActionResult>` | Save validated input | Read-only form; submit answers `404` |
+| `authorize_submit(user, record)` | Save permission as `bool` or `Access` | Resource `update` |
+| `title(user, record, data) -> String` | Heading | `title` argument or humanized type name |
 
-The macro takes `policy`, `slug`, `title`, `navigation_label`, `navigation_icon` and `max_content_width`. The page opens under the resource's View ability, or under the policy method that `policy` names, as the Stock page opens for every member of the team though only an admin edits a product. It opens only for a record within the resource's [scope](scoping.md), and its tenant's in a panel with tenants, so any other record is a `404`.
+The macro accepts `policy`, `slug`, `title`, `navigation_label`, `navigation_icon` and `max_content_width`. Opening requires the resource's View ability or the named policy method. Records are found inside the resource's [scope](scoping.md) and tenant; other keys answer `404`.
 
-The submit runs in a database transaction when the panel has them, or when it checks the record's [version](stale-saves.md), and sends the version the page opened at, so the Stock page and the edit page never overwrite each other's saves. The form's fields work as on the edit page: file uploads, relationship selects, `unique` rules and options that follow another field run under the record's resource, through its option and upload routes. A live field that runs `after_state_updated` and a form action that runs on the server belong on the edit page: the panel won't boot when a record page's form holds one.
+A submit sends the record's [version](stale-saves.md) and uses a transaction when version checking or the panel requires one. It can't silently overwrite a save from Edit.
 
-A record page shows in the record's list, not in the navigation, and its user is its resource's. `user`, `navigation_group`, `navigation_sort`, `navigation` and `cluster` fail to compile on it, and so do the functions of a page it has no place for: header actions, widgets, a table, a subheading and a navigation badge.
+File fields, relationship selects, dependent options and unique rules use the resource's option and upload routes. Live server callbacks and server form actions belong on Edit; a record page containing them fails the boot check.
+
+Record pages inherit their resource's user and navigation context. They reject `user`, `navigation_group`, `navigation_sort`, `navigation` and `cluster`. They also reject page functions for header actions, widgets, tables, subheadings and navigation badges.
 
 ## Show a manager on its own page
 
-`relation::<M>()` shows the relation manager `M` on a page of its own, at the relation's name under the record in kebab case. A customer's orders get their own page at `/admin/customers/42/orders`:
+Use `relation::<M>()` to give a manager a dedicated table page. A customer's orders live at `/admin/customers/42/orders`:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -183,13 +185,13 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The page holds the manager's table alone, under the manager's label, with the header's, rows' and toolbar's actions that the manager declares. A manager is either a page or a tab: the panel won't boot when a resource lists one manager in both `record_sub_navigation` and `relation_managers`.
+The relation's kebab-case name supplies the segment. The manager supplies its label and header, row and toolbar actions. Register a manager as either a relation page or a tab; listing it in both prevents boot.
 
-A relation page belongs to a record that the user may view, so its writes need the owner's View ability alone, where a tab's writes need the edit page's `update`. The related resource's policy still authorizes each write: its `update` for an edit, an attach or a detach, and its `delete` for a delete.
+Writes on a relation page require the owner's View ability. Writes in edit-page tabs require the owner's `update`. Both still check the related resource's policy for each operation, including `update` for attach and detach and `delete` for deletion.
 
 ## Move the list of pages
 
-The list shows at the start of the content. The panel's `sub_navigation_position` puts it at the end, or above the content as tabs, for every record of the panel:
+Set the panel's `sub_navigation_position` to place navigation at the start, end or top of the content:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -204,17 +206,17 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A [cluster's](../panels/clusters.md) sub-navigation is drawn the same way, under the same name, and lists the cluster's members.
+[Clusters](../panels/clusters.md) use the same placement for their member navigation.
 
 ## Troubleshooting
 
 ### The panel won't boot after adding a page
 
-The panel refuses to start when the list names a page twice, when a record page's slug is one of the record's own routes (`edit`, `actions`, `columns`, `relations` or `discussion`), or when a relation page's manager declares `is_visible`, which only a tab can follow. The report names the resource and the page.
+Check for duplicate registrations and reserved slugs: `edit`, `actions`, `columns`, `relations` and `discussion`. A relation-page manager must also omit `is_visible`, which controls tabs. The boot report identifies the offending page.
 
 ### A page is missing from someone's list
 
-The list leaves out each page the user may not open. Check the page's policy, or the resource's View ability, with that user.
+Check the resource's View ability and the page's own authorization with that user.
 
 ## See also
 

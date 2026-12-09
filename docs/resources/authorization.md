@@ -1,6 +1,6 @@
 ---
 title: Authorize a resource
-description: Write the policy a resource calls before every read and write, add rules that depend on the user, and see what each denial does.
+description: Authorize resource operations with policies, add validation that depends on the user, and handle denials.
 type: how-to
 related:
   - users-and-access/policies
@@ -12,13 +12,13 @@ prerequisites:
 filament: Resource authorization
 ---
 
-Decide who may list, create, edit and delete a resource's records, such as Shop's catalog, which every member of the team reads and only an admin changes.
+Control which team members can read and change records through the resource's policy.
 
-Before you start: [Authorization](../core-concepts/authorization.md) explains where policies, scopes and the panel's own access rule each apply.
+Before you start: read [Authorization](../core-concepts/authorization.md) for the relationship between panel access, policies and scopes.
 
 ## Write the policy
 
-A resource names its model's policy, a Laravel for Rust policy, and calls its methods directly. Shop's products are the admins' to change:
+Shop lets the whole team read products and reserves catalog changes for admins:
 
 ```rust,standalone_crate {title="src/models/product.rs"}
 # use app::*;
@@ -57,36 +57,32 @@ fn keeps_catalog(user: &User) -> Access {
 # fn main() {}
 ```
 
-The resource takes it as `policy = ProductPolicy`. Each method returns a `bool`, an `Access`, or a `laravel::Result` of either, and may be `async`, as a check that reads the database is. An `Access::deny` carries the message the user sees. A policy without one of the methods the resource calls fails to compile, with an error that names the method.
+Set `policy = ProductPolicy` on the resource. Methods may return `bool`, `Access`, or a `laravel::Result` containing either. They may be `async`. Use `Access::deny` to give a refusal a message. A required method that the policy omits causes a compile error.
 
 ## Know what each method guards
 
-| Method | Authorizes |
+| Method | Operation |
 |---|---|
-| `view_any(user)` | The list and the resource's item in the navigation, with the list's own requests, such as its search and its filters' options |
-| `create(user)` | The create page, or a simple resource's create modal, and the write it sends |
-| `update(user, record)` | The edit page, or the edit modal, and the write it sends; the View page too, unless the resource sets `view = true` |
-| `view(user, record)` | The View page, when the resource sets `view = true` ([Add a View page](view-page.md)) |
-| `delete(user, record)` | A delete, and each record of a bulk delete |
-| `restore(user, record)`, `force_delete(user, record)` | Taking a record out of the trash, and deleting it for good, when the resource [soft-deletes](soft-deletes.md) |
-| `export(user)`, optional | The list's export, when the resource configures one; `view_any` decides without it |
-| `import(user)`, optional | The list's import, when the resource configures one; `create` decides without it |
+| `view_any(user)` | List, navigation item, and list requests such as search and filter options |
+| `create(user)` | Create page or modal and its save |
+| `update(user, record)` | Edit page or modal and its save; also View unless `view = true` |
+| `view(user, record)` | View page with `view = true`; see [Add a View page](view-page.md) |
+| `delete(user, record)` | Delete, including each record in a bulk delete |
+| `restore(user, record)`, `force_delete(user, record)` | Restore and permanent deletion for [soft deletes](soft-deletes.md) |
+| `export(user)` | Optional export check after `view_any`; omission allows it |
+| `import(user)` | Optional import check; otherwise `create`, or `view_any` for update-only imports |
 
-The policy decides what a user may do with the records that reach it. Which records reach it at all is the [scope's](scoping.md) decision, and under a [tenant](../panels/tenancy.md), the tenant's before it. A policy never sees a record that the user's scope leaves out.
+The [scope](scoping.md) limits the records available to these checks. In a panel with [tenants](../panels/tenancy.md), tenant ownership limits them first. A policy can't grant access to a record outside that boundary.
 
 ## See what a denial does
 
-The pages follow the policy's answers, so a user meets few refusals:
+Halogen removes unavailable navigation items and buttons. A denied `create` hides **New product** and the palette's create command. Row abilities determine whether **Edit** and **Delete** appear.
 
-- a user whom `create` refuses sees no **New product** button, and the command palette offers no "Create product";
-- a row offers no **Edit** or **Delete** to a user whom `update` or `delete` refuses for its record, since the list carries each row's abilities and the browser never guesses them;
-- the item leaves the navigation for a user whom `view_any` refuses.
-
-A request sent anyway, from an old tab or by hand, gets the same answer from the server: a page answers `403`, and a refused write returns to the form with the `Access::deny` message in a toast, here "Only an admin changes the catalog." A record outside the user's scope answers `404` instead, so the user can't learn that it exists.
+The server repeats the check on a direct request. A denied page answers `403`. A refused write preserves the form and shows the denial message in a toast. A record outside the scope answers `404`.
 
 ## Add a rule that needs the user
 
-A field's rules see only its value, and the policy sees the record as it stood before the write. `rules(user, record)` adds checks that need the acting user or the record under edit. Shop's staff move an order through its statuses, and only an admin cancels one:
+Use `rules(user, record)` when validation depends on the acting user or stored record. This example reserves cancellation for admins:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -120,30 +116,27 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The second argument is the record under edit, or `None` on the create page. The rules run with the fields' own, and an error shows under the field it names. `Rules<Order>` takes the model's typed columns, and a `Rule` takes values of its column's type, so a misspelt column or an `OrderStatus` on a text column fails to compile. Every `laravel::validation::Rule` converts into a `Rule`, as `Rule::from(laravel::validation::Rule::max_length(40))`. The panel fails to boot on a rule for a column that no field of the form writes, since no input could reach it.
+`record` is `None` during creation. These rules run alongside field rules and report errors under the named field. `Rules<Order>` and `Rule` use typed columns and values; a mismatched type fails to compile. Framework rules convert with `Rule::from(laravel::validation::Rule::max_length(40))`.
 
-A value the user never chooses needs no rule: `Hidden::fill_on_create` writes it on the server, whatever the input says ([`Hidden`](../forms/hidden.md)).
+The boot check rejects a rule whose column has no writable form field. To set a value the user doesn't choose, use [`Hidden::fill_on_create`](../forms/hidden.md).
 
 ## Guard more than the resource's pages
 
-Other checks stand beside the policy, each where it belongs:
+An [action](../actions/write-an-action.md) runs its own `authorize`; it can also require [password confirmation](../users-and-access/password-confirmation.md). Field and entry access belongs in `visible_to` and `editable_by`, described in [Control who sees and changes a field](../forms/field-authorization.md).
 
-- every [action](../actions/write-an-action.md) authorizes itself in its own `authorize`, as Shop's **Mark as shipped** asks `OrderPolicy::ship`, and may ask the user to [confirm their password](../users-and-access/password-confirmation.md) first;
-- `visible_to` and `editable_by` tie a field to a policy method, and `visible_to` does the same for an entry ([Control who sees and changes a field](../forms/field-authorization.md));
-- `Table::read_only_when(..)` takes a policy method that takes no record, and gives the users it allows a list with no actions and no selection, whose runs of its actions the server refuses;
-- `form_locked` locks a record's form while it is in a state that mustn't change ([Customize the Create and Edit pages](create-and-edit-pages.md#lock-a-records-form)).
+`Table::read_only_when` removes actions and selection for matching users and refuses their action requests. A record-specific state lock belongs in [`form_locked`](create-and-edit-pages.md#lock-a-records-form).
 
-A resource's policy keeps guarding its records when another resource's form creates or edits one in place. A relationship select's `create_option_form()` opens the related resource's own form in a modal: that resource's `view_any` and `create` grant the create, and its save runs through that resource's validation, hooks and events ([Relationship selects](../forms/relationship-select.md)).
+Creating through a [relationship select](../forms/relationship-select.md) still uses the related resource's `view_any`, `create`, validation, hooks and events.
 
 ## Troubleshooting
 
 ### A member of the staff gets a 403 on a page
 
-The policy's method for that page refused them. The list needs `view_any`, the edit page `update`, and the View page `update`, or `view` with `view = true`. Check the method with the user's role in a test ([Test authorization](../testing/authorization.md)).
+Check the ability for that page with the staff role in [Test authorization](../testing/authorization.md). View uses `update` unless the resource declares `view = true`.
 
 ### A user sees a record in the list that they shouldn't
 
-The policy decides what a user does with a record, not which records they see. Narrow the list with the resource's [scope](scoping.md).
+Narrow the resource's scope. Record abilities govern operations; they don't filter list rows.
 
 ## See also
 

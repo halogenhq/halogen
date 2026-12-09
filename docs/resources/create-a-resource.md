@@ -1,6 +1,6 @@
 ---
 title: Create a resource
-description: Generate a resource for a model with make:halogen-resource, filled in from the model's columns and the database, then register it with the panel.
+description: Generate a model’s resource, inspect its components and policy, and run the generated tests.
 type: how-to
 related:
   - resources/authorization
@@ -13,15 +13,17 @@ filament: make:filament-resource
 roadmap: [P41]
 ---
 
-Give a model its list, create, edit and View pages in the panel, with a form and a table chosen from its columns.
+Generate a resource's form, table and policy from a model, then register it with your panel.
 
-Before you start: the panel exists (`halogen:install`, see [Installation](../getting-started/installation.md)), and the model is a `#[model]` struct of your crate.
+Before you start: complete [Installation](../getting-started/installation.md) and declare the model with `#[model]` in your application crate.
 
 ## Generate the resource
 
 ```shell
 laravel make:halogen-resource Customer --generate
 ```
+
+The generator reports the files it writes:
 
 ```text
 Created src/admin/resources/customers.rs.
@@ -30,22 +32,17 @@ Created src/admin/relation_managers/orders.rs.
 Created tests/customers_resource.rs, whose first run writes the schema's snapshot for you to review and commit.
 ```
 
-The command finds `Customer` by following your crate's `mod` declarations from `src/lib.rs`, and the `pub use` lines that re-export it. Then it:
+It follows `mod` declarations and public re-exports from `src/lib.rs` to find `Customer`. It adds typed columns with `halogen::columns!`, creates and exports a policy if one doesn't exist, and writes and registers the resource.
 
-- adds `halogen::columns!(Customer);` under the struct, unless the line is there, so the builders can take the model's typed columns;
-- writes `CustomerPolicy` in `src/policies/customer.rs` and exports it from `src/policies/mod.rs`, unless the crate has a `CustomerPolicy` already;
-- writes `CustomerResource` in `src/admin/resources/customers.rs`, exports it from `src/admin/resources/mod.rs`, and adds `.resource::<resources::CustomerResource>()` to the panel in `src/admin/mod.rs`;
-- with `--generate`, writes a relation manager for each `#[has_many]` and `#[belongs_to_many]` relation to another model of your crate, here the customer's orders, and the resource's tests.
-
-Rustfmt formats every file it writes or edits, with your `rustfmt.toml`, so `cargo fmt --check` passes on the result.
+With `--generate`, it also creates resource tests and managers for has-many and many-to-many relations to application models. Written files are formatted using your rustfmt configuration.
 
 :::warning
-A policy that the command writes lets every panel user view, create, edit and delete every record, and the command warns you about it. Narrow it before you deploy: [Authorize a resource](authorization.md).
+A generated policy allows every panel user to list, create, edit and delete records. Restrict it before deployment using [Authorize a resource](authorization.md).
 :::
 
 ## Read what it wrote
 
-With `--generate`, every column that Halogen can show gets a form field and a table column, and some get a filter. The command reads the migrated database as well, so a `varchar(n)` gives `max_length(n)` and a unique index gives `unique()`. Shop's `customers` table makes this resource:
+`--generate` derives components from Rust types and database metadata. Length limits become `max_length` rules; unique indexes become `unique` rules. A generated customer resource has this shape:
 
 ```rust,ignore {title="src/admin/resources/customers.rs"}
 use halogen::form::{Form, TextInput};
@@ -94,9 +91,7 @@ impl CustomerResource {
 }
 ```
 
-A field is `required()` unless its column is an `Option` or `#[default]`. `record_title_attribute` names each record in headings, breadcrumbs and toasts. The command picks the first text column named `name`, `title`, `label`, `email` or `slug`, in that order, or else the model's first text column. The columns that the framework manages, `id` and the timestamps, get a table column and no field.
-
-Each column's Rust type picks its field, column and filter:
+Fields are required for columns that are neither optional nor defaulted. Managed keys and timestamps appear in the table without editable fields. The generator chooses the record title from text columns named `name`, `title`, `label`, `email` or `slug`, in that order, then falls back to the first text column.
 
 | Model column | Form field | Table column | Filter |
 |---|---|---|---|
@@ -114,11 +109,11 @@ Each column's Rust type picks its field, column and filter:
 | The key of a `#[belongs_to]` relation, such as `customer_id` | `Select::relationship`, labelled by the related model's text column | | `SelectFilter::relationship` |
 | `PasswordHash` | `TextInput` with `password().revealable()`, required on create | | |
 
-The command names each column it leaves without a field, such as a `Decimal`, for you to add one. Without `--generate`, the form and the table start empty, for you to fill in.
+Unsupported types, including `Decimal`, are reported for you to configure. For a price, use `TextInput::new(Product::price)` and `TextColumn::new(Product::price).money("USD")`. Without `--generate`, both builders start empty.
 
 ## Register it with the panel
 
-The command adds the resource to the panel's chain. When it can't find the chain, it prints the line to add:
+The generator adds the resource to the panel chain when it can locate it. Otherwise, add the reported registration yourself:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -134,9 +129,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Start the app and open `/admin/customers`. The list, the **New customer** button, the edit page and the View page all work.
-
-The panel builds every resource's form, table and actions once, as it boots, and refuses to start on a mistake, such as two resources with one slug, with a report that names each one ([Boot checks and errors](../reference/boot-errors.md)).
+Open `/admin/customers` to use the list and record pages. The panel builds resource schemas at registration and reports configuration problems together. [Boot checks and errors](../reference/boot-errors.md) explains failures such as duplicate slugs.
 
 ## Generate a simple resource
 
@@ -144,7 +137,7 @@ The panel builds every resource's form, table and actions once, as it boots, and
 laravel make:halogen-resource Category --simple
 ```
 
-A [simple resource](simple-resources.md) creates and edits its records in a modal over the list, with no create or edit page. It suits a model of a few fields.
+A [simple resource](simple-resources.md) creates and edits through list modals. Use it for short forms.
 
 ## Generate every resource at once
 
@@ -152,7 +145,7 @@ A [simple resource](simple-resources.md) creates and edits its records in a moda
 laravel make:halogen-resource --all --generate
 ```
 
-`--all` writes a resource for each model of your crate that has none, with `--generate`, `--view`, `--simple` and `--force` applying to each. It names every model it skips and why, such as a model whose slug would be one of [the panel's own paths](labels-and-urls.md#avoid-the-panels-own-paths). It takes no model, no `--path` and no `--record-title-attribute`.
+`--all` processes models without resources and reports skipped models with their reasons. This includes slugs that collide with [the panel's own paths](labels-and-urls.md#avoid-the-panels-own-paths). Generation, View, simple-resource and overwrite options apply to each model. Don't combine `--all` with a model name, `--path` or `--record-title-attribute`.
 
 ## Choose the options
 
@@ -167,17 +160,17 @@ laravel make:halogen-resource --all --generate
 | `--path src/domain/customer.rs` | Reads the model from a file that your crate's modules don't lead to |
 | `--force`, `-F` | Overwrites the resource, its tests and its relation managers, which it otherwise leaves alone |
 
-Given no model, no `--model` and no `--all`, the command asks for one.
+Without a model argument, `--model` or `--all`, the command prompts for a model. If both model forms are supplied, they must agree.
 
 ## Run the generated tests
 
-`tests/customers_resource.rs` holds two tests: a smoke test that opens every page and runs every write as a user from `User::factory()`, on records from `Customer::factory()`, and a snapshot of what the user sees of the form and the table. The snapshot test writes `tests/snapshots/customers.user.json` on its first run, for you to review and commit.
+The generated test file contains a resource smoke test and a user-visible schema snapshot. The smoke test uses model and user factories. The snapshot's first run writes `tests/snapshots/customers.user.json`; review it before committing.
 
 ```shell
 cargo test --test customers_resource
 ```
 
-The command warns when the model has no factory. [Smoke-test every resource](../testing/smoke-tests.md) covers both tests and the users a policy denies.
+A missing factory produces a generator warning. [Smoke-test every resource](../testing/smoke-tests.md) covers factory setup and users whose abilities are denied.
 
 ## Troubleshooting
 
@@ -187,7 +180,7 @@ The command warns when the model has no factory. [Smoke-test every resource](../
 There's no `#[model] struct Customer` in the modules of src/lib.rs. Pass its file with --path.
 ```
 
-The model sits in a module that `src/lib.rs` doesn't reach through `mod` declarations, such as one included with `#[path]`. Pass its file with `--path src/domain/customer.rs`.
+Pass `--path src/domain/customer.rs` when module traversal can't reach the model, including modules included through `#[path]`.
 
 ### The command refuses to write the resource
 
@@ -195,7 +188,7 @@ The model sits in a module that `src/lib.rs` doesn't reach through `mod` declara
 src/admin/resources/customers.rs already exists. Pass --force to overwrite it.
 ```
 
-The resource's file exists, or with `--generate`, its test file does. Pass `--force` to overwrite them, or delete them first.
+An output resource or generated test already exists. Use `--force` if you intend to replace it.
 
 ### A column has no field
 
@@ -203,7 +196,7 @@ The resource's file exists, or with `--generate`, its test file does. Pass `--fo
 No form field for `price`: Halogen can't edit its type yet, so add one by hand if you need it.
 ```
 
-The generator maps no field to the column's type, as with `Product::price`, a `Decimal`. Add the field and the table column yourself: `TextInput::new(Product::price)` and `TextColumn::new(Product::price).money("USD")` bind to a `Decimal`, as Shop's do.
+Configure that column manually using components compatible with its Rust type.
 
 ## See also
 
