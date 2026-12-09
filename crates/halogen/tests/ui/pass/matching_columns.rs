@@ -7,7 +7,7 @@ use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn}
 use halogen::{Color, Icon};
 use laravel::hash::PasswordHash;
 use laravel::time::{Timestamp, civil};
-use sqlx::types::Json;
+use laravel::db::Json;
 
 support::model!(Post {
     id: i64,

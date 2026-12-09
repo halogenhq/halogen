@@ -57,7 +57,7 @@ The documentation ships inside this crate, in its `docs/` directory, so the copy
 
 ## Versioning
 
-Halogen follows Semantic Versioning, so before 1.0 a minor release may break your code. This crate, `halogen-react`, and Halogen's other crates and npm packages share one version. The panel refuses to boot with a renderer built for another schema version than its own. The schema carries a version of its own, `v`, which changes only when the schema's shape breaks. Halogen requires `laravel-rust` with a caret requirement from 0.2.0. The [version support policy](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/version-support.md) has the details.
+Halogen follows Semantic Versioning, so before 1.0 a minor release may break your code. This crate, `halogen-react`, and Halogen's other crates and npm packages share one version. The panel refuses to boot with a renderer built for another schema version than its own. The schema carries a version of its own, `v`, which changes only when the schema's shape breaks. Halogen requires `laravel-rust` with a caret requirement from 0.3.0. The [version support policy](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/version-support.md) has the details.
 
 ## License
 

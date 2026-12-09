@@ -2,7 +2,7 @@ mod support;
 
 use halogen::entries::{Infolist, RepeatableEntry};
 use serde_json::Value;
-use sqlx::types::Json;
+use laravel::db::Json;
 
 support::model!(Meetup { speakers: Json<Vec<Value>>, topics: String });
 

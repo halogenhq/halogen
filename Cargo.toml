@@ -12,6 +12,6 @@ keywords = ["admin", "admin-panel", "dashboard", "crud", "laravel"]
 categories = ["web-programming"]
 
 [workspace.dependencies]
-laravel-rust = "0.2.0"
+laravel-rust = "0.3.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

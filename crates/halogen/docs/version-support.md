@@ -12,6 +12,7 @@
 
 | Version | Rust | Laravel for Rust | Bug fixes | Security fixes |
 |---|---|---|---|---|
+| 0.2 | 1.99 or later | 0.3.0 or later, below 0.4 | Not released yet | Not released yet |
 | 0.1 | 1.99 or later | 0.2.0 or later, below 0.3 | Not released yet | Not released yet |
 
 Halogen follows [Semantic Versioning](https://semver.org). Before 1.0, a minor release may break your code, and a patch release never does.
@@ -45,7 +46,7 @@ To report a vulnerability, follow [`SECURITY.md`](https://github.com/halogenhq/h
 ## Rust and Laravel for Rust
 
 - **Rust.** `rust-version` in Cargo.toml names the oldest toolchain that a release supports, and CI checks the workspace on that toolchain. Only a minor release raises it.
-- **Laravel for Rust.** Halogen requires `laravel-rust` with a caret requirement. A Halogen release therefore works with every Laravel for Rust release of the same minor version, from the one it names on, and Cargo resolves a single `laravel-rust` for your application and Halogen. CI tests the oldest supported release, the latest release and the framework's `0.x` branch. A minor version of Laravel for Rust beyond the supported one, such as 0.3, takes a Halogen minor release.
+- **Laravel for Rust.** Halogen requires `laravel-rust` with a caret requirement. A Halogen release therefore works with every Laravel for Rust release of the same minor version, from the one it names on, and Cargo resolves a single `laravel-rust` for your application and Halogen. CI tests the oldest supported release, the latest release and the framework's `0.x` branch. A minor version of Laravel for Rust beyond the supported one, such as 0.4, takes a Halogen minor release, as 0.3 took Halogen 0.2.
 
 ## The schema
 

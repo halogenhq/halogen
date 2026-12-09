@@ -1,9 +1,9 @@
 use std::fmt::{self, Debug, Display};
 use std::marker::PhantomData;
 
+use laravel::db::Json;
 use laravel::hash::Password;
 use serde_json::{Map, Value};
-use sqlx::types::Json;
 
 use crate::form::{FormValue, relation_name};
 use crate::{HasRelation, ModelColumn};

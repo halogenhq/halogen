@@ -122,8 +122,8 @@ impl<U: PanelUser> Panel<U> {
     }
 
     /// Lets a failed request render as it would without the panel's toasts: a failed save as the
-    /// error page, an expired page as a `419`, and a request that the server refused before the panel
-    /// saw it as Inertia's error dialog.
+    /// error page, an expired page as the framework's `403` with its `X-CSRF-Error: token-mismatch`
+    /// header, and a request that the server refused before the panel saw it as Inertia's error dialog.
     pub fn without_error_notifications(mut self) -> Self {
         self.error_notifications.enabled = false;
         self

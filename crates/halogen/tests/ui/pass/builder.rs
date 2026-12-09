@@ -3,7 +3,7 @@ mod support;
 
 use halogen::form::{Builder, Form, Select, TextInput, field};
 use serde::{Deserialize, Serialize};
-use sqlx::types::Json;
+use laravel::db::Json;
 
 #[derive(halogen::Input, Serialize, Deserialize)]
 pub struct HeadingBlock {

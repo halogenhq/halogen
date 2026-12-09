@@ -10,11 +10,11 @@ use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
+use laravel::db::Json;
 use laravel::hash::PasswordHash;
 use laravel::numeric::Decimal;
 use laravel::time::{Timestamp, civil};
 use laravel::validation::Rule;
-use sqlx::types::Json;
 
 /// A typed column of the model `M`, such as `Post::title`.
 #[diagnostic::on_unimplemented(
@@ -198,7 +198,7 @@ macro_rules! columns {
                     // integer: `Expr` reads a date's calendar parts alone, so the driver's own
                     // function reads a time's.
                     fn part(driver: Driver, table: &str, column: &str, part: &str) -> Expr {
-                        use ::laravel::db::sqlx::AssertSqlSafe;
+                        use ::laravel::db::AssertSqlSafe;
                         let sql = match driver {
                             Driver::Postgres => ::std::format!("extract({part} from \"{table}\".\"{column}\")::integer"),
                             Driver::MySql | Driver::MariaDb => ::std::format!("{part}(`{table}`.`{column}`)"),
@@ -845,11 +845,11 @@ impl FilePath for Json<Vec<String>> {}
 impl FilePath for Option<Json<Vec<String>>> {}
 
 /// A column type that `RichEditor` can write: HTML in a text column, or TipTap's JSON document in a
-/// `Json<Value>` column, or an `Option` of either.
+/// `serde_json::Value` column, or an `Option` of either.
 #[diagnostic::on_unimplemented(
     message = "a rich editor can't write a column of type `{Self}`",
     label = "this column holds neither HTML nor a JSON document",
-    note = "`RichEditor` takes a `String` column, which it writes HTML into, or a `Json<serde_json::Value>` column, which it writes TipTap's JSON document into, or an `Option` of one"
+    note = "`RichEditor` takes a `String` column, which it writes HTML into, or a `serde_json::Value` column, which it writes TipTap's JSON document into, or an `Option` of one"
 )]
 pub trait RichContent {
     /// Whether the column takes `null`, which an empty editor then writes.
@@ -869,12 +869,12 @@ impl RichContent for Option<String> {
     const JSON: bool = false;
 }
 
-impl RichContent for Json<serde_json::Value> {
+impl RichContent for serde_json::Value {
     const NULLABLE: bool = false;
     const JSON: bool = true;
 }
 
-impl RichContent for Option<Json<serde_json::Value>> {
+impl RichContent for Option<serde_json::Value> {
     const NULLABLE: bool = true;
     const JSON: bool = true;
 }
@@ -955,12 +955,12 @@ macro_rules! slider_value {
 
 slider_value!(i8, i16, i32, i64, u8, u16, u32, u64, usize, f32, f64, Decimal);
 
-/// A column type that `CodeEditor` can write: the code as text, or JSON in a `Json<Value>` column,
+/// A column type that `CodeEditor` can write: the code as text, or JSON in a `serde_json::Value` column,
 /// or an `Option` of either.
 #[diagnostic::on_unimplemented(
     message = "a code editor can't write a column of type `{Self}`",
     label = "this column holds neither text nor JSON",
-    note = "`CodeEditor` takes a `String` column, which it writes the code into as written, or a `Json<serde_json::Value>` column, which it parses JSON into, or an `Option` of one"
+    note = "`CodeEditor` takes a `String` column, which it writes the code into as written, or a `serde_json::Value` column, which it parses JSON into, or an `Option` of one"
 )]
 pub trait Code {
     /// Whether the column takes `null`, which an empty editor then writes.
@@ -980,12 +980,12 @@ impl Code for Option<String> {
     const JSON: bool = false;
 }
 
-impl Code for Json<serde_json::Value> {
+impl Code for serde_json::Value {
     const NULLABLE: bool = false;
     const JSON: bool = true;
 }
 
-impl Code for Option<Json<serde_json::Value>> {
+impl Code for Option<serde_json::Value> {
     const NULLABLE: bool = true;
     const JSON: bool = true;
 }
@@ -1012,10 +1012,10 @@ pub(crate) mod fixtures {
     use std::marker::PhantomData;
     use std::net::IpAddr;
 
+    use laravel::db::Json;
     use laravel::hash::PasswordHash;
     use laravel::numeric::Decimal;
     use laravel::time::{Timestamp, civil};
-    use sqlx::types::Json;
 
     use super::{HasExistsRule, HasKey, HasQuery, HasRelation, HasUniqueRule, ModelColumn};
 
@@ -1122,14 +1122,14 @@ pub(crate) mod fixtures {
         pub const STARTS_AT: Column<civil::Time> = Column("starts_at", PhantomData);
         pub const ENDS_AT: Column<Option<civil::Time>> = Column("ends_at", PhantomData);
         pub const DETAILS: Column<Json<BTreeMap<String, String>>> = Column("details", PhantomData);
-        pub const CONTENT: Column<Option<Json<serde_json::Value>>> = Column("content", PhantomData);
+        pub const CONTENT: Column<Option<serde_json::Value>> = Column("content", PhantomData);
         pub const REMIND_AT: Column<Option<civil::DateTime>> = Column("remind_at", PhantomData);
         pub const PRICE: Column<Decimal> = Column("price", PhantomData);
         pub const SHARES: Column<u64> = Column("shares", PhantomData);
         pub const IP_ADDRESS: Column<Option<IpAddr>> = Column("ip_address", PhantomData);
         pub const PRICES: Column<Json<[f64; 2]>> = Column("prices", PhantomData);
         pub const PUBLISHED_UNTIL: Column<Option<Timestamp>> = Column("published_until", PhantomData);
-        pub const SCHEMA: Column<Json<serde_json::Value>> = Column("schema", PhantomData);
+        pub const SCHEMA: Column<serde_json::Value> = Column("schema", PhantomData);
     }
 }
 
