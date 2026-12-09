@@ -62,9 +62,16 @@
         min-height: var(--control-h);
     }
 
-    /* A tab with a short label is as wide as it is high, and its list holds the taller tabs. */
+    /*
+     * A tab with a short label is as wide as it is high, and its list holds the taller tabs. The registry's tab grows
+     * from a basis of 0 and keeps its label in through its automatic minimum width, which this minimum replaces, so the
+     * tab starts from its label instead and never shrinks below it: a list too narrow for its tabs scrolls rather than
+     * laying them over one another.
+     */
     :where([data-slot='tabs-tab']) {
         min-width: var(--control-h);
+        flex-basis: auto;
+        flex-shrink: 0;
     }
 
     :where([data-slot='tabs-list']) {
