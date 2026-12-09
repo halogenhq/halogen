@@ -1,6 +1,6 @@
 ---
 title: Insert content with render hooks
-description: Put a component of your own at a fixed place of the panel's layout, on every page or on some, for every user or for some.
+description: Insert a component at a render hook, with typed props, policy checks and filters for resources and pages.
 type: how-to
 related:
   - extending/render-hook-places
@@ -184,7 +184,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-- `resource::<R>()` renders the component only on the pages of the resource `R`: its list, its create, edit and View pages, and its related pages. Call it again to add another resource. On a panel without `R`, the component renders nowhere.
+- `resource::<R>()` renders the component only on the pages of the resource `R`: its list, its create, edit and View pages, and its related pages. Call it again to add another resource. Register `R` on the panel when using it as a scope; see [Narrowing a place](render-hook-places.md#narrowing-a-place).
 - `pages([..])` renders it only on those [page components](render-hook-places.md#page-components), here the create and edit pages.
 
 Both together narrow to their intersection: the product's create and edit pages, and no other resource's.
@@ -199,6 +199,7 @@ Both together narrow to their intersection: the product's create and edit pages,
 #     #[derive(serde::Serialize, halogen::TS)]
 #     #[ts(crate = "halogen::ts_rs")]
 #     pub struct OrdersToShipProps {
+#         #[ts(type = "number")]
 #         pub count: u64,
 #     }
 #     pub struct OrdersToShip;
@@ -231,7 +232,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The page asks for these props in a deferred request once it shows the component, so the count never slows the page down. In a panel with [tenants](../panels/tenancy.md), the closure runs under the request's tenant, as the page does. Guests never see a component whose props come from the user.
+The renderer requests the optional shared prop `renderHookProps` when a hook with computed props enters view. That request computes every hook's `props_using` whose `visible` check allows the user, including hooks outside the page's resource or page filters. The initial page response doesn't wait for these queries. In a panel with [tenants](../panels/tenancy.md), the closure runs under the request's tenant, as the page does. Guests never see a component whose props come from the user.
 
 `visible(ability)` shows the component only to the users whom a policy method without a record allows, such as `OrderPolicy::view_any` or `ProductPolicy::create`. A user it refuses gets neither the component nor its props.
 

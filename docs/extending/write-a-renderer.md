@@ -12,7 +12,7 @@ prerequisites:
   - extending/renderers
 ---
 
-Draw Halogen's panels with a UI framework other than React: an npm package that renders the schema on `@halogenhq/core`, and a crate that embeds its bundle, which a panel chooses with `.renderer::<R>()`.
+Draw Halogen's panels with a UI framework of your choice. Build an npm package on `@halogenhq/core`, then embed its bundle in a crate. A panel chooses the renderer with `.renderer::<R>()`.
 
 Before you start: [Renderers](renderers.md) explains what a renderer owns, and [the renderer contract](renderer-contract.md) is the list this guide fills. The React renderer, `packages/react` and `crates/halogen-react` in Halogen's repository, is the reference implementation: read its code beside each step.
 
@@ -93,35 +93,52 @@ The build writes `app.js`, `app.css`, `fonts.css`, `manifest.json` and an entry 
 
 ## Start the panel
 
-`app.ts` starts the panel with the adapter's `createInertiaApp`, resolves each page that the server names, and loads the application's asset modules before the layout's first page:
+`app.ts` starts the panel with the adapter's `createInertiaApp`. Its resolver returns a module with a `default` component, as [Inertia's Svelte adapter](https://github.com/inertiajs/inertia/blob/3.x/packages/svelte/src/types.ts) requires. It loads the application's asset modules before resolving the first page:
 
 ```ts {title="src/app.ts"}
-import type { PageComponent, SharedProps } from '@halogenhq/core';
+import { cspNonce, type PageComponent, type SharedProps } from '@halogenhq/core';
 import { loadAssetModules, registeredElement, registeredPage } from '@halogenhq/core/registry';
-import type { Page } from '@inertiajs/core';
-import { createInertiaApp } from '@inertiajs/svelte';
+import { createInertiaApp, type ResolvedComponent } from '@inertiajs/svelte';
 import HostPage from './components/HostPage.svelte';
 
 // One page per name the server renders: a name that `PageComponent` adds and the map lacks fails `tsc`.
 const pages = {
     'Halogen/Auth/Login': () => import('./pages/Auth/Login.svelte'),
-    // … every other `Halogen/…` name …
+    'Halogen/Auth/RequestPasswordReset': () => import('./pages/Auth/RequestPasswordReset.svelte'),
+    'Halogen/Auth/ResetPassword': () => import('./pages/Auth/ResetPassword.svelte'),
+    'Halogen/Auth/Register': () => import('./pages/Auth/Register.svelte'),
+    'Halogen/Auth/EmailVerificationPrompt': () => import('./pages/Auth/EmailVerificationPrompt.svelte'),
+    'Halogen/Auth/MultiFactorChallenge': () => import('./pages/Auth/MultiFactorChallenge.svelte'),
+    'Halogen/Auth/SetUpRequiredMultiFactorAuthentication': () => import('./pages/Auth/SetUpRequiredMultiFactorAuthentication.svelte'),
+    'Halogen/Auth/ConfirmPassword': () => import('./pages/Auth/ConfirmPassword.svelte'),
+    'Halogen/Dashboard': () => import('./pages/Dashboard.svelte'),
+    'Halogen/Error': () => import('./pages/Error.svelte'),
+    'Halogen/Pages/Show': () => import('./pages/Pages/Show.svelte'),
+    'Halogen/Resources/Index': () => import('./pages/Resources/Index.svelte'),
+    'Halogen/Resources/Create': () => import('./pages/Resources/Create.svelte'),
+    'Halogen/Resources/Edit': () => import('./pages/Resources/Edit.svelte'),
+    'Halogen/Resources/View': () => import('./pages/Resources/View.svelte'),
+    'Halogen/Resources/Related': () => import('./pages/Resources/Related.svelte'),
     'Halogen/Activity/Index': () => import('./pages/Activity/Index.svelte'),
-} satisfies Record<PageComponent, () => Promise<{ default: unknown }>>;
+} satisfies Record<PageComponent, () => Promise<ResolvedComponent>>;
 
 void createInertiaApp({
-    resolve: async (name, page?: Page<SharedProps>) => {
-        await loadAssetModules(page?.props.panel?.assetModules ?? []);
-        if (name in pages) return (await pages[name as PageComponent]()).default;
+    nonce: cspNonce,
+    resolve: async (name, page) => {
+        const props = page?.props as SharedProps | undefined;
+        await loadAssetModules(props?.panel?.assetModules ?? []);
+        if (name in pages) return pages[name as PageComponent]();
         // A custom page: the application's component in this framework, or its custom element.
         const load = registeredPage(name);
-        if (load) return (await load()).default;
-        return registeredElement(name) ? HostPage : (await pages['Halogen/Error']()).default;
+        if (load) return (await load()) as ResolvedComponent;
+        return registeredElement(name)
+            ? { default: HostPage }
+            : pages['Halogen/Error']();
     },
 });
 ```
 
-`HostPage` is the renderer's own page that renders a custom page's element by [the custom element contract](element-contract.md), and `Halogen/Error` shows the notice that `describeMissing` words when no module registers the page. The root view that Halogen renders holds the first page's props in Inertia's `#app` element, with a shell that paints the layout until the renderer draws into it. `cspNonce` from `@halogenhq/core` reads the request's nonce, which every `<style>` and `<script>` that the renderer adds carries, since the panel's Content Security Policy is strict.
+This resolver assumes you have written each page and `HostPage`. `HostPage` hosts a custom page's element by [the custom element contract](element-contract.md). It must draw the server's header actions and handle `halogen-layout`. Attach the persistent app or auth layout to each page as appropriate. When registration or loading fails, pass `describeMissing`'s text to the error page; returning its component alone doesn't supply its error props. The root view that Halogen renders holds the first page's props in Inertia's `#app` element, with a shell that paints the layout until the renderer draws into it. `cspNonce` from `@halogenhq/core` reads the request's nonce, which every `<style>` and `<script>` that the renderer adds carries, since the panel's Content Security Policy is strict.
 
 ## Write the stylesheet
 
@@ -192,7 +209,7 @@ mod tests {
 # fn main() {}
 ```
 
-`SCHEMA` is `halogen::schema::VERSION` as the crate compiled it, so a `svelte-halogen` built against another `halogen` refuses to serve a page. `DIST` lets the panel read the bundle from disk while `APP_DEBUG` is on, so `vite build --watch` shows in the browser with no Rust rebuild.
+`SCHEMA` is `halogen::schema::VERSION` as the crate compiled it. The panel refuses to boot when that value differs from its own schema version. `DIST` lets the panel read the bundle from disk while `APP_DEBUG` is on, so `vite build --watch` shows in the browser with no Rust rebuild.
 
 ## Write the generators' templates
 
@@ -200,7 +217,7 @@ The generators write an application's components in the panel's renderer, from s
 
 ## Pass the conformance suites
 
-The crate's test, at the end of `src/lib.rs` above, checks its half of the contract with `assert_renderer_conforms`: the ID, the schema version, the bundle's files and the manifest's entries, the six templates, and the stylesheet's place in the package.
+The crate's test, at the end of `src/lib.rs` above, checks its half of the contract with `assert_renderer_conforms`: the ID, the schema version, the bundle's files and the manifest's entries, the six templates, and the stylesheet's path under the package name. The assertion checks this prefix; check that the published npm package contains the file too.
 
 The package's test binds `@halogenhq/conformance`'s suites to a `mount(scene, container)` that draws a scene of the schema with the renderer's own components and returns the function that unmounts it:
 
@@ -237,7 +254,7 @@ The crate embedded a `dist` that the build didn't fill, or an entry name differs
 the renderer `svelte` (Svelte) was built for schema version 1, but this Halogen's is version 2: update it to a release built for version 2
 ```
 
-The renderer crate was compiled against another `halogen`. Release the renderer at Halogen's version, rebuilt against its `@halogenhq/core`.
+The renderer declares a different schema version. Release the renderer at Halogen's version, rebuilt against its `@halogenhq/core`.
 
 ### An application's components never show
 

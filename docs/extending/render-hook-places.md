@@ -72,7 +72,7 @@ These render for guests, on their page alone.
 | `LoginFormAfter` | Below the login form, such as a link to single sign-on | `AuthLogin` |
 | `RequestPasswordResetFormBefore` | Above the form that asks for a password reset link | `AuthRequestPasswordReset` |
 | `RequestPasswordResetFormAfter` | Below that form | `AuthRequestPasswordReset` |
-| `ResetPasswordFormBefore` | Above the form that sets a new password | `AuthResetPassword` |
+| `ResetPasswordFormBefore` | Above the form that sets the replacement password | `AuthResetPassword` |
 | `ResetPasswordFormAfter` | Below that form | `AuthResetPassword` |
 
 ### The layout
@@ -147,12 +147,18 @@ The props of a component that guests see are public, since every guest's page ca
 | Method | Takes | Does |
 |---|---|---|
 | `props` | `C::Props` | Sets the props once, for every page and user |
-| `props_using` | `Fn(User) -> impl Future<Output = laravel::Result<C::Props>>` | Computes the props for the logged-in user on each visit, in a deferred request once the component shows |
+| `props_using` | `Fn(User) -> impl Future<Output = laravel::Result<C::Props>>` | Computes props when the renderer requests the optional shared prop `renderHookProps` |
 | `visible` | a policy method without a record, such as `OrderPolicy::view_any` | Shows the component only to the users it allows |
 | `resource::<R>()` | a resource type | Renders only on `R`'s pages: its list, create, edit and View pages and its related pages. Call again to add a resource |
 | `pages` | `PageComponent`s | Renders only on those pages |
 
-`Panel::render_hook::<C>(hook, props)` is `render_hook_using` with `props` alone. `resource` and `pages` together narrow to the pages that both allow. A plugin may scope a component to a resource of the application: on a panel without that resource, the component renders nowhere.
+`Panel::render_hook::<C>(hook, props)` is `render_hook_using` with `props` alone. `resource` and `pages` together narrow to the pages that both allow.
+
+Resource scopes resolve to the slugs of resources registered on the panel. If none of the named resource types is registered, the list is empty. The renderer treats that as unrestricted. Register every resource you name as a scope; its position in the builder chain doesn't matter.
+
+Use `visible` to control access to the component and its props. Resource and page filters only control where it renders.
+
+A visible hook with computed props requests `renderHookProps` through `WhenVisible`. The server then computes all hooks' `props_using` allowed by `visible`, even those excluded by the page or resource filters.
 
 ## Page components
 
@@ -162,7 +168,7 @@ The props of a component that guests see are public, since every guest's page ca
 |---|---|
 | `AuthLogin` | The login form |
 | `AuthRequestPasswordReset` | The form that asks for a password reset link |
-| `AuthResetPassword` | The form that sets a new password |
+| `AuthResetPassword` | The form that sets the replacement password |
 | `AuthRegister` | The sign-up form |
 | `AuthEmailVerificationPrompt` | The prompt to verify an email address |
 | `AuthMultiFactorChallenge` | The second step of a login |
@@ -185,7 +191,7 @@ The panel fails to boot when a hook's component:
 - has an empty `COMPONENT`: "the render hook `sidebarNavEnd`'s `COMPONENT` is empty: give it the name that the asset module registers";
 - has no props: "the render hook `sidebarNavEnd`'s `StockAlertsNotice` has no props: give them with `props(..)` or `props_using(..)`";
 - has props that don't serialize to JSON;
-- is a plugin's, and none of the plugin's asset modules lists it for the panel's renderer or as a custom element.
+- has no matching asset module: the panel's modules must list an application's hook, and a plugin's own modules must list its hooks, for the panel's renderer or as custom elements.
 
 ## See also
 

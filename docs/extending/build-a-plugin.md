@@ -255,7 +255,7 @@ fn field(text: &str) -> String {
 What each part does:
 
 - **The setting.** `StockAlertsConfig` derives `laravel::config::Section`, and its field reads `STOCK_ALERTS_THRESHOLD`, 10 units unless the deploy sets another. A plugin in the application's crate has its section discovered with the application's own. `register` and `boot` receive it, and a handler takes it as a `Section<StockAlertsConfig>` argument.
-- **The notice.** `render_hook_using` puts `StockAlertsNotice` at the end of the sidebar's navigation. `props_using` counts the low products on each visit, in a deferred request once the notice shows, so the count never slows the page. `visible(ProductPolicy::create)` shows it only to the admins, who keep the catalog. [Insert content with render hooks](render-hooks.md#compute-the-props-for-each-user) has the details.
+- **The notice.** `render_hook_using` puts `StockAlertsNotice` at the end of the sidebar's navigation. `props_using` counts the low products on each visit, when the renderer requests the optional `renderHookProps` after a hook enters view. The initial page response doesn't wait for the count. `visible(ProductPolicy::create)` shows it only to the admins, who keep the catalog. [Insert content with render hooks](render-hooks.md#compute-the-props-for-each-user) has the details.
 - **The download.** `authenticated_routes` mounts `GET /admin/stock-alerts/low-stock` under the panel's path, behind its middleware and its access rule: a guest goes to the login page. The handler checks `ProductPolicy::create` itself, so a member of the staff gets a `403`. `laravel::url::route(download, ())` gives the notice the route's URL.
 - **The module.** `AssetModule::embedded` serves the `dist` directory, which the binary carries, at `/vendor/stock-alerts/`. `components([..])` lists the notice, which the boot checks, and `stylesheets([..])` links the plugin's stylesheet after the panel's own.
 - **The boot check.** `boot` runs once the application boots, after the panel's own checks pass. Its error stops the startup, so a threshold of 0, under which no product could run low, never reaches production.
@@ -373,7 +373,7 @@ async fn admins_download_the_products_that_run_low(
 }
 ```
 
-`assert_plugin_conforms` boots the plugin in a panel of its own, drawn by the renderer it names, with its default config section, and runs every check of the [boot](plugin-reference.md#what-the-boot-checks): the schema version, the ID, the slugs, and a module behind every component it renders. It also checks that each of its resources and render hooks reads back as the schema types that the renderer is generated from. The panel's own `panel_boots` test runs the same checks with the application's configuration. [Test plugins, stores and renderers](../testing/extensions.md) covers both.
+`assert_plugin_conforms` registers the plugin in a panel of its own, drawn by the renderer it names, with its default config section, and runs `Panel::check` (see [the checks](plugin-reference.md#what-the-boot-checks)): the schema version, the ID, the slugs, and a module behind every component it renders. It also checks that each of its resources and render hooks reads back as the schema types that the renderer is generated from. The helper doesn't run the plugin's async `boot` or check public files on disk. The application's startup runs those checks with its deployed configuration. [Test plugins, stores and renderers](../testing/extensions.md) covers both.
 
 ## Build React components into the plugin
 

@@ -10,7 +10,7 @@ prerequisites:
   - extending/themes
 ---
 
-The panel marks its main parts with `data-halogen-*` attributes, whose names and places hold from one release to the next and under every renderer, so a [theme](themes.md) or a test can target them without relying on a renderer's markup.
+The panel marks its main parts with `data-halogen-*` attributes. Every renderer puts these hooks in the same places. A [theme](themes.md) or test can target them without depending on a renderer's class names.
 
 ```css {title="resources/css/halogen/theme.css"}
 [data-halogen-page-header] h1 {
@@ -57,7 +57,7 @@ A chart's axis labels are often dates counted back from today, which change from
 
 ## What isn't a hook
 
-Class names, `data-slot` attributes, element structure and the attributes of the renderer's primitives belong to the renderer, and change when it does. A rule that targets them may break on an update, and never applies under another renderer. Target a hook, or a [render hook](render-hooks.md) place where you add markup of your own.
+Class names, `data-slot` attributes, element structure and the attributes of the renderer's primitives belong to the renderer, and change when it does. A rule that targets them may break on an update or fail under another renderer. Target a hook, or a [render hook](render-hooks.md) place where you add markup of your own.
 
 ## The renderer's side
 

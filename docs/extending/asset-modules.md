@@ -1,6 +1,6 @@
 ---
 title: Asset modules
-description: The ES modules that register your components with the panel: their targets, manifests, registry functions, loading, versions, stylesheets and boot checks.
+description: Register components with ES modules, with targets, manifests, registry functions, content versions, stylesheets and boot checks.
 type: reference
 related:
   - extending/custom-components
@@ -11,7 +11,7 @@ prerequisites:
   - core-concepts/frontend
 ---
 
-An asset module is an ES module that registers your components with the panel, under the names that their Rust types give, and that the panel loads beside its renderer's bundle.
+An asset module is an ES module that registers your components under their Rust types' names. The panel loads it beside the renderer's bundle.
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -77,7 +77,7 @@ pub fn module() -> AssetModule {
 
 The panel serves the bundle at `/vendor/{namespace}/`, as `/vendor/stock-alerts/stock-alerts.js`, the way a package's assets are served, so the module imports its other files by relative paths. The panel fails to boot when:
 
-- the namespace isn't a plain name of letters, digits, `-`, `_` and `.`, such as `stock-alerts`;
+- the namespace is empty, starts with `.`, or contains anything besides ASCII letters, digits, `-`, `_` and `.`;
 - the namespace is `halogen` or starts with `halogen-`, which the panel keeps for itself and its renderers;
 - the bundle has no file at `path`, or at one of the module's stylesheets.
 
@@ -95,7 +95,7 @@ Lists the schema version that the module's bundle was built for: the version of 
 
 ### `stylesheets`
 
-Lists the stylesheets that the page links with the module, after Halogen's own stylesheet, so that their rules win over the panel's at equal specificity: paths of the bundle for an embedded module, such as `stock-alerts.css`, and paths of the public directory for an application's module. Each loads at its content hash. The panel fails to boot when one of them isn't there.
+Lists the stylesheets that the page links with the module, after Halogen's own stylesheet; cascade layers and specificity still decide which rules win: paths of the bundle for an embedded module, such as `stock-alerts.css`, and paths of the public directory for an application's module. Each loads at its content hash. The panel fails to boot when one of them isn't there.
 
 `Panel::stylesheet(url)` links a stylesheet from every page without a module: [`Plugin`](plugin-reference.md#stylesheets) covers both.
 
@@ -137,7 +137,7 @@ registerHalogenPage('Restock', () => import('./halogen/pages/restock'));
 
 A loader is a function that imports the component's file. The renderer calls it the first time a page shows the component, so each component downloads when it is first needed, and the module that loads up front holds little besides these calls.
 
-Each function throws on a name that is registered already. `registerHalogenComponent` also throws on the name of one of Halogen's own components, and `registerHalogenPage` on a name in Halogen's `Halogen/` namespace. `registerHalogenElement` throws on a tag without a hyphen or with Halogen's `halogen-` prefix.
+Each function throws when its own registry already contains the name. Components, pages and elements share a name check; icons and editor extensions each have a separate registry. `registerHalogenComponent` also throws on the name of one of Halogen's own components, and `registerHalogenPage` on a name in Halogen's `Halogen/` namespace. `registerHalogenElement` throws on a tag without a hyphen or with Halogen's `halogen-` prefix.
 
 ## Manifests
 

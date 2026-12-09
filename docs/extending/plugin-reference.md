@@ -67,7 +67,7 @@ pub fn panel() -> Panel<User> {
 | [`register`](#register) | `fn(&self, Panel<U, P>, &Config) -> Panel<U, P>` | Adds to the panel |
 | [`boot`](#boot) | `async fn(&self, &Panel<U, P>, &Config) -> laravel::Result<()>` | Runs once the application boots; does nothing unless you write it |
 
-The type also implements `Default`, which the panel builds it with. A plugin has no fields to set in code: its settings come from its config section, which each deploy sets.
+`Panel::plugin` also requires `Default`, which the panel builds the plugin with. The trait requires `Send + Sync + 'static`, and `Config` requires `Default + Send + Sync + 'static`. A plugin has no fields to set in code: its settings come from its config section, which each deploy sets.
 
 ### `ID`
 
@@ -190,7 +190,7 @@ A route answers ahead of the resources' `/{resource}`, so its fixed path wins ov
 | `AssetModule::stylesheets([..])` | Stylesheets with a module: paths in the bundle for an embedded module, such as `stock-alerts.css`, or of the public directory for an application's module |
 | `Panel::stylesheet(url)` | A stylesheet on every page: a path of the public directory, such as `/build/print.css`, or a URL on another origin, such as a web font's |
 
-Both link after Halogen's own stylesheet, so their rules win over the panel's at equal specificity. Each loads at its content hash, which joins the panel's Inertia version, so a deploy that changes one reloads the pages that browsers hold open. The panel fails to boot when a file is missing, or when the panel's [Content Security Policy](../production/csp.md) doesn't allow another origin in `style-src`.
+Both link after Halogen's own stylesheet. Cascade layers and specificity still decide which rule wins. Public and embedded files load at their content hashes, which join the panel's Inertia version. Stylesheets on another origin keep their supplied URLs; their contents aren't hashed or included in that version. The panel fails to boot when a file is missing, or when the panel's [Content Security Policy](../production/csp.md) doesn't allow another origin in `style-src`.
 
 ## A plugin of any panel
 
@@ -261,7 +261,7 @@ Each message goes on to say how to fix it, and the panel reports every problem a
 
 ## Testing
 
-`halogen::testing::assert_plugin_conforms::<User, StockAlerts, React>()` runs these checks on a panel of its own, without tenants, drawn by the renderer that it names, with the plugin's default config section. It also checks that the schema of each of the plugin's resources and render hooks reads back as the types that the renderer is generated from. A plugin of another panel, or one whose resources a tenant owns, is checked by the boot of the application's own panel, which the `panel_boots` test runs. [Test plugins, stores and renderers](../testing/extensions.md) has both.
+`halogen::testing::assert_plugin_conforms::<User, StockAlerts, React>()` registers the plugin on a panel of its own, without tenants, drawn by the renderer that it names, with the plugin's default config section. It runs `Panel::check`; it doesn't call the plugin's async `boot` or check public files on disk. It also checks that the schema of each of the plugin's resources and render hooks reads back as the types that the renderer is generated from. A plugin of another panel, or one whose resources a tenant owns, is checked by the boot of the application's own panel, which the `panel_boots` test runs. [Test plugins, stores and renderers](../testing/extensions.md) has both.
 
 ## See also
 

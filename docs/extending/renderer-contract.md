@@ -1,6 +1,6 @@
 ---
 title: The renderer contract
-description: What a renderer implements and provides, the Renderer trait, its bundle and import map, the pages and props it renders, the registry it reads, and the conformance suites.
+description: The Renderer trait, bundle, import map, pages, props, registry and conformance suites that a renderer provides.
 type: reference
 related:
   - extending/write-a-renderer
@@ -42,7 +42,7 @@ A renderer's crate exports a type that implements `halogen::Renderer`, a trait o
 | `EXTENSION` | `&'static str` | The file extension of the components that the generators write | `"tsx"` |
 | `STUBS` | `&'static [(&'static str, &'static str)]` | The generators' templates, by the [stubs' names](#stubs) | six |
 
-`SCHEMA` is `halogen::schema::VERSION` as the crate compiled it, so a renderer crate built against another `halogen` fails the panel's boot.
+`SCHEMA` is `halogen::schema::VERSION` as the crate compiled it, so a renderer crate declaring a different schema version fails the panel's boot. The check doesn't compare crate release numbers.
 
 ## The bundle
 
@@ -59,7 +59,7 @@ Every renderer's bundle holds these files, by these names:
 
 The panel serves the bundle from the binary at `/vendor/halogen-{ID}/`, as React's at `/vendor/halogen-react/`, so two renderers never share a URL; build the bundle with that base. The route compresses each file, and the page loads each at its content hash, as `?id=`, which the browser keeps as immutable. The hashes of `app.js`, `app.css` and `fonts.css` join the panel's Inertia version, so a release that changes the bundle reloads the pages that browsers hold open.
 
-With `APP_DEBUG` on, the panel reads the files from `DIST` while that directory exists, so a build that watches the renderer's sources shows in the browser without a Rust rebuild. In a release build the panel serves the embedded files.
+With `APP_DEBUG` on, the panel reads the files from `DIST` while that directory exists, so a build that watches the renderer's sources shows in the browser without a Rust rebuild. With `APP_DEBUG` off, the panel serves the embedded files.
 
 ## The root view
 
@@ -127,7 +127,8 @@ The renderer reads what the application's asset modules registered, through `@ha
 | `loadAssetModules(urls)` | Imports `panel.assetModules` before the layout's first page; a module that fails is reported and left out |
 | `registeredComponent(name)` | The loader of a custom field's, column's, entry's, widget's or render hook's component in its framework |
 | `registeredPage(name)` | The loader of a custom page's component in its framework |
-| `registeredElement(name)`, `defineHalogenElement(name)` | A custom element's tag, once its module defines it |
+| `registeredElement(name)` | The custom element's registration: `{ tag, load }`, or `undefined` |
+| `defineHalogenElement(name)` | A promise of its tag after loading the module, or `undefined` if it fails |
 | `registeredIcon(name)` | The icon node that `Icon::custom(name)` names |
 | `registeredEditorExtensions(name)` | A rich editor plugin's extensions |
 | `describeMissing(t, name, urls, isBroken)` | The text of the notice or error page in place of a component that can't render |
@@ -170,7 +171,7 @@ A renderer is complete when it passes three checks, which hold every renderer to
 - the bundle lacks `app.js`, `app.css`, `fonts.css`, or a `manifest.json` that parses as Vite's;
 - a shared module's entry, Halogen's or the renderer's, isn't a file of the bundle and an entry of the manifest;
 - a stub of the contract's names is missing;
-- `STYLESHEET` isn't a file of `PACKAGE`.
+- `STYLESHEET` doesn't start with `PACKAGE` followed by `/` and a nonempty path. This check doesn't inspect the npm package's files.
 
 ### The package suites
 

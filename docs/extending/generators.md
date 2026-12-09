@@ -25,11 +25,11 @@ laravel halogen:stubs
 Copied 46 templates to stubs/halogen. The `make:halogen-*` commands write from them.
 ```
 
-The command copies each template into `stubs/halogen/` as a file of its own: Halogen's 40, which write Rust and custom elements, and the 6 of the panel's [renderer](renderers.md), which write its components, its pages, the asset module's build and the theme. A generator uses your copy of a template in place of its own.
+The command copies 40 Rust and custom-element templates into `stubs/halogen/`. It also copies the [renderer](renderers.md)'s six templates for components, pages, the asset module's build and the theme. Each generator prefers your copy to its bundled template.
 
 ## Edit a template
 
-Shop's catalog belongs to its admins, so the policies that `make:halogen-resource` writes for a new model should let only admins write. Change the policy's template:
+Shop's admins maintain the catalog. To restrict generated write policies to them, change the policy template that `make:halogen-resource` uses:
 
 ```text {title="stubs/halogen/policy.rs.stub"}
 use laravel::auth::policy;

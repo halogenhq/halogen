@@ -1,6 +1,6 @@
 ---
 title: Extending Halogen
-description: Which extension point fits which need, from a component of your own to a render hook, a theme, a plugin, a record store or a renderer.
+description: Choose a component, custom element, render hook, theme, plugin, record store or renderer for the part of Halogen you want to extend.
 type: concept
 related:
   - extending/custom-components
@@ -11,7 +11,7 @@ prerequisites:
   - core-concepts/frontend
 ---
 
-Halogen's renderer draws every field, column, entry, widget and page that Halogen offers, so a panel built from them alone needs no frontend code. When the shop needs something Halogen doesn't draw, or wants to package what it built for another application, it extends Halogen at one of a few fixed points, each typed in Rust and checked when the panel boots.
+Halogen's renderer draws the built-in fields, columns, entries, widgets and pages. A panel built from them needs no frontend code. To add a control for Shop or package it for other applications, choose an extension point below. Rust types describe the extension, and the panel checks its registration at boot.
 
 ## Pick the extension point
 

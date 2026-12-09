@@ -12,11 +12,11 @@ prerequisites:
 filament: JsField
 ---
 
-Write a component once, as a standard custom element, and it runs on whichever renderer draws the panel, with no build step and no UI framework required.
+Write a component as a standard custom element that every renderer hosts. This guide uses plain JavaScript, so it needs no build step or UI framework.
 
 Before you start: [Write a custom field, column or entry](custom-components.md) shows the Rust half that every custom component has. This page writes the other half as a custom element.
 
-A custom element is a component that the browser itself defines, through `customElements.define(tag, class)`. Every UI framework can render one, and every framework can produce one: a plain class needs none, and Vue's `defineCustomElement`, Svelte's `customElement` option and Lit each produce one in their own way. A plugin that other applications install can't know which renderer draws their panels, so its components are custom elements.
+A custom element is a component that the browser defines through `customElements.define(tag, class)`. This guide uses a plain JavaScript class. Components built with a framework must keep the same properties, events and light DOM described in [the custom element contract](element-contract.md). A plugin can use custom elements to support every renderer.
 
 ## Generate the element
 
@@ -56,8 +56,8 @@ class StockStepper extends HTMLElement {
             button.textContent = text;
             button.className = 'size-8 rounded-lg border border-input text-sm';
         }
-        this.#input.addEventListener('input', () => this.#change(this.#input.valueAsNumber));
-        this.#less.addEventListener('click', () => this.#change(this.#units() - this.#step));
+        this.#input.addEventListener('input', () => this.#change(this.#input.value));
+        this.#less.addEventListener('click', () => this.#change(Math.max(0, this.#units() - this.#step)));
         this.#more.addEventListener('click', () => this.#change(this.#units() + this.#step));
     }
 

@@ -120,7 +120,7 @@ The default tokens give text a contrast of at least 4.5:1 with its background in
 
 A React component builds with the components that the panel itself is built from, which `@halogenhq/react` exports, so it matches the panel in both modes, in its accent and in its density, with or without a theme. They are shadcn/ui's components in its `ui-sdk-nova` style, as the registry writes them, under their shadcn names and with their parts: `Alert`, `AlertDialog`, `Avatar`, `Badge`, `Breadcrumb`, `Button`, `Card`, `Checkbox`, `Collapsible`, `Combobox`, `Dialog`, `DropdownMenu`, `Field`, `Input`, `InputGroup`, `Label`, `Popover`, `RadioGroup`, `Select`, `Separator`, `Sheet`, `Skeleton`, `Switch`, `Table`, `Tabs`, `Textarea`, `ToggleGroup`, `Tooltip` and `Icon`.
 
-Each composes through `render`, as in `<Button render={<a href="/admin/products" />}>`, and none needs a provider. Popovers, menus, selects, tooltips and dialogs open in the browser's top layer, so no ancestor's `overflow-hidden` clips them and no `z-index` has to lift them.
+Components that support element composition take `render`, as in `<Button render={<a href="/admin/products" />}>Products</Button>`. Compound components still need their roots, such as `Dialog` around `DialogContent`. Popovers, menus, selects, tooltips and dialogs open in the browser's top layer, so no ancestor's `overflow-hidden` clips them and no `z-index` has to lift them.
 
 Above the primitives, the package exports the patterns that the panel's pages are composed of:
 

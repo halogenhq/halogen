@@ -11,7 +11,7 @@ prerequisites:
   - core-concepts/frontend
 ---
 
-Halogen's Rust builders describe a panel as a versioned JSON [schema](../core-concepts/schema.md), which travels to the browser as Inertia props. A renderer is the frontend that draws it: every page, form, table, entry, action and widget of the schema, and the layout around them, in one UI framework. Knowing where the line between Halogen and its renderer runs tells you what you write in Rust, what you write in TypeScript, and what runs on whichever renderer draws a panel.
+Halogen's Rust builders describe a panel as a versioned JSON [schema](../core-concepts/schema.md). It travels to the browser as Inertia props. A renderer draws the schema's pages and components, with the layout around them, in one UI framework. This boundary determines which code belongs in Rust, which belongs in the renderer, and which components run across renderers.
 
 ## Halogen names no UI framework
 
@@ -56,7 +56,7 @@ pub fn panel() -> Panel<User> {
 
 The choice belongs to the panel, so each of an application's [panels](../panels/multiple-panels.md) keeps its own. Everything that touches the frontend follows it: the bundle that the pages load, their import map, the stylesheet that a [theme](themes.md) imports, the templates of the [generators](generators.md), and the asset modules that the panel loads. The panel's handlers never read it, which is why `Panel<User>` has no type parameter for it.
 
-The panel refuses to boot when it has no renderer ("no renderer draws its pages"), when the renderer was built for another schema version than `halogen`'s, when the renderer's bundle lacks a file of the contract, and when an application's asset module is written for another renderer. A `halogen-react` of another release than `halogen` never serves a page.
+The panel refuses to boot when it has no renderer ("no renderer draws its pages"), when the renderer was built for another schema version than `halogen`'s, when the renderer's bundle lacks a file of the contract, and when an application's asset module is written for another renderer. The check compares schema versions, rather than crate release numbers.
 
 `halogen:install` writes the panel before the panel names a renderer, so the application names it on Halogen's service provider first: `HalogenServiceProvider::<React>::new()` registers the commands, and the installer writes `.renderer::<halogen_react::React>()` into the panel it scaffolds. [Installation](../getting-started/installation.md) walks through it.
 
@@ -98,7 +98,7 @@ Halogen sends data instead of markup. Its Rust side describes what a page holds,
 
 - **A panel renders without Node.** The bundle is built once, by the renderer's maintainers, and embedded in its crate. Your application compiles and serves it.
 - **A component written as a standard custom element runs everywhere.** Custom elements are the platform's own component model, which every framework can render and produce, so a plugin's elements don't depend on the renderer that an application chose. Halogen didn't invent a component protocol of its own.
-- **Another framework is a renderer, not a fork.** Everything framework-free already lives in `@halogenhq/core`, typed from Rust, and [a conformance suite](renderer-contract.md#conformance) says when a new renderer is complete. React is the renderer that ships; [Write a renderer](write-a-renderer.md) covers the rest.
+- **Another framework is a renderer, not a fork.** Everything framework-free already lives in `@halogenhq/core`, typed from Rust, and [a conformance suite](renderer-contract.md#conformance) says when a renderer is complete. React is the renderer that ships; [Write a renderer](write-a-renderer.md) covers the rest.
 
 The cost is a boundary to respect: a React component of yours runs only where React draws the panel. When that matters, as for a plugin that other applications install, write the component as a custom element.
 

@@ -1,6 +1,6 @@
 ---
 title: Write a custom field, column or entry
-description: Give a form field, a table cell or an entry a component of your own, typed by a Rust struct and registered in an asset module.
+description: Draw a field, column or entry with your own component, typed in Rust and registered in an asset module.
 type: how-to
 related:
   - extending/asset-modules
@@ -13,7 +13,7 @@ prerequisites:
 filament: Custom fields
 ---
 
-Draw a form field, a table cell or an entry with a component of your own, while the server keeps validating, authorizing and writing the value as it does for a built-in field.
+Draw a form field, table cell or entry with your own component. The server validates, authorizes and writes its value through the same path as a built-in component.
 
 Before you start: the panel draws every built-in component with its [renderer](renderers.md), and your component reaches it through an [asset module](asset-modules.md). [Renderers and the frontend](../core-concepts/frontend.md) explains how the two fit.
 
@@ -164,7 +164,7 @@ export default function StockStepper({
                 disabled={disabled}
                 value={units}
                 onBlur={onBlur}
-                onChange={(event) => onChange(event.target.valueAsNumber)}
+                onChange={(event) => onChange(event.target.value)}
             />
             <InputGroupAddon align="inline-end">
                 <InputGroupButton
@@ -338,7 +338,7 @@ import type { CustomColumnProps, CustomEntryProps } from '@halogenhq/core';
 import type { StockLevelProps } from '../stock-level.gen';
 
 function Bar({ units, reorderAt, fullAt }: { units: number } & StockLevelProps) {
-    const width = Math.min(100, Math.round((units / fullAt) * 100));
+    const width = Math.max(0, Math.min(100, Math.round((units / fullAt) * 100)));
     const tone = units < reorderAt ? 'bg-warning' : 'bg-success';
     return (
         <div className="flex items-center gap-2">

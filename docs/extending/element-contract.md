@@ -42,9 +42,11 @@ registerHalogenElement('StockStepper', 'app-stock-stepper', () => import('./comp
 
 `registerHalogenElement` throws when:
 
-- the tag isn't lowercase with a hyphen, such as `app-stock-stepper`: "The custom element … of … needs a lowercase name with a hyphen";
+- the tag doesn't match `^[a-z][a-z0-9._]*-[a-z0-9._-]*$`;
 - the tag starts with `halogen-`, Halogen's own prefix;
-- the name is a built-in component's, is in Halogen's `Halogen/` namespace, or is registered already: "The Halogen component … is registered already".
+- the name is a built-in component's, is in Halogen's `Halogen/` namespace, or is registered already.
+
+Names are case-sensitive. Tags must be lowercase; `halogen-` is reserved. The check validates the tag's shape, but the browser also enforces its own custom-element name rules when `customElements.define` runs.
 
 The renderer calls `load` the first time a page shows the component, once per page load, and renders the tag once the platform defines it. The generators tag an application's own elements with the `app-` prefix; a plugin uses its ID, as in `stock-alerts-notice`.
 
@@ -89,7 +91,7 @@ The lifecycle is the platform's:
 - `disconnectedCallback` unmounts it: it removes listeners it added outside itself and stops what it started.
 - A property setter runs on every render, before and after the element connects, so it renders again only while `this.isConnected`.
 
-The renderer keeps the element mounted while the component stays on the page, and sets changed props in place rather than creating a new element.
+The renderer keeps the element mounted while the component stays on the page. It updates properties on that element in place.
 
 ## Light DOM
 
