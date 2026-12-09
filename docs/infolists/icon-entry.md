@@ -10,7 +10,6 @@ related:
 prerequisites:
   - infolists
 filament: IconEntry
-preview: A product's status as a green check icon and its Featured state as a check icon.
 ---
 
 `IconEntry` displays a record value as an icon with an accessible label.
@@ -19,7 +18,7 @@ preview: A product's status as a green check icon and its Featured state as a ch
 
 Show a product's status icon and whether the home page features it:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's status as a green check icon and its Featured state as a check icon."}
 # use app::*;
 use halogen::entries::{IconEntry, Infolist};
 use halogen::{HasColor, HasIcon, HasOptions};

@@ -13,14 +13,13 @@ prerequisites:
   - core-concepts/authorization
 filament: Select
 roadmap: [P28]
-preview: An order's form with a Customer select on Ethan Carter, the customer the order belongs to.
 ---
 
 Relationship selects let the user choose related records within the related resource's scope, using a list or a tree.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order's form with a Customer select on Ethan Carter, the customer the order belongs to."}
 # use app::*;
 use halogen::form::{DateTimePicker, Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};

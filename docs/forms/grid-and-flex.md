@@ -10,14 +10,13 @@ related:
 prerequisites:
   - forms
 filament: Grid
-preview: A product's form with its name, slug and category, and a Pricing & inventory section that lays its price, SKU and stock out in three columns.
 ---
 
 `Grid` lays components out in columns; `Flex` shares a row between growing content and fixed-width asides.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's form with its name, slug and category, and a Pricing & inventory section that lays its price, SKU and stock out in three columns."}
 # use app::*;
 use halogen::form::{ContainerSize, Form, Grid, Responsive, Section, Select, TextInput};
 use halogen::table::{Table, TextColumn};

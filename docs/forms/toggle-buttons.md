@@ -11,14 +11,13 @@ related:
 prerequisites:
   - forms
 filament: ToggleButtons
-preview: A product's form ending in its status as three joined buttons, Draft, Active and Archived, with Active chosen.
 ---
 
 `ToggleButtons` lets the user select options through buttons that can display labels, colors and icons.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's form ending in its status as three joined buttons, Draft, Active and Archived, with Active chosen."}
 # use app::*;
 use halogen::form::{Derive, Form, Select, TextInput, ToggleButtons};
 use halogen::table::{Table, TextColumn};

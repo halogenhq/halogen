@@ -10,7 +10,6 @@ related:
 prerequisites:
   - forms
 filament: CodeEditor
-preview: A product's form ending in its structured data as highlighted JSON-LD in a code editor with numbered lines.
 ---
 
 `CodeEditor` provides a monospaced input with numbered lines for text or JSON.
@@ -19,7 +18,7 @@ preview: A product's form ending in its structured data as highlighted JSON-LD i
 
 Use it for the JSON-LD stored with a product:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's form ending in its structured data as highlighted JSON-LD in a code editor with numbered lines."}
 # use app::*;
 use halogen::form::{CodeEditor, Form, Language, Select, TextInput};
 use halogen::table::{Table, TextColumn};

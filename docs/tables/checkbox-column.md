@@ -10,14 +10,13 @@ related:
 prerequisites:
   - tables
 filament: CheckboxColumn
-preview: A list of products with a Featured column of checkboxes, the first one checked.
 ---
 
 `CheckboxColumn` edits a boolean value with a checkbox in each row.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A list of products with a Featured column of checkboxes, the first one checked."}
 # use app::*;
 use halogen::form::{Checkbox, Form, TextInput};
 use halogen::table::{CheckboxColumn, Table, TextColumn};

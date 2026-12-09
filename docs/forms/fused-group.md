@@ -10,14 +10,13 @@ related:
 prerequisites:
   - forms
 filament: FusedGroup
-preview: A customer's form with two addresses, Home and Office, each with its postal code and city fused into one control under one label.
 ---
 
 `FusedGroup` places several fields inside one shared box with a single visible label.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A customer's form with two addresses, Home and Office, each with its postal code and city fused into one control under one label."}
 # use app::*;
 use halogen::form::{Form, FusedGroup, Repeater, TextInput};
 use halogen::table::{Table, TextColumn};

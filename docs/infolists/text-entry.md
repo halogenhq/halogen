@@ -12,7 +12,6 @@ prerequisites:
   - infolists
 filament: TextEntry
 roadmap: [P33]
-preview: An order's number as a heading over its status badge, customer, total in dollars, how long ago it was placed and its notes.
 ---
 
 `TextEntry` displays a record value as text, a badge or formatted rich text.
@@ -21,7 +20,7 @@ preview: An order's number as a heading over its status badge, customer, total i
 
 Show an order's summary in the resource's `infolist`:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order's number as a heading over its status badge, customer, total in dollars, how long ago it was placed and its notes."}
 # use app::*;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::table::{FontWeight, TextSize};

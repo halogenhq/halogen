@@ -12,14 +12,13 @@ prerequisites:
   - forms
 filament: Select
 roadmap: [P28]
-preview: A customer's form with a searchable country select on United States and a multiple select of newsletters with two chosen.
 ---
 
 `Select` presents a list from which the user chooses one value or several values.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A customer's form with a searchable country select on United States and a multiple select of newsletters with two chosen."}
 # use app::*;
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};

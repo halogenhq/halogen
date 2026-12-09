@@ -11,7 +11,6 @@ related:
 prerequisites:
   - infolists
 filament: RepeatableEntry
-preview: "A customer's name over their orders as the rows of a table: each order's number, status badge, total in dollars and placed date."
 ---
 
 `RepeatableEntry` displays a set of entries for each related record or item in a JSON list.
@@ -20,7 +19,7 @@ preview: "A customer's name over their orders as the rows of a table: each order
 
 Show a customer's orders as a table in the resource's `infolist`:
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A customer's name over their orders as the rows of a table: each order's number, status badge, total in dollars and placed date."}
 # use app::*;
 use halogen::entries::{Alignment, Infolist, RepeatableEntry, TableColumn, TextEntry};
 use halogen::{HasColor, HasOptions};

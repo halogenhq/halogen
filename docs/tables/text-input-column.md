@@ -10,14 +10,13 @@ related:
 prerequisites:
   - tables
 filament: TextInputColumn
-preview: A list of products with a stock input in each row, followed by units.
 ---
 
 `TextInputColumn` edits a record value through a single-line table input.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A list of products with a stock input in each row, followed by units."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn, TextInputColumn};

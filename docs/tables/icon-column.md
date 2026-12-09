@@ -11,14 +11,13 @@ related:
 prerequisites:
   - tables
 filament: IconColumn
-preview: "A list of orders: each number beside its status as a colored icon, a truck, a package and a clock."
 ---
 
 `IconColumn` represents values with icons, including boolean states, list items and the existence of related records.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A list of orders: each number beside its status as a colored icon, a truck, a package and a clock."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{IconColumn, Table, TextColumn};

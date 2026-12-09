@@ -10,14 +10,13 @@ related:
 prerequisites:
   - tables
 filament: ColorColumn
-preview: A list of products, each name beside swatches of the colors it comes in.
 ---
 
 `ColorColumn` displays CSS color strings as swatches with their text values.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A list of products, each name beside swatches of the colors it comes in."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{ColorColumn, Table, TextColumn};

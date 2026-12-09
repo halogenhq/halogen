@@ -10,14 +10,13 @@ related:
 prerequisites:
   - forms
 filament: MarkdownEditor
-preview: An order's form ending in a Notes Markdown editor on its Write tab, its toolbar over a delivery instruction.
 ---
 
 `MarkdownEditor` provides a Markdown textarea, an insertion toolbar and separate **Write** and **Preview** tabs.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order's form ending in a Notes Markdown editor on its Write tab, its toolbar over a delivery instruction."}
 # use app::*;
 use halogen::form::{
     DateTimePicker, Form, MarkdownEditor, MarkdownEditorTool, Select, TextInput,

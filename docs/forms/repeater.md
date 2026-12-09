@@ -10,14 +10,13 @@ related:
 prerequisites:
   - forms
 filament: Repeater
-preview: A customer's form with two addresses, Home and Office, each a card of its label, Primary toggle, street, postal code, city and country, and an Add address button.
 ---
 
 `Repeater` gives each item in a list its own instance of a typed form.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A customer's form with two addresses, Home and Office, each a card of its label, Primary toggle, street, postal code, city and country, and an Add address button."}
 # use app::*;
 use halogen::form::{Form, Repeater, TextInput, Toggle};
 use halogen::table::{Table, TextColumn};

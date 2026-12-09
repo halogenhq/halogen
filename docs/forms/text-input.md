@@ -11,14 +11,13 @@ related:
 prerequisites:
   - forms
 filament: TextInput
-preview: A customer's form with name, email, phone and country inputs, filled in for Ethan Carter.
 ---
 
 `TextInput` edits a single line of text, a number or a monetary amount.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A customer's form with name, email, phone and country inputs, filled in for Ethan Carter."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};

@@ -11,14 +11,13 @@ related:
 prerequisites:
   - forms
 filament: Checkbox
-preview: An order's form with its number, customer, total, shipping country and placed date, and the Gift wrap checkbox checked under its helper text.
 ---
 
 `Checkbox` presents a boolean field as a box beside its label.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order's form with its number, customer, total, shipping country and placed date, and the Gift wrap checkbox checked under its helper text."}
 # use app::*;
 use halogen::form::{Checkbox, DateTimePicker, Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};

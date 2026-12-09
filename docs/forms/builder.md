@@ -10,14 +10,13 @@ related:
 prerequisites:
   - forms
 filament: Builder
-preview: A category's form ending in its page as three blocks, a banner with its heading and subheading, a Markdown text and a featured product, each headed by its icon and type.
 ---
 
 `Builder` edits an ordered list of typed blocks, each with the form declared for its type.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs"}
+```rust,standalone_crate {title="src/admin/resources/categories.rs" preview="A category's form ending in its page as three blocks, a banner with its heading and subheading, a Markdown text and a featured product, each headed by its icon and type."}
 # use app::*;
 use halogen::Icon;
 use halogen::form::{

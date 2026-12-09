@@ -10,14 +10,13 @@ related:
 prerequisites:
   - forms
 filament: RichEditor
-preview: A product's form ending in a rich text description, with bold text and a bulleted list under the editor's toolbar.
 ---
 
 `RichEditor` lets the user format content and saves it as HTML or a TipTap JSON document.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's form ending in a rich text description, with bold text and a bulleted list under the editor's toolbar."}
 # use app::*;
 use halogen::form::{Form, Money, RichEditor, RichEditorTool, Select, TextInput};
 use halogen::table::{Table, TextColumn};

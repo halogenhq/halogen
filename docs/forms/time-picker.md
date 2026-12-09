@@ -10,14 +10,13 @@ related:
 prerequisites:
   - forms
 filament: TimePicker
-preview: An order's form ending in a Deliver after time picker set to 18:30.
 ---
 
 `TimePicker` edits a time of day with neither a date nor a time zone.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order's form ending in a Deliver after time picker set to 18:30."}
 # use app::*;
 use halogen::form::{DateTimePicker, Form, Select, TextInput, TimePicker};
 use halogen::table::{Table, TextColumn};

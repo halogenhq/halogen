@@ -10,14 +10,13 @@ related:
 prerequisites:
   - forms
 filament: Callout
-preview: An order form with a shipping-address warning for United States deliveries and a muted reminder that the total includes shipping.
 ---
 
 Content components display notices, empty states and individual visual elements among fields without submitting values.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order form with a shipping-address warning for United States deliveries and a muted reminder that the total includes shipping."}
 # use app::*;
 use halogen::Status;
 use halogen::form::{Callout, DateTimePicker, Form, Select, TextInput, field, prime};

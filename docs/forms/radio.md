@@ -11,14 +11,13 @@ related:
 prerequisites:
   - forms
 filament: Radio
-preview: An order's form ending in three shipping methods, Standard, Express and Pickup, each with its delivery time, and Express chosen.
 ---
 
 `Radio` lets the user choose one value from options displayed together as radio buttons.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order's form ending in three shipping methods, Standard, Express and Pickup, each with its delivery time, and Express chosen."}
 # use app::*;
 use halogen::form::{DateTimePicker, Form, Radio, Select, TextInput};
 use halogen::table::{Table, TextColumn};

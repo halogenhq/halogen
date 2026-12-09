@@ -10,7 +10,6 @@ related:
 prerequisites:
   - forms
 filament: TagsInput
-preview: A customer's form with a Tags input holding wholesale and vip.
 ---
 
 `TagsInput` displays short text values as chips the user can add and remove.
@@ -19,7 +18,7 @@ preview: A customer's form with a Tags input holding wholesale and vip.
 
 In Shop, customer tags identify buyers and contacts with labels such as wholesale or press:
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A customer's form with a Tags input holding wholesale and vip."}
 # use app::*;
 use halogen::form::{Form, TagsInput, TextInput};
 use halogen::table::{Table, TextColumn};

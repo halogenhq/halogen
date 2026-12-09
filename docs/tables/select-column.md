@@ -11,14 +11,13 @@ prerequisites:
   - tables
 filament: SelectColumn
 roadmap: [P26]
-preview: A list of orders with a status select in each row, on Shipped, Processing and Pending.
 ---
 
 `SelectColumn` edits a record by letting the user choose an option in its table cell.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A list of orders with a status select in each row, on Shipped, Processing and Pending."}
 # use app::*;
 use halogen::HasOptions;
 use halogen::form::{Form, TextInput, ToggleButtons};

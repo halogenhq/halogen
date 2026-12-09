@@ -1,11 +1,12 @@
-//! Writes the scenes of the docs' live previews, `examples/shop/previews/<section>/<page>.json`, from the
-//! pages' own samples: `build.rs` includes the first `rust,standalone_crate` sample of each page whose
-//! front matter has `preview`, and its `scene` calls the sample's builder. A scene is what
+//! Writes the scenes of the docs' live previews, `examples/shop/previews/<section>/<page>/<n>.json`,
+//! from the pages' own samples: `build.rs` includes each sample whose fence has a `preview`, the `n`th
+//! fenced code block of its page, and its `scene` calls the sample's builder. A scene is what
 //! `@halogenhq/conformance` mounts without a server: a resource's form on its Edit page, its list page or
-//! its infolist, over a few of the seed's records, which the site draws with the React renderer.
+//! its infolist, over a few of the seed's records, which the site draws with the React renderer under
+//! the sample.
 //!
 //! As the schema corpus does, the test rewrites a stale file and fails, so that a sample's change shows
-//! in the committed scene, and removes the scene of a page that no longer asks for a preview.
+//! in the committed scene, and removes the scene of a sample that no longer asks for a preview.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -23,9 +24,12 @@ include!(concat!(env!("OUT_DIR"), "/docs_previews.rs"));
 /// the entries' states that the View page sends), with the labels of the records that their
 /// relationship fields choose (by path for a select in a list's items), and the options that those
 /// fields load, by field, as the field's `fields/{field}/options` endpoint answers them, which the
-/// preview frame answers for it.
+/// preview frame answers for it. A sample's own input struct has no records, and its form shows on a
+/// Create page.
 trait Sample {
-    fn records() -> Value;
+    fn records() -> Value {
+        json!([])
+    }
 
     fn option_labels() -> Value {
         json!({})
@@ -282,12 +286,16 @@ fn record<M: Sample>() -> Value {
     M::records()[0].clone()
 }
 
-/// A resource's form on the Edit page of its model's first sample record.
+/// A form on the Edit page of its model's first sample record, or on a Create page when the model has
+/// no records.
 fn form_scene<M: Sample + 'static>(form: Form<M>) -> Value {
-    let record = form.format_states(record::<M>()).unwrap();
+    let (operation, record) = match M::records()[0].is_null() {
+        true => ("create", json!({})),
+        false => ("edit", form.format_states(record::<M>()).unwrap()),
+    };
     json!({
         "form": form.to_schema(),
-        "operation": "edit",
+        "operation": operation,
         "record": record,
         "props": { "optionLabels": M::option_labels() },
         "options": M::options(),
@@ -332,6 +340,7 @@ fn names(schema: &Value, found: &mut Vec<String>) {
 /// reaches a column the model's samples leave out.
 fn missing(scene: &Value) -> Vec<String> {
     let (schema, record) = match scene {
+        _ if scene["operation"] == "create" => return Vec::new(),
         _ if scene.get("form").is_some() => (&scene["form"], &scene["record"]),
         _ if scene.get("infolist").is_some() => (&scene["infolist"], &scene["record"]),
         _ => (&scene["resource"]["table"]["columns"], &scene["records"][0]),
@@ -369,12 +378,12 @@ fn committed(directory: &Path, files: &mut Vec<PathBuf>) {
 fn the_previews_are_what_the_docs_samples_produce() {
     let directory = directory();
     let (mut stale, mut empty, mut written) = (Vec::new(), Vec::new(), Vec::new());
-    for (page, scene) in scenes() {
+    for (name, scene) in scenes() {
         let missing = missing(&scene);
         if !missing.is_empty() {
-            empty.push(format!("{page}: {missing:?}"));
+            empty.push(format!("{name}: {missing:?}"));
         }
-        let path = directory.join(format!("{page}.json"));
+        let path = directory.join(format!("{name}.json"));
         written.push(path.clone());
         let current = fs::read_to_string(&path)
             .ok()
@@ -382,7 +391,7 @@ fn the_previews_are_what_the_docs_samples_produce() {
         if current.as_ref() != Some(&scene) {
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(&path, pretty(&scene)).unwrap();
-            stale.push(page.to_owned());
+            stale.push(name.to_owned());
         }
     }
     let mut files = Vec::new();

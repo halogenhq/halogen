@@ -10,14 +10,13 @@ related:
 prerequisites:
   - forms
 filament: ColorPicker
-preview: A category's form with its name, its slug and a Color field showing its hex value beside a swatch.
 ---
 
 `ColorPicker` combines a CSS color input with a swatch that opens a visual picker.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs"}
+```rust,standalone_crate {title="src/admin/resources/categories.rs" preview="A category's form with its name, its slug and a Color field showing its hex value beside a swatch."}
 # use app::*;
 use halogen::form::{ColorPicker, Derive, Form, TextInput};
 use halogen::table::{ColorColumn, Table, TextColumn};

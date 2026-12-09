@@ -12,14 +12,13 @@ prerequisites:
   - tables
 filament: TextColumn
 roadmap: [P26]
-preview: "A list of orders: each number beside its customer's name, its count of lines and its sum of units."
 ---
 
 Relationship and aggregate constructors let `TextColumn` display related data or values computed from a record.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A list of orders: each number beside its customer's name, its count of lines and its sum of units."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};

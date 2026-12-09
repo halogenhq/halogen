@@ -1,9 +1,10 @@
 //! Besides the migrations' rerun, writes the modules of the docs' previews into `OUT_DIR`, which
-//! `tests/docs_previews.rs` compiles: each page of `docs/` whose front matter has `preview` gets a
-//! module that includes the page's first `rust,standalone_crate` sample, with rustdoc's hidden lines
-//! shown, and a `scene` function that calls the sample's own builder. A sample that shows a resource's
-//! `infolist` as a free function gets it back inside a `#[halogen::resource]` of its model, which
-//! names the relations of its relationship entries as it does in an app.
+//! `tests/docs_previews.rs` compiles. A sample of `docs/` asks for its live preview with a `preview`
+//! attribute in its fence, `rust,standalone_crate {title="…" preview="<alt text>"}`. Each such sample
+//! gets a module that includes its code, with rustdoc's hidden lines shown, and a `scene` function that
+//! calls the sample's own builder and draws its component as the page's section shows it. The scene is
+//! named after the page and the sample's place among the page's fenced code blocks, from 1:
+//! `forms/text-input/3` is the third block of `docs/forms/text-input.md`.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -11,7 +12,8 @@ use std::path::{Path, PathBuf};
 
 use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd};
 use quote::{ToTokens, format_ident};
-use syn::{GenericArgument, ImplItem, Item, ItemFn, PathArguments, ReturnType, Type};
+use syn::visit::Visit;
+use syn::{Expr, ExprCall, ExprPath, GenericArgument, ImplItem, Item, ItemFn, PathArguments, ReturnType, Stmt, Type};
 
 fn main() {
     println!("cargo::rerun-if-changed=database/migrations");
@@ -30,25 +32,23 @@ fn main() {
         let page = path.strip_prefix(&docs).unwrap().with_extension("");
         let page = page.to_str().unwrap().replace('\\', "/");
         let markdown = fs::read_to_string(&path).unwrap();
-        if !has_preview(&markdown) {
-            continue;
+        for sample in previewed_samples(&markdown) {
+            let name = format!("{page}/{}", sample.position);
+            let (code, call) = preview(&name, &sample.code);
+            let file = samples.join(format!("{name}.rs"));
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(&file, code).unwrap();
+            let module = format!("{}_{}", page.replace(['/', '-'], "_"), sample.position);
+            writeln!(
+                modules,
+                "#[allow(dead_code, unused_imports)]\nmod {module} {{\n    include!({file:?});\n\n    pub fn scene() -> ::serde_json::Value {{\n        {call}\n    }}\n}}\n"
+            )
+            .unwrap();
+            writeln!(scenes, "        ({name:?}, {module}::scene()),").unwrap();
         }
-        let sample = first_sample(&markdown)
-            .unwrap_or_else(|| panic!("docs/{page}.md has a `preview` but no `rust,standalone_crate` sample"));
-        let (code, call) = preview(&page, &sample);
-        let file = samples.join(format!("{page}.rs"));
-        fs::create_dir_all(file.parent().unwrap()).unwrap();
-        fs::write(&file, code).unwrap();
-        let module = page.replace(['/', '-'], "_");
-        writeln!(
-            modules,
-            "#[allow(dead_code, unused_imports)]\nmod {module} {{\n    include!({file:?});\n\n    pub fn scene() -> ::serde_json::Value {{\n        {call}\n    }}\n}}\n"
-        )
-        .unwrap();
-        writeln!(scenes, "        ({page:?}, {module}::scene()),").unwrap();
     }
     let index = format!(
-        "{modules}\n/// Each preview's page, as `forms/text-input`, with its scene.\nfn scenes() -> Vec<(&'static str, ::serde_json::Value)> {{\n    vec![\n{scenes}    ]\n}}\n"
+        "{modules}\n/// Each preview's name, as `forms/text-input/3`, with its scene.\nfn scenes() -> Vec<(&'static str, ::serde_json::Value)> {{\n    vec![\n{scenes}    ]\n}}\n"
     );
     fs::write(out.join("docs_previews.rs"), index).unwrap();
 }
@@ -64,37 +64,59 @@ fn markdown_files(dir: &Path, files: &mut Vec<PathBuf>) {
     }
 }
 
-/// Whether the page's front matter, between its first two `---` lines, has a `preview` key.
-fn has_preview(markdown: &str) -> bool {
-    let mut lines = markdown.lines();
-    lines.next() == Some("---")
-        && lines
-            .take_while(|line| *line != "---")
-            .any(|line| line.starts_with("preview:"))
+/// A sample whose fence has a `preview`: its place among the page's fenced code blocks, from 1, and its
+/// code as rustdoc compiles it.
+struct Sample {
+    position: usize,
+    code: String,
 }
 
-/// The code of the page's first `rust,standalone_crate` sample, as rustdoc compiles it: a hidden line
-/// (`# ` or a lone `#`) shown, and `##` read as `#`.
-fn first_sample(markdown: &str) -> Option<String> {
-    let mut code: Option<String> = None;
+/// The page's samples that ask for a preview. `crates/halogen/tests/docs.rs` checks that each is a
+/// compiled `rust,standalone_crate` sample with alt text.
+fn previewed_samples(markdown: &str) -> Vec<Sample> {
+    let (mut samples, mut position) = (Vec::new(), 0);
+    let mut open: Option<Sample> = None;
     for event in Parser::new(markdown) {
-        match (&mut code, event) {
-            (None, Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info)))) => {
-                let attributes = info.split(['{', ' ']).next().unwrap_or_default();
-                if attributes.split(',').any(|attribute| attribute == "standalone_crate")
-                    && attributes.split(',').all(|attribute| attribute != "compile_fail")
-                {
-                    code = Some(String::new());
+        match event {
+            Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))) => {
+                position += 1;
+                if attribute(&info, "preview").is_some() {
+                    open = Some(Sample {
+                        position,
+                        code: String::new(),
+                    });
                 }
             }
-            (Some(code), Event::Text(text)) => code.push_str(&text),
-            (Some(_), Event::End(TagEnd::CodeBlock)) => break,
+            Event::Text(text) => {
+                if let Some(sample) = &mut open {
+                    sample.code.push_str(&text);
+                }
+            }
+            Event::End(TagEnd::CodeBlock) => {
+                if let Some(mut sample) = open.take() {
+                    sample.code = sample.code.lines().map(shown).collect::<Vec<_>>().join("\n") + "\n";
+                    samples.push(sample);
+                }
+            }
             _ => {}
         }
     }
-    Some(code?.lines().map(shown).collect::<Vec<_>>().join("\n") + "\n")
+    samples
 }
 
+/// The value of `key` in a fence's attribute block, as `preview` in `rust {title="…" preview="…"}`. A
+/// value holds no `"`, which would make rustdoc drop the sample.
+fn attribute<'a>(info: &'a str, key: &str) -> Option<&'a str> {
+    let block = info.split_once('{')?.1.trim_end().strip_suffix('}')?;
+    let parts: Vec<&str> = block.split('"').collect();
+    parts
+        .chunks(2)
+        .find(|pair| pair[0].trim().strip_suffix('=') == Some(key))
+        .and_then(|pair| pair.get(1).copied())
+}
+
+/// A line of a sample as rustdoc compiles it: a hidden line (`# ` or a lone `#`) shown, and `##` read
+/// as `#`.
 fn shown(line: &str) -> &str {
     let trimmed = line.trim_start();
     match trimmed {
@@ -104,95 +126,255 @@ fn shown(line: &str) -> &str {
     }
 }
 
-/// The sample's code and the expression that makes the scene of `page`'s section from its builder: a
-/// resource's form, list page or infolist, or the sample's free `form` function. A free `infolist`
-/// function goes into a resource of its model, `Preview`, with the model's policy and an empty form and
-/// table, since only a resource's infolist names the relations of its relationship entries.
-fn preview(page: &str, sample: &str) -> (String, String) {
-    let mut file =
-        syn::parse_file(sample).unwrap_or_else(|error| panic!("docs/{page}.md's sample doesn't parse: {error}"));
-    let builder = match page.split('/').next() {
-        Some("forms") => "form",
-        Some("tables") => "table",
-        Some("infolists") => "infolist",
-        _ => panic!("docs/{page}.md has a `preview`, which only the forms, tables and infolists pages draw"),
-    };
-    let call = |resource: &str| match builder {
-        "form" => format!("super::form_scene({resource}::form(::halogen::form::Form::new()))"),
-        "table" => format!("super::list_scene::<{resource}>()"),
-        _ => format!("super::infolist_scene::<{resource}>()"),
-    };
-    let resource = file.items.iter().find_map(|item| match item {
-        Item::Impl(block)
-            if block.trait_.is_none()
-                && block.attrs.iter().any(|attribute| {
-                    let segments: Vec<_> = attribute
-                        .path()
-                        .segments
-                        .iter()
-                        .map(|segment| segment.ident.to_string())
-                        .collect();
-                    segments == ["halogen", "resource"]
-                }) =>
-        {
-            let Type::Path(path) = &*block.self_ty else { return None };
-            let has_builder = block
-                .items
-                .iter()
-                .any(|item| matches!(item, ImplItem::Fn(function) if function.sig.ident == builder));
-            Some((path.path.segments.last()?.ident.to_string(), has_builder))
+/// What a page's preview draws, from its section: a resource's form on its Edit page (`forms/`), its
+/// list page (`tables/`) or its infolist on its View page (`infolists/`).
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Form,
+    List,
+    Infolist,
+}
+
+impl Kind {
+    fn of(name: &str) -> Kind {
+        match name.split('/').next() {
+            Some("forms") => Kind::Form,
+            Some("tables") => Kind::List,
+            Some("infolists") => Kind::Infolist,
+            _ => panic!("docs/{name} has a `preview`, which only the forms, tables and infolists pages draw"),
         }
-        _ => None,
-    });
+    }
+
+    /// The resource's builder that holds the kind's components.
+    fn builder(self) -> &'static str {
+        match self {
+            Kind::Form => "form",
+            Kind::List => "table",
+            Kind::Infolist => "infolist",
+        }
+    }
+
+    /// The expression that makes the scene of `resource`'s builder.
+    fn scene(self, resource: &str) -> String {
+        match self {
+            Kind::Form => format!("super::form_scene({resource}::form(::halogen::form::Form::new()))"),
+            Kind::List => format!("super::list_scene::<{resource}>()"),
+            Kind::Infolist => format!("super::infolist_scene::<{resource}>()"),
+        }
+    }
+}
+
+/// The sample's code and the expression that makes its scene. The sample shows its component in one of
+/// three ways:
+///
+/// - a `#[halogen::resource]` impl, whose builder of the kind the scene draws;
+/// - a free builder function, `fn form(form: Form<Product>) -> Form<Product>`, as most option samples
+///   hold behind hidden lines;
+/// - a component's expression in `main`, `let _ = TextInput::new(Customer::email).email();` or
+///   `IconColumn::new(Product::featured).boolean();`.
+///
+/// A form takes its free function or its component as it is. A list or an infolist goes into a resource
+/// of its model, `Preview`, with the model's policy, since only a resource's table and infolist name the
+/// relations of their relationship columns and entries. A struct of the sample's that derives
+/// `halogen::Input` gets the samples' trait with no records, so that its form shows on a Create page.
+fn preview(name: &str, sample: &str) -> (String, String) {
+    let mut file =
+        syn::parse_file(sample).unwrap_or_else(|error| panic!("docs/{name}'s sample doesn't parse: {error}"));
+    let kind = Kind::of(name);
+    let builder = kind.builder();
+    let inputs: Vec<_> = file.items.iter().filter_map(input_struct).collect();
+    for input in inputs {
+        file.items.push(syn::parse_quote!(impl super::Sample for #input {}));
+    }
+
+    if let Some(resource) = resource_with(&file, builder, kind) {
+        return (file.into_token_stream().to_string(), kind.scene(&resource));
+    }
     let free = file
         .items
         .iter()
         .position(|item| matches!(item, Item::Fn(function) if function.sig.ident == builder));
-    match (resource, free) {
-        (Some((resource, has_builder)), _) if has_builder || builder == "table" => (sample.to_owned(), call(&resource)),
-        (None, Some(_)) if builder == "form" => (
-            sample.to_owned(),
-            "super::form_scene(form(::halogen::form::Form::new()))".to_owned(),
-        ),
-        (None, Some(index)) if builder == "infolist" => {
-            let Item::Fn(function) = file.items.remove(index) else {
-                unreachable!()
-            };
-            let model = model_of(page, &function);
-            let policy = format_ident!("{}Policy", model.segments.last().unwrap().ident);
-            file.items.push(syn::parse_quote! {
-                #[halogen::resource(model = #model, policy = crate::models::#policy)]
-                impl Preview {
-                    #function
-
-                    fn form(form: ::halogen::form::Form<#model>) -> ::halogen::form::Form<#model> {
-                        form
-                    }
-
-                    fn table(table: ::halogen::table::Table<#model>) -> ::halogen::table::Table<#model> {
-                        table
-                    }
-                }
-            });
-            (file.into_token_stream().to_string(), call("Preview"))
+    if let Some(index) = free {
+        if kind == Kind::Form {
+            return (
+                file.into_token_stream().to_string(),
+                "super::form_scene(form(::halogen::form::Form::new()))".to_owned(),
+            );
         }
-        _ => panic!("docs/{page}.md's first sample has no `{builder}` to preview, or a list page without its resource"),
+        let Item::Fn(function) = file.items.remove(index) else {
+            unreachable!()
+        };
+        let model = model_of(name, &function);
+        file.items.push(preview_resource(kind, &model, function));
+        return (file.into_token_stream().to_string(), kind.scene("Preview"));
+    }
+    let component = component_in_main(&file)
+        .unwrap_or_else(|| panic!("docs/{name}'s sample has no `{builder}` or component to preview"));
+    match kind {
+        Kind::Form => {
+            let call = format!(
+                "super::form_scene(::halogen::form::Form::new().components(({},)))",
+                component.to_token_stream()
+            );
+            (file.into_token_stream().to_string(), call)
+        }
+        Kind::List | Kind::Infolist => {
+            let model =
+                model_in(&component).unwrap_or_else(|| panic!("docs/{name}'s component names no column of a model"));
+            let function: ItemFn = match kind {
+                Kind::List => syn::parse_quote! {
+                    fn table(table: ::halogen::table::Table<#model>) -> ::halogen::table::Table<#model> {
+                        table.columns((#component,))
+                    }
+                },
+                _ => syn::parse_quote! {
+                    fn infolist(
+                        infolist: ::halogen::entries::Infolist<#model>,
+                    ) -> ::halogen::entries::Infolist<#model> {
+                        infolist.components((#component,))
+                    }
+                },
+            };
+            file.items.push(preview_resource(kind, &model, function));
+            (file.into_token_stream().to_string(), kind.scene("Preview"))
+        }
     }
 }
 
+/// The name of the sample's `#[halogen::resource]` that draws `kind`: one with the kind's builder, or
+/// any for a list, whose resource always has a table.
+fn resource_with(file: &syn::File, builder: &str, kind: Kind) -> Option<String> {
+    file.items.iter().find_map(|item| {
+        let Item::Impl(block) = item else { return None };
+        let is_resource = block.trait_.is_none()
+            && block.attrs.iter().any(|attribute| {
+                let segments: Vec<_> = attribute
+                    .path()
+                    .segments
+                    .iter()
+                    .map(|segment| segment.ident.to_string())
+                    .collect();
+                segments == ["halogen", "resource"]
+            });
+        let Type::Path(path) = &*block.self_ty else { return None };
+        let has_builder = block
+            .items
+            .iter()
+            .any(|item| matches!(item, ImplItem::Fn(function) if function.sig.ident == builder));
+        (is_resource && (has_builder || kind == Kind::List))
+            .then(|| path.path.segments.last().unwrap().ident.to_string())
+    })
+}
+
+/// A resource of `model`, with the model's policy, whose builder of `kind` is `function` and whose
+/// others are empty.
+fn preview_resource(kind: Kind, model: &syn::Path, function: ItemFn) -> Item {
+    let policy = format_ident!("{}Policy", model.segments.last().unwrap().ident);
+    let form: ItemFn = syn::parse_quote! {
+        fn form(form: ::halogen::form::Form<#model>) -> ::halogen::form::Form<#model> {
+            form
+        }
+    };
+    let table: ItemFn = syn::parse_quote! {
+        fn table(table: ::halogen::table::Table<#model>) -> ::halogen::table::Table<#model> {
+            table
+        }
+    };
+    let builders = match kind {
+        Kind::List => vec![form, function],
+        _ => vec![function, form, table],
+    };
+    syn::parse_quote! {
+        #[halogen::resource(model = #model, policy = crate::models::#policy)]
+        impl Preview {
+            #(#builders)*
+        }
+    }
+}
+
+/// The name of a struct that derives `halogen::Input`, as an action's or a repeater's item's.
+fn input_struct(item: &Item) -> Option<syn::Ident> {
+    let Item::Struct(item) = item else { return None };
+    let derives_input = item.attrs.iter().any(|attribute| {
+        attribute.path().is_ident("derive")
+            && attribute
+                .to_token_stream()
+                .to_string()
+                .split([' ', ',', '(', ')'])
+                .any(|word| word == "Input")
+    });
+    derives_input.then(|| item.ident.clone())
+}
+
+/// The component that the sample's `main` builds: `let _ = <component>;` or `<component>;`.
+fn component_in_main(file: &syn::File) -> Option<Expr> {
+    let main = file.items.iter().find_map(|item| match item {
+        Item::Fn(function) if function.sig.ident == "main" => Some(function),
+        _ => None,
+    })?;
+    let mut components = main.block.stmts.iter().filter_map(|statement| match statement {
+        Stmt::Local(local) => local.init.as_ref().map(|init| (*init.expr).clone()),
+        Stmt::Expr(expr, _) => Some(expr.clone()),
+        _ => None,
+    });
+    let component = components.next()?;
+    components.next().is_none().then_some(component)
+}
+
 /// The model of a free builder, `Order` in `fn infolist(infolist: Infolist<Order>) -> Infolist<Order>`.
-fn model_of(page: &str, function: &ItemFn) -> syn::Path {
+fn model_of(name: &str, function: &ItemFn) -> syn::Path {
     let ReturnType::Type(_, output) = &function.sig.output else {
-        panic!("docs/{page}.md's `{}` returns nothing", function.sig.ident)
+        panic!("docs/{name}'s `{}` returns nothing", function.sig.ident)
     };
     let Type::Path(path) = &**output else {
-        panic!("docs/{page}.md's `{}` doesn't return a builder", function.sig.ident)
+        panic!("docs/{name}'s `{}` doesn't return a builder", function.sig.ident)
     };
     let PathArguments::AngleBracketed(arguments) = &path.path.segments.last().unwrap().arguments else {
-        panic!("docs/{page}.md's `{}` doesn't name its model", function.sig.ident)
+        panic!("docs/{name}'s `{}` doesn't name its model", function.sig.ident)
     };
     match arguments.args.first() {
         Some(GenericArgument::Type(Type::Path(model))) => model.path.clone(),
-        _ => panic!("docs/{page}.md's `{}` doesn't name its model", function.sig.ident),
+        _ => panic!("docs/{name}'s `{}` doesn't name its model", function.sig.ident),
     }
+}
+
+/// The model whose column a component names first, `Product` in
+/// `IconColumn::new(Product::featured).boolean()`: the path before a column, `Product::featured`, which
+/// is the first path to a lowercase item that isn't the function of a call.
+fn model_in(component: &Expr) -> Option<syn::Path> {
+    #[derive(Default)]
+    struct FirstColumn(Option<syn::Path>);
+
+    impl<'a> Visit<'a> for FirstColumn {
+        fn visit_expr_call(&mut self, call: &'a ExprCall) {
+            for argument in &call.args {
+                self.visit_expr(argument);
+            }
+        }
+
+        fn visit_expr_path(&mut self, path: &'a ExprPath) {
+            let segments = &path.path.segments;
+            let is_column = segments.len() >= 2
+                && segments
+                    .last()
+                    .unwrap()
+                    .ident
+                    .to_string()
+                    .starts_with(|char: char| char.is_ascii_lowercase())
+                && segments[segments.len() - 2]
+                    .ident
+                    .to_string()
+                    .starts_with(|char: char| char.is_ascii_uppercase());
+            if self.0.is_none() && is_column {
+                let mut model = path.path.clone();
+                model.segments.pop();
+                model.segments.pop_punct();
+                self.0 = Some(model);
+            }
+        }
+    }
+
+    let mut found = FirstColumn::default();
+    found.visit_expr(component);
+    found.0
 }

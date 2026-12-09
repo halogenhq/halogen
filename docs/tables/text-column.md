@@ -11,14 +11,13 @@ related:
 prerequisites:
   - tables
 filament: TextColumn
-preview: "A list of orders: numbers with their shipping country, status badges, totals in dollars, placed dates and notes cut short."
 ---
 
 `TextColumn` displays a record value as text, with formatting options selected by the column's type.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A list of orders: numbers with their shipping country, status badges, totals in dollars, placed dates and notes cut short."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{FontWeight, Table, TextColumn};

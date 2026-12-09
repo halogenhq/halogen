@@ -10,7 +10,6 @@ related:
 prerequisites:
   - infolists
 filament: KeyValueEntry
-preview: A product's specifications as a table of keys and values for its weight, battery and Bluetooth version.
 ---
 
 `KeyValueEntry` displays a JSON map of text as a table with one row per key.
@@ -19,7 +18,7 @@ preview: A product's specifications as a table of keys and values for its weight
 
 Show a product's specifications in its resource's `infolist`:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's specifications as a table of keys and values for its weight, battery and Bluetooth version."}
 # use app::*;
 use halogen::entries::{Infolist, KeyValueEntry};
 

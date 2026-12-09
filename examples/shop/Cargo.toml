@@ -30,4 +30,4 @@ serde_json.workspace = true
 [build-dependencies]
 pulldown-cmark = { version = "0.13.6", default-features = false }
 quote = "1"
-syn = { version = "2", features = ["full"] }
+syn = { version = "2", features = ["full", "visit"] }

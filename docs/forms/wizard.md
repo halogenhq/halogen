@@ -10,14 +10,13 @@ related:
 prerequisites:
   - forms
 filament: Wizard
-preview: An order's form as a wizard of three steps, Customer, Items and Review, on its first step with the customer and the shipping country.
 ---
 
 `Wizard` guides the user through a form one step at a time, with submission on the last step.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order's form as a wizard of three steps, Customer, Items and Review, on its first step with the customer and the shipping country."}
 # use app::*;
 use halogen::Icon;
 use halogen::form::{

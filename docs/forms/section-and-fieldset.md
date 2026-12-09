@@ -11,14 +11,13 @@ prerequisites:
   - forms
 filament: Section
 roadmap: [P32]
-preview: "An order's form in two sections: Order, with its fields in two columns, and Status, with the status as a column of buttons on Shipped and the shipped date."
 ---
 
 `Section` gives fields a heading, `Fieldset` encloses them beneath a legend, and `Group` organizes them without a visible frame.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order's form in two sections: Order, with its fields in two columns, and Status, with the status as a column of buttons on Shipped and the shipped date."}
 # use app::*;
 use halogen::form::{
     ContainerSize, DateTimePicker, Flex, Form, Section, Select, TextInput, Textarea,

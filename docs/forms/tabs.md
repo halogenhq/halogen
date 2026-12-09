@@ -10,14 +10,13 @@ related:
 prerequisites:
   - forms
 filament: Tabs
-preview: A product's form in three tabs, Details, Pricing and Specifications, open on Details with its name, slug, category and description.
 ---
 
 `Tabs` divides form components into labelled groups and displays one group's content at a time.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's form in three tabs, Details, Pricing and Specifications, open on Details with its name, slug, category and description."}
 # use app::*;
 use halogen::Icon;
 use halogen::form::{Form, KeyValue, RichEditor, Select, Tab, Tabs, TextInput};

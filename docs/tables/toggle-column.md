@@ -10,14 +10,13 @@ related:
 prerequisites:
   - tables
 filament: ToggleColumn
-preview: A list of products with an On the home page column of toggles, the first one switched on.
 ---
 
 `ToggleColumn` edits a boolean value with an on/off switch in each row.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A list of products with an On the home page column of toggles, the first one switched on."}
 # use app::*;
 use halogen::form::{Form, TextInput, Toggle};
 use halogen::table::{Table, TextColumn, ToggleColumn};

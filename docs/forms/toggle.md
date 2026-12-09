@@ -11,14 +11,13 @@ related:
 prerequisites:
   - forms
 filament: Toggle
-preview: A product's form with its name, slug, SKU, price and category, and the Featured toggle switched on under its helper text.
 ---
 
 `Toggle` lets the user edit a boolean through a switch with on and off states.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's form with its name, slug, SKU, price and category, and the Featured toggle switched on under its helper text."}
 # use app::*;
 use halogen::form::{Derive, Form, Select, TextInput, Toggle};
 use halogen::table::{Table, TextColumn};

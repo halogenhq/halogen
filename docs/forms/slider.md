@@ -10,14 +10,13 @@ related:
 prerequisites:
   - forms
 filament: Slider
-preview: A customer's form with a Discount slider set to 10 on a track from 0 to 30.
 ---
 
 `Slider` lets the user move one thumb to select a number, or two thumbs to select a numeric range.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A customer's form with a Discount slider set to 10 on a track from 0 to 30."}
 # use app::*;
 use halogen::form::{Form, Slider, TextInput};
 use halogen::table::{Table, TextColumn};

@@ -10,7 +10,6 @@ related:
 prerequisites:
   - forms
 filament: KeyValue
-preview: A product's form ending in its specifications as rows of keys and values, such as Weight and 250 g.
 ---
 
 `KeyValue` edits a JSON object through rows of text keys and values.
@@ -19,7 +18,7 @@ preview: A product's form ending in its specifications as rows of keys and value
 
 Use a map for product specifications whose names vary between products:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's form ending in its specifications as rows of keys and values, such as Weight and 250 g."}
 # use app::*;
 use halogen::form::{Form, KeyValue, Select, TextInput};
 use halogen::table::{Table, TextColumn};

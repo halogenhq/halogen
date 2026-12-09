@@ -11,14 +11,13 @@ related:
 prerequisites:
   - forms
 filament: Textarea
-preview: An order's form with its number and a Notes textarea holding a delivery instruction, with its character count under it.
 ---
 
 `Textarea` edits plain text across several lines.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order's form with its number and a Notes textarea holding a delivery instruction, with its character count under it."}
 # use app::*;
 use halogen::form::{Form, Slot, TextInput, Textarea};
 use halogen::table::{Table, TextColumn};

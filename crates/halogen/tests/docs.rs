@@ -1,8 +1,8 @@
 //! Checks Halogen's documentation in `docs/` at the repository's root, against the rules of the
 //! `writing-halogen-docs` skill: every page is in its folder's `meta.json` and the other way round, its
 //! front matter is whole, its relative links and anchors resolve, its Rust samples compile as doctests of
-//! Shop (`examples/shop/src/docs/`) unless they wait on a phase that isn't done, and its prose holds none
-//! of the skill's rejected words.
+//! Shop (`examples/shop/src/docs/`) unless they wait on a phase that isn't done, each sample's live
+//! preview has its scene, and its prose holds none of the skill's rejected words.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -260,6 +260,17 @@ fn roadmap_ids(value: &str) -> Vec<String> {
         .collect()
 }
 
+/// The keys of a page's front matter. A sample's live preview is asked for in its fence.
+const FRONT_MATTER_KEYS: &[&str] = &[
+    "title",
+    "description",
+    "type",
+    "related",
+    "prerequisites",
+    "filament",
+    "roadmap",
+];
+
 /// The rustdoc attributes a Rust sample of the docs may carry.
 const RUST_ATTRIBUTES: &[&str] = &[
     "rust",
@@ -340,48 +351,80 @@ fn every_page_has_its_front_matter() {
             if keys.get("description").is_none_or(String::is_empty) {
                 problems.push(format!("{}: no description", relative(page)));
             }
+            for key in keys.keys().filter(|key| !FRONT_MATTER_KEYS.contains(&key.as_str())) {
+                problems.push(format!("{}: the skill's front matter has no `{key}`", relative(page)));
+            }
             problems
         })
         .collect();
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
-/// A page's `preview` is the alt text of the live preview that the site draws from its first sample, whose
-/// scene `examples/shop/tests/docs_previews.rs` writes, and only a form's, a list's or an infolist's page
-/// draws one.
+/// The keys a fence's attribute block may hold: the file a sample is, and the alt text of the live
+/// preview that the site draws under it.
+const FENCE_KEYS: &[&str] = &["title", "preview"];
+
+/// The keys and values of a fence's attribute block, `{title="src/app.rs" preview="…"}`, or `None` when it
+/// isn't one. rustdoc reads the block and skips its keys, but drops the sample unseen on a value that
+/// holds a quote, escaped or not.
+fn fence_attributes(meta: &str) -> Option<Vec<(&str, &str)>> {
+    let block = meta.strip_prefix('{')?.strip_suffix('}')?;
+    let parts: Vec<&str> = block.split('"').collect();
+    if parts.len() % 2 == 0 || !parts.last()?.trim().is_empty() {
+        return None;
+    }
+    parts[..parts.len() - 1]
+        .chunks(2)
+        .map(|pair| {
+            let key = pair[0].trim().strip_suffix('=')?;
+            (!key.is_empty() && !key.contains(char::is_whitespace) && !pair[1].contains('\\')).then_some((key, pair[1]))
+        })
+        .collect()
+}
+
+/// A sample's `preview` is the alt text of the live preview that the site draws under it, from the scene
+/// that `examples/shop/tests/docs_previews.rs` writes as `<page>/<n>.json`, `n` the sample's place among
+/// its page's fences. Only a compiled `rust,standalone_crate` sample of a form's, a list's or an
+/// infolist's page has one.
 #[test]
 fn every_preview_has_its_scene() {
-    let problems: Vec<_> = pages()
-        .iter()
-        .filter_map(|page| {
-            let (keys, _) = read_page(page);
-            let alt = keys.get("preview")?;
-            let name = page.strip_prefix(docs_dir()).unwrap().with_extension("");
-            let scene = crate_dir()
-                .join("../../examples/shop/previews")
+    let mut problems = Vec::new();
+    for page in pages() {
+        let markdown = fs::read_to_string(&page).unwrap();
+        let name = page.strip_prefix(docs_dir()).unwrap().with_extension("");
+        let section = name.iter().next().and_then(|section| section.to_str());
+        for (index, fence) in split_fences(&markdown).1.iter().enumerate() {
+            let (language, meta) = fence.info.split_once(char::is_whitespace).unwrap_or((&fence.info, ""));
+            let Some(alt) = fence_attributes(meta.trim())
+                .and_then(|attributes| attributes.into_iter().find(|(key, _)| *key == "preview"))
+                .map(|(_, alt)| alt)
+            else {
+                continue;
+            };
+            let at = format!("{}:{}", relative(&page), fence.line);
+            let attributes: Vec<&str> = language.split(',').collect();
+            let scene = repository()
+                .join("examples/shop/previews")
                 .join(&name)
-                .with_extension("json");
-            let section = name.iter().next().and_then(|section| section.to_str());
-            if alt.is_empty() {
-                Some(format!(
-                    "{}: describe what the preview shows in `preview`",
-                    relative(page)
-                ))
+                .join(format!("{}.json", index + 1));
+            if alt.trim().is_empty() {
+                problems.push(format!("{at}: describe what the preview shows in `preview`"));
+            } else if attributes[0] != "rust"
+                || !attributes.contains(&"standalone_crate")
+                || attributes.contains(&"compile_fail")
+            {
+                problems.push(format!(
+                    "{at}: only a compiled `rust,standalone_crate` sample has a preview"
+                ));
             } else if !matches!(section, Some("forms" | "tables" | "infolists")) {
-                Some(format!(
-                    "{}: only a form's, a list's or an infolist's page has a preview",
-                    relative(page)
-                ))
+                problems.push(format!(
+                    "{at}: only a form's, a list's or an infolist's page has a preview"
+                ));
             } else if !scene.is_file() {
-                Some(format!(
-                    "{}: run `cargo test -p halogen-shop --test docs_previews`",
-                    relative(page)
-                ))
-            } else {
-                None
+                problems.push(format!("{at}: run `cargo test -p halogen-shop --test docs_previews`"));
             }
-        })
-        .collect();
+        }
+    }
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
@@ -410,9 +453,18 @@ fn every_sample_is_fenced_for_rustdoc() {
                 problems.push(format!("{at}: name the block's language, as `text`"));
                 continue;
             }
-            if !meta.is_empty() && !(meta.starts_with("{title=\"") && meta.ends_with("\"}")) {
+            let keys: Option<Vec<&str>> = match meta {
+                "" => Some(Vec::new()),
+                _ => fence_attributes(meta).map(|attributes| attributes.into_iter().map(|(key, _)| key).collect()),
+            };
+            let known = keys.as_ref().is_some_and(|keys| {
+                keys.iter().all(|key| FENCE_KEYS.contains(key))
+                    && keys.iter().collect::<BTreeSet<_>>().len() == keys.len()
+            });
+            if !known {
                 problems.push(format!(
-                    "{at}: write the title as {{title=\"path\"}}, and nothing else after the language"
+                    "{at}: write the attributes as {{title=\"path\" preview=\"alt text\"}}, each once and \
+                     without quotes inside, and nothing else after the language"
                 ));
             }
             let attributes: Vec<&str> = language.split(',').collect();
@@ -509,11 +561,19 @@ fn no_page_uses_a_rejected_word() {
     let mut problems = Vec::new();
     for page in pages() {
         let (keys, body) = read_page(&page);
-        let matter = ["title", "description", "preview"]
+        let matter = ["title", "description"]
             .iter()
             .filter_map(|key| keys.get(*key))
             .cloned();
-        let mut text = matter.collect::<Vec<_>>().join("\n") + "\n" + &prose(&body);
+        let alts = split_fences(&body).1.into_iter().filter_map(|fence| {
+            let meta = fence.info.split_once(char::is_whitespace)?.1.trim().to_owned();
+            let attributes = fence_attributes(&meta)?;
+            attributes
+                .into_iter()
+                .find(|(key, _)| *key == "preview")
+                .map(|(_, alt)| alt.to_owned())
+        });
+        let mut text = matter.chain(alts).collect::<Vec<_>>().join("\n") + "\n" + &prose(&body);
         // Link targets and HTML comments aren't prose.
         while let Some(start) = text.find("](") {
             let end = text[start..].find(')').map_or(text.len(), |end| start + end + 1);

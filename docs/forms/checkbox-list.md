@@ -11,14 +11,13 @@ related:
 prerequisites:
   - forms
 filament: CheckboxList
-preview: A customer's form with a checkbox list of newsletters in two columns, two of the three checked, each with its description.
 ---
 
 `CheckboxList` shows a checkbox for each option and writes the selected values as a list.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A customer's form with a checkbox list of newsletters in two columns, two of the three checked, each with its description."}
 # use app::*;
 use halogen::form::{CheckboxList, Form, TextInput};
 use halogen::table::{Table, TextColumn};

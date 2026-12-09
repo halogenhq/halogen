@@ -11,14 +11,13 @@ related:
 prerequisites:
   - forms
 filament: DateTimePicker
-preview: An order's form with its number, customer, total and shipping country, and the Placed at and Shipped at pickers filled in.
 ---
 
 `DateTimePicker` picks a date and time; `DatePicker` picks a calendar day.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order's form with its number, customer, total and shipping country, and the Placed at and Shipped at pickers filled in."}
 # use app::*;
 use halogen::form::{Date, DateTimePicker, Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};

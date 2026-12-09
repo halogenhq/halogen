@@ -10,14 +10,13 @@ related:
   - testing/forms
 prerequisites:
   - forms
-preview: A product's form with a Sale section holding a sale price and the dates and times the sale runs between.
 ---
 
 `DateRangePicker` uses one calendar to select a start and an end stored in separate columns.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's form with a Sale section holding a sale price and the dates and times the sale runs between."}
 # use app::*;
 use halogen::form::{DateRangePicker, Derive, Form, Section, Select, TextInput};
 use halogen::table::{Table, TextColumn};
