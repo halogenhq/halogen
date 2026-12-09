@@ -1,17 +1,18 @@
 {
     "actions": [
         {
-            "name": "refund-order",
-            "label": "Refund",
-            "icon": "undo-2",
+            "name": "cancel-order",
+            "label": "Cancel order",
+            "icon": "circle-x",
             "color": "danger",
             "requiresConfirmation": true,
-            "requiresPasswordConfirmation": true,
-            "modalDescription": "The customer gets back what they paid.",
+            "modalHeading": "Cancel this order?",
+            "modalDescription": "The customer gets no parcel; the order leaves the open tabs.",
+            "modalSubmitActionLabel": "Cancel the order",
             "modalWidth": "md"
         }
     ],
-    "open": "refund-order",
+    "open": "cancel-order",
     "resource": {
         "v": 1,
         "slug": "orders",

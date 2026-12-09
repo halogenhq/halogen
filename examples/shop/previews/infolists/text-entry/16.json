@@ -7,11 +7,9 @@
         "components": [
             {
                 "component": "TextEntry",
-                "numeric": {
-                    "currency": "USD"
-                },
-                "name": "total",
-                "label": "Total"
+                "format": "date",
+                "name": "placed_at",
+                "label": "Placed at"
             }
         ]
     },

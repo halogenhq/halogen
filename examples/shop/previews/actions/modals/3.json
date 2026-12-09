@@ -1,34 +1,46 @@
 {
     "actions": [
         {
-            "name": "add-photos",
-            "label": "Add photos",
-            "icon": "image-plus",
+            "name": "change-customer",
+            "label": "Change customer",
+            "icon": "user-pen",
             "requiresConfirmation": false,
             "schema": [
                 {
-                    "component": "FileUpload",
-                    "maxFiles": 8,
-                    "name": "photos",
-                    "label": "Photos",
-                    "required": true,
-                    "default": [],
-                    "multiple": true,
-                    "image": true
+                    "component": "Select",
+                    "options": [
+                        {
+                            "value": "2",
+                            "label": "Ethan Carter"
+                        },
+                        {
+                            "value": "3",
+                            "label": "Poppy Turner"
+                        },
+                        {
+                            "value": "9",
+                            "label": "Hugo Fontaine"
+                        }
+                    ],
+                    "name": "customer_id",
+                    "label": "Customer",
+                    "required": true
                 }
             ],
-            "modalWidth": "2xl"
+            "modalHeading": "Move order",
+            "modalDescription": "The order, its items and its total go to this customer.",
+            "modalWidth": "md"
         }
     ],
-    "open": "add-photos",
+    "open": "change-customer",
     "resource": {
         "v": 1,
-        "slug": "products",
-        "modelLabel": "product",
-        "pluralModelLabel": "products",
-        "navigationLabel": "Products",
-        "recordRouteKeyName": "slug",
-        "recordTitleAttribute": "name",
+        "slug": "orders",
+        "modelLabel": "order",
+        "pluralModelLabel": "orders",
+        "navigationLabel": "Orders",
+        "recordRouteKeyName": "number",
+        "recordTitleAttribute": "number",
         "form": {
             "columns": {
                 "default": 1,
@@ -39,216 +51,134 @@
                     "component": "Flex",
                     "children": [
                         {
-                            "component": "Group",
+                            "component": "Section",
                             "children": [
                                 {
-                                    "component": "Section",
-                                    "children": [
-                                        {
-                                            "component": "TextInput",
-                                            "maxLength": 255,
-                                            "name": "name",
-                                            "label": "Name",
-                                            "required": true
-                                        },
-                                        {
-                                            "component": "TextInput",
-                                            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-                                            "name": "slug",
-                                            "label": "Slug",
-                                            "required": true,
-                                            "deriveFrom": {
-                                                "field": "name",
-                                                "using": "slug"
-                                            },
-                                            "maxLength": 255
-                                        },
-                                        {
-                                            "component": "RichEditor",
-                                            "fileAttachmentsMaxSize": 12288,
-                                            "name": "description",
-                                            "label": "Description",
-                                            "required": false,
-                                            "columnSpan": {
-                                                "default": "full"
-                                            },
-                                            "nullable": true,
-                                            "toolbarButtons": [
-                                                [
-                                                    "bold",
-                                                    "italic",
-                                                    "link"
-                                                ],
-                                                [
-                                                    "h2",
-                                                    "h3",
-                                                    "bulletList",
-                                                    "orderedList"
-                                                ],
-                                                [
-                                                    "undo",
-                                                    "redo"
-                                                ]
-                                            ],
-                                            "fileAttachmentsAcceptedFileTypes": [
-                                                "image/png",
-                                                "image/jpeg",
-                                                "image/gif",
-                                                "image/webp"
-                                            ]
-                                        }
-                                    ],
-                                    "heading": "Details",
-                                    "columns": {
-                                        "default": 1,
-                                        "md": 2
-                                    }
+                                    "component": "TextInput",
+                                    "prefix": "#",
+                                    "name": "number",
+                                    "label": "Number",
+                                    "required": true,
+                                    "maxLength": 20
                                 },
                                 {
-                                    "component": "Section",
-                                    "children": [
-                                        {
-                                            "component": "TextInput",
-                                            "prefix": "$",
-                                            "name": "price",
-                                            "label": "Price",
-                                            "required": true,
-                                            "mask": {
-                                                "money": {
-                                                    "thousands": ",",
-                                                    "decimal": ".",
-                                                    "precision": 2
-                                                }
-                                            },
-                                            "inputMode": "decimal",
-                                            "minValue": 0.0
-                                        },
-                                        {
-                                            "component": "TextInput",
-                                            "maxLength": 32,
-                                            "name": "sku",
-                                            "label": "SKU",
-                                            "required": true
-                                        },
-                                        {
-                                            "component": "TextInput",
-                                            "suffix": "units",
-                                            "name": "stock",
-                                            "label": "Stock",
-                                            "required": false,
-                                            "helperText": "Reordered below 10 units.",
-                                            "default": 0,
-                                            "type": "number",
-                                            "inputMode": "numeric",
-                                            "minValue": 0
-                                        }
-                                    ],
-                                    "heading": "Pricing & inventory",
-                                    "columns": {
-                                        "default": 1,
-                                        "md": 2,
-                                        "2xl": 3
-                                    }
+                                    "component": "Select",
+                                    "relationship": {
+                                        "titleAttribute": "name"
+                                    },
+                                    "name": "customer_id",
+                                    "label": "Customer",
+                                    "required": true,
+                                    "searchable": true
                                 },
                                 {
-                                    "component": "Section",
-                                    "children": [
-                                        {
-                                            "component": "FileUpload",
-                                            "maxFiles": 8,
-                                            "name": "images",
-                                            "label": "Images",
-                                            "required": false,
-                                            "hiddenLabel": true,
-                                            "default": [],
-                                            "multiple": true,
-                                            "reorderable": true,
-                                            "image": true
-                                        }
-                                    ],
-                                    "heading": "Media"
-                                }
-                            ]
-                        },
-                        {
-                            "component": "Group",
-                            "children": [
-                                {
-                                    "component": "Section",
-                                    "children": [
-                                        {
-                                            "component": "ToggleButtons",
-                                            "grouped": true,
-                                            "name": "status",
-                                            "label": "Status",
-                                            "required": false,
-                                            "hiddenLabel": true,
-                                            "default": "draft",
-                                            "options": [
-                                                {
-                                                    "value": "draft",
-                                                    "label": "Draft"
-                                                },
-                                                {
-                                                    "value": "active",
-                                                    "label": "Active"
-                                                },
-                                                {
-                                                    "value": "archived",
-                                                    "label": "Archived"
-                                                }
-                                            ],
-                                            "colors": {
-                                                "active": "success",
-                                                "archived": "warning",
-                                                "draft": "gray"
-                                            },
-                                            "icons": {
-                                                "active": "circle-check",
-                                                "archived": "archive",
-                                                "draft": "pencil"
-                                            }
-                                        },
-                                        {
-                                            "component": "Toggle",
-                                            "default": false,
-                                            "name": "featured",
-                                            "label": "Featured",
-                                            "required": false,
-                                            "helperText": "Shown on the store's home page."
-                                        }
-                                    ],
-                                    "heading": "Status"
+                                    "component": "TextInput",
+                                    "prefix": "$",
+                                    "name": "total",
+                                    "label": "Total",
+                                    "required": true,
+                                    "inputMode": "decimal",
+                                    "minValue": 0.0
                                 },
                                 {
-                                    "component": "Section",
-                                    "children": [
+                                    "component": "TextInput",
+                                    "maxLength": 100,
+                                    "name": "shipping_country",
+                                    "label": "Shipping country",
+                                    "required": true,
+                                    "suffixActions": [
                                         {
-                                            "component": "TreeSelect",
-                                            "relationship": {
-                                                "titleAttribute": "name",
-                                                "preload": true
-                                            },
-                                            "name": "category_id",
-                                            "label": "Category",
-                                            "required": true
-                                        },
-                                        {
-                                            "component": "Select",
-                                            "relationship": {
-                                                "titleAttribute": "name",
-                                                "preload": true
-                                            },
-                                            "name": "tags",
-                                            "label": "Tags",
-                                            "required": false,
-                                            "default": [],
-                                            "multiple": true
+                                            "name": "use-customer-country",
+                                            "label": "Use the customer's country",
+                                            "icon": "map-pin",
+                                            "view": "iconButton",
+                                            "requiresConfirmation": false
                                         }
-                                    ],
-                                    "heading": "Organization"
+                                    ]
+                                },
+                                {
+                                    "component": "DateTimePicker",
+                                    "inputWidth": "10rem",
+                                    "name": "placed_at",
+                                    "label": "Placed at",
+                                    "required": true
+                                },
+                                {
+                                    "component": "Textarea",
+                                    "rows": 3,
+                                    "name": "notes",
+                                    "label": "Notes",
+                                    "required": false,
+                                    "columnSpan": {
+                                        "default": "full"
+                                    },
+                                    "nullable": true
                                 }
                             ],
+                            "heading": "Order",
+                            "columns": {
+                                "default": 1,
+                                "md": 2
+                            }
+                        },
+                        {
+                            "component": "Section",
+                            "children": [
+                                {
+                                    "component": "ToggleButtons",
+                                    "columns": {
+                                        "default": 1
+                                    },
+                                    "name": "status",
+                                    "label": "Status",
+                                    "required": false,
+                                    "default": "pending",
+                                    "options": [
+                                        {
+                                            "value": "pending",
+                                            "label": "Pending"
+                                        },
+                                        {
+                                            "value": "processing",
+                                            "label": "Processing"
+                                        },
+                                        {
+                                            "value": "shipped",
+                                            "label": "Shipped"
+                                        },
+                                        {
+                                            "value": "delivered",
+                                            "label": "Delivered"
+                                        },
+                                        {
+                                            "value": "cancelled",
+                                            "label": "Cancelled"
+                                        }
+                                    ],
+                                    "colors": {
+                                        "cancelled": "danger",
+                                        "delivered": "success",
+                                        "pending": "warning",
+                                        "processing": "info",
+                                        "shipped": "primary"
+                                    },
+                                    "icons": {
+                                        "cancelled": "circle-x",
+                                        "delivered": "package-check",
+                                        "pending": "clock",
+                                        "processing": "package",
+                                        "shipped": "truck"
+                                    }
+                                },
+                                {
+                                    "component": "DateTimePicker",
+                                    "inputWidth": "10rem",
+                                    "name": "shipped_at",
+                                    "label": "Shipped at",
+                                    "required": false
+                                }
+                            ],
+                            "heading": "Status",
                             "grow": false
                         }
                     ],
@@ -263,173 +193,123 @@
             },
             "components": [
                 {
-                    "component": "TextEntry",
-                    "weight": "semibold",
-                    "name": "name",
-                    "label": "Name",
-                    "hiddenLabel": true,
-                    "columnSpan": {
-                        "default": "full"
-                    },
-                    "size": "lg"
-                },
-                {
-                    "component": "ImageEntry",
-                    "limit": 4,
-                    "name": "images",
-                    "label": "Images",
-                    "placeholder": "No photos",
-                    "columnSpan": {
-                        "default": "full"
-                    },
-                    "alt": "Photo of the product",
-                    "size": 96,
-                    "stacked": true
-                },
-                {
-                    "component": "TextEntry",
-                    "labels": [
-                        {
-                            "value": "draft",
-                            "label": "Draft"
-                        },
-                        {
-                            "value": "active",
-                            "label": "Active"
-                        },
-                        {
-                            "value": "archived",
-                            "label": "Archived"
-                        }
-                    ],
-                    "name": "status",
-                    "label": "Status",
-                    "badge": true,
-                    "colors": [
-                        {
-                            "value": "draft",
-                            "color": "gray"
-                        },
-                        {
-                            "value": "active",
-                            "color": "success"
-                        },
-                        {
-                            "value": "archived",
-                            "color": "warning"
-                        }
-                    ]
-                },
-                {
-                    "component": "IconEntry",
-                    "labels": [
-                        {
-                            "value": true,
-                            "label": "On the home page"
-                        },
-                        {
-                            "value": false,
-                            "label": "Not featured"
-                        }
-                    ],
-                    "name": "featured",
-                    "label": "Featured",
-                    "boolean": true
-                },
-                {
-                    "component": "TextEntry",
-                    "label": "Category",
-                    "name": "category__name"
-                },
-                {
-                    "component": "TextEntry",
-                    "fontFamily": "mono",
-                    "name": "sku",
-                    "label": "SKU",
-                    "copyable": true
-                },
-                {
-                    "component": "TextEntry",
-                    "numeric": {
-                        "currency": "USD"
-                    },
-                    "name": "price",
-                    "label": "Price"
-                },
-                {
-                    "component": "TextEntry",
-                    "numeric": {
-                        "currency": "USD"
-                    },
-                    "name": "cost",
-                    "label": "Cost",
-                    "placeholder": "Not set"
-                },
-                {
-                    "component": "TextEntry",
-                    "suffix": " units",
-                    "name": "stock",
-                    "label": "Stock",
-                    "numeric": {
-                        "decimalPlaces": 0
-                    }
-                },
-                {
-                    "component": "ColorEntry",
-                    "wrap": true,
-                    "name": "colors",
-                    "label": "Colors",
-                    "placeholder": "One color only"
-                },
-                {
-                    "component": "TextEntry",
-                    "html": true,
-                    "name": "description",
-                    "label": "Description",
-                    "placeholder": "Not written yet",
-                    "columnSpan": {
-                        "default": "full"
-                    }
-                },
-                {
-                    "component": "KeyValueEntry",
-                    "keyLabel": "Specification",
-                    "name": "specifications",
-                    "label": "Specifications",
-                    "placeholder": "No specifications",
-                    "columnSpan": {
-                        "default": "full"
-                    }
-                },
-                {
-                    "component": "Section",
+                    "component": "Flex",
                     "children": [
                         {
-                            "component": "TextEntry",
-                            "separator": ",",
-                            "name": "keywords",
-                            "label": "Keywords",
-                            "placeholder": "No keywords",
-                            "columnSpan": {
-                                "default": "full"
-                            },
-                            "badge": true
+                            "component": "Section",
+                            "children": [
+                                {
+                                    "component": "TextEntry",
+                                    "prefix": "#",
+                                    "name": "number",
+                                    "label": "Number"
+                                },
+                                {
+                                    "component": "TextEntry",
+                                    "label": "Customer",
+                                    "name": "customer__name"
+                                },
+                                {
+                                    "component": "TextEntry",
+                                    "numeric": {
+                                        "currency": "USD"
+                                    },
+                                    "name": "total",
+                                    "label": "Total"
+                                },
+                                {
+                                    "component": "TextEntry",
+                                    "label": "Shipping country",
+                                    "name": "shipping_country"
+                                },
+                                {
+                                    "component": "TextEntry",
+                                    "format": "dateTime",
+                                    "name": "placed_at",
+                                    "label": "Placed"
+                                },
+                                {
+                                    "component": "TextEntry",
+                                    "columnSpan": {
+                                        "default": "full"
+                                    },
+                                    "name": "notes",
+                                    "label": "Notes",
+                                    "placeholder": "No notes"
+                                }
+                            ],
+                            "heading": "Order",
+                            "columns": {
+                                "default": 1,
+                                "md": 2
+                            }
                         },
                         {
-                            "component": "CodeEntry",
-                            "copyable": true,
-                            "name": "structured_data",
-                            "label": "Structured data",
-                            "placeholder": "None",
-                            "columnSpan": {
-                                "default": "full"
-                            },
-                            "language": "json"
+                            "component": "Section",
+                            "children": [
+                                {
+                                    "component": "TextEntry",
+                                    "labels": [
+                                        {
+                                            "value": "pending",
+                                            "label": "Pending"
+                                        },
+                                        {
+                                            "value": "processing",
+                                            "label": "Processing"
+                                        },
+                                        {
+                                            "value": "shipped",
+                                            "label": "Shipped"
+                                        },
+                                        {
+                                            "value": "delivered",
+                                            "label": "Delivered"
+                                        },
+                                        {
+                                            "value": "cancelled",
+                                            "label": "Cancelled"
+                                        }
+                                    ],
+                                    "name": "status",
+                                    "label": "Status",
+                                    "badge": true,
+                                    "colors": [
+                                        {
+                                            "value": "pending",
+                                            "color": "warning"
+                                        },
+                                        {
+                                            "value": "processing",
+                                            "color": "info"
+                                        },
+                                        {
+                                            "value": "shipped",
+                                            "color": "primary"
+                                        },
+                                        {
+                                            "value": "delivered",
+                                            "color": "success"
+                                        },
+                                        {
+                                            "value": "cancelled",
+                                            "color": "danger"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "component": "TextEntry",
+                                    "format": "since",
+                                    "name": "shipped_at",
+                                    "label": "Shipped",
+                                    "placeholder": "Not shipped"
+                                }
+                            ],
+                            "heading": "Status",
+                            "grow": false
                         }
                     ],
-                    "heading": "Search engines",
-                    "collapsible": true,
-                    "lazy": "search-engines"
+                    "from": "3xl"
                 }
             ]
         },
@@ -437,47 +317,23 @@
             "columns": [
                 {
                     "component": "TextColumn",
-                    "name": "name",
-                    "label": "Name",
+                    "name": "number",
+                    "label": "Order",
                     "sortable": true,
                     "searchable": true,
                     "toggleable": false,
                     "card": "title",
-                    "description": "sku"
+                    "prefix": "#"
                 },
                 {
                     "component": "TextColumn",
-                    "name": "category__name",
-                    "label": "Category",
-                    "sortable": false,
-                    "searchable": false,
-                    "toggleable": false,
-                    "card": "meta"
-                },
-                {
-                    "component": "TextColumn",
-                    "name": "price",
-                    "label": "Price",
+                    "name": "customer__name",
+                    "label": "Customer",
                     "sortable": true,
-                    "searchable": false,
+                    "searchable": true,
                     "toggleable": false,
-                    "alignment": "end",
                     "card": "meta",
-                    "numeric": {
-                        "currency": "USD"
-                    }
-                },
-                {
-                    "component": "TextColumn",
-                    "name": "stock",
-                    "label": "Stock",
-                    "sortable": true,
-                    "searchable": false,
-                    "toggleable": false,
-                    "alignment": "end",
-                    "numeric": {
-                        "decimalPlaces": 0
-                    }
+                    "description": "shipping_country"
                 },
                 {
                     "component": "TextColumn",
@@ -490,58 +346,97 @@
                     "badge": true,
                     "colors": [
                         {
-                            "value": "draft",
-                            "color": "gray"
+                            "value": "pending",
+                            "color": "warning"
                         },
                         {
-                            "value": "active",
+                            "value": "processing",
+                            "color": "info"
+                        },
+                        {
+                            "value": "shipped",
+                            "color": "primary"
+                        },
+                        {
+                            "value": "delivered",
                             "color": "success"
                         },
                         {
-                            "value": "archived",
-                            "color": "warning"
+                            "value": "cancelled",
+                            "color": "danger"
                         }
                     ],
                     "labels": [
                         {
-                            "value": "draft",
-                            "label": "Draft"
+                            "value": "pending",
+                            "label": "Pending"
                         },
                         {
-                            "value": "active",
-                            "label": "Active"
+                            "value": "processing",
+                            "label": "Processing"
                         },
                         {
-                            "value": "archived",
-                            "label": "Archived"
+                            "value": "shipped",
+                            "label": "Shipped"
+                        },
+                        {
+                            "value": "delivered",
+                            "label": "Delivered"
+                        },
+                        {
+                            "value": "cancelled",
+                            "label": "Cancelled"
                         }
                     ]
-                }
-            ],
-            "filters": [
+                },
                 {
-                    "component": "SelectFilter",
-                    "name": "status",
-                    "label": "Status",
-                    "options": {
-                        "draft": "Draft",
-                        "active": "Active",
-                        "archived": "Archived"
+                    "component": "TextColumn",
+                    "name": "items_count",
+                    "label": "Items",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "meta"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "total",
+                    "label": "Total",
+                    "sortable": true,
+                    "searchable": false,
+                    "toggleable": false,
+                    "alignment": "end",
+                    "numeric": {
+                        "currency": "USD"
                     }
                 },
                 {
-                    "component": "SelectFilter",
-                    "name": "category",
-                    "label": "Category",
-                    "relationship": {
-                        "name": "category",
-                        "titleAttribute": "name"
-                    }
+                    "component": "TextColumn",
+                    "name": "placed_at",
+                    "label": "Placed",
+                    "sortable": true,
+                    "searchable": false,
+                    "toggleable": false,
+                    "format": "dateTime"
                 }
             ],
+            "filters": [],
             "recordActions": [
                 {
+                    "name": "mark-as-shipped",
+                    "label": "Mark as shipped",
+                    "icon": "truck",
+                    "requiresConfirmation": false,
+                    "requiresVersion": true
+                },
+                {
                     "group": [
+                        {
+                            "name": "view",
+                            "label": "View",
+                            "icon": "eye",
+                            "requiresConfirmation": false
+                        },
                         {
                             "name": "edit",
                             "label": "Edit",
@@ -561,6 +456,13 @@
             ],
             "toolbarActions": [
                 {
+                    "name": "mark-selected-as-shipped",
+                    "label": "Mark as shipped",
+                    "icon": "truck",
+                    "requiresConfirmation": false,
+                    "deselectRecordsAfterCompletion": true
+                },
+                {
                     "name": "delete",
                     "label": "Delete",
                     "icon": "trash",
@@ -571,8 +473,13 @@
                 }
             ],
             "headerActions": [],
+            "defaultSort": {
+                "column": "placed_at",
+                "descending": true
+            },
             "createAnother": true,
             "searchable": true,
+            "searchPlaceholder": "Search by order number or customer",
             "paginationPageOptions": [
                 10,
                 25,
@@ -581,6 +488,41 @@
             ],
             "defaultPaginationPageOption": 10,
             "maxSelectableRecords": 1000,
+            "tabs": [
+                {
+                    "name": "all",
+                    "label": "All"
+                },
+                {
+                    "name": "pending",
+                    "label": "Pending",
+                    "icon": "clock",
+                    "badgeCount": true,
+                    "badgeColor": "warning"
+                },
+                {
+                    "name": "processing",
+                    "label": "Processing",
+                    "icon": "package",
+                    "badgeCount": true,
+                    "badgeColor": "info"
+                },
+                {
+                    "name": "shipped",
+                    "label": "Shipped",
+                    "icon": "truck"
+                },
+                {
+                    "name": "delivered",
+                    "label": "Delivered",
+                    "icon": "package-check"
+                },
+                {
+                    "name": "cancelled",
+                    "label": "Cancelled",
+                    "icon": "circle-x"
+                }
+            ],
             "filtersLayout": "dropdown",
             "filtersFormColumns": {
                 "default": 1,
@@ -593,41 +535,27 @@
         "formActionsAreSticky": true
     },
     "record": {
-        "id": 2,
-        "category_id": 5,
-        "name": "Pulse Sport Earbuds",
-        "slug": "pulse-sport-earbuds",
-        "description": "<p>Sweat-proof earbuds that stay put on a run.</p>",
-        "sku": "AUD-1002",
-        "price": "129.00",
-        "stock": 64,
-        "status": "active",
-        "featured": false,
-        "colors": [
-            "#111827"
+        "id": 265,
+        "customer_id": 9,
+        "customer__name": "Hugo Fontaine",
+        "number": "10265",
+        "status": "pending",
+        "total": "64.50",
+        "shipping_country": "France",
+        "notes": null,
+        "placed_at": "2026-11-21T08:47:00Z",
+        "shipped_at": null,
+        "shipping_method": "pickup",
+        "gift_wrap": false,
+        "deliver_after": null,
+        "items": [
+            {
+                "product_id": 3,
+                "quantity": 3,
+                "unit_price": "21.50"
+            }
         ],
-        "specifications": {
-            "Weight": "28 g",
-            "Battery": "8 hours"
-        },
-        "structured_data": null,
-        "sale_price": null,
-        "sale_starts_at": null,
-        "sale_ends_at": null,
-        "cost": "58.00",
-        "keywords": "earbuds,running,sweat-proof",
-        "category__name": "Headphones",
-        "tags": [
-            1,
-            6
-        ],
-        "stock_levels": [
-            20,
-            120
-        ],
-        "images": [
-            "products/pulse-front.jpg"
-        ],
-        "order_items_exists": true
+        "items_count": 1,
+        "items_sum_quantity": 3
     }
 }

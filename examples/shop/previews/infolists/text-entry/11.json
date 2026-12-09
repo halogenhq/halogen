@@ -7,10 +7,9 @@
         "components": [
             {
                 "component": "TextEntry",
-                "format": "dateTime",
-                "name": "shipped_at",
-                "label": "Shipped at",
-                "placeholder": "Not shipped yet"
+                "icon": "map-pin",
+                "name": "shipping_country",
+                "label": "Ships to"
             }
         ]
     },

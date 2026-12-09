@@ -16,9 +16,12 @@
             },
             {
                 "component": "TextEntry",
-                "shouldOpenUrlInNewTab": true,
+                "columnSpan": {
+                    "default": 1
+                },
                 "name": "slug",
-                "label": "Store page"
+                "label": "Store page",
+                "shouldOpenUrlInNewTab": true
             },
             {
                 "component": "TextEntry",
@@ -27,7 +30,10 @@
                 },
                 "name": "price",
                 "label": "Price",
-                "inlineLabel": true
+                "inlineLabel": true,
+                "columnSpan": {
+                    "default": 1
+                }
             },
             {
                 "component": "TextEntry",
@@ -38,7 +44,10 @@
                 "label": "Cost",
                 "inlineLabel": true,
                 "placeholder": "Not set",
-                "helperText": "What the supplier charges for one."
+                "helperText": "What the supplier charges for one.",
+                "columnSpan": {
+                    "default": 1
+                }
             },
             {
                 "component": "TextEntry",
@@ -48,7 +57,10 @@
                 "name": "stock",
                 "label": "Stock",
                 "tooltip": "Units on the warehouse's shelf",
-                "alignment": "end"
+                "alignment": "end",
+                "columnSpan": {
+                    "default": 1
+                }
             }
         ]
     },

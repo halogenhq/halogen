@@ -7,10 +7,10 @@
         "components": [
             {
                 "component": "TextEntry",
-                "dateStyle": "long",
-                "name": "placed_at",
-                "label": "Placed at",
-                "format": "dateTime"
+                "iconColor": "success",
+                "name": "shipping_country",
+                "label": "Shipping country",
+                "icon": "map-pin"
             }
         ]
     },

@@ -7,10 +7,9 @@
         "components": [
             {
                 "component": "TextEntry",
-                "weight": "semibold",
+                "words": 2,
                 "name": "name",
-                "label": "Name",
-                "size": "lg"
+                "label": "Name"
             }
         ]
     },

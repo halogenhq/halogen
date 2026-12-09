@@ -7,10 +7,53 @@
         "components": [
             {
                 "component": "TextEntry",
-                "timezone": "America/Chicago",
-                "name": "shipped_at",
-                "label": "Shipped, warehouse time",
-                "format": "dateTime"
+                "labels": [
+                    {
+                        "value": "pending",
+                        "label": "Pending"
+                    },
+                    {
+                        "value": "processing",
+                        "label": "Processing"
+                    },
+                    {
+                        "value": "shipped",
+                        "label": "Shipped"
+                    },
+                    {
+                        "value": "delivered",
+                        "label": "Delivered"
+                    },
+                    {
+                        "value": "cancelled",
+                        "label": "Cancelled"
+                    }
+                ],
+                "name": "status",
+                "label": "Status",
+                "badge": true,
+                "colors": [
+                    {
+                        "value": "pending",
+                        "color": "warning"
+                    },
+                    {
+                        "value": "processing",
+                        "color": "info"
+                    },
+                    {
+                        "value": "shipped",
+                        "color": "primary"
+                    },
+                    {
+                        "value": "delivered",
+                        "color": "success"
+                    },
+                    {
+                        "value": "cancelled",
+                        "color": "danger"
+                    }
+                ]
             }
         ]
     },
