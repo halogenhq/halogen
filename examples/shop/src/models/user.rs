@@ -29,6 +29,10 @@ pub struct User {
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
     pub role: Role,
+    /// The language the panel speaks to them, a BCP 47 tag such as `es`, or none for the panel's.
+    pub locale: Option<String>,
+    /// The IANA time zone they work in, such as `Europe/Madrid`, or none for the panel's.
+    pub timezone: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

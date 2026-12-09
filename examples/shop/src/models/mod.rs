@@ -1,10 +1,14 @@
 mod category;
+mod coupon;
 mod customer;
 mod database_notification;
 mod order;
 mod product;
 mod tag;
 mod setting;
+mod store;
+mod subscription;
+mod supplier;
 mod user;
 
 pub use category::{BannerBlock, Category, CategoryFactory, CategoryPolicy, PageBlock, ProductBlock, TextBlock, keeps_catalog};
@@ -14,4 +18,8 @@ pub use database_notification::DatabaseNotification;
 pub use product::{Product, ProductFactory, ProductPolicy, ProductStatus};
 pub use tag::{Tag, TagFactory, TagPolicy};
 pub use setting::Setting;
+pub use coupon::{Coupon, CouponFactory};
+pub use store::{Store, StoreFactory, StorePolicy};
+pub use subscription::{Subscription, SubscriptionFactory};
+pub use supplier::{Supplier, SupplierFactory};
 pub use user::{Role, User, UserFactory};
