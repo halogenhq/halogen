@@ -12,13 +12,11 @@ prerequisites:
   - forms
 ---
 
-Test what a resource's form shows each user and what its live parts answer, with requests that send what the browser sends.
+Check the fields a user receives, the responses to live changes, and the files and relationship values a form accepts.
 
-Before you start: [Test resource pages and writes](resources.md), which opens the pages and saves the records.
+Before you start: [Test resource pages and writes](resources.md) to open forms and assert on their saves.
 
 ## Assert on the fields
-
-The field assertions read the form as the browser draws it when the page opens. `assert_form_field_exists` and `assert_form_field_does_not_exist` check that the form holds a field, inside a layout or not. `form_field(name)` returns what the page tells the browser about it, such as whether it is required and how long it may be:
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -46,39 +44,32 @@ async fn a_sku_is_required_and_short(app: Application) -> laravel::Result<()> {
 }
 ```
 
-What a field's props hold is its builder's options, under the names the schema gives them, as `maxLength` for `max_length`. The [schema reference](../reference/schema.md) lists every prop.
+`assert_form_field_exists` searches the form, including nested layouts. `form_field(name)` returns the field's schema so you can inspect options such as `required` and `maxLength`. Builder options use their [schema names](../reference/schema.md) in these props.
 
 ## Check hidden, disabled and read-only fields
 
-The state assertions run the field's conditions as the browser does when the page opens:
+Use the state assertion that matches what you need to prove:
 
-| Assertion | Passes when |
+| Assertion | Checks |
 |---|---|
-| `assert_form_field_hidden(name)`, `assert_form_field_visible(name)` | The field starts hidden, or shown |
-| `assert_form_field_disabled(name)`, `assert_form_field_enabled(name)` | The field starts disabled, or enabled |
-| `assert_form_field_read_only(name)` | The field is read-only: through `read_only`, through `editable_by` for a user the policy doesn't let change it, or because the record's form is locked |
-| `assert_form_field_does_not_exist(name)` | The field isn't on the page, as a field that `visible_to` keeps from the user |
+| `assert_form_field_hidden`, `assert_form_field_visible` | Initial visibility |
+| `assert_form_field_disabled`, `assert_form_field_enabled` | Initial disabled state |
+| `assert_form_field_read_only` | Read-only state from the field, field authorization or a locked form |
+| `assert_form_field_does_not_exist` | Absence from the delivered schema |
 
-`hidden_on` and `visible_on` decide by the page's operation: create, edit or View. The list counts as create, since the create page's form comes with it, and as edit when a simple resource's list opens its edit modal. `visible_when`, `hidden_when` and `disabled_when` run against the form's starting values: the record's on the edit and View pages and in an edit modal, the defaults on the create page. A hidden, disabled or read-only field submits nothing, so its value reads as `null` to the conditions of the other fields.
+The state assertions evaluate operation rules and conditions over the form's initial values. Edit and View pages use the record; create pages use defaults. A list uses the create operation unless a simple resource's edit modal is open. The assertions treat hidden, disabled and read-only fields as absent when evaluating other fields' conditions. For hidden fields configured to retain submitted values, also test the resulting submission.
 
-A field that [`visible_to`](../forms/field-authorization.md) withholds isn't on the user's pages at all, which is what `assert_form_field_does_not_exist` checks, and `assert_form_field_hidden` fails on it, since it isn't there to hide. Test such a field as each role that sees it differently, in one test per role.
+A field excluded by [`visible_to`](../forms/field-authorization.md) is absent, so assert that it does not exist. It cannot pass a hidden-field assertion, which requires the field to be present. Test every role whose field access differs.
 
 ## Change a live field
 
-`form_state::<R>(input)` changes one [live field](../forms/live-fields.md) of the resource's form the way the browser does when the user edits it. `input`, a `FormData` of the model, holds the form's state before the change, and `set(column, value)` changes that column's field, which runs its `after_state_updated`. Without `record(key)`, the state is the create page's; with it, the edit page's for that record. The change passes the same authorization as the page's save, and writes nothing.
+`form_state::<R>(input)` builds a [live-field request](../forms/live-fields.md) from the form's current `FormData`. Call `set(column, value)` for the changed field and `acting_as(&user)` to authenticate. Add `record(key)` for an edit form; otherwise the request uses create context. The request authorizes like a save but persists nothing.
 
-Configure an `after_state_updated` hook before testing it. For example, a hook on `Product::name` can set `Product::slug` through the form’s state. Send the name with `form_state::<ProductResource>(FormData::new()).set(Product::name, "Aria headphones")`, authenticate with `acting_as(&admin)`, and await the response. Then `assert_set(Product::slug, "aria-headphones")` checks the hook’s change. Shop’s `derive_from` slug runs in the browser; test that derivation in a [browser](browser-tests.md).
+For a hook on `Product::name` that sets `Product::slug`, send `form_state::<ProductResource>(FormData::new()).set(Product::name, "Aria headphones")` and check `assert_set(Product::slug, "aria-headphones")` on its response. Configure the `after_state_updated` hook first. Shop's `derive_from` slug is computed in the browser and needs a [browser test](browser-tests.md).
 
-The awaited change is a `FormStateResponse`. `assert_set(column, value)` checks a value that the hook wrote, `assert_not_set(column)` that it kept the user's value, and `patch()` returns the whole change: the values it wrote and, for each field it touched, the options or whether the field is hidden, required or disabled. The response dereferences to the framework's `TestResponse`, so a refusal is checked as on any response:
-
-- `403` when the user may not change the field, or the policy doesn't let them save the form;
-- `404` for a field that the page doesn't show or that has no `after_state_updated`, and for a record that the resource's query scope leaves out.
-
-A user's live changes share one rate limit with the form's live validation.
+The awaited `FormStateResponse` provides `assert_set`, `assert_not_set` and `patch`. The patch includes changed values and touched fields' options, visibility, required and disabled states. It dereferences to `TestResponse` for HTTP assertions: unauthorized changes return `403`; missing fields, fields without a hook and out-of-scope records return `404`. Live changes share the form's live-validation rate limit.
 
 ## Fetch a relationship select's options
-
-A searchable relationship select fetches its options from the server as the user types. `options::<R>(field)` makes that request for the select on `field`, searching with the panel's `search`, and answers a JSON list of `value` and `label` pairs:
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -110,26 +101,26 @@ async fn the_customer_select_finds_a_customer_by_name(
 }
 ```
 
-The options come through the related model's resource, with its query scope and, under a [tenant](tenancy.md), the request's tenant, so a user is offered only the records they may see. On an edit page, `query([("record", key)])` names the open record, which a select that [ignores the record](../forms/relationship-select.md) leaves out. A select whose options follow other fields sends their values, as `query([("parent", 3)])`, or one `parent[]` pair per parent in order. The answer is `403` for a field that `visible_to` withholds or that the user may not change, and `404` for a field that loads no options.
+`options::<R>(field)` fetches a select's JSON `value` and `label` pairs, narrowed by `search`. Options use the related resource's query scope and [tenant](tenancy.md). For an edit form, add `query([("record", key)])`; a select configured to [ignore its record](../forms/relationship-select.md) excludes it.
 
-`filter_options::<R>(filter)` does the same for a relationship filter of the list, and with `query([("values[]", key)])` fetches the options of the keys given, as the list does to label the chips of its active filters.
+Dependent selects send `parent` or repeated `parent[]` values. Hidden or uneditable fields return `403`; fields with no option source return `404`. `filter_options::<R>(filter)` fetches relationship-filter choices. Add `query([("values[]", key)])` to resolve labels for selected keys.
 
 ## Create and edit the related record in place
 
-A relationship select with [`create_option_form()` or `edit_option_form()`](../forms/relationship-select.md) opens the related resource's form in a modal. Four helpers send that modal's requests, each naming the page's resource `R` and the select's field:
+A select configured with [`create_option_form()` or `edit_option_form()`](../forms/relationship-select.md) exposes these modal requests:
 
-- `option_form::<R>(field)` gets the create form, which the modal asks for as it opens;
-- `create_option::<R, N>(field, input)` saves a related record from it, with `input` a `FormData` of the related model `N`;
-- `edit_option_form::<R>(field, key)` loads the edit form of the chosen record;
-- `update_option::<R, N>(field, key, input)` saves it.
+| Helper | Purpose |
+|---|---|
+| `option_form::<R>(field)` | Load the create form |
+| `create_option::<R, N>(field, input)` | Create a related record from `FormData<N>` |
+| `edit_option_form::<R>(field, key)` | Load the selected record's edit form |
+| `update_option::<R, N>(field, key, input)` | Save the selected record |
 
-Both forms arrive as JSON, with a `heading`, such as "Create customer", the related resource's slug in `resource`, and the `form`. The edit form also holds the `record`, its route key in `recordKey`, and the `optionLabels` of its own relationship choices. A save goes through the related resource's write path, with its policy, validation and hooks, then back to the sending page, whose `option` flash holds the saved record's `value` and `label` as the select shows them.
+Form responses contain `heading`, `resource` and `form`. Edit responses also contain `record`, `recordKey` and `optionLabels`. Saves use the related resource's authorization, validation and hooks, then flash the saved `option.value` and `option.label` to the originating page.
 
-The page tells the browser which buttons the user gets: `form_field(name)["createOptionForm"]` and `["editOptionForm"]` are `true` when the related resource allows them, and absent when it doesn't. The requests are refused as the buttons are: `403` when the user may not change the select or the related resource's policy refuses the form (`view_any` and `create` for the create form, `view_any` and `update` for the edit form), and `404` for a key outside the related resource's query scope.
+Check `createOptionForm` and `editOptionForm` on the select's schema to see which buttons it offers. Requests require an editable select and the related resource's `view_any` plus `create` or `update` ability. Denials return `403`; out-of-scope records return `404`.
 
 ## Upload a file
-
-A [file field](../forms/file-upload.md) uploads each file on its own, before the form is sent, to `POST {panel}/uploads`, and the form then submits the upload's token in the file's place. A test makes the same two requests: the upload, a multipart form that names the resource in `resource`, the field in `field`, and on an edit page the record's route key in `record`; and the save, carrying the upload's cookies, with the token where the file goes:
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -183,11 +174,11 @@ async fn an_admin_adds_a_photo_to_a_product(app: Application) -> laravel::Result
 }
 ```
 
-The token is good for a day, in the session that uploaded it, so the save sends the upload's cookies with `with_cookies_from(&uploaded)`. The framework's `storage::fake(disk)` keeps the stored files in memory, where `assert_exists` finds them, and the edit page then previews each stored file from its `fileUrls` prop, by the field's path and the file's path.
+A [file upload](../forms/file-upload.md) first posts multipart data to `{panel}/uploads`, identifying the resource, field and optional edit record. The save then submits the returned token. Carry cookies from the upload response: its token belongs to that session and expires after a day. `storage::fake(disk)` keeps files in memory for `assert_exists`; edit pages expose preview URLs under `fileUrls`.
 
-A field inside a [repeater](../forms/repeater.md)'s items or a [builder](../forms/builder.md)'s blocks is named by its path in the form: `lines.photo` for the photo in each line, and `sections.banner.image` for the image of the banner blocks, the block's type between the list and its field. Its save puts the token in the item's own field, and an error names the item, as `lines.1.photo`.
+Use a dotted field path for an upload inside a [repeater](../forms/repeater.md) or [builder](../forms/builder.md): `lines.photo` or `sections.banner.image`. Put the token in the item's field when saving. Validation errors identify the item, such as `lines.1.photo`.
 
-The upload is refused before anything is kept: `401` without a login, `404` for a field that isn't a file field of the page and for a `record` outside the resource's query scope, `403` for a user who may not create the resource's records or, with `record`, update that record, and `422` on `file` for a file that breaks the field's rules. A token that another field uploaded, or a path that the record doesn't hold, is a validation error on the field and fills nothing.
+Unauthenticated uploads return `401`. Unknown file fields and out-of-scope records return `404`; denied create or update access returns `403`. Files that violate field rules return `422` on `file`. Saving a token issued for another field, or a stored path the record does not own, fails validation on the field.
 
 ## See also
 
