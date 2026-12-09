@@ -1,22 +1,29 @@
 // The Media library, a resource over the record store of the rich editor's folder: an editor opens it from the
 // Newsroom desk, finds the seeded photos of the Hanoi write-up by size and by name, renames one from its edit page and
 // back, and sees Delete ask first, while a writer gets the panel's 403. It leaves the seeded images as it found them.
+// The editor reads the panel in Vietnamese, so the panel's own words are the demo's `vi` catalog's.
+import { readFileSync } from 'node:fs';
+
 import type { Page } from '@playwright/test';
 
 import { expect, logIn, navigation, records, test, toast } from './support';
 
-const images = (page: Page) => page.getByRole('table', { name: 'Images', exact: true });
+const vi: Record<string, string> = JSON.parse(
+    readFileSync(new URL('../resources/lang/halogen/vi.json', import.meta.url), 'utf8'),
+);
+
+const images = (page: Page) => page.getByRole('table', { name: 'Media', exact: true });
 
 test('an editor browses, renames and deletes the images of the articles', async ({ page, run }) => {
     await logIn(page, 'editor@example.com');
     await page.goto('/admin');
-    await navigation(page).getByRole('link', { name: 'Media', exact: true }).click();
+    await navigation(page, vi['layout.navigation']).getByRole('link', { name: 'Media', exact: true }).click();
     await page.waitForURL('/admin/media');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Images');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Media');
 
     // The largest first, then a search by name.
     await page.getByRole('button', { name: 'Size' }).click();
-    await page.getByRole('searchbox').fill('crowd');
+    await page.getByRole('textbox', { name: vi['table.search'], exact: true }).fill('crowd');
     await expect(records(images(page)), 'the search finds the crowd photo alone').toHaveCount(1);
     await expect(records(images(page)).first()).toContainText('hanoi-meetup-crowd.jpg');
 
@@ -24,8 +31,9 @@ test('an editor browses, renames and deletes the images of the articles', async 
     const rename = async (from: string, to: string) => {
         await page.goto(`/admin/media/${from}/edit`);
         await page.getByLabel('File name', { exact: true }).fill(to);
-        await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-        await toast(page, 'Saved.').first().waitFor();
+        await page.getByRole('button', { name: vi['resources.form.save'], exact: true }).click();
+        const saved = vi['resources.notifications.saved'].replace(':label', 'image');
+        await toast(page, saved, vi['notifications.heading']).first().waitFor();
     };
     await rename('hanoi-meetup-crowd.jpg', `hanoi-meetup-crowd-${run}.jpg`);
     await page.goto(`/admin/media?search=${run}`);
@@ -34,11 +42,11 @@ test('an editor browses, renames and deletes the images of the articles', async 
 
     // Delete asks first; cancelling keeps the photo.
     await page.goto('/admin/media?search=crowd');
-    await records(images(page)).first().getByRole('button', { name: 'Open actions' }).click();
-    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await records(images(page)).first().getByRole('button', { name: vi['table.actions.open'] }).click();
+    await page.getByRole('menuitem', { name: vi['actions.delete'] }).click();
     const confirm = page.getByRole('alertdialog');
-    await expect(confirm.getByRole('button', { name: 'Delete' })).toBeVisible();
-    await confirm.getByRole('button', { name: 'Cancel' }).click();
+    await expect(confirm.getByRole('button', { name: vi['actions.delete'] })).toBeVisible();
+    await confirm.getByRole('button', { name: vi['actions.cancel'] }).click();
     await expect(records(images(page)), 'a cancelled delete keeps the photo').toHaveCount(1);
 });
 
