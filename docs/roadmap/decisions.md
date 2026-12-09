@@ -214,7 +214,7 @@ A fixture corpus per schema version is generated from the real builders, frozen 
 
 ### D32: Plugins are typed and checked at boot
 
-`halogen::Plugin<U>` has `const ID`, `type Config`, `const SCHEMA` and `register(&self, panel, &config)`. `Config` is a struct that derives `laravel::config::Section`; laravel-rust 0.1.x has no `Section` trait to bound it by (U21), so the bound is `Default + Send + Sync + 'static`. A panel adds a plugin as it adds its resources, pages and dashboard, by type: `.plugin::<Redirects>()` builds it with `Default`, and the deployment configures it through its section rather than through fields set in code (P52 T52.4, the v1 audit's DX-25). Boot fails, naming the plugin, on a schema version mismatch, a duplicate ID, a slug collision, an unset config section or a component with no renderer. `halogen::testing::assert_plugin_conforms::<User, Redirects>()` checks a plugin in CI. A plugin that fails fast at boot, with a named error, makes D2's open component model safe to depend on across versions.
+`halogen::Plugin<U>` has `const ID`, `type Config`, `const SCHEMA` and `register(&self, panel, &config)`. `Config` is a struct that derives `laravel::config::Section`; laravel-rust 0.1.x has no `Section` trait to bound it by (U21), so the bound is `Default + Send + Sync + 'static`. A panel adds a plugin as it adds its resources, pages and dashboard: by type, `.plugin::<Redirects>()`, which builds it with `Default`, or as a value configured in code for that panel, `.plugin_with(Redirects::default().navigation_group(..))` (P65 T65.1, D61). The deployment's settings come through the plugin's config section either way (P52 T52.4, the v1 audit's DX-25). Boot fails, naming the plugin, on a schema version mismatch, a duplicate ID, a slug collision, an unset config section or a component with no renderer. `halogen::testing::assert_plugin_conforms::<User, Redirects>()` checks a plugin in CI. A plugin that fails fast at boot, with a named error, makes D2's open component model safe to depend on across versions.
 
 Since D57 (P63), an asset module is typed by its target, one renderer or `CustomElements`, and boot also fails, naming the plugin, the component and the renderer, when a component that the plugin renders has neither a module for the panel's renderer nor a custom-element module. A plugin with no components of its own, or whose components are all custom elements, runs on any renderer.
 
@@ -399,14 +399,14 @@ Why previews before 1.0: Laravel for Rust's ecosystem moves weekly, a host needs
 
 ### D16: Must-v1 set
 
-Every phase in the roadmap's table that isn't marked "After 1.0" gates 1.0 (D8). v1 ships complete and production ready rather than as a minimum: full Filament 6.x parity (5.x where 6.x changed), the cross-language specification apart from its agent and API interfaces (D55), what Nova, React-Admin and Refine do better, a design system of Halogen's own (P44, P64), a renderer-neutral core with React as its renderer (P63), and Postgres, MySQL, MariaDB and SQLite as production targets, in English only (D17). No hacks, workarounds or quick wins. The Backlog holds only gaps that no phase owns; a gap found later becomes a task in the phase that owns it.
+Every phase in the roadmap's table that isn't marked "After 1.0" gates 1.0 (D8). v1 ships complete and production ready rather than as a minimum: full Filament 6.x parity (5.x where 6.x changed), the cross-language specification apart from its agent and API interfaces (D55), what Nova, React-Admin and Refine do better, a design system of Halogen's own (P44, P64), a renderer-neutral core with React as its renderer (P63), the plugin platform (P65), and Postgres, MySQL, MariaDB and SQLite as production targets, in English only (D17). No hacks, workarounds or quick wins. The Backlog holds only gaps that no phase owns; a gap found later becomes a task in the phase that owns it.
 
 How the set came to be:
 - **2026-12-04:** the maintainer made v1 complete and production ready: the former should-v1 phases (P12, P15, P16, P26, P37–P42) moved into it (P20 was dropped the same day, D43), with the v1 audit's additions (`docs/research/v1-audit-2026-12-04.md`), about 380 lane-days by its estimate. MariaDB joined the production targets the same day (the audit's open decision 11), as a driver of its own in laravel-rust (`LR/docs/queries.md:36`) and in the CI matrix (P45). The parity research and the Rust-first research had defined and amended the first set.
 - **2026-12-05:** the specification's parity (D55) added its gaps' tasks and the phases P59–P62, and the move to shadcn's UI SDK base added P58 (D54). AI joined the set (D46), left it (D53) and came back in part (D56) the same day.
 - **2026-12-06:** P63, the renderer-neutral core (D57), about 21.5 lane-days.
 - **2026-12-08:** P64, the design system rebuilt container-first (D45).
-- **2026-12-09:** a credible 1.0 first (D60): P54–P57 and P59 left the set.
+- **2026-12-09:** a credible 1.0 first (D60): P54–P57 and P59 left the set, and the plugin platform (P65) joined it (D61).
 
 ### D60: A credible 1.0 first
 
@@ -433,9 +433,27 @@ Supersedes D56. Amends:
 - **D53:** AI comes after 1.0, P54 included.
 - **D55:** its agent and API interfaces follow 1.0.
 
+### D61: A plugin platform in v1, free official plugins after it
+
+On 2026-12-09 the maintainer decided how Halogen grows an ecosystem:
+- **The plugin platform is in v1 (P65).** It closes the gaps that the ecosystem review found in the extension API (G1–G17): plugins configured in code for each panel; a publishable crate from `make:halogen-plugin --crate` and a template repository; a test harness for plugin crates; Tailwind for plugin crates; themes as crates; frozen CSS hooks for every part a theme restyles and a written stability contract for everything plugins and themes rely on; plugins that add actions and columns to every resource; an inventory of the panel's abilities and a grant hook, which a permissions editor needs; `@halogenhq/conformance` published; and a plugin directory, `halogenhq/plugins`, with one TOML file per listing, checks in CI and a Verified badge. It lands before the schema freeze (P18 T18.6), so the contract that authors build on is frozen with 1.0, and the call for authors comes after it.
+- **Official plugins come right after 1.0 (P66), all free:** Health, Media library, Roles and permissions, Settings, Translatable, Backup and Tags, each a `halogen-<name>` crate under `halogenhq` built on Spatie's Rust crate where one exists and compiles on Halogen's laravel-rust minor. Core gains the language switcher that Translatable needs (P35 T35.8). Maps and Phone input are invited from community authors, and Operations (queues, failed jobs, the scheduler) waits on its upstream asks (U9–U11).
+
+Why:
+- **Demand is concentrated, and core covers most of it.** About 18 of Filament's 30 most-downloaded plugins are features Halogen ships in core; what remains is a short list led by the media library, roles and permissions, settings, translatable content and a language switcher.
+- **Filament's top tier is official and free:** its Spatie integrations and Shield, on spatie/permission, are among its most installed plugins, and authorization plugins are nearly all free. Spatie publishes official Rust ports of those packages, so Halogen's plugins are the panel's half over them.
+- **A plugin is one crate,** whose bundle is embedded, so a host installs it with `cargo add` and no Node; what authors lack is a template, a harness, styling, themes and a contract that holds.
+
+Amends:
+- **D16:** the must-v1 set adds P65.
+- **D32:** a plugin can also be configured in code (P65 T65.1).
+- **D34:** the official plugins are free, and nothing is paid until Halogen has users.
+
 ### D34: Open-core boundary
 
-Core ships complete contracts and the features users reach for daily, free: write events (D25) and the activity log built on them (P53), `Resource<U>`, per-viewer table layout and saved views, private or shared through the server (D22), and Halogen's AI: the MCP server, AI access, generative UI, the in-panel assistant and dev-time MCP (D46–D52). The paid plugins planned in `commercial.md` build on core's contracts and never take a feature that core users reach for daily.
+Core ships complete contracts and the features users reach for daily, free: write events (D25) and the activity log built on them (P53), `Resource<U>`, per-viewer table layout and saved views, private or shared through the server (D22), the plugin platform (P65), and Halogen's AI when it comes after 1.0: the MCP server, AI access, generative UI, the in-panel assistant and dev-time MCP (D46–D53). The official plugins are free too (P66, D61).
+
+Everything is free first: on 2026-12-09 the maintainer decided that no paid product is built until Halogen has users. A paid product, if one ever comes, builds on core's contracts and never takes a feature that core users reach for daily; the private `commercial.md` keeps the ideas.
 
 On 2026-12-04 the maintainer moved two planned paid plugins into core: named saved views and per-user layouts (D22, P49 T49.6), and the audit trail: recording who did what to which record, its timeline and diff UI, and its filters (D25, P53).
 
