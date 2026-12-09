@@ -12,4 +12,20 @@ pub enum Portal {
     SignUpNotice,
     #[key("sign_up.byline")]
     SignUpByline,
+    #[key("drafts.title")]
+    Title,
+    #[key("drafts.stage")]
+    Stage,
+    #[key("drafts.excerpt")]
+    Excerpt,
+    #[key("drafts.content")]
+    Content,
+    #[key("drafts.updated")]
+    Updated,
+    #[key("drafts.submit_for_review")]
+    SubmitForReview,
+    #[key("drafts.too_many")]
+    TooManyDrafts,
+    #[key("drafts.slug_taken")]
+    SlugTaken,
 }

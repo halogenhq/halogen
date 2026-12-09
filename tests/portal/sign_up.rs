@@ -1,11 +1,15 @@
 //! The portal's sign-up at `/write/register` (P51's `Registration`): a new freelance writer opens their account in
-//! Vietnamese, joins as a contributor of no publication, and opens the portal once they verified their address.
+//! Vietnamese, joins as a contributor of no publication, verifies their address, and writes in the portal once an
+//! editor adds them to a title.
 
 use app::models::{Role, User};
+use app::write::{DraftResource, Write};
 use halogen::testing::prelude::*;
 use laravel::auth::VerificationEmail;
 use laravel::mail;
 use laravel::testing::prelude::*;
+
+use crate::support::forge;
 
 fn lan() -> serde_json::Value {
     json!({
@@ -35,7 +39,7 @@ async fn the_sign_up_speaks_the_portals_words(app: Application) -> laravel::Resu
 }
 
 #[laravel::test]
-async fn a_new_writer_opens_the_portal_once_their_address_is_verified(app: Application) -> laravel::Result<()> {
+async fn a_new_writer_writes_in_the_portal_once_verified_and_added_to_a_title(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
 
     let signed_up = app.post("/write/register").json(lan()).await;
@@ -68,7 +72,23 @@ async fn a_new_writer_opens_the_portal_once_their_address_is_verified(app: Appli
         .await
         .assert_redirect_to("/write");
     assert!(User::find_or_fail(lan.id).await?.email_verified_at.is_some());
-    app.get("/write").with_cookies_from(&asked).await.assert_ok();
+    // No title has her yet, so the portal has nothing for her to write for.
+    app.get("/write").with_cookies_from(&asked).await.assert_forbidden();
+
+    let forge = forge().await?;
+    forge.users().attach(&lan).await?;
+    app.get("/write")
+        .with_cookies_from(&asked)
+        .await
+        .assert_redirect_to("/write/forge");
+    app.halogen()
+        .panel::<Write>()
+        .tenant(&forge)
+        .index::<DraftResource>()
+        .with_cookies_from(&asked)
+        .await
+        .assert_halogen()
+        .assert_count_table_records(0);
     Ok(())
 }
 
