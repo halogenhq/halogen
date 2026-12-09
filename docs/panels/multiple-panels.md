@@ -1,6 +1,6 @@
 ---
 title: Run several panels
-description: Serve several audiences from one application, each panel a type with its own path, domain, access rule and pages, and links checked when compiling.
+description: Serve several audiences with typed panels, separate paths and domains, and shared resources, pages and actions.
 type: how-to
 related:
   - panels/tenancy
@@ -19,7 +19,7 @@ Before you start: read [Panels](index.md) for what a panel is and how the applic
 
 ## Add a panel
 
-Shop's team runs the store from `/admin`. The staff who pack the parcels need only the open orders, on a tablet by the packing table, so they get a panel of their own at `/warehouse`. Filament tells its panels apart by a string ID. Halogen names each panel by a type that implements `halogen::PanelId`:
+Shop's team uses `/admin`. Give the packing staff a separate panel at `/warehouse`, reusing the orders and customers resources. Each panel has a type implementing `halogen::PanelId`:
 
 ```rust,standalone_crate {title="src/warehouse/mod.rs"}
 # use app::*;
@@ -27,7 +27,7 @@ use halogen::{Panel, PanelId, ResourcePage};
 use halogen_react::React;
 use laravel::auth::policy;
 
-use crate::admin::resources::OrderResource;
+use crate::admin::resources::{CustomerResource, OrderResource};
 use crate::models::User;
 
 /// The warehouse's panel, where the team packs and ships the orders.
@@ -54,8 +54,11 @@ pub fn panel() -> Panel<User, Warehouse> {
         .path("/warehouse")
         .renderer::<React>()
         .top_navigation()
-        .home_url_using(|_user: &User| OrderResource::url_in::<Warehouse>(ResourcePage::Index))
+        .home_url_using(|_user: &User| {
+            OrderResource::url_in::<Warehouse>(ResourcePage::Index)
+        })
         .resource::<OrderResource>()
+        .resource::<CustomerResource>()
 }
 # fn main() {}
 ```
@@ -68,7 +71,7 @@ Call `.id` right after `Panel::new`. Pages, login pages, plugins and boot callba
 `.id::<Warehouse>()` comes right after `Panel::new`, but its plugins came before it, bound to the panel `admin`: call `.id` first
 ```
 
-The warehouse's panel shows the orders that [`OrderResource`](../resources/index.md) lists in `/admin`, with the same policy, form and table. Its navigation sits in the bar above the page, with `top_navigation` (see [Organize the navigation](navigation.md)). Its home page is the orders' list, since it has no dashboard: `home_url_using` sends the panel's own path, and its logo, to the URL it gives each user.
+The warehouse reuses [`OrderResource`](../resources/index.md), including its policy, form, table and query. It also registers `CustomerResource`, which scopes and authorizes the order form's customer options. Reusing it doesn't restrict the list to open orders; apply that restriction in the resource's query if needed. `top_navigation` places navigation in the bar above the page (see [Organize the navigation](navigation.md)). `home_url_using` sends visits to `/warehouse`, and the logo's link, to the orders list.
 
 ## Generate a panel
 
@@ -76,7 +79,7 @@ The warehouse's panel shows the orders that [`OrderResource`](../resources/index
 laravel make:halogen-panel Warehouse
 ```
 
-The command writes `src/warehouse/mod.rs` with the ID type `Warehouse` and a panel at `/warehouse` that names it, drawn by the renderer of your first panel. It declares the module among the crate's other plain modules and registers the panel in `src/app.rs` after the application's other providers. The panel lets in the users of `AdminPolicy::view_panel` until you give it a rule of its own, and has no resources.
+The command writes `src/warehouse/mod.rs` with the ID type `Warehouse` and a panel at `/warehouse` that names it, drawn by the renderer that your `HalogenServiceProvider` names. It declares the module among the crate's other plain modules and registers the panel in `src/app.rs` after the application's other providers. The panel lets in the users of `AdminPolicy::view_panel` until you give it a rule of its own, and has no resources.
 
 `laravel make:halogen-page PackingSlip --panel Warehouse` then writes a page into `src/warehouse/pages/` and registers it in that panel (see [Build a page from fields, tables and widgets](schema-pages.md)).
 
@@ -88,7 +91,7 @@ The ID type keeps two panels apart wherever one is meant among several:
 - **The routes** of each panel are its own instantiations of Halogen's handlers, so a redirect, such as a delete's back to the list, and a save's next page stay in the panel that serves the request.
 - **The URLs** name the panel by its type. `OrderResource::url(ResourcePage::Index)` links into `Admin`, and `OrderResource::url_in::<Warehouse>(ResourcePage::Index)` into the warehouse. A page's `url_in::<Warehouse>()` does the same.
 
-A URL into a panel that doesn't exist fails to compile, since the panel is a type and not a string. An item of the admin panel's navigation that leads to the warehouse's orders reads:
+A misspelled panel type fails to compile. The type check doesn't prove that the application registers that panel or the resource in it. An item of the admin panel's navigation that leads to the warehouse's orders reads:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -112,7 +115,9 @@ pub fn panel() -> Panel<User> {
         .renderer::<React>()
         .navigation_item(
             NavigationItem::new("Packing table")
-                .url_using(|_user: &User| OrderResource::url_in::<Warehouse>(ResourcePage::Index))
+                .url_using(|_user: &User| {
+                    OrderResource::url_in::<Warehouse>(ResourcePage::Index)
+                })
                 .icon(Icon::Package)
                 .group(Department::Sales),
         )
@@ -160,12 +165,12 @@ A page is a type, written once: its form, its actions, its handlers and its acce
 |---|---|---|
 | `slug` | `impl Into<String>` | The page's path segment in this panel, under its cluster's when it joins one |
 | `navigation_label` | `&'static str` | The label of its navigation item in this panel |
-| `navigation_group` | a `HasLabel` value | The group its item joins in this panel |
+| `navigation_group` | `&'static (dyn HasLabel + Sync)` | The group its item joins in this panel |
 | `without_navigation_group` | | Leaves the item out of the page's own group, among the items that lead the navigation |
 | `navigation_sort` | `i32` | Its item's place among the others |
-| `navigation_badge` | `Fn(&User) -> BoxFuture<Option<Badge>>` | Its item's badge in this panel, in place of the page's own |
+| `navigation_badge` | `for<'a> Fn(&'a User) -> BoxFuture<'a, Option<Badge>>` | Its item's badge in this panel, in place of the page's own |
 
-Whatever the options leave out is the page's own. A schema page of shipping rates, `ShippingRatesPage`, sits under the Sales group of `/admin`, and the warehouse shows it among its own items as Rates:
+`BoxFuture` is `halogen::resource::BoxFuture`; its output is a `laravel::Result`, so the badge closure returns `Ok(Some(badge))` or `Ok(None)`. Options override the page's defaults for that panel. For example, register `ShippingRatesPage` as **Rates** in the warehouse and remove its navigation group:
 
 ```rust,standalone_crate {title="src/warehouse/mod.rs"}
 # use app::*;
@@ -204,7 +209,7 @@ Panel::new(WarehousePolicy::view_panel)
 # fn main() {}
 ```
 
-Each panel routes its own instantiation of the page's handlers. `ShippingRatesPage::url_in::<Warehouse>()` gives its URL in the warehouse, its `authorize` runs in every panel that shows it, and its header actions run in each panel at that panel's path. A [custom page's](custom-pages.md) handlers are routed in each panel that registers the page, at `{panel}/{slug}/{handler}`, and a handler's `url_in::<Warehouse>()` gives its URL there.
+Each panel routes its own instantiation of the page's handlers. `ShippingRatesPage::url_in::<Warehouse>()` gives its URL in the warehouse, its policy runs in every panel that shows it, and its header actions run in each panel at that panel's path. A [custom page's](custom-pages.md) handlers are routed in each panel that registers the page, at `{panel}/{slug}/{handler}`, and a handler's `url_in::<Warehouse>()` gives its URL there.
 
 ## Show an action in one panel
 
@@ -229,9 +234,10 @@ impl PanelId for Warehouse {
 
 /// The packer reads where the parcel goes; the office reads who it's for.
 pub fn shipped_message(order: &Order) -> String {
+    let number = &order.number;
     match is_panel::<Warehouse>() {
-        true => format!("Order #{} is on its way to {}.", order.number, order.shipping_country),
-        false => format!("Order #{} shipped.", order.number),
+        true => format!("Order #{number} is on its way to {}.", order.shipping_country),
+        false => format!("Order #{number} shipped."),
     }
 }
 # fn main() {}

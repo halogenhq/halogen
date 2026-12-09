@@ -1,6 +1,6 @@
 ---
 title: Translate a panel
-description: Serve a panel in other languages, per panel or per user, reword Halogen's messages, and label your fields from a catalog the boot checks.
+description: Choose panel and per-user languages, translate interface messages, and label fields with typed catalogs checked at boot.
 type: how-to
 related:
   - reference/translation-keys
@@ -13,13 +13,13 @@ prerequisites:
 filament: Localization
 ---
 
-Show the panel to each member of the team in their language, with Halogen's own words and yours translated, and the boot checking that every locale has every message.
+Translate the interface and your labels for Shop's staff. Halogen checks registered catalogs for missing messages at boot.
 
 Before you start: read [Panels](index.md) for the panel builder that these options join.
 
 ## Add a language
 
-Halogen's interface speaks English, from its `en` catalog, a flat JSON object from keys to messages, such as `"resources.created": "Created."`. `translations(locale, json)` teaches the panel another locale, with the messages of the keys it translates. Shop's warehouse team in Madrid reads Spanish:
+Halogen embeds an English catalog, `en`. It is a flat JSON object of message keys and strings, such as `"resources.created": "Created."`. `Panel::translations(locale, json)` adds or overrides messages. For Shop's team in Madrid, add Spanish:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -36,8 +36,8 @@ pub fn panel() -> Panel<User> {
             "es",
             r#"{
                 "resources.created": "Creado.",
-                "auth.throttled.one": "Demasiados intentos. Inténtalo de nuevo en :count segundo.",
-                "auth.throttled.other": "Demasiados intentos. Inténtalo de nuevo en :count segundos."
+                "auth.throttled.one": "Reinténtalo en :count segundo.",
+                "auth.throttled.other": "Reinténtalo en :count segundos."
             }"#,
         )
         .locale("es")
@@ -45,7 +45,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The messages usually live in a file beside your code, as `.translations("es", include_str!("../../lang/halogen/es.json"))`, so the binary embeds them. Copy [Halogen's `en.json`](https://github.com/halogenhq/halogen/blob/main/crates/halogen/resources/lang/en.json) and translate it. [Translation keys](../reference/translation-keys.md) lists every key.
+Keep the messages in a JSON file and embed them with `.translations("es", include_str!("../../lang/halogen/es.json"))`. Copy [Halogen's `en.json`](https://github.com/halogenhq/halogen/blob/main/crates/halogen/resources/lang/en.json) and translate it. [Translation keys](../reference/translation-keys.md) lists every key.
 
 - **A key that the JSON leaves out** falls back to English, key by key, so a partial translation still renders.
 - **A message names its values** as `:name`, as `:count` above, which the panel fills in.
@@ -86,7 +86,7 @@ The same keys hold the tenant menu's words, the error pages' and the account pag
 the panel's locale `es` has no messages: add them with `Panel::translations("es", ..)`
 ```
 
-Each panel has its own locale, so a [second panel](multiple-panels.md) for the warehouse may speak Spanish beside an admin panel in English. `locale_using(|request, user| ..)` chooses a locale for each request instead. Shop keeps each member's language in `User::locale`, and serves a guest, such as on the login page, in the browser's first language:
+Each panel has its own locale. A [warehouse panel](multiple-panels.md) can use Spanish alongside an English admin panel. `locale_using(|request, user| ..)` chooses a locale per request. This example prefers `User::locale`, then tries the first language in the browser's header:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -114,11 +114,11 @@ pub fn panel() -> Panel<User> {
 
 When the closure returns `None`, or a locale without messages, the request gets the panel's locale. A regional tag without messages of its own reads its language's, so `es-MX` reads `es`. The locale is a hidden context value of the request, so the jobs that the request dispatches, such as a queued export, run in it too.
 
-The request's locale also formats the panel's numbers and dates, the buckets of a chart's trend included (see [Time zones and formatting](time-zones.md)).
+The request's locale also formats numbers and dates, including chart trend labels (see [Time zones and formatting](time-zones.md)).
 
 ## Label your own fields from a catalog
 
-Halogen's catalog holds Halogen's own words. The labels in your builders are yours, and a label given as text, such as `label("In stock")`, reads the same in every locale. A panel in several languages keeps your words in a catalog of your own: an enum that derives `halogen::i18n::Catalog`, with a variant for each key, and each locale's messages as a flat JSON object:
+Halogen's catalog holds interface messages. Builder labels given as text, such as `label("In stock")`, stay the same in every locale. Translate your labels with an enum deriving `halogen::i18n::Catalog`. Each variant names a key; each locale supplies a flat JSON object of messages:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -145,7 +145,7 @@ fn table(table: Table<Product>) -> Table<Product> {
 # fn main() {}
 ```
 
-A variant's key is its name in snake case, `low_stock` for `LowStock`, unless `#[key("..")]` names another. The builders take a variant wherever they take a label, so the compiler checks every key, and the panel renders the message in the request's locale, falling back to `en`. The messages usually live in files, as `en = include_str!("../../lang/shop/en.json")`.
+A variant's key is its name in snake case, `low_stock` for `LowStock`, unless `#[key("..")]` names another. The builders take a variant wherever they take a label, so the compiler checks the key, and the panel renders the message in the request's locale, falling back to `en`. The messages usually live in files, as `en = include_str!("../../lang/shop/en.json")`.
 
 Fields, columns, filters, table tabs, entries, export columns and actions all take a catalog key as their label. Your own code reaches the same messages in the request's locale through a key's `Display` or its `message()`, and `message_with` fills in the `:name` placeholders:
 
@@ -153,7 +153,10 @@ Fields, columns, filters, table tabs, entries, export columns and actions all ta
 # use app::*;
 # use halogen::i18n::Catalog;
 # #[derive(Clone, Copy, Catalog)]
-# #[catalog(en = r#"{ "low_stock": ":count left" }"#)]
+# #[catalog(
+#     en = r#"{ "low_stock": ":count left" }"#,
+#     es = r#"{ "low_stock": "Quedan :count" }"#,
+# )]
 # pub enum ShopText {
 #     LowStock,
 # }
@@ -176,7 +179,10 @@ pub fn low_stock(units: i32) -> String {
 # use crate::models::User;
 # use crate::policies::AdminPolicy;
 # #[derive(Clone, Copy, Catalog)]
-# #[catalog(en = r#"{ "in_stock": "In stock" }"#, es = r#"{ "in_stock": "En existencias" }"#)]
+# #[catalog(
+#     en = r#"{ "in_stock": "In stock" }"#,
+#     es = r#"{ "in_stock": "En existencias" }"#,
+# )]
 # pub enum ShopText {
 #     #[key("in_stock")]
 #     Stock,

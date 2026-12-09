@@ -1,6 +1,6 @@
 ---
 title: Error pages and breadcrumbs
-description: How a panel shows a page that fails and a save that fails, how to word those messages, and how the breadcrumbs trail each page.
+description: Show useful error pages and save failures, customize their messages, and orient users with breadcrumbs.
 type: how-to
 related:
   - notifications/toasts
@@ -13,7 +13,7 @@ prerequisites:
 filament: Error notifications
 ---
 
-Tell the team what went wrong in their own terms when a page or a save fails, and keep them oriented with the breadcrumbs above each page.
+Explain page and save failures to Shop's staff, and keep their place visible with breadcrumbs.
 
 Before you start: read [Panels](index.md) for the layout that error pages and breadcrumbs sit in.
 
@@ -27,13 +27,13 @@ A user whom the panel admits sees a failed page inside the panel's layout, with 
 | `403` | A page that the policy refuses | The policy's own message, such as "Only an admin changes the catalog." for a member of the staff on a product's edit page |
 | `410` | A download that has expired, such as an old export | What expired, and that running the export again makes another |
 
-The breadcrumbs lead to the navigation item that the URL falls under, so a missing order still shows **Orders** in the trail. Below the message, **Go back** returns through the history and **Go to dashboard** leads to the panel's home page. In a panel with [tenants](tenancy.md), a member who belongs to no tenant yet meets this page too, with the message that they wait for one.
+The breadcrumbs lead to the navigation item that the URL falls under, so a missing order still shows **Orders** in the trail. Below the message, **Go back** appears when the browser has history. **Go to dashboard** leads to the panel's home page. In a panel with [tenants](tenancy.md), a member who belongs to no tenant yet meets this page too, with the message that they wait for one.
 
 Anyone else, such as a visitor who isn't logged in or a user whom the panel's access rule refuses, gets a standalone error page with the status, its title and its message, which offers a guest **Log in**.
 
 ## Keep the form when a save fails
 
-A save that fails stays on its form and shows a danger toast rather than an error page. So does a request that the server refuses before the panel sees it, which Inertia would otherwise show in a dialog of its own:
+A failed save stays on its form. Validation errors appear beside their fields; other failures show a danger toast. So does a request that the server refuses before the panel sees it, which Inertia would otherwise show in a dialog of its own:
 
 - a method that the route doesn't accept (`405`);
 - a body over the server's limit (`413`);
@@ -41,7 +41,7 @@ A save that fails stays on its form and shows a danger toast rather than an erro
 
 An error that carries a message for the user keeps its message: a policy's refusal, or `laravel::abort_with(409, "..")` from your own hook. A server error's toast says only that the save failed. With `APP_DEBUG` on, it adds the error's message and the file, line and column it came from, as `src/admin/resources/orders.rs:120:9`, so you find the cause without opening a log. A production toast never carries it, since the message may name a table, a query or a value.
 
-A form whose session expired, which the CSRF check refuses, also stays put. Its toast reads "The page expired, so nothing was saved. Try again." The network's own failures, such as a save while the browser is offline, keep what the user typed too (see [Keep drafts and autosave](../forms/drafts-and-autosave.md)).
+An Inertia form whose session expired also stays put when the CSRF check refuses it. Its toast reads "The page expired, so nothing was saved. Try again." JSON and Precognition requests retain the framework's `403` and `X-CSRF-Error: token-mismatch` header. Network failures also keep what the user typed (see [Keep drafts and autosave](../forms/drafts-and-autosave.md)).
 
 ## Word a status's toast
 
@@ -101,7 +101,9 @@ Panel::new(AdminPolicy::view_panel)
     .renderer::<React>()
     .translations(
         "en",
-        r#"{ "errors.descriptions.forbidden": "You can't open this page. Ask an admin for access." }"#,
+        r#"{
+            "errors.descriptions.forbidden": "Ask an admin for access to this page."
+        }"#,
     )
 # }
 # fn main() {}
@@ -129,7 +131,7 @@ A resource's pages build their trail from the resource's labels and the record's
 
 The words come from the panel's catalog: `resources.pages.create.breadcrumb`, `resources.pages.edit.breadcrumb` and `resources.pages.view.breadcrumb`, which `translations` rewords. The record's crumb is its `record_title_attribute`, here the order's number (see [Set labels, URLs and navigation](../resources/labels-and-urls.md)).
 
-A trail too long for its row ends in an ellipsis rather than wrap. Below `sm` (640 px), the breadcrumbs give way to one link back to the first crumb that leads somewhere, such as **Back to Orders**.
+A trail too long for its row is truncated with an ellipsis. Below `sm` (640 px), the breadcrumbs give way to one link back to the first crumb that leads somewhere, such as **Back to Orders**.
 
 ## Turn the breadcrumbs off
 

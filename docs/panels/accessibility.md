@@ -1,6 +1,6 @@
 ---
 title: Accessibility
-description: The WCAG 2.2 AA target every panel page meets, what the builders require of you, how focus and announcements work, and testing your parts.
+description: Understand the WCAG 2.2 AA target, required labels and image alternatives, focus, announcements, and tests for your components.
 type: concept
 related:
   - tables/image-column
@@ -12,7 +12,7 @@ prerequisites:
   - panels
 ---
 
-Some of Shop's team work by keyboard alone, some with a screen reader, some zoomed to 200 % on a laptop or on a phone at the packing table. Every page a panel renders aims at WCAG 2.2 level AA for them, in light and dark mode, and the parts that only you can supply, such as a label or an image's description, are required by the builders rather than left to an audit.
+Shop's staff use keyboards, screen readers and zoomed layouts. Halogen targets WCAG 2.2 level AA in light and dark mode. Builders require labels and image alternatives; the renderer handles focus and announcements. Your custom components need the same checks.
 
 ## The target and how it's held
 
@@ -28,7 +28,7 @@ These cover Halogen's own pages and components. Your custom pages and components
 
 An accessible name is something only you can write, so the builders ask for it where you declare the control.
 
-**Every control has a label.** A field, an entry, a column, a filter, an action and a field of an action's modal take a label from their column's name unless you give another, and a label that is empty or blank fails the boot, naming the resource and the control:
+**Every control has a label.** Fields, entries, columns and filters infer labels from their columns unless you supply them. Actions use their declared labels. Empty or blank labels fail the boot, naming the resource and the control:
 
 ```text
 ProductResource has an empty label on the form's `sku` (TextInput): give each a label, as in `.label("Title")`
@@ -57,23 +57,12 @@ fn table(table: Table<Product>) -> Table<Product> {
 <summary>The compiler's error</summary>
 
 ```text
-error[E0277]: `ImageColumn<Product, Option<Json<Vec<String>>>>` isn't a column of a `Table<Product>`
-  --> src/admin/resources/products.rs:7:9
-   |
- 6 |     table.columns((
-   |           ------- required by a bound introduced by this call
- 7 |         ImageColumn::new(Product::images).disk("public"),
-   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this column isn't bound to a column of `Product`
-   |
-   = note: a table's columns take its own model's columns, as in `TextColumn::new(Post::title)` in a `Table<Post>`
-   = note: an `ImageColumn` is a column once `alt(..)` describes its images or `decorative()` says they need no description
-help: the trait `TableColumn<Product>` is not implemented for `ImageColumn<_, _, Undescribed>`
-      but it is implemented for `ImageColumn<_, _, Described>`
+= note: an `ImageColumn` is a column once `alt(..)` describes its images or `decorative()` says they need no description
 ```
 
 </details>
 
-The product's photo describes the product, so the column takes the product's alternative text:
+Give the column an alternative text label:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -87,9 +76,9 @@ ImageColumn::new(Product::images).alt("Product photo").disk("public"),
 # fn main() {}
 ```
 
-A photo beside the product's name in the same row adds nothing a screen reader needs, so `decorative()` would suit it as well.
+Use descriptive alternative text when the photo conveys details absent from the row. If it repeats the adjacent product name without adding information, use `decorative()`. The constant label above names the image's purpose; it doesn't describe an individual product.
 
-**Every icon button is named.** An action shown as its icon alone keeps its label as its accessible name and its tooltip, and an action's label can't be empty, so an icon button needs nothing more. A narrow table that shows its row actions as icons keeps them named the same way.
+**Every icon button is named.** An action shown as its icon alone keeps its label as its accessible name. Its tooltip uses that label unless `tooltip(..)` sets another. The boot check rejects an empty action label. A narrow table that shows its row actions as icons keeps them named the same way.
 
 A [custom element](../extending/element-contract.md) of yours gets its field's label as the name of its control, through the element contract that every renderer follows.
 
@@ -97,14 +86,14 @@ A [custom element](../extending/element-contract.md) of yours gets its field's l
 
 A keyboard user always knows where they are, and a page never traps them:
 
-- **Skip to content.** The first Tab stop of every page is a link that moves the focus to the page's heading.
+- **Skip to content.** The panel layout starts with a link that moves focus past navigation to the page's heading.
 - **After a visit**, such as a click in the sidebar, the focus moves to the new page's heading and the page's title is announced. A visit that stays on its URL, such as a sort or a page of the list, leaves the focus where it was.
 - **After a failed save**, the focus moves to the first field with an error, in the order of the page.
 - **In a dialog**, a modal, a confirmation or a slide-over, the focus stays inside, and the page behind it is inert until it closes. The focus then returns to the control that opened it, or to the menu's trigger when the control was a menu item.
-- **After a delete from the list**, the focus moves to the row that took the deleted row's place, or else to the last row, or else to the table's caption.
-- **The focus ring** is a solid 2 px outline outside the control, at 3:1 against what is around it in both themes.
+- **After a delete from the list**, focus moves to the replacement row, then the last row, then the table's caption. A bulk delete focuses the caption. If the redirect changes the page's URL, the visit focuses the heading instead.
+- **The focus ring** marks the focused control. Contrast tests check it against the surrounding surface at 3:1 in both themes.
 
-Every control is a target of at least 24 by 24 pixels, as WCAG 2.5.8 measures it, and 44 on a touch screen, without changing the layout. [Keyboard shortcuts](../reference/keyboard-shortcuts.md) lists the keys, and a switch in their sheet turns every single-key shortcut off, for users who dictate to the browser or press keys by accident (WCAG 2.1.4).
+Controls have hit areas of at least 24 by 24 CSS pixels with a mouse and 44 by 44 with a coarse pointer. The sidebar rail is exempt because the top bar's toggle provides the same action. [Keyboard shortcuts](../reference/keyboard-shortcuts.md) lists the keys, and a switch in their sheet turns every single-key shortcut off, for users who dictate to the browser or press keys by accident (WCAG 2.1.4).
 
 ## Announcements
 
@@ -128,14 +117,14 @@ A tab of a form whose fields hold errors is named with its count, such as "Shipp
 
 ## Test your own parts
 
-Halogen's tests cover its pages and components. A [custom page](custom-pages.md), a [custom component](../extending/custom-components.md) or a theme of yours changes what the user meets, so test it the way Halogen tests its own: in a browser, with axe. With Playwright and `@axe-core/playwright`, a test of Shop's own page reads:
+Test your [custom pages](custom-pages.md), [custom components](../extending/custom-components.md) and themes in a browser. This Playwright test checks Shop's products list with `@axe-core/playwright`:
 
 ```ts {title="e2e/accessibility.spec.ts"}
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-test('the packing slip page has no serious violations', async ({ page }) => {
-    await page.goto('/admin/packing-slip');
+test('the products list has no serious violations', async ({ page }) => {
+    await page.goto('/admin/products');
     const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze();
@@ -146,7 +135,7 @@ test('the packing slip page has no serious violations', async ({ page }) => {
 });
 ```
 
-[Test in a browser](../testing/browser-tests.md) sets up the server, the database and the login such a test needs. axe finds about half of what WCAG asks. Tab through the page, zoom it, and listen to it with a screen reader as well.
+[Test in a browser](../testing/browser-tests.md) sets up the server, the database and the login such a test needs. Automated checks don't establish WCAG conformance. Tab through the page, zoom it, and listen to it with a screen reader as well.
 
 ## Why it works this way
 

@@ -1,6 +1,6 @@
 ---
 title: Require a subscription
-description: Give each tenant a billing page from your own payment provider, and keep an unsubscribed tenant's pages and writes closed until it pays.
+description: Add tenant billing through your payment provider and require subscriptions for selected pages and writes.
 type: how-to
 related:
   - panels/tenancy
@@ -19,56 +19,26 @@ Before you start: give the panel tenants, as [Multi-tenancy](tenancy.md) does wi
 
 ## Write a billing provider
 
-Halogen bundles no payment client. You implement `halogen::BillingProvider<T>` over whatever records your subscriptions, usually a table that your payment service's webhooks keep, and the panel does the rest the same way for every provider. Picture Shop as a platform that rents stores to merchants, each paying for its own:
+Implement `halogen::BillingProvider<T>` using your subscription records. Your payment service's webhooks can keep those records up to date. This provider checks a store's paid period:
 
 ```rust,standalone_crate {title="src/billing.rs"}
 # use app::*;
-# use halogen::{HasTenants, Tenant};
-# #[model(route_key = "slug")]
-# pub struct Store {
-#     pub id: i64,
-#     pub name: String,
-#     pub slug: String,
-# }
-# halogen::columns!(Store);
-# impl Tenant for Store {
-#     fn name(&self) -> String {
-#         self.name.clone()
-#     }
-# }
-# impl HasTenants<Store> for User {
-#     async fn tenants(&self) -> laravel::Result<Vec<Store>> {
-#         Store::query().get().await
-#     }
-#     async fn can_access_tenant(&self, _store: &Store) -> laravel::Result<bool> {
-#         Ok(true)
-#     }
-# }
-use halogen::{BillingProvider, Panel};
-use halogen_react::React;
+use halogen::BillingProvider;
 use laravel::http::{Redirect, Request, Response};
-use laravel::model::model;
 use laravel::prelude::IntoResponse;
 use laravel::time::Timestamp;
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-/// A store's paid period, which the payment service's webhook writes.
-#[model]
-pub struct Subscription {
-    pub id: i64,
-    pub store_id: i64,
-    pub ends_at: Timestamp,
-}
-
-halogen::columns!(Subscription);
+use crate::models::{Store, Subscription};
 
 /// The stores' billing: their subscriptions, and the payment service's portal.
 pub struct Subscriptions;
 
 impl BillingProvider<Store> for Subscriptions {
-    async fn billing(&self, store: &Store, _request: &Request) -> laravel::Result<Response> {
+    async fn billing(
+        &self,
+        store: &Store,
+        _request: &Request,
+    ) -> laravel::Result<Response> {
         let portal = format!("https://billing.example.com/portal/{}", store.slug);
         Ok(Redirect::to(portal).into_response())
     }
@@ -81,6 +51,50 @@ impl BillingProvider<Store> for Subscriptions {
             .await
     }
 }
+# fn main() {}
+```
+
+The panel takes the provider, and requires a subscription of every store:
+
+```rust,standalone_crate {title="src/admin/mod.rs"}
+# use app::*;
+# pub mod billing {
+#     use app::*;
+#     use halogen::BillingProvider;
+#     use laravel::http::{Redirect, Request, Response};
+#     use laravel::prelude::IntoResponse;
+#     use laravel::time::Timestamp;
+#
+#     use crate::models::{Store, Subscription};
+#
+#     /// The stores' billing: their subscriptions, and the payment service's portal.
+#     pub struct Subscriptions;
+#
+#     impl BillingProvider<Store> for Subscriptions {
+#         async fn billing(
+#             &self,
+#             store: &Store,
+#             _request: &Request,
+#         ) -> laravel::Result<Response> {
+#             let portal = format!("https://billing.example.com/portal/{}", store.slug);
+#             Ok(Redirect::to(portal).into_response())
+#         }
+#
+#         async fn is_subscribed(&self, store: &Store) -> laravel::Result<bool> {
+#             Subscription::query()
+#                 .filter(Subscription::store_id.eq(store.id))
+#                 .filter(Subscription::ends_at.gt(Timestamp::now()))
+#                 .exists()
+#                 .await
+#         }
+#     }
+# }
+use halogen::Panel;
+use halogen_react::React;
+
+use crate::billing::Subscriptions;
+use crate::models::{Store, User};
+use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
@@ -104,19 +118,21 @@ pub fn panel() -> Panel<User> {
 - gets a `402` from a request that expects JSON, such as a field's options;
 - never reaches the page's or the write's handler, so a write writes nothing.
 
-The billing page, the logout, the user's profile, the tenant's profile and the tenant menu's actions stay open, so a store can always reach its billing and its users their own account. The check runs after `IdentifyTenant` and after your `tenant_middleware` (see [Add middleware and change requests](middleware.md)).
+The billing page, logout, the user's account and profile, the tenant's profile and tenant menu actions are exempt from the subscription check. Their access policies still apply. The check runs after `IdentifyTenant` and after your `tenant_middleware` (see [Add middleware and change requests](middleware.md)).
 
 Filament has its provider return a middleware of the application's own. Halogen owns the middleware, `RequireTenantSubscription`, and asks the provider a typed question, so the redirect, the routes that stay open and the handling of Inertia are the same for every provider.
 
 ## Keep some pages open
 
-A resource or a page says otherwise for itself. `requires_tenant_subscription = false` keeps it open under a panel that requires a subscription, and `= true` requires one under a panel that doesn't, as Filament's `isTenantSubscriptionRequired()`. A store whose plan lapsed still reads the shared catalog:
+Resources and pages can override the panel's requirement. Set `requires_tenant_subscription = false` to keep one open, or `true` to require a subscription. For example, keep shared categories available when a store's plan lapses:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
-# use halogen::form::{Form, TextInput};
-# use halogen::table::{Table, TextColumn};
-# use crate::models::{Category, CategoryPolicy};
+use halogen::form::{Form, TextInput};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{Category, CategoryPolicy};
+
 #[halogen::resource(
     model = Category,
     policy = CategoryPolicy,
@@ -126,16 +142,18 @@ A resource or a page says otherwise for itself. `requires_tenant_subscription = 
     record_title_attribute = Category::name
 )]
 impl CategoryResource {
-#     fn form(form: Form<Category>) -> Form<Category> {
-#         form.components((TextInput::new(Category::name).required(),))
-#     }
-#     fn table(table: Table<Category>) -> Table<Category> {
-#         table.columns((TextColumn::new(Category::name),))
-#     }
-    // The form and the table stay as they are.
+    fn form(form: Form<Category>) -> Form<Category> {
+        form.components((TextInput::new(Category::name).required(),))
+    }
+
+    fn table(table: Table<Category>) -> Table<Category> {
+        table.columns((TextColumn::new(Category::name),))
+    }
 }
 # fn main() {}
 ```
+
+Related resources also count. A nested resource, relation page, relation manager or relationship field remains closed if any resource it reaches requires a subscription. Exempting the containing resource doesn't bypass that requirement.
 
 A schema page takes the same argument, `#[halogen::page(.., requires_tenant_subscription = false)]`. A custom page sets `const REQUIRES_TENANT_SUBSCRIPTION: Option<bool> = Some(false)`. A [record page](../resources/record-pages.md) needs what its resource needs, and a resource over a [record store](../resources/record-stores.md) says it the same way.
 

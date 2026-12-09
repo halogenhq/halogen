@@ -1,6 +1,6 @@
 ---
 title: Add middleware and change requests
-description: The middleware stack every panel request passes through, where your own middleware joins it, and the panel's settings for writes, uploads and files.
+description: Add middleware to panel requests and configure transactions, redirects, uploads and file retention.
 type: how-to
 related:
   - core-concepts/request-lifecycle
@@ -13,7 +13,7 @@ prerequisites:
 filament: Middleware
 ---
 
-Run your own middleware on the panel's requests, and set how the panel handles its writes, its uploads and the files they leave behind.
+Add middleware to Shop's panel requests and configure writes, uploads and file retention.
 
 Before you start: read [How a panel handles a request](../core-concepts/request-lifecycle.md) for where middleware sits between the route and the handler.
 
@@ -21,17 +21,19 @@ Before you start: read [How a panel handles a request](../core-concepts/request-
 
 A panel's routes stay out of your application's `web` group. They pass through a stack of the panel's own, in this order:
 
-1. **Every route of the panel**, the login page included: compression, encrypted cookies, the session, the request's [locale](languages.md) and [time zone](time-zones.md), the light or dark appearance, Inertia, and the CSRF check, which turns an expired page into a toast. Your `middleware(..)` runs last here.
+1. **The ordinary panel routes**, the login page included: compression, encrypted cookies, the session, the request's [locale](languages.md) and [time zone](time-zones.md), the light or dark appearance, Inertia, and the CSRF check, which turns an expired page into a toast. Your `middleware(..)` runs last here.
 2. **The routes of logged-in users**: `Authenticate`, which asks the panel's access rule, then your `auth_middleware(..)`, then the gates: a verified email, the second factor's challenge and set-up, and a recent password confirmation where a page asks for one.
 3. **The routes under a tenant**, in a panel with [tenants](tenancy.md): `IdentifyTenant`, then your `tenant_middleware(..)`, then the [subscription](tenant-billing.md) when the panel requires one.
 
-Every response carries the panel's strict Content Security Policy (see [Content Security Policy](../production/csp.md)). Your application's global middleware runs before all of it, as it does for every route.
+Readiness probes and CSP report endpoints bypass this stack and use their own throttles. CSP reports also have a body limit. Your application's global middleware runs before the panel's stack. Every panel response carries its Content Security Policy (see [Content Security Policy](../production/csp.md)).
 
 Never put a panel's routes in the `web` group, or add the framework's Inertia middleware around them: two nested Inertia middlewares answer every visit with `409` in a loop.
 
 ## Add middleware to every request
 
-`middleware(..)` adds your middleware to every route of the panel, the account pages included. It runs after Halogen's own, inside the session, the locale, Inertia and the CSRF check, so it can read the request's CSP nonce with `laravel::view::csp_nonce()`. A [Laravel for Rust middleware](https://laravel.com/rust/docs/0.x/middleware.md) is an async function marked `#[middleware]`. This one adds a `Server-Timing` header that the browser's developer tools show beside each of the panel's requests:
+`Panel::middleware(..)` adds middleware to the ordinary panel routes, including account pages. It runs inside Halogen's session, locale, Inertia and CSRF middleware. It can read the CSP nonce with `laravel::view::csp_nonce()`.
+
+A [Laravel for Rust middleware](https://laravel.com/rust/docs/0.x/middleware.md) is an async function marked `#[middleware]`. This example adds a `Server-Timing` header visible in the browser's developer tools:
 
 ```rust,standalone_crate {title="src/http/middleware/server_timing.rs"}
 # use app::*;
@@ -105,13 +107,13 @@ pub fn panel() -> Panel<User> {
 
 ## Change how writes behave
 
-These options apply to every resource of the panel:
+These options set defaults across the panel:
 
 | Method | Takes | Does |
 |---|---|---|
 | `database_transactions` | | Runs each write in a database transaction: the policy check, the validation, the resource's hooks and the write with the model's hooks, so a failure in any of them rolls it back |
 | `resource_create_page_redirect` | `RedirectPage` | Where every create page goes after it creates a record: `Edit` unless set, or `Index` or `View` |
-| `resource_edit_page_redirect` | `RedirectPage` | Where every edit page goes after a save |
+| `resource_edit_page_redirect` | `RedirectPage` | Where every edit page goes after a save: `Edit` unless set |
 | `unsaved_changes_alerts` | | Asks before leaving a create or edit form, or an action's modal, with unsaved changes, through a link, by closing the tab or by reloading it |
 | `without_history_encryption` | | Keeps the pages in the browser's history unencrypted, which a panel served over plain HTTP needs |
 
@@ -145,7 +147,7 @@ An update that carries the edit page's version runs in a transaction either way,
 | Method | Takes | Does |
 |---|---|---|
 | `max_pending_upload_bytes` | `u64` | Refuses an upload, with a `422` on the file, once one user's uploads that wait for a save would hold more than that many bytes |
-| `files_disk` | `impl Into<String>` | Keeps the panel's own files on that disk rather than the default one: uploads that wait for a save, and the files of exports and imports |
+| `files_disk` | `impl Into<String>` | Keeps the panel's own files on that disk rather than the default one: uploads that wait for a save, and exports and imports that set no `file_disk` of their own |
 | `allow_public_files_disk` | | Accepts a public disk for those files |
 | `exports_retention` | `Span` | Keeps the files of queued exports and imports for that long rather than a week |
 
@@ -171,8 +173,8 @@ pub fn panel() -> Panel<User> {
 ```
 
 - **Pending uploads.** Without `max_pending_upload_bytes`, the per-user throttle of 60 uploads a minute and each field's `max_size_kb` bound them.
-- **A private disk.** The panel serves its files only through its own authorized downloads, so the disk must be private. The panel fails to boot when the disk isn't configured, or when anyone may download its files, as from the `public` disk, unless `allow_public_files_disk()`. Use that only for a disk whose public URLs nobody can guess or list.
-- **Retention.** A download of an older file answers `410` with a page that says the file expired, even before the scheduled `halogen:prune` deletes it. The span counts days of 24 hours or shorter units. A span of months or years, whose length varies, or one that isn't positive, panics as the panel is built.
+- **A private disk.** The panel serves its files only through its own authorized downloads, so the disk must be private. The panel fails to boot when the disk isn't configured, or when anyone may download its files, as from the `public` disk, unless `allow_public_files_disk()`. The panel cannot inspect an S3 bucket's policy; check that the bucket is private yourself. Use the opt-out only for a disk whose public URLs nobody can guess or list.
+- **Retention.** A download of an older file answers `410` with a page that says the file expired, even before the scheduled `halogen:prune` deletes it. The span counts days of 24 hours or shorter units. A span of months or years has no fixed length and panics as the panel is built. The retention must be at least one second.
 
 [Store uploads and files](../production/files.md) covers the disks in production, and [Run queue workers, the scheduler and pruning](../production/workers.md) the pruning.
 

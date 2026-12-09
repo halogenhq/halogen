@@ -1,6 +1,6 @@
 ---
 title: Serve tenants on their own domains
-description: Answer each tenant on a host of its own, such as audio.shop.example.com, and own records through a join table that tenants share.
+description: Serve each store on its own host, share login cookies, and scope shared suppliers through tenant pivot ownership.
 type: how-to
 related:
   - panels/tenancy
@@ -13,7 +13,7 @@ prerequisites:
 filament: Tenancy
 ---
 
-Answer each store on a host of its own, `audio.shop.example.com/admin/orders` rather than `/admin/audio/orders`, and share records between some stores through a join table.
+Serve each store at a host such as `audio.shop.example.com/admin/orders`. Use pivot ownership to share suppliers between selected stores.
 
 Before you start: give the panel tenants, as [Multi-tenancy](tenancy.md) does with Shop's `Store`.
 
@@ -23,36 +23,11 @@ Before you start: give the panel tenants, as [Multi-tenancy](tenancy.md) does wi
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
-# use halogen::{HasTenants, Tenant};
-# use laravel::model::model;
-# impl Tenant for Store {
-#     fn name(&self) -> String {
-#         self.name.clone()
-#     }
-# }
-# impl HasTenants<Store> for User {
-#     async fn tenants(&self) -> laravel::Result<Vec<Store>> {
-#         Store::query().get().await
-#     }
-#     async fn can_access_tenant(&self, _store: &Store) -> laravel::Result<bool> {
-#         Ok(true)
-#     }
-# }
 use halogen::Panel;
 use halogen_react::React;
 
-use crate::models::User;
+use crate::models::{Store, User};
 use crate::policies::AdminPolicy;
-
-/// A store of the shop, found by its slug, which names its host.
-#[model(route_key = "slug")]
-pub struct Store {
-    pub id: i64,
-    pub name: String,
-    pub slug: String,
-}
-
-halogen::columns!(Store);
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
@@ -63,7 +38,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Everything [Multi-tenancy](tenancy.md) says about the requests under a tenant holds on the tenant's host. These rules are particular to hosts:
+Tenant scoping and authorization also apply on tenant hosts. Domain routing adds these rules:
 
 - **The host names the tenant.** Its `{tenant}` label is the tenant's route key. A domain parameter captures one label of the host and names no binding field, so the tenant model sets its route key, as `#[model(route_key = "slug")]` does, in place of the panel's `tenant_slug_attribute`. A store whose route key isn't one label of a host, made of letters, digits, `-` and `_`, has no host, and the tenant menu leaves it out.
 - **It fails closed.** A host whose store doesn't exist, or that the user doesn't belong to, answers `404`, as a tenant's path does. A tenant's pages answer on its host alone, so `/admin/audio/orders` and `/admin/orders` on any other host answer `404` too.
@@ -74,11 +49,11 @@ Everything [Multi-tenancy](tenancy.md) says about the requests under a tenant ho
 
 The login on the panel's host holds on the tenants' hosts once the session cookie reaches them. Set `SESSION_DOMAIN` to their parent domain, with its leading dot:
 
-```shell
+```dotenv {title=".env"}
 SESSION_DOMAIN=.shop.example.com
 ```
 
-In production, Laravel for Rust answers only the host of `APP_URL` and its subdomains. Hosts beyond those, such as a store on a domain of its own, are among the application's [trusted hosts](https://laravel.com/rust/docs/0.x/middleware.md#trusting-hosts). The list replaces the default, so it names `APP_URL`'s host too:
+In production, Laravel for Rust answers only the host of `APP_URL` and its subdomains, so with `APP_URL=https://shop.example.com` every store's host is answered. When `APP_URL` names another domain, such as the storefront's `https://store.example.org`, the panel's hosts join the application's [trusted hosts](https://laravel.com/rust/docs/0.x/middleware.md#trusting-hosts). The list replaces the default, so it names `APP_URL`'s host too:
 
 ```rust,standalone_crate {title="src/app.rs"}
 # use app::*;
@@ -87,7 +62,11 @@ use laravel::foundation::ApplicationBuilder;
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure().with_middleware(|middleware, _| {
-        middleware.trust_hosts(["shop.example.com", "*.shop.example.com"]);
+        middleware.trust_hosts([
+            "store.example.org",
+            "shop.example.com",
+            "*.shop.example.com",
+        ]);
     })
 }
 # fn main() {}
@@ -113,42 +92,15 @@ In tests, `app.halogen().tenant(&audio)` reaches a tenant's host as it reaches a
 
 ## Own records through a join table
 
-A record that some stores share and others don't is owned through a join table to the tenants. A supplier that delivers to the audio and the home stores, and not to a third, is one:
+Use a join table when selected stores share a record. For example, a supplier can deliver to two stores without appearing in every store:
 
 ```rust,standalone_crate {title="src/admin/resources/suppliers.rs"}
 # use app::*;
-# use halogen::Tenant;
-# #[model(route_key = "slug")]
-# pub struct Store {
-#     pub id: i64,
-#     pub name: String,
-#     pub slug: String,
-# }
-# halogen::columns!(Store);
-# impl Tenant for Store {
-#     fn name(&self) -> String {
-#         self.name.clone()
-#     }
-# }
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use laravel::auth::policy;
-use laravel::model::{BelongsToMany, model};
 
-use crate::models::User;
-
-/// A supplier of the stores it delivers to, linked to each through `store_supplier`.
-#[model]
-pub struct Supplier {
-    pub id: i64,
-    pub name: String,
-    pub email: String,
-
-    #[belongs_to_many]
-    pub stores: BelongsToMany<Store>,
-}
-
-halogen::columns!(Supplier);
+use crate::models::{Store, Supplier, User};
 
 pub struct SupplierPolicy;
 
@@ -196,7 +148,7 @@ impl SupplierResource {
 # fn main() {}
 ```
 
-The resource keeps the suppliers that the join table links to the request's store, and a supplier linked to another store alone answers `404`. Each supplier it creates is linked to the request's store, whatever the input says, so linking a supplier to a second store is your own code's work, such as an action that attaches it.
+The resource keeps the suppliers that the join table links to the request's store, and a supplier linked to another store alone answers `404`. Creating a supplier attaches it to the request's store regardless of the input. Write an action or other application code to attach it to another store.
 
 The join table holds the two keys and no columns of its own. A `#[belongs_to_many]` relation whose join table carries columns, such as each store's own terms with the supplier, doesn't compile as `tenant_ownership_relationship`, and the compiler's note names what the resource takes. A relation to another model than the tenants' doesn't compile either.
 
