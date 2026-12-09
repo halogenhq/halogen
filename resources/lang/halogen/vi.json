@@ -15,6 +15,7 @@
     "layout.user_menu.logout": "Đăng xuất",
 
     "pages.dashboard.title": "Bảng điều khiển",
+    "tenancy.waiting": "Bạn chưa thuộc ấn phẩm nào. Khi một biên tập viên thêm bạn vào một ấn phẩm, bạn sẽ thấy ấn phẩm đó tại đây.",
 
     "auth.login.title": "Đăng nhập vào tài khoản của bạn",
     "auth.login.description": "Nhập :login và mật khẩu để đăng nhập",

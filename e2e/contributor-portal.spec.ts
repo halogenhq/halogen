@@ -1,10 +1,11 @@
 // The contributors' portal at `/write`, in Vietnamese: a writer asks for the portal, logs in on the magazine's login
-// page, `/login`, and lands under The Forge, the title they write for, where their posts list their own pitches and
-// drafts alone; and a new freelance writer signs up from the login page, verifies their address with the link that the
-// portal mails, and finds no title to write for until an editor adds them to one. The verification link comes from the
-// emails that the `log` mailer writes to the server's stderr, in SERVER_LOG; the server runs with
-// `QUEUE_CONNECTION=sync` and `APP_URL` set to its own URL, for which the link is signed. The pitches and the new
-// writer are unique to the run.
+// page, `/login`, and lands on their drafts under The Forge, the title they write for, where their posts list their
+// own pitches and drafts alone, and the staff's Calendar shows the month's meetups in the portal's top bar; a new
+// freelance writer signs up from the login page, verifies their address with the link that the portal mails, and
+// reads that they wait for an editor until one adds them to a title; and a returning writer follows the sign-up's
+// link back to the magazine's login. The verification link comes from the emails that the `log` mailer writes to
+// the server's stderr, in SERVER_LOG; the server runs with `QUEUE_CONNECTION=sync` and `APP_URL` set to its own URL,
+// for which the link is signed. The pitches and the new writer are unique to the run.
 import { readFileSync } from 'node:fs';
 
 import type { Page } from '@playwright/test';
@@ -19,14 +20,17 @@ function links(pattern: RegExp) {
     return [...log.matchAll(pattern)].map((match) => match[0].replaceAll('&amp;', '&'));
 }
 
-/** Asks for the portal as a guest and logs in as `email` on the magazine's login page, which leads back to it. */
+/**
+ * Asks for the portal as a guest and logs in as `email` on the magazine's login page, which leads back to it, where
+ * the writer starts on their drafts.
+ */
 async function logInToThePortal(page: Page, email: string) {
     await page.goto('/write');
     await page.waitForURL('/login');
     await page.getByLabel('Email address').fill(email);
     await page.getByLabel('Password').fill('password');
     await page.getByRole('button', { name: 'Log in' }).click();
-    await page.waitForURL('/write/forge');
+    await page.waitForURL('/write/forge/drafts');
 }
 
 /** Pitches an idea titled `title` from the writer's posts in the portal, where a new post starts as a pitch. */
@@ -54,7 +58,15 @@ test('a writer logs in at /login and finds their own pitches and drafts alone', 
     await expect(records(table).filter({ hasText: `The colleague's pitch ${run}` })).toHaveCount(0);
 });
 
-test('a new freelance writer signs up, verifies their address and waits for a title', async ({ page, run }) => {
+test("a writer finds the month's meetups on the portal's Calendar", async ({ page }) => {
+    await logInToThePortal(page, 'contributor@example.com');
+
+    await page.getByRole('link', { name: 'Gặp mặt' }).first().click();
+    await page.waitForURL('/write/forge/calendar');
+    await expect(page.getByRole('navigation', { name: 'Months' })).toBeVisible();
+});
+
+test('a new freelance writer signs up, verifies their address and waits for an editor', async ({ page, run }) => {
     const email = `freelance-${run}@example.com`;
     const verifyLinks = /https?:\/\/[^\s"'\\]+\/verify-email\/\d+\/[^\s"'\\]+/g;
 
@@ -75,7 +87,14 @@ test('a new freelance writer signs up, verifies their address and waits for a ti
     await expect.poll(() => links(verifyLinks).length, { message: `a new link in ${serverLog}` }).toBeGreaterThan(sent);
     await page.goto(links(verifyLinks).at(-1)!);
 
-    // No title has them yet: an editor adds them to the ones they write for.
+    // No title has them yet: the portal says that they wait for an editor to add them to the ones they write for.
     await page.waitForURL('/write');
-    await expect(page.getByRole('heading', { name: 'Không có quyền truy cập' })).toBeVisible();
+    await expect(page.getByText('Bạn chưa thuộc ấn phẩm nào.', { exact: false })).toBeVisible();
+});
+
+test("the sign-up's login link leads a returning writer to the magazine's login", async ({ page }) => {
+    await page.goto('/write/register');
+    await page.getByRole('link', { name: 'Đăng nhập' }).click();
+    await page.waitForURL('/login');
+    await expect(page.getByLabel('Email address')).toBeVisible();
 });

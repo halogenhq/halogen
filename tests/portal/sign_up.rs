@@ -1,6 +1,7 @@
 //! The portal's sign-up at `/write/register` (P51's `Registration`): a new freelance writer opens their account in
-//! Vietnamese, joins as a contributor of no publication, verifies their address, and writes in the portal once an
-//! editor adds them to a title.
+//! Vietnamese, joins as a contributor of no publication, verifies their address, reads that they wait for an editor,
+//! and starts on their drafts once an editor adds them to a title. A returning writer follows its link to the
+//! magazine's login.
 
 use app::models::{Role, User};
 use app::write::{DraftResource, Write};
@@ -34,7 +35,26 @@ async fn the_sign_up_speaks_the_portals_words(app: Application) -> laravel::Resu
         .equals("form.components.1.label", "Họ và tên")
         .equals("form.components.1.helperText", "Tên in dưới các bài viết của bạn.")
         .equals("form.components.2.name", "email")
-        .equals("loginUrl", serde_json::Value::Null);
+        .equals("loginUrl", "http://localhost/write");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_sign_ups_login_link_leads_a_returning_writer_to_the_magazines_login(
+    app: Application,
+) -> laravel::Result<()> {
+    let sign_up = app.get("/write/register").await.assert_halogen();
+    let version = sign_up.page().version.clone();
+
+    // The link is a visit of the portal's own page, which the browser loads in full, since the magazine's login page
+    // is no page of the panel's, and which sends a guest there.
+    app.get("/write")
+        .header("x-inertia", "true")
+        .header("x-inertia-version", &version)
+        .await
+        .assert_status(409)
+        .assert_header("x-inertia-location", "http://localhost/write");
+    app.get("/write").await.assert_redirect_to("/login");
     Ok(())
 }
 
@@ -72,8 +92,13 @@ async fn a_new_writer_writes_in_the_portal_once_verified_and_added_to_a_title(ap
         .await
         .assert_redirect_to("/write");
     assert!(User::find_or_fail(lan.id).await?.email_verified_at.is_some());
-    // No title has her yet, so the portal has nothing for her to write for.
-    app.get("/write").with_cookies_from(&asked).await.assert_forbidden();
+    // No title has her yet, so the portal tells her that she waits for an editor.
+    let waiting = app.get("/write").with_cookies_from(&asked).await;
+    waiting.assert_forbidden();
+    waiting.assert_halogen().component("Halogen/Error").equals(
+        "error.message",
+        "Bạn chưa thuộc ấn phẩm nào. Khi một biên tập viên thêm bạn vào một ấn phẩm, bạn sẽ thấy ấn phẩm đó tại đây.",
+    );
 
     let forge = forge().await?;
     forge.users().attach(&lan).await?;
@@ -81,6 +106,11 @@ async fn a_new_writer_writes_in_the_portal_once_verified_and_added_to_a_title(ap
         .with_cookies_from(&asked)
         .await
         .assert_redirect_to("/write/forge");
+    // The portal has no dashboard: she starts on her drafts.
+    app.get("/write/forge")
+        .with_cookies_from(&asked)
+        .await
+        .assert_redirect_to("/write/forge/drafts");
     app.halogen()
         .panel::<Write>()
         .tenant(&forge)

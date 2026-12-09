@@ -38,8 +38,12 @@ async fn a_writer_logs_in_on_the_magazines_page_and_reads_the_portal_in_vietname
         .await
         .assert_redirect_to("/write/forge");
 
-    // The portal speaks Vietnamese whatever the writer chose for `/admin`.
-    let portal = app.get("/write/forge").with_cookies_from(&logged_in).await;
+    // The portal has no dashboard: a writer starts on their drafts, in Vietnamese whatever they chose for `/admin`.
+    app.get("/write/forge")
+        .with_cookies_from(&logged_in)
+        .await
+        .assert_redirect_to("/write/forge/drafts");
+    let portal = app.get("/write/forge/drafts").with_cookies_from(&logged_in).await;
     portal
         .assert_halogen()
         .equals("panel.path", "/write/forge")
@@ -54,7 +58,7 @@ async fn a_writer_logs_in_on_the_magazines_page_and_reads_the_portal_in_vietname
 async fn the_portal_lets_in_the_writers_alone(app: Application) -> laravel::Result<()> {
     for role in [Role::Author, Role::Contributor] {
         let writer = staff(role).await?;
-        app.get("/write/forge").acting_as(&writer).await.assert_ok();
+        app.get("/write/forge/drafts").acting_as(&writer).await.assert_ok();
     }
     // The rest of the staff work for The Forge too, in `/admin`.
     for role in [Role::Admin, Role::Editor, Role::Moderator, Role::Viewer] {

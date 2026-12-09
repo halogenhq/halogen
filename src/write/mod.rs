@@ -7,7 +7,7 @@ mod portal;
 mod sign_up;
 
 use halogen::custom::CustomPage;
-use halogen::{AssetModule, Panel, PanelId};
+use halogen::{AssetModule, Panel, PanelId, ResourcePage};
 use halogen_react::React;
 use laravel::http::middleware::CacheHeaders;
 
@@ -30,9 +30,10 @@ impl PanelId for Write {
 pub const PATH: &str = "/write";
 
 /// The portal, in Vietnamese only, with its own words from the [`Portal`] catalog. It has no login page of its own:
-/// writers log in on the magazine's login page, `/login`, which links new freelance writers to the portal's sign-up.
-/// A writer works under each publication they write for, as `/write/forge`, and a freelance writer whom no editor
-/// added to one yet finds nothing to write for.
+/// writers log in on the magazine's login page, `/login`, which links new freelance writers to the portal's sign-up,
+/// whose own link to log in leads back there. A writer works under each publication they write for and starts on
+/// their drafts, as `/write/forge/drafts`, and a freelance writer whom no editor added to one yet reads that they
+/// wait for an editor.
 pub fn panel() -> Panel<User, Write> {
     Panel::new(PortalPolicy::view_portal)
         .id::<Write>()
@@ -43,6 +44,8 @@ pub fn panel() -> Panel<User, Write> {
         .registration::<SignUpPage>()
         .email_verification()
         .tenant::<Publication>()
+        // The portal has no dashboard: a writer comes to write.
+        .home_url_using(|_| DraftResource::url_in::<Write>(ResourcePage::Index))
         .locale("vi")
         .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
         .catalog::<Portal>()
