@@ -19,10 +19,7 @@ Before you start: Halogen is installed, as [Installation](installation.md) descr
 laravel halogen:install --agents
 ```
 
-The installer writes Halogen's agent skill into your project:
-
-- `.agents/skills/halogen/SKILL.md`, which teaches an agent Halogen's conventions, the three levels at which mistakes surface, and the Halogen name of each Filament concept, with a table of where each topic's docs are;
-- `.agents/skills/halogen/scripts/docs-path.sh`, which prints where the docs of your Halogen version are.
+The installer writes `.agents/skills/halogen/SKILL.md`. It describes Halogen's conventions and points the agent at the shared documentation index and each page's Markdown.
 
 Agents that read skills from `.agents/skills/` find it there. For an agent that reads another folder, link it, as `ln -s ../.agents/skills .claude/skills` does for one that reads `.claude/skills`.
 
@@ -30,15 +27,9 @@ The skill is yours to edit. A later run leaves a file you changed as it is and s
 
 ## Point the agent at the docs of your version
 
-An agent that writes Halogen code from memory mixes versions. The `halogen` crate ships these docs, as Markdown, in its `docs/` folder, so the copy in your Cargo registry matches the code you compile. The skill's script finds it:
+Read the resolved `halogen` version in `Cargo.lock`, then give the agent [the documentation index](https://halogenhq.dev/llms.txt). Use the site's version switcher to select that release and follow its index and page links. The crate contains source code; the site serves the documentation from the repository's top-level `docs/` directory.
 
-```shell
-.agents/skills/halogen/scripts/docs-path.sh
-```
-
-It prints the `docs` folder of the `halogen` package that `cargo metadata` resolves for your project. The dependency may come from the registry, a git checkout or a path. The script needs `cargo`, `rustc` and `python3` on the `PATH`, and runs from anywhere inside the project. The skill tells the agent to read the page for its task before writing code, then check signatures in the same crate's source or on [docs.rs](https://docs.rs/halogen).
-
-## Serve the docs to an agent on the web
+The skill tells the agent to read the task's page before writing code, then check signatures in the resolved crate's source or on [docs.rs](https://docs.rs/halogen). In a Halogen checkout, an agent can read `docs/` directly.
 
 The site serves every page to agents as Markdown, from the same files:
 
@@ -76,7 +67,7 @@ The server's tools only read:
 
 | Tool | Takes | Returns |
 |---|---|---|
-| `search-docs` | A query, and optionally a page | Sections of the docs bundled with your installed `halogen`, each with its page, heading and an excerpt |
+| `search-docs` | A query, and optionally a page | Sections of the documentation for your installed version of `halogen`, each with its page, heading and an excerpt |
 | `read-doc` | A page, and optionally a heading | That page, or that section of it, whole |
 | `list-resources` | | Every panel, and in each its resources with their slugs, models, policies, pages and relation managers, and its plugins |
 | `describe-resource` | A panel and a resource | The resource's fields, columns, filters, actions and widgets as declared, with their options, and which policy method decides each ability |
@@ -95,19 +86,15 @@ Names, labels and messages in the tools' answers come from your code and configu
 
 The skill carries these rules; repeat them in your project's agent instructions when the agent doesn't load skills:
 
-- Read the docs page for the task, from `docs-path.sh` or `search-docs`, before writing code. Don't infer an API from Filament.
+- Read the docs page for the task, from the versioned site index or `search-docs`, before writing code. Don't infer an API from Filament.
 - Port Filament code by concept, not method by method: [Filament to Halogen](../reference/filament-map.md) maps the names, and many Filament options have a typed form in Halogen.
 - Check work at each level: `cargo check` for the types, `cargo test` for the boot check and the smoke tests that [Smoke-test every resource](../testing/smoke-tests.md) describes, and `laravel halogen:doctor` against the database, as [Check a release with `halogen:doctor`](../production/doctor.md) describes.
 
 ## Troubleshooting
 
-### `docs-path.sh` says the halogen package isn't found
-
-"halogen package not found in cargo metadata": the project doesn't depend on `halogen`, or the script ran outside the project. Run it from the project, after `cargo add halogen halogen-react`.
-
 ### The agent uses an API your version doesn't have
 
-It read docs of another version, often `main` or memory. Point it at the folder that `docs-path.sh` prints, or at the `llms.txt` of your release.
+It read docs of another version, often `main` or memory. Read the resolved version in `Cargo.lock` and point the agent at that release's documentation index.
 
 ### The MCP server lists no tools
 

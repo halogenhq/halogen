@@ -14,6 +14,3 @@ pub mod testing;
 pub mod write;
 
 pub use app::{configure, create};
-
-#[cfg(doctest)]
-mod docs;

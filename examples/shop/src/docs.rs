@@ -45,6 +45,7 @@ mod notifications;
 mod panels;
 mod production;
 mod project;
+mod readmes;
 mod realtime_and_collaboration;
 mod reference;
 mod resources;

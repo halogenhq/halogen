@@ -73,7 +73,7 @@ It never overwrites a file that exists, so a second run changes nothing, and it 
 | `--collaboration` | The model and migration of the [collaborative fields'](../realtime-and-collaboration/collaborative-editing.md) drafts |
 | `--ai` | The models and migrations of the [personal access tokens](../ai-and-apis/access.md) and the [OAuth server's](../ai-and-apis/oauth.md) clients, consents, codes and tokens |
 | `--assistant` | The model and the `halogen_conversations` migration of the [assistant's](../ai-and-apis/assistant.md) conversations |
-| `--agents` | The `halogen` agent skill in `.agents/skills/halogen/`, with the script that finds these docs for your locked version, and prints the command that registers [`halogen:mcp`](#halogenmcp) with your agent |
+| `--agents` | The `halogen` agent skill in `.agents/skills/halogen/`, with links to the version-matched site index and per-page Markdown, and prints the command that registers [`halogen:mcp`](#halogenmcp) with your agent |
 
 Each model goes in `src/models/`, exported from `src/models/mod.rs`, with its migration in `database/migrations/`. A user-owned store's `user_id` has the type of `User`'s key and cascades on delete. Collaborative drafts belong to a panel, resource, record and field instead. Each flag prints the line that turns its feature on in the panel.
 

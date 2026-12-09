@@ -4,7 +4,7 @@ Every page of Halogen's documentation, by section, in the order the sidebar show
 
 - **Page** is the file under `docs/`, without `.md`, and the page's URL under `/docs/`. A section's first page is its folder's `index.md`.
 - **Type**: T tutorial, H how-to, C concept, R reference; "C·overview" for a section's opening page.
-- **Source** is what the page is written from: the old guide's page and anchor in `crates/halogen/docs/`, a phase spec in `roadmap/phases/` (written as specified, in the present tense), or "new".
+- **Source** is what the page is written from: an original research reference from the guide's Git history, a phase spec in `roadmap/phases/` (written as specified, in the present tense), or "new".
 - A **bold row** is a subgroup of the sidebar, a separator in the folder's `meta.json`.
 
 The folders and their `meta.json` files hold this order. A page added beyond this outline (another upgrade guide, say) goes in its folder's `meta.json` and in this file in the same change.
@@ -18,7 +18,7 @@ The folders and their `meta.json` files hold this order. A page added beyond thi
 | `getting-started/quickstart` | Quickstart | T | In 15 minutes, a working Products resource with a form, a table, a policy and a passing smoke test. | `installation.md#your-first-resource` |
 | `getting-started/coming-from-filament` | Halogen for Filament developers | C | What carries over, what changes and why: typed columns, `new`, policies on every read, Inertia and React instead of Livewire, compile and boot errors; links to the full map in Reference. | `positioning.md`, P19 translation table |
 | `getting-started/new-to-laravel` | Halogen for Rust developers | C | What Laravel for Rust gives a panel (models, policies, providers, Inertia, queues), what an admin panel is, and which Laravel for Rust pages to read first. | new |
-| `getting-started/coding-agents` | Building with coding agents | H | `halogen:install --agents`, the skill, the version-matched docs in the crate, `llms.txt`, and the dev-time MCP server. | `installation.md#coding-agents`; P57 |
+| `getting-started/coding-agents` | Building with coding agents | H | `halogen:install --agents`, the skill, the version-matched documentation on the site, `llms.txt`, and the dev-time MCP server. | `installation.md#coding-agents`; P57 |
 | `getting-started/example-apps` | Shop and The Forge | C | Shop, the store every sample and the tutorial are written over (its models, roles and logins), and The Forge, the reference app that uses every feature, with its live instance; how to read either to see a feature in place. | `examples/shop/README.md`, `README.md#about-the-examples`, demo README |
 
 ## 2. Tutorial: build the Shop (`tutorial/`)

@@ -125,6 +125,8 @@ A dated entry records repository history. The local `v0.1.0` tag marks milestone
 
 ### Changed
 
+- **Documentation:** one set of pages lives in top-level `docs/`, with compiled Shop samples and site Markdown for people and agents. The crate excludes the guide; `halogen:install --agents` points to its site index.
+
 - **Halogen runs on Laravel for Rust 0.3.** It requires `laravel-rust` 0.3.0 or later, below 0.4, and the migrations that `halogen:install` writes take `Transaction`. `halogen` enables laravel-rust's `database` feature and names no driver, which the application's driver feature completes, its fields, columns and entries take `laravel::db::Json` columns, and a `RichEditor` or a `CodeEditor` that holds any JSON binds to a `serde_json::Value` column.
 - **An expired CSRF token is laravel-rust's `TokenMismatch`,** a `403` with `X-CSRF-Error: token-mismatch`: a visit keeps its page with Halogen's toast, and a policy's `403` never shows it. A collaborative field's sync tries again after one rather than taking it as a refusal.
 - **The framework's debug page of a server error goes out under the panel's Content Security Policy,** since laravel-rust 0.3 puts the request's nonce on it.
@@ -261,7 +263,7 @@ The first public release.
 - **Commands**
   - `halogen:install` scaffolds the panel and its access policy.
   - `halogen:install --saved-views` writes the model and the migration of the users' saved views of the lists.
-  - `halogen:install --agents` writes an agent skill that translates Filament into Halogen, with a script that finds the docs bundled in the installed crate.
+  - `halogen:install --agents` writes an agent skill that points at the shared site documentation, its `llms.txt` index and per-page Markdown.
   - `make:halogen-resource {model} --generate` writes a resource from the model struct.
   - Register them with `HalogenServiceProvider::<React>`, which names the renderer that `halogen:install` writes into the panel.
 

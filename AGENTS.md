@@ -70,7 +70,7 @@ Rebuild and commit `crates/halogen-react/dist` and the demo's theme (`npm --pref
   - Wire types come from Rust: ts-rs writes the schema's and the pages' props into `packages/core/src/schema.gen.ts`, beside core's hand-written types; a renderer keeps only its framework's types.
   - Flash messages use `inertia::flash("toast", ..)`.
 - **User docs and skills:**
-  - This covers `docs/**`, `crates/halogen/docs/**`, the READMEs, `SECURITY.md`, the skills under `.agents/skills/**` and the bundled skill in `crates/halogen/resources/agents/**`.
+  - This covers `docs/**`, the READMEs, `SECURITY.md`, the skills under `.agents/skills/**` and the bundled skill in `crates/halogen/resources/agents/**`.
   - A change that touches one of these pages rewrites the whole page. Re-read it and write it top to bottom as one coherent text that describes the current state, as if it were written for the first time.
   - Never patch: no appended sections or paragraphs bolted on beside the old text, no "Update:" or dated notes, and no "now", "new", "no longer" or "previously" wording.
   - History lives in git and `CHANGELOG.md`.

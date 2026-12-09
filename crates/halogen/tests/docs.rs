@@ -3,10 +3,6 @@
 //! front matter is whole, its relative links and anchors resolve, its Rust samples compile as doctests of
 //! Shop (`examples/shop/src/docs/`) unless they wait on a phase that isn't done, and its prose holds none
 //! of the skill's rejected words.
-//!
-//! The old guide in `crates/halogen/docs/` keeps its own checks below until `docs/` replaces it: its
-//! samples compile in The Forge (`examples/demo/src/docs.rs`), and its links resolve. A link that leaves
-//! the crate is absolute, so that its pages and the crate's README work from the published crate too.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -338,7 +334,10 @@ fn every_page_has_its_front_matter() {
                     relative(page)
                 ));
             }
-            if !body.trim().is_empty() && keys.get("description").is_none_or(String::is_empty) {
+            if body.trim().is_empty() {
+                problems.push(format!("{}: write the page body", relative(page)));
+            }
+            if keys.get("description").is_none_or(String::is_empty) {
                 problems.push(format!("{}: no description", relative(page)));
             }
             problems
@@ -538,119 +537,23 @@ fn anchors_follow_github_and_custom_ids() {
     assert_eq!(anchors, expected.into_iter().map(str::to_owned).collect());
 }
 
-// The old guide in `crates/halogen/docs/`, until `docs/` replaces it.
-
-fn old_docs_dir() -> PathBuf {
-    crate_dir().join("docs")
-}
-
-fn demo_dir() -> PathBuf {
-    crate_dir().join("../../examples/demo")
-}
-
-fn old_pages() -> Vec<PathBuf> {
-    let mut pages: Vec<_> = fs::read_dir(old_docs_dir())
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .filter(|path| path.extension().is_some_and(|extension| extension == "md"))
-        .collect();
-    pages.sort();
-    pages
-}
-
-fn file_name(path: &Path) -> String {
-    path.file_name().unwrap().to_string_lossy().into_owned()
-}
-
-#[test]
-fn every_old_page_compiles_its_samples_in_the_reference_app() {
-    let listed = fs::read_to_string(demo_dir().join("src/docs.rs")).unwrap();
-    let missing: Vec<_> = old_pages()
-        .iter()
-        .map(|page| file_name(page))
-        .filter(|page| !listed.contains(&format!("\"crates/halogen/docs/{page}\"")))
-        .collect();
-    assert!(
-        missing.is_empty(),
-        "list these pages in examples/demo/src/docs.rs: {missing:?}"
-    );
-}
-
-#[test]
-fn no_old_rust_sample_is_ignored() {
-    let ignored: Vec<_> = old_pages()
-        .iter()
-        .flat_map(|page| {
-            let markdown = fs::read_to_string(page).unwrap();
-            let name = file_name(page);
-            markdown
-                .lines()
-                .enumerate()
-                .filter(|(_, line)| {
-                    let info = line.trim_start().trim_start_matches("```");
-                    line.trim_start().starts_with("```") && info.starts_with("rust") && info.contains("ignore")
-                })
-                .map(|(number, _)| format!("{name}:{}", number + 1))
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    assert!(ignored.is_empty(), "every Rust sample compiles: {ignored:?}");
-}
-
-/// A sample is written as code in the reader's own crate (`use crate::models::…`), which can't resolve once rustdoc
-/// merges the samples into one crate, and that failed merge costs rustc far longer than the samples themselves.
-#[test]
-fn every_old_rust_sample_is_its_own_crate() {
-    let merged: Vec<_> = old_pages()
-        .iter()
-        .flat_map(|page| {
-            let markdown = fs::read_to_string(page).unwrap();
-            let name = file_name(page);
-            markdown
-                .lines()
-                .enumerate()
-                .filter(|(_, line)| {
-                    let info = line.trim_start().trim_start_matches("```");
-                    line.trim_start().starts_with("```")
-                        && info.starts_with("rust")
-                        && !info
-                            .split(',')
-                            .any(|attr| matches!(attr, "standalone_crate" | "test_harness"))
-                })
-                .map(|(number, _)| format!("{name}:{}", number + 1))
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    assert!(
-        merged.is_empty(),
-        "mark these samples `rust,standalone_crate` (or `rust,no_run,test_harness`): {merged:?}"
-    );
-}
-
-#[test]
-fn the_links_between_the_old_pages_resolve() {
-    let broken: Vec<_> = old_pages()
-        .iter()
-        .flat_map(|page| broken_links(page, &crate_dir(), false))
-        .collect();
-    assert!(broken.is_empty(), "broken links: {broken:#?}");
-}
-
 #[test]
 fn the_readmes_and_the_coverage_map_links_resolve() {
     let repository = repository();
     let mut broken = broken_links(&crate_dir().join("README.md"), &crate_dir(), false);
     broken.extend(broken_links(&repository.join("README.md"), &repository, false));
-    broken.extend(broken_links(&demo_dir().join("README.md"), &repository, false));
+    broken.extend(broken_links(
+        &repository.join("examples/demo/README.md"),
+        &repository,
+        false,
+    ));
     assert!(broken.is_empty(), "broken links: {broken:#?}");
 }
 
-/// Every feature that the reference app places links the page that documents it. The planned
-/// phases' features aren't built, so their pages don't exist yet, and the indexes are the app's own
-/// schema, not a feature of the panel.
+/// Each placed feature links to the documentation that explains it.
 #[test]
 fn each_row_of_the_coverage_map_links_its_page() {
-    let readme = fs::read_to_string(demo_dir().join("README.md")).unwrap();
+    let readme = fs::read_to_string(repository().join("examples/demo/README.md")).unwrap();
     let map = readme
         .split_once("## Coverage map")
         .and_then(|(_, map)| map.split_once("\n## ").map_or(Some(map), |(map, _)| Some(map)))
@@ -669,7 +572,7 @@ fn each_row_of_the_coverage_map_links_its_page() {
                 && !line.starts_with("| Feature |")
                 && !line.starts_with("| Helpers |")
         })
-        .filter(|line| !line.contains("](../../crates/halogen/docs/"))
+        .filter(|line| !line.contains("](../../docs/"))
         .map(str::to_owned)
         .collect();
     assert!(unlinked.is_empty(), "link each row to its docs page: {unlinked:#?}");

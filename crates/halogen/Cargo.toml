@@ -9,7 +9,7 @@ license.workspace = true
 repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
-include = ["/src", "/resources", "/docs", "/README.md", "/LICENSE.md"]
+include = ["/src", "/resources", "/README.md", "/LICENSE.md"]
 
 [features]
 default = ["xlsx", "custom-components", "generators", "passkeys"]

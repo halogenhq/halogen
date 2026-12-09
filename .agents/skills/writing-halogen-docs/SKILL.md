@@ -20,7 +20,7 @@ Three files in this skill hold the rest:
 - **The tutorial builds Shop.** Its chapters start from a new Laravel for Rust app and end at `examples/shop`'s finished state, so its last chapter's code is Shop's code.
 - **The structure is [outline.md](outline.md)**, not Laravel's, Filament's or the old guide's.
 - **A page is written whole.** Writing or changing a page means writing it top to bottom as one coherent text that describes Halogen as it is: no appended sections, no "Update:" notes, no "now", "new", "no longer" or "previously". History lives in git, `CHANGELOG.md` and the upgrade guides.
-- **The old guide is a source, not a draft.** `crates/halogen/docs/*.md` (the outline's Source column names the page and anchor) holds facts and verified samples; mine them, then write the page fresh in this skill's templates and voice, over Shop. That folder is retired once `docs/` is complete.
+- **Verify shipped behavior in code.** Read the builders, handlers and tests for the documented API. The outline's source column records the original research references; top-level `docs/` is the documentation source. Read unbuilt APIs from the phase specs and decisions.
 
 ## Files
 

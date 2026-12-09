@@ -28,7 +28,7 @@ The panel serves the bundle from the binary at `/vendor/halogen-react/`: the ent
 
 ## What it hosts
 
-The renderer draws every page, field, column, entry, widget and action that Halogen has, and the host's custom components in two forms: React components that the host's asset module registers, which `make:halogen-component` and `make:halogen-page --custom` write from this crate's TypeScript templates, and the framework-free custom elements that every renderer hosts, such as a plugin's components that must run under any renderer. Halogen's [plugins guide](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/plugins.md) shows both, and the [renderers guide](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/renderers.md) the contract that this crate keeps.
+The renderer draws every page, field, column, entry, widget and action that Halogen has, and the host's custom components in two forms: React components that the host's asset module registers, which `make:halogen-component` and `make:halogen-page --custom` write from this crate's TypeScript templates, and the framework-free custom elements that every renderer hosts, such as a plugin's components that must run under any renderer. Halogen's [plugins guide](https://halogenhq.dev/docs/extending/build-a-plugin) shows both, and the [renderers guide](https://halogenhq.dev/docs/extending/renderers) the contract that this crate keeps.
 
 ## Conformance
 

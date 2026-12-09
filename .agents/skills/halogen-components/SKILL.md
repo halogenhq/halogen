@@ -34,7 +34,7 @@ The frontend half obeys D57: no UI framework outside a renderer. A type comes fr
 | The schema corpus | `packages/conformance/corpus/v{VERSION}`, written from the real builders by `crates/halogen/tests/corpus.rs`, with cases for every built-in (D31) |
 | The reference app | `examples/demo/src/admin/**` for the staff's panel, `examples/demo/src/write/**` for the contributors' portal, the tests of the feature's domain area, and the coverage map in `examples/demo/README.md` |
 | The compile-fail tests | `crates/halogen/tests/ui/*.rs` for the builders, `crates/halogen-macros/tests/ui/*.rs` for the macros, the tenant arguments among them (`tenant_*.rs`) |
-| The user docs | The page of `crates/halogen/docs/` where a reader would look for the feature |
+| The user docs | The page of top-level `docs/` where a reader would look for the feature, following `writing-halogen-docs` |
 
 ## The Rust builder
 

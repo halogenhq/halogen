@@ -18,7 +18,7 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 
 Try it on [the live demo](https://demo.halogenhq.dev).
 
-> **Status:** a preview. The 0.x releases may change the public API from one minor version to the next, as the [upgrade guide](crates/halogen/docs/upgrade.md) describes, and the [roadmap](roadmap/README.md) lists what comes before 1.0.
+> **Status:** a preview. The 0.x releases may change the public API from one minor version to the next, as the [upgrade guide](docs/project/upgrade/0-2.md) describes, and the [roadmap](roadmap/README.md) lists what comes before 1.0.
 
 ```shell
 cargo add halogen halogen-react
@@ -33,22 +33,22 @@ use halogen::table::{IconColumn, Table, TextColumn};
 use halogen::Panel;
 use halogen_react::React;
 
-use crate::models::{Post, PostPolicy, User};
+use crate::models::{Product, ProductPolicy, User};
 use crate::policies::AdminPolicy;
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
-impl PostResource {
-    fn form(form: Form<Post>) -> Form<Post> {
+#[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
+impl ProductResource {
+    fn form(form: Form<Product>) -> Form<Product> {
         form.components((
-            TextInput::new(Post::title).required().max_length(255),
-            Toggle::new(Post::published),
+            TextInput::new(Product::name).required().max_length(255),
+            Toggle::new(Product::featured),
         ))
     }
 
-    fn table(table: Table<Post>) -> Table<Post> {
+    fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
-            TextColumn::new(Post::title).sortable().searchable(),
-            IconColumn::new(Post::published).boolean(),
+            TextColumn::new(Product::name).sortable().searchable(),
+            IconColumn::new(Product::featured).boolean(),
         ))
     }
 }
@@ -57,24 +57,24 @@ impl PostResource {
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
         .renderer::<React>()
-        .resource::<PostResource>()
+        .resource::<ProductResource>()
 }
 # fn main() {}
 ```
 
-`PostPolicy` authorizes every read and write of the resource. The macro calls its methods directly, so a missing one is a compile error. Writes go through the model's own setters, so your model's hooks and events run, and each page receives only the attributes it shows. Before a release, `laravel halogen:doctor` compares your resources with the database's tables and flags the defaults that are unsafe outside local development.
+`ProductPolicy` authorizes every read and write of the resource. The macro calls its methods directly, so a missing one is a compile error. Writes go through the model's own setters, so your model's hooks and events run, and each page receives only the attributes it shows. Before a release, `laravel halogen:doctor` compares your resources with the database's tables and flags the defaults that are unsafe outside local development.
 
 For what Halogen doesn't draw, such as a map or a calendar, you write a component of your own: for the panel's renderer, or as a standard custom element that any renderer hosts. A Rust struct types its props, and both sides read that one definition.
 
 ## Documentation
 
-The documentation is Markdown in [`crates/halogen/docs`](crates/halogen/docs/README.md). It ships inside the crate, so the copy in your Cargo registry matches the version you compile against, and CI compiles every code sample in it as a doctest of the reference app.
+Read the documentation at [halogenhq.dev](https://halogenhq.dev/docs/getting-started/index), or its Markdown source in [`docs/`](docs/getting-started/index.md). The pages are versioned with the code. Every Rust sample of a shipped API compiles as a doctest of [Shop](examples/shop/README.md), the store that the tutorial builds. Samples of APIs specified by the roadmap carry their phase IDs in front matter and are ignored by rustdoc. Coding agents read the same pages through [llms.txt](https://halogenhq.dev/llms.txt) and per-page Markdown.
 
-- [Installation](crates/halogen/docs/installation.md), [Resources](crates/halogen/docs/resources.md) and [Panel configuration](crates/halogen/docs/panel.md)
-- [Fields](crates/halogen/docs/fields.md), [Columns](crates/halogen/docs/columns.md), [Filters](crates/halogen/docs/filters.md), [Actions](crates/halogen/docs/actions.md), [Entries](crates/halogen/docs/entries.md), [Plugins](crates/halogen/docs/plugins.md) and [Renderers](crates/halogen/docs/renderers.md)
-- [Security](crates/halogen/docs/security.md), [Testing](crates/halogen/docs/testing.md) and [Deployment](crates/halogen/docs/deployment.md)
-- [Upgrade guide](crates/halogen/docs/upgrade.md) and [Version support](crates/halogen/docs/version-support.md)
-- [Contributing](crates/halogen/docs/contributing.md) and [Halogen and its alternatives](crates/halogen/docs/positioning.md)
+- [Installation](docs/getting-started/installation.md), [Resources](docs/resources/index.md) and [Panel configuration](docs/panels/index.md)
+- [Fields](docs/forms/index.md), [Columns](docs/tables/index.md), [Filters](docs/tables/filters.md), [Actions](docs/actions/index.md), [Entries](docs/infolists/index.md), [Plugins](docs/extending/build-a-plugin.md) and [Renderers](docs/extending/renderers.md)
+- [Security](docs/production/security.md), [Testing](docs/testing/index.md) and [Deployment](docs/production/deployment.md)
+- [Upgrade guide](docs/project/upgrade/0-2.md) and [Version support](docs/project/versions.md)
+- [Contributing](docs/project/contributing.md) and [Halogen and its alternatives](docs/project/alternatives.md)
 
 The reference app is [The Forge](examples/demo/README.md), in `examples/demo`: a software magazine whose newsroom, events and audience use every feature where the magazine needs it. Its coverage map links each feature to the page that documents it, and [demo.halogenhq.dev](https://demo.halogenhq.dev) runs it with a test account filled in.
 
@@ -86,7 +86,7 @@ The reference app is [The Forge](examples/demo/README.md), in `examples/demo`: a
 
 ## Security
 
-Report a vulnerability privately, as [`SECURITY.md`](SECURITY.md) describes. The [security guide](crates/halogen/docs/security.md) covers what the panel protects by default and what remains your application's job.
+Report a vulnerability privately, as [`SECURITY.md`](SECURITY.md) describes. The [security guide](docs/production/security.md) covers what the panel protects by default and what remains your application's job.
 
 ## License
 
