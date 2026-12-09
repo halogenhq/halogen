@@ -9,8 +9,10 @@
 //!   `#[halogen::access_token(user = User)]` and `halogen:install --ai` writes.
 //! - [`Mcp`] holds the panel's settings of its AI access: the tokens' prefix and longest lifetime,
 //!   and the origins its MCP server accepts besides its own.
+//! - [`oauth`] is the panel's authorization server: clients' metadata documents.
 
 mod access;
+pub mod oauth;
 mod scope;
 mod tokens;
 

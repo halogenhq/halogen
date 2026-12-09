@@ -87,6 +87,9 @@ crc32fast = "1.5.6"
 webauthn-rs = { version = "0.6.2", default-features = false, features = ["danger-allow-state-serialisation"], optional = true }
 # A passkey's user handle, which the authenticator keeps for the user.
 uuid = { version = "1.29.3", features = ["v5"], optional = true }
+# Resolves the host of a client's metadata document or of an identity provider's JWK set on the runtime's
+# resolver, so that the fetch refuses a private, loopback or link-local address.
+tokio = { version = "1.54.1", default-features = false, features = ["net"] }
 
 # laravel-rust's `database` types build beside a driver, which an application picks; the API docs take one.
 [package.metadata.docs.rs]
