@@ -52,7 +52,7 @@ impl<U: PanelUser, P: PanelId> Middleware for Authenticate<U, P> {
             if *request.method() == Method::GET && !request.prefetch() {
                 request.session()?.put("url.intended", request.full_url());
             }
-            return Ok(Redirect::to(self.0.login_url()).into_response());
+            return self.0.redirect_to_own_page(self.0.login_url(), StatusCode::FOUND);
         };
         let denied = |method: &Method, path: &str| -> laravel::Result<AuthorizationDenied> {
             Ok(AuthorizationDenied {
@@ -109,5 +109,5 @@ pub(crate) fn deny_guest<U: PanelUser>(
         return Err(denial);
     }
     request.session()?.put("url.intended", request.full_url());
-    Ok(Redirect::to(panel.login_url()).into_response())
+    panel.redirect_to_own_page(panel.login_url(), StatusCode::FOUND)
 }

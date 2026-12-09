@@ -1,6 +1,7 @@
 use laravel::auth::{Auth, Authenticatable};
 use laravel::cache;
 use laravel::hash::Password;
+use laravel::http::StatusCode;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit, TooManyAttempts};
@@ -148,11 +149,14 @@ pub async fn login<P: Login, I: PanelId>(
     Ok(Redirect::intended(dashboard::show::<P::User, I>, ()))
 }
 
+/// Logs the user out, `POST {panel}/logout`, and under a tenant `POST {panel}/{tenant}/logout`, and
+/// takes them to the panel's login page, on the panel's own host: from a tenant's host under a tenant
+/// domain, through a full page load.
 pub async fn logout<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     auth: Auth<U>,
     Authenticated(user): Authenticated<U>,
-) -> laravel::Result<Redirect> {
+) -> laravel::Result<Response> {
     auth.logout().await?;
     dispatch_security(LoggedOut {
         panel: panel.path.to_string(),
@@ -160,7 +164,7 @@ pub async fn logout<U: PanelUser, I: PanelId>(
     })
     .await;
     inertia::clear_history()?;
-    Ok(Redirect::to(panel.login_url()))
+    panel.redirect_to_own_page(panel.login_url(), StatusCode::FOUND)
 }
 
 /// The login page `P`'s form, in the request's locale.

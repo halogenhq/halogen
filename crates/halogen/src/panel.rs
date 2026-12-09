@@ -2120,6 +2120,26 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         }
     }
 
+    /// A redirect with `status` to `url`, one of the panel's own pages, which stay on the panel's host.
+    /// With a [tenant domain](Self::tenant_domain), the request may come from a tenant's host, from
+    /// which an Inertia visit can't follow a redirect to another origin, so the panel sends any
+    /// request there through a full page load (`inertia::location`).
+    ///
+    /// # Errors
+    ///
+    /// Fails on a route without Inertia's middleware.
+    pub(crate) fn redirect_to_own_page(
+        &self,
+        url: String,
+        status: laravel::http::StatusCode,
+    ) -> laravel::Result<laravel::http::Response> {
+        use laravel::http::IntoResponse;
+        match self.tenancy.domain {
+            Some(_) => Ok(laravel::inertia::location(url)?.into_response()),
+            None => Ok(laravel::http::Redirect::to(url).status(status).into_response()),
+        }
+    }
+
     /// What keeps the panel's multi-factor authentication from working: a panel without a
     /// [`profile`](Self::profile) has nowhere to turn a provider on.
     pub(crate) fn multi_factor_authentication_problem(&self) -> Option<String> {

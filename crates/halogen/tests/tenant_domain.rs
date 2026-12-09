@@ -283,3 +283,30 @@ async fn a_guest_logs_in_on_the_panels_own_host(app: Application) {
         .await
         .assert_redirect_to("http://localhost/admin/login");
 }
+
+#[laravel::test(app = create)]
+async fn an_inertia_visit_leaves_a_tenants_host_for_the_login_in_full(app: Application) {
+    let version = app
+        .halogen()
+        .tenant(&FORGE)
+        .page::<Masthead>()
+        .acting_as(&EDITOR)
+        .await
+        .assert_halogen()
+        .page()
+        .version
+        .clone();
+    app.get("http://forge.example.com/admin/masthead")
+        .header("x-inertia", "true")
+        .header("x-inertia-version", version.clone())
+        .await
+        .assert_status(409)
+        .assert_header("x-inertia-location", "http://localhost/admin/login");
+    app.post("http://forge.example.com/admin/logout")
+        .header("x-inertia", "true")
+        .header("x-inertia-version", version)
+        .acting_as(&EDITOR)
+        .await
+        .assert_status(409)
+        .assert_header("x-inertia-location", "http://localhost/admin/login");
+}
