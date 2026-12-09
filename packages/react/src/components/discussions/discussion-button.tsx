@@ -14,7 +14,8 @@ const DiscussionSheet = lazy(() =>
 /**
  * The Discussion button of a page's header, with how many of the others' messages the user hasn't seen, which opens
  * the discussion's sheet beside the page. The count starts after the newest message that the user saw in this browser,
- * and the server counts it only once the discussion's newest message is one the user hasn't seen.
+ * and the server counts it only once the discussion's newest message is one the user hasn't seen. Below `sm` it keeps
+ * its icon and its count alone, named by its label, so that the page's own actions keep their room on a phone.
  */
 export function DiscussionButton({ discussion }: { discussion: Discussion }) {
     const t = useTranslator();
@@ -48,7 +49,7 @@ export function DiscussionButton({ discussion }: { discussion: Discussion }) {
                 onClick={() => setOpen(true)}
             >
                 <MessageCircleIcon aria-hidden />
-                {t('discussions.button')}
+                <span className="max-sm:sr-only">{t('discussions.button')}</span>
                 {unread > 0 && (
                     <Badge variant="secondary" aria-hidden>
                         {unread}

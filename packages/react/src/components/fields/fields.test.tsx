@@ -1650,6 +1650,29 @@ describe('RichEditorField', () => {
         await waitFor(() => expect(editor.textContent).toBe(''));
     });
 
+    it('looks and reads as read-only and as disabled, without a toolbar, as the other controls do', async () => {
+        const look = async (component: RichEditor, disabled = false) => {
+            controlled('<p>Hello</p>', (props) => <RichEditorField component={component} {...props} />, { disabled });
+            const editor = await screen.findByRole('textbox', { name: 'Body' });
+            const state = {
+                frame: editor.closest('.border-input')!.className,
+                disabled: editor.getAttribute('aria-disabled'),
+                readOnly: editor.getAttribute('aria-readonly'),
+                editable: editor.getAttribute('contenteditable'),
+                toolbar: screen.queryByRole('toolbar') !== null,
+            };
+            cleanup();
+            return state;
+        };
+        const readOnly = await look({ ...body, readOnly: true });
+        expect(readOnly).toMatchObject({ disabled: null, readOnly: 'true', editable: 'false', toolbar: false });
+        expect(readOnly.frame).toContain('border-dashed');
+        const disabled = await look(body, true);
+        expect(disabled).toMatchObject({ disabled: 'true', readOnly: null, editable: 'false', toolbar: false });
+        expect(disabled.frame).toContain('bg-inset!');
+        expect(disabled.frame).not.toContain('opacity-50');
+    });
+
     it('attaches an uploaded image with its token, and keeps one too large from uploading', async () => {
         const request = vi.fn().mockResolvedValue({ status: 200, data: '{"token":"tok"}', headers: {} });
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);

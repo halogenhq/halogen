@@ -861,6 +861,18 @@ describe('the selection bar', () => {
         expect(screen.getByRole('textbox', { name: t('table.search') })).not.toBeNull();
         expect(document.activeElement?.tagName).toBe('CAPTION');
     });
+
+    // A column's own search sits below the toolbar's row, so it stays, and the rows stay where they are.
+    it('leaves the columns’ own searches in place while records are selected', async () => {
+        const table = renderTable(undefined, {
+            searchable: true,
+            columns: [column('title', 'Title'), { ...column('status', 'Status'), searchableIndividually: true }],
+        } as Partial<Resource['table']>);
+        await act(() => vi.dynamicImportSettled());
+        fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
+        await screen.findByRole('region', { name: 'Selected posts' });
+        expect(screen.getByRole('textbox', { name: 'Search Status' })).not.toBeNull();
+    });
 });
 
 describe('the rows’ actions and measures', () => {
