@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{m as t,o as n}from"./app-Dy0Ety6W.js";var r=e(n(),1);function i(e){return(0,r.jsx)(t,{...e,component:`Halogen/Resources/Create`,pageProps:a})}function a(e,t){return{...t,resource:e.resource,formActions:{},headerActions:[],actionStates:{}}}export{i as t};

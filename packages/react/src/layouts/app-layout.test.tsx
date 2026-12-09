@@ -168,6 +168,12 @@ describe('a panel without navigation or without the topbar', () => {
         expect(crumbs.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Toggle Sidebar', expanded: true })).toBeTruthy();
     });
+
+    it('heads the content with the breadcrumbs alone without either', () => {
+        renderLayout('/admin/categories/1/edit', { withoutNavigation: true, withoutTopbar: true });
+        expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Toggle Sidebar' })).toBeNull();
+    });
 });
 
 describe('the topbar (U9)', () => {

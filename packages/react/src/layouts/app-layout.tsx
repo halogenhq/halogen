@@ -140,7 +140,7 @@ export default function AppLayout({
                                 <ContentBreadcrumbs
                                     title={title}
                                     breadcrumbs={crumbs}
-                                    withToggle={!!panel.withoutTopbar}
+                                    withToggle={!!panel.withoutTopbar && place !== 'none'}
                                 />
                             )
                         }
@@ -193,7 +193,8 @@ function MobileSidebar() {
 
 /**
  * The breadcrumbs at the head of the page's header, where the topbar holds the navigation or the panel has no topbar,
- * then after the toggle of the sidebar, which a sidebar that never collapses has only where it opens over the page.
+ * then after the toggle of the sidebar, which a sidebar that never collapses has only where it opens over the page, and
+ * a panel without navigation, which has no sidebar, never has.
  */
 function ContentBreadcrumbs({
     title,
