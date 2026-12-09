@@ -1,0 +1,20 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "StatsOverviewWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "stats": [
+                {
+                    "label": "Returns",
+                    "value": 4,
+                    "description": "Up from 1",
+                    "color": "danger"
+                }
+            ]
+        }
+    }
+}

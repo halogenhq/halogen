@@ -103,7 +103,7 @@ Shared widget options are in [Write a widget](write-a-widget.md#place-and-load-a
 
 Pass the stats in the order readers should see them. Each becomes a separate card.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="Two stat cards, Warehouses showing 2 and Carrier showing Parcelway."}
 # use app::*;
 # use halogen::widgets::{Stat, StatsOverviewWidget};
 # fn overview() -> StatsOverviewWidget {
@@ -167,7 +167,7 @@ impl Widget for CustomerSpend {
 
 Supply a label and a value computed by your application. The value can be a number or text.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A stat card labelled Carrier that shows Parcelway."}
 # use app::*;
 # use halogen::widgets::Stat;
 # fn stat() -> Stat {
@@ -297,7 +297,7 @@ Stat::count::<Customer>()
 
 Format the value with an ISO 4217 currency code, such as `"USD"`. Halogen uppercases the code and requires three ASCII letters; an invalid code panics when the stat is built.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A stat card labelled Shipping, this month that shows $1,250.50."}
 # use app::*;
 # use halogen::widgets::Stat;
 # fn stat() -> Stat {
@@ -320,7 +320,7 @@ Format the stat's value using a BCP 47 language tag such as `"vi-VN"`, overridin
 
 Place an icon beside the label.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A stat card labelled Customers with a people icon, showing 60."}
 # use app::*;
 # use halogen::widgets::Stat;
 # use halogen::Icon;
@@ -336,7 +336,7 @@ Stat::new("Customers", 60).icon(Icon::Users)
 
 Add supporting text below the value and comparison.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A stat card labelled Returns showing 4, with Last 30 days under the figure."}
 # use app::*;
 # use halogen::widgets::Stat;
 # fn stat() -> Stat {
@@ -388,7 +388,7 @@ let stat = Stat::count::<Order>()
 
 Set the description and sparkline to one of the panel's [colors](../panels/colors.md). Comparison colors follow the direction of change independently.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A stat card labelled Returns showing 4, with Up from 1 under the figure in red."}
 # use app::*;
 # use halogen::widgets::Stat;
 # use halogen::Color;

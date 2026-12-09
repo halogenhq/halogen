@@ -1,0 +1,28 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "ChartWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "type": "bar",
+            "labels": [
+                "Mon",
+                "Tue",
+                "Wed"
+            ],
+            "datasets": [
+                {
+                    "label": "Orders",
+                    "data": [
+                        12.0,
+                        9.0,
+                        15.0
+                    ]
+                }
+            ]
+        }
+    }
+}

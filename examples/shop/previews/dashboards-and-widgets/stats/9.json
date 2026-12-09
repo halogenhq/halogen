@@ -1,0 +1,21 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "StatsOverviewWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "stats": [
+                {
+                    "label": "Shipping, this month",
+                    "value": 1250.5,
+                    "numeric": {
+                        "currency": "USD"
+                    }
+                }
+            ]
+        }
+    }
+}

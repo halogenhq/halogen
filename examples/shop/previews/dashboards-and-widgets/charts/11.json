@@ -1,0 +1,20 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "ChartWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "type": "bar",
+            "labels": [],
+            "datasets": [],
+            "emptyState": {
+                "heading": "Nothing sold yet",
+                "description": "Units show here once an order holds the product.",
+                "icon": "package"
+            }
+        }
+    }
+}
