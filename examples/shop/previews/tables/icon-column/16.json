@@ -27,7 +27,7 @@
                 {
                     "component": "IconColumn",
                     "name": "contact_channels",
-                    "label": "Reach by",
+                    "label": "Via",
                     "sortable": false,
                     "searchable": false,
                     "toggleable": false,
@@ -47,6 +47,7 @@
                             "icon": "phone"
                         }
                     ],
+                    "size": "2xl",
                     "wrap": true
                 }
             ],

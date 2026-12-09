@@ -1,0 +1,23 @@
+{
+    "toasts": [
+        {
+            "title": "Order #10263 created",
+            "status": "success",
+            "actions": [
+                {
+                    "name": "view-order",
+                    "label": "View order",
+                    "requiresConfirmation": false,
+                    "url": "/admin/orders/10263"
+                },
+                {
+                    "name": "dismiss",
+                    "label": "Dismiss",
+                    "view": "button",
+                    "requiresConfirmation": false,
+                    "shouldClose": true
+                }
+            ]
+        }
+    ]
+}

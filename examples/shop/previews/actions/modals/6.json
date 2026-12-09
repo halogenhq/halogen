@@ -1,26 +1,50 @@
 {
     "actions": [
         {
-            "name": "restock-and-activate",
-            "label": "Restock and activate",
-            "icon": "circle-check",
+            "name": "restock",
+            "label": "Restock",
+            "icon": "package-plus",
             "requiresConfirmation": false,
             "schema": [
                 {
                     "component": "TextInput",
-                    "minValue": 1,
+                    "suffix": "units",
                     "name": "quantity",
-                    "label": "Quantity",
+                    "label": "Units received",
                     "required": true,
                     "type": "number",
-                    "inputMode": "numeric"
+                    "inputMode": "numeric",
+                    "minValue": 1,
+                    "maxValue": 10000
                 }
             ],
-            "modalDescription": "The product goes on sale with these units.",
-            "modalWidth": "2xl"
+            "modalSubmitActionLabel": "Add to stock",
+            "modalWidth": "2xl",
+            "extraFooterActions": [
+                {
+                    "name": "restock-and-activate",
+                    "label": "Restock and activate",
+                    "icon": "circle-check",
+                    "requiresConfirmation": false,
+                    "schema": [
+                        {
+                            "component": "TextInput",
+                            "minValue": 1,
+                            "name": "quantity",
+                            "label": "Quantity",
+                            "required": true,
+                            "type": "number",
+                            "inputMode": "numeric"
+                        }
+                    ],
+                    "modalDescription": "The product goes on sale with these units.",
+                    "modalWidth": "2xl",
+                    "hasRecordModal": true
+                }
+            ]
         }
     ],
-    "open": "restock-and-activate",
+    "open": "restock",
     "resource": {
         "v": 1,
         "slug": "products",

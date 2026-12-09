@@ -13,7 +13,7 @@ prerequisites:
 filament: IconColumn
 ---
 
-`IconColumn` displays scalar values, boolean states, list items and relationship existence as icons.
+`IconColumn` represents scalar values, booleans, list items and the existence of related records with icons.
 
 ## Usage
 
@@ -47,7 +47,7 @@ impl OrderResource {
 # fn main() {}
 ```
 
-`OrderStatus` supplies shared mappings through `HasIcon` and `HasColor`, keeping status displays consistent. A value without an icon appears as a dash.
+Use `OrderStatus`'s `HasIcon` and `HasColor` mappings to share the status appearance across the panel. Values without an icon mapping display a dash.
 
 **Binds to:** any column through `new`, a list through [`IconColumn::list`](#iconcolumnlist), or a relation through [`IconColumn::exists`](#iconcolumnexists).
 
@@ -87,13 +87,13 @@ error[E0277]: a boolean component can't show a column of type `i32`
 | [`wrap`](#wrap) | | Wraps a list's icons onto more lines |
 | [`IconColumn::exists`](#iconcolumnexists) | a relation | A check when the record has related records |
 
-Shared labels, widths and visibility are documented in [Column basics](column-basics.md).
+For labels, widths and visibility, use [Column basics](column-basics.md).
 
 ## Icons by value
 
 ### `icons`
 
-Map typed values to icons. Later entries replace earlier ones for the same value. Use a built-in variant such as `Icon::Truck` or an asset-module name such as `Icon::custom("gift-wrap")`. [Icons](../panels/icons.md) covers registration. An icon's accessible name is its value.
+Map each typed value to an icon. A later entry for a value replaces its earlier mapping. Use `Icon::Truck` for a built-in icon or `Icon::custom("gift-wrap")` for an asset-module icon. [Icons](../panels/icons.md) describes registration. The value supplies the accessible name.
 
 ```rust,standalone_crate {preview="A Status column with a truck for Shipped, a package for Processing and a clock for Pending."}
 # use app::models::Order;
@@ -113,7 +113,7 @@ IconColumn::new(Order::status).icons([
 
 ### `colors`
 
-Map typed values to panel [colors](../panels/colors.md). Unmapped icons inherit the text color; this mapping makes the pending order's clock amber.
+Map values to panel [colors](../panels/colors.md). Icons without a color mapping inherit the text color. This mapping colors the pending order’s clock amber.
 
 ```rust,standalone_crate {preview="A Status column with an amber clock for Pending and a truck and package in the text color."}
 # use app::models::{Order, OrderStatus};
@@ -130,7 +130,7 @@ IconColumn::new(Order::status)
 
 ### `size`
 
-Choose an `IconSize`, ranging from `ExtraSmall` at 12 pixels to `TwoExtraLarge` at 32 pixels. Unspecified icons are 20 pixels.
+Set an `IconSize` between `ExtraSmall` at 12 pixels and `TwoExtraLarge` at 32 pixels. The renderer uses 20 pixels when no size is set.
 
 ```rust,standalone_crate {preview="A Status column of small icons in the text color: a truck, a package and a clock."}
 # use app::models::{Order, OrderStatus};
@@ -149,7 +149,7 @@ IconColumn::new(Order::status)
 
 ### `boolean`
 
-Show `true` as a success check and `false` as a danger cross. The accessible names are localized **Yes** and **No**. This method requires a `bool` column.
+Render `true` as a green success check and `false` as a red danger cross. Their accessible names are the localized **Yes** and **No**. The column must hold `bool`.
 
 ```rust,standalone_crate {preview="A Featured column with a green check for the headphones and a red cross for the earbuds."}
 # use app::models::Product;
@@ -163,7 +163,7 @@ IconColumn::new(Product::featured).boolean();
 
 ### `true_icon`
 
-Replace the icon for `true` and enable boolean rendering.
+Set the icon for `true`. Calling this method also enables boolean rendering.
 
 ```rust,standalone_crate {preview="A Featured column with a green star for the headphones and a red cross for the earbuds."}
 # use app::models::{Product};
@@ -178,7 +178,7 @@ IconColumn::new(Product::featured).true_icon(Icon::Star);
 
 ### `false_icon`
 
-Replace the icon for `false` and enable boolean rendering.
+Set the icon for `false`. Calling this method also enables boolean rendering.
 
 ```rust,standalone_crate {preview="A Featured column with a green check for the headphones and a red minus for the earbuds."}
 # use app::models::{Product};
@@ -193,7 +193,7 @@ IconColumn::new(Product::featured).false_icon(Icon::Minus);
 
 ### `true_color`
 
-Choose the color for `true` and enable boolean rendering.
+Set the color for `true`. Calling this method also enables boolean rendering.
 
 ```rust,standalone_crate {preview="A Featured column with an amber check for the headphones and a red cross for the earbuds."}
 # use app::models::{Product};
@@ -208,7 +208,7 @@ IconColumn::new(Product::featured).true_color(Color::Warning);
 
 ### `false_color`
 
-Choose the color for `false` and enable boolean rendering.
+Set the color for `false`. Calling this method also enables boolean rendering.
 
 ```rust,standalone_crate {preview="A Featured column with a green check for the headphones and a gray cross for the earbuds."}
 # use app::models::{Product};
@@ -223,11 +223,11 @@ IconColumn::new(Product::featured).false_color(Color::Gray);
 
 ## Icons per record
 
-Closures run on the server for each returned row. Their icons and colors override scalar value mappings; returning `None` keeps the mapping. A closure can read attributes absent from the table. List items retain their value mappings.
+The server runs these closures for each returned row. A scalar override replaces its value mapping; `None` keeps the mapping. Closures can read attributes outside the table. List items keep their value mappings.
 
 ### `icon_using`
 
-Choose a scalar cell icon from its complete record.
+Choose a scalar cell’s icon from its record.
 
 ```rust,standalone_crate
 # use app::models::{Order, OrderStatus};
@@ -248,7 +248,7 @@ IconColumn::new(Order::status)
 
 ### `color_using`
 
-Choose a scalar cell color from its complete record.
+Choose a scalar cell’s color from its record.
 
 ```rust,standalone_crate
 # use app::models::{Order, OrderStatus};
@@ -271,7 +271,7 @@ IconColumn::new(Order::status)
 
 ### `tooltip_using`
 
-Supply hover and focus text for a scalar cell. Return `String` or `Option<String>` to explain a status icon.
+Return a `String` or `Option<String>` for the scalar icon’s hover and focus text.
 
 ```rust,standalone_crate
 # use app::models::{Order, OrderStatus};
@@ -290,7 +290,7 @@ IconColumn::new(Order::status)
 
 ### `sortable`
 
-Enable sorting by a stored scalar value. List and existence columns cannot use this method. [Sort a table](sort.md) describes the URL and sort levels.
+Allow sorting by the stored scalar value. Lists and existence columns cannot sort. [Sort a table](sort.md) describes sort levels and query strings.
 
 ```rust,standalone_crate {preview="A Status column with a sortable header above a truck, a package and a clock."}
 # use app::models::{Order, OrderStatus};
@@ -305,7 +305,7 @@ IconColumn::new(Order::status).icons(OrderStatus::icons()).sortable();
 
 ## IconColumn::list
 
-Draw one icon per list item. `icons` and `colors` accept the item type, such as `ContactChannel`. Empty lists show a dash. `size` and `wrap` control the arrangement; lists cannot sort.
+Render one icon for each item in a list. `icons` and `colors` take the item type, such as `ContactChannel`. An empty list displays a dash. Set `size` and `wrap` to control the icons’ arrangement. List columns cannot sort.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="Customers with a Reach by column of small icons: a mail and a speech bubble for Ethan Carter, a mail for Poppy Turner."}
 # use app::*;
@@ -340,11 +340,11 @@ impl CustomerResource {
 
 ### `wrap`
 
-Allow list icons to continue onto more lines in a narrow cell. This method belongs to `IconColumn::list`. The narrow width makes Ethan's two contact icons wrap:
+Let a list continue onto additional lines when the cell is narrow. This method belongs to `IconColumn::list`. Here, the two 32-pixel icons exceed the width of the **Via** header, so Ethan’s mail and speech bubble occupy separate lines:
 
-```rust,standalone_crate {preview="Customer names beside a narrow Reach by column with Ethan Carter’s mail and speech bubble icons side by side and Poppy Turner’s mail icon."}
+```rust,standalone_crate {preview="Customer names beside a narrow Via column with Ethan Carter’s mail and speech bubble icons on separate lines and Poppy Turner’s mail icon."}
 # use app::*;
-use halogen::table::{IconColumn, Table, TextColumn};
+use halogen::table::{IconColumn, IconSize, Table, TextColumn};
 use crate::models::*;
 use halogen::HasIcon;
 
@@ -352,8 +352,9 @@ fn table(table: Table<Customer>) -> Table<Customer> {
     table.columns((
         TextColumn::new(Customer::name),
         IconColumn::list(Customer::contact_channels)
-            .label("Reach by")
+            .label("Via")
             .icons(ContactChannel::icons())
+            .size(IconSize::TwoExtraLarge)
             .width("1%")
             .wrap(),
     ))
@@ -365,9 +366,9 @@ fn table(table: Table<Customer>) -> Table<Customer> {
 
 ## IconColumn::exists
 
-Draw a boolean check or cross for whether related records exist. Boolean appearance methods apply. The resource names the column `{relation}_exists`, such as `orders_exists`, and loads the page's answers with one additional query.
+Show a boolean check or cross for the presence of related records. Boolean appearance methods apply. The resource names the column `{relation}_exists`, such as `orders_exists`, and loads the page’s answers in one additional query.
 
-[Relationship and aggregate columns](relationship-columns.md) covers other aggregates.
+[Relationship and aggregate columns](relationship-columns.md) describes the other aggregates.
 
 ```rust,standalone_crate {preview="A Has ordered column with a green check for both customers."}
 # use app::models::Customer;
@@ -381,7 +382,7 @@ IconColumn::exists(Customer::orders).label("Has ordered");
 
 ## Testing
 
-Scalar closures put their results in each record's `$cells` key. Cells without overrides omit their entry. Use [`equals`](../testing/tables.md) to inspect those values:
+Scalar closures serialize their overrides into each record’s `$cells` key. A cell without overrides has no entry. Assert the resulting values with [`equals`](../testing/tables.md):
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;

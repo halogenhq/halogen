@@ -1,17 +1,8 @@
 {
     "toasts": [
         {
-            "title": "Price list ready",
-            "status": "success",
-            "duration": "persistent",
-            "actions": [
-                {
-                    "name": "download",
-                    "label": "Download",
-                    "requiresConfirmation": false,
-                    "url": ""
-                }
-            ]
+            "title": "Pulse Sport Earbuds is out of stock",
+            "status": "warning"
         }
     ]
 }
