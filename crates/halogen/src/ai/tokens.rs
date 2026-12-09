@@ -149,6 +149,9 @@ pub trait AccessTokenStore<U>: Send + Sync + 'static {
 
     /// Deletes the tokens that expired or were revoked before `before`, and returns how many.
     fn prune(before: Timestamp) -> impl Future<Output = laravel::Result<u64>> + Send;
+
+    /// Whether the database has the table, which `halogen:doctor` checks.
+    fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send;
 }
 
 /// The store of one host model, typed by the panel's user but not by the model.
@@ -164,6 +167,8 @@ trait UserAccessTokens<U>: Send + Sync {
     fn revoke<'a>(&self, user: &'a U, id: &'a str) -> BoxFuture<'a, ()>;
 
     fn prune(&self, before: Timestamp) -> BoxFuture<'static, u64>;
+
+    fn has_table(&self) -> BoxFuture<'static, bool>;
 }
 
 struct Store<S, U>(PhantomData<fn() -> (S, U)>);
@@ -191,6 +196,10 @@ impl<S: AccessTokenStore<U>, U: Sync + 'static> UserAccessTokens<U> for Store<S,
 
     fn prune(&self, before: Timestamp) -> BoxFuture<'static, u64> {
         Box::pin(S::prune(before))
+    }
+
+    fn has_table(&self) -> BoxFuture<'static, bool> {
+        Box::pin(S::has_table())
     }
 }
 
@@ -314,6 +323,11 @@ impl<U> AccessTokens<U> {
             .checked_sub(1.day())
             .map_err(|error| laravel::Error::msg(format!("a day before now: {error}")))?;
         self.store.prune(before.timestamp()).await
+    }
+
+    /// Whether the database has the store's table, which `halogen:doctor` checks.
+    pub(crate) async fn has_table(&self) -> laravel::Result<bool> {
+        self.store.has_table().await
     }
 }
 
