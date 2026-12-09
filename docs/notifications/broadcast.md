@@ -42,7 +42,7 @@ Each page that a logged-in user has open subscribes to their own private channel
 
 `broadcast(&user)` sends a [`Notification`](toasts.md#fill-in-a-notification) to that channel. Each open page of a panel that broadcasts shows it as a toast, with its body and actions, and refreshes the count of the user's [bell](database.md).
 
-A page that is closed misses a broadcast. A notification that must wait for the user goes to their bell too. Shop tells an admin when a product runs low both ways: the toast reaches them at once if they're at work in the panel, and the bell keeps it if they aren't:
+A page that is closed misses a broadcast. A notification that must wait for the user goes to their bell too. Shop's `tell_low_stock`, which [Database notifications](database.md#send-a-notification-to-a-user) stores in the bell, does both: the toast reaches the admin at once if they're at work in the panel, and the bell keeps it if they aren't:
 
 ```rust,standalone_crate {title="src/admin/stock.rs"}
 # use app::*;
@@ -129,7 +129,8 @@ async fn the_admins_see_a_product_sell_out(_app: Application) -> laravel::Result
 
     announce_sold_out(&product).await?;
 
-    broadcasts.assert_notification_broadcast(&admin, &format!("{} sold out", product.name));
+    let title = format!("{} sold out", product.name);
+    broadcasts.assert_notification_broadcast(&admin, &title);
     Ok(())
 }
 ```

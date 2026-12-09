@@ -43,7 +43,11 @@ impl Action<OrderResource> for MarkAsShipped {
         Ok(OrderPolicy::ship(user, order))
     }
 
-    async fn handle(order: &mut Order, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+    async fn handle(
+        order: &mut Order,
+        _user: &User,
+        _input: (),
+    ) -> laravel::Result<ActionResult> {
         order
             .update()
             .status(OrderStatus::Shipped)
@@ -61,29 +65,24 @@ impl Action<OrderResource> for MarkAsShipped {
 
 `Notification::send()` adds a toast to the page that the response leads to, from anywhere in the request: a resource's hook, a listener, a schema page's `submit`, a handler of your own. The page shows every toast that the request sent, in the order they were sent, so a hook's toast appears beside the save's own.
 
-Shop warns whoever saves an active product with no stock left that the store shows it sold out:
+Shop warns whoever saves an active product with no stock left that the store shows it sold out, from an `after_save` hook beside the product resource's form and table:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+# use halogen::form::{Form, TextInput};
+# use halogen::table::{Table, TextColumn};
 use halogen::{Notification, Status};
 
 use crate::models::{Product, ProductPolicy, ProductStatus, User};
 
 #[halogen::resource(model = Product, policy = ProductPolicy)]
 impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            TextInput::new(Product::name).required(),
-            TextInput::new(Product::stock).required().min_value(0),
-        ))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name), TextColumn::new(Product::stock)))
-    }
-
+#     fn form(form: Form<Product>) -> Form<Product> {
+#         form.components((TextInput::new(Product::name),))
+#     }
+#     fn table(table: Table<Product>) -> Table<Product> {
+#         table.columns((TextColumn::new(Product::name),))
+#     }
     async fn after_save(product: &Product, _user: &User) -> laravel::Result<()> {
         if product.status == ProductStatus::Active && product.stock == 0 {
             Notification::new(format!("{} is out of stock", product.name))
@@ -154,7 +153,7 @@ fn offer_shipping(order: &Order) -> laravel::Result<()> {
         .actions([
             NotificationAction::new("Ship now")
                 .button()
-                .run::<OrderResource, MarkAsShipped>(&order.number)?
+                .run::<OrderResource, MarkAsShipped>(&order.id)?
                 .close(),
         ])
         .send()
@@ -168,7 +167,7 @@ What each action does comes from these methods:
 |---|---|
 | `url(url)` | Opens a link. |
 | `open_url_in_new_tab()` | Opens the link in another tab, and keeps the panel's page open. |
-| `run::<R, A>(&key)?` | Runs the record action `A` of the resource `R` on the record with that key, without a modal. |
+| `run::<R, A>(&key)?` | Runs the record action `A` of the resource `R` on the record with that route key, without a modal. |
 | `close()` | Closes the toast once the user picks the action. |
 | `mark_as_read()`, `mark_as_unread()` | Marks a [database notification](database.md) as read or unread before the link opens or the run is sent. |
 
@@ -225,7 +224,8 @@ use crate::models::User;
 use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).notifications_position(NotificationsPosition::TopCenter)
+    Panel::new(AdminPolicy::view_panel)
+        .notifications_position(NotificationsPosition::TopCenter)
 }
 # fn main() {}
 ```
