@@ -700,7 +700,7 @@ pub struct CollaborationDraft {
 ";
 
 /// The migration of the collaborative fields' drafts, one per field of a record.
-const COLLABORATION_MIGRATION_STUB: &str = "use laravel::db::Transaction;
+const COLLABORATION_MIGRATION_STUB: &str = "use laravel::db::{Driver, Transaction};
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
@@ -720,7 +720,16 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .name(\"halogen_collaboration_drafts_record_field_unique\");
             table.index([\"panel\", \"updated_at\"]);
         })
-        .await
+        .await?;
+
+    // A binary column is a blob on MySQL and MariaDB, which holds 64 KB, and a long article's state with its history
+    // outgrows it.
+    if matches!(tx.driver(), Driver::MySql | Driver::MariaDb) {
+        tx.query(\"ALTER TABLE halogen_collaboration_drafts MODIFY state longblob NOT NULL\")
+            .statement()
+            .await?;
+    }
+    Ok(())
 }
 ";
 
@@ -1616,6 +1625,7 @@ pub struct User {
         assert!(migration.ends_with(COLLABORATION_MIGRATION), "{migration}");
         let migration = project.read(&format!("{MIGRATIONS}/{migration}"));
         assert!(migration.contains("table.binary(\"state\");"));
+        assert!(migration.contains("MODIFY state longblob NOT NULL"));
         assert!(migration.contains(".name(\"halogen_collaboration_drafts_record_field_unique\");"));
         assert!(notes.iter().any(
             |note| matches!(note, Note::Snippet(_, code) if code.contains(".collaboration_drafts::<CollaborationDraft>()"))
