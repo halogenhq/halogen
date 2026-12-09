@@ -1,13 +1,13 @@
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
-use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::numeric::Decimal;
 use laravel::str::Str;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::models::category::keeps_catalog;
-use crate::models::{Category, OrderItem, User};
+use crate::models::{Category, OrderItem, Tag, User};
 
 /// Whether the store sells a product. Its label, color and icon are the same in the form's buttons
 /// and the list's badges.
@@ -64,11 +64,23 @@ pub struct Product {
     pub images: Option<Json<Vec<String>>>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    /// The price while the product is on sale, from `sale_starts_at` to `sale_ends_at`.
+    pub sale_price: Option<Decimal>,
+    pub sale_starts_at: Option<Timestamp>,
+    pub sale_ends_at: Option<Timestamp>,
+    /// The path of the product's manual, a PDF on the `public` disk.
+    pub manual: Option<String>,
+    /// The name the manual's file had when it was uploaded, which the store downloads it under.
+    pub manual_name: Option<String>,
+    /// The stock the warehouse keeps: it reorders below the low end, up to the high end.
+    pub stock_levels: Option<Json<[i32; 2]>>,
 
     #[belongs_to]
     pub category: BelongsTo<Category>,
     #[has_many]
     pub order_items: HasMany<OrderItem>,
+    #[belongs_to_many]
+    pub tags: BelongsToMany<Tag>,
 }
 
 halogen::columns!(Product);

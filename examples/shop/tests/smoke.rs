@@ -1,8 +1,8 @@
 //! Each resource walked through its list, pages and writes by an admin, who holds every ability, and
 //! refused to the staff where its policy keeps them out: the catalog's writes and every delete.
 
-use app::admin::resources::{CategoryResource, CustomerResource, OrderResource, ProductResource};
-use app::models::{Category, Customer, Order, Product, User};
+use app::admin::resources::{CategoryResource, CustomerResource, OrderResource, ProductResource, TagResource};
+use app::models::{Category, Customer, Order, Product, Tag, User};
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
@@ -28,4 +28,10 @@ async fn admins_keep_the_products_that_staff_read(app: Application) -> laravel::
 async fn admins_keep_the_categories_that_staff_read(app: Application) -> laravel::Result<()> {
     let (admin, staff) = (User::factory().create().await?, User::factory().staff().create().await?);
     assert_resource_smoke::<CategoryResource>(&app, &admin, [&staff], async || Category::factory().create().await).await
+}
+
+#[laravel::test]
+async fn admins_keep_the_tags_that_staff_read(app: Application) -> laravel::Result<()> {
+    let (admin, staff) = (User::factory().create().await?, User::factory().staff().create().await?);
+    assert_resource_smoke::<TagResource>(&app, &admin, [&staff], async || Tag::factory().create().await).await
 }

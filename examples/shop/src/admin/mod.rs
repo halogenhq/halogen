@@ -37,4 +37,5 @@ pub fn panel() -> Panel<User> {
         .resource::<resources::CustomerResource>()
         .resource::<resources::ProductResource>()
         .resource::<resources::CategoryResource>()
+        .resource::<resources::TagResource>()
 }

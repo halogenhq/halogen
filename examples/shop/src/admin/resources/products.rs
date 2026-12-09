@@ -6,7 +6,7 @@ use halogen::table::{SelectFilter, Table, TextColumn};
 use halogen::{HasColor, HasIcon, HasOptions, Icon};
 
 use crate::admin::Department;
-use crate::models::{Category, Product, ProductPolicy, ProductStatus};
+use crate::models::{Category, Product, ProductPolicy, ProductStatus, Tag};
 
 /// The catalog. A product is written in a wide column beside an aside that keeps its status and its
 /// category in view.
@@ -76,13 +76,14 @@ impl ProductResource {
                         .hidden_label(),
                     Toggle::new(Product::featured).helper_text("Shown on the store's home page."),
                 )),
-                Section::new("Organization").schema((Select::tree(
-                    Product::category_id,
-                    Category::name,
-                    Category::parent_id,
-                )
-                .label("Category")
-                .required(),)),
+                Section::new("Organization").schema((
+                    Select::tree(Product::category_id, Category::name, Category::parent_id)
+                        .label("Category")
+                        .required(),
+                    Select::belongs_to_many(Product::tags, Tag::name)
+                        .preload()
+                        .create_option_form(),
+                )),
             )),
         )),))
     }
