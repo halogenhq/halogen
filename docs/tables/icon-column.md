@@ -133,7 +133,7 @@ IconColumn::new(Order::status)
 
 Sets `IconSize`, from `ExtraSmall` at 12 pixels to `TwoExtraLarge` at 32 pixels. Unspecified icons are 20 pixels.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Status column of small icons in the text color: a truck, a package and a clock."}
 # use app::models::{Order, OrderStatus};
 # use halogen::table::{IconColumn, IconSize};
 # use halogen::HasIcon;
@@ -152,7 +152,7 @@ IconColumn::new(Order::status)
 
 Displays `true` as a success check and `false` as a danger cross. Accessible names use localized **Yes** and **No**. This requires a `bool` value.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Featured column with a green check for the headphones and a red cross for the earbuds."}
 # use app::models::Product;
 # use halogen::table::IconColumn;
 # fn main() {
@@ -166,7 +166,7 @@ IconColumn::new(Product::featured).boolean();
 
 Replaces the icon for `true`. Calling this also enables boolean rendering.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="An On the home page column with an amber star for the headphones and a gray minus for the earbuds."}
 # use app::models::Product;
 # use halogen::table::IconColumn;
 # use halogen::{Color, Icon};
@@ -277,7 +277,7 @@ Enables sorting by the stored column value. List and existence constructors do n
 
 Displays one icon per list item. `icons` and `colors` take the item type, such as `ContactChannel`. Empty lists display a dash. Use `size` and `wrap` to arrange the icons; list columns cannot sort.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="Customers with a Reach by column of small icons: a mail and a speech bubble for Ethan Carter, a mail for Poppy Turner."}
 # use app::*;
 use halogen::HasIcon;
 use halogen::form::{Form, TextInput};
@@ -320,7 +320,7 @@ Displays a boolean check or cross for the existence of related records. Boolean 
 
 [Relationship and aggregate columns](relationship-columns.md) covers the other aggregates.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Has ordered column with a green check for both customers."}
 # use app::models::Customer;
 # use halogen::table::IconColumn;
 # fn main() {

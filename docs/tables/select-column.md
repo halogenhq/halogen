@@ -103,7 +103,7 @@ OrderResource's SelectColumn `status` writes through the form's field of its nam
 
 Sets `(value, label)` pairs in display order. Values must serialize as values the column accepts, and duplicates fail at boot. The server permits only enabled choices from this set.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Status column of selects with the sample's own labels: On its way, Packing and Waiting for payment."}
 # use app::models::{Order, OrderStatus};
 # use halogen::table::SelectColumn;
 # fn main() {

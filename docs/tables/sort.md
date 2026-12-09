@@ -20,7 +20,7 @@ Before you start: declare a resource table as described in [Tables](index.md).
 
 Add `sortable()` to each column users may sort:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Orders sorted by Placed at, newest first, with a down arrow on its header: #10265 for Hugo Fontaine, #10264 for Poppy Turner and #10263 for Ethan Carter."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{SortDirection, Table, TextColumn};
@@ -125,7 +125,7 @@ For a computed value, `sortable_by` names the underlying model columns instead. 
 
 Null values sort last in either direction on every supported database. Set `sort_nulls(Nulls::First)` to put them first:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Shipped at column sorted from its header, the two orders not yet shipped first as dashes, then Nov 15, 2026, 4:05 PM."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;

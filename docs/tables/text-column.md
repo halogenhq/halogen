@@ -167,7 +167,7 @@ TextColumn::new(Product::sku).sortable().sort_collation(Collation::Binary)
 
 Includes a `String` or `Option<String>` column in global search. [Search a table](search.md) explains folding, modes and indexes.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Name column with Ethan Carter and Poppy Turner under a Search Name box."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -199,7 +199,7 @@ TextColumn::new(Product::sku).searchable().without_search_folding()
 
 Adds a separate input for this column. The URL records it as `search_columns[email]=..`. Global search still includes the column unless you opt out.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="An Email column with both customers' addresses under the list's search box and a Search Email box of its own."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -215,7 +215,7 @@ TextColumn::new(Customer::email).searchable_individually()
 
 Excludes an individually searchable column from the global input. Its own input remains available.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Phone column with +1 415 555 0142 and a dash, under a Search Phone box of its own and no list search."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -235,7 +235,7 @@ TextColumn::new(Customer::phone)
 
 Displays another model column beneath the value in smaller, muted text. On a mobile card, the description accompanies the title.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Number column with each order number over its shipping country in muted text, such as 10263 over United States."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -251,7 +251,7 @@ TextColumn::new(Order::number).description(Order::shipping_country)
 
 Adds display text before each value. The stored value stays unchanged.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Number column with each order number after a # prefix: #10263, #10264 and #10265."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -267,7 +267,7 @@ TextColumn::new(Order::number).prefix("#")
 
 Adds display text after each value, such as a unit.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Stock column reading 25 units for the headphones and 64 units for the earbuds."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -283,7 +283,7 @@ TextColumn::new(Product::stock).numeric(0).suffix(" units")
 
 Displays muted text when the cell has no value.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Shipped at column with Nov 15, 2026, 4:05 PM for order 10263 and Not shipped in muted text for the others."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -299,7 +299,7 @@ TextColumn::new(Order::shipped_at).date_time().placeholder("Not shipped")
 
 Supplies a display value for an empty cell. The column applies its labels and formatting to that value.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Phone column with +1 415 555 0142 for the first customer and Not given for the second, who has none."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -347,7 +347,7 @@ TextColumn::new(Order::notes).words(12)
 
 Allows text to occupy multiple lines instead of keeping the cell on one line.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Notes column with 10263's delivery note wrapped over several lines, and dashes for the orders without notes."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -363,7 +363,7 @@ TextColumn::new(Order::notes).wrap()
 
 Wraps text and limits its display to the specified number of lines.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Notes column with 10263's delivery note cut after two lines with an ellipsis, and dashes for the orders without notes."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -379,7 +379,7 @@ TextColumn::new(Order::notes).line_clamp(2)
 
 Chooses a `TextSize` between `ExtraSmall` and `Large`. The table defaults to `Small`.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Sku column with AUD-1001 and AUD-1002 in extra-small text."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -395,7 +395,7 @@ TextColumn::new(Product::sku).size(TextSize::ExtraSmall)
 
 Chooses a `FontWeight` between `Thin` and `Black`.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Name column with Aria Wireless Headphones and Pulse Sport Earbuds in semibold type."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -411,7 +411,7 @@ TextColumn::new(Product::name).weight(FontWeight::SemiBold)
 
 Uses the panel's `Sans`, `Serif` or `Mono` font. Monospace suits identifiers whose characters need to line up.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Sku column with AUD-1001 and AUD-1002 in a monospace font."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -427,7 +427,7 @@ TextColumn::new(Product::sku).font_family(FontFamily::Mono)
 
 Places the same icon before each value. Use [`icon_using`](#icon_using) to choose it from each record.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Shipping country column with a map pin before United States, United Kingdom and France."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -445,7 +445,7 @@ TextColumn::new(Order::shipping_country).icon(Icon::MapPin)
 
 Adds a clipboard button and a confirmation toast. The cell does not carry the row link.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Sku column with AUD-1001 and AUD-1002, each followed by a copy button."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -479,7 +479,7 @@ TextColumn::new(Order::total).money("USD").tooltip("Shipping included")
 
 Displays each value in a badge. A list gets one badge per item. Badges default to gray.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Status column with active in a gray badge for both products."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -495,7 +495,7 @@ TextColumn::new(Product::status).badge()
 
 Sets a fallback color for values without a matching entry in [`colors`](#colors). The panel's [colors](../panels/colors.md) define the available tones.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Country column with United States and United Kingdom in teal badges."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -513,7 +513,7 @@ TextColumn::new(Customer::country).badge().color(Color::Info)
 
 Maps typed values to colors. Later entries for the same value replace earlier ones. An enum implementing `HasColor` supplies this map through `colors()`.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Status column of badges with the statuses' labels and colors: Shipped in blue, Processing in teal and Pending in amber."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -534,7 +534,7 @@ TextColumn::new(Order::status)
 
 Replaces matching stored values with labels and displays unmatched values directly. An enum implementing `HasOptions` supplies labels through `options()`.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Featured column reading Featured for the headphones and Not featured for the earbuds."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -554,7 +554,7 @@ Date formatting uses the request's formatting locale and the [panel's time zone]
 
 Displays a date without a time, for example "Mar 4, 2026" in an English locale.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Customer since column with each customer's join date, Nov 3, 2025 and Nov 18, 2025."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -570,7 +570,7 @@ TextColumn::new(Customer::created_at).label("Customer since").date()
 
 Displays the date and time, for example "Mar 4, 2026, 2:30 PM".
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Placed at column with each order's date and time, from Nov 14, 2026, 9:30 AM to Nov 21, 2026, 8:47 AM."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -586,7 +586,7 @@ TextColumn::new(Order::placed_at).date_time()
 
 Displays the time without its date, for example "2:30 PM".
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Placed at column with the times alone: 9:30 AM, 2:12 PM and 8:47 AM."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -602,7 +602,7 @@ TextColumn::new(Order::placed_at).time()
 
 Displays relative time, such as "3 days ago" or "in 2 hours". The full date and time appear on hover.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Placed at column giving each order's placement as relative time, counted back from today."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -618,7 +618,7 @@ TextColumn::new(Order::placed_at).since()
 
 Selects the date's detail level: `Short`, `Medium`, `Long` or `Full`. The default is `Medium`.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Placed at column with the dates written out: November 14, 2026, November 20, 2026 and November 21, 2026."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -634,7 +634,7 @@ TextColumn::new(Order::placed_at).date().date_style(DateStyle::Long)
 
 Selects the time's detail level. The default `Short` omits seconds; `Medium` includes them.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Placed at column with dates and times to the second, such as Nov 14, 2026, 9:30:00 AM."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -714,7 +714,7 @@ TextColumn::new(Order::placed_at).date_time().since_tooltip()
 
 Overrides the request's time zone with an IANA zone for timestamp formatting. An unknown zone fails at boot. Applying a zone to `civil::Date` or `civil::DateTime` also fails because those values have no zone.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Shipped at column with 10263's shipping time in Berlin, Nov 15, 2026, 5:05 PM, and dashes for the orders not shipped."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -750,7 +750,7 @@ TextColumn::new(Product::stock).numeric(0)
 
 Formats an amount using an ISO 4217 currency code. Currency defaults determine decimal places unless [`numeric`](#numeric) overrides them. Codes must contain three letters or the panel fails to boot.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Price column with $249.00 for the headphones and $129.00 for the earbuds."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -766,7 +766,7 @@ TextColumn::new(Product::price).money("USD")
 
 Divides before display, such as converting cents to currency units. Exports apply the same division. A zero divisor fails at boot.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Stock column counted in dozens: 2.1 dozen for the headphones and 5.3 dozen for the earbuds."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -782,7 +782,7 @@ TextColumn::new(Product::stock).numeric(1).divide_by(12).suffix(" dozen")
 
 Overrides the request's number-formatting locale with a BCP 47 language tag. Invalid tags fail at boot.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Total column in euros written the German way: 378,00 €, 129,00 € and 64,50 €."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -818,7 +818,7 @@ Lists display comma-separated items by default. With [`badge`](#badge), each ite
 
 Places each list item on a separate line.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Files column listing each product's photo paths one per line, three for the headphones and one for the earbuds."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -834,7 +834,7 @@ TextColumn::new(Product::images).label("Files").list()
 
 Places each item on a separate line with a bullet.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Files column listing each product's photo paths as bullet points, three for the headphones and one for the earbuds."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -850,7 +850,7 @@ TextColumn::new(Product::images).label("Files").bulleted()
 
 Displays the first items up to the limit, then reports how many remain.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Files column with the headphones' first two photo paths followed by and 1 more, and the earbuds' single path."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -866,7 +866,7 @@ TextColumn::new(Product::images).label("Files").list().limit_list(2)
 
 Adds a control to expand and collapse items hidden by [`limit_list`](#limit_list).
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="An Images column with the headphones' first two photo paths and a Show 1 more link, and the earbuds' single path."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -885,7 +885,7 @@ TextColumn::new(Product::images)
 
 Splits a text value at the specified separator, trims items and omits empty items. Items display with commas or badges. This remains a text column, so methods requiring a typed list do not compile on it.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Notes column with 10263's delivery note split at its semicolon into two gray badges, each cut at the column's width, and dashes for the other orders."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -919,7 +919,7 @@ TextColumn::new(Order::notes).markdown().line_clamp(2)
 
 Sanitizes stored HTML on the server before sending it to the page. Search matches the database text. HTML and Markdown cells do not carry the row link because their content can contain links.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Description column with each product's formatted text: active noise cancelling in bold and two bullet points for the headphones, one sentence for the earbuds."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;

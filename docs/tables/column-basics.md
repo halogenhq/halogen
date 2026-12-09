@@ -18,7 +18,7 @@ Column options control headers, visibility and placement across the table's colu
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="Customers under a search box and a View button, with sortable Name, Country, Orders and Customer since columns: Ethan Carter with 7 orders and Poppy Turner with 1."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Alignment, ContainerSize, Table, TextColumn};
@@ -107,7 +107,7 @@ Column-specific options are documented on [`TextColumn`](text-column.md), [`Icon
 
 Sets the header with literal text or a catalog key. [Translate a panel](../panels/languages.md) describes catalog labels.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="An Orders column holding the two customers' order counts, 7 and 1."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -123,7 +123,7 @@ TextColumn::count(Customer::orders).label("Orders")
 
 Adds a help button beside the header. Hover, keyboard focus or a press reveals the explanation; its accessible name uses that explanation.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Total column of order totals in dollars, $378.00, $129.00 and $64.50, with a help icon beside its header."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -159,7 +159,7 @@ TextColumn::count(Customer::orders).label("Orders placed this year").wrap_header
 
 Enables user sorting where the column type supports it. Relationship sorting requires `#[belongs_to]`; computed values use `sortable_by`. [Sort a table](sort.md) covers defaults and multi-level orders.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Placed at column of order dates and times under a sortable header, with a View button above the list."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -175,7 +175,7 @@ TextColumn::new(Order::placed_at).date_time().sortable()
 
 Includes text values in the global search. This method requires `String` or `Option<String>`; another type fails with "a search can't look in a column of type `i32`". [Search a table](search.md) covers other search declarations.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="An Email column with ethan.carter@example.com and poppy.turner@example.com under a Search Email box."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -286,7 +286,7 @@ TextColumn::new(Customer::country).visible_from(ContainerSize::Md)
 
 Aligns the header and cell contents at `Start`, `Center` or `End`. Numeric formatting supplies end alignment by default.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="An Orders count column with the counts 7 and 1 set at the end of their cells."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;

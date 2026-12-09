@@ -26,7 +26,7 @@ flowchart LR
 
 Shop's products list shows the product, its category, its price and its status:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="Products under a search box and Filters and View buttons, each with its SKU under the name, Headphones, a dollar price and a green Active badge."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{SelectFilter, Table, TextColumn};

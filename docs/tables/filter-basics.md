@@ -16,7 +16,7 @@ Shared filter options name controls, identify URL values and choose which filter
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Orders 10264 and 10265 under a Filters button that counts one active filter, and a Status: Pending, Processing chip beside Reset."}
 # use app::*;
 use halogen::HasOptions;
 use halogen::form::{Form, TextInput};
