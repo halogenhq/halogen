@@ -118,7 +118,7 @@ pub async fn create<U: PanelUser, I: PanelId>(
         heading: panel
             .trans("resources.pages.create.title", &[("label", &schema.model_label)])
             .upper_first(),
-        resource_url: format!("{}/{}", panel.path, schema.slug),
+        resource_url: format!("{}/{}", panel.base_path(), schema.slug),
         resource: schema.slug,
         form,
         ..OptionForm::default()
@@ -194,7 +194,7 @@ pub async fn edit<U: PanelUser, I: PanelId>(
         heading: panel
             .trans("resources.pages.edit.title", &[("title", &schema.model_label)])
             .upper_first(),
-        resource_url: format!("{}/{}", panel.path, schema.slug),
+        resource_url: format!("{}/{}", panel.base_path(), schema.slug),
         resource: schema.slug,
         form: schema.form,
         record: Some(record),
