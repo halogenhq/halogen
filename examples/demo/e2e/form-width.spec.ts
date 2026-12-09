@@ -11,13 +11,13 @@ const section = (page: Page, name: string) => page.getByRole('group', { name, ex
 
 /** Opens the edit page of the first record of the list at `list`, whose table is `table`. */
 async function editFirst(page: Page, list: string, table: string) {
-    await page.goto(`/admin/${list}`);
+    await page.goto(`/admin/forge/${list}`);
     await records(page.getByRole('table', { name: table, exact: true }))
         .first()
         .getByRole('link')
         .first()
         .click();
-    await page.waitForURL(/\/admin\/[a-z]+\/\d+\/edit/);
+    await page.waitForURL(/\/admin\/forge\/[a-z]+\/\d+\/edit/);
 }
 
 async function box(locator: Locator) {
@@ -31,11 +31,21 @@ test('the post form lays its sections out in two columns on a wide screen', asyn
     await logIn(page);
     await editFirst(page, 'posts', 'Posts');
 
+    // The page's deferred props can still move the form as it opens, so both columns are measured together until
+    // they stand level.
+    await expect
+        .poll(async () => {
+            const [content, publishing] = await Promise.all([
+                box(section(page, 'Content')),
+                box(section(page, 'Publishing')),
+            ]);
+            return publishing.y - content.y;
+        }, 'the aside starts level with the main column')
+        .toBe(0);
     const pages = await box(page.getByRole('navigation', { name: 'Pages' }));
     const content = await box(section(page, 'Content'));
     const publishing = await box(section(page, 'Publishing'));
     expect(content.x, "the form starts after the post's sub-navigation").toBeGreaterThanOrEqual(pages.x + pages.width);
-    expect(publishing.y, 'the aside starts level with the main column').toBe(content.y);
     expect(publishing.x, 'the aside sits beside the main column').toBeGreaterThanOrEqual(content.x + content.width);
     expect(publishing.width, 'the aside keeps its fixed width').toBe(320);
     expect(content.width, 'the main column takes the room that is left').toBeGreaterThan(publishing.width);

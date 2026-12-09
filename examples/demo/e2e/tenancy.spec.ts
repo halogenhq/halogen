@@ -4,17 +4,23 @@
 // and axe finds no serious or critical violation in the open menu. The new title's name is unique to the run.
 import type { Page } from '@playwright/test';
 
-import { audit, expect, logIn, records, test } from './support';
+import { audit, columnHeaders, expect, logIn, records, test } from './support';
 
 /** The trigger of the publication menu, which names the current title. */
 const publicationMenu = (page: Page, title: string) =>
     page.getByRole('button', { name: new RegExp(title) }).first();
 
-/** The titles of the posts that the list shows. */
+/**
+ * The titles of the posts that the list shows, from the column headed Title, without the excerpt under each. The list
+ * holds the table of values of its header widget's chart too, so the posts' table is found by its name.
+ */
 async function postTitles(page: Page) {
-    const rows = records(page.getByRole('table'));
+    const table = page.getByRole('table', { name: 'Posts', exact: true });
+    const rows = records(table);
     await rows.first().waitFor();
-    return (await rows.allInnerTexts()).map((row) => row.split('\n')[0]?.trim() ?? '');
+    const column = (await columnHeaders(table).allInnerTexts()).findIndex((text) => text.trim() === 'Title');
+    const cells = await Promise.all((await rows.all()).map((row) => row.getByRole('cell').nth(column).innerText()));
+    return cells.map((text) => text.split('\n')[0].trim());
 }
 
 test('the section editor switches from The Forge to The Anvil and stays on the posts list', async ({ page }) => {

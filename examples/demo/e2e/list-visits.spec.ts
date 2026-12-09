@@ -63,6 +63,8 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     const before = await total(page);
     await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).waitFor();
+    // The page's deferred props redraw the sidebar once they arrive, which would drop a hover that came before them.
+    await page.waitForLoadState('networkidle');
     const prefetched = page.waitForResponse(
         (response) => isPrefetch(response.request()) && new URL(response.url()).pathname === '/admin/forge/posts',
     );

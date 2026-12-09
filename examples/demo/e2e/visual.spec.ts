@@ -165,7 +165,11 @@ for (const { width, height, touch, density, colorScheme } of VARIANTS) {
             await settle(tab);
             // A phone's list holds its filters in the View button's bottom sheet, with the sort and the columns.
             await tab.getByRole('button', width < 768 ? { name: 'View', exact: true } : { name: /^Filters/ }).click();
-            await part(tab, 'filters', tab.getByRole('dialog'));
+            // The filters' fields load as chunks of their own and show a placeholder until they do.
+            const filters = tab.getByRole('dialog');
+            await filters.getByRole('button', { name: /^Post / }).waitFor();
+            await filters.getByRole('textbox', { name: 'From', exact: true }).waitFor();
+            await part(tab, 'filters', filters);
             await tab.keyboard.press('Escape');
             await tab.getByRole('dialog').waitFor({ state: 'detached' });
             // The first comment's row, or on a phone its card, under its day's heading.
@@ -236,8 +240,8 @@ for (const { width, height, touch, density, colorScheme } of VARIANTS) {
             await logIn(tab);
             await tab.goto('/admin/forge/posts/999999999');
             await page(tab, 'not-found');
-            // Below the sidebar's breakpoint the toggle opens it over the page instead.
-            if (touch && width < 768) return;
+            // Below the sidebar's breakpoint, lg's 1024 px, the toggle opens it over the page instead.
+            if (width < 1024) return;
             await tab.goto('/admin/forge');
             await tab.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' }).click();
             await expect(tab.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' })).toHaveAttribute(

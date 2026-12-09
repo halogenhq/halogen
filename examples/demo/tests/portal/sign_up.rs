@@ -76,17 +76,14 @@ async fn a_new_writer_writes_in_the_portal_once_verified_and_added_to_a_title(ap
         "an editor adds them to a title"
     );
 
-    let asked = app.get("/write").with_cookies_from(&signed_up).await;
-    asked.assert_redirect_to("/write/verify-email");
     // The prompt sends the new address its link as it first shows.
-    app.get("/write/verify-email")
-        .with_cookies_from(&asked)
-        .await
-        .assert_redirect_to("/write/verify-email");
+    let asked = app.get("/write/verify-email").with_cookies_from(&signed_up).await;
+    asked.assert_redirect_to("/write/verify-email");
     let emails = mail.queued::<VerificationEmail>();
     assert_eq!(emails.len(), 1);
     assert!(emails[0].has_to("lan@example.com"));
 
+    // The link leads back to the portal, which she never asked for on her way from the sign-up to the prompt.
     app.get(&emails[0].mailable().url)
         .with_cookies_from(&asked)
         .await
