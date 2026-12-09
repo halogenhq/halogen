@@ -1,6 +1,6 @@
 ---
 title: Table widgets
-description: A widget that shows a resource's own table, narrowed and sorted for the dashboard, with its search, filters, pages and row actions.
+description: Embed a resource table with scoped records, independent search and pagination, and optional record actions.
 type: reference
 related:
   - dashboards-and-widgets/write-a-widget
@@ -12,11 +12,11 @@ prerequisites:
 filament: TableWidget
 ---
 
-`TableWidget<R>` is a widget's content that shows the records of the resource `R` in `R`'s own table.
+`TableWidget<R>` embeds a resource's table in a widget, using that resource's columns, query scope and authorization.
 
 ## Usage
 
-Shop's staff pack the paid orders from the dashboard, oldest first, and ship each one from its row:
+This widget shows processing orders in the order they were placed, with row actions for shipping them:
 
 ```rust,standalone_crate {title="src/admin/widgets/orders_to_pack.rs"}
 # use app::*;
@@ -48,43 +48,41 @@ impl Widget for OrdersToPack {
 # fn main() {}
 ```
 
-The table is the resource's own: its columns, search, sort, filters and pagination, under the widget's heading. The list's header and toolbar actions stay on the list, and so do its [saved views](../tables/saved-views.md). A table widget spans every column of the dashboard's grid unless its `column_span` says otherwise.
+The widget retains the resource's search, sorting, filters and pagination. Header actions, toolbar actions and [saved views](../tables/saved-views.md) belong to the resource list. Table widgets span the full widget grid by default.
 
-What Halogen guarantees:
+The resource's `view_any` ability controls visibility in addition to any widget `can_view` rule. Records come from the resource's scoped query for the user and tenant.
 
-- **The resource's policy decides who sees it.** The widget shows only to a user whom `R`'s policy lets `view_any`, with no `can_view` of yours, and its records are those of `R`'s query scope for that user and the current tenant.
-- **Its state stays apart.** The table keeps its search, sort, filters and page in the query string under the widget's name, as `orders-to-pack[page]=2`, apart from the page's own table and other widgets' tables. A change to any of them reloads that widget alone.
-- **It stays current.** In a panel that broadcasts, the widget reloads as `R`'s records change, keeping all four, with no [`live`](write-a-widget.md#keep-it-current) option.
+Search, sort, filters and page live under the widget's name in the URL, such as `orders-to-pack[page]=2`. Changes reload only that widget. In a broadcasting panel, resource writes refresh the widget automatically, preserving its state; no [`live`](write-a-widget.md#keep-it-current) option is required.
 
-**Binds to:** any resource of the panel, as `TableWidget<OrderResource>`. `columns`, `default_sort` and `query` take columns and queries of the resource's model, so a column of another model fails to compile.
+**Binds to:** a resource registered in the panel. Columns and queries must belong to that resource's model; another model's columns fail to compile.
 
 ## Options
 
 | Method | Takes | Does |
 |---|---|---|
-| [`TableWidget::new`](#tablewidgetnew) | | The resource's table as it is |
-| [`columns`](#columns) | a tuple of model columns | Shows those columns alone, in that order |
-| [`query`](#query) | `Fn(Builder<Order>) -> Builder<Order>` | Narrows the records within the resource's scope |
-| [`filter`](#filter) | `&str`, `impl Into<FilterValue>` | Sets one of the table's filters, or its tab |
-| [`default_sort`](#default_sort) | a column, `SortDirection` | Sorts the records |
-| [`per_page`](#per_page) | `u64` | The page size |
-| [`limit`](#limit) | `u64` | The first records alone, without a pager |
-| [`without_pagination`](#without_pagination) | | The first page alone, without a pager |
-| [`with_actions`](#with_actions) | | Offers the table's record actions on each row |
+| [`TableWidget::new`](#tablewidgetnew) | | Embeds the resource table. |
+| [`columns`](#columns) | tuple of model columns | Selects and orders displayed columns. |
+| [`query`](#query) | `Fn(Builder<Order>) -> Builder<Order>` | Narrows the resource's scoped query. |
+| [`filter`](#filter) | `&str`, `impl Into<FilterValue>` | Sets default filters or a default tab. |
+| [`default_sort`](#default_sort) | model column, `SortDirection` | Overrides the resource's default sort. |
+| [`per_page`](#per_page) | `u64` | Sets the default page size. |
+| [`limit`](#limit) | `u64` | Limits records and removes the pager. |
+| [`without_pagination`](#without_pagination) | | Removes the pager. |
+| [`with_actions`](#with_actions) | | Enables the resource's record actions. |
 
-The widget's own options, such as when it loads and its height while it does, are in [Write a widget](write-a-widget.md#place-and-load-a-widget).
+Shared [widget options](write-a-widget.md#place-and-load-a-widget) control loading, visibility and layout.
 
 ## Content
 
 ### `TableWidget::new`
 
-The resource's table as the list shows it, read-only. `make:halogen-widget --table --resource OrderResource` writes a widget that returns it.
+Start with the resource's table. `make:halogen-widget --table --resource OrderResource` generates a widget using this constructor. Embedded rows do not navigate when clicked. Record actions require `with_actions`, and editable cells are disabled.
 
 [`TableWidget` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.TableWidget.html)
 
 ### `columns`
 
-Shows those columns of the table alone, in that order. A column that the table hides from the user stays hidden.
+Display only the selected columns, in tuple order. A column hidden by the resource for this user remains hidden.
 
 ```rust,standalone_crate
 # use app::*;
@@ -102,7 +100,7 @@ TableWidget::<OrderResource>::new()
 
 ### `query`
 
-Narrows the records inside the resource's scope. The table's search, filters and sort work within what it keeps. The closure takes and returns the model's query, and captures whatever it reads of the widget's context.
+Pass a closure that takes and returns the resource model's query. It narrows the resource's user and tenant scope; table search, filters and sorting apply within that result. Capture owned values from the widget context when needed.
 
 ```rust,standalone_crate
 # use app::*;
@@ -122,7 +120,7 @@ TableWidget::<OrderResource>::new()
 
 ### `filter`
 
-Sets one of the table's filters by name, or its tab under `halogen::table::TAB`, as long as the query string sets none of the table's filters. Once the user picks a filter in the widget, the widget's own query string takes over.
+Set a default named filter, or a tab using `halogen::table::TAB`. Defaults apply only when the widget's URL state contains no table filters. Once it contains a filter, those URL filters take precedence as a group.
 
 ```rust,standalone_crate
 # use app::*;
@@ -139,7 +137,7 @@ TableWidget::<OrderResource>::new().filter(TAB, "pending")
 
 ### `default_sort`
 
-Sorts the records by a sortable column of the table, in place of the table's own default sort.
+Choose a sortable column and direction in place of the resource table's default. A sort selected through the widget's URL takes precedence.
 
 ```rust,standalone_crate
 # use app::*;
@@ -157,11 +155,11 @@ TableWidget::<OrderResource>::new().default_sort(Order::total, SortDirection::De
 
 ## Pages
 
-The widget pages as the resource's list does: by numbered pages, or, for a list that [pages by cursor](../tables/pagination.md) or scrolls infinitely, by cursor with previous and next, since a widget never scrolls on its own.
+Numbered pagination follows the resource table. Cursor and infinite-scroll tables use previous and next cursor controls inside the widget; the widget does not scroll infinitely.
 
 ### `per_page`
 
-Shows pages of that size. The size must be one that the resource's table offers, 10, 25, 50 or 100 unless the table's `paginated` sets others, or the widget panics as it loads.
+Set the default page size to one offered by the resource's table. Its defaults are 10, 25, 50 and 100; `Table::paginated` can change them. An unsupported size panics when the widget loads, even if the URL supplies another size.
 
 ```rust,standalone_crate
 # use app::*;
@@ -177,7 +175,7 @@ TableWidget::<OrderResource>::new().per_page(10)
 
 ### `limit`
 
-Shows the first records of the sort, at most that many, without a pager, such as the five latest orders.
+Show at most this many records from the start of the sorted result and remove the pager. Use it for a fixed list, such as the five latest orders.
 
 ```rust,standalone_crate
 # use app::*;
@@ -197,7 +195,7 @@ TableWidget::<OrderResource>::new()
 
 ### `without_pagination`
 
-Shows the first page at the table's page size, without a pager.
+Show only the first page without pagination controls. The size follows the effective page size unless `limit` sets a cap. See [Pagination](../tables/pagination.md) for the resource's paging modes.
 
 [`without_pagination` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.TableWidget.html#method.without_pagination)
 
@@ -205,13 +203,13 @@ Shows the first page at the table's page size, without a pager.
 
 ### `with_actions`
 
-Offers the table's record actions on each row, such as Shop's **Mark as shipped**. They run, and are authorized, as on the resource's list, and their modals open over the dashboard. Without it, the table is read-only.
+Enable the resource's record actions on each row, such as **Mark as shipped**. Authorization and action endpoints are the same as on the resource list; modals open over the dashboard. Editable cells remain disabled.
 
 [`with_actions` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.TableWidget.html#method.with_actions)
 
 ## Testing
 
-A table widget's records are the resource's table, so a test asserts on them through the resource's list with the widget's tab or filters, as [Test tables](../testing/tables.md) shows, and on the widget's presence on a page with `assert_widget_visible` and `assert_widget_hidden`:
+Assert widget placement with `assert_widget_visible` and `assert_widget_hidden`, as described in [Test pages, dashboards and widgets](../testing/pages-and-widgets.md). Table widgets do not have typed `widget_data` access. Test the resource query and filters through its list using the [table assertions](../testing/tables.md):
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -236,8 +234,6 @@ async fn the_paid_orders_wait_to_be_packed(app: Application) -> laravel::Result<
     Ok(())
 }
 ```
-
-[Test pages, dashboards and widgets](../testing/pages-and-widgets.md) covers the widget assertions.
 
 ## See also
 
