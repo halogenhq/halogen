@@ -370,7 +370,7 @@ const FENCE_KEYS: &[&str] = &["title", "preview"];
 fn fence_attributes(meta: &str) -> Option<Vec<(&str, &str)>> {
     let block = meta.strip_prefix('{')?.strip_suffix('}')?;
     let parts: Vec<&str> = block.split('"').collect();
-    if parts.len() % 2 == 0 || !parts.last()?.trim().is_empty() {
+    if parts.len().is_multiple_of(2) || !parts.last()?.trim().is_empty() {
         return None;
     }
     parts[..parts.len() - 1]
