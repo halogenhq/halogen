@@ -70,9 +70,7 @@ impl Widget for NextMeetup {
             calendar_url: Some(format!("{}?month={month}", CalendarPage::url()?)),
             title: Some(meetup.title),
             starts_at: Some(meetup.starts_at.to_string()),
-            location: venue
-                .as_ref()
-                .and_then(|venue| venue.location.as_ref().map(|location| location.0.clone())),
+            location: venue.as_ref().and_then(|venue| venue.location.clone()),
             venue: venue.map(|venue| venue.name),
         })
     }

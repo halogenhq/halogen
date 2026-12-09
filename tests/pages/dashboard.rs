@@ -13,7 +13,6 @@ use app::models::{Category, Comment, CommentStatus, Meetup, Post, Role, Subscrib
 use halogen::Status;
 use halogen::testing::prelude::*;
 use halogen::widgets::{Interval, Stat, Trend};
-use laravel::db::Json;
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -334,7 +333,7 @@ async fn the_next_meetup_shows_with_its_venues_place(app: Application) -> larave
     );
 
     let place = json!({ "lat": 21.0285, "lng": 105.8542 });
-    let venue = create!(Venue::factory() { name: "The Hanoi Hub", location: Json(place.clone()) }).await?;
+    let venue = create!(Venue::factory() { name: "The Hanoi Hub", location: place.clone() }).await?;
     create!(Meetup::factory() { title: "Rust Hanoi", venue_id: venue.id }).await?;
     create!(Meetup::factory() { title: "Held last month", starts_at: Timestamp::now() - (30 * 24).hours() }).await?;
     create!(Meetup::factory() { title: "Later", starts_at: Timestamp::now() + (60 * 24).hours() }).await?;
