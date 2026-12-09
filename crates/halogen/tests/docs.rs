@@ -346,6 +346,45 @@ fn every_page_has_its_front_matter() {
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
+/// A page's `preview` is the alt text of the live preview that the site draws from its first sample, whose
+/// scene `examples/shop/tests/docs_previews.rs` writes, and only a form's, a list's or an infolist's page
+/// draws one.
+#[test]
+fn every_preview_has_its_scene() {
+    let problems: Vec<_> = pages()
+        .iter()
+        .filter_map(|page| {
+            let (keys, _) = read_page(page);
+            let alt = keys.get("preview")?;
+            let name = page.strip_prefix(docs_dir()).unwrap().with_extension("");
+            let scene = crate_dir()
+                .join("../../examples/shop/previews")
+                .join(&name)
+                .with_extension("json");
+            let section = name.iter().next().and_then(|section| section.to_str());
+            if alt.is_empty() {
+                Some(format!(
+                    "{}: describe what the preview shows in `preview`",
+                    relative(page)
+                ))
+            } else if !matches!(section, Some("forms" | "tables" | "infolists")) {
+                Some(format!(
+                    "{}: only a form's, a list's or an infolist's page has a preview",
+                    relative(page)
+                ))
+            } else if !scene.is_file() {
+                Some(format!(
+                    "{}: run `cargo test -p halogen-shop --test docs_previews`",
+                    relative(page)
+                ))
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
 #[test]
 fn the_links_between_the_pages_resolve() {
     let broken: Vec<_> = pages()
@@ -470,7 +509,7 @@ fn no_page_uses_a_rejected_word() {
     let mut problems = Vec::new();
     for page in pages() {
         let (keys, body) = read_page(&page);
-        let matter = ["title", "description"]
+        let matter = ["title", "description", "preview"]
             .iter()
             .filter_map(|key| keys.get(*key))
             .cloned();
