@@ -29,6 +29,7 @@
     "scripts": {
         "build": "vite build",
         "build:lib": "vite build --config vite.lib.config.ts",
+        "build:preview": "vite build --config vite.preview.config.ts",
         "watch": "vite build --watch",
         "types:check": "tsc --noEmit",
         "lint": "oxlint --deny-warnings",

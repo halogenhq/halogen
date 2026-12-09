@@ -8,3 +8,4 @@ node_modules/
 /packages/core/dist/
 /packages/conformance/dist/
 /packages/react/dist/
+/packages/react/preview/dist/
