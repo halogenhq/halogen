@@ -325,6 +325,17 @@ describe('TextInputField on a number column', () => {
         expect(input).toHaveProperty('value', '2,25');
     });
 
+    it("writes a whole number beyond a double's exact range as its digits, and keeps showing what was typed", () => {
+        formattingLocale('vi');
+        const { onChange, set } = controlled(null, (props) => <TextInputField component={integer} {...props} />);
+        const input = screen.getByLabelText('Title');
+        fireEvent.change(input, { target: { value: '9.007.199.254.740.993' } });
+        expect(onChange).toHaveBeenLastCalledWith('9007199254740993');
+        expect(input).toHaveProperty('value', '9.007.199.254.740.993');
+        set('9223372036854775807');
+        expect(input).toHaveProperty('value', '9223372036854775807');
+    });
+
     it("groups an amount of money in the locale, with its currency's symbol where the locale writes it", () => {
         formattingLocale('vi');
         const component = { ...integer, currency: 'VND' };

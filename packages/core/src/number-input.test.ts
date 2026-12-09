@@ -11,6 +11,17 @@ describe('number inputs', () => {
         expect(readNumber('-3', 'en')).toBe(-3);
     });
 
+    it('write a whole number beyond a double’s exact range as its digits, in any locale', () => {
+        expect(readNumber('9007199254740993', 'en')).toBe('9007199254740993');
+        expect(readNumber('9,007,199,254,740,993', 'en')).toBe('9007199254740993');
+        expect(readNumber('9.007.199.254.740.993', 'vi')).toBe('9007199254740993');
+        expect(readNumber('-9.223.372.036.854.775.808', 'vi')).toBe('-9223372036854775808');
+        expect(readNumber('18.446.744.073.709.551.615 ₫', 'vi', 'VND')).toBe('18446744073709551615');
+        expect(readNumber('9.007.199.254.740.993,00', 'vi')).toBe('9007199254740993');
+        expect(readNumber('٩٠٠٧١٩٩٢٥٤٧٤٠٩٩٣', 'ar-EG')).toBe('9007199254740993');
+        expect(readNumber('9007199254740991', 'en'), 'a safe integer stays a number').toBe(9007199254740991);
+    });
+
     it('write nothing for an empty input, and the text itself when the locale can’t read it, never a zero', () => {
         expect(readNumber('  ', 'vi')).toBeNull();
         expect(readNumber('abc', 'vi', 'VND')).toBe('abc');

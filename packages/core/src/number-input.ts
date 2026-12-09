@@ -13,12 +13,37 @@ function inputFormat(currency?: string | null): Intl.NumberFormatOptions | undef
  * What a number input writes for `text` as typed in `locale`, the page's formatting locale, with its decimal and
  * grouping separators, and for an amount of `currency` its symbol too, as "2.500.000 ₫" or "2,500,000" for Vietnamese
  * đồng: the number that it reads, `null` for an empty input, or the text as typed when the locale can't read it, which
- * the server then refuses as a field error, never a zero.
+ * the server then refuses as a field error, never a zero. A whole number that a double can't hold exactly, as an
+ * `i64` beyond 2^53, is written as its digits in plain text, such as "9007199254740993", so the server decodes the
+ * number that was typed rather than its nearest double.
  */
 export function readNumber(text: string, locale: string, currency?: string | null): number | string | null {
     const typed = text.trim();
     if (typed === '') return null;
-    return parseNumber(typed, locale, inputFormat(currency)) ?? text;
+    const format = inputFormat(currency);
+    const number = parseNumber(typed, locale, format);
+    if (number === null) return text;
+    return Number.isInteger(number) && !Number.isSafeInteger(number)
+        ? exactDigits(typed, number, locale, format)
+        : number;
+}
+
+/**
+ * The plain text of `typed`, a number that `locale` reads as `number`: its sign, its whole digits and any fraction
+ * that isn't zero, read through the locale's own digits and decimal separator.
+ */
+function exactDigits(typed: string, number: number, locale: string, format?: Intl.NumberFormatOptions): string {
+    const formatter = new Intl.NumberFormat(locale, { ...format, useGrouping: false, minimumFractionDigits: 1 });
+    const decimal = formatter.formatToParts(1.5).find((part) => part.type === 'decimal')?.value ?? '.';
+    const digits = new Map(
+        Array.from({ length: 10 }, (_, digit) => [new Intl.NumberFormat(locale).format(digit), String(digit)]),
+    );
+    const read = (part: string) =>
+        Array.from(part, (char) => digits.get(char) ?? (/\d/.test(char) ? char : '')).join('');
+    const at = typed.lastIndexOf(decimal);
+    const whole = read(at === -1 ? typed : typed.slice(0, at)).replace(/^0+(?=\d)/, '');
+    const fraction = at === -1 ? '' : read(typed.slice(at + decimal.length)).replace(/0+$/, '');
+    return `${number < 0 ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}`;
 }
 
 /**
