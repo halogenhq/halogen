@@ -57,7 +57,8 @@ pub async fn create<P: Registration, I: PanelId>(panel: Inject<Panel<P::User, I>
 /// its confirmation and the password rules, then the page's [`register`](Registration::register)
 /// creates the user, whom the panel logs in. With [`email_verification`](Panel::email_verification),
 /// the prompt follows and sends the new address a link, and the panel stays closed until it is
-/// opened. Over the limit of the address or of the login, the login field names the seconds to wait.
+/// opened, after which the link's page returns the user to the panel's home. Over the limit of the
+/// address or of the login, the login field names the seconds to wait.
 pub async fn store<P: Registration, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     auth: Auth<P::User>,
@@ -97,11 +98,16 @@ pub async fn store<P: Registration, I: PanelId>(
         ip,
     })
     .await;
+    let home = laravel::url::route(dashboard::show::<P::User, I>, ())?;
     if panel.verification.is_some() {
-        request.session()?.put(verification::SEND_LINK, true);
+        let session = request.session()?;
+        session.put(verification::SEND_LINK, true);
+        // The application's page that the link opens returns to the intended page, which the user
+        // never asked for on their way from the sign-up to the prompt.
+        session.put("url.intended", home);
         return Ok(Redirect::to(panel.url("/verify-email")));
     }
-    Ok(Redirect::to(laravel::url::route(dashboard::show::<P::User, I>, ())?))
+    Ok(Redirect::to(home))
 }
 
 /// The registration page `P`'s form, in the request's locale.
