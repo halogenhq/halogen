@@ -51,7 +51,8 @@ function draft(text: string): string {
 
 /**
  * Renders a collaborative editor of `value`, whose images show from `urls`, in a record's live form, with the draft that
- * the sync route holds, or with `refused`, a sync route that refuses to let the user join the document.
+ * the sync route holds, or with `refused`, a sync route that refuses to let the user join the document. A `disabled`
+ * editor is one that a condition disables.
  */
 function collaborative(
     stored: string | null,
@@ -59,7 +60,8 @@ function collaborative(
         value = '<p>Saved</p>',
         urls,
         refused = false,
-    }: { value?: string; urls?: Record<string, string>; refused?: boolean } = {},
+        disabled = false,
+    }: { value?: string; urls?: Record<string, string>; refused?: boolean; disabled?: boolean } = {},
 ) {
     vi.mocked(usePage).mockReturnValue({
         props: {
@@ -89,7 +91,7 @@ function collaborative(
                 urls={urls}
                 onChange={onChange}
                 id="body"
-                disabled={false}
+                disabled={disabled}
             />
         </LiveFieldsContext>,
     );
@@ -155,6 +157,16 @@ describe('a collaborative RichEditor', () => {
         expect(editor().innerHTML).toContain('Saved');
         expect(client.subscribe).not.toHaveBeenCalled();
         expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('joins no document while disabled, which the server would refuse', async () => {
+        const { request, client } = collaborative(draft('From the draft'), { disabled: true });
+
+        const editor = screen.getByRole('textbox', { name: 'Body' });
+        await waitFor(() => expect(editor.innerHTML).toContain('Saved'));
+        expect(editor.getAttribute('aria-disabled')).toBe('true');
+        expect(request).not.toHaveBeenCalled();
+        expect(client.subscribe).not.toHaveBeenCalled();
     });
 });
 

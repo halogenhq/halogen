@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import type { Broadcasting } from '@halogenhq/core';
 import { http } from '@inertiajs/core';
-import { describe, expect, it, vi } from 'vitest';
+import { router } from '@inertiajs/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { connectRealtime } from '@/lib/realtime';
 
 type Authorize = (
@@ -13,17 +14,17 @@ const settings = vi.hoisted(() => ({ authorize: undefined as Authorize | undefin
 
 vi.mock('pusher-js', () => ({
     default: class {
-        connection = { socket_id: null, bind: () => {}, unbind: () => {} };
+        connection = { socket_id: '1.2', bind: () => {}, unbind: () => {} };
 
         constructor(_key: string, options: { channelAuthorization: { customHandler: Authorize } }) {
             settings.authorize = options.channelAuthorization.customHandler;
         }
 
-        subscribe() {}
+        subscribe = () => ({ bind: () => {}, unbind: () => {} });
 
-        channel() {}
+        channel = () => undefined;
 
-        unsubscribe() {}
+        unsubscribe = () => {};
     },
 }));
 
@@ -40,7 +41,26 @@ const broadcasting = (authEndpoint: string): Broadcasting => ({
     authEndpoint,
 });
 
-describe('the realtime connection', () => {
+/** A visit that starts, or that finishes on a page with `only` of its props, as the router tells the page. */
+function visit(event: 'start' | 'finish', method: string, only: string[] = []) {
+    const detail = { visit: { method, only, completed: event === 'finish' } };
+    document.dispatchEvent(new CustomEvent(`inertia:${event}`, { detail }));
+}
+
+/** An event on one of the page's channels that feeds `props`; whether Inertia goes on to reload them itself. */
+function broadcast(props: string[]) {
+    const detail = {
+        props,
+        channel: { type: 'private', name: 'App.Models.User.1' },
+        event: 'halogen.run',
+        payload: {},
+    };
+    return document.dispatchEvent(new CustomEvent('inertia:live', { cancelable: true, detail }));
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('connectRealtime', () => {
     it("authorizes each channel at the route of the page shown, which follows a visit to another tenant's page", async () => {
         const request = vi.fn().mockResolvedValue({ data: '{"auth":"key:signature"}' });
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
@@ -60,5 +80,42 @@ describe('the realtime connection', () => {
         // A partial reload's page carries no panel, and keeps the route.
         document.dispatchEvent(new CustomEvent('inertia:beforeUpdate', { detail: { page: { props: {} } } }));
         expect(await authorize('private-halogen.admin.2.posts.7')).toBe('/admin/anvil/broadcasting/auth');
+    });
+
+    it('reloads what events feed during a write once the write lands, together', async () => {
+        await connectRealtime(broadcasting('/auth'));
+        const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
+
+        expect(broadcast(['queuedRuns']), 'with no write in flight, Inertia reloads the props').toBe(true);
+
+        visit('start', 'post');
+        expect(broadcast(['queuedRuns']), 'a write holds the reload back').toBe(false);
+        expect(broadcast(['queuedRuns', 'unreadDatabaseNotificationsCount'])).toBe(false);
+        await Promise.resolve();
+        expect(reload).not.toHaveBeenCalled();
+
+        visit('finish', 'post', ['records']);
+        await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+        expect(reload).toHaveBeenCalledWith({
+            only: ['queuedRuns', 'unreadDatabaseNotificationsCount'],
+            preserveErrors: true,
+        });
+    });
+
+    it('reloads nothing that the page a write lands on brought back', async () => {
+        await connectRealtime(broadcasting('/auth'));
+        const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
+
+        visit('start', 'patch');
+        broadcast(['records', 'queuedRuns']);
+        visit('finish', 'patch', ['records']);
+        await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+        expect(reload, 'a partial page').toHaveBeenCalledWith({ only: ['queuedRuns'], preserveErrors: true });
+
+        visit('start', 'post');
+        broadcast(['records', 'queuedRuns']);
+        visit('finish', 'post');
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(reload, 'a whole page').toHaveBeenCalledTimes(1);
     });
 });

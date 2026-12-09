@@ -108,9 +108,9 @@ const NO_PLUGINS: AnyExtension[] = [];
  * editor suspends until the extensions of its `plugins` load. A `collaborative` editor of a record's live form edits
  * one document with the others there: it syncs with the record's draft of the field, shows their carets, and writes
  * what the document holds into the form, which saving publishes; a save settles the images attached in it, whose paths
- * and URLs then reach every open editor. Where the server refuses to let the user join the document, and elsewhere, it
- * is an editor like any other. A read-only or disabled editor has no toolbar, looks as the other controls do then, and
- * says so to screen readers.
+ * and URLs then reach every open editor. A read-only or disabled editor joins no document, as the server lets no one
+ * join one that they can't write: it has no toolbar, looks as the other controls do then, and says so to screen
+ * readers. There, and where the server refuses to let the user join the document, it is an editor like any other.
  */
 export function RichEditorField(props: Props) {
     const { plugins } = props.component;
@@ -167,7 +167,7 @@ function EditorField({
     // value without the URLs that show its images, which expire while the draft lives on.
     const shared: CollaborationTarget | null =
         component.collaborative &&
-        !readOnly &&
+        !locked &&
         live &&
         panel.broadcasting &&
         (path ?? name) === name &&
