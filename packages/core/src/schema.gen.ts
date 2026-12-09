@@ -2747,7 +2747,8 @@ export type Stat = {
  */
 label: string,
 /**
- * A number, which the renderer formats in the page's locale, or text shown as it is.
+ * A number, or under `numeric` the text of an exact one, as a sum of a decimal column arrives,
+ * which the renderer formats in the page's locale; any other text shows as it is.
  */
 value: number | string | null,
 /**
