@@ -678,6 +678,32 @@ async fn unsubscribing_a_whole_list_runs_on_the_queue_a_chunk_at_a_time(app: App
     Ok(())
 }
 
+/// A moderator who leaves The Forge while their run waits on the queue takes its authority with them:
+/// each job checks that they still work for the title before it writes, and unsubscribes no one.
+#[laravel::test]
+async fn a_queued_run_stops_once_its_member_leaves_the_title(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    readers(150).await?;
+    let queue = queue::fake();
+
+    app.halogen()
+        .tenant(&forge)
+        .filter(Subscriber::status, SubscriberStatus::Subscribed)
+        .call_bulk_action_on_matching_except::<SubscriberResource, UnsubscribeSelected>(Vec::<i64>::new(), ())
+        .acting_as_staff(&moderator)
+        .await
+        .assert_redirect();
+    forge.users().detach(&moderator).await?;
+
+    let (jobs, _) = queue.queued_run::<SubscriberResource, _>();
+    for job in jobs {
+        app.job(job).await.assert_failed();
+    }
+    assert_eq!(unsubscribed().await?, 0);
+    Ok(())
+}
+
 /// The editor cancels a run that went to the wrong list: the jobs that hadn't started never run, and
 /// the notification counts their readers as not attempted. Another member can't cancel it.
 #[laravel::test]

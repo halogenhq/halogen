@@ -16,7 +16,7 @@ use laravel::testing::prelude::*;
 use laravel::{event, notification, queue, storage};
 
 use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{ActingAsStaff, anvil, forge};
 
 #[laravel::test]
 async fn the_mailing_list_is_exported_over_a_queue_batch(app: Application) -> laravel::Result<()> {
@@ -134,6 +134,47 @@ async fn a_member_moved_off_the_audience_cannot_reach_the_workbook_through_anoth
         .await
         .assert_not_found();
     app.get(through_posts.as_str())
+        .acting_as_staff(&moderator)
+        .await
+        .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_member_who_left_a_title_cannot_reach_its_workbook_under_another(app: Application) -> laravel::Result<()> {
+    let (forge, anvil) = (forge().await?, anvil().await?);
+    let moderator = staff(Role::Moderator).await?;
+    anvil.users().attach(&moderator).await?;
+    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" })
+        .recycle(&forge)
+        .await?;
+    let notifications = notification::fake();
+
+    app.halogen()
+        .tenant(&forge)
+        .export::<SubscriberResource>()
+        .acting_as_staff(&moderator)
+        .await
+        .assert_redirect();
+    let link = Mutex::new(String::new());
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        *link.lock().unwrap() = notification.actions[0].url.clone().unwrap_or_default();
+        true
+    });
+    let link = link.into_inner().unwrap();
+    // The Forge's readers' addresses stay with The Forge, even for a moderator who still works for The Anvil.
+    let under_anvil = link.replace("/admin/forge/", "/admin/anvil/");
+    assert_ne!(link, under_anvil);
+    app.get(under_anvil.as_str())
+        .acting_as_staff(&moderator)
+        .await
+        .assert_not_found();
+    forge.users().detach(&moderator).await?;
+    app.get(under_anvil.as_str())
+        .acting_as_staff(&moderator)
+        .await
+        .assert_not_found();
+    app.get(link.as_str())
         .acting_as_staff(&moderator)
         .await
         .assert_not_found();
