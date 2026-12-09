@@ -68,7 +68,7 @@ export function TreeSelectField({
                                 onBlur={onBlur}
                                 aria-invalid={!!error}
                                 aria-describedby={ariaDescribedBy}
-                                className="w-full justify-between bg-input font-normal aria-invalid:border-danger"
+                                className="w-full justify-between border-input bg-transparent font-normal aria-invalid:border-danger dark:bg-input/30"
                             />
                         }
                     >
