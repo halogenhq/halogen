@@ -111,7 +111,7 @@ pub struct Address {
 
 Shop stores addresses in `Customer::addresses`, an `Option<Json<Vec<Address>>>`. Display them as cards in the customer's `infolist`:
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="Ethan Carter’s two addresses as cards side by side: Home with a green check, Office with a red cross, each with street, city and country."}
 # use app::*;
 use halogen::entries::{IconEntry, Infolist, RepeatableEntry, TextEntry};
 use halogen::table::FontWeight;

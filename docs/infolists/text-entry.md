@@ -118,7 +118,7 @@ error[E0277]: a date component can't show a column of type `String`
 
 Place text before each value. Add an order-number prefix in the resource's `infolist`:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A Number entry showing the first order as #10263, with the # prefix before the stored number."}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -134,7 +134,7 @@ TextEntry::new(Order::number).prefix("#")
 
 Place text after each value. Add a unit to the stock count in the product's `infolist`:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Stock entry showing 25 units for the headphones, the unit suffix after the count."}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -184,7 +184,7 @@ Keep text on one line and truncate it at the entry edge. Text wraps by default.
 
 Set `TextSize::ExtraSmall`, `Small`, `Medium` or `Large`; the default is `Small`. Typography types come from `halogen::table`. In the product's `infolist`, emphasize its name:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Name entry showing Aria Wireless Headphones in large, semibold type."}
 # use app::*;
 # use halogen::entries::*;
 # use halogen::table::{FontWeight, TextSize};
@@ -207,7 +207,7 @@ Choose a weight from `FontWeight::Thin` through `FontWeight::Black`.
 
 Select `FontFamily::Sans`, `Serif` or `Mono`. Use monospace for a SKU in the product's `infolist`:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="An SKU entry showing AUD-1001 in a monospace font, with a copy button beside it."}
 # use app::*;
 # use halogen::entries::*;
 # use halogen::table::FontFamily;
@@ -224,7 +224,7 @@ TextEntry::new(Product::sku).label("SKU").font_family(FontFamily::Mono).copyable
 
 Place an icon before the value. In an order's `infolist`, identify its destination with a map pin:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A Ships to entry with a map pin icon before United States, the first order’s destination."}
 # use app::*;
 # use halogen::entries::*;
 # use halogen::Icon;
@@ -261,7 +261,7 @@ Add a copy button named by the entry label, such as **Copy SKU**, and confirm th
 
 Display each value in a badge. Badges default to gray. In the order's `infolist`, give each status its enum label and color:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A Status entry showing the first order’s status as a Shipped badge in its status colour."}
 # use app::*;
 # use halogen::entries::*;
 # use halogen::{HasColor, HasOptions};
@@ -309,7 +309,7 @@ Display the calendar date, such as **Mar 4, 2026**, without a time.
 
 Display both date and time, such as **Mar 4, 2026, 2:30 PM**. In the order's `infolist`, format an optional shipment time:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A Shipped at entry showing the first order’s shipment as Nov 15, 2026, 4:05 PM."}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -337,7 +337,7 @@ Display relative time, such as **3 days ago** or **in 2 hours**. Hovering over t
 
 Choose how much date detail to show with `DateStyle::Short`, `Medium`, `Long` or `Full`, imported from `halogen::table`. The default is `Medium`. Set a long date in the order's `infolist`:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A Placed at entry showing the first order’s date in long form, November 14, 2026 at 9:30 AM."}
 # use app::*;
 # use halogen::entries::*;
 # use halogen::table::DateStyle;
@@ -394,7 +394,7 @@ Display relative time on hover and focus, for example beside an absolute date an
 
 Override the timestamp display zone with an IANA name. In the order's `infolist`, show shipment time at the warehouse:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A Shipped, warehouse time entry showing Nov 15, 2026, 10:05 AM, the shipment in Chicago time."}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -427,7 +427,7 @@ Format a number with the specified decimal places in the panel’s formatting lo
 
 Format an amount using an ISO 4217 currency code and the panel’s formatting locale. Currency codes are converted to uppercase. The currency determines decimal places unless `numeric` overrides them. Format an order total in its `infolist`:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A Total entry showing the first order’s total as $378.00."}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -475,7 +475,7 @@ Display each item on its own line with a bullet.
 
 Show the first specified number of items and a count of the remaining items. In the customer's `infolist`, cap the visible order numbers:
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="An Orders entry with five order-number badges from #10263 to #10087 and a Show 2 more button."}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -502,7 +502,7 @@ Let the user expand a list limited by `limit_list`. A button such as **Show 3 mo
 
 Split a text value at the given separator, trim surrounding whitespace and discard empty items. In the product's `infolist`, show comma-separated keywords as badges:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Keywords entry showing the headphones’ keywords as four badges: over-ear, noise cancelling, bluetooth and travel."}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -528,7 +528,7 @@ Render Markdown to HTML and sanitize the result with the [rich editor's](../form
 
 Sanitize stored HTML with the same allow-list. Private rich-editor attachments use signed image URLs. Rich-editor custom blocks are outside the allow-list. In the product's `infolist`, display its description:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Description entry showing the headphones’ formatted text: a paragraph with bold active noise cancelling and a two-item bullet list."}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -547,7 +547,7 @@ TextEntry::new(Product::description)
 
 Display a column from a related record, or a list of column values from a relation to many. Relationship lists accept the list formatting options. In the product's `infolist`, display its category name:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Category entry showing Headphones, the name of the headphones’ category."}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;

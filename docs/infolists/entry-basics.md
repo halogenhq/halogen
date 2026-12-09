@@ -20,7 +20,7 @@ Entry options control the labels, placement, links, visibility and actions share
 
 Use shared options in a product's `infolist` to arrange its details and restrict purchasing information:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="Aria Wireless Headphones over a two-column grid: Store page aria-wireless-headphones, inline Price $249.00, inline Cost $118.50 with a helper line, and Stock 25 aligned right."}
 # use app::*;
 use halogen::action::UrlAction;
 use halogen::entries::{Alignment, Infolist, TextEntry};
@@ -96,7 +96,7 @@ The same options apply to [`TextEntry`](text-entry.md), [`IconEntry`](icon-entry
 
 Set text or an application [catalog](../panels/languages.md) key for the label. The default uses the column name in sentence case: `created_at` becomes **Created at**. Give relationship entries a readable label rather than their generated name, such as `category__name`. In a product's `infolist`:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="An entry labelled SKU showing the headphones’ stock-keeping unit, AUD-1001."}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;

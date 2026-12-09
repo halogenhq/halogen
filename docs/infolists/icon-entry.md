@@ -88,7 +88,7 @@ Place this function in the resource, as shown in [Infolists](index.md#an-infolis
 
 Display `true` as a success-colored check and `false` as a danger-colored cross. Their labels default to **Yes** and **No** in the user's language; `labels` supplies other wording.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Featured entry with a green check and the label Yes for the headphones."}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;
@@ -104,7 +104,7 @@ IconEntry::new(Product::featured).boolean()
 
 Choose the icon for `true`. Calling this method also enables boolean display.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Featured entry with a green star and the label Yes for the headphones."}
 # use app::*;
 # use halogen::entries::*;
 # use halogen::Icon;
@@ -141,7 +141,7 @@ Choose the color for `false`; the default is `Color::Danger`. This also enables 
 
 Map stored values to icons. An enum deriving `halogen::HasIcon` supplies the pairs through `OrderStatus::icons()`. A value with no mapped icon displays the placeholder, or a dash. Later pairs replace earlier mappings for the same value. [Icons](../panels/icons.md) lists the available icons.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A Status entry with a truck icon in the primary colour and the label Shipped for the first order."}
 # use app::*;
 # use halogen::entries::*;
 # use halogen::{HasColor, HasIcon, HasOptions};
@@ -181,7 +181,7 @@ Display the icon without adjacent text. Its label appears on hover and focus.
 
 Choose `IconSize::ExtraSmall`, `Small`, `Medium`, `Large`, `ExtraLarge` or `TwoExtraLarge` from `halogen::table`. Entries default to `Large`.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Featured entry with a medium-sized green check and the label Yes for the headphones."}
 # use app::*;
 # use halogen::entries::*;
 # use halogen::table::IconSize;
