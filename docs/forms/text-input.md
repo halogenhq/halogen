@@ -79,6 +79,7 @@ fn main() {
 | [`password`](#password) | | Hides what's typed and never shows the stored value |
 | [`revealable`](#revealable) | | Adds a button that shows the password |
 | [`current_password`](#current_password) | | Checks the user's current password |
+| [`money`](#money) | ISO 4217 code | Reads and displays money in the request's formatting locale |
 | [`numeric`](#numeric), [`integer`](#integer) | | Asks for a number that a text column keeps as text |
 | [`min_value`](#min_value), [`max_value`](#max_value) | the column's number | Bounds a number |
 | [`step`](#step) | the column's number | Sets what the input's arrows add |
@@ -546,11 +547,28 @@ TextInput::new(Product::slug).suffix_client_action(
 
 ## Typing
 
+### `money`
+
+Reads and displays an amount in the request's [formatting locale](../panels/time-zones.md#write-numbers-in-the-readers-locale). It takes an ISO 4217 currency code, such as `USD`, and a numeric column. A code that isn't three ASCII letters fails at boot. The currency symbol appears on the side the locale uses.
+
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
+# use app::*;
+use halogen::form::TextInput;
+use crate::models::Product;
+# fn main() { let _ =
+TextInput::new(Product::price).money("USD").min_value(0.0)
+# ; }
+```
+
+A Spanish reader types `2.500,50` and an English reader types `2,500.50`; both submit the JSON number 2500.50. Blur groups the amount. Text that can't be parsed reaches validation as text and fails, rather than becoming zero. Every number column's input reads locale separators this way; `money` adds the currency's presentation. Exports keep the number as a value.
+
+[`money` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.money)
+
 ### `mask`
 
 Shapes the text while the user types it. The server validates whatever arrives either way.
 
-- `Money { thousands: ',', decimal: '.', precision: 2 }`, on a number or `Decimal` column, groups the thousands once the input loses focus, as in `1,250.00`, keeps `precision` digits after the separator, and opens a phone's number keyboard. The form keeps the number behind the text, so the rules check a number.
+- `Money { thousands: ',', decimal: '.', precision: 2 }`, on a number or `Decimal` column, uses its fixed separators regardless of the request's locale, groups the thousands once the input loses focus, as in `1,250.00`, keeps `precision` digits after the separator, and opens a phone's number keyboard. The form keeps the number behind the text, so the rules check a number.
 - `Pattern::new("99999-9999")`, on a text column, types the pattern's fixed characters for the user and refuses a character that doesn't fit its place: `9` stands for a digit, `a` for a letter and `*` for either. The server requires the whole text to match.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}

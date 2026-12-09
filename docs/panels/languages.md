@@ -50,13 +50,39 @@ Keep the messages in a JSON file and embed them with `.translations("es", includ
 - **A key that the JSON leaves out** falls back to English, key by key, so a partial translation still renders.
 - **A message names its values** as `:name`, as `:count` above, which the panel fills in.
 - **A message that depends on a count** has a form for each of the locale's CLDR plural categories, under `key.one`, `key.other` and so on, which the renderer picks with `Intl.PluralRules`.
-- **`layout.direction`** is `ltr` or `rtl`, and sets `<html dir>`. A right-to-left locale, such as Arabic with `"layout.direction": "rtl"`, mirrors the layout: the sidebar sits at the right, menus align to their trigger's start, and directional icons such as chevrons point the other way.
+- **`layout.direction`** is `ltr` or `rtl` and sets `<html dir>` for the request.
 
 The panel fails to boot when the locale isn't a language tag, when the JSON isn't an object of strings, and when it names a key that Halogen doesn't have, as a misspelt one does:
 
 ```text
 the `es` translations name messages that Halogen doesn't have: `resources.creado`
 ```
+
+## Lay out the panel right to left
+
+An Arabic or Hebrew catalog sets `layout.direction` to `rtl`. The request's locale selects the direction along with its messages:
+
+```rust,standalone_crate {title="src/admin/mod.rs"}
+# use app::*;
+use halogen::Panel;
+use halogen_react::React;
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
+        .translations("ar", r#"{ "layout.direction": "rtl" }"#)
+        .locale("ar")
+}
+# fn main() {}
+```
+
+This partial catalog sets direction while other messages fall back to English. Translate the remaining keys for an Arabic interface. With per-user languages, each request chooses its own direction.
+
+The sidebar sits at inline start, the right edge in RTL. Menus and popovers align to their trigger's start, toasts swipe in the text direction, and sliders follow it. Pagination arrows, breadcrumb chevrons and other directional icons mirror. Forms, lists, modals and the navigation share the same direction.
+
+Custom components using logical sides (`ms`, `me`, `ps`, `pe`, `start` and `end`) follow the layout. Use them in your [theme](../extending/themes.md) rather than fixing a control to the left or right edge.
 
 ## Reword Halogen's English
 
@@ -114,7 +140,7 @@ pub fn panel() -> Panel<User> {
 
 When the closure returns `None`, or a locale without messages, the request gets the panel's locale. A regional tag without messages of its own reads its language's, so `es-MX` reads `es`. The locale is a hidden context value of the request, so the jobs that the request dispatches, such as a queued export, run in it too.
 
-The request's locale also formats numbers and dates, including chart trend labels (see [Time zones and formatting](time-zones.md)).
+The request's locale also formats numbers and dates, including chart trend labels, unless `formatting_locale` or `formatting_locale_using` chooses another (see [Time zones and formatting](time-zones.md)).
 
 ## Label your own fields from a catalog
 

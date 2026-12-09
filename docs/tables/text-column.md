@@ -546,7 +546,7 @@ TextColumn::new(Product::featured).labels([(true, "Featured"), (false, "Not feat
 
 ## Dates and times
 
-The date options format a moment in the viewer's locale and the [panel's time zone](../panels/time-zones.md). Without one, a timestamp shows as it is stored.
+The date options format a moment in the request's formatting locale and the [panel's time zone](../panels/time-zones.md). Without one, a timestamp shows as it is stored.
 
 ### `date`
 
@@ -710,7 +710,7 @@ TextColumn::new(Order::placed_at).date_time().since_tooltip()
 
 ### `timezone`
 
-Shows a timestamp in an IANA zone rather than the panel's, for a moment that belongs to a place, such as the warehouse's local time.
+Shows a timestamp in an IANA zone rather than the request's formatting locale, for a moment that belongs to a place, such as the warehouse's local time.
 
 ```rust,standalone_crate
 # use app::*;
@@ -730,7 +730,7 @@ A formatted number sits at the end of its cell, and reads alike in a form, a col
 
 ### `numeric`
 
-Shows a number with that many decimals in the panel's locale, as "1,234.50".
+Shows a number with that many decimals in the request's formatting locale, as "1,234.50".
 
 ```rust,standalone_crate
 # use app::*;
@@ -778,7 +778,7 @@ TextColumn::new(Product::stock).numeric(1).divide_by(12).suffix(" dozen")
 
 ### `locale`
 
-Formats the number by a BCP 47 locale rather than the panel's, for figures that readers expect in one country's notation. A value that isn't a language tag stops the panel's boot.
+Formats the number by a BCP 47 locale rather than the request's formatting locale, for figures that readers expect in one country's notation. A value that isn't a language tag stops the panel's boot.
 
 ```rust,standalone_crate
 # use app::*;

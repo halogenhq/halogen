@@ -11,7 +11,6 @@ related:
 prerequisites:
   - panels
 filament: Timezones
-roadmap: [P35]
 ---
 
 Display instants in the store's time zone or each user's zone. Format numbers and money in the reader's locale.
@@ -124,21 +123,23 @@ A React component reads the zone with `useTimeZone()` from `@halogenhq/react`, a
 
 ```tsx {title="resources/js/components/placed-at.tsx"}
 import { formatDate } from '@halogenhq/core';
-import { useTimeZone } from '@halogenhq/react';
+import { useFormattingLocale, useTimeZone } from '@halogenhq/react';
 
 export function PlacedAt({ at }: { at: string }) {
     const timeZone = useTimeZone();
-    return <time dateTime={at}>{formatDate('dateTime', at, { timeZone })?.text}</time>;
+    const locale = useFormattingLocale();
+    return <time dateTime={at}>{formatDate('dateTime', at, { timeZone, locale })?.text}</time>;
 }
 ```
 
 ## Write numbers in the reader's locale
 
-The request's locale is also its formatting locale, so a member of the team who reads Spanish sees a total of 2,500.50 dollars as "2500,50 US$", and one who reads English sees "$2,500.50". The columns, entries, stats, summaries and chart axes write their numbers, money and dates in it.
+The request's locale is also its formatting locale, so a member of the team who reads Spanish sees a total of 2,500.50 dollars as "2500,50 US$", and one who reads English sees "$2,500.50". Columns, entries, stats, summaries, chart axes, pickers and notification timestamps use it, regardless of the browser's language. `halogen::i18n::formatting_locale()` reads it in Rust, and `useFormattingLocale()` from `@halogenhq/react` reads it in a component. Outside a panel request the Rust helper returns `en`.
 
 `formatting_locale` sets a locale for numbers and dates apart from the language, for a panel in English with Spanish numbers:
 
-```rust,ignore {title="src/admin/mod.rs"}
+```rust,standalone_crate {title="src/admin/mod.rs"}
+# use app::*;
 use halogen::Panel;
 use halogen_react::React;
 
@@ -149,14 +150,19 @@ pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
         .renderer::<React>()
         .formatting_locale("es-ES")
+        .formatting_locale_using(|_request: &laravel::http::Request, user: Option<&User>| {
+            user.and_then(|user| user.locale.clone())
+        })
 }
+# fn main() {}
 ```
 
-`formatting_locale_using(|request, user| ..)` picks one per request, as [`locale_using`](languages.md#choose-the-locale-per-request) picks the language. A malformed language tag fails the boot. One value can pin its own locale wherever it shows: `TextColumn::locale("es-ES")` on a column, and the same `locale` on an entry, a stat, a summary and a chart's axis.
+`formatting_locale_using(|request, user| ..)` picks one per request, as [`locale_using`](languages.md#choose-the-locale-per-request) picks the language. A malformed language tag fails the boot. One value can pin its own locale wherever it shows: `TextColumn::locale("es-ES")` on a column, and the same `locale` on an entry, a stat and a chart. A resolver that returns a malformed tag falls back to the panel's formatting locale; with no formatting override, the request's language supplies it.
 
-A number field reads the locale's separators too. `TextInput::numeric()` and `TextInput::money("USD")` accept "2.500,50" from a reader of Spanish, and submit the number 2500.50, which the server validates as any other. Text that the locale can't read is an error on the field, never a zero:
+A number field reads the locale's separators too. A number column's input and `TextInput::money("USD")` accept "2.500,50" from a reader of Spanish, and submit the number 2500.50, which the server validates as any other. Text that the locale can't read is an error on the field, never a zero:
 
-```rust,ignore {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+# use app::*;
 use halogen::form::{Form, TextInput};
 
 use crate::models::Order;
@@ -164,6 +170,7 @@ use crate::models::Order;
 fn form(form: Form<Order>) -> Form<Order> {
     form.components((TextInput::new(Order::total).money("USD").required(),))
 }
+# fn main() {}
 ```
 
 A currency is an ISO 4217 code, as `money("USD")` takes it. Exports keep numbers and dates as values, not formatted text, so a spreadsheet shows them in its own locale.
