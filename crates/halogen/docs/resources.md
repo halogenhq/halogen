@@ -1560,7 +1560,7 @@ A resource whose records no model holds at all goes one step further: its [recor
 - `EditAction::using(..)` saves where the action edits in a modal, in a relation manager's rows or a simple resource's list. A resource whose `EditAction` opens its edit page fails to boot with one, since that page saves through the resource's `save_using`.
 - `DeleteAction::using(..)` deletes the record of its row, between `before_delete` and `after_delete`.
 
-[Replacing a built-in action's write](actions.md#replacing-a-built-in-actions-write) lists them among the built-in actions. The Forge's editors type a post's tag as they think of it. The post's Tags manager gives them the magazine's tag of that handle, or else that name, when there is one, and creates the tag otherwise, while the Tags list's own Create keeps the insert that refuses a taken handle:
+[Replacing a built-in action's write](actions.md#replacing-a-built-in-actions-write) lists them among the built-in actions. The Forge's editors type a post's tag as they think of it. The post's Tags manager gives them the title's tag of that handle, or else that name, when there is one, and creates the tag under the request's title otherwise, while the Tags list's own Create keeps the insert that refuses a taken handle:
 
 ```rust,standalone_crate
 # use app::*;
@@ -1570,7 +1570,7 @@ use halogen::relation_manager::HeaderActions;
 use halogen::table::{Table, TextColumn};
 use laravel::model::create;
 
-use crate::models::{Post, Tag, User};
+use crate::models::{Post, Publication, Tag, User};
 
 #[halogen::relation_manager(relationship = Post::tags, record_title_attribute = Tag::name)]
 impl TagsRelationManager {
@@ -1591,17 +1591,19 @@ impl TagsRelationManager {
             .add::<AttachAction>()
     }
 
-    /// The magazine's tag of the typed handle, or else of the typed name, rather than a second one.
+    /// The title's tag of the typed handle, or else of the typed name, rather than a second one.
     async fn reuse_tag(data: FormData<Tag>, _user: &User) -> laravel::Result<Tag> {
+        let publication = halogen::tenancy::key::<Publication>()?;
         let name = data.get(Tag::name).unwrap_or_default();
         let handle = data.get(Tag::handle).unwrap_or_default().to_lowercase();
-        if let Some(tag) = Tag::first_where(Tag::handle.eq(handle.as_str())).await? {
+        let ours = || Tag::query().filter(Tag::publication_id.eq(publication));
+        if let Some(tag) = ours().filter(Tag::handle.eq(handle.as_str())).first().await? {
             return Ok(tag);
         }
-        if let Some(tag) = Tag::first_where(Tag::name.eq(name.as_str())).await? {
+        if let Some(tag) = ours().filter(Tag::name.eq(name.as_str())).first().await? {
             return Ok(tag);
         }
-        create!(Tag { name, handle }).await
+        create!(Tag { publication_id: publication, name, handle }).await
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

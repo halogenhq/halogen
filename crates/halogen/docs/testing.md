@@ -2451,7 +2451,7 @@ The community team's Audience dashboard is theirs alone, and its header clears t
 ```rust,no_run,test_harness
 use app::admin::dashboard::{AdminDashboard, AudienceDashboard, RemoveBouncedReaders};
 use app::admin::widgets::NewSubscribers;
-use app::models::{Category, Subscriber, SubscriberStatus, User};
+use app::models::{Category, Publication, Subscriber, SubscriberStatus, User};
 use halogen::Status;
 use halogen::testing::prelude::*;
 use laravel::model::create;
@@ -2493,8 +2493,9 @@ async fn the_community_team_clears_the_bounced_readers(app: Application) -> lara
 #[laravel::test]
 async fn the_morning_reads_one_section(app: Application) -> laravel::Result<()> {
     let admin = User::factory().admin().create().await?;
-    let news = create!(Category { name: "News", slug: "news" }).await?;
-    let home = app.halogen().page_url::<AdminDashboard>();
+    let forge = Publication::factory().create().await?;
+    let news = create!(Category { publication_id: forge.id, name: "News", slug: "news" }).await?;
+    let home = app.halogen().tenant(&forge).page_url::<AdminDashboard>();
 
     app.get(format!("{home}?filters[category_id]={}", news.id))
         .acting_as(&admin)
@@ -2510,6 +2511,7 @@ async fn the_morning_reads_one_section(app: Application) -> laravel::Result<()> 
 
     let options = app
         .halogen()
+        .tenant(&forge)
         .search("New")
         .page_options::<AdminDashboard>("category_id")
         .acting_as(&admin)
@@ -2683,7 +2685,7 @@ Under `laravel::broadcast::fake()`, `CollaborationAssertions` reads what reached
 
 ## Realtime
 
-`laravel::broadcast::fake()` records what a panel that [broadcasts](panel.md#realtime) sends, and `BroadcastAssertions` asserts on it: `assert_record_broadcast::<PostResource, User>(post.id)` checks that a write broadcast a `RecordsChanged` for the record on its resource's channel and on its own, and `assert_notification_broadcast(&author, "Published")` that a notification reached its user's open panels. A test that builds the application with Reverb's settings finds each live prop's channel in the page's metadata, and asks `POST /admin/broadcasting/auth` for a channel as each user, so that only the users whom the policy allows subscribe. What the forms tell one another of their fields goes from browser to browser and never reaches the server, so the browser tests check it. A discussion's messages and a collaborative field's updates have assertions of their own (see [Discussions](#discussions) and [Collaborative fields](#collaborative-fields)).
+`laravel::broadcast::fake()` records what a panel that [broadcasts](panel.md#realtime) sends, and `BroadcastAssertions` asserts on it: `assert_record_broadcast::<PostResource, User>(post.id)` checks that a write broadcast a `RecordsChanged` for the record on its resource's channel and on its own, and `assert_notification_broadcast(&author, "Published")` that a notification reached its user's open panels. A test that builds the application with Reverb's settings finds each live prop's channel in the page's metadata, and asks `POST /admin/forge/broadcasting/auth`, The Forge's endpoint, for a channel as each user, so that only the users whom the policy allows subscribe. What the forms tell one another of their fields goes from browser to browser and never reaches the server, so the browser tests check it. A discussion's messages and a collaborative field's updates have assertions of their own (see [Discussions](#discussions) and [Collaborative fields](#collaborative-fields)).
 
 ## Exports and imports
 
