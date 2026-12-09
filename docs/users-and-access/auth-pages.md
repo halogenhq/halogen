@@ -1,6 +1,6 @@
 ---
 title: Login, password reset and email verification
-description: The panel's login page, its throttles and paths, and the password reset and email verification flows that one builder call each adds.
+description: Configure login, password reset and email verification, including their routes, throttles and user-model requirements.
 type: how-to
 related:
   - users-and-access/custom-login
@@ -15,31 +15,29 @@ filament: login
 
 Let the team log in to the panel, reset a forgotten password from the login page, and verify their email address before they use the panel.
 
-![The login page with a Forgot password? link under the password, and the page that asks for a reset link](/previews/users-and-access/auth-pages.png)
-
 Before you start: the panel needs its [access rule](panel-access.md), and the user model the session guard logs in, as [Installation](../getting-started/installation.md) sets them up.
 
 ## Log in
 
-Every panel has a login page at `{panel}/login`, `/admin/login` in Shop, with no code of yours. A guest who opens any page of the panel lands there, and returns to the page they asked for once they log in. A user who is logged in and opens the login page goes to the panel's home instead.
+By default, a panel has a login page at `{panel}/login`, `/admin/login` in Shop, with no code of yours. A guest who opens any page of the panel lands there, and returns to the page they asked for once they log in. A user who is logged in and opens the login page goes to the panel's home instead.
 
 The form asks for the model's login field, the email address in Shop, the password, and **Remember me**, which keeps the user logged in after the browser closes:
 
 - The focus starts in the email address. Both inputs carry the `autocomplete` tokens that password managers fill, `username` and `current-password`, and a button beside the password shows what was typed.
 - The address is trimmed as any typed text is, so one pasted with a space at either end still logs its user in.
-- The form works before the panel's script has loaded: the server draws it as a plain HTML form that posts to the same route, and the panel takes it over once its script runs, so a click or an Enter on a slow connection is never lost.
+- The first paint includes a plain HTML login form with a CSRF field. It posts to the login route and redirects to the intended page, or back with errors and old input. The renderer takes over the same form when its script loads.
 - A wrong password, an address that no account has, and a user whom the [access rule](panel-access.md) refuses all get the same error under the address, "These credentials do not match our records.", so the page never tells who has an account.
 
 **Log out** in the user menu posts to `{panel}/logout`, which ends the session and returns to the login page.
 
 ## Limit failed logins
 
-Every failed attempt counts against two limits, and a success counts against neither:
+A failed credential or custom authentication check counts against two limits. A success clears the login-and-IP count and leaves the shared IP count unchanged:
 
 - one login, tried from one IP address, fails at most 5 times a minute;
 - one IP address fails at most 5 times a minute, whatever logins it tries, so it can't spray one password across many accounts.
 
-Past either limit, the panel checks no password, a right one included. The form keeps what the user typed, and the error under the address takes the focus and names the wait: "Too many attempts. Try again in 42 seconds." Set the address's limit with `login_rate_limit`:
+Past either limit, the panel rejects attempts before checking passwords. The form keeps what the user typed, and the error under the address takes the focus and names the wait: "Too many attempts. Try again in 42 seconds." Set the shared IP limit with `Panel::login_rate_limit`. The per-login-and-IP limit stays at 5:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -55,7 +53,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Colleagues behind one office address share that limit, which is why it counts failures alone. Both limits read `request.ip()`: behind a load balancer, trust it with `middleware.trust_proxies([..])`, or every user shares its address. [Security](../production/security.md) covers proxies.
+Colleagues behind one office IP share its failure budget. Both limits read `request.ip()`. Behind a load balancer, configure `middleware.trust_proxies([..])` so the limiter sees client IPs. [Security](../production/security.md) covers proxies.
 
 ## Let users reset a forgotten password
 
@@ -87,21 +85,22 @@ The user model converts into a mail `Address`, which the reset needs, and the pa
 
 ```rust,standalone_crate {title="src/models/user.rs"}
 # use app::*;
-# use laravel::auth::{Authenticatable, RememberToken};
-# use laravel::hash::PasswordHash;
-# use laravel::model::model;
-# #[model]
-# #[derive(Authenticatable)]
-# pub struct User {
-#     pub id: i64,
-#     pub name: String,
-#     pub email: String,
-#     #[serde(skip)]
-#     pub password: PasswordHash,
-#     #[serde(skip)]
-#     pub remember_token: Option<RememberToken>,
-# }
 use laravel::mail::Address;
+use laravel::auth::{Authenticatable, RememberToken};
+use laravel::hash::PasswordHash;
+use laravel::model::model;
+
+#[model]
+#[derive(Authenticatable)]
+pub struct User {
+    pub id: i64,
+    pub name: String,
+    pub email: String,
+    #[serde(skip)]
+    pub password: PasswordHash,
+    #[serde(skip)]
+    pub remember_token: Option<RememberToken>,
+}
 
 /// Where password resets, verification links and email codes go.
 impl From<&User> for Address {
@@ -124,12 +123,14 @@ use crate::models::User;
 use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).password_reset().email_verification()
+    Panel::new(AdminPolicy::view_panel)
+        .password_reset()
+        .email_verification()
 }
 # fn main() {}
 ```
 
-The link is Laravel for Rust's `VerificationEmail`, and it opens a page of your application, marked `#[laravel::auth::page(verify_email)]`, which every user type that derives `MustVerifyEmail` needs. Shop's page verifies the address and sends the user back to the panel page they asked for:
+Laravel for Rust sends a `VerificationEmail`. Its link opens an application handler marked `#[laravel::auth::page(verify_email)]`. Every user type deriving `MustVerifyEmail` needs a marked handler. Shop's page verifies the address and sends the user back to the panel page they asked for:
 
 ```rust,standalone_crate {title="src/http.rs"}
 # use app::*;
@@ -189,7 +190,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A slug is one path segment of letters, digits, `-` and `_`. Any other fails the boot:
+A slug is one path segment of letters, digits, `-` and `_`. An invalid login slug fails the boot:
 
 ```text
 the login page's slug `sign/in` isn't one path segment of letters, digits, `-` and `_`
@@ -199,11 +200,13 @@ So does a resource, page or cluster whose slug is one of these, or one of the pa
 
 ## Hide the reveal button
 
-`without_revealable_passwords()` takes the button that shows a typed password off the panel's own password inputs: the login's, the sign-up's, the new password of a reset, the confirm page's and the profile's password change. In your own forms, a [`TextInput`](../forms/text-input.md#revealable) has the button only with `revealable()`.
+`without_revealable_passwords()` removes the reveal button from the panel's own password inputs: the login's, the sign-up's, the new password of a reset, the confirm page's and the profile's password change. In your own forms, a [`TextInput`](../forms/text-input.md#revealable) has the button only with `revealable()`.
 
 ## Use your application's login page
 
-`without_login()` drops the panel's login page and sends guests to your application's own, the handler marked `#[laravel::auth::page(login)]`, which returns them to the page they asked for once they log in. The panel's own path then stands for its login: a link to it, such as the sign-up's, leads a guest there. To keep the panel's page and change what it shows instead, [write your own login page](custom-login.md).
+`without_login()` sends guests to your application's handler marked `#[laravel::auth::page(login)]`. After login, return them to their intended page. Links to the panel's login, including the sign-up page's link, then point to the panel's base path. Opening that path sends a guest to the application's login.
+
+To customize the panel's form, [write your own login page](custom-login.md).
 
 ## What each flow records
 

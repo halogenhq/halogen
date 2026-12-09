@@ -1,6 +1,6 @@
 ---
 title: Write your own login page
-description: Replace the panel's login and password reset pages with types of your own that lay out the form and check the request before the password.
+description: Customize authentication forms and validate extra input before the panel checks credentials or reset tokens.
 type: how-to
 related:
   - users-and-access/auth-pages
@@ -14,8 +14,6 @@ filament: login
 ---
 
 Put words above the login form, arrange its fields another way, or refuse a request before its password is checked, while the panel keeps its throttles and its answers.
-
-![Shop's login page with a notice for the team above the email address and the password](/previews/users-and-access/custom-login.png)
 
 Before you start: read [Login, password reset and email verification](auth-pages.md) for what the panel's own pages do.
 
@@ -89,7 +87,11 @@ impl Login for TeamLogin {
     type Data = ();
 
     fn form(form: Form<()>, fields: LoginFields<()>) -> Form<()> {
-        let LoginFields { login, password, remember } = fields;
+        let LoginFields {
+            login,
+            password,
+            remember,
+        } = fields;
         form.components((
             Section::new("Your account").schema((
                 login.helper_text("The address your invitation went to."),
@@ -146,48 +148,46 @@ impl Login for TeamLogin {
 
 ## Collect more than the panel's fields
 
-`type Data` is what the form collects beyond the login, the password and **Remember me**: `()`, or a struct that derives `halogen::Input`, whose keys the page's own fields write, such as a captcha's token. The form validates them by their fields' rules, and `authenticate` receives them:
+`type Data` holds input beyond the panel's login, password and **Remember me** fields.
+Use `()` when there is none, or a struct that derives `halogen::Input`.
+This form requires the colleague to acknowledge that they are using a team account:
 
 ```rust,standalone_crate {title="src/admin/login.rs"}
 # use app::*;
 use halogen::Input;
 use halogen::auth::{Login, LoginFields};
-use halogen::form::{Form, Hidden};
-use laravel::http::Request;
+use halogen::form::{Checkbox, Form};
 use serde::{Deserialize, Serialize};
 
 use crate::models::User;
 
-/// The token that the captcha's widget writes once the visitor passes it.
 #[derive(Input, Serialize, Deserialize)]
-pub struct Captcha {
-    pub captcha_token: String,
+pub struct TeamAccount {
+    pub acknowledges_team_account: bool,
 }
 
 pub struct TeamLogin;
 
 impl Login for TeamLogin {
     type User = User;
-    type Data = Captcha;
+    type Data = TeamAccount;
 
-    fn form(form: Form<Captcha>, fields: LoginFields<Captcha>) -> Form<Captcha> {
-        form.components(fields)
-            .components((Hidden::new(Captcha::captcha_token).required(),))
+    fn form(
+        form: Form<TeamAccount>,
+        fields: LoginFields<TeamAccount>,
+    ) -> Form<TeamAccount> {
+        form.components(fields).components((Checkbox::new(
+            TeamAccount::acknowledges_team_account,
+        )
+        .label("I am using my own team account")
+        .accepted(),))
     }
-
-    async fn authenticate(captcha: Captcha, _request: &Request) -> laravel::Result<()> {
-        verify_captcha(&captcha.captcha_token).await
-    }
-}
-
-/// Asks the captcha's service whether the token passed.
-async fn verify_captcha(_token: &str) -> laravel::Result<()> {
-    Ok(())
 }
 # fn main() {}
 ```
 
-The widget that writes the token is a [custom field](../extending/custom-components.md) of yours.
+Field rules validate this input before `authenticate` receives it.
+The checkbox records an acknowledgement; the password and panel access rule still decide who gets in.
 
 ## Replace the password reset pages
 
@@ -231,17 +231,22 @@ impl ResetPassword for NewPassword {
     type Data = ();
 
     fn form(form: Form<()>, fields: ResetPasswordFields<()>) -> Form<()> {
-        let ResetPasswordFields { login, password, password_confirmation } = fields;
+        let ResetPasswordFields {
+            login,
+            password,
+            password_confirmation,
+        } = fields;
         form.components((
             login,
-            password.helper_text("At least 12 characters."),
+            password.helper_text("Choose a strong password."),
             password_confirmation,
         ))
     }
 }
 
 pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).password_reset_pages::<ForgotPassword, NewPassword>()
+    Panel::new(AdminPolicy::view_panel)
+        .password_reset_pages::<ForgotPassword, NewPassword>()
 }
 # fn main() {}
 ```

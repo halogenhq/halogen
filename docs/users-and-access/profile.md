@@ -1,6 +1,6 @@
 ---
 title: Profile and account page
-description: Give each user a page of their own account, first in the user menu, where they edit their details, change their password and manage second factors and AI access.
+description: Give users a profile to edit account details, change passwords and manage second factors and AI access.
 type: how-to
 related:
   - users-and-access/email-change
@@ -15,8 +15,6 @@ roadmap: [P54]
 ---
 
 Give every user of the panel a page where they look after their own account: their name and address, their password, their second factors and the AI clients they let in.
-
-![Shop's profile page: the name and email address, then Update password, then Multi-factor authentication with the authenticator app, email codes and passkeys](/previews/users-and-access/profile.png)
 
 Before you start: the profile is a [schema page](../panels/schema-pages.md), so read how a schema page mounts and submits its form.
 
@@ -56,7 +54,10 @@ impl ProfilePage {
     fn components(form: Form<Profile>) -> Form<Profile> {
         form.components((
             TextInput::new(Profile::name).required().max_length(255),
-            TextInput::new(Profile::email).email().required().max_length(255),
+            TextInput::new(Profile::email)
+                .email()
+                .required()
+                .max_length(255),
             TextInput::new(Profile::current_password)
                 .label("Current password")
                 .password()
@@ -76,7 +77,10 @@ impl ProfilePage {
     async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
         if profile.email != user.email {
             let input = Map::from_iter([
-                ("current_password".to_owned(), Value::from(profile.current_password)),
+                (
+                    "current_password".to_owned(),
+                    Value::from(profile.current_password),
+                ),
                 ("email".to_owned(), Value::from(profile.email.as_str())),
             ]);
             Rules::new()
@@ -116,14 +120,14 @@ The page answers at its slug under the panel, `/admin/profile`, or under the cur
 
 ## What the form does
 
-`mount` fills the form from the logged-in user, and `submit` writes it back, with that user as its first argument. The page is your code, so it edits any column of the user, such as a phone number or the language the panel speaks to them: add it to `Profile`, to the form and to the update.
+`mount` fills the form from the logged-in user, and `submit` writes it back, with that user as its first argument. To edit another user column, add it to `Profile`, the form and the update. For example, a store may keep a phone number or preferred language.
 
 `TextInput::current_password` checks a filled password against the user's hash. Each check counts against the user's budget of 5 guesses a minute, which the password change below shares, so neither form can be used to guess the password.
 
 A new address goes one of two ways:
 
 - With [`email_change_verification()`](email-change.md), `request_email_change` mails the new address a link, and the address changes only once its owner opens it. Shop's profile works this way.
-- Without it, `submit` writes the address and clears `email_verified_at`, as the generator's page does. With [`email_verification()`](auth-pages.md#verify-email-addresses), the save then sends the new address a link at once and leads the user to the prompt.
+- To save without it, replace the call to `request_email_change` with an update of the address that clears `email_verified_at`, as the generator's page does. With [`email_verification()`](auth-pages.md#verify-email-addresses), the save sends the new address a link and leads the user to the prompt.
 
 ## Change the password
 
@@ -133,7 +137,7 @@ The change goes to `PUT {panel}/password`. It checks the current password agains
 
 ## Turn second factors on and off
 
-When the panel has [multi-factor authentication](mfa.md), the profile shows a **Multi-factor authentication** section below the password, which the panel fails to boot without a profile for. It lists each provider the panel offers with its state:
+When the panel has [multi-factor authentication](mfa.md), the profile shows a **Multi-factor authentication** section below the password, and the panel requires a profile at boot. It lists each provider the panel offers with its state:
 
 - **Authenticator app**: set up by scanning a QR code and entering a code, then shown the recovery codes once; turned off, or the recovery codes replaced, with a current code or a recovery code.
 - **Email code**: turned on with a code mailed to the user's address.
@@ -150,7 +154,10 @@ use halogen::form::{Form, TextInput};
 fn components(form: Form<Profile>) -> Form<Profile> {
     form.components((
         TextInput::new(Profile::name).required().max_length(255),
-        TextInput::new(Profile::email).email().required().max_length(255),
+        TextInput::new(Profile::email)
+            .email()
+            .required()
+            .max_length(255),
         AiAccess::new(),
     ))
 }

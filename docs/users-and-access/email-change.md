@@ -1,6 +1,6 @@
 ---
 title: Verify email changes
-description: Change a user's email address only once its owner opens a link mailed to it, and let the old address take the change back.
+description: Verify a replacement email address before saving it, and let the old address reverse or block the change.
 type: how-to
 related:
   - users-and-access/profile
@@ -14,11 +14,9 @@ filament: emailChangeVerification
 
 Keep a user's email address as it is until the new one proves to be theirs, and give the old address a way to undo a change it didn't ask for.
 
-![The profile with a toast: We've emailed a link to ana@example.com. Your address changes once you open it.](/previews/users-and-access/email-change.png)
-
 Before you start: the change starts from the user's [profile](profile.md).
 
-The address is where password resets and email codes go, so whoever changes it takes the account. With email change verification, a stolen session can't move the account to another address without that address's owner, and the account's owner hears of it at their own address.
+Password resets and email codes go to this address. Require the current password before requesting a change, as the profile below does. Verification proves control of the replacement address; the notice lets the owner of the old address block or reverse the change.
 
 ## Turn it on
 
@@ -42,28 +40,32 @@ pub fn panel() -> Panel<User> {
 
 ```rust,standalone_crate {title="src/models/user.rs"}
 # use app::*;
-# use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
-# use laravel::hash::PasswordHash;
-# use laravel::model::model;
-# use laravel::time::Timestamp;
-# #[model]
-# #[derive(Authenticatable, MustVerifyEmail)]
-# pub struct User {
-#     pub id: i64,
-#     pub name: String,
-#     pub email: String,
-#     pub email_verified_at: Option<Timestamp>,
-#     #[serde(skip)]
-#     pub password: PasswordHash,
-#     #[serde(skip)]
-#     pub remember_token: Option<RememberToken>,
-# }
 use halogen::auth::HasEmailChangeVerification;
+use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
+use laravel::hash::PasswordHash;
+use laravel::model::model;
+use laravel::time::Timestamp;
+
+#[model]
+#[derive(Authenticatable, MustVerifyEmail)]
+pub struct User {
+    pub id: i64,
+    pub name: String,
+    pub email: String,
+    pub email_verified_at: Option<Timestamp>,
+    #[serde(skip)]
+    pub password: PasswordHash,
+    #[serde(skip)]
+    pub remember_token: Option<RememberToken>,
+}
 
 /// A new address replaces the old one only once its owner opens the link mailed to it.
 impl HasEmailChangeVerification for User {
     async fn change_email(&mut self, email: &str) -> laravel::Result<()> {
-        self.update().email(email).email_verified_at(laravel::now()).await
+        self.update()
+            .email(email)
+            .email_verified_at(laravel::now())
+            .await
     }
 
     async fn find_for_email_change(id: i64) -> laravel::Result<Option<Self>> {
@@ -77,28 +79,24 @@ impl HasEmailChangeVerification for User {
 
 ## Ask for the change from the profile
 
-The profile's `submit` calls `halogen::auth::request_email_change` in place of writing the address. Shop's profile checks the current password and that no one else has the address first:
+The profile's `submit` calls `halogen::auth::request_email_change` in place of writing the address. Use this submit function with the [profile form](profile.md#generate-the-profile). Its `current_password()` field rule checks a supplied password before submission. The submit function requires that field for an email change and checks uniqueness:
 
 ```rust,standalone_crate {title="src/admin/pages/profile.rs"}
 # use app::*;
-# use halogen::Input;
-# use serde::{Deserialize, Serialize};
-# #[derive(Input, Serialize, Deserialize)]
-# pub struct Profile {
-#     pub name: String,
-#     pub email: String,
-#     pub current_password: Option<String>,
-# }
 use halogen::ActionResult;
 use halogen::json::{Map, Value};
 use laravel::validation::{DatabaseRules, Rule, Rules};
 
+use crate::admin::pages::Profile;
 use crate::models::User;
 
 async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
     if profile.email != user.email {
         let input = Map::from_iter([
-            ("current_password".to_owned(), Value::from(profile.current_password)),
+            (
+                "current_password".to_owned(),
+                Value::from(profile.current_password),
+            ),
             ("email".to_owned(), Value::from(profile.email.as_str())),
         ]);
         Rules::new()
@@ -121,11 +119,15 @@ async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> 
 2. mails the old address a notice with a link that puts it back, which works for a day, even without a login;
 3. shows a toast that says where the link went: "We've emailed a link to ana@example.com. Your address changes once you open it."
 
-The address stays as it is until the link is opened. Nothing waits in the database: the signed links carry the change, into the panel whose profile asked for it. A user asks for two changes a minute at most, and a third is a `429` with a toast. Both emails go through the queue, so a [worker](../production/workers.md) must run.
+The address stays unchanged until the verification link opens. The signed links carry the addresses and user key; there is no pending database row. Each user may request two changes a minute. A third request gets `429` with a toast.
+
+Both emails go through the queue, so a [worker](../production/workers.md) must run. A failure to queue either email propagates to the request.
 
 Without `email_change_verification()` on the panel, `request_email_change` fails with: "`request_email_change` needs the panel's `email_change_verification()`".
 
 ## What each link does
+
+Both links require a valid signature and allow 6 openings a minute per IP and per user. An expired signature is refused before the handler runs.
 
 - **The new address's link** makes the address the user's, verified, and leads home with "Your email address is now ana@example.com." It is among the logged-in routes: opened by another user, it is a `403`. Opened twice, or after the old address blocked it, it leads home with "This link is invalid or has expired."
 - **The old address's link** puts the old address back when the change went through, and blocks the new address's link when it hasn't, then leads to the login page with "The email address olivia@example.com is kept." It works without a login, as after a stolen session.
@@ -154,13 +156,28 @@ async fn a_new_address_waits_for_its_link(app: Application) -> laravel::Result<(
         .set(Profile::name, olivia.name.clone())
         .set(Profile::email, "olivia@shop.test")
         .set(Profile::current_password, Some("password".to_owned()));
-    app.halogen().submit::<ProfilePage>(input).acting_as(&olivia).await.assert_redirect();
-    assert_ne!(User::find_or_fail(olivia.id).await?.email, "olivia@shop.test");
+    app.halogen()
+        .submit::<ProfilePage>(input)
+        .acting_as(&olivia)
+        .await
+        .assert_redirect();
+    assert_ne!(
+        User::find_or_fail(olivia.id).await?.email,
+        "olivia@shop.test"
+    );
 
     let link = mail.email_change_verification_url("olivia@shop.test");
-    app.get(link.as_str()).acting_as(&olivia).await.assert_redirect_to("/admin");
-    assert_eq!(User::find_or_fail(olivia.id).await?.email, "olivia@shop.test");
-    assert_security_event::<EmailChanged>(&events, |event| event.actor == json!(olivia.id));
+    app.get(link.as_str())
+        .acting_as(&olivia)
+        .await
+        .assert_redirect_to("/admin");
+    assert_eq!(
+        User::find_or_fail(olivia.id).await?.email,
+        "olivia@shop.test"
+    );
+    assert_security_event::<EmailChanged>(&events, |event| {
+        event.actor == json!(olivia.id)
+    });
     Ok(())
 }
 ```

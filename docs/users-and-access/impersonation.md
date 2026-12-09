@@ -1,6 +1,6 @@
 ---
 title: Impersonate users
-description: Let admins see the panel exactly as another user sees it, with a banner to stop, under rules on the user model and events that name both users.
+description: Let authorized users act as colleagues, with a visible banner, a stop action and security events.
 type: how-to
 related:
   - actions/built-in-actions
@@ -14,8 +14,6 @@ filament: Impersonate plugin
 
 Let an admin act as one of the staff, to see the order list or the button that a colleague can't find, until they stop.
 
-![The orders list as Sam Rivera sees it, under a banner: You're acting as Sam Rivera, with Stop impersonating](/previews/users-and-access/impersonation.png)
-
 Before you start: impersonation runs from a resource whose model is the panel's user, such as a team list.
 
 ## Say who may act as whom
@@ -24,28 +22,40 @@ The user model implements `HasImpersonation`. In Shop, admins act as anyone who 
 
 ```rust,standalone_crate {title="src/models/user.rs"}
 # use app::*;
-# use laravel::auth::{Authenticatable, RememberToken};
-# use laravel::hash::PasswordHash;
-# use laravel::model::model;
-# #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, laravel::Enum)]
-# pub enum Role { Admin, Staff }
-# #[model]
-# #[derive(Authenticatable)]
-# pub struct User {
-#     pub id: i64,
-#     pub email: String,
-#     #[serde(skip)]
-#     pub password: PasswordHash,
-#     #[serde(skip)]
-#     pub remember_token: Option<RememberToken>,
-#     pub role: Role,
-# }
-# impl User {
-#     pub fn is_admin(&self) -> bool {
-#         self.role == Role::Admin
-#     }
-# }
 use halogen::auth::HasImpersonation;
+use laravel::auth::{Authenticatable, RememberToken};
+use laravel::hash::PasswordHash;
+use laravel::model::model;
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    laravel::Enum,
+)]
+pub enum Role {
+    Admin,
+    Staff,
+}
+#[model]
+#[derive(Authenticatable)]
+pub struct User {
+    pub id: i64,
+    pub email: String,
+    #[serde(skip)]
+    pub password: PasswordHash,
+    #[serde(skip)]
+    pub remember_token: Option<RememberToken>,
+    pub role: Role,
+}
+impl User {
+    pub fn is_admin(&self) -> bool {
+        self.role == Role::Admin
+    }
+}
 
 /// Admins see the panel as one of the staff sees it, and nobody acts as an admin.
 impl HasImpersonation for User {
@@ -91,8 +101,8 @@ impl TeamPolicy {
         }
     }
 
-    pub fn create(user: &User) -> bool {
-        user.is_admin()
+    pub fn create(_user: &User) -> bool {
+        false
     }
 
     pub fn update(user: &User, _member: &User) -> bool {
@@ -120,7 +130,9 @@ impl TeamResource {
 
     fn table(table: Table<User>) -> Table<User> {
         table.columns((
-            TextColumn::new(User::name).description(User::email).searchable(),
+            TextColumn::new(User::name)
+                .description(User::email)
+                .searchable(),
             TextColumn::new(User::role).badge(),
         ))
     }
@@ -129,21 +141,21 @@ impl TeamResource {
         actions.add::<EditAction>().add::<ImpersonateAction>()
     }
 }
-# fn main() {}
-```
-
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
 use halogen::Panel;
+use halogen_react::React;
 
-use crate::models::User;
 use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).impersonation()
+    Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
+        .impersonation()
+        .resource::<TeamResource>()
 }
 # fn main() {}
 ```
+
+This team resource edits existing accounts; its policy disables account creation.
 
 The action shows to a user whom `can_impersonate` allows, on a record that `can_be_impersonated` allows and that the panel's [access rule](panel-access.md) lets in, and never on the user's own record. Its icon is `Icon::VenetianMask`.
 
@@ -155,14 +167,14 @@ the `team` resource's `ImpersonateAction` acts as another user, which the panel'
 
 ## What happens when an admin impersonates
 
-1. The run leads the browser to a signed link of the panel, which works for a minute, for the admin who ran it. It checks the action's rules again, and that the admin isn't impersonating already. An admin starts at most 6 impersonations a minute.
+1. The action opens a signed link that lasts one minute. The handler checks the logged-in user's impersonation rights, the target account's eligibility and panel access, and refuses nested impersonation. Starts are limited to 6 a minute per user and per IP address.
 2. The session keeps the admin's key alone, and the guard logs the other user in. Their second factor counts as passed, since the admin passed their own to get there.
 3. The panel's home opens as the other user sees it, and every page shows a banner: "You're acting as Sam Rivera." with **Stop impersonating**.
 4. **Stop impersonating** sends `DELETE {panel}/impersonation`, which logs the admin back in, forgets the key, and leads home with "You're back in your own account."
 
 In a panel with [tenants](../panels/tenancy.md), both lead to the home of the default tenant of the user who is then logged in.
 
-While impersonating, the admin is the other user to every policy, query and action: they see what that user sees and can do what that user can do, and nothing more. A [password confirmation](password-confirmation.md) belongs to its user, so the admin brings none along.
+Every policy, query and action receives the impersonated user. The admin sees their pages and acts under their permissions. A [password confirmation](password-confirmation.md) belongs to its user, so the admin's confirmation does not transfer.
 
 ## Record who acted as whom
 
@@ -172,6 +184,7 @@ The writes made while impersonating record the logged-in user, the impersonated 
 
 ## Test it
 
+Enable `impersonation()` in the test application’s panel before running this test.
 `impersonated_by` sends a request whose session acts as another user, and `AssertsImpersonation` reads the response:
 
 ```rust,no_run,test_harness {title="tests/impersonation.rs"}
@@ -185,7 +198,10 @@ use laravel::testing::prelude::*;
 #[laravel::test]
 async fn an_admin_stops_acting_as_a_colleague(app: Application) -> laravel::Result<()> {
     let events = event::fake();
-    let (olivia, sam) = (User::factory().create().await?, User::factory().staff().create().await?);
+    let (olivia, sam) = (
+        User::factory().create().await?,
+        User::factory().staff().create().await?,
+    );
 
     app.halogen()
         .index::<OrderResource>()

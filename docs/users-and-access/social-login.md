@@ -1,6 +1,6 @@
 ---
 title: Social login
-description: Let users log in to the panel with GitHub, Google, Microsoft or another OAuth provider, linked to their account by code of yours.
+description: Offer OAuth login buttons and link verified provider profiles to your application’s users.
 type: how-to
 related:
   - users-and-access/auth-pages
@@ -13,8 +13,6 @@ filament: Social login plugin
 ---
 
 Put a **Continue with GitHub** button, or one per provider you offer, on the panel's login page.
-
-![The login page with Continue with GitHub and Continue with Google above the email address](/previews/users-and-access/social-login.png)
 
 Before you start: social login runs on Laravel for Rust's `laravel::auth::social`, whose [social login guide](https://laravel.com/rust/docs/0.x/social-login.md) covers creating each provider's OAuth application.
 
@@ -31,7 +29,8 @@ use crate::models::User;
 use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).social_login([Provider::github(), Provider::google()])
+    Panel::new(AdminPolicy::view_panel)
+        .social_login([Provider::github(), Provider::google()])
 }
 # fn main() {}
 ```
@@ -58,25 +57,27 @@ The button leads to `{panel}/auth/{provider}/redirect`, which sends the user to 
 
 ```rust,standalone_crate {title="src/models/user.rs"}
 # use app::*;
-# use laravel::auth::{Authenticatable, RememberToken};
-# use laravel::hash::PasswordHash;
-# use laravel::model::model;
-# #[model]
-# #[derive(Authenticatable)]
-# pub struct User {
-#     pub id: i64,
-#     pub email: String,
-#     #[serde(skip)]
-#     pub password: PasswordHash,
-#     #[serde(skip)]
-#     pub remember_token: Option<RememberToken>,
-# }
 use halogen::auth::HasSocialLogin;
 use laravel::auth::social;
+use laravel::auth::{Authenticatable, RememberToken};
+use laravel::hash::PasswordHash;
+use laravel::model::model;
 
-/// A provider logs in the member of the team whose address it verified, and never creates an account.
+#[model]
+#[derive(Authenticatable)]
+pub struct User {
+    pub id: i64,
+    pub email: String,
+    #[serde(skip)]
+    pub password: PasswordHash,
+    #[serde(skip)]
+    pub remember_token: Option<RememberToken>,
+}
+
 impl HasSocialLogin for User {
-    async fn find_for_social_login(profile: &social::User) -> laravel::Result<Option<Self>> {
+    async fn find_for_social_login(
+        profile: &social::User,
+    ) -> laravel::Result<Option<Self>> {
         match profile.verified_email() {
             Some(email) => User::query().filter(User::email.eq(email)).first().await,
             None => Ok(None),
@@ -88,57 +89,15 @@ impl HasSocialLogin for User {
 
 Match by address only through `verified_email()`, which is `None` when the provider hasn't verified it. An unverified address in a provider's profile is whatever its owner typed, and matching it would hand them the account that has it.
 
-## Remember the provider's account
+## Link by the provider's account ID
 
-A user whose address at the provider differs from the one in your application logs in once you store the provider's ID for them. Add nullable `provider` and `provider_id` columns, as [Laravel for Rust's guide](https://laravel.com/rust/docs/0.x/social-login.md#preparing-your-users-table) prepares them, with the provider as a `social::Provider` in the model, and look them up first:
+An account link can instead use the provider name and its stable user ID, exposed as
+`profile.provider` and `profile.id`. Store both when linking a provider to a user.
+This keeps the link valid when the provider's email address changes.
 
-```rust,standalone_crate {title="src/models/user.rs"}
-# use app::*;
-# use laravel::auth::{Authenticatable, RememberToken};
-# use laravel::hash::PasswordHash;
-# use laravel::model::model;
-# #[model]
-# #[derive(Authenticatable)]
-# pub struct User {
-#     pub id: i64,
-#     pub email: String,
-#     #[serde(skip)]
-#     pub password: PasswordHash,
-#     #[serde(skip)]
-#     pub remember_token: Option<RememberToken>,
-#     pub provider: Option<laravel::auth::social::Provider>,
-#     pub provider_id: Option<String>,
-# }
-use halogen::auth::HasSocialLogin;
-use laravel::auth::social;
-
-impl HasSocialLogin for User {
-    async fn find_for_social_login(profile: &social::User) -> laravel::Result<Option<Self>> {
-        let linked = User::query()
-            .filter(User::provider.eq(&profile.provider))
-            .filter(User::provider_id.eq(&profile.id))
-            .first()
-            .await?;
-        if linked.is_some() {
-            return Ok(linked);
-        }
-        let Some(email) = profile.verified_email() else {
-            return Ok(None);
-        };
-        let Some(mut user) = User::query().filter(User::email.eq(email)).first().await? else {
-            return Ok(None);
-        };
-        user.update()
-            .provider(Some(profile.provider.clone()))
-            .provider_id(Some(profile.id.clone()))
-            .await?;
-        Ok(Some(user))
-    }
-}
-# fn main() {}
-```
-
-A method that creates the user instead, for a panel open to anyone with an account at the provider, works the same way: `create!` the user and return it.
+[Laravel for Rust's social login guide](https://laravel.com/rust/docs/0.x/social-login.md#preparing-your-users-table)
+covers the columns and linking queries. Shop's example above uses verified email addresses
+and does not store provider links.
 
 ## What happens after the provider
 
@@ -148,7 +107,14 @@ Once `find_for_social_login` returns a user, the panel treats them as after a pa
 - a user with a [second factor](mfa.md) on meets the challenge before they're in;
 - the panel dispatches `LoggedIn`, and the user lands on the page they asked for.
 
-A cancelled login, a profile that links to no user, and a user whom the access rule refuses go back to the login page with a toast: "The login was cancelled." for the first, "No account matches this login." for the others. Each refusal counts against the provider's account from that IP address, 5 a minute, and against the address's own [login limit](auth-pages.md#limit-failed-logins), as a failed password does, and dispatches `LoginFailed`. Past either limit, the toast reads "Too many attempts. Try again later."
+A cancelled login returns to the login page with "The login was cancelled."
+It does not count as a failed account match and dispatches no `LoginFailed` event.
+
+A profile that matches no user, or a user the access rule refuses, returns with
+"No account matches this login." Each refusal dispatches `LoginFailed` and counts against
+two limits: 5 failures a minute for that provider account from that IP, and the IP's
+[login limit](auth-pages.md#limit-failed-logins). Past either limit, `Lockout` is dispatched
+and the toast reads "Too many attempts. Try again later."
 
 ## Word the buttons and add providers
 
@@ -164,8 +130,12 @@ use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel).social_login([
-        Provider::microsoft().label("Shop account").icon(Icon::KeyRound),
-        Provider::new("gitlab").label("GitLab").scopes(["read_user"]),
+        Provider::microsoft()
+            .label("Shop account")
+            .icon(Icon::KeyRound),
+        Provider::new("gitlab")
+            .label("GitLab")
+            .scopes(["read_user"]),
     ])
 }
 # fn main() {}

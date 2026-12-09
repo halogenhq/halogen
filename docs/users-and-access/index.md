@@ -1,6 +1,6 @@
 ---
 title: Users and access
-description: Who logs in to a panel, how they log in, and what each account page and flow gives them, from the login to impersonation.
+description: Choose who may enter a panel and configure login, account pages, second factors, social login, guest reads and impersonation.
 type: concept
 related:
   - users-and-access/panel-access
@@ -12,13 +12,21 @@ prerequisites:
   - core-concepts/authorization
 ---
 
-A panel is for the people of your application who log in to it: Shop's panel is for its team, the admins who run the shop and the staff who ship the orders. This section covers how they get in, which pages they use to look after their own account, and how you decide who gets in at all.
+Shop’s panel serves its team: admins manage the store and staff ship orders. You choose who may enter, how they log in and which account features they use. Resource and page policies then decide what each person may do.
 
-![The login page of Shop's panel, with the email address, the password, Remember me and a Forgot password? link](/previews/users-and-access/login.png)
+```mermaid
+flowchart LR
+    Login[Credentials] --> Access[Panel access rule]
+    Access --> Factor[Second factor when enabled]
+    Factor --> Policy[Resource or page policy]
+```
+
+Login checks the credentials and panel access rule before asking for an enabled second factor.
+Each later request checks panel admission again, then the resource or page policy.
 
 ## The user model types the panel
 
-A panel is typed by your user model: `Panel<User>` is a panel whose users are `app::models::User`. The type reaches every place a user appears, so a policy method takes `&User`, a closure that reads the user takes `&User`, and an account feature that needs something of the user is a trait the model implements. A panel that offers codes from an authenticator app compiles only once `User` derives `HasAppAuthentication`, and the error names the columns it needs.
+`Panel<User>` uses `app::models::User` throughout the panel. Policies and user closures receive that type. Account features require traits on the same model. For example, authenticator codes require `HasAppAuthentication`; its derive checks that the model has the required columns.
 
 Users log in through Laravel for Rust's session guard, with the model's login field, the email address in Shop, and their password. Logging in to the panel logs them in to your application too, since both use the same session.
 
@@ -44,11 +52,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The panel asks the rule again on every request of a logged-in user, so a user whose access you withdraw is out at their next click. Past the rule, each resource's [policy](policies.md) decides what the user may do there. [Decide who may use a panel](panel-access.md) covers the rule, and [Authorization](../core-concepts/authorization.md) the model behind both.
+Each logged-in request checks the access rule again. Withdrawing access takes effect on the user's next request. Each resource's [policy](policies.md) then decides what they may do there. [Decide who may use a panel](panel-access.md) covers admission; [Authorization](../core-concepts/authorization.md) explains how the checks fit together.
 
 ## The account pages and flows
 
-The login page comes with every panel. Everything else is one builder call, and each adds its own pages under the panel's path, its throttles and its security events:
+The login page is enabled by default. Account features are opt-in; some also need a page type or user-model trait:
 
 - password reset and email verification, beside the login;
 - a sign-up page for guests;

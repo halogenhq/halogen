@@ -1,6 +1,6 @@
 ---
 title: Let users sign up
-description: Add a sign-up page where guests create their own account, with your fields, your checks and the email verification that follows.
+description: Let guests create accounts through your registration page, with validation, email verification and panel access checks.
 type: how-to
 related:
   - users-and-access/auth-pages
@@ -14,8 +14,6 @@ filament: registration
 ---
 
 Let guests create their own account at `{panel}/register`, from a **Sign up** link under the login form.
-
-![The sign-up page with the name, the email address, the password and its confirmation](/previews/users-and-access/registration.png)
 
 Before you start: the panel's [access rule](panel-access.md) still decides who may open the panel, so decide who a new account lets in before you open the page.
 
@@ -49,7 +47,10 @@ impl Registration for RegisterPage {
     type User = User;
     type Data = ();
 
-    async fn register(account: NewAccount<()>, _request: &Request) -> laravel::Result<User> {
+    async fn register(
+        account: NewAccount<()>,
+        _request: &Request,
+    ) -> laravel::Result<User> {
         let email = account.login.to_lowercase();
         if !email.ends_with(TEAM_DOMAIN) {
             return Err(InvalidInput::new()
@@ -75,38 +76,41 @@ impl Registration for RegisterPage {
 
 `NewAccount` holds what the guest typed, validated: their `name`, their `login` as its field writes it, trimmed, their `password`, which the form checked against its confirmation and the password rules, and the page's own `data`.
 
-A guest's form has no table to check a `unique` rule against, so `register` checks that the login is free. An `InvalidInput` on a field shows beside that field, and the form keeps what the guest typed but the passwords.
+The registration form has no user model for a database rule, so `register` checks that the login is free. Keep a unique database index on the email column to reject concurrent registrations of the same address. An `InvalidInput` on a field shows beside that field, and the form keeps what the guest typed but the passwords.
 
 ## Turn it on with email verification
 
 `registration::<P>()` adds the page and its link. With `email_verification()`, the sign-up sends the new address a link and holds the user on the prompt until they open it:
 
+Set the panel's access rule to admit unverified team members, then let `email_verification()`
+restrict their pages. A rule that requires `email_verified_at` also blocks the verification prompt.
+In the panel module, add this rule and builder:
+
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
-# mod pages {
-#     use halogen::auth::{NewAccount, Registration};
-#     use laravel::http::Request;
-#     pub struct RegisterPage;
-#     impl Registration for RegisterPage {
-#         type User = crate::models::User;
-#         type Data = ();
-#         async fn register(_: NewAccount<()>, _: &Request) -> laravel::Result<crate::models::User> {
-#             unimplemented!()
-#         }
-#     }
-# }
 use halogen::Panel;
+use laravel::auth::policy;
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
+use crate::models::{Role, User};
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .registration::<pages::RegisterPage>()
+pub struct TeamPolicy;
+
+#[policy]
+impl TeamPolicy {
+    pub fn view_panel(user: &User) -> bool {
+        matches!(user.role, Role::Admin | Role::Staff)
+    }
+}
+
+pub fn with_registration<P: halogen::auth::Registration<User = User>>() -> Panel<User> {
+    Panel::new(TeamPolicy::view_panel)
+        .registration::<P>()
         .email_verification()
 }
 # fn main() {}
 ```
+
+Call `with_registration::<RegisterPage>()` with the page type you defined.
 
 What happens on **Create account**:
 
@@ -130,6 +134,7 @@ use halogen::auth::{NewAccount, Registration, RegistrationFields};
 use halogen::form::{Checkbox, Form};
 use laravel::http::Request;
 use laravel::model::create;
+use laravel::validation::DatabaseRules;
 use serde::{Deserialize, Serialize};
 
 use crate::models::{Role, User};
@@ -146,8 +151,16 @@ impl Registration for RegisterPage {
     type User = User;
     type Data = TeamRules;
 
-    fn form(form: Form<TeamRules>, fields: RegistrationFields<TeamRules>) -> Form<TeamRules> {
-        let RegistrationFields { name, login, password, password_confirmation } = fields;
+    fn form(
+        form: Form<TeamRules>,
+        fields: RegistrationFields<TeamRules>,
+    ) -> Form<TeamRules> {
+        let RegistrationFields {
+            name,
+            login,
+            password,
+            password_confirmation,
+        } = fields;
         form.components((
             name,
             login.helper_text("Your work address, which receives the link to verify it."),
@@ -159,10 +172,27 @@ impl Registration for RegisterPage {
         ))
     }
 
-    async fn register(account: NewAccount<TeamRules>, _request: &Request) -> laravel::Result<User> {
+    async fn register(
+        account: NewAccount<TeamRules>,
+        _request: &Request,
+    ) -> laravel::Result<User> {
+        let email = account.login.to_lowercase();
+        if !email.ends_with("@example.com") {
+            return Err(laravel::validation::InvalidInput::new()
+                .with("email", "Sign up with your work address.")
+                .into());
+        }
+        let input = halogen::json::Map::from_iter([(
+            "email".to_owned(),
+            halogen::json::Value::from(email.as_str()),
+        )]);
+        laravel::validation::Rules::new()
+            .field("email", [laravel::validation::Rule::unique(User::email)])
+            .validate(&input)
+            .await?;
         create!(User {
             name: &account.name,
-            email: &account.login,
+            email: &email,
             password: account.password.as_str(),
             role: Role::Staff,
         })
@@ -176,20 +206,24 @@ Each field of the panel's is a field builder, so `helper_text`, `hint` and any o
 
 ## Link the login and the sign-up
 
-The sign-up page links to the login for a user who already has an account: the panel's login page, or, with [`without_login()`](auth-pages.md#use-your-applications-login-page), the panel's own path, where your application's login page takes them and returns them once they log in. Your application's login page links to the sign-up as a plain link to `{panel}/register`. `registration_route_slug("join")` moves the page to `{panel}/join`.
+The sign-up page links to the panel's login for users who already have an account. With [`without_login()`](auth-pages.md#use-your-applications-login-page), that link opens the panel's base path, which redirects guests to your application's login.
+
+On your application's login page, add a link to `{panel}/register`. `registration_route_slug("join")` moves the sign-up page to `{panel}/join`.
 
 In a panel with [tenants](../panels/tenancy.md), a new user belongs to no tenant until one adds them, or until they [register one](../panels/tenant-pages.md).
 
 ## Test the sign-up
 
-Post the form as a guest and check the account and where it leads:
+Register the page and enable email verification in the test application’s panel first. Post the form as a guest and check the account and redirect:
 
 ```rust,no_run,test_harness {title="tests/registration.rs"}
 use app::models::User;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn a_colleague_signs_up_and_verifies_their_address(app: Application) -> laravel::Result<()> {
+async fn a_colleague_signs_up_with_an_unverified_address(
+    app: Application,
+) -> laravel::Result<()> {
     app.post("/admin/register")
         .json(json!({
             "name": "Ana Lima",
@@ -201,7 +235,10 @@ async fn a_colleague_signs_up_and_verifies_their_address(app: Application) -> la
         .await
         .assert_redirect_to("/admin/verify-email");
 
-    let ana = User::query().filter(User::email.eq("ana@example.com")).first().await?;
+    let ana = User::query()
+        .filter(User::email.eq("ana@example.com"))
+        .first()
+        .await?;
     assert!(ana.is_some_and(|ana| ana.email_verified_at.is_none()));
     Ok(())
 }

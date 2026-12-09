@@ -1,6 +1,6 @@
 ---
 title: Ask for the password again
-description: Make a sensitive action run only for a user who confirmed it's them recently, with their password or their second factor.
+description: Require a recent password or second-factor confirmation before a sensitive action runs.
 type: how-to
 related:
   - actions/confirmation
@@ -12,15 +12,13 @@ prerequisites:
 filament: requiresConfirmation
 ---
 
-Ask a logged-in user to confirm it's them before an action whose damage would be hard to undo, such as cancelling a paid order.
-
-![The confirm page: Confirm it's you, Enter your password to go on, a password input and Confirm](/previews/users-and-access/password-confirmation.png)
+Ask a logged-in user to confirm it's them before an action whose damage would be hard to undo, such as cancelling an order.
 
 Before you start: the action is a type of yours, as [Write an action](../actions/write-an-action.md) shows.
 
 ## Require a confirmation
 
-`requires_password_confirmation()` on an action's definition makes it run only for a user who confirmed it's them within the panel's timeout. Cancelling a paid order refunds the customer, so Shop asks first:
+`requires_password_confirmation()` on an action's definition makes it run only for a user who confirmed it's them within the panel's timeout. This example asks before marking an open order as cancelled:
 
 ```rust,standalone_crate {title="src/admin/actions/cancel_order.rs"}
 # use app::*;
@@ -30,19 +28,21 @@ use laravel::auth::Access;
 use crate::admin::resources::OrderResource;
 use crate::models::{Order, OrderStatus, User};
 
-/// Cancels an open order, which refunds the customer.
+/// Marks an open order as cancelled.
 #[derive(Action)]
 pub struct CancelOrder;
 
 impl Action<OrderResource> for CancelOrder {
     type Input = ();
 
-    fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
+    fn definition(
+        definition: ActionDefinition<Order, ()>,
+    ) -> ActionDefinition<Order, ()> {
         definition
             .icon(Icon::CircleX)
             .color(Color::Danger)
             .requires_confirmation()
-            .modal_description("The customer is refunded in full.")
+            .modal_description("The order will be marked as cancelled.")
             .requires_password_confirmation()
     }
 
@@ -53,13 +53,22 @@ impl Action<OrderResource> for CancelOrder {
         })
     }
 
-    async fn handle(order: &mut Order, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+    async fn handle(
+        order: &mut Order,
+        _user: &User,
+        _input: (),
+    ) -> laravel::Result<ActionResult> {
         order.update().status(OrderStatus::Cancelled).await?;
-        Ok(ActionResult::success(format!("Order #{} cancelled.", order.number)))
+        Ok(ActionResult::success(format!(
+            "Order #{} cancelled.",
+            order.number
+        )))
     }
 }
 # fn main() {}
 ```
+
+Register `CancelOrder` in the order resource’s `record_actions` with `actions.add::<CancelOrder>()`.
 
 `requires_confirmation()` asks "are you sure?" in a modal, every time. `requires_password_confirmation()` asks who the user is, once per timeout. The two answer different questions, and an action can ask both.
 
@@ -76,7 +85,7 @@ The confirm page answers under the panel's own path, even from a page under a te
 
 ## Set the timeout
 
-A confirmation lasts three hours, as Laravel's `auth.password_timeout`, unless `password_confirmation` sets another:
+A confirmation lasts three hours unless `password_confirmation` sets another:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -92,64 +101,42 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A span that isn't positive, or that counts months or years, whose length varies, panics as the panel is built, with "the password confirmation's timeout … isn't positive" or "… has no fixed length", naming the span.
+Use a positive span with a fixed length, such as minutes or hours. A non-positive span, or one containing months or years, panics while the panel is built.
 
 ## What's kept and checked
 
 - The session keeps when the user confirmed, and for which user. An admin [acting as another user](impersonation.md) brings no confirmation of their own along, and the other user's account has none until it confirms.
 - Nothing else is stored.
-- The page allows 5 wrong answers a minute for a user from one IP address, and the panel's [login limit](auth-pages.md#limit-failed-logins) for the address.
+- The page allows 5 wrong answers a minute for a user from one IP address. A separate IP bucket uses the panel's [login limit](auth-pages.md#limit-failed-logins).
 - A right answer dispatches `PasswordConfirmed`, a wrong one `PasswordConfirmationFailed` at `warn`, each with the user's key and the client's address.
 
 Creating a personal access token for AI clients on the [profile](profile.md#manage-ai-access) asks for the same confirmation.
 
 ## Test it
 
-`with_password_confirmed(&user)` sends a request whose session confirmed the user at the current time. `app.travel(..)` moves past the timeout:
+Test the confirmation endpoint with the password from the factory. `with_password_confirmed(&user)` supplies a recent confirmation on a test request; `app.travel(..)` can move past its timeout:
 
-```rust,no_run,test_harness {title="tests/orders.rs"}
-# use halogen::{Action, ActionDefinition, ActionResult};
-# use laravel::auth::Access;
-# #[derive(Action)]
-# pub struct CancelOrder;
-# impl Action<OrderResource> for CancelOrder {
-#     type Input = ();
-#     fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
-#         definition.requires_password_confirmation()
-#     }
-#     async fn authorize(_: &User, _: &Order) -> laravel::Result<Access> {
-#         Ok(Access::allow())
-#     }
-#     async fn handle(order: &mut Order, _: &User, _: ()) -> laravel::Result<ActionResult> {
-#         order.update().status(OrderStatus::Cancelled).await?;
-#         Ok(ActionResult::none())
-#     }
-# }
-use app::admin::resources::OrderResource;
-use app::models::{Order, OrderStatus, User};
+```rust,no_run,test_harness {title="tests/accounts.rs"}
+use app::models::User;
+use halogen::events::PasswordConfirmed;
 use halogen::testing::prelude::*;
+use laravel::event;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn cancelling_an_order_asks_who_you_are(app: Application) -> laravel::Result<()> {
+async fn a_password_confirms_the_logged_in_user(app: Application) -> laravel::Result<()> {
+    let events = event::fake();
     let olivia = User::factory().create().await?;
-    let order = Order::factory().create().await?;
 
-    app.halogen()
-        .call_action::<OrderResource, CancelOrder>(&order.number, ())
+    app.post("/admin/confirm-password")
         .acting_as(&olivia)
-        .header("x-inertia", "true")
+        .json(json!({ "password": "password" }))
         .await
-        .assert_redirect_to("/admin/confirm-password");
+        .assert_redirect_to("/admin");
 
-    app.halogen()
-        .call_action::<OrderResource, CancelOrder>(&order.number, ())
-        .acting_as(&olivia)
-        .with_password_confirmed(&olivia)
-        .header("x-inertia", "true")
-        .await
-        .assert_redirect();
-    assert_eq!(Order::find_or_fail(order.id).await?.status, OrderStatus::Cancelled);
+    assert_security_event::<PasswordConfirmed>(&events, |event| {
+        event.actor == json!(olivia.id)
+    });
     Ok(())
 }
 ```

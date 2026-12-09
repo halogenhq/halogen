@@ -61,6 +61,8 @@ The rule is a Laravel for Rust ability: it returns `bool` or `Access`, or a `lar
 
 Every page of the panel is behind it. Guests go to the login page, unless the panel opens some lists to them with [guest access](guest-access.md).
 
+A rule that requires a verified address also blocks the panel’s verification prompt. If users verify from the panel, admit their role in this rule and use [`email_verification()`](auth-pages.md#verify-email-addresses) to restrict unverified accounts.
+
 ## Refuse with a reason
 
 Return `Access` to say why: a logged-in user whom it refuses gets a `403` that carries the message.
@@ -102,11 +104,11 @@ pub struct AdminPolicy;
 
 #[policy]
 impl AdminPolicy {
-    /// Lets users with a verified email address into the panel, in local development and in tests
-    /// only. Replace it with your own rule, such as an `is_admin` column.
     pub fn view_panel(user: &User) -> bool {
-        matches!(laravel::config().app.env, Environment::Local | Environment::Testing)
-            && user.email_verified_at.is_some()
+        matches!(
+            laravel::config().app.env,
+            Environment::Local | Environment::Testing
+        ) && user.email_verified_at.is_some()
     }
 }
 # fn main() {}
@@ -154,8 +156,15 @@ use laravel::testing::prelude::*;
 async fn the_whole_team_opens_the_panel(app: Application) -> laravel::Result<()> {
     let staff = User::factory().staff().create().await?;
 
-    app.halogen().index::<OrderResource>().acting_as(&staff).await.assert_ok();
-    app.halogen().index::<OrderResource>().await.assert_redirect_to("/admin/login");
+    app.halogen()
+        .index::<OrderResource>()
+        .acting_as(&staff)
+        .await
+        .assert_ok();
+    app.halogen()
+        .index::<OrderResource>()
+        .await
+        .assert_redirect_to("/admin/login");
     Ok(())
 }
 ```

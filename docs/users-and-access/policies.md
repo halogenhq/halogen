@@ -1,6 +1,6 @@
 ---
 title: Policy methods
-description: Every policy method Halogen calls, for the panel, resources, fields, pages, actions, discussions and AI clients, with its arguments, default and when it runs.
+description: Look up authorization methods, their arguments, defaults and the requests that check them.
 type: reference
 related:
   - core-concepts/authorization
@@ -101,9 +101,8 @@ These take a policy method without a record, as a function path such as `AdminPo
 | `view_activity` | `&User, &Order` | No | `view` |
 | `discuss` | `&User, &Order` | No | The read access: `view`, or `update` |
 | `moderate_discussion` | `&User, &Order` | No | Denied |
-| `revoke_ai_access` | `&User, &User` | No | Denied |
 
-The policy sees the record as it was before the write, and only records that reached it through the resource's [`query` scope](../resources/scoping.md), within the request's tenant first in a panel with tenants. A rule about what the user writes, such as who may become an order's customer, belongs in the resource's [`rules`](../forms/validation.md).
+Before a write, record policy checks receive the stored record. Records first pass through the resource’s [`query` scope](../resources/scoping.md), within the request’s tenant when the panel has tenants. A rule about what the user writes, such as who may become an order's customer, belongs in the resource's [`rules`](../forms/validation.md).
 
 ### When each is called
 
@@ -119,7 +118,6 @@ The policy sees the record as it was before the write, and only records that rea
 - **`share_views`** decides whether the user may share their saved views of the list with others ([Save and share views](../tables/saved-views.md)).
 - **`view_activity`** decides whether a record's View page shows its activity. The panel's Activity page leaves out the entries of records the user may not `view`.
 - **`discuss`** and **`moderate_discussion`**: see [Discussions](#discussions).
-- **`revoke_ai_access`**: see [AI access](#ai-access).
 
 ### Relation managers
 
@@ -127,7 +125,7 @@ A relation manager reads through the related model's resource, so the related re
 
 ## Fields, columns and entries
 
-These take a policy method without a record, checked as the page is built and again as a save is validated:
+These take a policy method without a record. Fields are checked when building the form and validating a save. Columns and entries are checked when their data is read:
 
 | Where | If it denies |
 |---|---|
@@ -145,14 +143,30 @@ These take a policy method without a record, checked as the page is built and ag
 |---|---|---|
 | A schema page's `#[halogen::page(policy = ..)]` | `&User` | No item; the page and its requests are `403` |
 | A record page's `policy` | `&User, &Order` | The page and its item under the record don't show |
-| A schema page's `authorize_submit` | `&User` | The form is read-only under an alert with the message, and a submit is `403` |
+| A schema page’s `authorize_submit` | `&User` | The form is read-only under an alert with the message, and a submit is `403` |
+| A record page’s `authorize_submit` | `&User, &Order` | The form is read-only, and a submit is `403` |
 | A custom page's or a dashboard's `authorize` | `&User` | No item; the page, its filters' options and its header actions are `403` |
 
-A schema page's `policy` is required. `authorize` and `authorize_submit` allow everyone the panel lets in unless you write them, and usually call a policy method ([Build a page from fields, tables and widgets](../panels/schema-pages.md)).
+A schema page’s `policy` and a custom page’s `authorize` are required. A dashboard’s `authorize` and a schema page’s `authorize_submit` allow access by default. A record page defaults to the resource’s `view` for access and `update` for submission. Override these methods to narrow access ([Build a page from fields, tables and widgets](../panels/schema-pages.md)).
 
 ## Actions
 
-Every action has an `authorize(user, record)` method, which is required, so no action runs without one. Most call a method of the resource's policy, as Shop's `MarkAsShipped` calls `OrderPolicy::ship`. Before an action runs, the panel finds its record within the resource's scope and checks that the record offers the action to the user. A bulk action asks for each selected record and passes over the ones it refuses ([Write an action](../actions/write-an-action.md)).
+Each action trait requires `authorize`. The arguments depend on the action’s context:
+
+| Trait | Arguments |
+|---|---|
+| `Action<R>` | `&User, &Order` |
+| `BulkAction<R>`, `BulkCollectionAction<R>` | `&User, &Order`, for each selected record |
+| `ResourceAction<R>` | `&User` |
+| `PageAction<P>` | `&User` |
+| `UserMenuAction<User>` | `&User` |
+| `FormAction<Order>` | `&User, Option<&Order>`; no record on Create |
+
+Most implementations call a policy method. Shop’s `MarkAsShipped` calls `OrderPolicy::ship`.
+Before a record action runs, the panel finds the record within the resource’s scope
+and checks that the record offers the action to the user.
+A bulk action checks each selected record and skips those it refuses
+([Write an action](../actions/write-an-action.md)).
 
 ## Discussions
 
@@ -160,8 +174,12 @@ A record's discussion follows its policy ([Discuss records and pages](../realtim
 
 - reading it needs the read access of its context: the record's `view`, or its `update` where the user reaches the record through its edit page alone, or a page's own access;
 - posting and replying need `discuss`, which defaults to that read access;
-- editing or deleting a message is its author's, and a moderator's with `moderate_discussion`;
+- an author may edit or delete their own message; `moderate_discussion` permits this for other authors’ messages;
 - the `@` picker offers only users who may read the context, checked through the policy for each.
+
+A schema page with discussions lets everyone who may open it read and post.
+Its `moderate_discussion(user: &User)` method controls editing and deleting other authors’
+messages and defaults to `false`. It is a method on the page, with no record argument.
 
 ## Impersonation
 
@@ -177,7 +195,7 @@ An AI client acts as a user, and Halogen asks the same policy methods it asks fo
 
 A grant narrows what the user may do and never widens it. The MCP tools, the HTTP API and the in-panel assistant call nothing else ([AI and APIs](../ai-and-apis/index.md)).
 
-`revoke_ai_access(user, member)` decides whether `user` may see and revoke `member`'s tokens and connected clients from `member`'s View page. A user always manages their own on their [profile](profile.md#manage-ai-access).
+The user resource’s `revoke_ai_access` policy method controls whether an admin may see and revoke another user’s tokens and connected clients from their View page. A user manages their own on their [profile](profile.md#manage-ai-access).
 
 ## Guests
 

@@ -1,6 +1,6 @@
 ---
 title: Multi-factor authentication
-description: Ask for a second factor after the password, from an authenticator app with recovery codes, an emailed code or a passkey, and require one of some roles.
+description: Offer authenticator codes, emailed codes and passkeys, and require a second factor for selected users.
 type: how-to
 related:
   - users-and-access/profile
@@ -15,8 +15,6 @@ filament: multiFactorAuthentication
 
 Ask every user who turned a second factor on for a code or a passkey after their password, and make the admins turn one on.
 
-![The challenge after the password: Confirm it's you, six boxes for the authenticator app's code, and Use a recovery code](/previews/users-and-access/mfa-challenge.png)
-
 Before you start: users turn their factors on from their [profile](profile.md), which the panel needs.
 
 ## Turn it on
@@ -27,7 +25,8 @@ Before you start: users turn their factors on from their [profile](profile.md), 
 # use app::*;
 use halogen::Panel;
 use halogen::auth::{
-    AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication,
+    AppAuthentication, EmailAuthentication, MultiFactorAuthentication,
+    PasskeyAuthentication,
 };
 use laravel::auth::policy;
 
@@ -39,7 +38,6 @@ pub struct SecurityPolicy;
 
 #[policy]
 impl SecurityPolicy {
-    /// An admin can change the whole catalog, so their account needs more than a password.
     pub fn requires_multi_factor_authentication(user: &User) -> bool {
         user.is_admin()
     }
@@ -63,7 +61,7 @@ The panel fails to boot without a profile, where users turn their factors on and
 
 ## Give the user model its columns
 
-Each provider keeps what it needs in the user's row, which a derive reads and writes with typed queries. A user model without a provider's derive doesn't compile with that provider, and the error names the columns:
+Each provider uses columns on the user model. Derives implement the traits that read and write those columns. Missing traits or incorrectly typed columns fail compilation:
 
 | Provider | Derive | Columns |
 |---|---|---|
@@ -77,8 +75,8 @@ The secrets, the recovery codes and the passkeys are `#[serde(skip)]`, so no pag
 ```rust,standalone_crate {title="src/models/user.rs"}
 # use app::*;
 use halogen::auth::{
-    HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication, HasPasskeys,
-    Passkey,
+    HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication,
+    HasPasskeys, Passkey,
 };
 use laravel::auth::{Authenticatable, RememberToken};
 use laravel::crypt::Encrypted;
@@ -87,9 +85,12 @@ use laravel::hash::PasswordHash;
 use laravel::model::model;
 use laravel::time::Timestamp;
 
+use crate::models::Role;
+
 #[model]
 #[derive(
     Authenticatable,
+    laravel::auth::MustVerifyEmail,
     HasAppAuthentication,
     HasAppAuthenticationRecovery,
     HasEmailAuthentication,
@@ -99,6 +100,8 @@ pub struct User {
     pub id: i64,
     pub name: String,
     pub email: String,
+    pub email_verified_at: Option<Timestamp>,
+    pub role: Role,
     #[serde(skip)]
     pub password: PasswordHash,
     #[serde(skip)]
@@ -154,7 +157,7 @@ A user whom `required_for` covers and who has no factor on sees `{panel}/multi-f
 
 ## Codes from an authenticator app
 
-`AppAuthentication` gives codes that any authenticator app reads from a QR code: six digits, SHA-1, a new code every 30 seconds, accepted one period either side of now. A code passes once: the step that passed goes into the user's row through a conditional update, so the same code fails afterwards, on any server. The secret is encrypted with `APP_KEY`.
+`AppAuthentication` gives codes that any authenticator app reads from a QR code: six digits, SHA-1, a new code every 30 seconds, accepted one period before or after the current time. A code passes once: the step that passed goes into the user's row through a conditional update, so the same code fails afterwards, on any server. The secret is encrypted with `APP_KEY`.
 
 | Option | Does |
 |---|---|
@@ -180,7 +183,9 @@ pub fn app_codes() -> AppAuthentication<User> {
 
 ## Codes by email
 
-`EmailAuthentication` mails a code as the challenge opens: six digits from the system's secure random source, valid for 4 minutes unless `code_expiry_minutes(n)` says otherwise. The cache holds the code's hash for that browser's session alone, so a code mailed to one browser never passes another's. **Send a new code** sends another, which replaces the last, at most twice a minute. A code passes once.
+`EmailAuthentication` mails a six-digit code when the challenge opens. It lasts 4 minutes unless `code_expiry_minutes(n)` sets another duration. The cache stores its hash for that browser's session, so another browser cannot use it.
+
+**Send a new code** replaces the last code, at most twice a minute per user. A code passes once.
 
 The email is `halogen::mail::EmailAuthenticationCode`, sent through the queue, so a [worker](../production/workers.md) must run, to the address the user model converts into.
 
@@ -189,7 +194,7 @@ The email is `halogen::mail::EmailAuthenticationCode`, sent through the queue, s
 `PasskeyAuthentication` lets users confirm it's them with a fingerprint, their face, a PIN or a security key, on WebAuthn. Users add, name and remove passkeys on their profile, and the challenge offers **Use passkey**.
 
 - The passkeys' relying party is `APP_URL`'s host, so they work only on that host, and only over HTTPS or on `localhost`. A passkey made on `staging.example.com` doesn't open `example.com`.
-- An assertion passes only for one of the user's passkeys, whose signature counter must grow, which refuses a cloned authenticator.
+- An assertion must match one of the user's registered passkeys. WebAuthn checks its signature and counter. Authenticators that report zero counters are accepted; a counter is not proof that a passkey has never been copied.
 - Each ceremony is kept for 5 minutes, for the browser that started it, and passes once.
 
 Passkeys come with the `passkeys` [Cargo feature](../reference/cargo-features.md), on by default.
@@ -218,13 +223,12 @@ A user who lost their phone and their recovery codes can't pass the challenge. T
 ```rust,standalone_crate {title="src/admin/actions/reset_second_factors.rs"}
 # use app::*;
 use halogen::auth::{
-    HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication, HasPasskeys,
+    HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication,
+    HasPasskeys,
 };
 
 use crate::models::User;
 
-/// Turns every second factor of `member` off. If their role requires one, they set it up again as
-/// they next log in.
 pub async fn reset_second_factors(member: &mut User) -> laravel::Result<()> {
     member.save_app_authentication_secret(None).await?;
     member.save_app_authentication_recovery_codes(None).await?;
@@ -276,7 +280,10 @@ async fn an_emailed_code_logs_the_admin_in(app: Application) -> laravel::Result<
         .assert_ok();
     app.post("/admin/multi-factor-authentication/challenge")
         .with_cookies_from(&login)
-        .json(json!({ "provider": "email", "code": mail.email_authentication_code(&olivia) }))
+        .json(json!({
+            "provider": "email",
+            "code": mail.email_authentication_code(&olivia),
+        }))
         .await
         .assert_redirect_to("/admin");
 

@@ -1,6 +1,6 @@
 ---
 title: Open pages to guests
-description: Let visitors who haven't logged in read the lists and View pages that policies taking Option<&User> allow them, while everything else stays for users.
+description: Open resource lists and View pages to guests through policies that accept an optional user.
 type: how-to
 related:
   - users-and-access/policies
@@ -12,8 +12,6 @@ prerequisites:
 ---
 
 Let visitors read some of a panel's records without an account, such as the shop's catalog of active products, while the rest of the panel stays behind the login.
-
-![The catalog list as a guest sees it: product names, categories and prices, with no actions, and a Log in link where the user menu sits](/previews/users-and-access/guest-access.png)
 
 Before you start: read [Authorization](../core-concepts/authorization.md). A guest goes through the same policies as a user, with `None` in place of the user.
 
@@ -98,18 +96,16 @@ impl CatalogResource {
         ))
     }
 }
-# fn main() {}
-```
-
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
 use halogen::Panel;
+use halogen_react::React;
 
-use crate::models::User;
 use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).guest_access()
+    Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
+        .guest_access()
+        .resource::<CatalogResource>()
 }
 # fn main() {}
 ```
@@ -123,20 +119,20 @@ The rule holds all the way down: each hook that reads records runs for a guest o
 - **Records.** A resource's `query`, and its `#[filter]`, `#[search]`, `#[tab]` and `#[ternary]` methods, run for a guest with `None` when they take `Option<&User>`. One that takes `&User` reaches no record for a guest, so a scope that needs a user never widens for one. A [record store](../resources/record-stores.md) reads for a user, so it shows a guest nothing.
 - **What shows of them.** A column's `visible_when` and an entry's `visible_to` show to a guest only through a method that takes `Option<&User>`.
 - **The list** is read-only: its rows offer no action and no selection, its header no action, and it has no saved views, no widgets, and no relationship filter, whose options would be records of another resource.
-- **The View page** shows the resource's infolist as a guest may see it on the record, lazy sections included, with no action, relation manager, widget, activity or discussion. A resource without an infolist shows its form read-only, each field as a guest may see it.
+- **The View page** shows the resource's infolist as a guest may see it on the record, lazy sections included, with no action, relation manager, widget, activity or discussion. A guest View page requires an infolist. Without one, the request is refused; it never falls back to the resource’s form.
 
 ## What a guest's panel looks like
 
 - **The sidebar** lists the resources a guest may list, outside clusters, and the links whose `visible` takes `Option<&User>` and allows them. A link whose `url_using` builds its URL for a user doesn't show, nor do pages, clusters or a [navigation of each user](../panels/navigation.md), which needs a user.
 - **Log in** sits where the user menu would, and leads to the login page. A guest has no bell, and their command palette lists pages and no records.
 
-Every other page, the dashboard and the create and edit pages among them, sends a guest to the login page, as does a list or record that the policy refuses them, and returns them there once they log in. A request that expects JSON gets the refusal itself.
+The dashboard, Create, Edit and other protected pages send guests to the login page. A policy refusal on a list or View page also redirects them there. After login, they return to the requested page, where their policies run again. A request that expects JSON gets the refusal itself.
 
 A logged-in user goes through the panel's [access rule](panel-access.md) and its gates as on any panel. The panel's `auth_middleware` runs for guests on the lists and View pages too.
 
 ## Limits
 
-A panel with [tenants](../panels/tenancy.md) answers its pages under a tenant, which a guest doesn't belong to, so it can't open pages to guests. The boot fails with both:
+A panel with [tenants](../panels/tenancy.md) answers its pages under a tenant, which a guest doesn't belong to, so it can't open pages to guests. Enabling both fails at boot:
 
 ```text
 it has tenants and guest access, but a guest belongs to no tenant, under which the panel's pages answer: drop `guest_access()`
@@ -155,7 +151,10 @@ use laravel::testing::prelude::*;
 
 #[laravel::test]
 async fn guests_never_see_the_orders(app: Application) -> laravel::Result<()> {
-    app.halogen().index::<OrderResource>().await.assert_redirect_to("/admin/login");
+    app.halogen()
+        .index::<OrderResource>()
+        .await
+        .assert_redirect_to("/admin/login");
     Ok(())
 }
 ```
