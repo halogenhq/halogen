@@ -200,6 +200,15 @@ describe('cards', () => {
     });
 
     // U1: a phone’s toolbar is the search and one button, which opens the rest in a bottom sheet.
+    it('titles a card with its only column once, though the column is its badge', async () => {
+        onPhone();
+        renderTable(undefined, { columns: [{ ...column('title', 'Title'), card: 'badge' }] } as Partial<
+            Resource['table']
+        >);
+        const cards = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
+        expect(within(cards[0]).getAllByText('Rust in production')).toHaveLength(1);
+    });
+
     it('keeps a phone’s toolbar to the search and a View button that opens the sort and the filters', async () => {
         onPhone();
         renderTable(undefined, {
