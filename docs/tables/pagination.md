@@ -20,7 +20,7 @@ Before you start: declare a resource table as described in [Tables](index.md).
 
 Numbered pagination is the default, with page sizes of 10, 25, 50 and 100 (`PER_PAGE_OPTIONS`). Pass other sizes to `paginated`:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Orders 10263 to 10265 with their totals in dollars, over a pager with a page-size select on 50 and first, previous, next and last buttons."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};

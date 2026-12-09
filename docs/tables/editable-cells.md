@@ -21,7 +21,7 @@ Before you start: [Create a resource](../resources/create-a-resource.md) whose f
 
 Use [`ToggleColumn`](toggle-column.md) or [`CheckboxColumn`](checkbox-column.md) for a boolean, [`SelectColumn`](select-column.md) for an option, and [`TextInputColumn`](text-input-column.md) for text, numbers, decimals or IP addresses:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A list of products with a stock input followed by units, a status select on Active, and a Featured switch with an amber star when on."}
 # use app::*;
 use halogen::form::{Form, Select, TextInput, Toggle};
 use halogen::table::{SelectColumn, Table, TextColumn, TextInputColumn, ToggleColumn};

@@ -21,7 +21,7 @@ Before you start: declare a resource table as described in [Tables](index.md).
 
 Add `searchable()` to a text column to display the list search box:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A list of orders, each #number beside its customer and its total in dollars, under the list's search box."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -136,7 +136,7 @@ TextColumn::new(Product::sku).searchable().without_search_folding()
 
 Use `searchable_individually()` for a separate column input. Add `without_global_search()` to exclude it from the global box:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="Customers' emails and phones under the list's search box and two boxes of their own, Search Email and Search Phone."}
 # use app::*;
 # use halogen::table::{Table, TextColumn};
 # use crate::models::Customer;

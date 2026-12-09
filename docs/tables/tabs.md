@@ -20,7 +20,7 @@ Before you start: declare a resource table as described in [Tables](index.md).
 
 Add tabs with `Table::tabs`. Each name becomes a URL value such as `?tab=pending`:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Orders 10263, 10264 and 10265 under the tabs All, Pending, Processing and Shipped with their icons, open on All, with a count of 1 on Pending and on Processing."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Tab, Table, TextColumn};

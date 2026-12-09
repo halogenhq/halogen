@@ -99,7 +99,7 @@ Displays an on/off switch instead of the default checkbox.
 
 Activates an on/off filter when the URL supplies no table filters. A form-backed filter cannot use it; boot fails with "QueryFilter `…` has a form, which can't be on by default".
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Orders 10264 and 10265 under a Filters button that counts one active filter, and a To ship chip beside Reset."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{FilterValue, QueryFilter, Table, TextColumn};

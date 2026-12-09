@@ -21,7 +21,7 @@ Before you start: declare a resource table as described in [Tables](index.md).
 
 Declare the choices for **Group by** in **View** with `groups`:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Orders grouped under the days they were placed, newest first: November 21, November 20 and November 14, 2026, each over its order."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Group, Table, TextColumn};

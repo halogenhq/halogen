@@ -154,7 +154,7 @@ A wide table scrolls within its frame; its header stays below the panel top bar 
 
 Use `column_group` to add columns under a shared heading:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Fulfilment heading over two columns, Ships to with each order's country and Shipped at with 10263's date and Not yet for the others."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
