@@ -10,7 +10,7 @@ use laravel::testing::prelude::*;
 use laravel::{event, task};
 
 use crate::support::ActingAsStaff;
-use crate::support::{CHALLENGE, pass_challenge, staff};
+use crate::support::{CHALLENGE, forge, pass_challenge, staff};
 
 #[laravel::test]
 async fn staff_log_in_through_the_panel(app: Application) -> laravel::Result<()> {
@@ -27,13 +27,13 @@ async fn staff_log_in_through_the_panel(app: Application) -> laravel::Result<()>
         .post("/admin/login")
         .json(json!({ "email": editor.email, "password": "password" }))
         .await;
-    app.get("/admin")
+    app.get("/admin/forge")
         .with_cookies_from(&login)
         .await
         .assert_redirect_to("/admin/login");
     let session = pass_challenge(&app, &login, &editor).await;
-    session.assert_redirect_to("/admin");
-    app.get("/admin").with_cookies_from(&session).await.assert_ok();
+    session.assert_redirect_to("/admin/forge");
+    app.get("/admin/forge").with_cookies_from(&session).await.assert_ok();
 
     // The address is looked up as its field trims it, as a paste with a trailing space leaves it.
     app.post("/admin/login")
@@ -64,13 +64,14 @@ async fn the_login_form_shows_the_staff_notice_above_its_fields(app: Application
 
 #[laravel::test]
 async fn logged_in_staff_skip_the_login_page_and_return_to_the_intended_page(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     app.get("/admin/login")
         .acting_as_staff(&admin)
         .await
         .assert_redirect_to("/admin");
 
-    let guest = app.halogen().index::<StaffResource>().await;
+    let guest = app.halogen().tenant(&forge).index::<StaffResource>().await;
     guest.assert_redirect_to("/admin/login");
     let login = app
         .post("/admin/login")
@@ -79,7 +80,7 @@ async fn logged_in_staff_skip_the_login_page_and_return_to_the_intended_page(app
         .await;
     pass_challenge(&app, &login, &admin)
         .await
-        .assert_redirect_to("/admin/staff");
+        .assert_redirect_to("/admin/forge/staff");
     Ok(())
 }
 
@@ -182,7 +183,7 @@ async fn make_halogen_user_creates_a_staff_member_who_logs_in(app: Application) 
         .json(json!({ "email": "linh@theforge.example", "password": "a long secret" }))
         .await;
     login.assert_redirect_to("/admin");
-    app.get("/admin")
+    app.get("/admin/forge")
         .with_cookies_from(&login)
         .await
         .assert_redirect_to("/admin/multi-factor-authentication/set-up");

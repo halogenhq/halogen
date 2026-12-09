@@ -13,11 +13,11 @@ const restored = (page: Page) => page.getByRole('status').filter({ hasText: 'Res
 
 /** Creates a post named for the run, and returns its edit page's path. */
 async function createPost(page: Page, name: string) {
-    await page.goto('/admin/posts/create');
+    await page.goto('/admin/forge/posts/create');
     await title(page).fill(name);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/posts\/\d+/);
-    return `/admin/posts/${/\/admin\/posts\/(\d+)/.exec(page.url())![1]}/edit`;
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+/);
+    return `/admin/forge/posts/${/\/admin\/forge\/posts\/(\d+)/.exec(page.url())![1]}/edit`;
 }
 
 /** Deletes the post whose edit page is open, from the header's "More" menu, where destructive actions go apart. */
@@ -25,7 +25,7 @@ async function deletePost(page: Page) {
     await page.getByRole('group', { name: 'Page actions' }).getByRole('button', { name: 'More' }).click();
     await page.getByRole('menuitem', { name: 'Delete' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete post', exact: true }).click();
-    await page.waitForURL('/admin/posts');
+    await page.waitForURL('/admin/forge/posts');
 }
 
 test("a post's draft comes back through the history, and is discarded", async ({ page, run }) => {
@@ -38,7 +38,7 @@ test("a post's draft comes back through the history, and is discarded", async ({
 
     await title(page).fill(`Draft ${run}, rewritten`);
     await sidebarLink(page, 'Categories').click();
-    await page.waitForURL('/admin/categories');
+    await page.waitForURL('/admin/forge/categories');
     await page.goBack();
     await page.waitForURL(edit);
     await expect(title(page), 'going back restores the draft').toHaveValue(`Draft ${run}, rewritten`);
@@ -56,7 +56,7 @@ test("a post's draft comes back through the history, and is discarded", async ({
     await expect(title(page), "discarding starts over from the post's title").toHaveValue(`Draft ${run}`);
     await expect(restored(page), 'and hides the bar').toHaveCount(0);
     await sidebarLink(page, 'Categories').click();
-    await page.waitForURL('/admin/categories');
+    await page.waitForURL('/admin/forge/categories');
     await page.goBack();
     await page.waitForURL(edit);
     await expect(title(page), 'a discarded draft stays gone').toHaveValue(`Draft ${run}`);
@@ -66,11 +66,11 @@ test("a post's draft comes back through the history, and is discarded", async ({
 test("the Staff form's draft never keeps the password", async ({ page, run }) => {
     page.on('dialog', (dialog) => void dialog.accept());
     await logIn(page);
-    await page.goto('/admin/staff/create');
+    await page.goto('/admin/forge/staff/create');
     await page.getByLabel('Name', { exact: true }).fill(`Draft Tester ${run}`);
     await page.getByLabel('Email', { exact: true }).fill(`draft-${run}@example.com`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/staff\/\d+\/edit/);
+    await page.waitForURL(/\/admin\/forge\/staff\/\d+\/edit/);
     const edit = new URL(page.url()).pathname;
 
     await page.getByLabel('Name', { exact: true }).fill(`Draft Tester ${run}, renamed`);
@@ -78,7 +78,7 @@ test("the Staff form's draft never keeps the password", async ({ page, run }) =>
     await page.getByRole('textbox', { name: 'Password', exact: true }).fill('a-new-password');
     await page.getByLabel('Confirm password', { exact: true }).fill('a-new-password');
     await sidebarLink(page, 'Posts').click();
-    await page.waitForURL('/admin/posts');
+    await page.waitForURL('/admin/forge/posts');
     await page.goBack();
     await page.waitForURL((url) => url.pathname === edit);
     await expect(page.getByLabel('Name', { exact: true }), 'going back restores the name').toHaveValue(

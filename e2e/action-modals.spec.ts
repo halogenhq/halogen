@@ -11,13 +11,13 @@ test("a draft's actions and their modals", async ({ page, run }) => {
     const row = records(page.getByRole('table', { name: 'Posts', exact: true })).filter({ hasText: title });
     await logIn(page);
 
-    await page.goto('/admin/posts/create');
+    await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await toast(page, 'Post created').waitFor();
 
     // A draft's row: Publish as a link, and its menu with Change author, then Edit and Delete.
-    await page.goto(`/admin/posts?search=${run}`);
+    await page.goto(`/admin/forge/posts?search=${run}`);
     await expect(row.getByRole('button', { name: 'Publish', exact: true }), 'a draft offers Publish').toHaveCount(1);
     const menu = row.getByRole('button', { name: 'Open actions' });
     await menu.click();
@@ -102,13 +102,13 @@ test("a draft's actions and their modals", async ({ page, run }) => {
 test('a modal in a short window stays within it and scrolls to its buttons', async ({ page, run }) => {
     const title = `Short window ${run}`;
     await logIn(page);
-    await page.goto('/admin/posts/create');
+    await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await toast(page, 'Post created').waitFor();
 
     await page.setViewportSize({ width: 1280, height: 320 });
-    await page.goto(`/admin/posts?search=${run}`);
+    await page.goto(`/admin/forge/posts?search=${run}`);
     const row = records(page.getByRole('table', { name: 'Posts', exact: true })).filter({ hasText: title });
     await row.getByRole('button', { name: 'Publish', exact: true }).click();
     const modal = page.getByRole('dialog', { name: `Publish “${title}”` });

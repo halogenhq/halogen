@@ -15,19 +15,25 @@ use laravel::time::tz::TimeZone;
 use serde_json::Value;
 
 use crate::support::ActingAsStaff;
-use crate::support::{Queries, draft, names, pending_comment, staff};
+use crate::support::{Queries, draft, forge, names, pending_comment, staff};
 
 #[laravel::test]
 async fn the_queue_opens_on_the_pending_comments_newest_first(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let older = pending_comment(&post).await?;
     let newer = pending_comment(&post).await?;
-    let approved = create!(Comment::factory() { post: &post, status: CommentStatus::Approved }).await?;
-    let spam = create!(Comment::factory() { post: &post, status: CommentStatus::Spam }).await?;
+    let approved = create!(Comment::factory() { post: &post, status: CommentStatus::Approved })
+        .recycle(&forge)
+        .await?;
+    let spam = create!(Comment::factory() { post: &post, status: CommentStatus::Spam })
+        .recycle(&forge)
+        .await?;
 
     let index = app
         .halogen()
+        .tenant(&forge)
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
         .await;
@@ -63,6 +69,7 @@ async fn the_queue_opens_on_the_pending_comments_newest_first(app: Application) 
 
     for (tab, id) in [("approved", approved.id), ("spam", spam.id)] {
         app.halogen()
+            .tenant(&forge)
             .query([("tab", tab)])
             .index::<CommentResource>()
             .acting_as_staff(&moderator)
@@ -77,12 +84,18 @@ async fn the_queue_opens_on_the_pending_comments_newest_first(app: Application) 
 
 #[laravel::test]
 async fn moderators_search_for_an_exact_phrase(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
-    let phrase = create!(Comment::factory() { post: &post, body: "Buy cheap watches at our shop" }).await?;
-    let words = create!(Comment::factory() { post: &post, body: "Watches are never cheap, sadly" }).await?;
+    let phrase = create!(Comment::factory() { post: &post, body: "Buy cheap watches at our shop" })
+        .recycle(&forge)
+        .await?;
+    let words = create!(Comment::factory() { post: &post, body: "Watches are never cheap, sadly" })
+        .recycle(&forge)
+        .await?;
 
     app.halogen()
+        .tenant(&forge)
         .search("cheap watches")
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
@@ -95,6 +108,7 @@ async fn moderators_search_for_an_exact_phrase(app: Application) -> laravel::Res
 
 #[laravel::test]
 async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let author = staff(Role::Author).await?;
     let rust = draft(&author, "Rust news").await?;
@@ -103,6 +117,7 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
 
     // The page carries no options: the filter loads them as the moderator types.
     app.halogen()
+        .tenant(&forge)
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
         .await
@@ -117,6 +132,7 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
 
     let found = app
         .halogen()
+        .tenant(&forge)
         .search("Rust")
         .filter_options::<CommentResource>("post")
         .acting_as_staff(&moderator)
@@ -127,6 +143,7 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
     // The chips label the chosen posts by key.
     let chosen = app
         .halogen()
+        .tenant(&forge)
         .query([("values[]", go.id.to_string()), ("values[]", "0".to_owned())])
         .filter_options::<CommentResource>("post")
         .acting_as_staff(&moderator)
@@ -135,6 +152,7 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
     assert_eq!(chosen, json!([{ "value": go.id.to_string(), "label": "Go news" }]));
 
     app.halogen()
+        .tenant(&forge)
         .filter_relationship(Comment::post, go.id)
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
@@ -145,6 +163,7 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
     // A writer's options keep to the posts they may see.
     let own = app
         .halogen()
+        .tenant(&forge)
         .filter_options::<CommentResource>("post")
         .acting_as_staff(&author)
         .await
@@ -155,6 +174,7 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
 
 #[laravel::test]
 async fn the_date_filter_keeps_the_comments_of_a_range_of_days(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let today = pending_comment(&post).await?;
@@ -167,6 +187,7 @@ async fn the_date_filter_keeps_the_comments_of_a_range_of_days(app: Application)
         ("2000-01-01..2000-01-31".to_owned(), 0),
     ] {
         app.halogen()
+            .tenant(&forge)
             .filter(Comment::created_at, &range)
             .index::<CommentResource>()
             .acting_as_staff(&moderator)
@@ -179,12 +200,17 @@ async fn the_date_filter_keeps_the_comments_of_a_range_of_days(app: Application)
 
 #[laravel::test]
 async fn the_date_filters_days_are_those_of_the_moderators_zone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     // 20:00 UTC on 4 March: 03:00 on 5 March in Hanoi, 21:00 on 4 March in Berlin.
     let received: Timestamp = "2026-03-04T20:00:00Z".parse()?;
-    create!(Comment::factory() { post: &post, status: CommentStatus::Pending, created_at: received }).await?;
+    create!(Comment::factory() { post: &post, status: CommentStatus::Pending, created_at: received })
+        .recycle(&forge)
+        .await?;
     let hanoi = staff(Role::Moderator).await?;
-    let berlin = create!(User::factory().moderator() { timezone: Some("Europe/Berlin") }).await?;
+    let berlin =
+        create!(User::factory().has(User::publications, &forge).moderator() { timezone: Some("Europe/Berlin") })
+            .await?;
 
     for (moderator, day, count) in [
         (&hanoi, "2026-03-05", 1),
@@ -193,6 +219,7 @@ async fn the_date_filters_days_are_those_of_the_moderators_zone(app: Application
         (&berlin, "2026-03-05", 0),
     ] {
         app.halogen()
+            .tenant(&forge)
             .filter(Comment::created_at, format!("{day}..{day}"))
             .index::<CommentResource>()
             .acting_as_staff(moderator)
@@ -207,19 +234,25 @@ async fn the_date_filters_days_are_those_of_the_moderators_zone(app: Application
 async fn the_queue_groups_its_comments_by_the_day_they_arrived_in_the_moderators_zone(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     // In Hanoi, 20:00 UTC on 4 March is already 5 March, the day of the 23:00 comment too.
     let mut received = Vec::new();
     for at in ["2026-03-04T08:00:00Z", "2026-03-04T20:00:00Z", "2026-03-04T23:00:00Z"] {
         let created_at: Timestamp = at.parse()?;
         received.push(
-            create!(Comment::factory() { post: &post, status: CommentStatus::Pending, created_at: created_at }).await?,
+            create!(Comment::factory() { post: &post, status: CommentStatus::Pending, created_at: created_at })
+                .recycle(&forge)
+                .await?,
         );
     }
     let hanoi = staff(Role::Moderator).await?;
-    let berlin = create!(User::factory().moderator() { timezone: Some("Europe/Berlin") }).await?;
+    let berlin =
+        create!(User::factory().has(User::publications, &forge).moderator() { timezone: Some("Europe/Berlin") })
+            .await?;
 
     app.halogen()
+        .tenant(&forge)
         .index::<CommentResource>()
         .acting_as_staff(&hanoi)
         .await
@@ -235,6 +268,7 @@ async fn the_queue_groups_its_comments_by_the_day_they_arrived_in_the_moderators
             ]),
         );
     app.halogen()
+        .tenant(&forge)
         .index::<CommentResource>()
         .acting_as_staff(&berlin)
         .await
@@ -250,6 +284,7 @@ async fn the_queue_groups_its_comments_by_the_day_they_arrived_in_the_moderators
     // An empty `group` lists the queue ungrouped, and a group the table lacks is ignored.
     for group in ["", "body"] {
         app.halogen()
+            .tenant(&forge)
             .query([("group", group)])
             .index::<CommentResource>()
             .acting_as_staff(&hanoi)
@@ -265,13 +300,14 @@ async fn the_queue_groups_its_comments_by_the_day_they_arrived_in_the_moderators
 /// cursor of the next, and its rows, with what each allows, join those above them.
 #[laravel::test]
 async fn the_queue_loads_the_older_comments_as_it_scrolls(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     for _ in 0..11 {
         pending_comment(&post).await?;
     }
     let list = |cursor: Option<&str>| {
-        let list = app.halogen();
+        let list = app.halogen().tenant(&forge);
         match cursor {
             Some(cursor) => list.query([("cursor", cursor)]),
             None => list,
@@ -306,9 +342,11 @@ async fn the_queue_loads_the_older_comments_as_it_scrolls(app: Application) -> l
 
 #[laravel::test]
 async fn an_empty_queue_says_so_and_the_list_polls(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
 
     app.halogen()
+        .tenant(&forge)
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
         .await
@@ -328,10 +366,12 @@ async fn an_empty_queue_says_so_and_the_list_polls(app: Application) -> laravel:
 
 #[laravel::test]
 async fn rows_link_nowhere_since_moderation_happens_in_their_actions(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let comment = pending_comment(&draft(&staff(Role::Author).await?, "Rust 2027").await?).await?;
 
     app.halogen()
+        .tenant(&forge)
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
         .await
@@ -345,6 +385,7 @@ async fn rows_link_nowhere_since_moderation_happens_in_their_actions(app: Applic
 async fn a_comment_reads_as_its_reader_formatted_it_and_its_scripts_never_reach_the_page(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     create!(Comment::factory() {
@@ -353,9 +394,11 @@ async fn a_comment_reads_as_its_reader_formatted_it_and_its_scripts_never_reach_
         author_email: "ada@example.com",
         body: "**Great** read, try `cargo fix`\n\n<script>steal()</script><img src=x onerror=\"steal()\">",
     })
+    .recycle(&forge)
     .await?;
 
     app.halogen()
+        .tenant(&forge)
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
         .await
@@ -374,12 +417,15 @@ async fn a_comment_reads_as_its_reader_formatted_it_and_its_scripts_never_reach_
 
 #[laravel::test]
 async fn the_sidebar_counts_the_pending_comments(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let pending = [pending_comment(&post).await?, pending_comment(&post).await?];
-    create!(Comment::factory() { post: &post, status: CommentStatus::Approved }).await?;
+    create!(Comment::factory() { post: &post, status: CommentStatus::Approved })
+        .recycle(&forge)
+        .await?;
 
-    let dashboard = app.get("/admin").acting_as_staff(&viewer).await;
+    let dashboard = app.get("/admin/forge").acting_as_staff(&viewer).await;
     dashboard
         .assert_halogen()
         .missing("navigationBadges")
@@ -388,14 +434,14 @@ async fn the_sidebar_counts_the_pending_comments(app: Application) -> laravel::R
         .await
         .equals(
             "navigationBadges",
-            json!({ "/admin/comments": { "label": "2", "color": "warning" } }),
+            json!({ "/admin/forge/comments": { "label": "2", "color": "warning" } }),
         );
 
     // An empty queue has no badge.
     for mut comment in pending {
         comment.update().status(CommentStatus::Approved).await?;
     }
-    app.get("/admin")
+    app.get("/admin/forge")
         .acting_as_staff(&viewer)
         .await
         .assert_halogen()
@@ -407,13 +453,17 @@ async fn the_sidebar_counts_the_pending_comments(app: Application) -> laravel::R
 
 #[laravel::test]
 async fn the_tab_badges_count_the_comments_without_listing_them(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     pending_comment(&post).await?;
-    create!(Comment::factory() { post: &post, status: CommentStatus::Spam }).await?;
+    create!(Comment::factory() { post: &post, status: CommentStatus::Spam })
+        .recycle(&forge)
+        .await?;
 
     let page = app
         .halogen()
+        .tenant(&forge)
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
         .await
@@ -432,13 +482,16 @@ async fn the_tab_badges_count_the_comments_without_listing_them(app: Application
 
 #[laravel::test]
 async fn a_row_selects_on_a_click_and_expands_to_the_whole_comment(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
-    let comment =
-        create!(Comment::factory() { post: &post, status: CommentStatus::Pending, body: "All of it." }).await?;
+    let comment = create!(Comment::factory() { post: &post, status: CommentStatus::Pending, body: "All of it." })
+        .recycle(&forge)
+        .await?;
 
     let page = app
         .halogen()
+        .tenant(&forge)
         .query([("expand", comment.id)])
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
@@ -461,10 +514,12 @@ async fn a_row_selects_on_a_click_and_expands_to_the_whole_comment(app: Applicat
 async fn a_comments_status_and_time_sit_level_with_its_text_and_its_card_reads_as_the_queue(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
 
     let index = app
         .halogen()
+        .tenant(&forge)
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
         .await
@@ -499,12 +554,16 @@ async fn a_comments_status_and_time_sit_level_with_its_text_and_its_card_reads_a
 
 #[laravel::test]
 async fn spam_is_tinted(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
-    let spam = create!(Comment::factory() { post: &post, status: CommentStatus::Spam }).await?;
+    let spam = create!(Comment::factory() { post: &post, status: CommentStatus::Spam })
+        .recycle(&forge)
+        .await?;
     let pending = pending_comment(&post).await?;
 
     app.halogen()
+        .tenant(&forge)
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
         .await
@@ -513,6 +572,7 @@ async fn spam_is_tinted(app: Application) -> laravel::Result<()> {
         .missing("records.data.0.$color");
 
     app.halogen()
+        .tenant(&forge)
         .query([("tab", "spam")])
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
@@ -525,10 +585,13 @@ async fn spam_is_tinted(app: Application) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn the_received_filter_narrows_to_the_minute_of_the_moderators_zone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     // 20:00 UTC on 4 March: 03:00 on 5 March in Hanoi.
     let received: Timestamp = "2026-03-04T20:00:00Z".parse()?;
-    create!(Comment::factory() { post: &post, status: CommentStatus::Pending, created_at: received }).await?;
+    create!(Comment::factory() { post: &post, status: CommentStatus::Pending, created_at: received })
+        .recycle(&forge)
+        .await?;
     let moderator = staff(Role::Moderator).await?;
 
     for (range, count) in [
@@ -538,6 +601,7 @@ async fn the_received_filter_narrows_to_the_minute_of_the_moderators_zone(app: A
         ("2026-03-05..2026-03-05T02:59", 0),
     ] {
         app.halogen()
+            .tenant(&forge)
             .filter(Comment::created_at, range)
             .index::<CommentResource>()
             .acting_as_staff(&moderator)

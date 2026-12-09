@@ -44,7 +44,7 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
     await expect(
         page.getByRole('link', { name: /^Pending comments/ }),
         'the pending comments lead to the moderation queue',
-    ).toHaveAttribute('href', /\/admin\/comments\?filter%5Btab%5D=pending$/);
+    ).toHaveAttribute('href', /\/admin\/forge\/comments\?filter%5Btab%5D=pending$/);
     const subscribers = page.getByRole('region', { name: 'New subscribers' });
     await subscribers.scrollIntoViewIfNeeded();
     await expect(
@@ -122,12 +122,12 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
     await page.getByRole('region', { name: 'New subscribers' }).waitFor();
     await expect(to, 'an end before the start shows its error').toHaveAttribute('aria-invalid', 'true');
     await filters.getByRole('button', { name: 'Reset' }).click();
-    await page.waitForURL('/admin');
+    await page.waitForURL('/admin/forge');
     await expect(to, 'Reset clears the filters and their errors').not.toHaveAttribute('aria-invalid', 'true');
 
     // The posts' weekly chart counts what the list shows, so the "My posts" toggle, applied from the filters' modal,
     // reloads it with the records.
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     await page.getByRole('region', { name: 'Published per week' }).getByRole('img', { includeHidden: true }).waitFor();
     const reload = page.waitForRequest(
         (request) => request.headers()['x-inertia-partial-data']?.includes('widget:posts-per-week') ?? false,

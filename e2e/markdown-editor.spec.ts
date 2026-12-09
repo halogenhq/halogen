@@ -19,7 +19,7 @@ test("a comment's Markdown body", async ({ page, run }) => {
         );
     await logIn(page);
 
-    await page.goto('/admin/comments/create');
+    await page.goto('/admin/forge/comments/create');
     await page.getByRole('combobox', { name: 'Post', exact: true }).fill('Rust 1.92 in practice');
     await page.getByRole('option', { name: 'Rust 1.92 in practice', exact: true }).click();
     await page.getByLabel('Author name', { exact: true }).fill(`Reader ${run}`);
@@ -55,7 +55,7 @@ test("a comment's Markdown body", async ({ page, run }) => {
 
     await page.getByRole('tab', { name: 'Write' }).click();
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/comments\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
     await expect(body, 'the Markdown saves as written').toHaveValue(
         'Thanks for **this**\n> Nice<img src="data:," onerror="window.pwned=1">',
     );

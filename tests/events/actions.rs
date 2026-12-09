@@ -21,8 +21,8 @@ use laravel::testing::prelude::*;
 use laravel::time::{Dates, Timestamp, ToSpan};
 use serde_json::json;
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 use crate::{error_names, meetup};
 
 fn speaker(name: &str, minutes: i32, email: Option<&str>) -> Speaker {
@@ -57,10 +57,12 @@ const INVALID: [&str; 2] = ["speakers.1.name", "speakers.1.minutes"];
 
 #[laravel::test]
 async fn the_actions_open_a_slide_over_with_at_least_one_speaker(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let saved = meetup("Rust Hanoi").await?;
     let index = app
         .halogen()
+        .tenant(&forge)
         .index::<MeetupResource>()
         .acting_as_staff(&moderator)
         .await
@@ -88,6 +90,7 @@ async fn the_actions_open_a_slide_over_with_at_least_one_speaker(app: Applicatio
 
     // At least one speaker, appended at the end of the lineup.
     app.halogen()
+        .tenant(&forge)
         .call_action::<MeetupResource, AddSpeakers>(saved.id, adding(vec![]))
         .acting_as_staff(&moderator)
         .header("accept", "application/json")
@@ -99,6 +102,7 @@ async fn the_actions_open_a_slide_over_with_at_least_one_speaker(app: Applicatio
 
 #[laravel::test]
 async fn a_record_actions_items_are_validated_and_keep_only_their_fields(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let saved = create!(Meetup::factory() {
         title: "Rust Hanoi",
@@ -107,6 +111,7 @@ async fn a_record_actions_items_are_validated_and_keep_only_their_fields(app: Ap
     .await?;
     let refused = app
         .halogen()
+        .tenant(&forge)
         .call_action::<MeetupResource, AddSpeakers>(saved.id, invalid())
         .acting_as_staff(&moderator)
         .header("accept", "application/json")
@@ -116,11 +121,13 @@ async fn a_record_actions_items_are_validated_and_keep_only_their_fields(app: Ap
 
     let added = app
         .halogen()
+        .tenant(&forge)
         .call_action::<MeetupResource, AddSpeakers>(saved.id, with_extra_fields())
         .acting_as_staff(&moderator)
         .await;
     added.assert_redirect();
     app.halogen()
+        .tenant(&forge)
         .index::<MeetupResource>()
         .acting_as_staff(&moderator)
         .with_cookies_from(&added)
@@ -137,10 +144,12 @@ async fn a_record_actions_items_are_validated_and_keep_only_their_fields(app: Ap
 
 #[laravel::test]
 async fn a_bulk_actions_items_are_validated_and_keep_only_their_fields(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let (hanoi, saigon) = (meetup("Rust Hanoi").await?, meetup("Rust Saigon").await?);
     let refused = app
         .halogen()
+        .tenant(&forge)
         .call_bulk_action::<MeetupResource, AddSpeakersToSelected>([hanoi.id, saigon.id], invalid())
         .acting_as_staff(&moderator)
         .header("accept", "application/json")
@@ -149,6 +158,7 @@ async fn a_bulk_actions_items_are_validated_and_keep_only_their_fields(app: Appl
     assert!(Meetup::find_or_fail(hanoi.id).await?.speakers.0.is_empty());
 
     app.halogen()
+        .tenant(&forge)
         .call_bulk_action::<MeetupResource, AddSpeakersToSelected>([hanoi.id, saigon.id], with_extra_fields())
         .acting_as_staff(&moderator)
         .await
@@ -161,6 +171,7 @@ async fn a_bulk_actions_items_are_validated_and_keep_only_their_fields(app: Appl
 
 #[laravel::test]
 async fn a_touring_speaker_joins_every_upcoming_meetup(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let (hanoi, saigon) = (meetup("Rust Hanoi").await?, meetup("Rust Saigon").await?);
     let past = create!(Meetup::factory() {
@@ -170,6 +181,7 @@ async fn a_touring_speaker_joins_every_upcoming_meetup(app: Application) -> lara
     .await?;
     // The list opens on its upcoming meetups, whose filter its "select all" sends.
     app.halogen()
+        .tenant(&forge)
         .filter_named("upcoming", true)
         .call_bulk_action_on_matching::<MeetupResource, AddSpeakersToSelected>(adding(vec![speaker("Linh", 30, None)]))
         .acting_as_staff(&moderator)
@@ -187,9 +199,11 @@ async fn a_touring_speaker_joins_every_upcoming_meetup(app: Application) -> lara
 
 #[laravel::test]
 async fn only_the_community_team_adds_speakers(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
     let saved = meetup("Rust Hanoi").await?;
     app.halogen()
+        .tenant(&forge)
         .index::<MeetupResource>()
         .acting_as_staff(&viewer)
         .await
@@ -197,21 +211,24 @@ async fn only_the_community_team_adds_speakers(app: Application) -> laravel::Res
         .assert_record_action_hidden::<AddSpeakers>(saved.id);
     // The row doesn't offer it, so a forced request is forbidden.
     app.halogen()
+        .tenant(&forge)
         .call_action::<MeetupResource, AddSpeakers>(saved.id, with_extra_fields())
         .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
 
     // A selection skips the records that the action may not change, and says so.
-    let index = app.halogen().index_url::<MeetupResource>();
+    let index = app.halogen().tenant(&forge).index_url::<MeetupResource>();
     let skipped = app
         .halogen()
+        .tenant(&forge)
         .call_bulk_action::<MeetupResource, AddSpeakersToSelected>([saved.id], with_extra_fields())
         .acting_as_staff(&viewer)
         .from(&index)
         .await;
     skipped.assert_redirect_to(&index);
     app.halogen()
+        .tenant(&forge)
         .index::<MeetupResource>()
         .acting_as_staff(&viewer)
         .with_cookies_from(&skipped)
@@ -224,16 +241,18 @@ async fn only_the_community_team_adds_speakers(app: Application) -> laravel::Res
 
 #[laravel::test]
 async fn a_tour_goes_on_every_selected_meetup_or_on_none(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let hanoi = meetup("Rust Hanoi").await?;
     let lineup: Vec<Speaker> = (1..=8).map(|n| speaker(&format!("Speaker {n}"), 20, None)).collect();
     let full = create!(Meetup::factory() { title: "Rust Saigon", speakers: Json(lineup.clone()) }).await?;
-    let index = app.halogen().index_url::<MeetupResource>();
+    let index = app.halogen().tenant(&forge).index_url::<MeetupResource>();
 
     // Saigon's lineup is full, so Hanoi, which ran first, rolls back too, and counts as not
     // attempted rather than failed.
     let refused = app
         .halogen()
+        .tenant(&forge)
         .call_bulk_action::<MeetupResource, AddSpeakersToSelected>([hanoi.id, full.id], with_extra_fields())
         .acting_as_staff(&moderator)
         .from(&index)
@@ -241,6 +260,7 @@ async fn a_tour_goes_on_every_selected_meetup_or_on_none(app: Application) -> la
     refused.assert_redirect_to(&index);
     let page = app
         .halogen()
+        .tenant(&forge)
         .index::<MeetupResource>()
         .acting_as_staff(&moderator)
         .with_cookies_from(&refused)
@@ -337,7 +357,7 @@ async fn a_skip_after_a_write_rolls_back_its_meetup_without_the_panels_transacti
 // A fixture of a write before a skip: `handle` adds the speaker first, then skips a meetup that it
 // took past a full lineup, which must keep the lineup it had.
 
-#[halogen::resource(model = Meetup, policy = MeetupPolicy, user = User, slug = "tours-without-transactions")]
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, without_tenant_scope, user = User, slug = "tours-without-transactions")]
 impl ToursWithoutTransactions {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((TextInput::new(Meetup::title).required(),))
@@ -380,6 +400,7 @@ impl BulkAction<ToursWithoutTransactions> for AddThenSkipFull {
 
 #[laravel::test]
 async fn a_meetup_is_duplicated_as_next_months_through_its_form(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let starts_at: Timestamp = "2027-03-04T11:00:00Z".parse()?;
     let march = create!(Meetup::factory() {
@@ -390,6 +411,7 @@ async fn a_meetup_is_duplicated_as_next_months_through_its_form(app: Application
     })
     .await?;
     app.halogen()
+        .tenant(&forge)
         .index::<MeetupResource>()
         .acting_as_staff(&moderator)
         .await
@@ -400,11 +422,12 @@ async fn a_meetup_is_duplicated_as_next_months_through_its_form(app: Application
 
     let copied = app
         .halogen()
+        .tenant(&forge)
         .call_action::<MeetupResource, ReplicateAction>(march.id, ())
         .acting_as_staff(&moderator)
         .await;
     let april = Meetup::first_where(Meetup::id.ne(march.id)).await?.expect("the copy");
-    copied.assert_redirect_to(app.halogen().edit_url::<MeetupResource>(april.id));
+    copied.assert_redirect_to(app.halogen().tenant(&forge).edit_url::<MeetupResource>(april.id));
     assert_eq!(april.title, "Rust Hanoi monthly");
     assert_eq!(april.starts_at, "2027-04-04T11:00:00Z".parse::<Timestamp>()?);
     assert_eq!(april.ends_at, Some("2027-04-04T13:00:00Z".parse()?));
@@ -417,12 +440,14 @@ async fn a_meetup_is_duplicated_as_next_months_through_its_form(app: Application
     // The policy's `create` decides: a viewer, who creates no meetup, isn't offered a copy.
     let viewer = staff(Role::Viewer).await?;
     app.halogen()
+        .tenant(&forge)
         .index::<MeetupResource>()
         .acting_as_staff(&viewer)
         .await
         .assert_halogen()
         .assert_record_action_hidden::<ReplicateAction>(march.id);
     app.halogen()
+        .tenant(&forge)
         .call_action::<MeetupResource, ReplicateAction>(march.id, ())
         .acting_as_staff(&viewer)
         .await

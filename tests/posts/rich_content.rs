@@ -8,10 +8,10 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
-const BLOCK: &str = "/admin/posts/fields/content/blocks/meetup-card";
+const BLOCK: &str = "/admin/forge/posts/fields/content/blocks/meetup-card";
 
 /// The card of the meetup `id` as the editor writes it.
 fn card(id: i64) -> String {
@@ -28,11 +28,13 @@ fn mention(user: &User) -> String {
 
 #[laravel::test]
 async fn the_content_keeps_only_the_cards_it_declares_with_their_own_config(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let author = staff(Role::Author).await?;
     let meetup = create!(Meetup::factory() { title: "Rust Hanoi" }).await?;
 
     let content = app
         .halogen()
+        .tenant(&forge)
         .create::<PostResource>()
         .acting_as_staff(&author)
         .await
@@ -46,7 +48,7 @@ async fn the_content_keeps_only_the_cards_it_declares_with_their_own_config(app:
     assert_eq!(content["mentions"], json!(true));
     assert!(content["toolbarButtons"].to_string().contains("\"customBlocks\""));
 
-    app.halogen()
+    app.halogen().tenant(&forge)
         .store_raw::<PostResource>(json!({
             "title": "Meetups",
             "content": format!(
@@ -116,7 +118,7 @@ async fn a_card_is_inserted_through_its_form_which_the_server_validates(app: App
     );
 
     // A block that the editor doesn't declare has no form.
-    app.get("/admin/posts/fields/content/blocks/poll")
+    app.get("/admin/forge/posts/fields/content/blocks/poll")
         .acting_as_staff(&author)
         .await
         .assert_not_found();
@@ -168,7 +170,7 @@ async fn a_saved_card_keeps_its_preview_once_its_meetup_starts_is_called_off_or_
     assert_eq!(deleted, "", "the website renders nothing for it either");
 
     stored(json!({ "meetup_id": "soon" })).await.assert_unprocessable();
-    app.post("/admin/posts/fields/content/blocks/poll/preview")
+    app.post("/admin/forge/posts/fields/content/blocks/poll/preview")
         .json(json!({}))
         .acting_as_staff(&author)
         .await
@@ -178,8 +180,10 @@ async fn a_saved_card_keeps_its_preview_once_its_meetup_starts_is_called_off_or_
 
 #[laravel::test]
 async fn the_website_preview_shows_the_post_as_its_editor_does(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let author = staff(Role::Author).await?;
-    let editor = create!(User::factory() { name: "Ann Tran", role: Role::Editor }).await?;
+    let editor =
+        create!(User::factory().has(User::publications, &forge) { name: "Ann Tran", role: Role::Editor }).await?;
     let meetup = create!(Meetup::factory() { title: "Rust Hanoi" }).await?;
     let content = format!(
         "<h2>See you there</h2>{}<p>{}, can you check the date?</p>",
@@ -187,6 +191,7 @@ async fn the_website_preview_shows_the_post_as_its_editor_does(app: Application)
         mention(&editor)
     );
     app.halogen()
+        .tenant(&forge)
         .store_raw::<PostResource>(json!({ "title": "Rust Hanoi returns", "content": content }))
         .acting_as_staff(&author)
         .await
@@ -209,6 +214,7 @@ async fn the_website_preview_shows_the_post_as_its_editor_does(app: Application)
 
     let edit = app
         .halogen()
+        .tenant(&forge)
         .edit::<PostResource>(post.id)
         .acting_as_staff(&author)
         .await
@@ -231,12 +237,13 @@ async fn the_website_preview_shows_the_post_as_its_editor_does(app: Application)
 
 #[laravel::test]
 async fn a_mention_finds_the_staff_that_the_writer_may_see(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor =
-        create!(User::factory() { name: "Ann Tran", email: "ann@theforge.example", role: Role::Editor }).await?;
-    let author = create!(User::factory() { name: "Anh Vo", email: "anh@theforge.example", role: Role::Author }).await?;
-    create!(User::factory() { name: "Binh Le", email: "binh@theforge.example", role: Role::Author }).await?;
+        create!(User::factory().has(User::publications, &forge) { name: "Ann Tran", email: "ann@theforge.example", role: Role::Editor }).await?;
+    let author = create!(User::factory().has(User::publications, &forge) { name: "Anh Vo", email: "anh@theforge.example", role: Role::Author }).await?;
+    create!(User::factory().has(User::publications, &forge) { name: "Binh Le", email: "binh@theforge.example", role: Role::Author }).await?;
     let mentions = |user: &User, search: &str| {
-        app.get(format!("/admin/posts/fields/content/mentions?search={search}"))
+        app.get(format!("/admin/forge/posts/fields/content/mentions?search={search}"))
             .acting_as_staff(user)
     };
 

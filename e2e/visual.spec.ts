@@ -151,17 +151,17 @@ for (const { width, height, touch, density, colorScheme } of VARIANTS) {
 
         test('the lists', async ({ page: tab }) => {
             await logIn(tab);
-            await tab.goto('/admin/posts');
+            await tab.goto('/admin/forge/posts');
             await page(tab, 'posts');
-            await tab.goto('/admin/posts?search=no+post+has+this+title');
+            await tab.goto('/admin/forge/posts?search=no+post+has+this+title');
             await page(tab, 'posts-empty');
-            await tab.goto('/admin/subscribers');
+            await tab.goto('/admin/forge/subscribers');
             await page(tab, 'subscribers');
         });
 
         test("the filters' popover and the selection bar", async ({ page: tab }) => {
             await logIn(tab);
-            await tab.goto('/admin/comments');
+            await tab.goto('/admin/forge/comments');
             await settle(tab);
             // A phone's list holds its filters in the View button's bottom sheet, with the sort and the columns.
             await tab.getByRole('button', width < 768 ? { name: 'View', exact: true } : { name: /^Filters/ }).click();
@@ -175,38 +175,38 @@ for (const { width, height, touch, density, colorScheme } of VARIANTS) {
 
         test('the post forms and View page', async ({ page: tab }) => {
             await logIn(tab);
-            await tab.goto('/admin/posts/create');
+            await tab.goto('/admin/forge/posts/create');
             await page(tab, 'post-create');
-            await tab.goto('/admin/posts/1/edit');
+            await tab.goto('/admin/forge/posts/1/edit');
             await page(tab, 'post-edit');
             await settle(tab);
             await part(tab, 'action-bar', tab.locator('[data-sticky-action-bar]'));
-            await tab.goto('/admin/posts/1');
+            await tab.goto('/admin/forge/posts/1');
             await page(tab, 'post-view');
         });
 
         test('a wizard, a repeater and relation managers', async ({ page: tab }) => {
             await logIn(tab);
-            await tab.goto('/admin/issues/create');
+            await tab.goto('/admin/forge/issues/create');
             await page(tab, 'issue-wizard');
-            await tab.goto('/admin/meetups/1/edit');
+            await tab.goto('/admin/forge/meetups/1/edit');
             await page(tab, 'meetup-repeater');
             // The seeded author's edit page, with their posts and reviews under the form.
-            await tab.goto('/admin/staff?search=author%40example.com');
+            await tab.goto('/admin/forge/staff?search=author%40example.com');
             await records(tab.getByRole('table', { name: 'Staff', exact: true }))
                 .or(cards(tab, 'Staff'))
                 .first()
                 .getByRole('link')
                 .first()
                 .click();
-            await tab.waitForURL(/\/admin\/staff\/\d+\/edit/);
+            await tab.waitForURL(/\/admin\/forge\/staff\/\d+\/edit/);
             await page(tab, 'staff-relation-managers');
         });
 
         test('the modals, the command palette and a toast', async ({ page: tab, context }) => {
             await context.grantPermissions(['clipboard-read', 'clipboard-write']);
             await logIn(tab);
-            await tab.goto('/admin/posts');
+            await tab.goto('/admin/forge/posts');
             await settle(tab);
             await draft(tab).getByRole('button', { name: 'Publish', exact: true }).click();
             const publish = tab.getByRole('dialog', { name: 'Publish' });
@@ -225,7 +225,7 @@ for (const { width, height, touch, density, colorScheme } of VARIANTS) {
             await part(tab, 'command-palette', tab.getByRole('dialog', { name: 'Command palette' }));
             await tab.keyboard.press('Escape');
 
-            await tab.goto('/admin/posts/1');
+            await tab.goto('/admin/forge/posts/1');
             await settle(tab);
             await tab.getByRole('button', { name: 'Copy Slug' }).click();
             await part(tab, 'toast', toast(tab, 'Copied to the clipboard'));
@@ -234,11 +234,11 @@ for (const { width, height, touch, density, colorScheme } of VARIANTS) {
         test('the error page and the collapsed sidebar', async ({ page: tab, errors }) => {
             errors.allow(/404/);
             await logIn(tab);
-            await tab.goto('/admin/posts/999999999');
+            await tab.goto('/admin/forge/posts/999999999');
             await page(tab, 'not-found');
             // Below the sidebar's breakpoint the toggle opens it over the page instead.
             if (touch && width < 768) return;
-            await tab.goto('/admin');
+            await tab.goto('/admin/forge');
             await tab.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' }).click();
             await expect(tab.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' })).toHaveAttribute(
                 'aria-expanded',

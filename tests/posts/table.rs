@@ -12,8 +12,8 @@ use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
 use serde_json::Value;
 
-use crate::support::ActingAsStaff;
 use crate::support::pending_comment;
+use crate::support::{ActingAsStaff, forge};
 
 /// The posts table's column named `name`, with its props.
 fn column<'a>(page: &'a AssertableHalogenPage, name: &str) -> Option<&'a Value> {
@@ -46,7 +46,9 @@ fn titles(page: &AssertableHalogenPage) -> Vec<String> {
 }
 
 async fn index(app: &Application, user: &User) -> AssertableHalogenPage {
+    let forge = forge().await.expect("The Forge");
     app.halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(user)
         .await
@@ -55,7 +57,8 @@ async fn index(app: &Application, user: &User) -> AssertableHalogenPage {
 
 #[laravel::test]
 async fn a_phone_shows_a_post_as_its_headline_stage_author_and_publication(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
 
     let index = index(&app, &editor).await;
     let places: Vec<(&str, &str)> = index
@@ -79,8 +82,11 @@ async fn a_phone_shows_a_post_as_its_headline_stage_author_and_publication(app: 
 
 #[laravel::test]
 async fn columns_carry_their_formats(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    create!(Post::factory() { user: &editor, stage: Stage::InReview, excerpt: "The teaser" }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    create!(Post::factory() { user: &editor, stage: Stage::InReview, excerpt: "The teaser" })
+        .recycle(&forge)
+        .await?;
 
     let index = index(&app, &editor).await;
     index
@@ -137,15 +143,25 @@ async fn columns_carry_their_formats(app: Application) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn each_post_shows_its_authors_name_its_category_and_its_comment_count(app: Application) -> laravel::Result<()> {
-    let editor = create!(User::factory() { name: "Ann Editor" }).await?;
-    let news = Category::create().name("News").slug("news").await?;
-    let filed = create!(Post::factory() { user: &editor, title: "Filed", category_id: news.id }).await?;
+    let forge = forge().await?;
+    let editor = create!(User::factory().has(User::publications, &forge) { name: "Ann Editor" }).await?;
+    let news = Category::create()
+        .publication_id(forge.id)
+        .name("News")
+        .slug("news")
+        .await?;
+    let filed = create!(Post::factory() { user: &editor, title: "Filed", category_id: news.id })
+        .recycle(&forge)
+        .await?;
     pending_comment(&filed).await?;
     pending_comment(&filed).await?;
-    create!(Post::factory() { user: &editor, title: "Unfiled" }).await?;
+    create!(Post::factory() { user: &editor, title: "Unfiled" })
+        .recycle(&forge)
+        .await?;
 
     let index = app
         .halogen()
+        .tenant(&forge)
         .sort(Post::title, SortDirection::Asc)
         .index::<PostResource>()
         .acting_as_staff(&editor)
@@ -176,10 +192,15 @@ async fn each_post_shows_its_authors_name_its_category_and_its_comment_count(app
 
 #[laravel::test]
 async fn only_admins_see_the_fees_which_staff_writers_posts_carry_none_of(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().admin().create().await?;
-    let editor = User::factory().create().await?;
-    let paid = create!(Post::factory() { user: &editor, title: "Paid", fee: 1_500_000 }).await?;
-    create!(Post::factory() { user: &editor, title: "Unpaid" }).await?;
+    let forge = forge().await?;
+    let admin = User::factory().has(User::publications, &forge).admin().create().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let paid = create!(Post::factory() { user: &editor, title: "Paid", fee: 1_500_000 })
+        .recycle(&forge)
+        .await?;
+    create!(Post::factory() { user: &editor, title: "Unpaid" })
+        .recycle(&forge)
+        .await?;
 
     let editors = index(&app, &editor).await;
     assert!(column(&editors, "fee").is_none(), "the schema has no fee column");
@@ -187,6 +208,7 @@ async fn only_admins_see_the_fees_which_staff_writers_posts_carry_none_of(app: A
 
     let admins = app
         .halogen()
+        .tenant(&forge)
         .sort(Post::title, SortDirection::Asc)
         .index::<PostResource>()
         .acting_as_staff(&admin)
@@ -210,21 +232,36 @@ async fn only_admins_see_the_fees_which_staff_writers_posts_carry_none_of(app: A
     ignore = "InnoDB's full-text index finds committed rows alone, and each test runs in a transaction that never commits, until U49"
 )]
 async fn a_search_finds_the_posts_whose_text_holds_each_of_its_words(app: Application) -> laravel::Result<()> {
-    let editor = create!(User::factory() { name: "Eve Editor", email: "eve@example.test" }).await?;
-    let rusty = create!(User::factory() { name: "Rusty Quill", email: "rusty@example.test" }).await?;
-    let notes = create!(Post::factory() { user: &editor, title: "Release notes for Rust" }).await?;
-    let by_rusty = create!(Post::factory() { user: &rusty, title: "Release party" }).await?;
-    let tips = create!(Post::factory() { user: &editor, title: "Rust tips" }).await?;
-    let party = create!(Post::factory() { user: &editor, title: "Launch party" }).await?;
+    let forge = forge().await?;
+    let editor =
+        create!(User::factory().has(User::publications, &forge) { name: "Eve Editor", email: "eve@example.test" })
+            .await?;
+    let rusty =
+        create!(User::factory().has(User::publications, &forge) { name: "Rusty Quill", email: "rusty@example.test" })
+            .await?;
+    let notes = create!(Post::factory() { user: &editor, title: "Release notes for Rust" })
+        .recycle(&forge)
+        .await?;
+    let by_rusty = create!(Post::factory() { user: &rusty, title: "Release party" })
+        .recycle(&forge)
+        .await?;
+    let tips = create!(Post::factory() { user: &editor, title: "Rust tips" })
+        .recycle(&forge)
+        .await?;
+    let party = create!(Post::factory() { user: &editor, title: "Launch party" })
+        .recycle(&forge)
+        .await?;
     let teaser = create!(Post::factory() {
         user: &editor,
         title: "Cargo workspaces",
         excerpt: "How a release of the Rust package manager splits a project",
     })
+    .recycle(&forge)
     .await?;
 
     let found = |search: &'static str| {
         app.halogen()
+            .tenant(&forge)
             .search(search)
             .index::<PostResource>()
             .acting_as_staff(&editor)
@@ -251,7 +288,9 @@ async fn a_search_finds_the_posts_whose_text_holds_each_of_its_words(app: Applic
         .assert_can_see_table_records([by_rusty.id]);
 
     // A quoted phrase is searched as a whole.
-    let train = create!(Post::factory() { user: &editor, title: "The rust release train" }).await?;
+    let train = create!(Post::factory() { user: &editor, title: "The rust release train" })
+        .recycle(&forge)
+        .await?;
     found(r#""rust release""#)
         .await
         .assert_halogen()
@@ -269,13 +308,15 @@ async fn a_search_finds_the_posts_whose_text_holds_each_of_its_words(app: Applic
 async fn the_posts_that_a_search_finds_come_most_relevant_first_until_a_sort_is_chosen(
     app: Application,
 ) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     create!(Post::factory() {
         user: &editor,
         title: "Ownership in practice",
         excerpt: "A borrow checker story",
         content: "<p>Lifetimes, then traits.</p>",
     })
+    .recycle(&forge)
     .await?;
     create!(Post::factory() {
         user: &editor,
@@ -283,9 +324,10 @@ async fn the_posts_that_a_search_finds_come_most_relevant_first_until_a_sort_is_
         excerpt: "Every borrow checker error that the borrow checker shows",
         content: "<p>The borrow checker, borrow by borrow.</p>",
     })
+    .recycle(&forge)
     .await?;
 
-    let search = || app.halogen().search("borrow checker");
+    let search = || app.halogen().tenant(&forge).search("borrow checker");
     let page = search()
         .index::<PostResource>()
         .acting_as_staff(&editor)
@@ -314,11 +356,17 @@ async fn the_posts_that_a_search_finds_come_most_relevant_first_until_a_sort_is_
     ignore = "InnoDB's full-text index finds committed rows alone, and each test runs in a transaction that never commits, until U49"
 )]
 async fn a_search_finds_a_post_by_its_id_or_its_address(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let first = create!(Post::factory() { user: &editor, title: "First post" }).await?;
-    let second = create!(Post::factory() { user: &editor, title: "Second post" }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let first = create!(Post::factory() { user: &editor, title: "First post" })
+        .recycle(&forge)
+        .await?;
+    let second = create!(Post::factory() { user: &editor, title: "Second post" })
+        .recycle(&forge)
+        .await?;
 
     app.halogen()
+        .tenant(&forge)
         .search(&second.id.to_string())
         .index::<PostResource>()
         .acting_as_staff(&editor)
@@ -327,6 +375,7 @@ async fn a_search_finds_a_post_by_its_id_or_its_address(app: Application) -> lar
         .assert_count_table_records(1)
         .assert_can_see_table_records([second.id]);
     app.halogen()
+        .tenant(&forge)
         .search("first-post")
         .index::<PostResource>()
         .acting_as_staff(&editor)
@@ -339,18 +388,24 @@ async fn a_search_finds_a_post_by_its_id_or_its_address(app: Application) -> lar
 
 #[laravel::test]
 async fn the_search_and_the_sort_follow_the_authors_name(app: Application) -> laravel::Result<()> {
-    let editor = create!(User::factory() { name: "Eve Editor", email: "eve@example.test" }).await?;
+    let forge = forge().await?;
+    let editor =
+        create!(User::factory().has(User::publications, &forge) { name: "Eve Editor", email: "eve@example.test" })
+            .await?;
     for (name, title) in [
         ("Carol Quillfeather", "By Carol"),
         ("Alice", "By Alice"),
         ("Bob", "By Bob"),
     ] {
-        let author = create!(User::factory() { name: name }).await?;
-        create!(Post::factory() { user: &author, title: title }).await?;
+        let author = create!(User::factory().has(User::publications, &forge) { name: name }).await?;
+        create!(Post::factory() { user: &author, title: title })
+            .recycle(&forge)
+            .await?;
     }
 
     let page = |direction| {
         app.halogen()
+            .tenant(&forge)
             .sort_relationship(Post::user, User::name, direction)
             .index::<PostResource>()
             .acting_as_staff(&editor)
@@ -365,6 +420,7 @@ async fn the_search_and_the_sort_follow_the_authors_name(app: Application) -> la
     );
     let found = app
         .halogen()
+        .tenant(&forge)
         .search("quillfeather")
         .index::<PostResource>()
         .acting_as_staff(&editor)
@@ -376,7 +432,8 @@ async fn the_search_and_the_sort_follow_the_authors_name(app: Application) -> la
 
 #[laravel::test]
 async fn the_filters_open_in_a_wide_modal_that_keeps_the_list_above_the_fold(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
 
     let index = index(&app, &editor).await;
     index
@@ -423,12 +480,20 @@ async fn the_filters_open_in_a_wide_modal_that_keeps_the_list_above_the_fold(app
 /// validated, and each bound shows as a chip that clears it alone.
 #[laravel::test]
 async fn the_reading_time_filter_keeps_the_posts_read_in_its_minutes(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let quick = create!(Post::factory() { user: &editor, reading_time: Some(3) }).await?;
-    let usual = create!(Post::factory() { user: &editor, reading_time: Some(8) }).await?;
-    let long = create!(Post::factory() { user: &editor, reading_time: Some(25) }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let quick = create!(Post::factory() { user: &editor, reading_time: Some(3) })
+        .recycle(&forge)
+        .await?;
+    let usual = create!(Post::factory() { user: &editor, reading_time: Some(8) })
+        .recycle(&forge)
+        .await?;
+    let long = create!(Post::factory() { user: &editor, reading_time: Some(25) })
+        .recycle(&forge)
+        .await?;
     let list = |value: Value| {
         app.halogen()
+            .tenant(&forge)
             .filter_named("reading_time", value)
             .index::<PostResource>()
             .acting_as_staff(&editor)
@@ -473,12 +538,16 @@ async fn the_reading_time_filter_keeps_the_posts_read_in_its_minutes(app: Applic
 
 #[laravel::test]
 async fn the_cover_filter_keeps_the_posts_with_or_without_one(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let covered = create!(Post::factory() { user: &editor, cover: "covers/a.jpg", cover_licensed: true }).await?;
-    let bare = create!(Post::factory() { user: &editor }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let covered = create!(Post::factory() { user: &editor, cover: "covers/a.jpg", cover_licensed: true })
+        .recycle(&forge)
+        .await?;
+    let bare = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
 
     for (value, shown, hidden) in [(true, covered.id, bare.id), (false, bare.id, covered.id)] {
         app.halogen()
+            .tenant(&forge)
             .filter(Post::cover, value)
             .index::<PostResource>()
             .acting_as_staff(&editor)
@@ -492,13 +561,15 @@ async fn the_cover_filter_keeps_the_posts_with_or_without_one(app: Application) 
 
 #[laravel::test]
 async fn the_mine_toggle_keeps_the_users_own_posts(app: Application) -> laravel::Result<()> {
-    let ann = User::factory().create().await?;
-    let bob = User::factory().create().await?;
-    let anns = create!(Post::factory() { user: &ann }).await?;
-    let bobs = create!(Post::factory() { user: &bob }).await?;
+    let forge = forge().await?;
+    let ann = User::factory().has(User::publications, &forge).create().await?;
+    let bob = User::factory().has(User::publications, &forge).create().await?;
+    let anns = create!(Post::factory() { user: &ann }).recycle(&forge).await?;
+    let bobs = create!(Post::factory() { user: &bob }).recycle(&forge).await?;
 
     index(&app, &ann).await.assert_can_see_table_records([anns.id, bobs.id]);
     app.halogen()
+        .tenant(&forge)
         .filter_named("mine", true)
         .index::<PostResource>()
         .acting_as_staff(&ann)
@@ -509,6 +580,7 @@ async fn the_mine_toggle_keeps_the_users_own_posts(app: Application) -> laravel:
         .assert_can_not_see_table_records([bobs.id]);
     // Off, the toggle doesn't filter.
     app.halogen()
+        .tenant(&forge)
         .filter_named("mine", false)
         .index::<PostResource>()
         .acting_as_staff(&ann)
@@ -520,12 +592,20 @@ async fn the_mine_toggle_keeps_the_users_own_posts(app: Application) -> laravel:
 
 #[laravel::test]
 async fn a_repeated_filter_key_keeps_the_posts_of_each_stage(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let pitch = create!(Post::factory() { user: &editor, stage: Stage::Pitch }).await?;
-    let ready = create!(Post::factory() { user: &editor, stage: Stage::Ready }).await?;
-    let review = create!(Post::factory() { user: &editor, stage: Stage::InReview }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let pitch = create!(Post::factory() { user: &editor, stage: Stage::Pitch })
+        .recycle(&forge)
+        .await?;
+    let ready = create!(Post::factory() { user: &editor, stage: Stage::Ready })
+        .recycle(&forge)
+        .await?;
+    let review = create!(Post::factory() { user: &editor, stage: Stage::InReview })
+        .recycle(&forge)
+        .await?;
 
     app.halogen()
+        .tenant(&forge)
         .query([
             ("filter[stage][]", "pitch"),
             ("filter[stage][]", "ready"),
@@ -539,6 +619,7 @@ async fn a_repeated_filter_key_keeps_the_posts_of_each_stage(app: Application) -
         .assert_can_see_table_records([pitch.id, ready.id])
         .assert_can_not_see_table_records([review.id]);
     app.halogen()
+        .tenant(&forge)
         .filter(Post::stage, Stage::InReview)
         .index::<PostResource>()
         .acting_as_staff(&editor)
@@ -551,16 +632,18 @@ async fn a_repeated_filter_key_keeps_the_posts_of_each_stage(app: Application) -
 
 #[laravel::test]
 async fn the_author_filter_constrains_through_the_relation(app: Application) -> laravel::Result<()> {
-    let ann = User::factory().create().await?;
-    let bob = User::factory().create().await?;
-    let cat = User::factory().create().await?;
-    let anns = create!(Post::factory() { user: &ann }).await?;
-    let bobs = create!(Post::factory() { user: &bob }).await?;
-    let cats = create!(Post::factory() { user: &cat }).await?;
+    let forge = forge().await?;
+    let ann = User::factory().has(User::publications, &forge).create().await?;
+    let bob = User::factory().has(User::publications, &forge).create().await?;
+    let cat = User::factory().has(User::publications, &forge).create().await?;
+    let anns = create!(Post::factory() { user: &ann }).recycle(&forge).await?;
+    let bobs = create!(Post::factory() { user: &bob }).recycle(&forge).await?;
+    let cats = create!(Post::factory() { user: &cat }).recycle(&forge).await?;
 
     // The filter is named after `Post::user`, and keeps the posts whose author is one of the keys.
     let page = app
         .halogen()
+        .tenant(&forge)
         .query([
             ("filter[user][]", ann.id.to_string()),
             ("filter[user][]", bob.id.to_string()),
@@ -581,6 +664,7 @@ async fn the_author_filter_constrains_through_the_relation(app: Application) -> 
 
     // A key that isn't one of the related model's is ignored, and the foreign key is no filter.
     app.halogen()
+        .tenant(&forge)
         .query([
             ("filter[user][]", "x".to_owned()),
             ("filter[user][]", cat.id.to_string()),
@@ -592,6 +676,7 @@ async fn the_author_filter_constrains_through_the_relation(app: Application) -> 
         .assert_can_see_table_records([cats.id])
         .assert_can_not_see_table_records([anns.id, bobs.id]);
     app.halogen()
+        .tenant(&forge)
         .filter(Post::user_id, ann.id)
         .index::<PostResource>()
         .acting_as_staff(&ann)
@@ -603,12 +688,25 @@ async fn the_author_filter_constrains_through_the_relation(app: Application) -> 
 
 #[laravel::test]
 async fn the_category_filter_offers_the_sections_and_the_uncategorized(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let news = Category::create().name("News").slug("news").await?;
-    let opinion = Category::create().name("Opinion").slug("opinion").await?;
-    let filed = create!(Post::factory() { user: &editor, category_id: news.id }).await?;
-    let argued = create!(Post::factory() { user: &editor, category_id: opinion.id }).await?;
-    let loose = create!(Post::factory() { user: &editor }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let news = Category::create()
+        .publication_id(forge.id)
+        .name("News")
+        .slug("news")
+        .await?;
+    let opinion = Category::create()
+        .publication_id(forge.id)
+        .name("Opinion")
+        .slug("opinion")
+        .await?;
+    let filed = create!(Post::factory() { user: &editor, category_id: news.id })
+        .recycle(&forge)
+        .await?;
+    let argued = create!(Post::factory() { user: &editor, category_id: opinion.id })
+        .recycle(&forge)
+        .await?;
+    let loose = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
 
     let index = index(&app, &editor).await;
     let category = filter(&index, "category");
@@ -625,6 +723,7 @@ async fn the_category_filter_offers_the_sections_and_the_uncategorized(app: Appl
         json!({ news.id.to_string(): "News", opinion.id.to_string(): "Opinion" })
     );
     app.halogen()
+        .tenant(&forge)
         .filter_relationship(Post::category, news.id)
         .index::<PostResource>()
         .acting_as_staff(&editor)
@@ -633,6 +732,7 @@ async fn the_category_filter_offers_the_sections_and_the_uncategorized(app: Appl
         .assert_can_see_table_records([filed.id])
         .assert_can_not_see_table_records([argued.id, loose.id]);
     app.halogen()
+        .tenant(&forge)
         .filter_relationship(Post::category, EMPTY_OPTION)
         .index::<PostResource>()
         .acting_as_staff(&editor)
@@ -645,14 +745,15 @@ async fn the_category_filter_offers_the_sections_and_the_uncategorized(app: Appl
 
 #[laravel::test]
 async fn the_author_filter_of_a_large_masthead_searches_the_staff(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     let author = filter(&index(&app, &editor).await, "user").clone();
     assert!(author.get("searchable").is_none(), "a small masthead is listed whole");
     assert_eq!(author["options"].as_object().map(|options| options.len()), Some(1));
 
     // Past the options a page carries, the filter shows the first ones and searches the rest.
     for _ in 0..OPTIONS_LIMIT {
-        User::factory().create().await?;
+        User::factory().has(User::publications, &forge).create().await?;
     }
     let author = filter(&index(&app, &editor).await, "user").clone();
     assert_eq!(author["searchable"], json!(true));
@@ -665,9 +766,14 @@ async fn the_author_filter_of_a_large_masthead_searches_the_staff(app: Applicati
 
 #[laravel::test]
 async fn a_moderators_author_filter_offers_no_one(app: Application) -> laravel::Result<()> {
-    let moderator = User::factory().moderator().create().await?;
-    let editor = User::factory().create().await?;
-    let post = create!(Post::factory() { user: &editor }).await?;
+    let forge = forge().await?;
+    let moderator = User::factory()
+        .has(User::publications, &forge)
+        .moderator()
+        .create()
+        .await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
     Comment::create()
         .post_id(post.id)
         .author_name("Reader")
@@ -696,15 +802,27 @@ async fn a_moderators_author_filter_offers_no_one(app: Application) -> laravel::
     ignore = "InnoDB's full-text index finds committed rows alone, and each test runs in a transaction that never commits, until U49"
 )]
 async fn the_search_ignores_case_and_accents_in_vietnamese_titles_and_names(app: Application) -> laravel::Result<()> {
-    let editor = create!(User::factory() { name: "Eve Editor", email: "eve@example.test" }).await?;
-    let huong = create!(User::factory() { name: "Trần Thị Hương", email: "huong@example.test" }).await?;
-    let pho = create!(Post::factory() { user: &editor, title: "Phở Hà Nội, from the stall to the stack" }).await?;
-    let shouted = create!(Post::factory() { user: &editor, title: "PHỞ BÒ AT SCALE" }).await?;
-    let da_nang = create!(Post::factory() { user: &huong, title: "Rust meetups in Đà Nẵng" }).await?;
-    create!(Post::factory() { user: &editor, title: "Bún chả for the build team" }).await?;
+    let forge = forge().await?;
+    let editor =
+        create!(User::factory().has(User::publications, &forge) { name: "Eve Editor", email: "eve@example.test" })
+            .await?;
+    let huong = create!(User::factory().has(User::publications, &forge) { name: "Trần Thị Hương", email: "huong@example.test" }).await?;
+    let pho = create!(Post::factory() { user: &editor, title: "Phở Hà Nội, from the stall to the stack" })
+        .recycle(&forge)
+        .await?;
+    let shouted = create!(Post::factory() { user: &editor, title: "PHỞ BÒ AT SCALE" })
+        .recycle(&forge)
+        .await?;
+    let da_nang = create!(Post::factory() { user: &huong, title: "Rust meetups in Đà Nẵng" })
+        .recycle(&forge)
+        .await?;
+    create!(Post::factory() { user: &editor, title: "Bún chả for the build team" })
+        .recycle(&forge)
+        .await?;
 
     let found = |search: &'static str| {
         app.halogen()
+            .tenant(&forge)
             .search(search)
             .index::<PostResource>()
             .acting_as_staff(&editor)
@@ -737,15 +855,23 @@ async fn the_search_ignores_case_and_accents_in_vietnamese_titles_and_names(app:
 
 #[laravel::test]
 async fn drafts_without_a_publication_date_come_last_either_way(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     let now = Timestamp::now();
-    create!(Post::factory().published() { user: &editor, title: "Older", published_at: now - 48.hours() }).await?;
-    create!(Post::factory().published() { user: &editor, title: "Newer", published_at: now - 1.hours() }).await?;
-    create!(Post::factory() { user: &editor, title: "Draft" }).await?;
+    create!(Post::factory().published() { user: &editor, title: "Older", published_at: now - 48.hours() })
+        .recycle(&forge)
+        .await?;
+    create!(Post::factory().published() { user: &editor, title: "Newer", published_at: now - 1.hours() })
+        .recycle(&forge)
+        .await?;
+    create!(Post::factory() { user: &editor, title: "Draft" })
+        .recycle(&forge)
+        .await?;
 
     let sorted = async |direction| -> Vec<String> {
         titles(
             &app.halogen()
+                .tenant(&forge)
                 .sort(Post::published_at, direction)
                 .index::<PostResource>()
                 .acting_as_staff(&editor)
@@ -760,14 +886,18 @@ async fn drafts_without_a_publication_date_come_last_either_way(app: Application
 
 #[laravel::test]
 async fn titles_sort_alphabetically_whatever_their_case(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     for title in ["banana bread", "Apple pie", "Cherry tart", "apricot jam"] {
-        create!(Post::factory() { user: &editor, title: title }).await?;
+        create!(Post::factory() { user: &editor, title: title })
+            .recycle(&forge)
+            .await?;
     }
 
     let sorted = async |direction| -> Vec<String> {
         titles(
             &app.halogen()
+                .tenant(&forge)
                 .sort(Post::title, direction)
                 .index::<PostResource>()
                 .acting_as_staff(&editor)
@@ -788,11 +918,13 @@ async fn titles_sort_alphabetically_whatever_their_case(app: Application) -> lar
 
 #[laravel::test]
 async fn the_query_says_what_the_list_applied_rather_than_what_was_asked(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     for _ in 0..12 {
-        create!(Post::factory() { user: &editor }).await?;
+        create!(Post::factory() { user: &editor }).recycle(&forge).await?;
     }
     app.halogen()
+        .tenant(&forge)
         .query([
             ("sort", "-password"),
             ("per_page", "100000"),
@@ -814,6 +946,7 @@ async fn the_query_says_what_the_list_applied_rather_than_what_was_asked(app: Ap
         .equals("query.filters", json!({ "tab": "all" }));
     // What the list does apply comes back as it was asked.
     app.halogen()
+        .tenant(&forge)
         .query([("sort", "-title"), ("per_page", "25"), ("search", "the")])
         .index::<PostResource>()
         .acting_as_staff(&editor)
@@ -829,9 +962,12 @@ async fn the_query_says_what_the_list_applied_rather_than_what_was_asked(app: Ap
 async fn the_last_pages_come_in_the_lists_order_and_a_visit_that_carries_the_total_counts_nothing(
     app: Application,
 ) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     for number in 1..=23 {
-        create!(Post::factory() { user: &editor, title: format!("Post {number:02}") }).await?;
+        create!(Post::factory() { user: &editor, title: format!("Post {number:02}") })
+            .recycle(&forge)
+            .await?;
     }
     let queries = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&queries);
@@ -844,6 +980,7 @@ async fn the_last_pages_come_in_the_lists_order_and_a_visit_that_carries_the_tot
     };
     let page = async |pairs: &[(&str, &str)]| {
         app.halogen()
+            .tenant(&forge)
             .query([("sort", "title"), ("per_page", "10")])
             .query(pairs.iter().copied())
             .index::<PostResource>()
@@ -879,7 +1016,12 @@ async fn the_last_pages_come_in_the_lists_order_and_a_visit_that_carries_the_tot
 
 #[laravel::test]
 async fn the_weekly_plan_groups_the_posts_by_stage_in_the_workflows_order(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().role(Role::Editor).create().await?;
+    let forge = forge().await?;
+    let editor = User::factory()
+        .has(User::publications, &forge)
+        .role(Role::Editor)
+        .create()
+        .await?;
     for (title, stage) in [
         ("Ready one", Stage::Ready),
         ("Pitch one", Stage::Pitch),
@@ -887,10 +1029,13 @@ async fn the_weekly_plan_groups_the_posts_by_stage_in_the_workflows_order(app: A
         ("Review one", Stage::InReview),
         ("Pitch two", Stage::Pitch),
     ] {
-        create!(Post::factory() { user: &editor, title: title, stage: stage }).await?;
+        create!(Post::factory() { user: &editor, title: title, stage: stage })
+            .recycle(&forge)
+            .await?;
     }
     let grouped = |page: &'static str| {
         app.halogen()
+            .tenant(&forge)
             .query([("group", "stage"), ("sort", "title"), ("per_page", "5"), ("page", page)])
             .index::<PostResource>()
             .acting_as_staff(&editor)
@@ -919,13 +1064,16 @@ async fn the_weekly_plan_groups_the_posts_by_stage_in_the_workflows_order(app: A
 
     // A group's rows stay together across pages, from the highest stage down too.
     for n in 0..6 {
-        create!(Post::factory() { user: &editor, title: format!("Pitch {n}"), stage: Stage::Pitch }).await?;
+        create!(Post::factory() { user: &editor, title: format!("Pitch {n}"), stage: Stage::Pitch })
+            .recycle(&forge)
+            .await?;
     }
     let order = ["pitch", "draft", "in_review", "ready"];
     let mut stages = Vec::new();
     for page in ["1", "2"] {
         let page = app
             .halogen()
+            .tenant(&forge)
             .query([("group", "-stage"), ("page", page)])
             .index::<PostResource>()
             .acting_as_staff(&editor)
@@ -949,18 +1097,26 @@ async fn the_weekly_plan_groups_the_posts_by_stage_in_the_workflows_order(app: A
 
 #[laravel::test]
 async fn the_list_sorts_by_stage_then_date_and_by_each_level_it_is_asked_for(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().role(Role::Editor).create().await?;
+    let forge = forge().await?;
+    let editor = User::factory()
+        .has(User::publications, &forge)
+        .role(Role::Editor)
+        .create()
+        .await?;
     let now = Timestamp::now();
     for (title, stage, published_at) in [
         ("Older ready", Stage::Ready, Some(now - 48.hours())),
         ("Newer ready", Stage::Ready, Some(now - 24.hours())),
         ("A draft", Stage::Draft, None),
     ] {
-        create!(Post::factory() { user: &editor, title: title, stage: stage, published_at: published_at }).await?;
+        create!(Post::factory() { user: &editor, title: title, stage: stage, published_at: published_at })
+            .recycle(&forge)
+            .await?;
     }
 
     let page = app
         .halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&editor)
         .await
@@ -974,6 +1130,7 @@ async fn the_list_sorts_by_stage_then_date_and_by_each_level_it_is_asked_for(app
     // Every level of a multi-sort is whitelisted: an unknown one is dropped, the others kept.
     let page = app
         .halogen()
+        .tenant(&forge)
         .query([("sort", "-password,-stage,title")])
         .index::<PostResource>()
         .acting_as_staff(&editor)
@@ -989,9 +1146,17 @@ async fn the_list_sorts_by_stage_then_date_and_by_each_level_it_is_asked_for(app
 
 #[laravel::test]
 async fn the_editors_tabs_keep_the_posts_to_review_and_the_scheduled_ones(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().role(Role::Editor).create().await?;
-    let unclaimed = create!(Post::factory() { user: &editor, title: "Unclaimed", stage: Stage::InReview }).await?;
+    let forge = forge().await?;
+    let editor = User::factory()
+        .has(User::publications, &forge)
+        .role(Role::Editor)
+        .create()
+        .await?;
+    let unclaimed = create!(Post::factory() { user: &editor, title: "Unclaimed", stage: Stage::InReview })
+        .recycle(&forge)
+        .await?;
     create!(Post::factory() { user: &editor, title: "Claimed", stage: Stage::InReview, reviewer_id: Some(editor.id) })
+        .recycle(&forge)
         .await?;
     let scheduled = create!(Post::factory() {
         user: &editor,
@@ -999,11 +1164,14 @@ async fn the_editors_tabs_keep_the_posts_to_review_and_the_scheduled_ones(app: A
         stage: Stage::Ready,
         published_at: Some(Timestamp::now() + 24.hours()),
     })
+    .recycle(&forge)
     .await?;
-    create!(Post::factory() { user: &editor, title: "Yesterday", stage: Stage::Ready, published_at: Some(Timestamp::now() - 24.hours()) }).await?;
+    create!(Post::factory() { user: &editor, title: "Yesterday", stage: Stage::Ready, published_at: Some(Timestamp::now() - 24.hours()) })
+.recycle(&forge).await?;
 
     let tab = |name: &'static str| {
         app.halogen()
+            .tenant(&forge)
             .query([("tab", name)])
             .index::<PostResource>()
             .acting_as_staff(&editor)
@@ -1031,13 +1199,23 @@ async fn the_editors_tabs_keep_the_posts_to_review_and_the_scheduled_ones(app: A
 
 #[laravel::test]
 async fn has_comments_keeps_the_posts_that_readers_answered_or_the_others(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().role(Role::Editor).create().await?;
-    let answered = create!(Post::factory() { user: &editor, title: "Answered" }).await?;
+    let forge = forge().await?;
+    let editor = User::factory()
+        .has(User::publications, &forge)
+        .role(Role::Editor)
+        .create()
+        .await?;
+    let answered = create!(Post::factory() { user: &editor, title: "Answered" })
+        .recycle(&forge)
+        .await?;
     pending_comment(&answered).await?;
-    let quiet = create!(Post::factory() { user: &editor, title: "Quiet" }).await?;
+    let quiet = create!(Post::factory() { user: &editor, title: "Quiet" })
+        .recycle(&forge)
+        .await?;
 
     for (value, kept) in [("1", answered.id), ("0", quiet.id)] {
         app.halogen()
+            .tenant(&forge)
             .query([("filter[has_comments]", value)])
             .index::<PostResource>()
             .acting_as_staff(&editor)
@@ -1047,6 +1225,7 @@ async fn has_comments_keeps_the_posts_that_readers_answered_or_the_others(app: A
             .assert_count_table_records(1);
     }
     app.halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&editor)
         .await

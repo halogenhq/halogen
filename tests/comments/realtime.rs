@@ -42,7 +42,7 @@ fn assert_follows_comments(page: &AssertableHalogenPage, prop: &str) {
 async fn the_badge_and_the_dashboards_pending_comments_follow_the_queue(app: Application) -> laravel::Result<()> {
     let admin = staff(Role::Admin).await?;
 
-    let page = app.get("/admin").acting_as_staff(&admin).await.assert_halogen();
+    let page = app.get("/admin/forge").acting_as_staff(&admin).await.assert_halogen();
     assert_follows_comments(&page, "navigationBadges");
     assert_follows_comments(&page, "widget:audience-overview");
     assert_follows_comments(&page, "widget:pending-comments");
@@ -55,7 +55,7 @@ async fn the_badge_and_the_dashboards_pending_comments_follow_the_queue(app: App
 async fn without_reverb_the_queue_on_the_dashboard_polls(app: Application) -> laravel::Result<()> {
     let admin = staff(Role::Admin).await?;
 
-    let page = app.get("/admin").acting_as_staff(&admin).await.assert_halogen();
+    let page = app.get("/admin/forge").acting_as_staff(&admin).await.assert_halogen();
     page.equals("dashboard.widgets.4.pollingInterval", 30_000);
     assert!(page.page().metadata.live_props.is_empty());
     Ok(())

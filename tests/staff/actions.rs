@@ -11,8 +11,8 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
 /// The "API access" section of the Security tab, as the page gives it.
 fn api_access_section(page: &AssertableHalogenPage) -> Option<Value> {
@@ -33,11 +33,14 @@ fn api_token_field(page: &AssertableHalogenPage) -> Option<Value> {
 
 #[laravel::test]
 async fn an_admin_regenerates_a_staff_members_api_token_in_the_form(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
-    let leaving = create!(User::factory().contributor() { api_token: "tok_old" }).await?;
+    let leaving =
+        create!(User::factory().has(User::publications, &forge).contributor() { api_token: "tok_old" }).await?;
 
     let page = app
         .halogen()
+        .tenant(&forge)
         .edit::<StaffResource>(leaving.id)
         .acting_as_staff(&admin)
         .await
@@ -55,6 +58,7 @@ async fn an_admin_regenerates_a_staff_members_api_token_in_the_form(app: Applica
 
     let response = app
         .halogen()
+        .tenant(&forge)
         .call_form_action::<StaffResource, RegenerateApiToken>(FormData::new().set(User::api_token, "tok_old"))
         .record(leaving.id)
         .acting_as_staff(&admin)
@@ -73,6 +77,7 @@ async fn an_admin_regenerates_a_staff_members_api_token_in_the_form(app: Applica
     );
 
     app.halogen()
+        .tenant(&forge)
         .update::<StaffResource>(
             leaving.id,
             FormData::new()
@@ -90,11 +95,13 @@ async fn an_admin_regenerates_a_staff_members_api_token_in_the_form(app: Applica
 
 #[laravel::test]
 async fn only_admins_see_and_regenerate_api_tokens(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let writer = create!(User::factory().author() { api_token: "tok_kept" }).await?;
+    let writer = create!(User::factory().has(User::publications, &forge).author() { api_token: "tok_kept" }).await?;
 
     let page = app
         .halogen()
+        .tenant(&forge)
         .edit::<StaffResource>(writer.id)
         .acting_as_staff(&editor)
         .await
@@ -107,6 +114,7 @@ async fn only_admins_see_and_regenerate_api_tokens(app: Application) -> laravel:
     );
 
     app.halogen()
+        .tenant(&forge)
         .call_form_action::<StaffResource, RegenerateApiToken>(FormData::new())
         .record(writer.id)
         .acting_as_staff(&editor)
@@ -116,6 +124,7 @@ async fn only_admins_see_and_regenerate_api_tokens(app: Application) -> laravel:
     // A forged token in an editor's save is no field of theirs: the section that holds it is the
     // admins', so the token is neither validated, as short as it is, nor written.
     app.halogen()
+        .tenant(&forge)
         .update_raw::<StaffResource>(
             writer.id,
             json!({
@@ -137,16 +146,24 @@ async fn only_admins_see_and_regenerate_api_tokens(app: Application) -> laravel:
 
 #[laravel::test]
 async fn an_admin_downloads_a_writers_fee_statement_through_a_one_time_link(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let editor = staff(Role::Editor).await?;
-    let writer = create!(User::factory().contributor() { name: "Freelancer" }).await?;
-    create!(Post::factory() { user: &writer, title: "Ownership, explained", fee: 1_500_000 }).await?;
-    create!(Post::factory() { user: &writer, title: "Lifetimes, \"simply\"", fee: 500_000 }).await?;
-    create!(Post::factory() { user: &writer, title: "Unpaid" }).await?;
+    let writer = create!(User::factory().has(User::publications, &forge).contributor() { name: "Freelancer" }).await?;
+    create!(Post::factory() { user: &writer, title: "Ownership, explained", fee: 1_500_000 })
+        .recycle(&forge)
+        .await?;
+    create!(Post::factory() { user: &writer, title: "Lifetimes, \"simply\"", fee: 500_000 })
+        .recycle(&forge)
+        .await?;
+    create!(Post::factory() { user: &writer, title: "Unpaid" })
+        .recycle(&forge)
+        .await?;
 
     // The run checks the action, then sends the browser to the link, which the page stays under.
     let started = app
         .halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, DownloadFeeStatement>(writer.id, ())
         .acting_as_staff(&admin)
         .header("x-inertia", "true")
@@ -154,7 +171,7 @@ async fn an_admin_downloads_a_writers_fee_statement_through_a_one_time_link(app:
     started.assert_status(409);
     let link = started.header("x-inertia-location").expect("the link").to_owned();
     assert!(
-        link.contains("/admin/staff/action-downloads/") && link.contains("signature="),
+        link.contains("/admin/forge/staff/action-downloads/") && link.contains("signature="),
         "{link}"
     );
 
@@ -176,12 +193,14 @@ async fn an_admin_downloads_a_writers_fee_statement_through_a_one_time_link(app:
 
     // Only admins see the fees, so the row offers the statement to no one else.
     app.halogen()
+        .tenant(&forge)
         .index::<StaffResource>()
         .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_record_action_hidden::<DownloadFeeStatement>(writer.id);
     app.halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, DownloadFeeStatement>(writer.id, ())
         .acting_as_staff(&editor)
         .await

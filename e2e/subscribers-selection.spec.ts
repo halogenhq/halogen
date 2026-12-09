@@ -9,7 +9,7 @@ test('Unsubscribe on every reader that an Email search matches but one runs on t
     page,
 }) => {
     await logIn(page);
-    await page.goto('/admin/subscribers?per_page=25');
+    await page.goto('/admin/forge/subscribers?per_page=25');
     const readers = records(page.getByRole('table', { name: 'Subscribers', exact: true }));
     const bar = page.getByRole('region', { name: 'Selected subscribers' });
     await readers.first().waitFor();

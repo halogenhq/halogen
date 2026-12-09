@@ -49,7 +49,7 @@ test('modals hold the focus and the page behind them is inert', async ({ page })
     await logIn(page);
 
     // A draft offers Publish in its row, a dialog with a field, which Escape closes back to its trigger.
-    await page.goto('/admin/posts?search=in%20practice');
+    await page.goto('/admin/forge/posts?search=in%20practice');
     const draft = records(page.getByRole('table', { name: 'Posts', exact: true }))
         .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })
         .first();
@@ -80,7 +80,7 @@ test('modals hold the focus and the page behind them is inert', async ({ page })
     await deletion.waitFor({ state: 'detached' });
 
     // Invite staff, a slide-over in the Tools menu.
-    await page.goto('/admin/website/settings');
+    await page.goto('/admin/forge/website/settings');
     await page.getByRole('button', { name: 'Tools' }).click();
     await page.getByRole('menuitem', { name: 'Invite staff' }).click();
     const invite = page.getByRole('dialog', { name: 'Invite staff' });
@@ -91,7 +91,7 @@ test('modals hold the focus and the page behind them is inert', async ({ page })
 
 test("a search announces the list's result summary once", async ({ page }) => {
     await logIn(page);
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     await records(page.getByRole('table', { name: 'Posts', exact: true }))
         .first()
         .waitFor();
@@ -140,7 +140,7 @@ test("a tab's name tells its errors apart from its label", async ({ page, errors
     // The rejected save answers 422.
     errors.allow(/status of 422/);
     await logIn(page);
-    await page.goto('/admin/staff/create');
+    await page.goto('/admin/forge/staff/create');
     await page.getByLabel('Name', { exact: true }).fill(`Named Tab ${run}`);
     // Taken by the seeded admin, which only the server knows.
     await page.getByLabel('Email', { exact: true }).fill('test@example.com');

@@ -9,11 +9,12 @@ use laravel::testing::prelude::*;
 use laravel::time::{Dates, ToSpan, civil};
 use serde_json::json;
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
 #[laravel::test]
 async fn the_list_shows_upcoming_meetups_by_start(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
     let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
     let later = create!(Meetup::factory() {
@@ -36,6 +37,7 @@ async fn the_list_shows_upcoming_meetups_by_start(app: Application) -> laravel::
 
     let index = app
         .halogen()
+        .tenant(&forge)
         .index::<MeetupResource>()
         .acting_as_staff(&viewer)
         .await
@@ -68,6 +70,7 @@ async fn the_list_shows_upcoming_meetups_by_start(app: Application) -> laravel::
 
     // Turning the filter off lists the past meetups too, after the upcoming ones.
     app.halogen()
+        .tenant(&forge)
         .filter_named("upcoming", false)
         .index::<MeetupResource>()
         .acting_as_staff(&viewer)
@@ -82,12 +85,14 @@ async fn the_list_shows_upcoming_meetups_by_start(app: Application) -> laravel::
 
 #[laravel::test]
 async fn the_list_finds_a_meetup_by_its_title_or_venue(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
     let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
     let at_the_loft = create!(Meetup::factory() { title: "Rust night", venue: &loft }).await?;
     let elsewhere = create!(Meetup::factory() { title: "Postgres night" }).await?;
     for search in ["loft", "rust"] {
         app.halogen()
+            .tenant(&forge)
             .search(search)
             .index::<MeetupResource>()
             .acting_as_staff(&viewer)

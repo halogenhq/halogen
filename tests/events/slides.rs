@@ -15,8 +15,8 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 use crate::{input, meetup};
 
 /// A deck called `name`: the seed's own, since the field checks that its content is a PDF.
@@ -36,7 +36,7 @@ async fn upload_for(
     file: Attachment,
 ) -> TestResponse {
     let record = meetup.id.to_string();
-    app.post("/admin/uploads")
+    app.post("/admin/forge/uploads")
         .acting_as_staff(user)
         .header("accept", "application/json")
         .form([
@@ -66,6 +66,7 @@ fn uploading(tokens: &[&str]) -> UploadSlidesInput {
 
 #[laravel::test]
 async fn uploaded_slides_join_the_meetups_under_their_own_names(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let public = storage::fake("public")?;
     let moderator = staff(Role::Moderator).await?;
     let mut rust = meetup("Rust night").await?;
@@ -80,6 +81,7 @@ async fn uploaded_slides_join_the_meetups_under_their_own_names(app: Application
     let uploaded = upload_for(&app, &moderator, &rust, SLIDES, deck("Async Rust.pdf")).await;
     let slides = token(&uploaded);
     app.halogen()
+        .tenant(&forge)
         .call_action::<MeetupResource, UploadSlides>(rust.id, uploading(&[&slides]))
         .acting_as_staff(&moderator)
         .with_cookies_from(&uploaded)
@@ -105,6 +107,7 @@ async fn uploaded_slides_join_the_meetups_under_their_own_names(app: Application
 
 #[laravel::test]
 async fn an_actions_upload_serves_that_action_alone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     storage::fake("public")?;
     let moderator = staff(Role::Moderator).await?;
     let rust = meetup("Rust night").await?;
@@ -113,6 +116,7 @@ async fn an_actions_upload_serves_that_action_alone(app: Application) -> laravel
 
     // The meetup's own form, whose slides field takes the same files, refuses the action's token.
     app.halogen()
+        .tenant(&forge)
         .update_raw::<MeetupResource>(rust.id, input("Rust night", json!({ "slides": [&slides] })))
         .acting_as_staff(&moderator)
         .with_cookies_from(&uploaded)
@@ -125,7 +129,7 @@ async fn an_actions_upload_serves_that_action_alone(app: Application) -> laravel
     // And the action refuses the form's.
     let record = rust.id.to_string();
     let for_form = app
-        .post("/admin/uploads")
+        .post("/admin/forge/uploads")
         .acting_as_staff(&moderator)
         .header("accept", "application/json")
         .form([
@@ -137,6 +141,7 @@ async fn an_actions_upload_serves_that_action_alone(app: Application) -> laravel
         .await;
     let form_slides = token(&for_form);
     app.halogen()
+        .tenant(&forge)
         .call_action::<MeetupResource, UploadSlides>(rust.id, uploading(&[&form_slides]))
         .acting_as_staff(&moderator)
         .with_cookies_from(&for_form)
@@ -180,10 +185,12 @@ async fn only_whoever_runs_the_action_uploads_for_it(app: Application) -> larave
 
 #[laravel::test]
 async fn the_form_offers_each_deck_under_its_name(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let rust = meetup("Rust night").await?;
     let page = app
         .halogen()
+        .tenant(&forge)
         .edit::<MeetupResource>(rust.id)
         .acting_as_staff(&moderator)
         .await

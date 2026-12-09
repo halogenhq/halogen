@@ -15,13 +15,19 @@ use serde_json::{Value, json};
 
 use crate::edit_of;
 use crate::support::ActingAsStaff;
-use crate::support::{draft, new_post};
+use crate::support::{draft, forge, new_post};
 
 #[laravel::test]
 async fn the_edit_page_shows_whose_post_it_is(app: Application) -> laravel::Result<()> {
-    let contributor = User::factory().contributor().create().await?;
+    let forge = forge().await?;
+    let contributor = User::factory()
+        .has(User::publications, &forge)
+        .contributor()
+        .create()
+        .await?;
     let page = app
         .halogen()
+        .tenant(&forge)
         .create::<PostResource>()
         .acting_as_staff(&contributor)
         .await;
@@ -30,6 +36,7 @@ async fn the_edit_page_shows_whose_post_it_is(app: Application) -> laravel::Resu
     page.equals("optionLabels", json!({}));
 
     app.halogen()
+        .tenant(&forge)
         .store_raw::<PostResource>(json!({ "title": "Mine" }))
         .acting_as_staff(&contributor)
         .await
@@ -40,6 +47,7 @@ async fn the_edit_page_shows_whose_post_it_is(app: Application) -> laravel::Resu
     // The author shows read-only: Change author hands the post over.
     let page = app
         .halogen()
+        .tenant(&forge)
         .edit::<PostResource>(post.id)
         .acting_as_staff(&contributor)
         .await
@@ -51,11 +59,13 @@ async fn the_edit_page_shows_whose_post_it_is(app: Application) -> laravel::Resu
 
 #[laravel::test]
 async fn a_post_published_without_a_date_goes_out_now(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     let before = laravel::now().timestamp();
 
     // `mutate_before_create` dates it once the input is valid, before the model's setters run.
     app.halogen()
+        .tenant(&forge)
         .store_raw::<PostResource>(json!({ "title": "Out now", "published": true, "published_at": null }))
         .acting_as_staff(&editor)
         .await
@@ -65,6 +75,7 @@ async fn a_post_published_without_a_date_goes_out_now(app: Application) -> larav
 
     // A draft keeps no date.
     app.halogen()
+        .tenant(&forge)
         .store_raw::<PostResource>(json!({ "title": "Not yet", "published": false }))
         .acting_as_staff(&editor)
         .await
@@ -76,13 +87,19 @@ async fn a_post_published_without_a_date_goes_out_now(app: Application) -> larav
 
 #[laravel::test]
 async fn a_post_without_a_reading_time_opens_with_an_estimate(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     let words = "word ".repeat(450);
-    let untimed = create!(Post::factory() { user: &editor, content: format!("<p>{words}</p>") }).await?;
-    let timed = create!(Post::factory() { user: &editor, reading_time: 7 }).await?;
+    let untimed = create!(Post::factory() { user: &editor, content: format!("<p>{words}</p>") })
+        .recycle(&forge)
+        .await?;
+    let timed = create!(Post::factory() { user: &editor, reading_time: 7 })
+        .recycle(&forge)
+        .await?;
 
     // `mutate_before_fill` estimates 450 words at three minutes; a save keeps what the form shows.
     app.halogen()
+        .tenant(&forge)
         .edit::<PostResource>(untimed.id)
         .acting_as_staff(&editor)
         .await
@@ -94,6 +111,7 @@ async fn a_post_without_a_reading_time_opens_with_an_estimate(app: Application) 
         "filling writes nothing"
     );
     app.halogen()
+        .tenant(&forge)
         .edit::<PostResource>(timed.id)
         .acting_as_staff(&editor)
         .await
@@ -104,16 +122,23 @@ async fn a_post_without_a_reading_time_opens_with_an_estimate(app: Application) 
 
 #[laravel::test]
 async fn only_editors_see_and_write_whether_a_post_is_featured(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let contributor = User::factory().contributor().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let contributor = User::factory()
+        .has(User::publications, &forge)
+        .contributor()
+        .create()
+        .await?;
 
     app.halogen()
+        .tenant(&forge)
         .create::<PostResource>()
         .acting_as_staff(&contributor)
         .await
         .assert_halogen()
         .assert_form_field_does_not_exist("featured");
     app.halogen()
+        .tenant(&forge)
         .create::<PostResource>()
         .acting_as_staff(&editor)
         .await
@@ -121,6 +146,7 @@ async fn only_editors_see_and_write_whether_a_post_is_featured(app: Application)
         .assert_form_field_exists("featured");
 
     app.halogen()
+        .tenant(&forge)
         .store_raw::<PostResource>(
             json!({ "user_id": contributor.id, "title": "Pinned?", "featured": "not a boolean" }),
         )
@@ -130,29 +156,37 @@ async fn only_editors_see_and_write_whether_a_post_is_featured(app: Application)
     let post = Post::first_where(Post::title.eq("Pinned?")).await?.expect("created");
     assert!(!post.featured, "the field is neither validated nor written");
 
-    let post = create!(Post::factory() { user: &contributor, title: "Featured", featured: true }).await?;
+    let post = create!(Post::factory() { user: &contributor, title: "Featured", featured: true })
+        .recycle(&forge)
+        .await?;
     app.halogen()
+        .tenant(&forge)
         .edit::<PostResource>(post.id)
         .acting_as_staff(&contributor)
         .await
         .assert_halogen()
         .missing("record.featured");
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::featured, false))
         .acting_as_staff(&contributor)
         .await
-        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+        .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     assert!(Post::find_or_fail(post.id).await?.featured, "the column is unchanged");
     Ok(())
 }
 
 #[laravel::test]
 async fn only_admins_see_and_set_a_writers_fee(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().admin().create().await?;
-    let editor = User::factory().create().await?;
-    let post = create!(Post::factory() { user: &editor, fee: 1_500_000 }).await?;
+    let forge = forge().await?;
+    let admin = User::factory().has(User::publications, &forge).admin().create().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory() { user: &editor, fee: 1_500_000 })
+        .recycle(&forge)
+        .await?;
 
     app.halogen()
+        .tenant(&forge)
         .edit::<PostResource>(post.id)
         .acting_as_staff(&editor)
         .await
@@ -160,14 +194,16 @@ async fn only_admins_see_and_set_a_writers_fee(app: Application) -> laravel::Res
         .assert_form_field_does_not_exist("fee")
         .missing("record.fee");
     app.halogen()
+        .tenant(&forge)
         .update_raw::<PostResource>(post.id, json!({ "title": post.title, "fee": 0 }))
         .acting_as_staff(&editor)
         .await
-        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+        .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.fee, Some(1_500_000));
 
     let edit = app
         .halogen()
+        .tenant(&forge)
         .edit::<PostResource>(post.id)
         .acting_as_staff(&admin)
         .await
@@ -175,22 +211,25 @@ async fn only_admins_see_and_set_a_writers_fee(app: Application) -> laravel::Res
     edit.equals("record.fee", 1_500_000);
     assert_eq!(edit.form_field("fee")["suffix"], "₫");
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::fee, 2_000_000))
         .acting_as_staff(&admin)
         .await
-        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+        .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.fee, Some(2_000_000));
     Ok(())
 }
 
 #[laravel::test]
 async fn a_writers_fee_reads_grouped_and_posts_as_a_number(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().admin().create().await?;
-    let post = create!(Post::factory() { fee: 1_500_000 }).await?;
-    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    let forge = forge().await?;
+    let admin = User::factory().has(User::publications, &forge).admin().create().await?;
+    let post = create!(Post::factory() { fee: 1_500_000 }).recycle(&forge).await?;
+    let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(post.id);
 
     let page = app
         .halogen()
+        .tenant(&forge)
         .edit::<PostResource>(post.id)
         .acting_as_staff(&admin)
         .await
@@ -202,6 +241,7 @@ async fn a_writers_fee_reads_grouped_and_posts_as_a_number(app: Application) -> 
 
     // The input shows 2,500,000 and writes the number it reads.
     app.halogen()
+        .tenant(&forge)
         .update_raw::<PostResource>(post.id, json!({ "title": post.title, "fee": 2_500_000 }))
         .acting_as_staff(&admin)
         .await
@@ -210,6 +250,7 @@ async fn a_writers_fee_reads_grouped_and_posts_as_a_number(app: Application) -> 
 
     // The grouped text itself is no number.
     app.halogen()
+        .tenant(&forge)
         .update_raw::<PostResource>(post.id, json!({ "title": post.title, "fee": "3,000,000" }))
         .acting_as_staff(&admin)
         .submitted_from(&edit)
@@ -221,18 +262,25 @@ async fn a_writers_fee_reads_grouped_and_posts_as_a_number(app: Application) -> 
 
 #[laravel::test]
 async fn writers_see_the_reviewer_an_editor_chose_but_cant_change_it(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let contributor = User::factory().contributor().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let contributor = User::factory()
+        .has(User::publications, &forge)
+        .contributor()
+        .create()
+        .await?;
     let post = create!(Post::factory() {
         user: &contributor,
         title: "Reviewed",
         stage: Stage::InReview,
         reviewer_id: editor.id,
     })
+    .recycle(&forge)
     .await?;
 
     let edit = app
         .halogen()
+        .tenant(&forge)
         .edit::<PostResource>(post.id)
         .acting_as_staff(&contributor)
         .await
@@ -240,13 +288,15 @@ async fn writers_see_the_reviewer_an_editor_chose_but_cant_change_it(app: Applic
     edit.assert_form_field_read_only("reviewer_id")
         .equals("record.reviewer_id", editor.id);
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::reviewer_id, None))
         .acting_as_staff(&contributor)
         .await
-        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+        .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.reviewer_id, Some(editor.id));
     // A read-only select shows its choice from the option labels, so its options stay closed.
     app.halogen()
+        .tenant(&forge)
         .options::<PostResource>("reviewer_id")
         .acting_as_staff(&contributor)
         .await
@@ -254,28 +304,34 @@ async fn writers_see_the_reviewer_an_editor_chose_but_cant_change_it(app: Applic
 
     let edit = app
         .halogen()
+        .tenant(&forge)
         .edit::<PostResource>(post.id)
         .acting_as_staff(&editor)
         .await
         .assert_halogen();
     assert!(edit.form_field("reviewer_id").get("readOnly").is_none());
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::reviewer_id, None))
         .acting_as_staff(&editor)
         .await
-        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+        .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.reviewer_id, None);
     Ok(())
 }
 
 #[laravel::test]
 async fn the_reviewer_is_verified_staff_found_by_name_or_email(app: Application) -> laravel::Result<()> {
-    let editor = create!(User::factory() { name: "Eve Editor", email: "eve@editor.example" }).await?;
+    let forge = forge().await?;
+    let editor =
+        create!(User::factory().has(User::publications, &forge) { name: "Eve Editor", email: "eve@editor.example" })
+            .await?;
     let unverified =
-        create!(User::factory().unverified() { name: "Uma Unverified", email: "uma@editor.example" }).await?;
+        create!(User::factory().has(User::publications, &forge).unverified() { name: "Uma Unverified", email: "uma@editor.example" }).await?;
 
     let options = |search: &str| {
         app.halogen()
+            .tenant(&forge)
             .search(search)
             .options::<PostResource>("reviewer_id")
             .acting_as_staff(&editor)
@@ -287,22 +343,27 @@ async fn the_reviewer_is_verified_staff_found_by_name_or_email(app: Application)
     assert_eq!(options("Uma").await.assert_ok().json(), json!([]));
 
     // A write may only choose a reviewer that the select offers.
-    let post = create!(Post::factory() { user: &editor, title: "Reviewed", stage: Stage::InReview }).await?;
+    let post = create!(Post::factory() { user: &editor, title: "Reviewed", stage: Stage::InReview })
+        .recycle(&forge)
+        .await?;
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::reviewer_id, unverified.id))
         .acting_as_staff(&editor)
         .await
         .assert_unprocessable()
         .assert_invalid(&["reviewer_id"]);
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::reviewer_id, editor.id))
         .acting_as_staff(&editor)
         .await
-        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+        .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.reviewer_id, Some(editor.id));
 
     // The edit page labels the reviewer as the options do.
     app.halogen()
+        .tenant(&forge)
         .edit::<PostResource>(post.id)
         .acting_as_staff(&editor)
         .await
@@ -313,10 +374,12 @@ async fn the_reviewer_is_verified_staff_found_by_name_or_email(app: Application)
 
 #[laravel::test]
 async fn the_reviewer_shows_while_the_post_is_in_review_or_ready(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
 
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<PostResource>()
         .acting_as_staff(&editor)
         .await
@@ -329,6 +392,7 @@ async fn the_reviewer_shows_while_the_post_is_in_review_or_ready(app: Applicatio
 
     // A draft has no reviewer to write.
     app.halogen()
+        .tenant(&forge)
         .store::<PostResource>(new_post(&editor, "Draft").set(Post::reviewer_id, editor.id))
         .acting_as_staff(&editor)
         .await
@@ -336,6 +400,7 @@ async fn the_reviewer_shows_while_the_post_is_in_review_or_ready(app: Applicatio
     let draft = Post::first_where(Post::title.eq("Draft")).await?.expect("created");
     assert_eq!(draft.reviewer_id, None);
     app.halogen()
+        .tenant(&forge)
         .store::<PostResource>(
             new_post(&editor, "In review")
                 .set(Post::stage, Stage::InReview)
@@ -347,6 +412,7 @@ async fn the_reviewer_shows_while_the_post_is_in_review_or_ready(app: Applicatio
     let reviewed = Post::first_where(Post::title.eq("In review")).await?.expect("created");
     assert_eq!(reviewed.reviewer_id, Some(editor.id));
     app.halogen()
+        .tenant(&forge)
         .edit::<PostResource>(reviewed.id)
         .acting_as_staff(&editor)
         .await
@@ -357,10 +423,12 @@ async fn the_reviewer_shows_while_the_post_is_in_review_or_ready(app: Applicatio
 
 #[laravel::test]
 async fn the_publication_time_shows_only_while_published(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
 
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<PostResource>()
         .acting_as_staff(&editor)
         .await
@@ -372,8 +440,11 @@ async fn the_publication_time_shows_only_while_published(app: Application) -> la
     assert!(create.form_field("published").get("visibleWhen").is_none());
     create.assert_form_field_hidden("published_at");
 
-    let published = create!(Post::factory().published() { user: &editor }).await?;
+    let published = create!(Post::factory().published() { user: &editor })
+        .recycle(&forge)
+        .await?;
     app.halogen()
+        .tenant(&forge)
         .edit::<PostResource>(published.id)
         .acting_as_staff(&editor)
         .await
@@ -384,9 +455,11 @@ async fn the_publication_time_shows_only_while_published(app: Application) -> la
 
 #[laravel::test]
 async fn a_create_ignores_and_drops_a_hidden_field(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     let store = |published: bool, published_at: &str| {
         app.halogen()
+            .tenant(&forge)
             .store_raw::<PostResource>(json!({
                 "user_id": editor.id,
                 "title": if published { "Live" } else { "Draft" },
@@ -416,13 +489,17 @@ async fn a_create_ignores_and_drops_a_hidden_field(app: Application) -> laravel:
 
 #[laravel::test]
 async fn an_update_keeps_the_value_of_a_hidden_field(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let post = create!(Post::factory().published() { user: &editor }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory().published() { user: &editor })
+        .recycle(&forge)
+        .await?;
     let at = post.published_at;
     assert!(at.is_some(), "a published post has a date");
     let republished_at: Timestamp = "2026-12-03T08:00:00Z".parse().expect("a valid timestamp");
 
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(
             post.id,
             edit_of(&post)
@@ -432,7 +509,7 @@ async fn an_update_keeps_the_value_of_a_hidden_field(app: Application) -> larave
         )
         .acting_as_staff(&editor)
         .await
-        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+        .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     let unpublished = Post::find_or_fail(post.id).await?;
     assert!(!unpublished.published);
     assert_eq!(
@@ -441,16 +518,18 @@ async fn an_update_keeps_the_value_of_a_hidden_field(app: Application) -> larave
     );
 
     app.halogen()
+        .tenant(&forge)
         .update_raw::<PostResource>(
             post.id,
             json!({ "title": post.title, "excerpt": post.excerpt, "published": false, "published_at": "tomorrow" }),
         )
         .acting_as_staff(&editor)
-        .submitted_from(&app.halogen().edit_url::<PostResource>(post.id))
+        .submitted_from(&app.halogen().tenant(&forge).edit_url::<PostResource>(post.id))
         .await
-        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+        .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
 
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(
             post.id,
             edit_of(&post)
@@ -460,7 +539,7 @@ async fn an_update_keeps_the_value_of_a_hidden_field(app: Application) -> larave
         )
         .acting_as_staff(&editor)
         .await
-        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+        .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     let republished = Post::find_or_fail(post.id).await?;
     assert!(republished.published);
     assert_eq!(
@@ -473,13 +552,17 @@ async fn an_update_keeps_the_value_of_a_hidden_field(app: Application) -> larave
 
 #[laravel::test]
 async fn the_author_is_one_of_the_staff_the_user_may_list(app: Application) -> laravel::Result<()> {
-    let editor = create!(User::factory() { name: "Zoe Editor", email: "zoe@example.com" }).await?;
-    let ann = create!(User::factory().author() { name: "Ann Writer", email: "ann@example.com" }).await?;
-    let bob = create!(User::factory().contributor() { name: "Bob Freelance", email: "bob@example.com" }).await?;
-    let moderator = create!(User::factory().moderator() { name: "Mo Moderator", email: "mo@example.com" }).await?;
+    let forge = forge().await?;
+    let editor =
+        create!(User::factory().has(User::publications, &forge) { name: "Zoe Editor", email: "zoe@example.com" })
+            .await?;
+    let ann = create!(User::factory().has(User::publications, &forge).author() { name: "Ann Writer", email: "ann@example.com" }).await?;
+    let bob = create!(User::factory().has(User::publications, &forge).contributor() { name: "Bob Freelance", email: "bob@example.com" }).await?;
+    let moderator = create!(User::factory().has(User::publications, &forge).moderator() { name: "Mo Moderator", email: "mo@example.com" }).await?;
 
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<PostResource>()
         .acting_as_staff(&editor)
         .await
@@ -498,6 +581,7 @@ async fn the_author_is_one_of_the_staff_the_user_may_list(app: Application) -> l
     };
     let all = app
         .halogen()
+        .tenant(&forge)
         .options::<PostResource>("user_id")
         .acting_as_staff(&editor)
         .await;
@@ -508,6 +592,7 @@ async fn the_author_is_one_of_the_staff_the_user_may_list(app: Application) -> l
     );
     let found = app
         .halogen()
+        .tenant(&forge)
         .search("free")
         .options::<PostResource>("user_id")
         .acting_as_staff(&editor)
@@ -519,6 +604,7 @@ async fn the_author_is_one_of_the_staff_the_user_may_list(app: Application) -> l
     );
     let none = app
         .halogen()
+        .tenant(&forge)
         .search("nobody")
         .options::<PostResource>("user_id")
         .acting_as_staff(&editor)
@@ -529,11 +615,13 @@ async fn the_author_is_one_of_the_staff_the_user_may_list(app: Application) -> l
     // Writers reach only their own staff record, and moderators have no staff list.
     let own = app
         .halogen()
+        .tenant(&forge)
         .options::<PostResource>("user_id")
         .acting_as_staff(&ann)
         .await;
     assert_eq!(labels(own.assert_ok().json()), ["Ann Writer"]);
     app.halogen()
+        .tenant(&forge)
         .options::<PostResource>("user_id")
         .acting_as_staff(&moderator)
         .await
@@ -542,17 +630,19 @@ async fn the_author_is_one_of_the_staff_the_user_may_list(app: Application) -> l
     // Only the selects whose options come from the server have options.
     for field in ["title", "stage"] {
         app.halogen()
+            .tenant(&forge)
             .options::<PostResource>(field)
             .acting_as_staff(&editor)
             .await
             .assert_not_found();
     }
-    app.get("/admin/nothing/fields/user_id/options")
+    app.get("/admin/forge/nothing/fields/user_id/options")
         .acting_as_staff(&editor)
         .await
         .assert_not_found();
-    let post = create!(Post::factory() { user: &editor }).await?;
+    let post = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
     app.halogen()
+        .tenant(&forge)
         .edit::<PostResource>(post.id)
         .acting_as_staff(&editor)
         .await
@@ -570,10 +660,20 @@ struct Sections {
 }
 
 async fn sections() -> laravel::Result<Sections> {
-    let news = Category::create().name("News").slug("news").await?;
-    let tutorials = Category::create().name("Tutorials").slug("tutorials").await?;
+    let forge = forge().await?;
+    let news = Category::create()
+        .publication_id(forge.id)
+        .name("News")
+        .slug("news")
+        .await?;
+    let tutorials = Category::create()
+        .publication_id(forge.id)
+        .name("Tutorials")
+        .slug("tutorials")
+        .await?;
     let child = |name: &'static str, parent: i64| {
         Category::create()
+            .publication_id(forge.id)
             .name(name)
             .slug(name.to_lowercase())
             .parent_id(parent)
@@ -593,7 +693,8 @@ fn option(category: &Category) -> Value {
 
 #[laravel::test]
 async fn the_subcategories_are_the_categorys_children(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     let Sections {
         news,
         releases,
@@ -604,6 +705,7 @@ async fn the_subcategories_are_the_categorys_children(app: Application) -> larav
 
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<PostResource>()
         .acting_as_staff(&editor)
         .await
@@ -616,7 +718,7 @@ async fn the_subcategories_are_the_categorys_children(app: Application) -> larav
     );
 
     let options = |parent: Option<String>| {
-        let panel = app.halogen();
+        let panel = app.halogen().tenant(&forge);
         let panel = match parent {
             Some(parent) => panel.query([("parent", parent)]),
             None => panel,
@@ -636,6 +738,7 @@ async fn the_subcategories_are_the_categorys_children(app: Application) -> larav
     assert_eq!(options(None).await.json(), json!([]));
     assert_eq!(options(Some("nothing".into())).await.json(), json!([]));
     app.halogen()
+        .tenant(&forge)
         .query([("parent", news.id)])
         .options::<PostResource>("title")
         .acting_as_staff(&editor)
@@ -646,7 +749,8 @@ async fn the_subcategories_are_the_categorys_children(app: Application) -> larav
 
 #[laravel::test]
 async fn a_create_chooses_among_the_subcategories_of_the_category_it_writes(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     let Sections {
         news,
         releases,
@@ -655,6 +759,7 @@ async fn a_create_chooses_among_the_subcategories_of_the_category_it_writes(app:
     } = sections().await?;
     let store = |title: &str, category: Option<i64>, subcategory: Option<i64>| {
         app.halogen()
+            .tenant(&forge)
             .store::<PostResource>(
                 new_post(&editor, title)
                     .set(Post::category_id, category)
@@ -696,7 +801,8 @@ async fn a_create_chooses_among_the_subcategories_of_the_category_it_writes(app:
 
 #[laravel::test]
 async fn an_update_checks_the_subcategory_against_the_category(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     let Sections {
         news,
         releases,
@@ -709,6 +815,7 @@ async fn an_update_checks_the_subcategory_against_the_category(app: Application)
         category_id: news.id,
         subcategory_id: releases.id,
     })
+    .recycle(&forge)
     .await?;
     let update = |category: Option<i64>, subcategory: i64| {
         let mut input = edit_of(&post).set(Post::subcategory_id, subcategory);
@@ -716,10 +823,11 @@ async fn an_update_checks_the_subcategory_against_the_category(app: Application)
             input = input.set(Post::category_id, category);
         }
         app.halogen()
+            .tenant(&forge)
             .update::<PostResource>(post.id, input)
             .acting_as_staff(&editor)
     };
-    let edited = format!("/admin/posts/{}/edit", post.id);
+    let edited = format!("/admin/forge/posts/{}/edit", post.id);
 
     // A new category doesn't offer the subcategory of the old one.
     update(Some(tutorials.id), releases.id)
@@ -759,11 +867,13 @@ async fn an_update_checks_the_subcategory_against_the_category(app: Application)
 
     // A save of the category alone checks the subcategory the post keeps.
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::category_id, news.id))
         .acting_as_staff(&editor)
         .await
         .assert_redirect_to(&edited);
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::category_id, tutorials.id))
         .acting_as_staff(&editor)
         .await
@@ -779,18 +889,22 @@ async fn tag_names(post: &Post) -> laravel::Result<Vec<String>> {
 }
 
 async fn tags() -> laravel::Result<[Tag; 3]> {
+    let forge = forge().await?;
     Ok([
         create!(Tag {
+            publication: &forge,
             name: "Rust",
             handle: "rust"
         })
         .await?,
         create!(Tag {
+            publication: &forge,
             name: "Laravel",
             handle: "laravel"
         })
         .await?,
         create!(Tag {
+            publication: &forge,
             name: "React",
             handle: "react"
         })
@@ -800,11 +914,13 @@ async fn tags() -> laravel::Result<[Tag; 3]> {
 
 #[laravel::test]
 async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     let [rust, laravel, react] = tags().await?;
 
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<PostResource>()
         .acting_as_staff(&editor)
         .await
@@ -817,6 +933,7 @@ async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Appli
     assert!(field.get("options").is_none(), "the options come from the endpoint");
     let options = app
         .halogen()
+        .tenant(&forge)
         .search("r")
         .options::<PostResource>("tags")
         .acting_as_staff(&editor)
@@ -831,6 +948,7 @@ async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Appli
     assert_eq!(labels, ["Laravel", "React", "Rust"], "ordered by title");
 
     app.halogen()
+        .tenant(&forge)
         .store::<PostResource>(new_post(&editor, "Tagged").set_relationship(Post::tags, [rust.id, react.id]))
         .acting_as_staff(&editor)
         .await
@@ -840,6 +958,7 @@ async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Appli
 
     // The edit page starts with the linked records, labelled before any search.
     app.halogen()
+        .tenant(&forge)
         .edit::<PostResource>(post.id)
         .acting_as_staff(&editor)
         .await
@@ -856,13 +975,14 @@ async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Appli
     // A save links exactly the chosen records, and one that leaves the field out keeps them.
     let update = |input: FormData<Post>| {
         app.halogen()
+            .tenant(&forge)
             .update::<PostResource>(post.id, input)
             .acting_as_staff(&editor)
     };
     let renamed = || FormData::new().set(Post::title, "Renamed");
     update(renamed().set_relationship(Post::tags, [laravel.id, rust.id]))
         .await
-        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+        .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     assert_eq!(tag_names(&post).await?, ["Laravel", "Rust"]);
     update(renamed()).await.assert_redirect_contains("/edit");
     assert_eq!(tag_names(&post).await?, ["Laravel", "Rust"]);
@@ -877,6 +997,7 @@ async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Appli
         .assert_invalid(&["tags"]);
     for tags in [json!(["x"]), json!(rust.id), json!([null])] {
         app.halogen()
+            .tenant(&forge)
             .update_raw::<PostResource>(post.id, json!({ "title": post.title, "tags": tags }))
             .acting_as_staff(&editor)
             .await
@@ -893,11 +1014,15 @@ async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Appli
 
 #[laravel::test]
 async fn a_hundred_thousand_tags_are_a_422_before_any_is_read(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     let [rust, laravel, react] = tags().await?;
-    let post = create!(Post::factory() { user: &editor, title: "Tagged" }).await?;
+    let post = create!(Post::factory() { user: &editor, title: "Tagged" })
+        .recycle(&forge)
+        .await?;
     let update = |tags: Value| {
         app.halogen()
+            .tenant(&forge)
             .update_raw::<PostResource>(post.id, json!({ "title": post.title, "tags": tags }))
             .acting_as_staff(&editor)
     };
@@ -926,18 +1051,27 @@ async fn a_hundred_thousand_tags_are_a_422_before_any_is_read(app: Application) 
 
 #[laravel::test]
 async fn a_contributor_who_lists_no_tags_keeps_the_ones_an_editor_chose(app: Application) -> laravel::Result<()> {
-    let contributor = User::factory().contributor().create().await?;
+    let forge = forge().await?;
+    let contributor = User::factory()
+        .has(User::publications, &forge)
+        .contributor()
+        .create()
+        .await?;
     let [rust, laravel, _] = tags().await?;
-    let post = create!(Post::factory() { user: &contributor, title: "Mine" }).await?;
+    let post = create!(Post::factory() { user: &contributor, title: "Mine" })
+        .recycle(&forge)
+        .await?;
     post.tags().sync([rust.id]).await?;
 
     app.halogen()
+        .tenant(&forge)
         .options::<PostResource>("tags")
         .acting_as_staff(&contributor)
         .await
         .assert_forbidden();
     let update = |tags: Vec<i64>| {
         app.halogen()
+            .tenant(&forge)
             .update::<PostResource>(post.id, edit_of(&post).set_relationship(Post::tags, tags))
             .acting_as_staff(&contributor)
     };
@@ -956,17 +1090,21 @@ async fn a_contributor_who_lists_no_tags_keeps_the_ones_an_editor_chose(app: App
 /// another post has: the tags roll back with the post, on every engine.
 #[laravel::test]
 async fn a_save_that_a_hook_refuses_rolls_the_tag_sync_back(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     let [rust, laravel, _] = tags().await?;
     draft(&editor, "Taken").await?;
-    let post = create!(Post::factory() { user: &editor, title: "Kept" }).await?;
+    let post = create!(Post::factory() { user: &editor, title: "Kept" })
+        .recycle(&forge)
+        .await?;
     post.tags().sync([rust.id]).await?;
     let refused = "Another post already has the address \"taken\". Choose another title.";
 
     app.halogen()
+        .tenant(&forge)
         .store::<PostResource>(new_post(&editor, "Taken").set_relationship(Post::tags, [laravel.id]))
         .acting_as_staff(&editor)
-        .from("/admin/posts/create")
+        .from("/admin/forge/posts/create")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -976,6 +1114,7 @@ async fn a_save_that_a_hook_refuses_rolls_the_tag_sync_back(app: Application) ->
         .await;
 
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(
             post.id,
             edit_of(&post)
@@ -983,7 +1122,7 @@ async fn a_save_that_a_hook_refuses_rolls_the_tag_sync_back(app: Application) ->
                 .set_relationship(Post::tags, [laravel.id]),
         )
         .acting_as_staff(&editor)
-        .from(&format!("/admin/posts/{}/edit", post.id))
+        .from(&format!("/admin/forge/posts/{}/edit", post.id))
         .follow_redirects()
         .await
         .assert_halogen()
@@ -995,12 +1134,17 @@ async fn a_save_that_a_hook_refuses_rolls_the_tag_sync_back(app: Application) ->
 
 #[laravel::test]
 async fn a_create_link_fills_only_the_fields_that_the_writer_may_change(app: Application) -> laravel::Result<()> {
-    let contributor = User::factory().contributor().create().await?;
-    let admin = User::factory().admin().create().await?;
+    let forge = forge().await?;
+    let contributor = User::factory()
+        .has(User::publications, &forge)
+        .contributor()
+        .create()
+        .await?;
+    let admin = User::factory().has(User::publications, &forge).admin().create().await?;
     let url = format!(
         "{}?fill[title]=Pitch&fill[reading_time]=5&fill[fee]=500&fill[published]=1&fill[featured]=1\
          &fill[user_id]={}&fill[unknown]=x",
-        app.halogen().create_url::<PostResource>(),
+        app.halogen().tenant(&forge).create_url::<PostResource>(),
         admin.id,
     );
 
@@ -1041,10 +1185,18 @@ async fn a_create_link_fills_only_the_fields_that_the_writer_may_change(app: App
 
 #[laravel::test]
 async fn saving_a_live_post_says_that_readers_see_it(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().editor().create().await?;
-    let post = create!(Post::factory() { user: &editor, title: "Rust 2027", published: true }).await?;
-    let view = laravel::url::to(&app.halogen().show_url::<PostResource>(post.id));
+    let forge = forge().await?;
+    let editor = User::factory()
+        .has(User::publications, &forge)
+        .editor()
+        .create()
+        .await?;
+    let post = create!(Post::factory() { user: &editor, title: "Rust 2027", published: true })
+        .recycle(&forge)
+        .await?;
+    let view = laravel::url::to(&app.halogen().tenant(&forge).show_url::<PostResource>(post.id));
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post))
         .acting_as_staff(&editor)
         .follow_redirects()

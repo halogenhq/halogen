@@ -15,15 +15,17 @@ use laravel::stream::TryStreamExt;
 use laravel::testing::prelude::*;
 use laravel::{event, notification, queue, storage};
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
 #[laravel::test]
 async fn the_mailing_list_is_exported_over_a_queue_batch(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let queue = queue::fake();
 
     app.halogen()
+        .tenant(&forge)
         .export::<SubscriberResource>()
         .acting_as_staff(&moderator)
         .follow_redirects()
@@ -42,13 +44,17 @@ async fn the_mailing_list_is_exported_over_a_queue_batch(app: Application) -> la
 
 #[laravel::test]
 async fn only_the_member_who_exported_the_list_gets_its_workbook(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let colleague = staff(Role::Moderator).await?;
-    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
+    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" })
+        .recycle(&forge)
+        .await?;
     let notifications = notification::fake();
     let events = event::fake();
 
     app.halogen()
+        .tenant(&forge)
         .export::<SubscriberResource>()
         .acting_as_staff(&moderator)
         .await
@@ -67,7 +73,7 @@ async fn only_the_member_who_exported_the_list_gets_its_workbook(app: Applicatio
         .assert_database_notification_not_sent::<Notification>(&colleague);
     let link = link.into_inner().unwrap();
     assert!(
-        link.contains("/admin/subscribers/exports/") && link.ends_with(".xlsx"),
+        link.contains("/admin/forge/subscribers/exports/") && link.ends_with(".xlsx"),
         "{link}"
     );
 
@@ -94,11 +100,15 @@ async fn only_the_member_who_exported_the_list_gets_its_workbook(app: Applicatio
 async fn a_member_moved_off_the_audience_cannot_reach_the_workbook_through_another_list(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let mut moderator = staff(Role::Moderator).await?;
-    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
+    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" })
+        .recycle(&forge)
+        .await?;
     let notifications = notification::fake();
 
     app.halogen()
+        .tenant(&forge)
         .export::<SubscriberResource>()
         .acting_as_staff(&moderator)
         .await
@@ -110,7 +120,7 @@ async fn a_member_moved_off_the_audience_cannot_reach_the_workbook_through_anoth
     });
     let link = link.into_inner().unwrap();
     // The posts list, which every member of the team may open, under the workbook's name.
-    let through_posts = link.replace("/admin/subscribers/", "/admin/posts/");
+    let through_posts = link.replace("/admin/forge/subscribers/", "/admin/forge/posts/");
     assert_ne!(link, through_posts);
     app.get(through_posts.as_str())
         .acting_as_staff(&moderator)
@@ -132,12 +142,16 @@ async fn a_member_moved_off_the_audience_cannot_reach_the_workbook_through_anoth
 
 #[laravel::test]
 async fn a_workbook_expires_and_leaves_the_private_disk_after_two_days(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = storage::fake("local")?;
     let moderator = staff(Role::Moderator).await?;
-    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
+    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" })
+        .recycle(&forge)
+        .await?;
     let notifications = notification::fake();
 
     app.halogen()
+        .tenant(&forge)
         .export::<SubscriberResource>()
         .acting_as_staff(&moderator)
         .await
@@ -179,12 +193,16 @@ async fn a_workbook_expires_and_leaves_the_private_disk_after_two_days(app: Appl
 
 #[laravel::test]
 async fn a_workbook_too_large_to_read_at_once_streams_to_the_member(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = storage::fake("local")?;
     let moderator = staff(Role::Moderator).await?;
-    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
+    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" })
+        .recycle(&forge)
+        .await?;
     let notifications = notification::fake();
 
     app.halogen()
+        .tenant(&forge)
         .export::<SubscriberResource>()
         .acting_as_staff(&moderator)
         .await
@@ -208,14 +226,22 @@ async fn a_workbook_too_large_to_read_at_once_streams_to_the_member(app: Applica
 
 #[laravel::test]
 async fn a_sponsors_report_holds_the_readers_selected_for_it_alone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
-    let ann = create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
-    create!(Subscriber::factory() { email: "bao@example.com", first_name: "Bao" }).await?;
-    let chi = create!(Subscriber::factory() { email: "chi@example.com", first_name: "Chi" }).await?;
+    let ann = create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" })
+        .recycle(&forge)
+        .await?;
+    create!(Subscriber::factory() { email: "bao@example.com", first_name: "Bao" })
+        .recycle(&forge)
+        .await?;
+    let chi = create!(Subscriber::factory() { email: "chi@example.com", first_name: "Chi" })
+        .recycle(&forge)
+        .await?;
 
     let choice = ExportChoice::new().columns(["email"]).keys([ann.id, chi.id]);
     let rows = app
         .halogen()
+        .tenant(&forge)
         .export_rows_with::<SubscriberResource>(&moderator, choice)
         .await?;
     assert_eq!(rows, [["Email"], ["ann@example.com"], ["chi@example.com"]]);
@@ -223,6 +249,7 @@ async fn a_sponsors_report_holds_the_readers_selected_for_it_alone(app: Applicat
     // The selection's workbook goes over the queue, as the list's does.
     let queue = queue::fake();
     app.halogen()
+        .tenant(&forge)
         .export_with::<SubscriberResource>(ExportChoice::new().keys([ann.id]))
         .acting_as_staff(&moderator)
         .await
@@ -233,13 +260,17 @@ async fn a_sponsors_report_holds_the_readers_selected_for_it_alone(app: Applicat
 
 #[laravel::test]
 async fn only_admins_and_moderators_export_the_mailing_list(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let admin = staff(Role::Admin).await?;
-    let ann = create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
+    let ann = create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" })
+        .recycle(&forge)
+        .await?;
     let queue = queue::fake();
 
     // An editor helps the community team with the readers, whose list they open but don't export.
     app.halogen()
+        .tenant(&forge)
         .index::<SubscriberResource>()
         .acting_as_staff(&editor)
         .await
@@ -249,6 +280,7 @@ async fn only_admins_and_moderators_export_the_mailing_list(app: Application) ->
             json!(["unsubscribe-selected", "email-selected-subscribers", "delete"]),
         );
     app.halogen()
+        .tenant(&forge)
         .export_with::<SubscriberResource>(ExportChoice::new().keys([ann.id]))
         .acting_as_staff(&editor)
         .await
@@ -256,12 +288,14 @@ async fn only_admins_and_moderators_export_the_mailing_list(app: Application) ->
     queue.assert_nothing_batched();
 
     app.halogen()
+        .tenant(&forge)
         .index::<SubscriberResource>()
         .acting_as_staff(&admin)
         .await
         .assert_halogen()
         .equals(&format!("bulkActions.{}.0", ann.id), "export");
     app.halogen()
+        .tenant(&forge)
         .export::<SubscriberResource>()
         .acting_as_staff(&admin)
         .await

@@ -14,14 +14,16 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::support::ActingAsStaff;
-use crate::support::{draft, pending_comment, staff};
+use crate::support::{draft, forge, pending_comment, staff};
 
 /// Puts `comment` in the trash as a moderator does from its row.
 async fn trash(app: &Application, comment: i64) -> laravel::Result<()> {
+    let forge = forge().await?;
     app.halogen()
+        .tenant(&forge)
         .call_action::<CommentResource, DeleteAction>(comment, ())
         .acting_as_staff(&staff(Role::Moderator).await?)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .await
         .assert_redirect();
     Ok(())
@@ -29,6 +31,7 @@ async fn trash(app: &Application, comment: i64) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn a_moderators_delete_puts_the_comment_in_the_trash_out_of_the_queue(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let deleted = pending_comment(&post).await?;
@@ -36,9 +39,10 @@ async fn a_moderators_delete_puts_the_comment_in_the_trash_out_of_the_queue(app:
 
     let events = event::fake();
     app.halogen()
+        .tenant(&forge)
         .call_action::<CommentResource, DeleteAction>(deleted.id, ())
         .acting_as_staff(&moderator)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -51,6 +55,7 @@ async fn a_moderators_delete_puts_the_comment_in_the_trash_out_of_the_queue(app:
     let list = |trashed: Option<&'static str>| {
         let query: Vec<(&str, &str)> = trashed.map(|value| ("filter[trashed]", value)).into_iter().collect();
         app.halogen()
+            .tenant(&forge)
             .query(query)
             .index::<CommentResource>()
             .acting_as_staff(&moderator)
@@ -79,6 +84,7 @@ async fn a_moderators_delete_puts_the_comment_in_the_trash_out_of_the_queue(app:
 
     // A comment in the trash is deleted once.
     app.halogen()
+        .tenant(&forge)
         .call_action::<CommentResource, DeleteAction>(deleted.id, ())
         .acting_as_staff(&moderator)
         .await
@@ -88,6 +94,7 @@ async fn a_moderators_delete_puts_the_comment_in_the_trash_out_of_the_queue(app:
 
 #[laravel::test]
 async fn editors_restore_and_admins_delete_for_good(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (moderator, editor, admin) = (
         staff(Role::Moderator).await?,
         staff(Role::Editor).await?,
@@ -101,6 +108,7 @@ async fn editors_restore_and_admins_delete_for_good(app: Application) -> laravel
 
     let trashed = |user| {
         app.halogen()
+            .tenant(&forge)
             .query([("filter[trashed]", "0")])
             .index::<CommentResource>()
             .acting_as_staff(user)
@@ -117,11 +125,13 @@ async fn editors_restore_and_admins_delete_for_good(app: Application) -> laravel
         .assert_record_action_visible::<ForceDeleteAction>(comment.id);
 
     app.halogen()
+        .tenant(&forge)
         .call_action::<CommentResource, RestoreAction>(comment.id, ())
         .acting_as_staff(&moderator)
         .await
         .assert_forbidden();
     app.halogen()
+        .tenant(&forge)
         .call_action::<CommentResource, ForceDeleteAction>(comment.id, ())
         .acting_as_staff(&editor)
         .await
@@ -129,9 +139,10 @@ async fn editors_restore_and_admins_delete_for_good(app: Application) -> laravel
 
     let events = event::fake();
     app.halogen()
+        .tenant(&forge)
         .call_action::<CommentResource, RestoreAction>(comment.id, ())
         .acting_as_staff(&editor)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -140,20 +151,23 @@ async fn editors_restore_and_admins_delete_for_good(app: Application) -> laravel
     assert_eq!(Comment::find_or_fail(comment.id).await?.deleted_at, None);
     // Only a comment in the trash is restored or deleted for good.
     app.halogen()
+        .tenant(&forge)
         .call_action::<CommentResource, RestoreAction>(comment.id, ())
         .acting_as_staff(&editor)
         .await
         .assert_forbidden();
     app.halogen()
+        .tenant(&forge)
         .call_action::<CommentResource, ForceDeleteAction>(comment.id, ())
         .acting_as_staff(&admin)
         .await
         .assert_forbidden();
 
     app.halogen()
+        .tenant(&forge)
         .call_action::<CommentResource, ForceDeleteAction>(unwanted.id, ())
         .acting_as_staff(&admin)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -165,15 +179,17 @@ async fn editors_restore_and_admins_delete_for_good(app: Application) -> laravel
 
 #[laravel::test]
 async fn an_editors_delete_is_restored_from_its_toast(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let comment = pending_comment(&post).await?;
 
     let restore = app
         .halogen()
+        .tenant(&forge)
         .call_action::<CommentResource, DeleteAction>(comment.id, ())
         .acting_as_staff(&editor)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -181,14 +197,14 @@ async fn an_editors_delete_is_restored_from_its_toast(app: Application) -> larav
         .toast_action_url("restore");
     assert_eq!(
         restore,
-        format!("http://localhost/admin/comments/{}/actions/restore", comment.id)
+        format!("http://localhost/admin/forge/comments/{}/actions/restore", comment.id)
     );
     assert!(Comment::find_or_fail(comment.id).await?.deleted_at.is_some());
 
     app.post(&restore)
         .acting_as_staff(&editor)
         .json(json!({}))
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -199,6 +215,7 @@ async fn an_editors_delete_is_restored_from_its_toast(app: Application) -> larav
 
 #[laravel::test]
 async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (moderator, editor) = (staff(Role::Moderator).await?, staff(Role::Editor).await?);
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let [first, second, third] = [
@@ -208,9 +225,10 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
     ];
 
     app.halogen()
+        .tenant(&forge)
         .call_bulk_action::<CommentResource, DeleteBulkAction>([first], ())
         .acting_as_staff(&moderator)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -219,9 +237,10 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
 
     let undo = app
         .halogen()
+        .tenant(&forge)
         .call_bulk_action::<CommentResource, DeleteBulkAction>([second, third], ())
         .acting_as_staff(&editor)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -230,7 +249,7 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
     app.post(&undo).acting_as_staff(&moderator).await.assert_not_found();
     app.post(&undo)
         .acting_as_staff(&editor)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -242,9 +261,10 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
 
     // The selection's Restore takes the trash's comments out of it, and refuses the others.
     app.halogen()
+        .tenant(&forge)
         .call_bulk_action::<CommentResource, RestoreBulkAction>([first, second], ())
         .acting_as_staff(&editor)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -255,12 +275,14 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
 
 #[laravel::test]
 async fn a_posts_comments_page_deletes_into_the_trash_and_leaves_it_out(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let comment = pending_comment(&post).await?;
     let gone = pending_comment(&post).await?;
     let comments = app
         .halogen()
+        .tenant(&forge)
         .relation_manager::<PostResource, CommentsRelationManager>(post.id);
 
     comments

@@ -35,15 +35,15 @@ async function newPage(browser: Browser, colorScheme: 'light' | 'dark' = 'light'
 
 /** Writes a draft as the contributor. */
 async function writeDraft(page: Page, title: string) {
-    await page.goto('/admin/posts/create');
+    await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
     await page.getByRole('button', { name: t('resources.form.create'), exact: true }).click();
-    await page.waitForURL(/\/admin\/posts\/\d+\/edit(\?|$)/);
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
 }
 
 /** Publishes the draft titled `title` from the posts list, whose toast says so. */
 async function publishDraft(page: Page, title: string) {
-    await page.goto(`/admin/posts?search=${encodeURIComponent(title)}`);
+    await page.goto(`/admin/forge/posts?search=${encodeURIComponent(title)}`);
     const row = page.getByRole('table', { name: 'Posts', exact: true }).getByRole('row', { name: new RegExp(title) });
     await row.getByRole('button', { name: 'Publish', exact: true }).click();
     await page.getByRole('dialog', { name: 'Publish' }).getByRole('button', { name: 'Publish', exact: true }).click();
@@ -115,7 +115,7 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
         label,
         'a poll shows the new notification on the bell within one interval, with no visit',
     ).toHaveAttribute('aria-label', unread(1));
-    await expect(page, 'the poll reloads the count alone').toHaveURL('/admin');
+    await expect(page, 'the poll reloads the count alone').toHaveURL('/admin/forge');
     expect(polls.length, 'the poll reloads the count alone').toBeGreaterThan(0);
     const rise = page.getByText(t('notifications.unread', 1), { exact: true });
     await expect(rise, 'a live region reads out the rise').toHaveAttribute('aria-live', 'polite');
@@ -199,7 +199,7 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     await next.getByRole('button', { name: 'Close' }).click();
 
     // Mark all as read, then remove one: each at once, and after a reload.
-    await page.goto('/admin');
+    await page.goto('/admin/forge');
     await expect(label, 'a visit carries the count').toHaveAttribute('aria-label', unread(3));
     drawer = await openDrawer(page);
     await drawer.getByRole('button', { name: t('notifications.mark_all_as_read') }).click();
@@ -223,7 +223,7 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     await item.getByRole('button', { name: MARK_AS_UNREAD }).click();
     await expect(label, 'the notification is unread again').toHaveAttribute('aria-label', unread(1));
     await item.getByRole('link', { name: 'Open the post' }).click();
-    await page.waitForURL(/\/admin\/posts\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit$/);
     await expect(label, 'Open the post marks the notification as read as it opens').toHaveAttribute(
         'aria-label',
         unread(0),

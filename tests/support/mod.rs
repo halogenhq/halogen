@@ -5,16 +5,40 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use app::models::{Comment, CommentStatus, Post, Role, User};
+use app::models::{Comment, CommentStatus, Post, Publication, Role, User};
 use halogen::testing::{FormData, PassesMultiFactorChallenges, TestFormAction, TestFormState, app_authentication_code};
 use laravel::Application;
 use laravel::model::create;
 use laravel::testing::{MakesHttpRequests, TestRequest, TestResponse};
 use serde_json::json;
 
-/// A verified staff member with `role`.
+/// The Forge, the title whose pages the tests visit, under `/admin/forge`, and whose records they make:
+/// `app.halogen().tenant(&forge)` sends a test's requests under it, and a factory's `recycle(&forge)` files
+/// the posts, the sections, the tags, the issues and the readers it makes under it.
+pub async fn forge() -> laravel::Result<Publication> {
+    title("The Forge", "forge").await
+}
+
+/// The Anvil, The Forge's sister title, whose records a request under The Forge never reaches.
+pub async fn anvil() -> laravel::Result<Publication> {
+    title("The Anvil", "anvil").await
+}
+
+async fn title(name: &str, slug: &str) -> laravel::Result<Publication> {
+    Publication::first_or_create(
+        Publication::slug.eq(slug),
+        create!(Publication { name: name, slug: slug }),
+    )
+    .await
+}
+
+/// A verified staff member with `role`, who works for The Forge.
 pub async fn staff(role: Role) -> laravel::Result<User> {
-    User::factory().role(role).create().await
+    User::factory()
+        .role(role)
+        .has(User::publications, &forge().await?)
+        .create()
+        .await
 }
 
 /// Sends a panel request as a staff member who logged in through the panel: the framework's
@@ -91,9 +115,11 @@ impl Masthead {
     }
 }
 
-/// A draft that `writer` owns.
+/// A draft of The Forge's that `writer` owns.
 pub async fn draft(writer: &User, title: &str) -> laravel::Result<Post> {
-    create!(Post::factory() { user: writer, title: title }).await
+    create!(Post::factory() { user: writer, title: title })
+        .recycle(&forge().await?)
+        .await
 }
 
 /// A comment awaiting moderation on `post`.

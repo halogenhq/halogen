@@ -43,7 +43,7 @@ async function calendarScripts(page: Page, renderer: string): Promise<URL[]> {
     await logIn(page);
     await page.waitForLoadState('networkidle');
     const responses = bundle(page, renderer);
-    await page.goto('/admin/calendar');
+    await page.goto('/admin/forge/calendar');
     await page.getByRole('table', { name: /^Posts and meetups in / }).waitFor();
     await page.waitForLoadState('networkidle');
     return responses.map((response) => new URL(response.url())).filter((url) => url.pathname.endsWith('.js'));
@@ -59,7 +59,7 @@ test("the bundle's delivery", async ({ page, renderer }) => {
 
     // The search field, the column and filter menus, the sidebar's toggle and the user menu show their icons, each a
     // chunk named by its content hash.
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     await expect(page.getByRole('table', { name: 'Posts', exact: true })).toBeVisible();
     await page.waitForLoadState('networkidle');
     const icons = responses
@@ -71,13 +71,13 @@ test("the bundle's delivery", async ({ page, renderer }) => {
 
     // The rich editor and its toolbar's icons.
     responses.length = 0;
-    await page.goto('/admin/posts/create');
+    await page.goto('/admin/forge/posts/create');
     await expect(page.getByRole('toolbar', { name: 'Formatting of Content' })).toBeVisible();
     await page.waitForLoadState('networkidle');
     await expectCompressedAndImmutable(responses);
 
     // A reload takes the whole bundle from the browser's cache, without asking whether it changed.
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     await page.waitForLoadState('networkidle');
     responses.length = 0;
     await page.reload();
@@ -164,7 +164,7 @@ test("the host's asset module shares the panel's React and router", { tag: '@rea
         const [react, inertia] = await Promise.all(specifiers.map((specifier) => import(specifier)));
         const renderers = window.__REACT_DEVTOOLS_GLOBAL_HOOK__?.renderers ?? [];
         window.e2eDocument = 'kept';
-        inertia.router.visit('/admin/posts');
+        inertia.router.visit('/admin/forge/posts');
         return {
             renderers: renderers.length,
             react:
@@ -174,7 +174,7 @@ test("the host's asset module shares the panel's React and router", { tag: '@rea
     });
     expect(shared.renderers, 'one React DOM renders the panel').toBe(1);
     expect(shared.react, "the host's React is the one the panel renders with").toBe(true);
-    await page.waitForURL('/admin/posts');
+    await page.waitForURL('/admin/forge/posts');
     await expect(page.getByRole('table', { name: 'Posts', exact: true })).toBeVisible();
     expect(
         await page.evaluate(() => window.e2eDocument),

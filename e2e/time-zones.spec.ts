@@ -14,7 +14,7 @@ test.use({ timezoneId: 'America/New_York', locale: 'en-US' });
  * column shows its full form on hover.
  */
 async function moments(page: Page, zone: string) {
-    await page.goto('/admin/meetups');
+    await page.goto('/admin/forge/meetups');
     const times = records(page.getByRole('table', { name: 'Meetups', exact: true })).getByRole('time');
     await expect(times.first()).toBeVisible();
     return times.evaluateAll(
@@ -46,7 +46,7 @@ test("the newsroom's times read in Hanoi from any browser, and a staff member's 
     }
 
     // A picker without a zone of its own shows the panel's, which it names beside the input.
-    await page.goto('/admin/posts/create');
+    await page.goto('/admin/forge/posts/create');
     await page.getByRole('switch', { name: 'Published', exact: true }).click();
     await page.getByLabel('Published at', { exact: true }).waitFor();
     await expect(page.getByTitle('Asia/Ho_Chi_Minh'), "the post's picker reads Hanoi time").toHaveText('GMT+7');

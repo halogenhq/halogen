@@ -11,17 +11,19 @@ use laravel::event;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
 #[laravel::test]
 async fn an_admin_sees_the_panel_as_a_writer_until_they_stop(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let events = event::fake();
     let admin = staff(Role::Admin).await?;
     let writer = staff(Role::Author).await?;
 
     let run = app
         .halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, ImpersonateAction>(writer.id, ())
         .acting_as_staff(&admin)
         .header("x-inertia", "true")
@@ -40,7 +42,11 @@ async fn an_admin_sees_the_panel_as_a_writer_until_they_stop(app: Application) -
     });
 
     // The session is the writer's now, with the banner that stops it.
-    let page = app.get("/admin").with_cookies_from(&started).await.assert_halogen();
+    let page = app
+        .get("/admin/forge")
+        .with_cookies_from(&started)
+        .await
+        .assert_halogen();
     page.equals("auth.user.id", writer.id)
         .equals("auth.impersonation.stopUrl", "http://localhost/admin/impersonation");
     // A link that the writer's session opens again acts as nobody else.
@@ -54,13 +60,18 @@ async fn an_admin_sees_the_panel_as_a_writer_until_they_stop(app: Application) -
     assert_security_event::<ImpersonationStopped>(&events, |event| {
         event.actor == json!(admin.id) && event.impersonated == json!(writer.id)
     });
-    let page = app.get("/admin").with_cookies_from(&stopped).await.assert_halogen();
+    let page = app
+        .get("/admin/forge")
+        .with_cookies_from(&stopped)
+        .await
+        .assert_halogen();
     page.equals("auth.user.id", admin.id).missing("auth.impersonation");
     Ok(())
 }
 
 #[laravel::test]
 async fn only_admins_impersonate_and_nobody_impersonates_an_admin(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let other_admin = staff(Role::Admin).await?;
     let editor = staff(Role::Editor).await?;
@@ -68,6 +79,7 @@ async fn only_admins_impersonate_and_nobody_impersonates_an_admin(app: Applicati
 
     // An editor's rows offer no impersonation, an admin's own row and another admin's neither.
     app.halogen()
+        .tenant(&forge)
         .index::<StaffResource>()
         .acting_as_staff(&editor)
         .await
@@ -75,12 +87,14 @@ async fn only_admins_impersonate_and_nobody_impersonates_an_admin(app: Applicati
         .assert_record_action_hidden::<ImpersonateAction>(admin.id)
         .assert_record_action_hidden::<ImpersonateAction>(writer.id);
     app.halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, ImpersonateAction>(admin.id, ())
         .acting_as_staff(&editor)
         .await
         .assert_forbidden();
     let list = app
         .halogen()
+        .tenant(&forge)
         .index::<StaffResource>()
         .acting_as_staff(&admin)
         .await
@@ -89,6 +103,7 @@ async fn only_admins_impersonate_and_nobody_impersonates_an_admin(app: Applicati
         .assert_record_action_hidden::<ImpersonateAction>(other_admin.id)
         .assert_record_action_visible::<ImpersonateAction>(writer.id);
     app.halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, ImpersonateAction>(other_admin.id, ())
         .acting_as_staff(&admin)
         .await
@@ -97,6 +112,7 @@ async fn only_admins_impersonate_and_nobody_impersonates_an_admin(app: Applicati
     // An admin's link that an editor opens is refused, as is a stop without an impersonation.
     let run = app
         .halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, ImpersonateAction>(writer.id, ())
         .acting_as_staff(&admin)
         .header("x-inertia", "true")

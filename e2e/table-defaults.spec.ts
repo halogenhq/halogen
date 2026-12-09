@@ -8,7 +8,7 @@ import type { Page, Request } from '@playwright/test';
 import { columnHeaders, expect, navigation, passChallenge, records, test, toast } from './support';
 
 const isPrefetch = (request: Request) => request.headers().purpose === 'prefetch';
-const editPath = /^\/admin\/posts\/\d+\/edit$/;
+const editPath = /^\/admin\/forge\/posts\/\d+\/edit$/;
 const sidebarLink = (page: Page, name: string) => navigation(page).getByRole('link', { name, exact: true });
 const posts = (page: Page) => page.getByRole('table', { name: 'Posts', exact: true });
 const comments = (page: Page) => records(page.getByRole('table', { name: 'Comments', exact: true }));
@@ -59,15 +59,15 @@ async function fillComment(page: Page, name: string) {
 test('create another, default sorts and row prefetch', async ({ page, context, run }) => {
     await page.goto('/admin/login');
     await submitLogin(page);
-    await page.waitForURL('/admin');
+    await page.waitForURL('/admin/forge');
 
     // "Create & create another" returns to a blank create form, with the toast.
-    await page.goto('/admin/comments/create');
+    await page.goto('/admin/forge/comments/create');
     await fillComment(page, `First reader ${run}`);
     await page.getByRole('button', { name: 'Create & create another' }).click();
     await toast(page, 'Comment created').waitFor();
     await page.waitForLoadState('networkidle');
-    expect(new URL(page.url()).pathname, 'create another stays on the create page').toBe('/admin/comments/create');
+    expect(new URL(page.url()).pathname, 'create another stays on the create page').toBe('/admin/forge/comments/create');
     await expect(
         page.getByLabel('Author name', { exact: true }),
         'create another starts the form over blank',
@@ -75,9 +75,9 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
     await fillComment(page, `Second reader ${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     // Create still lands on the new record.
-    await page.waitForURL(/\/admin\/comments\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
 
-    await page.goto('/admin/issues/create');
+    await page.goto('/admin/forge/issues/create');
     await page.getByLabel('Number', { exact: true }).waitFor();
     await expect(
         page.getByRole('button', { name: 'Create & create another' }),
@@ -86,7 +86,7 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
 
     // The default sort shows its arrow, and sorts the newest first. The queue groups its comments by the day they
     // arrived, in the order of their time, so the sort shows once the queue is ungrouped.
-    await page.goto(`/admin/comments?tab=approved&search=${run}&group=`);
+    await page.goto(`/admin/forge/comments?tab=approved&search=${run}&group=`);
     const received = page.getByRole('columnheader', { name: 'Received' });
     await expect(received, 'the default sort shows a descending arrow').toHaveAttribute('aria-sort', 'descending');
     await expect(comments(page).first(), 'the newest comment comes first').toContainText(`Second reader ${run}`);
@@ -98,7 +98,7 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
     );
 
     // Rows link to their edit page and prefetch it on mousedown, which a pointer sweeping across the rows never starts.
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     await records(posts(page)).first().waitFor();
     const [first, second] = await firstSlugs(page);
     const hovered = prefetchOfAnEditPage(page, 1000);
@@ -121,13 +121,13 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
     await page.getByRole('button', { name: 'Save changes' }).click();
     await toast(page, 'Post saved').waitFor();
     await sidebarLink(page, 'Posts').click();
-    await page.waitForURL('/admin/posts');
+    await page.waitForURL('/admin/forge/posts');
     const again = prefetchOfAnEditPage(page);
     await rowLink(page, second).dispatchEvent('mousedown');
     expect(await again, "after a save, a row's prefetched page is fetched again").not.toBeNull();
 
     // A prefetch from an expired session isn't the page the guest returns to after logging in.
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     await records(posts(page)).first().waitFor();
     // The sidebar's badges and the header widget would otherwise answer after the cookies go, with the session's again.
     await page.waitForLoadState('networkidle');
@@ -138,5 +138,5 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
     await page.goto('/admin/login');
     await submitLogin(page);
     // A guest's prefetch doesn't become the page they return to.
-    await page.waitForURL('/admin');
+    await page.waitForURL('/admin/forge');
 });

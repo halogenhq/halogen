@@ -7,15 +7,17 @@ use halogen::SavedViewChanges;
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
 #[laravel::test]
 async fn the_moderators_default_view_opens_the_queue(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let colleague = staff(Role::Moderator).await?;
 
     app.halogen()
+        .tenant(&forge)
         .query([("tab", "spam"), ("group", "")])
         .save_view::<CommentResource>(SavedViewChoice::new("My spam sweep").as_default())
         .acting_as_staff(&moderator)
@@ -24,20 +26,23 @@ async fn the_moderators_default_view_opens_the_queue(app: Application) -> larave
 
     // A visit without a query, as from the sidebar, goes to the view's query, which the address shows.
     app.halogen()
+        .tenant(&forge)
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
         .await
-        .assert_redirect_to("/admin/comments?group=&tab=spam");
+        .assert_redirect_to("/admin/forge/comments?group=&tab=spam");
     // A visit with a query, and the queue's own visits, which reload its records alone, stay where
     // they are, so a queue whose query the moderator clears stays cleared.
     let pending = app
         .halogen()
+        .tenant(&forge)
         .query([("tab", "pending")])
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
         .await
         .assert_halogen();
     app.halogen()
+        .tenant(&forge)
         .index::<CommentResource>()
         .header("X-Inertia", "true")
         .header("X-Inertia-Version", &pending.page().version)
@@ -48,6 +53,7 @@ async fn the_moderators_default_view_opens_the_queue(app: Application) -> larave
         .assert_ok();
     // Another moderator's queue opens as it is.
     app.halogen()
+        .tenant(&forge)
         .index::<CommentResource>()
         .acting_as_staff(&colleague)
         .await
@@ -55,6 +61,7 @@ async fn the_moderators_default_view_opens_the_queue(app: Application) -> larave
 
     // A view that becomes the default takes the place of the other.
     app.halogen()
+        .tenant(&forge)
         .query([("tab", "approved")])
         .save_view::<CommentResource>(SavedViewChoice::new("Approved today").as_default())
         .acting_as_staff(&moderator)
@@ -62,6 +69,7 @@ async fn the_moderators_default_view_opens_the_queue(app: Application) -> larave
         .assert_redirect_back();
     let page = app
         .halogen()
+        .tenant(&forge)
         .query([("tab", "pending")])
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
@@ -77,11 +85,13 @@ async fn the_moderators_default_view_opens_the_queue(app: Application) -> larave
         ..SavedViewChanges::default()
     };
     app.halogen()
+        .tenant(&forge)
         .update_view::<CommentResource>(&page.saved_view("Approved today").id, no_default)
         .acting_as_staff(&moderator)
         .await
         .assert_redirect_back();
     app.halogen()
+        .tenant(&forge)
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
         .await

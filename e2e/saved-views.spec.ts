@@ -9,7 +9,7 @@ test("the moderator's default view opens the comments queue", async ({ page }) =
     // The moderator works in Vietnamese, the language of their profile.
     await navigation(page, 'Điều hướng').getByRole('link', { name: 'Comments', exact: true }).click();
 
-    await page.waitForURL('/admin/comments?group=&tab=spam');
+    await page.waitForURL('/admin/forge/comments?group=&tab=spam');
     await expect(page.getByRole('tab', { name: /^Spam \d+$/, selected: true })).toBeVisible();
     await page.getByRole('button', { name: 'View', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Views: My spam sweep' })).toBeVisible();
@@ -24,7 +24,7 @@ test("the moderator's default view opens the comments queue", async ({ page }) =
 
 test("a shared view applies for the newsroom, which copies it but doesn't change it", async ({ page }) => {
     await logIn(page);
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     await page.getByRole('button', { name: 'View', exact: true }).click();
     await page.getByRole('button', { name: 'Views', exact: true }).click();
 

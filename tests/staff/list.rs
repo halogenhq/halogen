@@ -11,7 +11,7 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::support::ActingAsStaff;
-use crate::support::{Masthead, Queries, names, staff};
+use crate::support::{Masthead, Queries, forge, names, staff};
 
 /// The names of the list's columns, as `user` receives them.
 fn columns(page: &AssertableHalogenPage) -> Vec<String> {
@@ -37,16 +37,21 @@ fn attributes(record: Option<&Value>) -> Vec<String> {
 
 #[laravel::test]
 async fn staff_are_listed_with_search_sort_filter_and_pages(app: Application) -> laravel::Result<()> {
-    let admin = create!(User::factory().admin() { name: "Zelda", email: "zelda@example.com" }).await?;
-    let ann = create!(User::factory() { name: "Ann", email: "ann@example.com" }).await?;
-    create!(User::factory() { name: "Annie", email: "annie@example.com" }).await?;
-    let anna = create!(User::factory().unverified() { name: "Anna", email: "anna@example.com" }).await?;
+    let forge = forge().await?;
+    let admin =
+        create!(User::factory().has(User::publications, &forge).admin() { name: "Zelda", email: "zelda@example.com" })
+            .await?;
+    let ann =
+        create!(User::factory().has(User::publications, &forge) { name: "Ann", email: "ann@example.com" }).await?;
+    create!(User::factory().has(User::publications, &forge) { name: "Annie", email: "annie@example.com" }).await?;
+    let anna = create!(User::factory().has(User::publications, &forge).unverified() { name: "Anna", email: "anna@example.com" }).await?;
     // Between "Anna" and "Ann" by name, so that "Ann" is on the second page of ten.
     for n in 0..9 {
-        create!(User::factory() { name: format!("Ann {n}"), email: format!("ann{n}@example.com") }).await?;
+        create!(User::factory().has(User::publications, &forge) { name: format!("Ann {n}"), email: format!("ann{n}@example.com") }).await?;
     }
 
     app.halogen()
+        .tenant(&forge)
         .search("ann")
         .sort(User::name, SortDirection::Desc)
         .query([("page", "1")])
@@ -70,6 +75,7 @@ async fn staff_are_listed_with_search_sort_filter_and_pages(app: Application) ->
         .equals("canCreate", true);
 
     app.halogen()
+        .tenant(&forge)
         .search("ann")
         .filter_named("verified", false)
         .index::<StaffResource>()
@@ -81,6 +87,7 @@ async fn staff_are_listed_with_search_sort_filter_and_pages(app: Application) ->
 
     // A column that the table doesn't sort by is ignored.
     app.halogen()
+        .tenant(&forge)
         .sort(User::password, SortDirection::Asc)
         .index::<StaffResource>()
         .acting_as_staff(&admin)
@@ -97,11 +104,17 @@ fn staff_counts() -> Queries {
 
 #[laravel::test]
 async fn a_page_past_the_last_shows_the_last_page_and_counts_once(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
-    User::factory().count(11).create().await?;
+    User::factory()
+        .has(User::publications, &forge)
+        .count(11)
+        .create()
+        .await?;
     let counts = staff_counts();
 
     app.halogen()
+        .tenant(&forge)
         .query([("page", 999)])
         .index::<StaffResource>()
         .acting_as_staff(&admin)
@@ -122,13 +135,19 @@ async fn a_page_past_the_last_shows_the_last_page_and_counts_once(app: Applicati
 
 #[laravel::test]
 async fn only_admins_see_what_the_magazine_paid_each_writer(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let masthead = Masthead::hire().await?;
-    let writer = create!(User::factory().contributor() { name: "Freelancer" }).await?;
-    create!(Post::factory() { user: &writer, fee: 1_500_000, reading_time: 4 }).await?;
-    create!(Post::factory() { user: &writer, fee: 500_000, reading_time: 7 }).await?;
+    let writer = create!(User::factory().has(User::publications, &forge).contributor() { name: "Freelancer" }).await?;
+    create!(Post::factory() { user: &writer, fee: 1_500_000, reading_time: 4 })
+        .recycle(&forge)
+        .await?;
+    create!(Post::factory() { user: &writer, fee: 500_000, reading_time: 7 })
+        .recycle(&forge)
+        .await?;
 
     let page = app
         .halogen()
+        .tenant(&forge)
         .search("Freelancer")
         .index::<StaffResource>()
         .acting_as_staff(&masthead.admin)
@@ -163,6 +182,7 @@ async fn only_admins_see_what_the_magazine_paid_each_writer(app: Application) ->
     for member in [&masthead.editor, &masthead.viewer] {
         let page = app
             .halogen()
+            .tenant(&forge)
             .search("Freelancer")
             .index::<StaffResource>()
             .acting_as_staff(member)
@@ -176,11 +196,13 @@ async fn only_admins_see_what_the_magazine_paid_each_writer(app: Application) ->
 
 #[laravel::test]
 async fn the_list_tells_what_each_role_may_do_to_each_member(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let masthead = Masthead::hire().await?;
     let colleague = staff(Role::Editor).await?;
     let (admin, editor) = (&masthead.admin, &masthead.editor);
 
     app.halogen()
+        .tenant(&forge)
         .index::<StaffResource>()
         .acting_as_staff(editor)
         .await
@@ -190,6 +212,7 @@ async fn the_list_tells_what_each_role_may_do_to_each_member(app: Application) -
         .equals(&format!("can.{}", colleague.id), ["view", "update"])
         .equals(&format!("can.{}", admin.id), ["view"]);
     app.halogen()
+        .tenant(&forge)
         .index::<StaffResource>()
         .acting_as_staff(admin)
         .await
@@ -204,6 +227,7 @@ async fn the_list_tells_what_each_role_may_do_to_each_member(app: Application) -
     // Writers reach only their own record; moderators have no staff list.
     let author = &masthead.author;
     app.halogen()
+        .tenant(&forge)
         .index::<StaffResource>()
         .acting_as_staff(author)
         .await
@@ -211,11 +235,13 @@ async fn the_list_tells_what_each_role_may_do_to_each_member(app: Application) -
         .assert_count_table_records(1)
         .assert_can_see_table_records([author.id]);
     app.halogen()
+        .tenant(&forge)
         .show::<StaffResource>(editor.id)
         .acting_as_staff(author)
         .await
         .assert_not_found();
     app.halogen()
+        .tenant(&forge)
         .index::<StaffResource>()
         .acting_as_staff(&masthead.moderator)
         .await
@@ -225,26 +251,30 @@ async fn the_list_tells_what_each_role_may_do_to_each_member(app: Application) -
 
 #[laravel::test]
 async fn staff_are_deleted_one_by_one_or_from_the_selection(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let leaving = staff(Role::Author).await?;
     let departed = staff(Role::Contributor).await?;
 
     // The policy denies it, so the row doesn't offer it: a forced request is forbidden.
     app.halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, DeleteAction>(admin.id, ())
         .acting_as_staff(&admin)
-        .from("/admin/staff")
+        .from("/admin/forge/staff")
         .await
         .assert_forbidden();
     app.assert_database_has("users", json!({ "id": admin.id })).await;
 
     let deleted = app
         .halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, DeleteAction>(leaving.id, ())
         .acting_as_staff(&admin)
         .await;
-    deleted.assert_redirect_to("/admin/staff");
+    deleted.assert_redirect_to("/admin/forge/staff");
     app.halogen()
+        .tenant(&forge)
         .index::<StaffResource>()
         .acting_as_staff(&admin)
         .with_cookies_from(&deleted)
@@ -254,15 +284,17 @@ async fn staff_are_deleted_one_by_one_or_from_the_selection(app: Application) ->
         .assert_can_not_see_table_records([leaving.id]);
     app.assert_database_missing("users", json!({ "id": leaving.id })).await;
     app.halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, DeleteAction>(424242, ())
         .acting_as_staff(&admin)
         .await
         .assert_not_found();
 
     app.halogen()
+        .tenant(&forge)
         .call_bulk_action::<StaffResource, DeleteBulkAction>([departed.id, admin.id], ())
         .acting_as_staff(&admin)
-        .from("/admin/staff")
+        .from("/admin/forge/staff")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -274,16 +306,18 @@ async fn staff_are_deleted_one_by_one_or_from_the_selection(app: Application) ->
 
 #[laravel::test]
 async fn a_writer_with_posts_is_deleted_once_they_are_handed_over(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
-    let writer = create!(User::factory().author() { name: "Wren Writer" }).await?;
+    let writer = create!(User::factory().has(User::publications, &forge).author() { name: "Wren Writer" }).await?;
     let departed = staff(Role::Contributor).await?;
-    let post = create!(Post::factory() { user: &writer }).await?;
+    let post = create!(Post::factory() { user: &writer }).recycle(&forge).await?;
 
     // `before_delete` halts the delete that would take their post with them.
     app.halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, DeleteAction>(writer.id, ())
         .acting_as_staff(&admin)
-        .from("/admin/staff")
+        .from("/admin/forge/staff")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -296,9 +330,10 @@ async fn a_writer_with_posts_is_deleted_once_they_are_handed_over(app: Applicati
 
     // A bulk delete skips them, and deletes the others.
     app.halogen()
+        .tenant(&forge)
         .call_bulk_action::<StaffResource, DeleteBulkAction>([writer.id, departed.id], ())
         .acting_as_staff(&admin)
-        .from("/admin/staff")
+        .from("/admin/forge/staff")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -308,21 +343,24 @@ async fn a_writer_with_posts_is_deleted_once_they_are_handed_over(app: Applicati
 
     Post::find_or_fail(post.id).await?.update().user_id(admin.id).await?;
     app.halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, DeleteAction>(writer.id, ())
         .acting_as_staff(&admin)
         .await
-        .assert_redirect_to("/admin/staff");
+        .assert_redirect_to("/admin/forge/staff");
     app.assert_database_missing("users", json!({ "id": writer.id })).await;
     Ok(())
 }
 
 #[laravel::test]
 async fn pages_receive_only_the_attributes_they_show(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
-    let tess = create!(User::factory() { name: "Tess", email: "tess@example.com", api_token: "tok_secret" }).await?;
+    let tess = create!(User::factory().has(User::publications, &forge) { name: "Tess", email: "tess@example.com", api_token: "tok_secret" }).await?;
 
     let index = app
         .halogen()
+        .tenant(&forge)
         .search("tess@example.com")
         .index::<StaffResource>()
         .acting_as_staff(&admin)
@@ -350,6 +388,7 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
 
     let edit = app
         .halogen()
+        .tenant(&forge)
         .edit::<StaffResource>(tess.id)
         .acting_as_staff(&admin)
         .await
@@ -375,6 +414,7 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
     );
 
     app.halogen()
+        .tenant(&forge)
         .edit::<StaffResource>(tess.id)
         .acting_as_staff(&staff(Role::Editor).await?)
         .await

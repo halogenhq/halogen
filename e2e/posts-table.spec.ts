@@ -72,7 +72,7 @@ async function filter(page: Page, label: string, option: string) {
 }
 
 async function createDraft(page: Page, title: string) {
-    await page.goto('/admin/posts/create');
+    await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await toast(page, 'Post created').waitFor();
@@ -108,7 +108,7 @@ test('the posts table', async ({ page, browser, run }) => {
     // The sidebar stays mounted across visits.
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
     await sidebar.evaluate((element) => (element.dataset.e2e = 'kept'));
-    await visit(page, /\/admin\/posts$/, () => page.getByRole('link', { name: 'Posts' }).first().click());
+    await visit(page, /\/admin\/forge\/posts$/, () => page.getByRole('link', { name: 'Posts' }).first().click());
     await expect(sidebar, 'the persistent layout keeps the sidebar mounted').toHaveAttribute('data-e2e', 'kept');
 
     // Number pages, which a wide window has room for.
@@ -128,7 +128,7 @@ test('the posts table', async ({ page, browser, run }) => {
         'aria-current',
         'page',
     );
-    await visit(page, /\/admin\/posts(\?|$)/, () => previous.click());
+    await visit(page, /\/admin\/forge\/posts(\?|$)/, () => previous.click());
     expect(await titles(page), 'the previous page is the first page again').toEqual(firstPage);
 
     // Per-page switching.
@@ -140,7 +140,7 @@ test('the posts table', async ({ page, browser, run }) => {
     const found = await titles(page);
     expect(found, 'searching finds the five posts on the subject').toHaveLength(5);
     for (const title of found) expect(title, 'a found post is on the subject').toMatch(/query planning/i);
-    await visit(page, /\/admin\/posts\?(?!.*search=).*per_page=25/, () => page.getByLabel('Search').fill(''));
+    await visit(page, /\/admin\/forge\/posts\?(?!.*search=).*per_page=25/, () => page.getByLabel('Search').fill(''));
 
     // Sort.
     await visit(page, /sort=title/, () => page.getByRole('button', { name: 'Title' }).click());
@@ -171,7 +171,7 @@ test('the posts table', async ({ page, browser, run }) => {
         'a draft shows a cross',
     ).toHaveCount(1);
     await expect(await cell(page, draft, 'Published at'), 'a draft shows no publication date').toHaveText('—');
-    await visit(page, /\/admin\/posts\?(?!.*filter\[published\])/, () => filter(page, 'Published', 'All'));
+    await visit(page, /\/admin\/forge\/posts\?(?!.*filter\[published\])/, () => filter(page, 'Published', 'All'));
 
     // The select filter, with the staff as options.
     // The page carries the staff while they are few, and else the filter searches them as the user types.
@@ -210,7 +210,7 @@ test('the posts table', async ({ page, browser, run }) => {
     // selection, no row actions and no column actions.
     const viewer = await browser.newPage();
     await logIn(viewer, 'viewer@example.com');
-    await viewer.goto('/admin/posts');
+    await viewer.goto('/admin/forge/posts');
     await rows(viewer).first().waitFor();
     await expect(viewer.getByRole('checkbox'), "a viewer's rows have no checkbox").toHaveCount(0);
     await expect(viewer.getByRole('button', { name: 'Publish', exact: true }), 'and no Publish').toHaveCount(0);
@@ -220,7 +220,7 @@ test('the posts table', async ({ page, browser, run }) => {
     // Bulk delete of selected rows.
     const titlesToDelete = [`Bulk draft ${run} 1`, `Bulk draft ${run} 2`];
     for (const title of titlesToDelete) await createDraft(page, title);
-    await page.goto(`/admin/posts?search=${run}`);
+    await page.goto(`/admin/forge/posts?search=${run}`);
     await rows(page).nth(1).waitFor();
     for (const title of titlesToDelete) {
         await rows(page).filter({ hasText: title }).getByRole('checkbox', { name: 'Select row' }).click();
@@ -234,7 +234,7 @@ test('the posts table', async ({ page, browser, run }) => {
 
 test("the posts table keeps the viewer's column layout", async ({ page }) => {
     await logIn(page);
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     await rows(page).first().waitFor();
     // The columns' headers, apart from the selection's.
     const headers = () =>
@@ -322,7 +322,7 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
 test('the posts toolbar keeps one row, and its filters open in a wide modal of three columns', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await logIn(page);
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     const trigger = page.getByRole('button', { name: /^Filters/ });
     // The toolbar measures its controls before it shows those that fit, and the Filters button comes with the
     // filters' chunk after it, so the row is read once both show.
@@ -336,7 +336,7 @@ test('the posts toolbar keeps one row, and its filters open in a wide modal of t
     await expect(rows(page).first(), 'the list starts above the fold, with no filters above it').toBeInViewport();
 
     await page.goto(
-        '/admin/posts?filter[published]=1&filter[cover]=1&filter[stage][]=pitch&filter[stage][]=ready' +
+        '/admin/forge/posts?filter[published]=1&filter[cover]=1&filter[stage][]=pitch&filter[stage][]=ready' +
             '&filter[category]=__empty&filter[mine]=1',
     );
     await trigger.click();

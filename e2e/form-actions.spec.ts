@@ -7,11 +7,11 @@ test("an admin regenerates a staff member's API token in the form", async ({ con
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await logIn(page);
 
-    await page.goto('/admin/staff/create');
+    await page.goto('/admin/forge/staff/create');
     await page.getByLabel('Name', { exact: true }).fill(`Token Holder ${run}`);
     await page.getByLabel('Email', { exact: true }).fill(`token-${run}@example.com`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/staff\/\d+\/edit/);
+    await page.waitForURL(/\/admin\/forge\/staff\/\d+\/edit/);
     const edit = page.url().split('?')[0];
 
     await page.getByRole('tab', { name: 'Security' }).click();

@@ -35,7 +35,7 @@ pub fn boot_report(panel: &Panel<User>) -> String {
     *panic.downcast::<String>().expect("the report")
 }
 
-#[halogen::resource(model = Category, policy = CategoryPolicy, user = User, slug = "unlabeled-categories")]
+#[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "unlabeled-categories")]
 impl UnlabeledCategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
@@ -52,7 +52,7 @@ impl UnlabeledCategoryResource {
     }
 }
 
-#[halogen::resource(model = Category, policy = CategoryPolicy, user = User, slug = "uploads")]
+#[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "uploads")]
 impl UploadsResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
@@ -66,7 +66,7 @@ impl UploadsResource {
     }
 }
 
-#[halogen::resource(model = Category, policy = CategoryPolicy, user = User, slug = "category-trees")]
+#[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "category-trees")]
 impl CategoryTreeResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
@@ -91,7 +91,7 @@ impl CategoryTreeResource {
     }
 }
 
-#[halogen::resource(model = Category, policy = CategoryPolicy, user = User, slug = "ruled-categories")]
+#[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "ruled-categories")]
 impl RuledCategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
@@ -110,7 +110,7 @@ impl RuledCategoryResource {
 }
 
 /// Chooses a staff member for a post's fee, an amount rather than any relation's key.
-#[halogen::resource(model = Post, policy = PostPolicy, user = User, slug = "paid-posts")]
+#[halogen::resource(model = Post, policy = PostPolicy, without_tenant_scope, user = User, slug = "paid-posts")]
 impl PaidPostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((Select::relationship(Post::fee, User::name),))
@@ -130,7 +130,7 @@ pub struct AssignCategoryInput {
     pub user_id: i64,
 }
 
-#[halogen::resource(model = Category, policy = CategoryPolicy, user = User, slug = "assigned-categories")]
+#[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "assigned-categories")]
 impl AssignedCategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
@@ -209,7 +209,7 @@ fn every_misuse_fails_the_boot_in_one_report() {
 
 /// Places each action where it can't run: Edit on the list, which has no record, the import on the edit
 /// page, and an export that it doesn't configure.
-#[halogen::resource(model = Post, policy = PostPolicy, user = User, slug = "misplaced-posts")]
+#[halogen::resource(model = Post, policy = PostPolicy, without_tenant_scope, user = User, slug = "misplaced-posts")]
 impl MisplacedPostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required(),))
@@ -258,7 +258,7 @@ fn an_action_placed_where_it_cannot_run_fails_the_boot() {
 }
 
 /// Files categories under `posts`, the posts' slug.
-#[halogen::resource(model = Category, policy = CategoryPolicy, user = User, slug = "posts")]
+#[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "posts")]
 impl PostCategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
@@ -320,7 +320,7 @@ pub struct Feature;
 #[derive(Action)]
 pub struct Pin;
 
-#[halogen::resource(model = Category, policy = CategoryPolicy, user = User, slug = "featured-categories")]
+#[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "featured-categories")]
 impl FeaturedCategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
@@ -385,7 +385,7 @@ fn actions_of_one_page_on_one_key_binding_fail_the_boot_naming_both() {
 #[derive(Action)]
 pub struct Fold;
 
-#[halogen::resource(model = Category, policy = CategoryPolicy, user = User, slug = "folded-categories")]
+#[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "folded-categories")]
 impl FoldedCategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((

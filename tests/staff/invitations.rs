@@ -11,8 +11,8 @@ use laravel::mail::{self, Message};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
 /// A new colleague's name, email and role, which the invitation needs.
 fn colleague(name: &str, email: &str, role: Role) -> FormData<User> {
@@ -26,11 +26,15 @@ fn colleague(name: &str, email: &str, role: Role) -> FormData<User> {
 async fn a_colleague_added_on_the_create_page_is_invited_and_sets_their_own_password(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
-    let news = create!(Category::factory() { name: "News", slug: "news" }).await?;
+    let news = create!(Category::factory() { name: "News", slug: "news" })
+        .recycle(&forge)
+        .await?;
 
     // The create page asks who they are, their role and their beats; the rest is theirs to fill in.
     app.halogen()
+        .tenant(&forge)
         .create::<StaffResource>()
         .acting_as_staff(&admin)
         .await
@@ -44,6 +48,7 @@ async fn a_colleague_added_on_the_create_page_is_invited_and_sets_their_own_pass
     let events = event::fake();
     // A password sent anyway is no field of the create page, so nobody else's typing becomes theirs.
     app.halogen()
+        .tenant(&forge)
         .store::<StaffResource>(
             colleague("Hoa Nguyen", "Hoa@Example.com", Role::Moderator)
                 .set_relationship(User::categories, [news.id])
@@ -78,6 +83,7 @@ async fn a_colleague_added_on_the_create_page_is_invited_and_sets_their_own_pass
 
 #[laravel::test]
 async fn an_invitation_that_cant_go_out_leaves_no_account(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let before = User::query().count().await?;
     let mail = mail::fake();
@@ -85,9 +91,10 @@ async fn an_invitation_that_cant_go_out_leaves_no_account(app: Application) -> l
     // A name across two lines can't head an email, so the invitation fails after the account's insert,
     // and the create's transaction takes the account back with it.
     app.halogen()
+        .tenant(&forge)
         .store::<StaffResource>(colleague("Hoa\nNguyen", "hoa@example.com", Role::Author))
         .acting_as_staff(&admin)
-        .submitted_from("/admin/staff/create")
+        .submitted_from("/admin/forge/staff/create")
         .await
         .assert_redirect();
     assert_eq!(User::query().count().await?, before);

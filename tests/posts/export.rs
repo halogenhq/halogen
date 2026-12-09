@@ -3,7 +3,7 @@
 //! once the list is above the row cap.
 
 use app::admin::resources::PostResource;
-use app::models::{Post, Role, Stage, Tag, User};
+use app::models::{Post, Publication, Role, Stage, Tag, User};
 use halogen::events::ExportDownloaded;
 use halogen::testing::Of;
 use halogen::testing::prelude::*;
@@ -14,7 +14,7 @@ use laravel::time::{Timestamp, ToSpan};
 use laravel::{event, notification, queue, task};
 
 use crate::support::ActingAsStaff;
-use crate::support::{Queries, draft, names, pending_comment, staff};
+use crate::support::{Queries, draft, forge, names, pending_comment, staff};
 
 /// The rows of a CSV file, each a list of its cells, after the byte order mark.
 fn rows(csv: &str) -> Vec<Vec<String>> {
@@ -53,10 +53,12 @@ fn column(rows: &[Vec<String>], header: &str) -> Vec<String> {
 
 /// `count` drafts by `writer`, inserted at once, without the hooks that would derive their slugs.
 async fn many_posts(writer: &User, count: usize) -> laravel::Result<u64> {
+    let forge = forge().await?;
     Post::factory()
         .for_(Post::user, writer)
         .count(count)
         .sequence(|post, _, index| post.slug(format!("draft-{index}")))
+        .recycle(&forge)
         .insert()
         .await
 }
@@ -69,10 +71,13 @@ async fn many_posts(writer: &User, count: usize) -> laravel::Result<u64> {
 async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let ann = staff(Role::Author).await?;
     let bob = staff(Role::Author).await?;
     many_posts(&ann, 9_998).await?;
-    let notes = create!(Post::factory().published() { user: &ann, title: "Zyzzyva release notes" }).await?;
+    let notes = create!(Post::factory().published() { user: &ann, title: "Zyzzyva release notes" })
+        .recycle(&forge)
+        .await?;
     let pitch = draft(&ann, "Zyzzyva pitch").await?;
     draft(&bob, "Zyzzyva elsewhere").await?;
     let queue = queue::fake();
@@ -80,6 +85,7 @@ async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
     // An author's export holds their own posts alone, as their list does: the resource's query scope.
     let export = app
         .halogen()
+        .tenant(&forge)
         .export::<PostResource>()
         .acting_as_staff(&ann)
         .follow_redirects()
@@ -96,6 +102,7 @@ async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
     // The list's search and sort, and its filters with them.
     let searched = rows(
         &app.halogen()
+            .tenant(&forge)
             .search("zyzzyva")
             .sort(Post::stage, SortDirection::Asc)
             .export::<PostResource>()
@@ -109,6 +116,7 @@ async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
     assert_eq!(column(&searched, "ID"), [pitch.id.to_string(), notes.id.to_string()]);
     let published = app
         .halogen()
+        .tenant(&forge)
         .search("zyzzyva")
         .filter(Post::published, true)
         .export_rows::<PostResource>(&ann)
@@ -122,9 +130,10 @@ async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
 
 #[laravel::test]
 async fn an_export_pages_through_ties_and_drafts_in_the_lists_order(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let ann = create!(User::factory().author() { name: "Ann" }).await?;
-    let bob = create!(User::factory().author() { name: "Bob" }).await?;
+    let ann = create!(User::factory().has(User::publications, &forge).author() { name: "Ann" }).await?;
+    let bob = create!(User::factory().has(User::publications, &forge).author() { name: "Bob" }).await?;
     // More than two of the export's pages: posts published on one of three days, which tie across
     // the pages, and drafts without a publication date, by two writers, whom the Author column sorts.
     let now = Timestamp::now();
@@ -140,6 +149,7 @@ async fn an_export_pages_through_ties_and_drafts_in_the_lists_order(app: Applica
                     day => post.published(true).published_at(now - (24 * day as i64).hours()),
                 }
             })
+            .recycle(&forge)
             .insert()
             .await?;
     }
@@ -159,12 +169,16 @@ async fn an_export_pages_through_ties_and_drafts_in_the_lists_order(app: Applica
             std::cmp::Reverse((post.published_at, post.id)),
         )
     });
-    let latest = app.halogen().sort(Post::published_at, SortDirection::Desc);
+    let latest = app
+        .halogen()
+        .tenant(&forge)
+        .sort(Post::published_at, SortDirection::Desc);
     assert_eq!(export(latest).await?, ids(newest));
     let mut by_author: Vec<&Post> = posts.iter().collect();
     by_author.sort_by_key(|post| (post.user_id != ann.id, post.id));
     let authors = app
         .halogen()
+        .tenant(&forge)
         .sort_relationship(Post::user, User::name, SortDirection::Asc);
     assert_eq!(export(authors).await?, ids(by_author));
     assert_eq!(offsets.count(), 0);
@@ -175,9 +189,10 @@ async fn an_export_pages_through_ties_and_drafts_in_the_lists_order(app: Applica
 async fn an_export_writes_the_columns_that_the_user_sees_as_the_list_shows_them(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let admin = staff(Role::Admin).await?;
-    let writer = create!(User::factory().author() { name: "Ann Writer" }).await?;
+    let writer = create!(User::factory().has(User::publications, &forge).author() { name: "Ann Writer" }).await?;
     let syndicated = create!(Post::factory() {
         user: &writer,
         title: "Rust, again",
@@ -186,12 +201,14 @@ async fn an_export_writes_the_columns_that_the_user_sees_as_the_list_shows_them(
         fee: Some(1_500_000),
         canonical_url: Some("https://elsewhere.example/rust".to_owned()),
     })
+    .recycle(&forge)
     .await?;
     pending_comment(&syndicated).await?;
     pending_comment(&syndicated).await?;
 
     let editors = rows(
         &app.halogen()
+            .tenant(&forge)
             .export::<PostResource>()
             .acting_as_staff(&editor)
             .follow_redirects()
@@ -237,6 +254,7 @@ async fn an_export_writes_the_columns_that_the_user_sees_as_the_list_shows_them(
     // names its currency.
     let admins = rows(
         &app.halogen()
+            .tenant(&forge)
             .export::<PostResource>()
             .acting_as_staff(&admin)
             .follow_redirects()
@@ -252,13 +270,17 @@ async fn an_export_writes_the_columns_that_the_user_sees_as_the_list_shows_them(
 async fn a_partner_picks_the_columns_of_their_file_with_the_author_tags_and_comment_count(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let writer = create!(User::factory().author() { name: "Ann Writer" }).await?;
-    let post = create!(Post::factory() { user: &writer, title: "Rust, again", reading_time: Some(12) }).await?;
+    let writer = create!(User::factory().has(User::publications, &forge).author() { name: "Ann Writer" }).await?;
+    let post = create!(Post::factory() { user: &writer, title: "Rust, again", reading_time: Some(12) })
+        .recycle(&forge)
+        .await?;
     let mut tags = Vec::new();
     for (name, handle) in [("Rust", "rust"), ("Web", "web")] {
         tags.push(
             create!(Tag {
+                publication: &forge,
                 name: name,
                 handle: handle
             })
@@ -272,6 +294,7 @@ async fn a_partner_picks_the_columns_of_their_file_with_the_author_tags_and_comm
     let choice = ExportChoice::new().columns(["comments_count", "title", "user__name", "tags__name", "reading_time"]);
     let file = rows(
         &app.halogen()
+            .tenant(&forge)
             .export_with::<PostResource>(choice)
             .acting_as_staff(&editor)
             .follow_redirects()
@@ -290,6 +313,7 @@ async fn a_partner_picks_the_columns_of_their_file_with_the_author_tags_and_comm
 
     let unknown = ExportChoice::new().columns(["title", "secret"]);
     app.halogen()
+        .tenant(&forge)
         .export_with::<PostResource>(unknown)
         .acting_as_staff(&editor)
         .await
@@ -297,6 +321,7 @@ async fn a_partner_picks_the_columns_of_their_file_with_the_author_tags_and_comm
         .assert_json_path("errors.columns.0", "The export has no column secret.");
     let none = ExportChoice::new().columns([]);
     app.halogen()
+        .tenant(&forge)
         .export_with::<PostResource>(none)
         .acting_as_staff(&editor)
         .await
@@ -307,10 +332,14 @@ async fn a_partner_picks_the_columns_of_their_file_with_the_author_tags_and_comm
 
 #[laravel::test]
 async fn an_export_writes_times_in_the_exporters_zone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let hanoi = staff(Role::Editor).await?;
-    let berlin = create!(User::factory().editor() { timezone: Some("Europe/Berlin") }).await?;
+    let berlin =
+        create!(User::factory().has(User::publications, &forge).editor() { timezone: Some("Europe/Berlin") }).await?;
     let published: Timestamp = "2026-03-04T20:00:00Z".parse()?;
-    create!(Post::factory().published() { user: &hanoi, title: "Rust, late", published_at: published }).await?;
+    create!(Post::factory().published() { user: &hanoi, title: "Rust, late", published_at: published })
+        .recycle(&forge)
+        .await?;
 
     for (editor, shown) in [
         (&hanoi, "2026-03-05T03:00:00+07:00"),
@@ -318,6 +347,7 @@ async fn an_export_writes_times_in_the_exporters_zone(app: Application) -> larav
     ] {
         let export = app
             .halogen()
+            .tenant(&forge)
             .export::<PostResource>()
             .acting_as_staff(editor)
             .follow_redirects()
@@ -331,12 +361,18 @@ async fn an_export_writes_times_in_the_exporters_zone(app: Application) -> larav
 
 #[laravel::test]
 async fn a_cell_that_a_spreadsheet_would_run_is_escaped(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    create!(Post::factory() { user: &editor, title: "=HYPERLINK(\"https://evil.example\",\"Open\")" }).await?;
-    create!(Post::factory() { user: &editor, title: "-5" }).await?;
+    create!(Post::factory() { user: &editor, title: "=HYPERLINK(\"https://evil.example\",\"Open\")" })
+        .recycle(&forge)
+        .await?;
+    create!(Post::factory() { user: &editor, title: "-5" })
+        .recycle(&forge)
+        .await?;
 
     let export = rows(
         &app.halogen()
+            .tenant(&forge)
             .export::<PostResource>()
             .acting_as_staff(&editor)
             .follow_redirects()
@@ -352,18 +388,21 @@ async fn a_cell_that_a_spreadsheet_would_run_is_escaped(app: Application) -> lar
 
 #[laravel::test]
 async fn a_list_above_the_row_cap_is_exported_over_a_queue_batch(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let ann = staff(Role::Author).await?;
     many_posts(&ann, 50_001).await?;
     let queue = queue::fake();
 
     app.halogen()
+        .tenant(&forge)
         .sort(Post::id, SortDirection::Desc)
         .export::<PostResource>()
         .acting_as_staff(&editor)
         .await
-        .assert_redirect_to("/admin/posts?sort=-id");
+        .assert_redirect_to("/admin/forge/posts?sort=-id");
     app.halogen()
+        .tenant(&forge)
         .export::<PostResource>()
         .acting_as_staff(&editor)
         .follow_redirects()
@@ -381,6 +420,7 @@ async fn a_list_above_the_row_cap_is_exported_over_a_queue_batch(app: Applicatio
 async fn posts_drafted_while_the_workers_write_the_file_push_no_other_post_out_of_it(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let ann = staff(Role::Author).await?;
     many_posts(&ann, 50_001).await?;
@@ -388,11 +428,12 @@ async fn posts_drafted_while_the_workers_write_the_file_push_no_other_post_out_o
     let notifications = notification::fake();
 
     app.halogen()
+        .tenant(&forge)
         .sort(Post::id, SortDirection::Desc)
         .export_with::<PostResource>(ExportChoice::new().columns(["id"]))
         .acting_as_staff(&editor)
         .await
-        .assert_redirect_to("/admin/posts?sort=-id");
+        .assert_redirect_to("/admin/forge/posts?sort=-id");
     let (jobs, finished) = queue.queued_export::<PostResource, _>();
     let mut jobs = jobs.into_iter();
     app.job(jobs.next().expect("the newest posts' job"))
@@ -424,6 +465,7 @@ async fn posts_drafted_while_the_workers_write_the_file_push_no_other_post_out_o
 
 #[laravel::test]
 async fn posts_retitled_while_the_workers_write_the_file_are_in_it_once(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let ann = staff(Role::Author).await?;
     many_posts(&ann, 49_999).await?;
@@ -433,11 +475,12 @@ async fn posts_retitled_while_the_workers_write_the_file_are_in_it_once(app: App
     let notifications = notification::fake();
 
     app.halogen()
+        .tenant(&forge)
         .sort(Post::title, SortDirection::Asc)
         .export_with::<PostResource>(ExportChoice::new().columns(["id"]))
         .acting_as_staff(&editor)
         .await
-        .assert_redirect_to("/admin/posts?sort=title");
+        .assert_redirect_to("/admin/forge/posts?sort=title");
     let (jobs, finished) = queue.queued_export::<PostResource, _>();
     assert_eq!(jobs.len(), 6, "a job for each 10,000 posts");
     let mut jobs = jobs.into_iter();
@@ -473,13 +516,15 @@ async fn posts_retitled_while_the_workers_write_the_file_are_in_it_once(app: App
 async fn without_database_notifications_a_list_above_the_row_cap_opens_again_with_a_toast(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let ann = staff(Role::Author).await?;
     many_posts(&ann, 50_001).await?;
-    app.swap(Panel::new(any_user).resource::<PostResource>());
+    app.swap(Panel::new(any_user).tenant::<Publication>().resource::<PostResource>());
     let queue = queue::fake();
 
     app.halogen()
+        .tenant(&forge)
         .export::<PostResource>()
         .acting_as_staff(&editor)
         .follow_redirects()
@@ -504,12 +549,14 @@ fn revoked(_: &User) -> bool {
 
 #[laravel::test]
 async fn a_staff_member_who_loses_panel_access_gets_403_before_any_byte(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     draft(&editor, "Unsent").await?;
-    app.swap(Panel::new(revoked).resource::<PostResource>());
+    app.swap(Panel::new(revoked).tenant::<Publication>().resource::<PostResource>());
 
     let export = app
         .halogen()
+        .tenant(&forge)
         .export::<PostResource>()
         .acting_as_staff(&editor)
         .follow_redirects()
@@ -521,6 +568,7 @@ async fn a_staff_member_who_loses_panel_access_gets_403_before_any_byte(app: App
 
 #[laravel::test]
 async fn an_export_starts_with_a_post_and_streams_through_a_one_time_link(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let colleague = staff(Role::Editor).await?;
     let plan = draft(&editor, "Weekly plan").await?;
@@ -528,12 +576,13 @@ async fn an_export_starts_with_a_post_and_streams_through_a_one_time_link(app: A
     let events = event::fake();
 
     // A cross-site page can't start an export: a `GET` reaches no route, and a `POST` needs the token.
-    app.get("/admin/posts/exports")
+    app.get("/admin/forge/posts/exports")
         .acting_as_staff(&editor)
         .header("sec-fetch-site", "cross-site")
         .await
         .assert_header_missing("content-disposition");
     app.halogen()
+        .tenant(&forge)
         .export::<PostResource>()
         .acting_as_staff(&editor)
         .header("sec-fetch-site", "cross-site")
@@ -544,6 +593,7 @@ async fn an_export_starts_with_a_post_and_streams_through_a_one_time_link(app: A
     // An Inertia visit leaves the list for the link, which the browser downloads.
     let started = app
         .halogen()
+        .tenant(&forge)
         .search(&plan.id.to_string())
         .export::<PostResource>()
         .acting_as_staff(&editor)
@@ -552,7 +602,7 @@ async fn an_export_starts_with_a_post_and_streams_through_a_one_time_link(app: A
     started.assert_status(409);
     let link = started.header("x-inertia-location").expect("the link").to_owned();
     assert!(
-        link.contains("/admin/posts/exports/streams/") && link.contains("signature="),
+        link.contains("/admin/forge/posts/exports/streams/") && link.contains("signature="),
         "{link}"
     );
 
@@ -593,9 +643,10 @@ async fn an_export_starts_with_a_post_and_streams_through_a_one_time_link(app: A
 
 #[laravel::test]
 async fn an_editor_starts_at_most_ten_exports_a_minute(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let version = app
-        .get("/admin")
+        .get("/admin/forge")
         .acting_as_staff(&editor)
         .await
         .assert_inertia()
@@ -604,9 +655,10 @@ async fn an_editor_starts_at_most_ten_exports_a_minute(app: Application) -> lara
         .clone();
     let export = || {
         app.halogen()
+            .tenant(&forge)
             .export::<PostResource>()
             .acting_as_staff(&editor)
-            .from("/admin/posts")
+            .from("/admin/forge/posts")
             .header("x-inertia", "true")
             .header("x-inertia-version", &version)
             .header("accept", "text/html, application/xhtml+xml")

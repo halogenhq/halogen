@@ -25,7 +25,7 @@ use laravel::{notification, queue};
 use serde_json::{Map, Value, json};
 
 use crate::support::ActingAsStaff;
-use crate::support::{draft, staff};
+use crate::support::{draft, forge, staff};
 
 fn heading(content: &str) -> IssueSection {
     IssueSection::Heading(HeadingBlock {
@@ -84,10 +84,12 @@ fn assert_invalid(response: &TestResponse, fields: &[&str]) {
 
 #[laravel::test]
 async fn an_issue_is_composed_in_three_steps(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
 
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<IssueResource>()
         .acting_as_staff(&editor)
         .await
@@ -120,8 +122,9 @@ async fn an_issue_is_composed_in_three_steps(app: Application) -> laravel::Resul
         .equals("resource.table.columns.3.timezone", "Asia/Ho_Chi_Minh");
 
     // An issue keeps its number.
-    let saved = create!(Issue::factory() { number: 7 }).await?;
+    let saved = create!(Issue::factory() { number: 7 }).recycle(&forge).await?;
     app.halogen()
+        .tenant(&forge)
         .edit::<IssueResource>(saved.id)
         .acting_as_staff(&editor)
         .await
@@ -132,8 +135,9 @@ async fn an_issue_is_composed_in_three_steps(app: Application) -> laravel::Resul
 
 #[laravel::test]
 async fn a_step_is_validated_alone_and_writes_nothing(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let store = |input: Value| app.halogen().store_raw::<IssueResource>(input);
+    let store = |input: Value| app.halogen().tenant(&forge).store_raw::<IssueResource>(input);
 
     let response = step(store(json!({ "subject": "" })), &editor, "number,subject").await;
     assert_invalid(&response, &["number", "subject"]);
@@ -186,7 +190,7 @@ async fn a_step_is_validated_alone_and_writes_nothing(app: Application) -> larav
     // The last step submits as any save.
     store(issue(1, json!([])))
         .acting_as_staff(&editor)
-        .submitted_from(&app.halogen().create_url::<IssueResource>())
+        .submitted_from(&app.halogen().tenant(&forge).create_url::<IssueResource>())
         .await
         .assert_redirect_contains("/edit");
     assert_eq!(Issue::query().count().await?, 1);
@@ -195,22 +199,28 @@ async fn a_step_is_validated_alone_and_writes_nothing(app: Application) -> larav
 
 #[laravel::test]
 async fn a_step_is_authorized_first(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let author = staff(Role::Author).await?;
-    step(app.halogen().store::<IssueResource>(FormData::new()), &author, "number")
-        .await
-        .assert_status(403)
-        .assert_header("precognition", "true")
-        .assert_json_path("message", "The editors write the newsletter.");
+    step(
+        app.halogen().tenant(&forge).store::<IssueResource>(FormData::new()),
+        &author,
+        "number",
+    )
+    .await
+    .assert_status(403)
+    .assert_header("precognition", "true")
+    .assert_json_path("message", "The editors write the newsletter.");
     assert_eq!(Issue::query().count().await?, 0);
     Ok(())
 }
 
 #[laravel::test]
 async fn an_edits_step_validates_without_saving_or_conflicting(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let saved = create!(Issue::factory() { subject: "Before" }).await?;
+    let saved = create!(Issue::factory() { subject: "Before" }).recycle(&forge).await?;
     let update = |subject: &str| {
-        app.halogen().update::<IssueResource>(
+        app.halogen().tenant(&forge).update::<IssueResource>(
             saved.id,
             FormData::new().set(Issue::subject, subject).version(json!("stale")),
         )
@@ -224,10 +234,11 @@ async fn an_edits_step_validates_without_saving_or_conflicting(app: Application)
 
 #[laravel::test]
 async fn steps_are_throttled_but_saves_are_not(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     // The limit refills one step a second, so a slow run would earn the 61st back.
     app.freeze_time();
     let editor = staff(Role::Editor).await?;
-    let store = || app.halogen().store::<IssueResource>(FormData::new());
+    let store = || app.halogen().tenant(&forge).store::<IssueResource>(FormData::new());
     for _ in 0..60 {
         step(store(), &editor, "number").await.assert_status(422);
     }
@@ -238,7 +249,7 @@ async fn steps_are_throttled_but_saves_are_not(app: Application) -> laravel::Res
         .assert_header_present("retry-after");
     store()
         .acting_as_staff(&editor)
-        .submitted_from(&app.halogen().create_url::<IssueResource>())
+        .submitted_from(&app.halogen().tenant(&forge).create_url::<IssueResource>())
         .await
         .assert_redirect_back_with_errors(&["number", "subject"]);
     Ok(())
@@ -246,9 +257,11 @@ async fn steps_are_throttled_but_saves_are_not(app: Application) -> laravel::Res
 
 #[laravel::test]
 async fn the_builder_describes_each_block_to_the_page(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<IssueResource>()
         .acting_as_staff(&editor)
         .await
@@ -310,8 +323,10 @@ async fn the_builder_describes_each_block_to_the_page(app: Application) -> larav
 
 #[laravel::test]
 async fn the_builder_writes_its_blocks_in_order_and_the_edit_page_shows_them(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     app.halogen()
+        .tenant(&forge)
         .store::<IssueResource>(
             FormData::new()
                 .set(Issue::number, 12)
@@ -325,6 +340,7 @@ async fn the_builder_writes_its_blocks_in_order_and_the_edit_page_shows_them(app
     assert_eq!(saved.sections.0, [heading("This week"), story("Rust 1.92")]);
 
     app.halogen()
+        .tenant(&forge)
         .edit::<IssueResource>(saved.id)
         .acting_as_staff(&editor)
         .await
@@ -334,6 +350,7 @@ async fn the_builder_writes_its_blocks_in_order_and_the_edit_page_shows_them(app
 
     // A reordered list, whose blocks send a key their form doesn't hold.
     app.halogen()
+        .tenant(&forge)
         .update_raw::<IssueResource>(
             saved.id,
             json!({ "subject": "Rust 1.92 lands", "status": "draft", "track_opens": true, "sections": [
@@ -351,7 +368,7 @@ async fn the_builder_writes_its_blocks_in_order_and_the_edit_page_shows_them(app
         )
         .acting_as_staff(&editor)
         .await
-        .assert_redirect_to(app.halogen().edit_url::<IssueResource>(saved.id));
+        .assert_redirect_to(app.halogen().tenant(&forge).edit_url::<IssueResource>(saved.id));
     assert_eq!(
         Issue::find_or_fail(saved.id).await?.sections.0,
         [story("Rust 1.92"), heading("This week")]
@@ -361,9 +378,11 @@ async fn the_builder_writes_its_blocks_in_order_and_the_edit_page_shows_them(app
 
 #[laravel::test]
 async fn each_block_is_validated_with_its_type_form_and_its_errors_name_it(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let invalid = app
         .halogen()
+        .tenant(&forge)
         .store_raw::<IssueResource>(issue(
             3,
             json!([
@@ -389,6 +408,7 @@ async fn each_block_is_validated_with_its_type_form_and_its_errors_name_it(app: 
 
 #[laravel::test]
 async fn a_story_is_one_of_the_magazines_posts(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let post = draft(&staff(Role::Author).await?, "Ownership in practice").await?;
     draft(&editor, "Lifetimes, gently").await?;
@@ -396,6 +416,7 @@ async fn a_story_is_one_of_the_magazines_posts(app: Application) -> laravel::Res
     // The story's select searches the posts under the block field's path.
     let options = app
         .halogen()
+        .tenant(&forge)
         .search("Ownership")
         .options::<IssueResource>("sections.story.post_id")
         .acting_as_staff(&editor)
@@ -412,6 +433,7 @@ async fn a_story_is_one_of_the_magazines_posts(app: Application) -> laravel::Res
         block.post_id = Some(post.id);
     }
     app.halogen()
+        .tenant(&forge)
         .store::<IssueResource>(
             FormData::new()
                 .set(Issue::number, 14)
@@ -426,6 +448,7 @@ async fn a_story_is_one_of_the_magazines_posts(app: Application) -> laravel::Res
 
     // The edit page labels the posts that the stories chose, under the same path.
     app.halogen()
+        .tenant(&forge)
         .edit::<IssueResource>(saved.id)
         .acting_as_staff(&editor)
         .await
@@ -438,6 +461,7 @@ async fn a_story_is_one_of_the_magazines_posts(app: Application) -> laravel::Res
     // A story names a post that exists.
     let invalid = app
         .halogen()
+        .tenant(&forge)
         .store_raw::<IssueResource>(issue(
             15,
             json!([
@@ -459,6 +483,7 @@ async fn a_story_is_one_of_the_magazines_posts(app: Application) -> laravel::Res
 
 #[laravel::test]
 async fn an_issue_carries_one_sponsor_at_most_with_its_logo(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let public = storage::fake("public")?;
     let editor = staff(Role::Editor).await?;
     let sponsor = |logo: Value| {
@@ -472,6 +497,7 @@ async fn an_issue_carries_one_sponsor_at_most_with_its_logo(app: Application) ->
 
     let twice = app
         .halogen()
+        .tenant(&forge)
         .store_raw::<IssueResource>(issue(16, json!([sponsor(Value::Null), sponsor(Value::Null)])))
         .acting_as_staff(&editor)
         .header("accept", "application/json")
@@ -483,7 +509,7 @@ async fn an_issue_carries_one_sponsor_at_most_with_its_logo(app: Application) ->
     );
 
     let uploaded = app
-        .post("/admin/uploads")
+        .post("/admin/forge/uploads")
         .acting_as_staff(&editor)
         .header("accept", "application/json")
         .form([("resource", "issues"), ("field", "sections.sponsor.logo")])
@@ -495,6 +521,7 @@ async fn an_issue_carries_one_sponsor_at_most_with_its_logo(app: Application) ->
         .expect("the upload's token")
         .to_owned();
     app.halogen()
+        .tenant(&forge)
         .store_raw::<IssueResource>(issue(16, json!([heading("This week"), sponsor(json!(logo))])))
         .acting_as_staff(&editor)
         .with_cookies_from(&uploaded)
@@ -517,10 +544,12 @@ fn greeting(tag: &str, label: &str) -> String {
 
 #[laravel::test]
 async fn the_editors_note_greets_each_reader_through_its_merge_tags(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
 
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<IssueResource>()
         .acting_as_staff(&editor)
         .await
@@ -535,7 +564,7 @@ async fn the_editors_note_greets_each_reader_through_its_merge_tags(app: Applica
     assert!(tools.contains("mergeTags") && !tools.contains("table"), "{tools}");
 
     // A tag that isn't the reader's, and a script, never reach a reader.
-    app.halogen()
+    app.halogen().tenant(&forge)
         .store_raw::<IssueResource>(json!({
             "number": 5,
             "subject": "WebAssembly",
@@ -561,16 +590,18 @@ async fn the_editors_note_greets_each_reader_through_its_merge_tags(app: Applica
 
 #[laravel::test]
 async fn a_create_lands_on_the_issues_edit_page_and_a_save_stays_there(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let store = |number: i32| {
         app.halogen()
+            .tenant(&forge)
             .store::<IssueResource>(FormData::new().set(Issue::number, number).set(Issue::subject, "Rust"))
             .acting_as_staff(&editor)
     };
 
     let response = store(1).await;
     let first = Issue::first_where(Issue::number.eq(1)).await?.expect("created");
-    response.assert_redirect_to(app.halogen().edit_url::<IssueResource>(first.id));
+    response.assert_redirect_to(app.halogen().tenant(&forge).edit_url::<IssueResource>(first.id));
     let page = store(2).follow_redirects().await;
     let second = Issue::first_where(Issue::number.eq(2)).await?.expect("created");
     page.assert_halogen()
@@ -579,6 +610,7 @@ async fn a_create_lands_on_the_issues_edit_page_and_a_save_stays_there(app: Appl
         .assert_notified(Status::Success, "Issue created");
 
     app.halogen()
+        .tenant(&forge)
         .update::<IssueResource>(
             second.id,
             FormData::new()
@@ -598,13 +630,17 @@ async fn a_create_lands_on_the_issues_edit_page_and_a_save_stays_there(app: Appl
 
 #[laravel::test]
 async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let sent = create!(Issue::factory() { subject: "Sent", status: IssueStatus::Sent }).await?;
-    let edit = app.halogen().edit_url::<IssueResource>(sent.id);
+    let sent = create!(Issue::factory() { subject: "Sent", status: IssueStatus::Sent })
+        .recycle(&forge)
+        .await?;
+    let edit = app.halogen().tenant(&forge).edit_url::<IssueResource>(sent.id);
 
     // The edit page shows the sent issue read-only, under the reason.
     let page = app
         .halogen()
+        .tenant(&forge)
         .edit::<IssueResource>(sent.id)
         .acting_as_staff(&editor)
         .await
@@ -628,6 +664,7 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
     assert_eq!(forced.err().map(|error| error.status().as_u16()), Some(409));
 
     app.halogen()
+        .tenant(&forge)
         .update::<IssueResource>(
             sent.id,
             FormData::new()
@@ -644,8 +681,11 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
     assert_eq!(Issue::find_or_fail(sent.id).await?.subject, "Sent");
 
     // A draft opens as it always does.
-    let draft = create!(Issue::factory() { status: IssueStatus::Draft }).await?;
+    let draft = create!(Issue::factory() { status: IssueStatus::Draft })
+        .recycle(&forge)
+        .await?;
     app.halogen()
+        .tenant(&forge)
         .edit::<IssueResource>(draft.id)
         .acting_as_staff(&editor)
         .await
@@ -657,13 +697,17 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
 
 #[laravel::test]
 async fn only_the_mailing_marks_an_issue_sent(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let draft = create!(Issue::factory() { subject: "Draft", status: IssueStatus::Draft }).await?;
-    let edit = app.halogen().edit_url::<IssueResource>(draft.id);
+    let draft = create!(Issue::factory() { subject: "Draft", status: IssueStatus::Draft })
+        .recycle(&forge)
+        .await?;
+    let edit = app.halogen().tenant(&forge).edit_url::<IssueResource>(draft.id);
 
     // The status shows every step of the issue's way, and the last one can't be chosen.
     let page = app
         .halogen()
+        .tenant(&forge)
         .edit::<IssueResource>(draft.id)
         .acting_as_staff(&editor)
         .await
@@ -682,6 +726,7 @@ async fn only_the_mailing_marks_an_issue_sent(app: Application) -> laravel::Resu
 
     // A request that sends it anyway is refused.
     app.halogen()
+        .tenant(&forge)
         .update::<IssueResource>(
             draft.id,
             FormData::new()
@@ -699,10 +744,14 @@ async fn only_the_mailing_marks_an_issue_sent(app: Application) -> laravel::Resu
 
 #[laravel::test]
 async fn a_new_issue_is_scheduled_for_next_monday_morning_in_hanoi(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let page = |at: &str| {
         app.travel_to(at.parse::<Timestamp>().expect("an instant"));
-        app.halogen().create::<IssueResource>().acting_as_staff(&editor)
+        app.halogen()
+            .tenant(&forge)
+            .create::<IssueResource>()
+            .acting_as_staff(&editor)
     };
 
     // A Friday in Hanoi, and a Monday, whose issue has gone out by then.
@@ -719,12 +768,17 @@ async fn a_new_issue_is_scheduled_for_next_monday_morning_in_hanoi(app: Applicat
 
 #[laravel::test]
 async fn an_issue_is_scheduled_for_a_time_to_come(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     // Monday, 10:00 in Hanoi: this morning's issue time has passed, and next Monday's is to come.
     app.travel_to("2026-12-07T03:00:00Z".parse::<Timestamp>().expect("an instant"));
     let schedule = |send_at: &str| {
         let input = json!({ "number": 1, "subject": "Rust", "status": "scheduled", "send_at": send_at });
-        step(app.halogen().store_raw::<IssueResource>(input), &editor, "send_at")
+        step(
+            app.halogen().tenant(&forge).store_raw::<IssueResource>(input),
+            &editor,
+            "send_at",
+        )
     };
 
     let response = schedule("2026-12-07T01:00:00Z").await;
@@ -739,19 +793,22 @@ async fn an_issue_is_scheduled_for_a_time_to_come(app: Application) -> laravel::
 
 #[laravel::test]
 async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let mail = mail::fake();
-    let empty = create!(Issue::factory() { number: 1 }).await?;
+    let empty = create!(Issue::factory() { number: 1 }).recycle(&forge).await?;
     let ready = create!(Issue::factory() {
         number: 2,
         subject: "Rust 1.92 lands",
         intro: greeting("first_name", "First name"),
         sections: Json(vec![heading("This week"), story("Rust 1.92")]),
     })
+    .recycle(&forge)
     .await?;
 
     let list = app
         .halogen()
+        .tenant(&forge)
         .index::<IssueResource>()
         .acting_as_staff(&editor)
         .await
@@ -764,6 +821,7 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
 
     // An issue without a section has nothing to send.
     app.halogen()
+        .tenant(&forge)
         .call_action::<IssueResource, SendTestIssue>(empty.id, ())
         .acting_as_staff(&editor)
         .await
@@ -771,6 +829,7 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
     mail.assert_nothing_sent();
 
     app.halogen()
+        .tenant(&forge)
         .call_action::<IssueResource, SendTestIssue>(ready.id, ())
         .acting_as_staff(&editor)
         .follow_redirects()
@@ -792,12 +851,14 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
     // Writers read the newsletter but send no tests.
     let author = staff(Role::Author).await?;
     app.halogen()
+        .tenant(&forge)
         .index::<IssueResource>()
         .acting_as_staff(&author)
         .await
         .assert_halogen()
         .assert_record_action_hidden::<SendTestIssue>(ready.id);
     app.halogen()
+        .tenant(&forge)
         .call_action::<IssueResource, SendTestIssue>(ready.id, ())
         .acting_as_staff(&author)
         .await
@@ -807,6 +868,7 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
 
 #[laravel::test]
 async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let mail = mail::fake();
     for (email, first_name, status) in [
@@ -814,18 +876,22 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
         ("grace@example.com", "Grace", SubscriberStatus::Subscribed),
         ("linus@example.com", "Linus", SubscriberStatus::Unsubscribed),
     ] {
-        create!(Subscriber::factory() { email: email, first_name: first_name, status: status }).await?;
+        create!(Subscriber::factory() { email: email, first_name: first_name, status: status })
+            .recycle(&forge)
+            .await?;
     }
-    let empty = create!(Issue::factory() { number: 1 }).await?;
+    let empty = create!(Issue::factory() { number: 1 }).recycle(&forge).await?;
     let ready = create!(Issue::factory() {
         number: 2,
         subject: "Rust 1.92 lands",
         intro: greeting("first_name", "First name"),
         sections: Json(vec![heading("This week"), story("Rust 1.92")]),
     })
+    .recycle(&forge)
     .await?;
 
     app.halogen()
+        .tenant(&forge)
         .show::<IssueResource>(ready.id)
         .acting_as_staff(&editor)
         .await
@@ -837,6 +903,7 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
         .missing("actionStates.send-issue.disabled");
     // An issue without a section has nothing to send.
     app.halogen()
+        .tenant(&forge)
         .show::<IssueResource>(empty.id)
         .acting_as_staff(&editor)
         .await
@@ -846,6 +913,7 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
     // The send runs on the queue, which the tests run at once, and tells the editor when it's done.
     let notifications = notification::fake();
     app.halogen()
+        .tenant(&forge)
         .call_action::<IssueResource, SendIssue>(ready.id, ())
         .acting_as_staff(&editor)
         .follow_redirects()
@@ -872,12 +940,14 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
 
     // A sent issue goes out once.
     app.halogen()
+        .tenant(&forge)
         .show::<IssueResource>(ready.id)
         .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_header_action_hidden::<SendIssue>();
     app.halogen()
+        .tenant(&forge)
         .call_action::<IssueResource, SendIssue>(ready.id, ())
         .acting_as_staff(&editor)
         .await
@@ -890,12 +960,18 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
 /// before a single email is queued, and the job sends the issue as the editor.
 #[laravel::test]
 async fn an_issue_is_sent_on_the_queue_off_the_editors_request(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    create!(Subscriber::factory() { email: "ada@example.com", status: SubscriberStatus::Subscribed }).await?;
-    let ready = create!(Issue::factory() { sections: Json(vec![heading("This week")]) }).await?;
+    create!(Subscriber::factory() { email: "ada@example.com", status: SubscriberStatus::Subscribed })
+        .recycle(&forge)
+        .await?;
+    let ready = create!(Issue::factory() { sections: Json(vec![heading("This week")]) })
+        .recycle(&forge)
+        .await?;
     let queue = queue::fake();
 
     app.halogen()
+        .tenant(&forge)
         .call_action::<IssueResource, SendIssue>(ready.id, ())
         .acting_as_staff(&editor)
         .await
@@ -922,11 +998,15 @@ async fn an_issue_is_sent_on_the_queue_off_the_editors_request(app: Application)
 
 #[laravel::test]
 async fn only_the_editors_send_an_issue(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     // A writer opens no issue's page, and a run of their own is refused.
     let author = staff(Role::Author).await?;
-    let ready = create!(Issue::factory() { sections: Json(vec![heading("This week")]) }).await?;
+    let ready = create!(Issue::factory() { sections: Json(vec![heading("This week")]) })
+        .recycle(&forge)
+        .await?;
 
     app.halogen()
+        .tenant(&forge)
         .call_action::<IssueResource, SendIssue>(ready.id, ())
         .acting_as_staff(&author)
         .await
@@ -937,15 +1017,23 @@ async fn only_the_editors_send_an_issue(app: Application) -> laravel::Result<()>
 
 #[laravel::test]
 async fn the_issues_that_no_one_scheduled_come_first_either_way(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let now = Timestamp::now();
-    create!(Issue::factory() { subject: "Sooner", status: IssueStatus::Scheduled, send_at: now + 24.hours() }).await?;
-    create!(Issue::factory() { subject: "Later", status: IssueStatus::Scheduled, send_at: now + 48.hours() }).await?;
-    create!(Issue::factory() { subject: "Unscheduled" }).await?;
+    create!(Issue::factory() { subject: "Sooner", status: IssueStatus::Scheduled, send_at: now + 24.hours() })
+        .recycle(&forge)
+        .await?;
+    create!(Issue::factory() { subject: "Later", status: IssueStatus::Scheduled, send_at: now + 48.hours() })
+        .recycle(&forge)
+        .await?;
+    create!(Issue::factory() { subject: "Unscheduled" })
+        .recycle(&forge)
+        .await?;
 
     let subjects = async |direction| -> Vec<String> {
         let page = app
             .halogen()
+            .tenant(&forge)
             .sort(Issue::send_at, direction)
             .index::<IssueResource>()
             .acting_as_staff(&editor)
@@ -967,7 +1055,7 @@ async fn the_issues_that_no_one_scheduled_come_first_either_way(app: Application
 // lock's check on the issue as the save first read it sends the issue, as a concurrent "Send" would.
 // The save reads the issue again, locked, inside its transaction, and checks the lock again there.
 
-#[halogen::resource(model = Issue, policy = IssuePolicy, user = User, slug = "contested-issues")]
+#[halogen::resource(model = Issue, policy = IssuePolicy, without_tenant_scope, user = User, slug = "contested-issues")]
 impl ContestedIssueResource {
     fn form(form: Form<Issue>) -> Form<Issue> {
         form.components((TextInput::new(Issue::subject).required(),))
@@ -988,8 +1076,11 @@ impl ContestedIssueResource {
 async fn a_save_without_a_version_checks_the_lock_again_once_it_holds_the_issue(
     _app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let issue = create!(Issue::factory() { subject: "Draft", status: IssueStatus::Draft }).await?;
+    let issue = create!(Issue::factory() { subject: "Draft", status: IssueStatus::Draft })
+        .recycle(&forge)
+        .await?;
     let mut input = Map::new();
     input.insert("subject".to_owned(), json!("Changed"));
 

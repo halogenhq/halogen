@@ -15,8 +15,8 @@ use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 use crate::{ENDS_AT, STARTS_AT, error_names, input, saved};
 
 fn speaker(name: &str) -> Speaker {
@@ -37,9 +37,11 @@ fn speakers(items: Value) -> Value {
 
 #[laravel::test]
 async fn a_repeater_describes_its_item_form_to_the_page(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<MeetupResource>()
         .acting_as_staff(&moderator)
         .await
@@ -92,6 +94,7 @@ async fn a_repeater_describes_its_item_form_to_the_page(app: Application) -> lar
 
 #[laravel::test]
 async fn a_repeater_writes_its_items_in_order_and_the_edit_page_shows_them(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let keynote = Speaker {
         email: Some("linh@example.com".into()),
@@ -100,6 +103,7 @@ async fn a_repeater_writes_its_items_in_order_and_the_edit_page_shows_them(app: 
         ..speaker("Linh")
     };
     app.halogen()
+        .tenant(&forge)
         .store::<MeetupResource>(
             FormData::new()
                 .set(Meetup::title, "Rust Hanoi")
@@ -114,6 +118,7 @@ async fn a_repeater_writes_its_items_in_order_and_the_edit_page_shows_them(app: 
     assert_eq!(saved.speakers.0, [keynote, speaker("Grace")]);
 
     app.halogen()
+        .tenant(&forge)
         .edit::<MeetupResource>(saved.id)
         .acting_as_staff(&moderator)
         .await
@@ -124,6 +129,7 @@ async fn a_repeater_writes_its_items_in_order_and_the_edit_page_shows_them(app: 
 
     // A reordered list, whose items send a key their form doesn't hold and a number as text.
     app.halogen()
+        .tenant(&forge)
         .update_raw::<MeetupResource>(
             saved.id,
             speakers(json!([
@@ -133,7 +139,7 @@ async fn a_repeater_writes_its_items_in_order_and_the_edit_page_shows_them(app: 
         )
         .acting_as_staff(&moderator)
         .await
-        .assert_redirect_to(format!("/admin/meetups/{}/edit", saved.id));
+        .assert_redirect_to(format!("/admin/forge/meetups/{}/edit", saved.id));
     let reordered = Meetup::find_or_fail(saved.id).await?.speakers.0;
     assert_eq!(
         reordered
@@ -147,9 +153,11 @@ async fn a_repeater_writes_its_items_in_order_and_the_edit_page_shows_them(app: 
 
 #[laravel::test]
 async fn each_item_is_validated_on_its_own_and_its_errors_name_it(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let invalid = app
         .halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(speakers(json!([
             { "name": "Linh", "topic": "Engines", "minutes": 20, "keynote": false },
             { "name": "", "topic": "Compilers", "minutes": 45, "keynote": true },
@@ -177,6 +185,7 @@ async fn each_item_is_validated_on_its_own_and_its_errors_name_it(app: Applicati
     let nine = vec![json!({ "name": "Linh", "topic": "Engines", "minutes": 20 }); 9];
     let too_many = app
         .halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(speakers(json!(nine)))
         .acting_as_staff(&moderator)
         .header("accept", "application/json")
@@ -184,6 +193,7 @@ async fn each_item_is_validated_on_its_own_and_its_errors_name_it(app: Applicati
     assert_eq!(error_names(&too_many), ["speakers"]);
     let not_an_item = app
         .halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(speakers(json!(["Linh"])))
         .acting_as_staff(&moderator)
         .header("accept", "application/json")
@@ -194,6 +204,7 @@ async fn each_item_is_validated_on_its_own_and_its_errors_name_it(app: Applicati
 
 #[laravel::test]
 async fn more_items_than_a_repeater_processes_are_a_413(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let items = |count: usize| {
         json!(vec![
@@ -203,6 +214,7 @@ async fn more_items_than_a_repeater_processes_are_a_413(app: Application) -> lar
     };
     let message = "The `speakers` field processes at most 500 items.";
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(speakers(items(501)))
         .acting_as_staff(&moderator)
         .header("accept", "application/json")
@@ -214,12 +226,14 @@ async fn more_items_than_a_repeater_processes_are_a_413(app: Application) -> lar
     // A save goes back to its form with the error, as any write that fails for the user does.
     let refused = app
         .halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(speakers(items(501)))
         .acting_as_staff(&moderator)
-        .from("/admin/meetups/create")
+        .from("/admin/forge/meetups/create")
         .await;
-    refused.assert_redirect_to("/admin/meetups/create");
+    refused.assert_redirect_to("/admin/forge/meetups/create");
     app.halogen()
+        .tenant(&forge)
         .create::<MeetupResource>()
         .acting_as_staff(&moderator)
         .with_cookies_from(&refused)
@@ -231,6 +245,7 @@ async fn more_items_than_a_repeater_processes_are_a_413(app: Application) -> lar
     // Five hundred items are processed, and only fail the list's `max_items`.
     let processed = app
         .halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(speakers(items(500)))
         .acting_as_staff(&moderator)
         .header("accept", "application/json")
@@ -240,6 +255,7 @@ async fn more_items_than_a_repeater_processes_are_a_413(app: Application) -> lar
     // A record that holds more than the repeater processes can't be opened through the form.
     let crowded = create!(Meetup::factory() { title: "Crowded", speakers: Json(vec![speaker("Linh"); 501]) }).await?;
     app.halogen()
+        .tenant(&forge)
         .edit::<MeetupResource>(crowded.id)
         .acting_as_staff(&moderator)
         .await
@@ -249,6 +265,7 @@ async fn more_items_than_a_repeater_processes_are_a_413(app: Application) -> lar
 
 #[laravel::test]
 async fn the_view_page_shows_the_speakers_as_a_running_order(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let keynote = Speaker {
         keynote: true,
@@ -259,6 +276,7 @@ async fn the_view_page_shows_the_speakers_as_a_running_order(app: Application) -
 
     let view = app
         .halogen()
+        .tenant(&forge)
         .show::<MeetupResource>(meetup.id)
         .acting_as_staff(&moderator)
         .await
@@ -280,9 +298,11 @@ async fn the_view_page_shows_the_speakers_as_a_running_order(app: Application) -
 
 #[laravel::test]
 async fn two_speakers_can_not_share_a_github_account(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let invalid = app
         .halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(speakers(json!([
             { "name": "Linh", "topic": "Engines", "minutes": 20, "keynote": false, "github": "linh-tran" },
             { "name": "Grace", "topic": "Compilers", "minutes": 45, "keynote": false, "github": null },
@@ -305,7 +325,7 @@ async fn two_speakers_can_not_share_a_github_account(app: Application) -> larave
 /// Uploads a portrait for the file field at `field` of `resource`'s create form, as `user`.
 async fn portrait(app: &Application, user: &User, resource: &str, field: &str) -> TestResponse {
     let uploaded = app
-        .post("/admin/uploads")
+        .post("/admin/forge/uploads")
         .acting_as_staff(user)
         .header("accept", "application/json")
         .form([("resource", resource), ("field", field)])
@@ -321,11 +341,13 @@ fn token(upload: &TestResponse) -> String {
 
 #[laravel::test]
 async fn a_speakers_headshot_uploads_inside_its_item(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let public = storage::fake("public")?;
     let admin = staff(Role::Admin).await?;
     let uploaded = portrait(&app, &admin, "meetups", "speakers.headshot").await;
     let headshot = token(&uploaded);
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(speakers(json!([
             { "name": "Linh", "topic": "Engines", "minutes": 20, "keynote": false, "headshot": headshot },
             { "name": "Grace", "topic": "Compilers", "minutes": 45, "keynote": false, "headshot": null },
@@ -343,6 +365,7 @@ async fn a_speakers_headshot_uploads_inside_its_item(app: Application) -> larave
     // The edit page previews it from its public URL, under the item field's path.
     let edit = app
         .halogen()
+        .tenant(&forge)
         .edit::<MeetupResource>(saved.id)
         .acting_as_staff(&admin)
         .await
@@ -359,6 +382,7 @@ async fn a_speakers_headshot_uploads_inside_its_item(app: Application) -> larave
     for forged in [token(&logo), "speakers/someone-else.png".to_owned()] {
         let refused = app
             .halogen()
+            .tenant(&forge)
             .update_raw::<MeetupResource>(
                 saved.id,
                 speakers(json!([

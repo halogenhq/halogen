@@ -12,8 +12,8 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::ActingAsStaff;
 use crate::support::names;
+use crate::support::{ActingAsStaff, forge};
 
 /// The SQL of the queries from now on, read as `Queries` reads it: in lowercase, with its
 /// identifiers unquoted, so that one assertion fits every engine.
@@ -31,10 +31,14 @@ impl Log {
     }
 
     /// The queries since the last call, each of which must read one of `tables`, and each of
-    /// `tables` once.
+    /// `tables` once, besides the two that open every request under The Forge: the title by its slug,
+    /// and the user's place on its staff.
     #[track_caller]
     fn assert_read(&self, tables: &[&str]) {
-        let queries = std::mem::take(&mut *self.0.lock().unwrap());
+        let queries: Vec<String> = std::mem::take(&mut *self.0.lock().unwrap())
+            .into_iter()
+            .filter(|sql| !names(sql, "publications"))
+            .collect();
         assert_eq!(queries.len(), tables.len(), "{queries:#?}");
         for table in tables {
             assert_eq!(
@@ -53,10 +57,18 @@ impl Log {
 
 /// An editor, their published post, and the posts list as they see it.
 async fn list(app: &Application) -> laravel::Result<(User, Post, AssertableHalogenPage)> {
-    let editor = User::factory().editor().create().await?;
-    let post = create!(Post::factory().published() { user: &editor }).await?;
+    let forge = forge().await?;
+    let editor = User::factory()
+        .has(User::publications, &forge)
+        .editor()
+        .create()
+        .await?;
+    let post = create!(Post::factory().published() { user: &editor })
+        .recycle(&forge)
+        .await?;
     let page = app
         .halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&editor)
         .await
@@ -99,11 +111,13 @@ async fn the_weekly_chart_counts_only_its_posts(app: Application) -> laravel::Re
 
 #[laravel::test]
 async fn the_tags_are_labelled_with_one_query(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (editor, post, _) = list(&app).await?;
     let mut tags = Vec::new();
     for (name, handle) in [("Rust", "rust"), ("Laravel", "laravel"), ("React", "react")] {
         tags.push(
             create!(Tag {
+                publication: &forge,
                 name: name,
                 handle: handle
             })
@@ -115,6 +129,7 @@ async fn the_tags_are_labelled_with_one_query(app: Application) -> laravel::Resu
         .await?;
     let edit = app
         .halogen()
+        .tenant(&forge)
         .edit::<PostResource>(post.id)
         .acting_as_staff(&editor)
         .await
@@ -139,6 +154,7 @@ async fn the_tags_are_labelled_with_one_query(app: Application) -> laravel::Resu
 async fn a_visit_between_the_posts_pages_sends_the_schema_and_the_sidebar_once(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (editor, post, list) = list(&app).await?;
     let page = list.page();
     for prop in ["resource", "panel.navigation", "panel.userMenu"] {
@@ -157,7 +173,7 @@ async fn a_visit_between_the_posts_pages_sends_the_schema_and_the_sidebar_once(
     };
 
     // A post's pages send the list's schema, which the browser keeps, and the sidebar.
-    let edit = visit(app.halogen().edit_url::<PostResource>(post.id), &kept)
+    let edit = visit(app.halogen().tenant(&forge).edit_url::<PostResource>(post.id), &kept)
         .await
         .assert_halogen();
     edit.missing("resource")
@@ -165,17 +181,25 @@ async fn a_visit_between_the_posts_pages_sends_the_schema_and_the_sidebar_once(
         .missing("panel.navigation")
         .missing("panel.userMenu");
     kept.extend(edit.page().metadata.once_props.keys().cloned());
-    visit(app.halogen().create_url::<PostResource>(), &kept)
+    visit(app.halogen().tenant(&forge).create_url::<PostResource>(), &kept)
         .await
         .assert_halogen()
         .missing("resource");
 
     // Back on the list, the schema isn't sent again, but its filters offer the sections as they are
     // now: one filed since, one renamed and one deleted.
-    let mut news = Category::create().name("News").slug("news").await?;
-    let opinion = Category::create().name("Opinion").slug("opinion").await?;
+    let mut news = Category::create()
+        .publication_id(forge.id)
+        .name("News")
+        .slug("news")
+        .await?;
+    let opinion = Category::create()
+        .publication_id(forge.id)
+        .name("Opinion")
+        .slug("opinion")
+        .await?;
     let back = || async {
-        visit(app.halogen().index_url::<PostResource>(), &kept)
+        visit(app.halogen().tenant(&forge).index_url::<PostResource>(), &kept)
             .await
             .assert_halogen()
     };

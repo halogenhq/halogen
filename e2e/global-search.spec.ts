@@ -24,7 +24,7 @@ test('the palette finds a post by its title, and Enter opens it', async ({ page 
         await page.keyboard.press('ArrowDown');
     }
     await page.keyboard.press('Enter');
-    await page.waitForURL(/\/admin\/posts\/\d+$/);
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('React 19 in practice');
 });
 

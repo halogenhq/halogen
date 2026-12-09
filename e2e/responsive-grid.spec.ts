@@ -61,7 +61,7 @@ test("the post form's grid follows its own width at every window width", async (
         const context = await browser.newContext({ viewport: { width, height: 900 }, isMobile: touch, hasTouch: touch });
         const page = await context.newPage();
         await logIn(page);
-        await page.goto('/admin/posts/create');
+        await page.goto('/admin/forge/posts/create');
         await page.getByLabel('Title', { exact: true }).waitFor();
         const { together, width: grid } = await sideBySide(form(page), 'Stage', 'Tags');
         expect(together, `at ${width}px the grid is ${grid}px wide`).toBe(grid >= TWO_COLUMNS);
@@ -74,12 +74,12 @@ test("the post form's grid follows its own width at every window width", async (
 test("a speaker's two columns on the meetup's page are one in the 448 px slide-over", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await logIn(page);
-    await page.goto('/admin/meetups/1/edit');
+    await page.goto('/admin/forge/meetups/1/edit');
     const speakers = form(page).getByRole('group', { name: 'Speakers' }).first();
     const onPage = await sideBySide(speakers, 'Name', 'Topic');
     expect(onPage.together, `on the page, the speaker's grid is ${onPage.width}px wide`).toBe(true);
 
-    await page.goto('/admin/meetups');
+    await page.goto('/admin/forge/meetups');
     await page.getByRole('button', { name: 'Add speakers' }).first().click();
     const slideOver = page.getByRole('dialog', { name: 'Add speakers' });
     expect((await slideOver.boundingBox())!.width, 'the slide-over is 448 px wide').toBe(TWO_COLUMNS);

@@ -18,7 +18,7 @@ async function hold(page: Page, url: string | RegExp) {
 test('a cold load of the posts list paints the shell before the bundle runs', async ({ page, renderer }) => {
     await logIn(page);
     const release = await hold(page, new RegExp(`/vendor/halogen-${renderer}/app\\.js`));
-    await page.goto('/admin/posts', { waitUntil: 'commit' });
+    await page.goto('/admin/forge/posts', { waitUntil: 'commit' });
 
     const shell = page.locator('[data-halogen-shell="app"]');
     await expect(shell, 'the shell shows while the bundle is on its way').toBeVisible();
@@ -32,17 +32,17 @@ test('a cold load of the posts list paints the shell before the bundle runs', as
 
 test('New post paints the empty form before the create page arrives', async ({ page }) => {
     await logIn(page);
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     await page.getByRole('table', { name: 'Posts', exact: true }).waitFor();
-    const release = await hold(page, /\/admin\/posts\/create$/);
+    const release = await hold(page, /\/admin\/forge\/posts\/create$/);
 
     await page.getByRole('main').getByRole('link', { name: 'New post' }).click();
     await expect(page.getByRole('heading', { name: 'Create Post' }), 'the page shows at once').toBeVisible();
     await expect(page.getByLabel('Title', { exact: true }), 'with its empty form').toHaveValue('');
-    await expect(page, 'the address is the create page').toHaveURL(/\/admin\/posts\/create$/);
+    await expect(page, 'the address is the create page').toHaveURL(/\/admin\/forge\/posts\/create$/);
 
     await page.getByLabel('Title', { exact: true }).fill('Typed before the page arrived');
-    const response = page.waitForResponse(/\/admin\/posts\/create$/);
+    const response = page.waitForResponse(/\/admin\/forge\/posts\/create$/);
     release();
     await response;
     await expect(

@@ -11,13 +11,13 @@ use laravel::time::{Dates, Timestamp, ToSpan, Weekday, civil};
 use serde_json::{Value, json};
 
 use crate::support::ActingAsStaff;
-use crate::support::{Masthead, staff};
+use crate::support::{Masthead, forge, staff};
 
 #[laravel::test]
 async fn the_panel_loads_the_asset_module_with_its_shared_modules(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
 
-    let html = app.get("/admin").acting_as_staff(&editor).await.text();
+    let html = app.get("/admin/forge").acting_as_staff(&editor).await.text();
     let map = html
         .find(r#"<script type="importmap" nonce=""#)
         .expect("the page has an import map");
@@ -59,15 +59,20 @@ fn events(page: &AssertableHalogenPage) -> Vec<Value> {
 
 #[laravel::test]
 async fn the_calendar_shows_the_months_posts_and_meetups_on_their_days(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let now = Timestamp::now();
-    create!(Post::factory().published() { title: "Rust 1.92 lands", published_at: now }).await?;
-    create!(Post::factory().published() { title: "An old story", published_at: now - (400 * 24).hours() }).await?;
-    create!(Post::factory() { title: "A draft" }).await?;
+    create!(Post::factory().published() { title: "Rust 1.92 lands", published_at: now })
+        .recycle(&forge)
+        .await?;
+    create!(Post::factory().published() { title: "An old story", published_at: now - (400 * 24).hours() })
+        .recycle(&forge)
+        .await?;
+    create!(Post::factory() { title: "A draft" }).recycle(&forge).await?;
     create!(Meetup::factory() { title: "Rust Hanoi", starts_at: now }).await?;
 
     let page = app
-        .get("/admin/calendar")
+        .get("/admin/forge/calendar")
         .acting_as_staff(&editor)
         .await
         .assert_ok()
@@ -118,15 +123,21 @@ async fn the_calendar_shows_the_months_posts_and_meetups_on_their_days(app: Appl
 
 #[laravel::test]
 async fn the_calendar_shows_each_event_on_its_day_in_the_readers_zone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     app.travel_to("2026-03-10T12:00:00Z".parse::<Timestamp>()?);
     let hanoi = staff(Role::Editor).await?;
-    let berlin = create!(User::factory().editor() { timezone: Some("Europe/Berlin") }).await?;
+    let berlin =
+        create!(User::factory().has(User::publications, &forge).editor() { timezone: Some("Europe/Berlin") }).await?;
     // 20:00 UTC on 4 March: 03:00 on 5 March in Hanoi, 21:00 on 4 March in Berlin.
     let starts_at: Timestamp = "2026-03-04T20:00:00Z".parse()?;
     create!(Meetup::factory() { title: "Rust Hanoi", starts_at: starts_at }).await?;
 
     for (user, shown) in [(&hanoi, "2026-03-05"), (&berlin, "2026-03-04")] {
-        let page = app.get("/admin/calendar").acting_as_staff(user).await.assert_halogen();
+        let page = app
+            .get("/admin/forge/calendar")
+            .acting_as_staff(user)
+            .await
+            .assert_halogen();
         page.equals("props.month", "2026-03");
         let days: Vec<String> = page
             .prop("props.weeks")
@@ -144,15 +155,26 @@ async fn the_calendar_shows_each_event_on_its_day_in_the_readers_zone(app: Appli
 
 #[laravel::test]
 async fn the_calendar_shows_writers_their_own_posts_that_are_still_out(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (editor, author) = (staff(Role::Editor).await?, staff(Role::Author).await?);
     let now = Timestamp::now();
-    create!(Post::factory().published() { user: &author, title: "Mine", published_at: now }).await?;
-    create!(Post::factory().published() { user: &editor, title: "The editor's", published_at: now }).await?;
+    create!(Post::factory().published() { user: &author, title: "Mine", published_at: now })
+        .recycle(&forge)
+        .await?;
+    create!(Post::factory().published() { user: &editor, title: "The editor's", published_at: now })
+        .recycle(&forge)
+        .await?;
     // Unpublished since: it keeps its publication time, but is no longer out.
-    create!(Post::factory() { user: &author, title: "Withdrawn", published_at: now }).await?;
+    create!(Post::factory() { user: &author, title: "Withdrawn", published_at: now })
+        .recycle(&forge)
+        .await?;
 
     for (user, expected) in [(&author, vec!["Mine"]), (&editor, vec!["Mine", "The editor's"])] {
-        let page = app.get("/admin/calendar").acting_as_staff(user).await.assert_halogen();
+        let page = app
+            .get("/admin/forge/calendar")
+            .acting_as_staff(user)
+            .await
+            .assert_halogen();
         let mut posts: Vec<String> = events(&page)
             .iter()
             .filter(|event| event["kind"] == "post")
@@ -166,6 +188,7 @@ async fn the_calendar_shows_writers_their_own_posts_that_are_still_out(app: Appl
 
 #[laravel::test]
 async fn each_event_links_to_the_page_its_reader_may_open(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let masthead = Masthead::hire().await?;
     let now = Timestamp::now();
     let post = create!(Post::factory().published() {
@@ -173,11 +196,12 @@ async fn each_event_links_to_the_page_its_reader_may_open(app: Application) -> l
         title: "A freelancer's piece",
         published_at: now,
     })
+    .recycle(&forge)
     .await?;
     let meetup = create!(Meetup::factory() { title: "Rust Hanoi", starts_at: now }).await?;
-    let view = format!("http://localhost/admin/posts/{}", post.id);
+    let view = format!("http://localhost/admin/forge/posts/{}", post.id);
     let edit = format!("{view}/edit");
-    let organise = format!("http://localhost/admin/meetups/{}/edit", meetup.id);
+    let organise = format!("http://localhost/admin/forge/meetups/{}/edit", meetup.id);
 
     // Contributors open no View page, but edit their own post; only the community team organises meetups.
     for (user, post_url, meetup_url) in [
@@ -186,7 +210,11 @@ async fn each_event_links_to_the_page_its_reader_may_open(app: Application) -> l
         (&masthead.contributor, json!(edit), Value::Null),
         (&masthead.viewer, json!(view), Value::Null),
     ] {
-        let page = app.get("/admin/calendar").acting_as_staff(user).await.assert_halogen();
+        let page = app
+            .get("/admin/forge/calendar")
+            .acting_as_staff(user)
+            .await
+            .assert_halogen();
         let urls: Vec<_> = events(&page)
             .iter()
             .map(|event| (event["title"].clone(), event["url"].clone()))
@@ -208,7 +236,7 @@ async fn each_event_links_to_the_page_its_reader_may_open(app: Application) -> l
 async fn the_calendar_has_a_sidebar_item_in_the_newsroom(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
 
-    let page = app.get("/admin").acting_as_staff(&editor).await.assert_halogen();
+    let page = app.get("/admin/forge").acting_as_staff(&editor).await.assert_halogen();
     let newsroom = page
         .prop("panel.navigation")
         .and_then(Value::as_array)
@@ -221,14 +249,16 @@ async fn the_calendar_has_a_sidebar_item_in_the_newsroom(app: Application) -> la
         .expect("the Calendar item");
     assert_eq!(
         (&calendar["url"], &calendar["icon"]),
-        (&json!("/admin/calendar"), &json!("calendar"))
+        (&json!("/admin/forge/calendar"), &json!("calendar"))
     );
     Ok(())
 }
 
 #[laravel::test]
 async fn a_guest_is_sent_to_log_in(app: Application) -> laravel::Result<()> {
-    app.get("/admin/calendar").await.assert_redirect_to("/admin/login");
+    app.get("/admin/forge/calendar")
+        .await
+        .assert_redirect_to("/admin/login");
     Ok(())
 }
 
@@ -240,7 +270,7 @@ async fn the_calendar_counts_the_meetups_of_the_week_in_its_badge(app: Applicati
     create!(Meetup::factory() { title: "Async Saigon", starts_at: now + 48.hours() }).await?;
     create!(Meetup::factory() { title: "Next month", starts_at: now + (30 * 24).hours() }).await?;
 
-    app.get("/admin")
+    app.get("/admin/forge")
         .acting_as_staff(&author)
         .await
         .assert_halogen()
@@ -248,7 +278,7 @@ async fn the_calendar_counts_the_meetups_of_the_week_in_its_badge(app: Applicati
         .reload_only(&["navigationBadges"])
         .await
         .equals(
-            "navigationBadges./admin/calendar",
+            "navigationBadges./admin/forge/calendar",
             json!({ "label": "2", "tooltip": "Meetups this week" }),
         );
     Ok(())
@@ -262,7 +292,7 @@ async fn the_calendar_pages_from_month_to_month(app: Application) -> laravel::Re
     create!(Meetup::factory() { title: "New Year's Rust", starts_at: starts_at }).await?;
 
     let page = app
-        .get("/admin/calendar?month=2026-01")
+        .get("/admin/forge/calendar?month=2026-01")
         .acting_as_staff(&editor)
         .await
         .assert_halogen();
@@ -273,7 +303,7 @@ async fn the_calendar_pages_from_month_to_month(app: Application) -> laravel::Re
     assert_eq!(titles, [json!("New Year's Rust")]);
 
     // A month that the calendar can't read shows the current one.
-    app.get("/admin/calendar?month=soon")
+    app.get("/admin/forge/calendar?month=soon")
         .acting_as_staff(&editor)
         .await
         .assert_halogen()
@@ -298,10 +328,10 @@ async fn an_organiser_drops_a_meetup_on_another_day(app: Application) -> laravel
         registration_closes_at: Some(closes_at),
     })
     .await?;
-    let url = "http://localhost/admin/calendar/move-meetup";
+    let url = "http://localhost/admin/forge/calendar/move-meetup";
 
     let page = app
-        .get("/admin/calendar")
+        .get("/admin/forge/calendar")
         .acting_as_staff(&masthead.moderator)
         .await
         .assert_halogen();
@@ -336,13 +366,13 @@ async fn only_the_community_team_moves_meetups(app: Application) -> laravel::Res
     let meetup = create!(Meetup::factory() { title: "Rust Hanoi", starts_at: Timestamp::now() }).await?;
 
     let page = app
-        .get("/admin/calendar")
+        .get("/admin/forge/calendar")
         .acting_as_staff(&author)
         .await
         .assert_halogen();
     page.equals("props.moveUrl", Value::Null);
     assert!(events(&page).iter().all(|event| event["meetup"].is_null()));
-    app.post("/admin/calendar/move-meetup")
+    app.post("/admin/forge/calendar/move-meetup")
         .acting_as_staff(&author)
         .json(json!({ "meetup": meetup.id, "day": "2026-03-10" }))
         .await
