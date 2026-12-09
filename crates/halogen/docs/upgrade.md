@@ -17,7 +17,7 @@ A patch release, such as 0.1.1, never asks for a change. Before 1.0, a minor rel
 
 ## 0.2
 
-In 0.2, a panel is a type, so that an application runs several panels beside each other, and a panel may serve several tenants under paths of their own; what a page holds lays out by the width of its own region rather than the window's; the panel draws on shadcn/ui's tokens and the registry's components as the registry ships them; and lists, headers, modals and forms take one layout at every width. Most applications change a few imports and calls that named a breakpoint, and look over their pages once. An application whose own code injects the panel or writes a plugin changes a type parameter, and one that gives its panel tenants moves its links under them.
+In 0.2, a panel is a type, so that an application runs several panels beside each other, and a panel may serve several tenants under paths or hosts of their own; what a page holds lays out by the width of its own region rather than the window's; the panel draws on shadcn/ui's tokens and the registry's components as the registry ships them; and lists, headers, modals and forms take one layout at every width. Most applications change a few imports and calls that named a breakpoint, and look over their pages once. An application whose own code injects the panel, writes a plugin or keys what the browser stores changes a type parameter or a call, and one that gives its panel tenants moves its links, its tests and its saved views under them.
 
 ### Panels as types
 
@@ -28,25 +28,34 @@ In 0.2, a panel is a type, so that an application runs several panels beside eac
 | A handler or a service of your own that takes `Inject<Panel<User>>` | `Inject<Panel<User>>` for the panel `Admin`, or `Inject<Panel<User, Write>>` for the panel that `.id::<Write>()` names |
 | `ResourcePage::Index.url::<User>("posts")` | `ResourcePage::Index.url::<User, Admin>("posts")`, and `simple_url::<User, Admin>` likewise; `PostResource::url(page)` needs no change |
 | `halogen::store::url::<MediaResource>(page)` | `halogen::store::url::<MediaResource, Admin>(page)`, or `MediaResource::url(page)` |
-| `impl Plugin<User> for Redirects` | Unchanged for a plugin of the panel `Admin`; a plugin of any panel implements `impl<P: PanelId> Plugin<User, P> for Redirects`, whose `register` and `boot` take `Panel<User, P>` |
+| `impl Plugin<User> for Redirects` | Unchanged for a plugin of the panel `Admin`; a plugin of any panel implements `impl<P: PanelId> Plugin<User, P> for Redirects`, whose `register` and `boot` take `Panel<User, P>`, as `make:halogen-plugin --crate` writes it |
 
-A run's redirect and a resource's `index_url` and `record_url`, which the built-in actions and the save pages follow, link into the panel that serves the request, where 0.1 linked into the only panel there was. Nothing changes for an application with one panel.
+A run's redirect and a resource's `index_url` and `record_url`, which the built-in actions and the save pages follow, link into the panel that serves the request, where 0.1 linked into the only panel there was. A link of your own into one of the panel's pages that you build with `url()`, such as `SettingsPage::url()` or a custom page handler's `MoveMeetup::url()`, names the panel `Admin`; in another panel, it takes `url_in::<Write>()`. Nothing changes for an application with one panel.
 
 **Possible.** `TestPanel::path` is gone. `app.halogen()` reads the path that the panel `Admin` registered, so a test that called `app.halogen().path("/backoffice")` for a panel at another path drops the call, and a test of another panel calls `app.halogen().panel::<Write>()` (see [Visiting pages](testing.md#visiting-pages)).
 
-**Unlikely.** `halogen:doctor` prints a heading for each panel, as Panel `admin`, once an application has more than one, and `halogen:prune` cleans every panel's files.
+**Unlikely.** `halogen:doctor` prints a heading for each panel, as Panel `admin`, once an application has more than one, and `halogen:prune` cleans every panel's files. `make:halogen-panel` registers each panel that it writes after the application's other providers, and `make:halogen-page --panel Write` writes a page for a panel other than `Admin`.
 
 ### Tenancy
 
-**Unlikely.** A panel without tenants answers where it did. A panel that you give tenants with `.tenant::<Publication>()` answers its pages, resources, dashboards, uploads and searches under `{panel}/{tenant}` from then on, as `/admin/forge/posts` where 0.1 answered `/admin/posts` (see [Tenancy](panel.md#tenancy)). The login pages, the account's pages and the routes of `Panel::routes` and `authenticated_routes` stay under the panel's own path, which leads to the user's default tenant. When you add tenants:
+**Unlikely.** A panel without tenants answers where it did. A panel that you give tenants with `.tenant::<Publication>()` answers its pages, resources, dashboards, uploads and searches under `{panel}/{tenant}` from then on, as `/admin/forge/posts` where 0.1 answered `/admin/posts` (see [Tenancy](panel.md#tenancy)). The login pages, the account's pages and the routes of `Panel::routes` and `authenticated_routes` stay under the panel's own path, which leads to the user's default tenant. Every resource of the panel declares whose its records are, with `tenant` and `tenant_ownership_relationship` or with `without_tenant_scope`, or the panel doesn't boot (see [Tenants](resources.md#tenants)). When you add tenants:
 
 | Before | Under tenants |
 |---|---|
-| A link written as a path, such as `NavigationItem::new("Posts").url("/admin/posts")` or `home_url("/admin/posts")` | A typed URL, `PostResource::url(page)` or `SettingsPage::url()`, which follows the request's tenant, or `halogen::tenancy::url(&publication)` for a tenant's home |
+| A link written as a path, such as `NavigationItem::new("Posts").url("/admin/posts")` | A typed URL through `url_using`, such as `PostResource::url(page)` or `SettingsPage::url()`, which follows the request's tenant, or `halogen::tenancy::url(&publication)` for a tenant's home |
+| `home_url("/admin/posts")` | `home_url_using(\|_user\| PostResource::url(ResourcePage::Index))`, which leads each tenant's home to that tenant's list (see [The home page](panel.md#the-home-page)) |
 | A bookmark of `/admin/posts` | `/admin/{tenant}/posts`; `/admin` leads to the user's default tenant |
 | A test's `app.halogen().index::<PostResource>()` | `app.halogen().tenant(&publication).index::<PostResource>()` |
+| A test that calls a resource's methods, builds its URLs or stores an import itself | The same code inside `app.halogen().tenant(&publication).scope(async \|\| ..)`, which runs it under the tenant as its requests run (see [Tenants](testing.md#tenants)) |
+| `assert_resource_smoke(&app, &editor, factory, ..)` | Unchanged, under the editor's default tenant: the factory creates its records there, as `Post::factory().recycle(&forge)` does |
 | `guest_access()` | Not available: the boot fails with both, since a guest belongs to no tenant |
-| A query of your own that should keep to the request's tenant | `halogen::tenancy::key::<Publication>()?`, which a job that the request dispatches reads too |
+| A query of your own that should keep to the request's tenant | `halogen::tenancy::key::<Publication>()?`, which a job that the request dispatches reads too, or `PostResource::scoped_query(&user)?` for a resource's whole scope |
+
+**Unlikely.** A user who belongs to no tenant, in a panel without a page that registers one, gets a `403` from the panel's own path, on the panel's error page under the `tenancy.waiting` message, which a panel in another language translates with its other messages.
+
+**Unlikely.** A panel with tenants keeps each tenant's [saved views](panel.md#saved-views) apart: the `panel` column of the views' table holds the panel's path and the tenant's key, as `/admin/1`. The views that users saved before the panel had tenants hold the path alone, as `/admin`, so no tenant's lists offer them. An update that sets their `panel` to the path and the key of the tenant they belong to brings them back there.
+
+**Unlikely.** `halogen:doctor` asks a column-owned resource for a unique index on `(publication_id, column)`, or on the column alone, for each of its `unique()` fields, which it checks within the tenant, and for an index that starts with the tenant's column and then the sorted column for each of its sorts, since every query of its list filters by the tenant first.
 
 **Unlikely.** Under a tenant, the page's shared `panel.path` is the tenant's path, as `/admin/forge`, so the URLs that a component of your own builds on it, such as `${panel.path}/posts`, stay in the tenant. A component that needs the panel's own path reads it from a URL that the server gives, such as a page's `url()`.
 
@@ -89,6 +98,8 @@ A breakpoint measured the window, and a container size measures a region that is
 
 **Possible.** Every action's modal has a width in the schema: `Width::Medium` for a confirmation or a slide-over, and `Width::TwoExtraLarge` for one with fields, content or footer actions. Set `modal_width` where a modal needs another. `modal_icon` defaults to a warning sign only on a danger action, and `modal_icon_color` to the action's own color. Below the window's `sm`, every modal but a slide-over opens as a sheet from the bottom, as do the option forms of relationship selects and the rich editor's block forms.
 
+**Unlikely.** An action's label given as a key of a [catalog](panel.md#languages) reads in each request's locale, where 0.1 worded it once, in English, as the panel booted. A test that asserted an action's English label in a panel of another language expects that language's words.
+
 **Unlikely.** Toasts rise above a form's sticky bar of buttons rather than over it.
 
 ### Forms and values
@@ -116,6 +127,8 @@ A breakpoint measured the window, and a container size measures a region that is
 Rebuild the custom theme after upgrading, as after every Halogen update.
 
 **Possible.** `@halogenhq/react` 0.2 doesn't export `useIsMobile`; `useIsBelow('md')` answers the same question for any of the theme's breakpoints. The UI primitives are exactly what the shadcn registry writes for its `ui-sdk-nova` style, so a component that styled one of them through a class that Halogen's copy added sets that class itself. The package also exports the page patterns, such as `PageHeader`, `Section`, `Toolbar` and `EmptyState` (see [UI primitives](panel.md#ui-primitives)).
+
+**Unlikely.** What the browser keeps for each user is kept for each tenant too, so `userStorageKey` from `@halogenhq/core` takes the page's shared props rather than a user's key: `userStorageKey(name, owner, path)`, where `owner` holds the page's `auth` and `panel` props. A component of your own that kept something per user under such a key passes the props it reads from the page.
 
 ### Resources and actions from earlier in the release
 
