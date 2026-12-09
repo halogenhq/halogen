@@ -1,6 +1,6 @@
 ---
 title: Toasts
-description: Tell the user how a write went with a toast, from an action, a hook or any handler, with links and record actions under it.
+description: Show the result of a write with a toast, and give the user links or record actions to follow.
 type: how-to
 related:
   - actions/results
@@ -13,13 +13,13 @@ prerequisites:
 filament: Notification
 ---
 
-Show the user a toast after a write: a title, a body, a status, and links or record actions under it, from wherever your code runs during the request.
+Show users the result of a write with a toast sent from an action, a resource hook or a handler.
 
-Before you start: [The life of a write](../core-concepts/writes.md) explains where actions and hooks run, and [Show the result](../actions/results.md) covers what an action's result does besides its toast.
+Before you start: [The life of a write](../core-concepts/writes.md) explains when actions and hooks run.
 
 ## Show a toast after an action
 
-An action's `handle` returns an `ActionResult`, and its toast comes from it. Shop's **Mark as shipped** confirms the order it shipped:
+Return an `ActionResult` from the action's `handle` method. This **Mark as shipped** action confirms which order it shipped:
 
 ```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
 # use app::*;
@@ -59,13 +59,11 @@ impl Action<OrderResource> for MarkAsShipped {
 # fn main() {}
 ```
 
-`ActionResult::success` shows a success toast, `ActionResult::danger` a danger toast for a run that did none of what the user asked, and `ActionResult::notify` any [`Notification`](#fill-in-a-notification) you built. The panel's own writes toast in the same way: a save shows "Saved.", a create "Created.".
+The user sees a success toast titled **Order #… shipped.** `ActionResult::danger` produces a danger toast; `ActionResult::notify` takes a [`Notification`](#fill-in-a-notification) with your choice of content. Resource writes supply their own confirmations: **Created.** after creation and **Saved.** after a save.
 
 ## Send a toast from any code in the request
 
-`Notification::send()` adds a toast to the page that the response leads to, from anywhere in the request: a resource's hook, a listener, a schema page's `submit`, a handler of your own. The page shows every toast that the request sent, in the order they were sent, so a hook's toast appears beside the save's own.
-
-Shop warns whoever saves an active product with no stock left that the store shows it sold out, from an `after_save` hook beside the product resource's form and table:
+Call `Notification::send()` in a hook, listener, schema page's `submit` method or handler. This product resource warns the user when they save an active product with no stock:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -96,26 +94,26 @@ impl ProductResource {
 # fn main() {}
 ```
 
-After **Save**, the edit page shows "Saved." and the warning side by side.
+After **Save**, the page shows both the warning and **Saved.** Halogen collects the request's toasts in send order and flashes them together to the page the response leads to.
 
-`send` shows a toast only when the request's response leads to a page. Anywhere else, such as in a queued job, no page would show it, so `send` does nothing there. To reach a user outside a request, store the notification in their [bell](database.md) or [broadcast](broadcast.md) it.
+`send` has no visible effect outside a request that leads to a page. For delivery from a queued job, use [Database notifications](database.md) to keep a message for the user, or [Broadcast notifications](broadcast.md) to reach their open pages.
 
 ## Fill in a notification
 
-A toast is a `Notification`. `Notification::new` starts one from a title, with the `Info` status, and these methods fill it in:
+`Notification::new` takes a title and defaults to `Status::Info`. Use its builder methods to set the content and appearance:
 
-| Method | Gives the notification |
+| Method | Effect |
 |---|---|
-| `body("..")` | Text under the title, shown as written. |
-| `markdown_body("..")` | Markdown under the title, with GitHub's tables and strikethrough. |
-| `status(Status::Success)` | Its status, `Success`, `Warning`, `Danger` or `Info`, which sets its icon and the icon's color. |
-| `icon(Icon::Truck)`, `icon_color(Color::Primary)` | An icon, and its color, in place of the status's. |
-| `color(Color::Info)` | A background tinted in one of the panel's colors, so a toast that matters stands out from the stack. |
-| `duration(Duration::from_secs(10))` | How long the toast shows before it closes on its own. |
-| `persistent()` | A toast that stays until the user closes it. |
-| `actions([..])` | [Links and record actions](#add-actions-to-a-toast) under the body. |
+| `body("..")` | Shows plain text below the title. |
+| `markdown_body("..")` | Shows Markdown, including tables and strikethrough. |
+| `status(Status::Success)` | Chooses `Success`, `Warning`, `Danger` or `Info` for the default icon and its color. |
+| `icon(Icon::Truck)` | Replaces the status's icon. |
+| `icon_color(Color::Primary)` | Replaces the status's icon color. |
+| `color(Color::Info)` | Tints the notification's background. |
+| `duration(Duration::from_secs(10))`, `persistent()` | [Controls dismissal](#keep-a-toast-until-its-dismissed). |
+| `actions([..])` | Adds [links or record actions](#add-actions-to-a-toast) below the body. |
 
-`body` and `markdown_body` replace each other, so whichever is called last wins. The server renders a Markdown body into HTML that keeps only the elements and link schemes that a [rich editor's](../forms/rich-editor.md) content keeps, so a body built from what users wrote, such as a customer's note, can't run script in the panel:
+The last call to `body` or `markdown_body` replaces the other body. Halogen renders Markdown on the server and sanitizes the HTML with the same rules as [RichEditor](../forms/rich-editor.md). User-written content cannot inject scripts through it.
 
 ```rust,standalone_crate
 # use app::*;
@@ -131,13 +129,11 @@ Notification::new("Gift order")
 # fn main() {}
 ```
 
-A danger toast is announced at once to screen readers, interrupting what they were reading. The other toasts wait their turn.
+This toast shows the order number in bold, with an info icon and a tinted background. Screen readers announce danger toasts immediately; other statuses use polite announcements.
 
 ## Add actions to a toast
 
-`actions([..])` places `NotificationAction`s under the body. Each starts from its label, whose kebab case gives its name, and shows as a link unless `button()` or `icon_button()` asks otherwise. `icon`, `color` and `tooltip` shape it as they shape any [action's trigger](../actions/placing-actions.md).
-
-When a member of the team creates an order by hand, Shop's toast offers to ship it at once:
+Pass `NotificationAction` values to `Notification::actions`. This function offers to ship an order after its creation:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -161,29 +157,27 @@ fn offer_shipping(order: &Order) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-What each action does comes from these methods:
+The toast shows a shipping button. Picking it posts to the record action's endpoint and closes the toast.
 
-| Method | Does |
+`NotificationAction::new` takes the label and derives its name in kebab case. Actions look like links by default. Use `button()` or `icon_button()` to change their appearance, and `icon`, `color` or `tooltip` to customize the [action trigger](../actions/placing-actions.md).
+
+| Method | Effect |
 |---|---|
-| `url(url)` | Opens a link. |
-| `open_url_in_new_tab()` | Opens the link in another tab, and keeps the panel's page open. |
-| `run::<R, A>(&key)?` | Runs the record action `A` of the resource `R` on the record with that route key, without a modal. |
-| `close()` | Closes the toast once the user picks the action. |
-| `mark_as_read()`, `mark_as_unread()` | Marks a [database notification](database.md) as read or unread before the link opens or the run is sent. |
+| `url(url)` | Opens a URL. |
+| `open_url_in_new_tab()` | Opens the URL in another tab. |
+| `run::<R, A>(&key)?` | Runs resource `R`'s record action `A` without a modal. |
+| `close()` | Dismisses the notification when the user picks the action. |
+| `mark_as_read()`, `mark_as_unread()` | Changes a stored notification's read state in the database drawer. |
 
-Picking a link, or an action with neither a URL nor a run, closes the toast in any case. After a run, the toast stays unless the action says `close()`.
+A link or an action with neither a URL nor a run dismisses the toast automatically. A record action leaves it visible unless you call `close()`. Halogen uses these controls for [undo](../actions/undo.md) buttons too.
 
-What Halogen checks:
+A run goes through the record action's endpoint, including the resource scope, authorization, visibility and disabled checks, [password confirmation](../users-and-access/password-confirmation.md) and [rate limit](../actions/rate-limits.md). The response carries the action's result and redirect. The compiler requires `A: Action<R, Input = ()>` because the notification collects no input. Register `A` in the resource's `record_actions`; an unlisted action returns `404`. Building the run URL fails if the resource's panel isn't registered.
 
-- **A run goes through the action's every check.** `run::<R, A>` posts to the record action's own endpoint, `/admin/orders/{key}/actions/mark-as-shipped`, so the run meets the resource's scope, the action's `authorize`, `visible` and `disabled`, its [password confirmation](../users-and-access/password-confirmation.md) and its [rate limit](../actions/rate-limits.md). It answers with the action's own toast and redirect. A user whom the action refuses on that record gets the refusal's toast, and the record stays as it was.
-- **A run takes no input.** A notification has no modal, so the compiler accepts only an action of `R` whose `type Input` is `()`. `A` must be one of the actions that `R` lists, or its endpoint answers `404`. `run` fails when the panel of `R`'s users isn't registered.
-- **A link opens only safe URLs.** A URL that is neither relative nor of the `http`, `https`, `mailto` or `tel` scheme makes `send` fail and show nothing, and the renderer leaves such an action out as well.
-
-The panel's own toasts use the same buttons to offer an [undo](../actions/undo.md) after an undoable run.
+Notification URLs must be relative or use `http`, `https`, `mailto` or `tel`. An unsafe action URL makes `send` fail without flashing the notification. The renderer also omits actions with unsafe URLs.
 
 ## Keep a toast until it's dismissed
 
-A toast closes on its own after the panel's usual time. `duration` sets another, and `persistent()` keeps the toast until the user closes it, for a result with a link they should not miss:
+Call `persistent()` when the user should have time to follow a link:
 
 ```rust,standalone_crate
 # use app::*;
@@ -198,9 +192,11 @@ Notification::new("Price list ready")
 # fn main() {}
 ```
 
+The **Price list ready** toast stays until the user dismisses it or picks **Download**. For a timed toast, use `duration` instead. Without either setting, the renderer supplies the timeout.
+
 ## Show toasts from your own components
 
-Your own components push to the same stack with `toast` from `@halogenhq/react`, which takes the shape of a notification:
+Call `toast` from `@halogenhq/react` with the notification's title and status:
 
 ```tsx {title="resources/js/components/stock-counter.tsx"}
 import { toast } from '@halogenhq/react';
@@ -210,11 +206,11 @@ export function confirmRecount(product: string) {
 }
 ```
 
-A component can open the [database notifications'](database.md) drawer too, with `openDatabaseNotifications()` from `@halogenhq/core`.
+The confirmation joins the panel's toast stack and uses the same appearance and placement as server-sent notifications.
 
 ## Place the toasts
 
-Toasts stack at the bottom of the window, at its end from the `sm` breakpoint up, which is the right edge in a left-to-right language, in a region that screen readers know as Notifications. On a create or edit page, they rise above the form's sticky bar of buttons, so **Save** stays in reach. `notifications_position` moves them to the top or the bottom edge, at its start, center or end, which follow the writing direction:
+Set `Panel::notifications_position` to choose an edge and alignment:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -230,11 +226,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`NotificationsPosition` has `TopStart`, `TopCenter`, `TopEnd`, `BottomStart`, `BottomCenter` and `BottomEnd`, the default.
+`NotificationsPosition` accepts `TopStart`, `TopCenter`, `TopEnd`, `BottomStart`, `BottomCenter` and `BottomEnd`. The default is `BottomEnd`. Start and end follow the writing direction; alignment applies from the `sm` breakpoint upward. Bottom toasts sit above a form's sticky action bar so **Save** remains accessible. The toast region has the accessible name **Notifications** in the panel's language.
 
 ## Word the toasts of failed requests
 
-A save that fails stays on its form and shows a toast rather than an error page. So does a request that the server refuses before the panel sees it: a method the route doesn't accept (`405`), a body over the limit (`413`), or a timeout (`503`). `error_notification` words a status's toast in your terms, as Shop does to tell its team how large a product photo may be:
+Set `Panel::error_notification` to supply the title and body for an HTTP error status:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -254,15 +250,13 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-An error that carries a message for the user, such as a policy's refusal, keeps its message. A server error's toast says only that the save failed. With `APP_DEBUG` on, it adds the error's message and the file, line and column it came from, so you find it without opening a log. The panel fails to boot when the status isn't an error, or is `422`, whose fields show their own errors.
+A failed save keeps the form and shows an error toast. The renderer also handles failures outside the panel's handlers, including `405`, `413` and `503` responses. The example changes the `413` message; it does not set an upload limit.
 
-`without_error_notifications()` turns these toasts off. Each failure then renders as it would without them: a failed save as the error page, an expired page as the framework's `403` with its `X-CSRF-Error: token-mismatch` header, and a refused request in Inertia's error dialog. [Error pages and breadcrumbs](../panels/errors-and-breadcrumbs.md) covers the pages.
+A policy denial or another error with a user-facing message keeps that message. Server errors use the panel's configured wording or a generic failure message. With `APP_DEBUG` enabled, their toast body includes the error detail and its source location when available. Invalid input uses field errors instead. Configuring a non-error status or `422` fails the boot check.
+
+Call `without_error_notifications()` to disable this handling. Failed saves render an error page, expired pages return the framework's `403` with `X-CSRF-Error: token-mismatch`, and requests refused before the panel's handlers use Inertia's error dialog. [Error pages and breadcrumbs](../panels/errors-and-breadcrumbs.md) describes error pages.
 
 ## Troubleshooting
-
-### A toast from a job never shows
-
-`send` shows a toast on the page that the request's response leads to. A queued job has no such page. Send the notification [to the database](database.md) or [broadcast](broadcast.md) it instead.
 
 ### The send fails: "a notification's action opens a relative URL"
 
@@ -270,15 +264,14 @@ An error that carries a message for the user, such as a policy's refusal, keeps 
 the `open` action of the notification `Ready` opens `javascript:alert(1)`: a notification's action opens a relative URL, or one whose scheme is `http`, `https`, `mailto` or `tel`
 ```
 
-An action's URL has a scheme that could run script. Build the URL with a resource's `url` or `ListUrl`, or another `http` or `https` address.
+Replace the unsafe URL with a resource's `url`, a `ListUrl`, or an address using one of the allowed schemes.
 
 ### A run under a toast answers 404
 
-The action isn't among those that the resource lists in `record_actions`. Add it there, or run it on the resource that lists it.
+Check that the resource lists the action in `record_actions` and that the URL identifies a record within the user's resource scope.
 
 ## See also
 
 - Guide: [Show the result](../actions/results.md)
-- Guide: [Database notifications](database.md)
 - Reference: [`Action` and `ActionDefinition`](../actions/reference.md)
 - Testing: [Test actions](../testing/actions.md)
