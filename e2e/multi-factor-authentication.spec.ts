@@ -60,14 +60,18 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     await admin.getByRole('textbox', { name: 'Password', exact: true }).fill('a-long-password');
     await admin.getByLabel('Confirm password', { exact: true }).fill('a-long-password');
     await admin.getByRole('button', { name: 'Save changes', exact: true }).click();
-    await admin.waitForURL(/\/admin\/staff\/\d+\/edit(\?|$)/);
+    // The save lands back on the edit page it left, so its toast, rather than the URL, says the password is stored.
+    await toast(admin, 'Staff member saved').first().waitFor();
     await admin.getByRole('tab', { name: 'Security' }).click();
     await expect(admin.getByText('Not set up'), 'a colleague reads that they have none').toBeVisible();
     await admin.close();
 
-    // They verify their email, then the panel sends them to set a second factor up before anything else.
+    // They verify their email with the link that the prompt sends, since an invitation sends none, then the panel sends
+    // them to set a second factor up before anything else.
     await submitLogin(page, email, 'a-long-password');
     await page.waitForURL('/admin/verify-email');
+    await page.getByRole('button', { name: 'Resend verification email' }).click();
+    await toast(page, "We've emailed you a new verification link.").waitFor();
     await page.goto(await lastLink(new RegExp(`https?://[^\\s"'\\\\]+/verify-email/\\d+/[^\\s"'\\\\]+`, 'g')));
     await page.waitForURL(SET_UP);
     await page.goto('/admin/posts');
@@ -80,7 +84,7 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     await app.getByRole('button', { name: 'Set up', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Authenticator app' });
     await expect(dialog.getByRole('img', { name: 'QR code of the setup key' })).toBeVisible();
-    const secret = await dialog.getByLabel('Setup key').inputValue();
+    const secret = await dialog.getByLabel('Setup key', { exact: true }).inputValue();
     expect(secret, 'a base32 setup key').toMatch(/^[A-Z2-7]{32}$/);
     await dialog.getByLabel('Code', { exact: true }).fill(await freshCode(page, secret));
 
@@ -117,7 +121,9 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     await page.getByRole('button', { name: 'Use a recovery code' }).click();
     await page.getByLabel('Recovery code', { exact: true }).fill(recoveryCodes[0]);
     await page.getByRole('button', { name: 'Verify' }).click();
-    await expect(page.getByText('This recovery code is invalid or has been used.')).toBeVisible();
+    // A code that matches none is checked against each of the seven hashed codes left, which the run's debug build
+    // takes seconds to do.
+    await expect(page.getByText('This recovery code is invalid or has been used.')).toBeVisible({ timeout: 20_000 });
 });
 
 test('the admin adds a passkey on their profile, and removes it', async ({ page, browserName }) => {
