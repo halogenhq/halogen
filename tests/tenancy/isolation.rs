@@ -8,7 +8,7 @@ use app::admin::resources::{
 };
 use app::models::{
     Category, Comment, CommentStatus, Issue, IssueSection, IssueStatus, Post, Publication, Role, StoryBlock,
-    Subscriber, Tag, User,
+    Subscriber, SubscriberStatus, Tag, User,
 };
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_tenant_isolation, assert_tenant_owns};
@@ -123,9 +123,21 @@ async fn the_anvils_readers_stay_out_of_the_forges_reach(app: Application) -> la
     let (forge, anvil, editor) = forge_editor().await?;
     let reader = create!(Subscriber::factory() { publication: &anvil, email: "mai@example.com" }).await?;
 
-    // The list opens on the confirmed readers, which no create makes, so `ownership.rs` reads where a new reader
-    // lands from the table rather than from the list's count.
-    assert_tenant_isolation::<SubscriberResource, _>(&app, &editor, &forge, &reader).await
+    assert_tenant_isolation::<SubscriberResource, _>(&app, &editor, &forge, &reader).await?;
+    // The list opens on the confirmed readers, and a new reader hasn't confirmed: the kit counts the list without
+    // its filters.
+    assert_tenant_owns::<SubscriberResource, _>(
+        &app,
+        &editor,
+        &forge,
+        FormData::new()
+            .set(Subscriber::email, "an@example.com")
+            .set(Subscriber::first_name, "An")
+            .set(Subscriber::status, SubscriberStatus::Pending)
+            .set(Subscriber::publication_id, anvil.id),
+        [],
+    )
+    .await
 }
 
 #[laravel::test]
