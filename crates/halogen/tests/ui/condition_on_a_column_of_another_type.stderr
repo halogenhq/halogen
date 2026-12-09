@@ -6,6 +6,7 @@ error[E0277]: a condition can't compare the values of a column of type `String`
   |
   = help: the trait `Ordered` is not implemented for `String`
   = note: `gt`, `gte`, `lt` and `lte` take a number, `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one
+  = note: `String` implements similarly named trait `laravel::model::aggregate::Ordered`, but not `Ordered`
   = help: the following other types implement trait `Ordered`:
             Option<f32>
             Option<f64>
@@ -96,7 +97,7 @@ help: the following other types implement trait `halogen::form::List`
    | impl<T: FormValue> List for Vec<T> {}
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Vec<T>`
    | impl<T: FormValue> List for Json<Vec<T>> {}
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx_core::types::json::Json<Vec<T>>`
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::db::json::Json<Vec<T>>`
    | impl<T: List> List for Option<T> {}
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
 note: required by a bound in `FieldRef::<M, T>::count_gt`

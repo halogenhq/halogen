@@ -65,8 +65,9 @@ pub(crate) struct Context {
     pub(crate) path: String,
     /// The discussion's own URL.
     pub(crate) url: String,
-    /// The name of the context's private channel, without its `private-` prefix.
-    pub(crate) channel: String,
+    /// The name of the context's private channel, without its `private-` prefix, unless its record
+    /// has no channel of its own, whose discussion then isn't live.
+    pub(crate) channel: Option<String>,
     pub(crate) can_post: bool,
     pub(crate) can_moderate: bool,
 }
@@ -157,11 +158,11 @@ async fn page_under<U: PanelUser>(
             .map_or_else(|| slug.to_owned(), |navigation| navigation.label.to_owned()),
         path: format!("/{slug}"),
         url: panel.url(&format!("/{slug}/discussion")),
-        channel: broadcast::resource_channel(
+        channel: Some(broadcast::resource_channel(
             &panel.channel_path(),
             crate::tenancy::current_segment().as_deref(),
             slug,
-        ),
+        )),
         key: tenant,
         tenant: under,
         can_post: true,
@@ -253,8 +254,10 @@ async fn discussion<U: PanelUser>(
 /// `prop`, live on the context's channel in a panel that broadcasts, where each message's
 /// [`DiscussionChanged`] reloads it.
 fn live<U>(panel: &AnyPanel<U>, context: &Context, prop: inertia::Prop) -> inertia::Prop {
-    match Channel::private(context.channel.clone()) {
-        Ok(channel) if broadcast::is_connected(panel) => prop.live(inertia::on_channel::<DiscussionChanged>(channel)),
+    match context.channel.clone().map(Channel::private) {
+        Some(Ok(channel)) if broadcast::is_connected(panel) => {
+            prop.live(inertia::on_channel::<DiscussionChanged>(channel))
+        }
         _ => prop,
     }
 }

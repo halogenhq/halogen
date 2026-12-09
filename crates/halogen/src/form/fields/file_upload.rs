@@ -1409,8 +1409,8 @@ pub(crate) async fn file_urls<'a>(
 
 #[cfg(test)]
 mod tests {
+    use laravel::db::Json;
     use serde_json::json;
-    use sqlx::types::Json;
 
     use serde::{Deserialize, Serialize};
 

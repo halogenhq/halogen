@@ -301,9 +301,15 @@ export class CollaborationProvider {
     }
 }
 
-/** Whether `error` is the sync route's refusal: the user may not join the document (`403`), or it isn't one (`404`). */
+/**
+ * Whether `error` is the sync route's refusal: the user may not join the document (`403`), or it isn't one (`404`).
+ * The CSRF check's `403`, which its `X-CSRF-Error: token-mismatch` header tells apart, refuses nobody: the session
+ * expired, and the sync tries again.
+ */
 function isRefused(error: unknown): boolean {
-    return error instanceof HttpResponseError && [403, 404].includes(error.response.status);
+    if (!(error instanceof HttpResponseError)) return false;
+    const { status, headers } = error.response;
+    return status === 404 || (status === 403 && headers['x-csrf-error'] !== 'token-mismatch');
 }
 
 /** `bytes` as base64, as the sync route and the channel carry Yjs's updates. */

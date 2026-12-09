@@ -291,7 +291,7 @@ async fn post<U: PanelUser>(
         }
         notify(panel, user, context, replied, DiscussionReason::Reply, &input.body).await?;
     }
-    crate::discussions::announce(panel, &context.channel, &id).await;
+    crate::discussions::announce(panel, context.channel.as_deref(), &id).await;
     let posted = posted(panel, context, &id, &author, &input.mentions, &notified).await?;
     Ok((StatusCode::CREATED, [(header::CACHE_CONTROL, "no-store")], Json(posted)).into_response())
 }
@@ -321,7 +321,7 @@ async fn edit<U: PanelUser>(
         }
     }
     notify(panel, user, context, added, DiscussionReason::Mention, &input.body).await?;
-    crate::discussions::announce(panel, &context.channel, id).await;
+    crate::discussions::announce(panel, context.channel.as_deref(), id).await;
     let posted = posted(panel, context, id, &author, &input.mentions, &notified).await?;
     json(posted)
 }
@@ -330,7 +330,7 @@ async fn delete<U: PanelUser>(panel: &AnyPanel<U>, user: &U, context: &Context, 
     let author = mentions::key_of(user)?;
     writable(panel, context, id, &author).await?;
     discussions(panel)?.store.delete(id).await?;
-    crate::discussions::announce(panel, &context.channel, id).await;
+    crate::discussions::announce(panel, context.channel.as_deref(), id).await;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 

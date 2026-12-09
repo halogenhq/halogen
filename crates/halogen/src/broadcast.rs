@@ -25,7 +25,9 @@
 //! segment of the tenant that the write was under, its slug in the panel's URLs, as `admin.forge`, so that a tenant's browsers hear their
 //! own tenant's writes alone, and a user subscribes under a tenant that they belong to alone.
 //! `{resource}` is the resource's slug, a cluster's `/` written `;`, and a record's `{key}` its
-//! primary key, which stays the same when a save changes its route key.
+//! primary key, which stays the same when a save changes its route key. A record whose key holds a
+//! dot, which would split it across the name's segments, or a character that a channel's name can't
+//! hold, has no channel of its own.
 
 use std::sync::Arc;
 
@@ -59,8 +61,8 @@ const RECORDS_THROTTLE: std::time::Duration = std::time::Duration::from_secs(2);
 /// channel receives it, and each browser that shows the record reloads it under its user's policy.
 ///
 /// It broadcasts on the resource's channel, `halogen.{panel}.{resource}`, and on the record's,
-/// `halogen.{panel}.{resource}.{key}`, unless the key holds a character that a channel can't, each
-/// under the write's tenant in a panel with tenants.
+/// `halogen.{panel}.{resource}.{key}`, unless the record has no channel of its own, each under the
+/// write's tenant in a panel with tenants.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, laravel::event::Event)]
 #[event(broadcast)]
 pub struct RecordsChanged {
@@ -85,8 +87,8 @@ impl Broadcast for RecordsChanged {
     fn broadcast_on(&self) -> laravel::Result<Vec<Channel>> {
         let tenant = self.tenant.as_deref();
         let mut channels = vec![Channel::private(resource_channel(&self.panel, tenant, &self.resource))?];
-        if let Ok(record) = Channel::private(record_channel(&self.panel, tenant, &self.resource, &self.key)) {
-            channels.push(record);
+        if let Some(record) = record_channel(&self.panel, tenant, &self.resource, &self.key) {
+            channels.push(Channel::private(record)?);
         }
         Ok(channels)
     }
@@ -98,9 +100,13 @@ pub(crate) fn resource_channel(path: &str, tenant: Option<&str>, slug: &str) -> 
     format!("halogen.{}.{}", panel_segment(path, tenant), segment(slug))
 }
 
-/// The name of the channel of the record whose key is `key`.
-pub(crate) fn record_channel(path: &str, tenant: Option<&str>, slug: &str, key: &Value) -> String {
-    format!("{}.{}", resource_channel(path, tenant, slug), key_text(key))
+/// The name of the channel of the record whose key is `key`, or `None` for a key that holds a dot,
+/// which the channel's authorization would read as two segments, or a character that a channel's
+/// name can't hold, such as a space.
+pub(crate) fn record_channel(path: &str, tenant: Option<&str>, slug: &str, key: &Value) -> Option<String> {
+    let key = key_text(key);
+    let name = format!("{}.{key}", resource_channel(path, tenant, slug));
+    (!key.contains('.') && Channel::private(name.clone()).is_ok()).then_some(name)
 }
 
 /// The name of the channel of the notifications of the user whose key is `key`, which every panel
@@ -162,15 +168,14 @@ pub(crate) fn notifications_listener(user: &Value) -> LiveListener {
 /// reloads the record itself on each write that another browser makes, so the prop has no throttle.
 pub(crate) fn edit_record<U>(panel: &AnyPanel<U>, slug: &str, key: &Value, record: Value) -> (Prop, Option<String>) {
     let prop = Prop::value(record);
-    let name = record_channel(
-        &panel.channel_path(),
-        crate::tenancy::current_segment().as_deref(),
-        slug,
-        key,
-    );
-    match Channel::private(name.clone()) {
-        Ok(channel) if is_connected(panel) => (prop.live(inertia::on_channel::<RecordsChanged>(channel)), Some(name)),
-        // A key that a channel can't hold, which no broadcast reaches either.
+    // A record without a channel of its own, which no broadcast reaches either, isn't live.
+    let tenant = crate::tenancy::current_segment();
+    match record_channel(&panel.channel_path(), tenant.as_deref(), slug, key)
+        .map(|name| (Channel::private(name.clone()), name))
+    {
+        Some((Ok(channel), name)) if is_connected(panel) => {
+            (prop.live(inertia::on_channel::<RecordsChanged>(channel)), Some(name))
+        }
         _ => (prop, None),
     }
 }
@@ -409,21 +414,31 @@ mod tests {
     fn channels_name_the_panel_the_tenant_the_resource_and_the_record() {
         assert_eq!(resource_channel("/admin", None, "posts"), "halogen.admin.posts");
         assert_eq!(
-            record_channel("/admin", None, "website/redirects", &json!(7)),
-            "halogen.admin.website;redirects.7"
+            record_channel("/admin", None, "website/redirects", &json!(7)).as_deref(),
+            Some("halogen.admin.website;redirects.7")
         );
         assert_eq!(
-            record_channel("/", None, "posts", &json!("a1b2")),
-            "halogen.root.posts.a1b2"
+            record_channel("/", None, "posts", &json!("a1b2")).as_deref(),
+            Some("halogen.root.posts.a1b2")
         );
         assert_eq!(
-            record_channel("/admin", Some("forge"), "posts", &json!(42)),
-            "halogen.admin.forge.posts.42"
+            record_channel("/admin", Some("forge"), "posts", &json!(42)).as_deref(),
+            Some("halogen.admin.forge.posts.42")
+        );
+        assert_eq!(
+            record_channel("/admin", None, "media", &json!("crowd.jpg")),
+            None,
+            "a dot splits the key"
+        );
+        assert_eq!(
+            record_channel("/admin", None, "media", &json!("a crowd")),
+            None,
+            "a channel holds no space"
         );
         assert_eq!(user_channel(&json!(42)), "halogen-user.42");
         assert_eq!(
-            record_channel("write.example.com/admin", None, "posts", &json!(7)),
-            "halogen.write.example.com;admin.posts.7",
+            record_channel("write.example.com/admin", None, "posts", &json!(7)).as_deref(),
+            Some("halogen.write.example.com;admin.posts.7"),
             "a panel on a host of its own"
         );
         assert_eq!(
@@ -451,7 +466,7 @@ mod tests {
         assert_eq!(names, ["halogen.admin.posts", "halogen.admin.posts.42"]);
         let spaced = RecordsChanged {
             key: json!("not a channel"),
-            ..changed
+            ..changed.clone()
         };
         assert_eq!(spaced.broadcast_on().unwrap().len(), 1, "a key a channel can't hold");
         let under = RecordsChanged {
@@ -459,6 +474,11 @@ mod tests {
             ..spaced
         };
         assert_eq!(under.broadcast_on().unwrap()[0].name(), "halogen.admin.forge.posts");
+        let dotted = RecordsChanged {
+            key: json!("crowd.jpg"),
+            ..changed
+        };
+        assert_eq!(dotted.broadcast_on().unwrap().len(), 1, "a key that a dot splits");
     }
 
     #[test]

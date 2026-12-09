@@ -3,7 +3,7 @@ use laravel::broadcast::{BroadcastFake, Broadcasted};
 use serde::Serialize;
 
 use crate::Resource;
-use crate::broadcast::{NOTIFICATION_EVENT, RecordsChanged, key_text, record_channel, user_channel};
+use crate::broadcast::{NOTIFICATION_EVENT, RecordsChanged, key_text, record_channel, resource_channel, user_channel};
 
 /// Assertions on what a panel that [broadcasts](crate::Panel::broadcasting) sent, as the framework's
 /// broadcast fake recorded it:
@@ -45,7 +45,10 @@ impl BroadcastAssertions for BroadcastFake {
         let is_record = |broadcast: &Broadcasted| {
             let panel = broadcast.payload["panel"].as_str().unwrap_or_default();
             let tenant = broadcast.payload["tenant"].as_str();
-            let channel = format!("private-{}", record_channel(panel, tenant, resource.slug(), &key));
+            // A record without a channel of its own is told on its resource's alone.
+            let channel = record_channel(panel, tenant, resource.slug(), &key)
+                .unwrap_or_else(|| resource_channel(panel, tenant, resource.slug()));
+            let channel = format!("private-{channel}");
             broadcast.payload["resource"] == resource.slug()
                 && key_text(&broadcast.payload["key"]) == key_text(&key)
                 && broadcast.channels.contains(&channel)

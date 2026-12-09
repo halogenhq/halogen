@@ -24,7 +24,7 @@ Every claim about another project cites its source, as read on 2026-12-04 at the
 
 | | laravel-rust-admin 0.1.1 | Halogen |
 |---|---|---|
-| Laravel for Rust | `laravel-rust` 0.1 ([Cargo.toml:63-66][lra-cargo]), and "only run on SQLite so far" ([README:56][lra-readme]) | 0.2.0 up to, but not including, 0.3, tested on PostgreSQL, MySQL, MariaDB and SQLite ([Installation](installation.md#requirements)) |
+| Laravel for Rust | `laravel-rust` 0.1 ([Cargo.toml:63-66][lra-cargo]), and "only run on SQLite so far" ([README:56][lra-readme]) | 0.3.0 up to, but not including, 0.4, tested on PostgreSQL, MySQL, MariaDB and SQLite ([Installation](installation.md#requirements)) |
 | Framework API | Calls `laravel::model::__query` and `__delete`, which Laravel for Rust exports but doesn't document ([src/model.rs][lra-model], [README:290][lra-readme]) | The documented API alone, with macros that generate typed code inside your crate ([Resources](resources.md)) |
 | Columns and fields | Named by strings, as `Column::text("number")` and `Field::select("status")` ([README:187, 213][lra-readme]) | Bound to typed columns, as `TextColumn::new(Post::title)`, so a wrong column or a wrong type fails to compile ([Fields](fields.md)) |
 | What a save may write | The `#[laravel::input]` structs that a resource names ([README:117][lra-readme]) | The form's fields, once validated, written through the model's setters ([Fields](fields.md#validation)) |

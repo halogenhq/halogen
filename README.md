@@ -80,7 +80,7 @@ The reference app is [The Forge](https://github.com/halogenhq/demo), in its own 
 
 ## Requirements
 
-- A Laravel for Rust application on `laravel-rust` 0.2.0 or later, below 0.3, with a database driver feature. Halogen is tested on PostgreSQL, MySQL, MariaDB and SQLite.
+- A Laravel for Rust application on `laravel-rust` 0.3.0 or later, below 0.4, with a database driver feature, which completes the `database` feature that Halogen enables. Halogen is tested on PostgreSQL, MySQL, MariaDB and SQLite.
 - Rust 1.99 or later.
 - Node only for frontend code of your own, such as a custom theme or components written in TypeScript, which import `@halogenhq/react` and `@halogenhq/core` from npm. The panel itself needs none.
 

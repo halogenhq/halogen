@@ -1,3 +1,4 @@
+import { afterRequests } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { Banner } from '@/components/patterns/banner';
@@ -25,13 +26,18 @@ export function ImpersonationBanner() {
                     variant="outline"
                     size="sm"
                     disabled={stopping}
-                    onClick={() =>
-                        router.delete(impersonation.stopUrl, {
-                            onStart: () => setStopping(true),
-                            onFinish: () => setStopping(false),
-                            onSuccess: () => router.flushAll(),
-                        })
-                    }
+                    onClick={() => {
+                        // The stop logs the impersonator back in, which a request still in flight with the
+                        // impersonated user's session would undo as it writes that session back, so it waits for
+                        // them, as every write does.
+                        setStopping(true);
+                        void afterRequests().then(() =>
+                            router.delete(impersonation.stopUrl, {
+                                onFinish: () => setStopping(false),
+                                onSuccess: () => router.flushAll(),
+                            }),
+                        );
+                    }}
                 >
                     {t('auth.impersonation.stop')}
                 </Button>

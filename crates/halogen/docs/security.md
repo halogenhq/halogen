@@ -268,7 +268,7 @@ Schedule [`halogen:prune`](deployment.md#uploads-and-files). It removes the uplo
 
 ## CSRF and throttling
 
-Every write passes Laravel for Rust's `PreventRequestForgery`, which lets every `GET` through, so no endpoint that writes or starts work answers a `GET`: an export starts with a `POST`, as an action runs with one. When a request's token has expired, a toast asks the user to try again, and the form keeps what they typed.
+Every write passes Laravel for Rust's `PreventRequestForgery`, which lets every `GET` through, so no endpoint that writes or starts work answers a `GET`: an export starts with a `POST`, as an action runs with one. When a request's token has expired, the framework refuses it with its `TokenMismatch`, a `403` with an `X-CSRF-Error: token-mismatch` header; a toast then asks the user to try again, and the form keeps what they typed. Any other `403`, such as a policy's denial, keeps its own message.
 
 The panel encrypts its cookies, except the three that the browser writes itself: `appearance`, the chosen theme; `prefers_color_scheme`, the system's color scheme; and `sidebar_state`, whether the sidebar is collapsed.
 
@@ -333,7 +333,7 @@ frame-ancestors 'self'
 
 A component of an asset module that adds a `<style>` element of its own must give it the same nonce, `document.querySelector('meta[property="csp-nonce"]').nonce`, or the browser drops it.
 
-In debug mode, the framework's error page for a server error goes out without the policy, because its inline script and styles carry no nonce. A server error during a visit still opens Inertia's error dialog under the page's policy, so read its details in the log, or on a full page load.
+The framework's own error pages, its debug page for a server error included, carry the request's nonce on their inline script and styles, so they go out under the policy as every other page does. A server error during a visit opens Inertia's error dialog under the page's policy, so read its details in the log, or on a full page load.
 
 `content_security_policy` allows the sources that the application's own content needs, such as a CDN that serves the users' avatars:
 

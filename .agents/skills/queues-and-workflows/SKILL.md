@@ -7,7 +7,7 @@ description: Builds queued jobs, durable workflows, events, listeners, scheduled
 
 > Vendored from the Laravel for Rust skeleton (MIT, Laravel Holdings Inc.). In this repo the application these skills describe is the demo host app in `examples/demo`. For package code in `crates/halogen`, also load `writing-laravel-rust-packages`.
 
-Consult the installed framework docs (locate via `.agents/skills/writing-laravel-rust-apps/scripts/docs-path.sh`) for full details: `queues.md`, `workflows.md`, `events.md`, `scheduling.md`, and `tasks.md`.
+Consult the installed framework docs (locate via `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`) for full details: `queues.md`, `workflows.md`, `events.md`, `scheduling.md`, and `tasks.md`.
 
 ## Choosing the Right Primitive
 
@@ -18,7 +18,7 @@ Consult the installed framework docs (locate via `.agents/skills/writing-laravel
 
 ## Critical Footguns & Conventions
 
-- Laravel discovers `#[job]`, `#[workflow]`, `#[listener]`, `#[command]`, and `#[schedule]` automatically across your crate, **only** in modules that Rust compiles. Always declare new modules in `src/lib.rs` and submodules in `mod.rs`—if you forget a `mod` line, Rust skips the file without a warning and nothing in it runs.
+- Laravel discovers `#[job]`, `#[workflow]`, `#[listener]`, `#[command]`, and `#[schedule::tasks]` automatically across your crate, **only** in modules that Rust compiles. Always declare new modules in `src/lib.rs` and submodules in `mod.rs`—if you forget a `mod` line, Rust skips the file without a warning and nothing in it runs.
 - Store owned values or IDs (never borrowed references) in job, workflow, and event structs. Derive `Queueable` on jobs and workflows, and `Event` on events.
 - When using database-backed queues or workflows, add migrations using `laravel::queue::tables!()` or `laravel::workflow::tables!()` (new applications do not include workflow tables by default).
 - In workflows, keep `handle` deterministic across replays: wrap every side effect or non-deterministic read inside `run.step("name", ...)` and suspend with `run.sleep(...)` or waits—never block a worker thread with `tokio::time::sleep`.
@@ -33,7 +33,7 @@ use crate::models::Podcast;
 
 #[derive(Queueable)]
 pub struct ProcessPodcast {
-    pub podcast_id: i64,
+    pub podcast_id: u64,
 }
 
 #[job]

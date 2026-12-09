@@ -25,6 +25,7 @@ import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap
 import StarterKit from '@tiptap/starter-kit';
 import { cn } from 'cn';
 import { lazy, Suspense, use, useEffect, useMemo, useRef, useState } from 'react';
+import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { useLiveFields } from '@/components/presence-avatars';
 import { Field, FieldError } from '@/components/ui/field';
@@ -108,7 +109,8 @@ const NO_PLUGINS: AnyExtension[] = [];
  * one document with the others there: it syncs with the record's draft of the field, shows their carets, and writes
  * what the document holds into the form, which saving publishes; a save settles the images attached in it, whose paths
  * and URLs then reach every open editor. Where the server refuses to let the user join the document, and elsewhere, it
- * is an editor like any other.
+ * is an editor like any other. A read-only or disabled editor has no toolbar, looks as the other controls do then, and
+ * says so to screen readers.
  */
 export function RichEditorField(props: Props) {
     const { plugins } = props.component;
@@ -215,6 +217,7 @@ function EditorField({
                     'aria-multiline': 'true',
                     'aria-label': label,
                     'aria-invalid': String(!!error),
+                    ...(disabled ? { 'aria-disabled': 'true' } : readOnly ? { 'aria-readonly': 'true' } : {}),
                     ...(ariaDescribedBy ? { 'aria-describedby': ariaDescribedBy } : {}),
                     class: cn(
                         proseClass,
@@ -238,9 +241,9 @@ function EditorField({
             // starts again without them, from the value.
         },
         collaborating
-            ? [extensions, label, error, ariaDescribedBy]
+            ? [extensions, label, error, ariaDescribedBy, disabled]
             : refused
-              ? [refused, label, error, ariaDescribedBy]
+              ? [refused, label, error, ariaDescribedBy, disabled]
               : [],
     );
     // And until the editor in hand is the one that started with the extensions that bind it, it has no toolbar.
@@ -309,7 +312,7 @@ function EditorField({
                     className={cn(
                         'rounded-lg border border-input bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-1 focus-within:ring-ring overflow-clip dark:bg-input/30',
                         error && 'border-destructive ring-destructive/20 dark:ring-destructive/40',
-                        locked && 'opacity-50',
+                        controlState({ readOnly, disabled }),
                     )}
                 >
                     {editor && !locked && !waiting ? (

@@ -13,8 +13,8 @@ error[E0277]: a slider can't write a column of type `String`
             Option<i32>
             Option<i64>
             Option<i8>
-            Option<laravel::numeric::Decimal>
-            Option<sqlx_core::types::json::Json<[f32; 2]>>
+            Option<laravel::db::json::Json<[f32; 2]>>
+            Option<laravel::db::json::Json<[f64; 2]>>
           and $N others
 note: required by a bound in `halogen::form::Slider::<M, V>::new`
  --> src/form/fields/slider.rs

@@ -213,11 +213,12 @@ impl Broadcast for DiscussionChanged {
 }
 
 /// Tells the other browsers on the context's channel that `message` changed, in a panel that
-/// broadcasts. A broadcast that fails is reported, and the write, which committed, stands.
-pub(crate) async fn announce<U>(panel: &AnyPanel<U>, channel: &str, message: &str) {
-    if !panel.broadcasting {
+/// broadcasts, unless the context has no channel. A broadcast that fails is reported, and the write,
+/// which committed, stands.
+pub(crate) async fn announce<U>(panel: &AnyPanel<U>, channel: Option<&str>, message: &str) {
+    let Some(channel) = channel.filter(|_| panel.broadcasting) else {
         return;
-    }
+    };
     let changed = DiscussionChanged {
         channel: channel.to_owned(),
         message: message.to_owned(),

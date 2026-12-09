@@ -1,9 +1,9 @@
 use std::any::TypeId;
 
+use laravel::db::Json;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
-use sqlx::types::Json;
 
 use super::relation::{RelatedRecords, related_records};
 use super::{Entry, EntryBase, EntryKind, EntryRelation, InfolistComponent, entry, entry_component, entry_states};

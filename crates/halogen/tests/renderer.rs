@@ -1,8 +1,9 @@
 //! The renderer contract, through a fixture renderer over a static bundle: a panel boots with it,
 //! serves its bundle under its namespace, links its files from the root view and resolves the
-//! import map to Halogen's neutral specifiers and the fixture's alone; and the boot fails, naming
-//! the cause, without a renderer, with one of another schema version, and with a bundle that lacks
-//! a file of the contract.
+//! import map to Halogen's neutral specifiers and the fixture's alone; the framework's debug page of
+//! a server error takes the panel's policy with the rest; and the boot fails, naming the cause,
+//! without a renderer, with one of another schema version, and with a bundle that lacks a file of
+//! the contract.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -93,6 +94,30 @@ fn create() -> Application {
     configure().create()
 }
 
+/// A panel route that fails, as a bug in a host's handler does.
+async fn failing() -> laravel::Result<&'static str> {
+    Err(laravel::abort(500))
+}
+
+/// The panel in debug mode, with a route of the host's that fails.
+fn debugging() -> Application {
+    Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("APP_DEBUG", "true")
+        .with_services(|app| {
+            app.instance(Users);
+        })
+        .with_auth(|auth, _| {
+            auth.session::<Users>();
+        })
+        .with_providers(|providers| {
+            providers.add(panel().routes(|route| {
+                route.get("/failing", failing);
+            }));
+        })
+        .create()
+}
+
 /// The report that `panel` fails to boot with.
 fn boot_report(panel: &Panel<User>) -> String {
     let panic = catch_unwind(AssertUnwindSafe(|| assert_panel_boots(panel))).expect_err("the panel boots");
@@ -155,6 +180,22 @@ async fn the_import_map_has_halogens_specifiers_and_the_renderers_alone(app: App
             "{specifier}: {url}"
         );
     }
+}
+
+#[laravel::test(app = debugging)]
+async fn the_debug_page_of_a_server_error_runs_under_the_panels_policy(app: Application) {
+    let response = app.get("/admin/failing").await;
+    response.assert_status(500);
+    let policy = response.header("content-security-policy").expect("the panel's policy");
+    let nonce = policy
+        .split("'nonce-")
+        .nth(1)
+        .and_then(|rest| rest.split('\'').next())
+        .expect("the policy's nonce");
+    assert!(
+        response.text().contains(&format!(r#"<style nonce="{nonce}">"#)),
+        "{policy}"
+    );
 }
 
 #[laravel::test(app = create)]

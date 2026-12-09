@@ -11,8 +11,8 @@ import { useTranslator } from '@/lib/i18n';
 const SHOWN = 3;
 
 /**
- * The avatars of `members`, the others who have the record open or who are in one field, each named by its tooltip, up
- * to three and then a count of the rest, in a group that `label` names.
+ * The avatars of `members`, the others who have the record open or who are in one field, each an image named by its
+ * tooltip, up to three and then a count of the rest, in a group that `label` names.
  */
 export function PresenceAvatars({
     members,
@@ -32,7 +32,8 @@ export function PresenceAvatars({
         <AvatarGroup role="group" aria-label={label} className={className}>
             {members.slice(0, SHOWN).map((member) => (
                 <Tooltip key={String(member.id)} type="label">
-                    <TooltipTrigger render={<Avatar size={size} />}>
+                    {/* An image, which the tooltip may name: a plain element may not take a name. */}
+                    <TooltipTrigger render={<Avatar size={size} role="img" />}>
                         {member.avatarUrl && <AvatarImage src={member.avatarUrl} alt="" />}
                         <AvatarFallback aria-hidden="true">{initials(member.name)}</AvatarFallback>
                     </TooltipTrigger>

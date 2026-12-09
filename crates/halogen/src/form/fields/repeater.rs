@@ -3,9 +3,9 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
+use laravel::db::Json;
 use laravel::validation::{InvalidInput, Rule, Rules, ValidationError};
 use serde_json::{Map, Value};
-use sqlx::types::Json;
 
 use super::file_upload::uploads;
 use super::repeater_relationship::{HasMany, Relation};

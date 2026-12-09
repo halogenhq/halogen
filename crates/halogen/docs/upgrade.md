@@ -17,7 +17,19 @@ A patch release, such as 0.1.1, never asks for a change. Before 1.0, a minor rel
 
 ## 0.2
 
-In 0.2, a panel is a type, so that an application runs several panels beside each other, and a panel may serve several tenants under paths or hosts of their own; what a page holds lays out by the width of its own region rather than the window's; the panel draws on shadcn/ui's tokens and the registry's components as the registry ships them; and lists, headers, modals and forms take one layout at every width. Most applications change a few imports and calls that named a breakpoint, and look over their pages once. An application whose own code injects the panel, writes a plugin or keys what the browser stores changes a type parameter or a call, and one that gives its panel tenants moves its links, its tests and its saved views under them.
+In 0.2, Halogen runs on Laravel for Rust 0.3; a panel is a type, so that an application runs several panels beside each other, and a panel may serve several tenants under paths or hosts of their own; what a page holds lays out by the width of its own region rather than the window's; the panel draws on shadcn/ui's tokens and the registry's components as the registry ships them; and lists, headers, modals and forms take one layout at every width. Most applications upgrade Laravel for Rust as its own guide says, change a few imports and calls that named a breakpoint, and look over their pages once. An application whose own code injects the panel, writes a plugin or keys what the browser stores changes a type parameter or a call, and one that gives its panel tenants moves its links, its tests and its saved views under them.
+
+### Laravel for Rust 0.3
+
+**Likely.** Halogen 0.2 requires `laravel-rust` 0.3.0 or later, below 0.4. Raise it with Halogen and make the changes of the framework's [upgrade guide for 0.3.0](https://github.com/laravel/rust-framework/blob/0.x/docs/upgrade.md#v0-3-0) first: among them, a migration takes `&mut Transaction<'_>` rather than `&mut AnyTransaction<'_>`, and `laravel::db::sqlx` is gone. The migrations that `halogen:install` writes take `Transaction`, and one that it wrote for 0.1 changes as your own do.
+
+**Unlikely.** A JSON column is laravel-rust 0.3's `laravel::db::Json`, which Halogen's fields, columns and entries take as they took `sqlx::types::Json` in 0.1. Halogen enables laravel-rust's `database` feature and names no driver, as the framework's [packages guide](https://github.com/laravel/rust-framework/blob/0.x/docs/packages.md) documents, so the driver feature that your application already enables completes it, and your `Cargo.toml` needs nothing more for Halogen.
+
+**Possible.** A column that holds any JSON, such as a `RichEditor`'s TipTap document or a `CodeEditor`'s JSON, is a `serde_json::Value`, which laravel-rust 0.3 stores as it is, where 0.1 took a `Json<Value>`. Change the model's field from `Option<Json<Value>>` to `Option<Value>`, and drop the `Json(..)` around its values and the `.0` that read them.
+
+**Possible.** A request whose CSRF token expired gets laravel-rust 0.3's `403` with an `X-CSRF-Error: token-mismatch` header, where 0.1 got a `419`. During a visit the panel still keeps the page and shows its toast, in Halogen's wording, so an `error_notification` for `419` words nothing and goes; a panel `without_error_notifications()` renders the framework's `403`. A test that asserted a `419` for a request without its token asserts the `403` and the header instead. A policy's `403` never shows the expired page's toast.
+
+**Unlikely.** In debug mode, the framework's error page of a server error goes out under the panel's Content Security Policy, since laravel-rust 0.3 puts the request's nonce on its inline script and styles; in 0.1 it went out without the policy.
 
 ### Panels as types
 

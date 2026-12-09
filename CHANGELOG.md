@@ -115,6 +115,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
+- **Halogen runs on Laravel for Rust 0.3.** It requires `laravel-rust` 0.3.0 or later, below 0.4, and the migrations that `halogen:install` writes take `Transaction`. `halogen` enables laravel-rust's `database` feature and names no driver, which the application's driver feature completes, its fields, columns and entries take `laravel::db::Json` columns, and a `RichEditor` or a `CodeEditor` that holds any JSON binds to a `serde_json::Value` column.
+- **An expired CSRF token is laravel-rust's `TokenMismatch`,** a `403` with `X-CSRF-Error: token-mismatch`: a visit keeps its page with Halogen's toast, and a policy's `403` never shows it. A collaborative field's sync tries again after one rather than taking it as a refusal.
+- **The framework's debug page of a server error goes out under the panel's Content Security Policy,** since laravel-rust 0.3 puts the request's nonce on it.
 - **Every handler, middleware and route function takes the panel's ID type,** as `Inject<Panel<User, Write>>`, and `ResourcePage::url::<U, P>(slug)` and `simple_url::<U, P>(slug)` name the panel. `Panel<User>` stays `Panel<User, Admin>`.
 - **A plugin is a plugin of a panel:** `Plugin<U, P: PanelId = Admin>` registers into `Panel<U, P>`, and a crate's plugin implements it for every `P`, as `make:halogen-plugin --crate` writes it.
 - **`halogen::store::url::<R, P>(page)` names the panel,** and `store::current_url::<R>(page)` links in the request's panel.
@@ -140,12 +143,16 @@ All notable changes to this project are documented in this file. The format foll
 ### Fixed
 
 - **Lists:** pinned columns measure their offsets and scroll shadows on the scroller itself, so a table that mounts late or resizes keeps its pinned title clear of the checkboxes, with no header or cell cut under them; the sort select of the View menu shows its value and reads "Sort by" beside "Group by"; and a client-side table that matches nothing shows no "Showing 1 to 7".
-- **Forms:** a form opens without "Unsaved changes" when a field settles its value as it mounts; a wizard on a locked record moves between its steps and shows a refused validation rather than throwing, and its row of steps keeps its place when a step shows errors; the controls of one row start level whatever their required marks and affixes; and both ends of a date range open the calendar, at the width that the schema gives.
+- **Forms:** a form opens without "Unsaved changes" when a field settles its value as it mounts; a wizard on a locked record moves between its steps and shows a refused validation rather than throwing, and its row of steps keeps its place when a step shows errors; the controls of one row start level whatever their required marks and affixes; both ends of a date range open the calendar, at the width that the schema gives; and the autosave starts its delay with a change on the page alone, so a collaborative field's shared edits no longer reach the record once the delay since the form opened ends.
+- **Realtime:** a live edit form keeps saying that another user deleted its record past the run of the action that deleted it, and reloads none of the page's props, which would answer 404; a record whose key holds a dot, as a file's name does, has no channel of its own, since the channels' authorization would read the key as two segments; and the avatars of the others on a record are images named by their tooltips.
+- **Impersonation:** Stop impersonating waits for the page's requests in flight, so a reload that still carries the impersonated user's session no longer logs the impersonator out.
 - **Menus and toasts:** an action menu's group labels align with their items, the command palette's secondary text lines up, a modal's footer wraps its buttons on a phone with no empty icon space, and a toast rises above a form's sticky bar of buttons.
 - **Actions:** a label given as a catalog key reads in the request's locale, where it was worded once, in English, as the panel booted.
 
 ### Removed
 
+- The `sqlx` dependency of `halogen`, and its impls for `sqlx::types::Json`, which `laravel::db::Json` and `serde_json::Value` replace.
+- The `errors.page_expired` and `errors.descriptions.page_expired` messages, which only a `419` showed.
 - `TestPanel::path`, which `app.halogen().panel::<P>()` replaces.
 - `halogen::schema::Breakpoint` and `Breakpoints<T>`, which `ContainerSize`, `Responsive<T>`, `Columns` and `ScreenSize` replace.
 - `useIsMobile` from `@halogenhq/react`, which `useIsBelow` replaces.

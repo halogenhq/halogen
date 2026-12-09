@@ -1,9 +1,9 @@
 use std::marker::PhantomData;
 use std::sync::Arc;
 
+use laravel::db::Json;
 use laravel::validation::{InvalidInput, Rule};
 use serde_json::{Map, Value};
-use sqlx::types::Json;
 
 use super::repeater::{AnyForm, ItemForm, ItemKind, Items, MAX_ITEMS_FOR_PROCESSING, check_item_form};
 use crate::action::Input;

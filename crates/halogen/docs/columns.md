@@ -606,9 +606,9 @@ A search ignores case and accents: "pho" and "PHỞ" both find "Phở", and "huo
 - **PostgreSQL** uses its `unaccent` extension, which one of the application's migrations creates:
 
 ```rust,standalone_crate
-use laravel::db::{AnyTransaction, Driver};
+use laravel::db::{Transaction, Driver};
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     if tx.driver() == Driver::Postgres {
         tx.query("CREATE EXTENSION IF NOT EXISTS unaccent").statement().await?;
     }
@@ -654,9 +654,9 @@ The panel refuses to boot when a [client-side table](#client-side-tables) or a t
 The Forge's support staff find a reader among a million by part of their address or their name, through a migration like this one. PostgreSQL builds an index with no schema on its search path, so the function names `unaccent`'s schema:
 
 ```rust,standalone_crate
-use laravel::db::{AnyTransaction, Driver};
+use laravel::db::{Transaction, Driver};
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     if tx.driver() != Driver::Postgres {
         return Ok(());
     }
@@ -699,9 +699,9 @@ table
 Its index, on each database:
 
 ```rust,standalone_crate
-use laravel::db::{AnyTransaction, Driver};
+use laravel::db::{Transaction, Driver};
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     let columns = ["title", "slug", "excerpt", "content"];
     match tx.driver() {
         Driver::Postgres => {
@@ -758,7 +758,7 @@ The mode comes with Halogen's `search` feature, which is off by default (see [Ca
 ```toml
 [dependencies]
 halogen = { version = "0.1", features = ["search"] }
-laravel-rust = { version = "0.2", features = ["database-postgres", "search"] }
+laravel-rust = { version = "0.3", features = ["database-postgres", "search"] }
 ```
 
 The resource macro writes the engine's search only for a `table` that names `SearchMode::Engine` itself. Without the feature, such a resource doesn't compile, and the panel refuses to boot when the mode comes from anywhere else. The Forge keeps no search engine, so none of its lists searches this way.

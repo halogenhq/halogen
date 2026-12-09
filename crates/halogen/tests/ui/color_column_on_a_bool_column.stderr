@@ -14,7 +14,7 @@ help: the following other types implement trait `halogen::table::Colors`
   | impl Colors for Vec<String> {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Vec<String>`
   | impl Colors for Json<Vec<String>> {}
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx_core::types::json::Json<Vec<String>>`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::db::json::Json<Vec<String>>`
   | impl<T: Colors> Colors for Option<T> {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
 note: required by a bound in `halogen::table::ColorColumn::<M, V>::new`

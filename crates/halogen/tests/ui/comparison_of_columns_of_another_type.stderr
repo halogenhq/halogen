@@ -6,7 +6,7 @@ error[E0271]: type mismatch resolving `<Timestamp as Ordered>::Order == f64`
    |                                                                       |
    |                                                                       required by a bound introduced by this call
    |
-   = note: required for `FieldRef<Meetup, Timestamp>` to implement `IntoOperand<Meetup, f64>`
+   = note: required for `FieldRef<Meetup, laravel::time::Timestamp>` to implement `IntoOperand<Meetup, f64>`
 note: required by a bound in `FieldRef::<M, T>::gt`
   --> src/form/expr.rs
    |
@@ -23,7 +23,7 @@ error[E0271]: type mismatch resolving `<Date as Ordered>::Order == Timestamp`
    |                                                                    |
    |                                                                    required by a bound introduced by this call
    |
-   = note: required for `FieldRef<Meetup, laravel::time::civil::Date>` to implement `IntoOperand<Meetup, Timestamp>`
+   = note: required for `FieldRef<Meetup, laravel::time::civil::Date>` to implement `IntoOperand<Meetup, laravel::time::Timestamp>`
 note: required by a bound in `FieldRef::<M, T>::gt`
   --> src/form/expr.rs
    |

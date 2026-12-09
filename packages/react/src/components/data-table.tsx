@@ -1254,7 +1254,7 @@ function ListTable({
                 </div>
             </div>
 
-            {!selecting && columnSearches.length > 0 && (
+            {columnSearches.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
                     {columnSearches.map((column) => (
                         <Input
