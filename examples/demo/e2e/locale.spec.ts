@@ -11,12 +11,16 @@ import { expect, passChallenge, test, toast } from './support';
 
 test.use({ locale: 'vi-VN' });
 
-/** Chooses the editor's language on their profile and saves it, with the Save button of the profile's language. */
-async function chooseLanguage(page: Page, language: string, save: string) {
+/**
+ * Chooses the editor's language on their profile and saves it with the Save button of the profile's language, `save`,
+ * then waits for the profile to come back in the chosen one, whose Save button reads `saved`: a visit that started
+ * before the save had answered would cancel it.
+ */
+async function chooseLanguage(page: Page, language: string, save: string, saved: string) {
     await page.goto('/admin/forge/profile');
     await page.getByRole('radio', { name: language }).check();
     await page.getByRole('button', { name: save, exact: true }).click();
-    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: saved, exact: true }).waitFor();
 }
 
 test("a Vietnamese browser and the editor's language", async ({ page, browser, run }) => {
@@ -68,13 +72,13 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     await admin.context().close();
 
     // The catalog is a once prop keyed by its locale, so a visit in another locale fetches that locale's.
-    await chooseLanguage(page, 'English', 'Lưu thay đổi');
+    await chooseLanguage(page, 'English', 'Lưu thay đổi', 'Save changes');
     await page.getByRole('link', { name: 'Posts' }).click();
     await page.waitForURL('/admin/forge/posts');
     await page.getByRole('textbox', { name: 'Search' }).waitFor();
     await expect(html, 'once the editor chooses English, a visit sets <html lang="en">').toHaveAttribute('lang', 'en');
 
-    await chooseLanguage(page, 'Tiếng Việt', 'Save changes');
+    await chooseLanguage(page, 'Tiếng Việt', 'Save changes', 'Lưu thay đổi');
     await page.getByRole('link', { name: 'Posts' }).click();
     await page.getByRole('textbox', { name: 'Tìm kiếm' }).waitFor();
     await expect(html, 'and back in Vietnamese once they choose it again').toHaveAttribute('lang', 'vi');
