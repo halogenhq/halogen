@@ -179,7 +179,7 @@ Notification URLs must be relative or use `http`, `https`, `mailto` or `tel`. An
 
 Call `persistent()` when the user should have time to follow a link:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A success toast titled Price list ready, with a Download link and a close button."}
 # use app::*;
 # use halogen::{Notification, NotificationAction, Status};
 # fn notify(url: String) -> laravel::Result<()> {

@@ -1,0 +1,17 @@
+{
+    "toasts": [
+        {
+            "title": "Price list ready",
+            "status": "success",
+            "duration": "persistent",
+            "actions": [
+                {
+                    "name": "download",
+                    "label": "Download",
+                    "requiresConfirmation": false,
+                    "url": ""
+                }
+            ]
+        }
+    ]
+}
