@@ -11,10 +11,10 @@ use halogen::export::MAX_ROWS;
 use halogen::testing::prelude::*;
 use laravel::db::Json;
 use laravel::model::row;
-use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::ToSpan;
+use laravel::{queue, storage};
 
 use crate::report::{Case, Failed, Scale, thousands};
 use crate::seed::forge;
@@ -248,10 +248,12 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
     })
     .await;
 
-    // The CSV of the whole list: streamed up to the row cap, and above it queued, which the bench's `sync` queue
-    // runs during the request, its jobs one after the other and then the callback that writes the file. A user may
-    // start ten exports a minute, so each sample starts a minute after the last, once the last sample's file is
-    // gone from the files disk.
+    // The CSV of the whole list: streamed up to the row cap, and above it queued. A queued export's request plans it
+    // and queues its batch, whose jobs and callback the sample then runs one after the other, as a worker would, out
+    // of the request and its time limit; the sample's time and heap take both. A user may start ten exports a minute,
+    // so each sample starts a minute after the last, once the last sample's file is gone from the files disk. The
+    // clock stays where the last sample left it: the limiter has counted those minutes, and a clock taken back to
+    // the present would find the next scale's exports throttled.
     let posts = Post::query().count().await?;
     let is_queued = posts > MAX_ROWS;
     let name = if is_queued {
@@ -259,22 +261,39 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
     } else {
         "posts: export"
     };
+    let queue = is_queued.then(queue::fake);
     let export = run
-        .measure(name, async |_| {
-            app.travel(61.seconds());
-            storage::disk("local")?.delete_directory("halogen-files").await?;
-            Ok(panel()
-                .export::<PostResource>()
-                .acting_as(&admin)
-                .with_multi_factor_challenge_passed(&admin)
-                .follow_redirects())
-        })
+        .measure_then(
+            name,
+            async |_| {
+                app.travel(61.seconds());
+                storage::disk("local")?.delete_directory("halogen-files").await?;
+                Ok(panel()
+                    .export::<PostResource>()
+                    .acting_as(&admin)
+                    .with_multi_factor_challenge_passed(&admin)
+                    .follow_redirects())
+            },
+            async || {
+                let Some(queue) = &queue else {
+                    return Ok(());
+                };
+                let (jobs, finished) = queue.queued_export::<PostResource, _>();
+                for job in jobs {
+                    if let Some(error) = app.job(job).await.error() {
+                        return Err(laravel::Error::msg(format!("a job of the export failed: {error:#}")));
+                    }
+                }
+                app.callback(finished.clone()).then().await?;
+                app.callback(finished).finally().await
+            },
+        )
         .await;
     let heap_kb = export.map(|export| {
         export.rows = Some(posts);
         export.peak_heap_kb
     });
-    app.travel_back();
+    drop(queue);
     if let Some(heap_kb) = heap_kb
         && is_queued
         && heap_kb > QUEUED_EXPORT_HEAP_KB
@@ -334,7 +353,18 @@ impl Run<'_> {
         name: &str,
         request: impl AsyncFnMut(usize) -> laravel::Result<TestRequest>,
     ) -> Option<&mut Case> {
-        match self.sample(name, request).await {
+        self.measure_then(name, request, async || Ok(())).await
+    }
+
+    /// Measures the case `name` as [`measure`](Self::measure) does, where `then` finishes each sample's work after
+    /// its response, as the queued jobs that a worker would run, within the sample's time and heap.
+    async fn measure_then(
+        &mut self,
+        name: &str,
+        request: impl AsyncFnMut(usize) -> laravel::Result<TestRequest>,
+        then: impl AsyncFnMut() -> laravel::Result<()>,
+    ) -> Option<&mut Case> {
+        match self.sample(name, request, then).await {
             Ok(case) => {
                 self.scale.cases.push(case);
                 self.scale.cases.last_mut()
@@ -354,13 +384,14 @@ impl Run<'_> {
         });
     }
 
-    /// Sends the request that `request` prepares for each sample, after one that warms the pools and caches as a
-    /// running server has them, until the case has its most samples, or at least its fewest and its time is up.
-    /// Only sending the request counts: `request` may write the rows the request needs first.
+    /// Sends the request that `request` prepares for each sample, then runs `then`, after one that warms the pools
+    /// and caches as a running server has them, until the case has its most samples, or at least its fewest and its
+    /// time is up. Only sending the request and `then` count: `request` may write the rows the request needs first.
     async fn sample(
         &self,
         name: &str,
         mut request: impl AsyncFnMut(usize) -> laravel::Result<TestRequest>,
+        mut then: impl AsyncFnMut() -> laravel::Result<()>,
     ) -> laravel::Result<Case> {
         let Settings {
             min_samples,
@@ -370,6 +401,7 @@ impl Run<'_> {
         } = *self.settings;
         let started = Instant::now();
         check(&request(0).await?.await)?;
+        then().await?;
 
         let (mut times, mut queries, mut heap) = (Vec::new(), Vec::new(), Vec::new());
         let mut payload = None;
@@ -381,10 +413,11 @@ impl Run<'_> {
             let live = HEAP.start();
             let began = Instant::now();
             let response = request.await;
+            check(&response)?;
+            then().await?;
             times.push(began.elapsed());
             heap.push(HEAP.peak_since(live));
             queries.push(QUERIES.load(Ordering::Relaxed));
-            check(&response)?;
             payload.get_or_insert_with(|| response.text().into_bytes());
         }
 
