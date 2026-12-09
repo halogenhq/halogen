@@ -1,6 +1,6 @@
 ---
 title: Save and share views
-description: Let each user keep a list's query and column layout under a name, share it with the team when the policy allows, and open the list on their default view.
+description: Store named list queries and column layouts, choose per-user defaults and share views through a resource policy.
 type: how-to
 related:
   - tables/tabs
@@ -12,19 +12,19 @@ prerequisites:
 filament: Saved views
 ---
 
-Let a member of the staff keep "Pending orders to Germany" one click away, and let an admin share "Orders over $500" with the whole team.
+Let staff save frequently used list queries and let authorized users share views with their team.
 
-Before you start: a panel with at least one resource, as in [Tables](index.md).
+Before you start: register a panel resource as described in [Tables](index.md).
 
 ## Store the views
 
-A view lives in a table of your application, since `halogen` itself names no database driver. The installer writes its model and migration:
+Generate the application's saved-view model and migration:
 
 ```sh
 laravel halogen:install --saved-views
 ```
 
-The model is marked `#[halogen::saved_view(user = User)]`, which implements Halogen's store for it, with typed queries that filter each view by its owner or its sharing:
+The model implements the store through `#[halogen::saved_view(user = User)]`:
 
 ```rust,standalone_crate {title="src/models/saved_view.rs"}
 # use app::*;
@@ -54,7 +54,7 @@ pub struct SavedView {
 # fn main() {}
 ```
 
-Its migration creates the `saved_views` table with a ULID key, `user_id` under a foreign key that cascades on delete, the `panel`, the `resource`'s slug, the `name`, the `state` as JSON, `shared`, `is_default` and the timestamps, with an index on the panel, the resource and the user. Then the panel names the store:
+The migration stores the ULID, owner, panel, resource slug, name, JSON state, sharing flag, default flag and timestamps. Its owner foreign key cascades on deletion, and an index covers panel, resource and user. Register the model on the panel:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -84,23 +84,23 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Every list of the panel shows a **Views** menu in its **View** menu, beside the column manager. [`halogen:doctor`](../production/doctor.md) names a missing table.
+Each resource list gets **Views** inside **View**. [`halogen:doctor`](../production/doctor.md) reports a missing storage table.
 
 ## What a view keeps
 
-A view keeps everything the list's URL holds apart from the page: its search, column searches, filters, sort, group, tab and page size. It also keeps the [column layout](layout.md#let-users-arrange-their-columns): the columns' visibility, order, pins and widths, and the rows' density.
+Views preserve search, column searches, filters, sort, group, tab and page size. They omit the current page and cursor. They also store the [column layout](layout.md#let-users-arrange-their-columns): visibility, order, pins, widths and density.
 
-Applying a view writes its query to the URL, as every change of the list does, so the address shows what the list holds and a link to it opens the same list. A view's state passes through the table's whitelist as it's saved and again each time it's applied, so a view that names a filter, a column, a sort, a group or a tab the table doesn't have applies without it. A view none of whose filters the table has still keeps the table's default filters off.
+Applying a view writes its query into the URL. The table validates state both when saving and applying it, discarding unavailable filters, columns, sorts, groups and tabs. Even if all saved filter names are unavailable, applying that view suppresses the table's default filters.
 
 ## Save, rename and set a default
 
-From the menu, a user saves the list as a view, saves the list's state into one of their own views, renames, deletes, shares or stops sharing one, and makes it their default. The menu lists the user's own views first and then those colleagues share, each in name order, and marks the view the list shows.
+Users can save the current state, overwrite one of their views, rename or delete it, change its sharing, and choose a default. The menu lists owned views first, then colleagues' shared views, alphabetically within each group. It marks the active query.
 
-A user has at most one default view of a list, and marking another replaces it. A visit to the list without a query, from the navigation, the command palette or a bookmark of the bare list, goes to the default view's query, ahead of the query the browser remembers. The list's own visits stay where they are, so a user who clears the search stays on the cleared list.
+Each user has at most one default per list. A visit to the bare list from navigation, the command palette or a bookmark applies that default before the browser's remembered query. Visits made within the list retain the query the user chose, including a cleared search.
 
 ## Share views with the team
 
-Sharing takes the resource's policy's `share_views` method, which the policy may leave out. Without it, nobody shares a view of the list. With it, the users whom both `view_any` and `share_views` allow share theirs with every user of the panel:
+Add the optional `share_views` policy method to allow sharing. A user needs both `view_any` and `share_views`:
 
 ```rust,standalone_crate {title="src/models/order.rs"}
 # use app::*;
@@ -124,13 +124,13 @@ impl OrderPolicy {
 # fn main() {}
 ```
 
-A colleague applies a shared view or saves a copy, which is theirs. Only its owner changes a view: every change is filtered by the user's key, so a change to another user's view, shared or not, answers `404`.
+Colleagues can apply shared views or save their own copies. Only the owner can modify a view; attempts to modify another user's view return `404`.
 
-In a panel with [tenants](../panels/tenancy.md), each tenant's views stay apart, since a view names the tenant's own records, and a view is shared with the users of its tenant alone. The tenant's key, rather than its slug, ties a view to its tenant, so a renamed tenant keeps its views.
+In a panel with [tenants](../panels/tenancy.md), views belong to the tenant key and are shared only within that tenant. Changing a tenant's slug preserves its views.
 
 ## Leave a list without views
 
-`without_saved_views()` takes the **Views** menu off a list whose state nobody comes back to, or whose searches are private in themselves, such as a list searched by customers' email addresses. Its views' endpoints answer `404`:
+Disable saved views and browser query persistence separately in the resource's `table`:
 
 ```rust,standalone_crate
 # use app::*;
@@ -142,7 +142,7 @@ table.without_saved_views().without_query_persistence()
 # fn main() {}
 ```
 
-`without_query_persistence()` also keeps the browser from remembering the list's last query, so a search for a customer's address is forgotten as soon as the user leaves the list. A guest has no views, so a list open to guests shows no menu.
+`without_saved_views()` removes the menu and makes its endpoints return `404`. `without_query_persistence()` prevents the browser from restoring the last query. Guest users have no saved-view menu.
 
 ## The endpoints
 
@@ -152,7 +152,7 @@ table.without_saved_views().without_query_persistence()
 | `PATCH {panel}/{resource}/saved-views/{id}` | Renames it, saves the list into it, shares it or makes it the default |
 | `DELETE {panel}/{resource}/saved-views/{id}` | Deletes it |
 
-Each sits under the tenant's path in a panel with tenants, behind the list's own `view_any`, and answers with a redirect back to the list. Each change waits until no other request is in flight, so another response doesn't swallow its toast. [Test tables](../testing/tables.md) shows how a test saves, changes and applies views.
+Tenant panels place these routes under the tenant path. Each request checks `view_any` and redirects to the list. Mutations wait for other requests in flight before submitting. [Test tables](../testing/tables.md) demonstrates saving, updating and applying a view.
 
 ## See also
 

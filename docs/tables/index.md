@@ -1,6 +1,6 @@
 ---
 title: Tables
-description: How a resource's list is declared in Rust over typed columns, and how its search, sorts, filters and pages run on the server under the policy.
+description: Declare typed table columns and control how a resource lists, searches, sorts and filters its records.
 type: concept
 related:
   - tables/column-basics
@@ -13,11 +13,18 @@ prerequisites:
 filament: Table
 ---
 
-A resource's List page shows the table that the resource's `table` method builds: its columns, and everything around them that finds and orders records, from the search box to the pager. You declare it once in Rust, and Halogen runs every query it implies on the server, for the user who asks.
+A resource's List page displays the columns and controls declared in its `table` method. Typed columns describe the values; search, sorting, filters and pagination determine which records appear. The server applies the resource's authorization and query scope to each read.
+
+```mermaid
+flowchart LR
+    Declaration["Resource table in Rust"] --> Schema["Authorized schema and records"]
+    Query["URL query"] --> Schema
+    Schema --> List["Rendered list"]
+```
 
 ## A table in a resource
 
-The products list of Shop names each column by a typed model column, and the rest of the chain says what the user may do with it:
+Shop's products list shows the product, its category, its price and its status:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -60,23 +67,23 @@ impl ProductResource {
 # fn main() {}
 ```
 
-`columns` takes a tuple of up to 32 columns of any kinds, or an array or a `Vec` of one kind, and each call adds its columns after those already there.
+`columns` accepts a tuple of up to 32 mixed column types, or an array or `Vec` of one type. Repeated calls add columns in declaration order.
 
 ## Columns are typed
 
-A column names `Product::price`, never the string `"price"`, so a renamed field breaks the build rather than the page. Its options exist only where the value's type suits them: `money("USD")` compiles on a number, `date_time()` on a timestamp or a date, `searchable()` on text, and `IconColumn::boolean()` on a `bool`. Anything else is a compile error that names the column's type. [What the compiler and the boot check catch](../core-concepts/type-safety.md) lists the rest of what's checked before the first request.
+Builders take model columns such as `Product::price`. Their methods follow the value's type: `money` takes a number, `date_time` a date or timestamp, and `searchable` text. Invalid combinations fail to compile. [What the compiler and the boot check catch](../core-concepts/type-safety.md) explains these checks.
 
 ## The server runs the query
 
-Search, sort, filters, tabs, groups and pages all run in the database, through the resource's query. The list's URL holds the whole query, as in `/admin/orders?tab=pending&search=lena&sort=-placed_at&page=2`, so a reload, a bookmark or a link a colleague sends opens the same records. The server reads only what the table declares, such as its sortable columns and its filters, and ignores every other parameter.
+The URL records the list's query, for example `/admin/orders?tab=pending&search=lena&sort=-placed_at&page=2`. Bookmarks and shared links carry that query. The server accepts the searches, sorts and filters the table declares.
 
-Every read goes through the resource's policy and its query scope. A user who may not list orders gets a `403`, a scope that narrows the records narrows the search, the counts and the tabs' badges too, and a column that `visible_when` hides from a user is gone from their page: its values never leave the server, and they can't search, sort or filter by it. [Authorization](../core-concepts/authorization.md) explains why every read checks the policy.
+A policy denial returns `403`. The resource's scope also limits search results, counts and tab badges. Columns withheld by `visible_when` leave the schema and records sent to that user, along with operations on those columns. [Authorization](../core-concepts/authorization.md) explains the policy checks.
 
-The browser keeps each user's last query of every list and the layout of its columns, so a list opened from the sidebar comes back as they left it. [Saved views](saved-views.md) keep a query and a layout under a name, in your database.
+The browser remembers a user's list query and column layout. [Saved views](saved-views.md) store named queries and layouts in your database.
 
 ## Why it works this way
 
-Filament builds a table from string column names and runs it in Livewire. Halogen keeps the same vocabulary, `TextColumn`, `sortable`, `searchable`, `SelectFilter`, but types every column by the model's field, so the options a column offers follow its value. The list is an Inertia page drawn by the [renderer](../core-concepts/frontend.md), so a change of sort or page reloads the records alone, and the query lives in the URL rather than in component state.
+Typed builders let Rust check column names and formatting before a request reaches the panel. The [renderer](../core-concepts/frontend.md) draws an Inertia page, so changing a page or sort can reload the records while keeping the schema. The URL makes the query available to navigation, bookmarks and shared links.
 
 ## See also
 

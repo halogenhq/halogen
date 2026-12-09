@@ -1,6 +1,6 @@
 ---
 title: Filters
-description: How a list's filters narrow its query on the server, show what they keep as chips, and live in the URL.
+description: Narrow resource lists with typed filters whose accepted state appears in the URL and active-filter chips.
 type: concept
 related:
   - tables/filter-basics
@@ -13,7 +13,15 @@ prerequisites:
 filament: Filters
 ---
 
-A filter narrows a list to the records a user is after: the pending orders, the products of one category, the customers who signed up last month. Each filter is a typed builder in the resource's `table`, bound to a column or a relation of the model, and each one becomes a condition on the list's query, which runs on the server under the policy's scope.
+Filters narrow a resource list to records that meet declared conditions. A filter can compare a typed column, follow a relation or call a resource query method. The server combines those conditions with the resource's authorized query scope.
+
+```mermaid
+flowchart LR
+    Controls["Filter controls"] --> URL["URL filter values"]
+    URL --> Checks["Declared filters and validation"]
+    Checks --> Query["Scoped list query"]
+    Query --> Result["Records and active chips"]
+```
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -49,27 +57,27 @@ impl ProductResource {
 
 ## Filters are typed
 
-Every filter names something the compiler or the boot check can verify: a column of the table's model, a relation of that model, a method of the resource that writes the query, the resource's trash, or, for the query builder, constraints over the model's columns. A filter over another model's column doesn't compile, and neither does a filter that can't compare its column's type: a `TernaryFilter` over a `String` column fails with "a ternary filter can't split a column of type `std::string::String`".
+The products list offers statuses, categories and a featured flag. Each declaration names something Rust or the boot check can verify. Filters from another model fail to compile. Unsupported comparisons fail too: a ternary filter on a string reports "a ternary filter can't split a column of type `std::string::String`".
 
 ## The URL holds the filters
 
-The list keeps each filter's state in its URL, as `filter[name]`. A link such as `/admin/products?filter[status]=active&filter[category]=3` opens the same filtered list for whoever follows it, from a bookmark or a colleague's message. A filter of several values repeats its key, `filter[status][]=draft&filter[status][]=active`, and a value of several parts nests under it, as a custom filter's fields do in `filter[price][min]=20`.
+A filter reads `filter[name]`. For example, `/admin/products?filter[status]=active&filter[category]=3` opens the active products in category 3. Multiple choices repeat a key, as `filter[status][]=draft&filter[status][]=active`. Structured values nest under their name, such as `filter[price][min]=20`.
 
-The server reads a `filter[..]` key only when it belongs to a declared filter, and a value only when that filter can use it. One filter takes at most 1,000 values, and a key nested more than 16 levels under the filter's name is dropped, so no query string grows into an unbounded condition. Everything else is ignored, and the list's controls show what the server applied rather than what the URL asked for: a select filter shows only the offered options it applied, and a custom filter only the values its form's rules accepted.
+Only declared filters and usable values apply. Each filter accepts at most 1,000 values, and keys nested beyond 16 levels are dropped. Controls reflect the accepted state: selects retain offered choices and custom forms retain validated input.
 
 ## What the user sees
 
-Each filter in effect has a chip under the list's toolbar, whichever [layout](filter-layout.md) the table chose. The chip says what the filter keeps, as "Status: Draft, Active" or "Placed from 2026-11-01", and its button removes the filter. Reset puts every filter back to its default and empties the searches.
+Active filters display removable chips beneath the toolbar in every [layout](filter-layout.md). A chip describes its restriction, such as **Status: Draft, Active**. **Reset** restores default filters and clears searches.
 
-A filter can open the list already filtered with a `default`, which applies whenever the URL sets none of the table's filters, as when the list first opens. A [saved view](saved-views.md) keeps the filters with the rest of the list's query, and goes through the same checks each time it applies, so a view that names a filter the table has since dropped applies without it.
+Defaults apply when the URL sets none of the table's filters. Explicitly removing all chips leaves the list unfiltered. [Saved views](saved-views.md) retain filters alongside the rest of the query and validate them again when applied.
 
 ## Filters follow authorization
 
-A column that the user may not see takes its filter with it: a column hidden by `visible_when` or `hidden` leaves no filter on its column on that user's page, and a query builder drops its constraints on that column, so nobody filters by what they may not read. A relationship filter offers only the related records that the related model's resource lets the user see.
+Withholding a model column through `visible_when` or `hidden` removes filters on that attribute unless another visible declaration exposes it. Query builders remove constraints on withheld columns. Relationship choices come from the related resource's authorized scope.
 
 ## Why it works this way
 
-Filament keeps a table's filters in its Livewire component, and offers `persistFiltersInSession()` to keep them across visits. Halogen's lists are Inertia pages, so the URL is the state: a reload, the back button and a shared link all land on the same filtered list, and the server checks every value against the declared filters on every request. Typed filters move most mistakes to compile time, where Filament finds them when the page runs.
+The URL gives navigation, reloads and shared links the same query state. Typed declarations restrict what a request can ask, and server checks apply those restrictions on every read. Browser controls cannot expand the declared query surface.
 
 ## See also
 

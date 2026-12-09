@@ -1,6 +1,6 @@
 ---
 title: Edit records in the table
-description: Let users change a value in its cell with a toggle, a checkbox, a select or an input, guarded by the same policy, rules and version check as the edit page.
+description: Edit individual record values from table cells under the form rules, record policy and version check.
 type: how-to
 related:
   - tables/toggle-column
@@ -13,13 +13,13 @@ prerequisites:
 filament: Editable columns
 ---
 
-Let an admin feature a product, change its status or correct its stock from the products list, without opening each product.
+Let catalog admins change product flags, statuses and stock counts directly in the list.
 
-Before you start: a resource whose form edits the columns you want to edit in the list, as in [Create a resource](../resources/create-a-resource.md).
+Before you start: [Create a resource](../resources/create-a-resource.md) whose form edits the columns you want to expose in cells.
 
 ## Add editable columns
 
-Four columns draw a control in each cell that writes the record: [`ToggleColumn`](toggle-column.md) and [`CheckboxColumn`](checkbox-column.md) write a `bool`, [`SelectColumn`](select-column.md) writes one of its options, and [`TextInputColumn`](text-input-column.md) writes text, a number, a `Decimal` or an IP address:
+Use [`ToggleColumn`](toggle-column.md) or [`CheckboxColumn`](checkbox-column.md) for a boolean, [`SelectColumn`](select-column.md) for an option, and [`TextInputColumn`](text-input-column.md) for text, numbers, decimals or IP addresses:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -58,34 +58,34 @@ impl ProductResource {
 # fn main() {}
 ```
 
-A toggle and a checkbox write as they change. A select writes the option the user picks. An input writes when the user leaves it or presses Enter, if the text changed, and Escape puts the record's value back. A number input asks for a number, and an empty input writes `NULL` on a nullable column.
+Switches and checkboxes save on change; selects save on selection. Inputs save changed text on blur or Enter, and Escape restores the record's value. Clearing a nullable input writes `NULL`.
 
 ## What guards a cell's write
 
-A cell writes through the resource's form field of the same name, with `PATCH /admin/products/{product}/columns/{column}`. The write is the edit page's save of that one field, so everything that guards the edit page guards the cell:
+Each cell sends `PATCH /admin/products/{product}/columns/{column}` through the form field with the same name. The write checks:
 
-- the policy's `update` for the record: here only an admin changes the catalog, and a member of the staff sees the controls disabled;
-- the field's rules, its `visible_to` and its `editable_by` (see [Control who sees and changes a field](../forms/field-authorization.md));
-- the [hooks](../resources/lifecycle-hooks.md) and the write events of a save;
-- the record's version: the row carries the version the list loaded, and a write over a change made since then writes nothing (see [Handle concurrent edits](../resources/stale-saves.md)).
+- the record policy's `update` ability;
+- the field's rules, `visible_to` and `editable_by`, described in [Control who sees and changes a field](../forms/field-authorization.md);
+- the save's [hooks](../resources/lifecycle-hooks.md) and write events;
+- the row version loaded with the list, described in [Handle concurrent edits](../resources/stale-saves.md).
 
-The form must therefore have a field of the column's name that its edit page writes, or the panel refuses to boot and names the column:
+The field must participate in edit-page writes. A missing or unwritable field fails at boot:
 
 ```text
 ProductResource's ToggleColumn `featured` writes through the form's field of its name, which the form must have and its edit page write
 ```
 
-A [nested resource](../resources/nested-resources.md) edits its records on their own pages, so an editable column in its table stops the boot too. A select's value must be one of its options, or the server refuses it with "The selected status is invalid.", as it refuses any value that isn't an option.
+Editable columns are also rejected on [nested resources](../resources/nested-resources.md). A select accepts only enabled options; an invalid status returns "The selected status is invalid."
 
 ## What the user sees
 
-The value the user picks shows at once while the write is under way, and a toast confirms the save, "Product saved" above the record's title. After the write, the list reloads the written row alone. A write that fails rolls the cell back and screen readers hear why:
+Cells display optimistic values while the request runs. A successful save shows "Product saved" with the record title and reloads that row. A failure restores the cell and announces the error:
 
-- a value that the field's rules refuse shows their error under the control;
-- a record that changed since the list loaded brings the toast "The product changed since you opened it." and shows the record as it stands;
-- a policy that denies the write answers `403`.
+- Validation errors appear beneath the control.
+- A stale row shows "The product changed since you opened it." and refreshes the record.
+- A policy denial returns `403`.
 
-`without_optimistic()` on the column shows the value only once the server has saved it, for a write whose outcome the user should wait for:
+Use `without_optimistic()` to wait for the server response before displaying the chosen value:
 
 ```rust,standalone_crate
 # use app::*;
@@ -97,19 +97,17 @@ SelectColumn::new(Product::status).enum_options().without_optimistic()
 # fn main() {}
 ```
 
-A cell's write waits for the requests in flight, as every write in the panel does, so it never overtakes a save. Its toast has no **Undo**: the previous value is one click away in the cell itself. A change that needs an undo is an action's job, as [Let users undo](../actions/undo.md) shows.
+Cell writes wait for requests in flight. Their toasts have no **Undo**. For changes that need an undo operation, use an action as described in [Let users undo](../actions/undo.md).
 
 ## Where cells stay read-only
 
-Each control is named by its column's header for screen readers, and keeps its own clicks: an editable column never carries the row's link, and a click on its control never opens, selects or expands the row. The control shows its value disabled where the user can't write it:
+Controls use the column header as their accessible name. Their clicks do not open, select or expand the row.
 
-- on a row whose record the policy's `update` refuses;
-- in a [read-only table](layout.md#make-a-table-read-only-for-some-users);
-- in the tables that other pages embed, a [table widget's](../dashboards-and-widgets/table-widgets.md) and a [relation manager's](../resources/relation-managers.md).
+Controls are disabled when the record's `update` ability denies the write, when the table is [read-only](layout.md#make-a-table-read-only-for-some-users), or when embedded in a [table widget](../dashboards-and-widgets/table-widgets.md) or [relation manager](../resources/relation-managers.md).
 
 ## Test a cell's write
 
-`update_column` sends a cell's write as the user would:
+Use `update_column` to send the cell request:
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;

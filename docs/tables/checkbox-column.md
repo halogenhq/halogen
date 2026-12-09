@@ -1,6 +1,6 @@
 ---
 title: CheckboxColumn
-description: An editable table column that shows a boolean as a checkbox, which writes the record when the user checks or clears it.
+description: Edit a boolean record value through a table checkbox and the matching form field.
 type: reference
 related:
   - tables/editable-cells
@@ -12,7 +12,7 @@ prerequisites:
 filament: CheckboxColumn
 ---
 
-`CheckboxColumn` is an editable table column: it shows a `bool` as a checkbox in each row, and checking or clearing the box writes the record.
+`CheckboxColumn` edits a boolean value with a checkbox in each row.
 
 ## Usage
 
@@ -46,17 +46,15 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The checkbox writes through the form's field of the same column, as the edit page's save of that one field, under the same checks: the policy's `update`, the field's rules and `editable_by`, the save's hooks and events, and the row's version. The box changes at once, the toast "Product saved" confirms the write, and a write that fails puts the box back. Where the policy refuses the update, as it does the staff, the box shows disabled.
+Checking or clearing the box saves through the form field for the same column. It displays the change optimistically and restores the value on failure. Users denied update access see a disabled control.
 
-A checkbox and a [`ToggleColumn`](toggle-column.md) write the same way. A checkbox takes less room and reads as a list of choices, which suits a column of many checks; a switch reads as a setting that takes effect.
-
-[Edit records in the table](editable-cells.md) explains the write, its errors and its conflicts for every editable column.
+[`ToggleColumn`](toggle-column.md) performs the same write with a switch. [Edit records in the table](editable-cells.md) explains shared authorization, validation and conflict handling.
 
 **Binds to:** `bool`.
 
-**Compiles only on a `bool` column**, with the same error as [`ToggleColumn`](toggle-column.md#usage): "a boolean component can't show a column of type …".
+**Compiles only on:** non-null booleans, with the [boolean type error](toggle-column.md#usage) on unsupported values.
 
-**Fails at boot without its field.** The form must have a field of the column's name that its edit page writes, here the `Checkbox` of `featured`, or the panel refuses to boot with:
+The form must contain a field with the same name that participates in edit writes. Otherwise boot fails:
 
 ```text
 ProductResource's CheckboxColumn `featured` writes through the form's field of its name, which the form must have and its edit page write
@@ -69,13 +67,13 @@ ProductResource's CheckboxColumn `featured` writes through the form's field of i
 | [`without_optimistic`](#without_optimistic) | | Changes the box only once the server saved |
 | [`sortable`](#sortable) | | Lets users sort by the column |
 
-`CheckboxColumn` also takes every [column option](column-basics.md). Screen readers name each checkbox by the column's header.
+`CheckboxColumn` also accepts the shared [column options](column-basics.md). The column header supplies each checkbox's accessible name.
 
 ## Writing
 
 ### `without_optimistic`
 
-Changes the box only once the server has saved the record, rather than at once.
+Waits for a successful server response before displaying the changed value.
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -91,11 +89,13 @@ CheckboxColumn::new(Product::featured).without_optimistic();
 
 ### `sortable`
 
-Lets users sort the list by the column, `false` before `true` in ascending order. [Sort a table](sort.md) covers the sort levels. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.CheckboxColumn.html#method.sortable)
+Enables sorting by the boolean value, with `false` before `true` ascending. [Sort a table](sort.md) explains additional levels.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.CheckboxColumn.html#method.sortable)
 
 ## Testing
 
-`update_column` sends the write that checking the box sends. A user whom the policy refuses gets a `403`, and the record stays as it was:
+Send the cell request with `update_column`. A denied update returns `403` without changing the record. [Test tables](../testing/tables.md) covers version arguments.
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -117,8 +117,6 @@ async fn the_staff_cant_feature_a_product(app: Application) -> laravel::Result<(
     Ok(())
 }
 ```
-
-[Test tables](../testing/tables.md) covers the versions a write sends.
 
 ## See also
 

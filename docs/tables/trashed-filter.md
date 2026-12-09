@@ -1,6 +1,6 @@
 ---
 title: TrashedFilter
-description: A table filter that brings a soft-deleting resource's trash into view, beside the other records or alone, to restore or delete for good.
+description: Include or isolate soft-deleted records in a resource list.
 type: reference
 related:
   - resources/soft-deletes
@@ -12,7 +12,7 @@ prerequisites:
 filament: TrashedFilter
 ---
 
-`TrashedFilter` is a table filter that shows the records in a resource's trash, beside the others or alone. A resource that [soft-deletes](../resources/soft-deletes.md) its records moves what it deletes to the trash rather than out of the database, and its list leaves the trash out until this filter brings it back into view.
+`TrashedFilter` controls whether a soft-deleting resource lists active records, deleted records or both.
 
 ## Usage
 
@@ -55,9 +55,9 @@ impl ProductResource {
 # fn main() {}
 ```
 
-An admin deletes a product by mistake. Another admin picks "Only deleted records" under "Deleted products", finds it, and restores it. The orders that hold the product kept it all along, since the trash is a time in `deleted_at`, not a missing row.
+An authorized user can locate a deleted product and restore it from the trash. [Delete, trash and restore records](../resources/soft-deletes.md) explains how `deleted_at` retains the record until force deletion.
 
-The filter offers three choices in the panel's words:
+The control offers these choices; its chip repeats the selected label:
 
 | Choice | In the URL | Lists |
 |---|---|---|
@@ -65,11 +65,9 @@ The filter offers three choices in the panel's words:
 | "With deleted records" | `filter[trashed]=1` or `true` | Every record, the trash included |
 | "Only deleted records" | `filter[trashed]=0` or `false` | The trash alone |
 
-Its chip reads as its choice does, as "Deleted products: Only deleted records".
+**Binds to:** the resource's configured nullable timestamp column, such as `Product::deleted_at`. The filter itself takes no column.
 
-**Binds to:** the trash of the table's resource, which `soft_deletes` names: a nullable `Option<Timestamp>` column such as `Product::deleted_at`. The filter has no column of its own.
-
-**Fails at boot on a resource that deletes for good.** A resource without `soft_deletes` has no trash to show, and the panel refuses to boot with:
+A resource without `soft_deletes` fails the boot check:
 
 ```text
 ProductResource's `TrashedFilter` lists the trash, and the resource deletes its records for good: soft-delete them with `soft_deletes = Product::deleted_at`
@@ -77,17 +75,13 @@ ProductResource's `TrashedFilter` lists the trash, and the resource deletes its 
 
 ## Options
 
-`TrashedFilter::new()` takes no options of its own. It takes every [filter option](filter-basics.md) but `default`, since a list always opens without its trash:
-
-| Method | Takes | Does |
-|---|---|---|
-| `label` | words or a catalog key | Names what the trash holds, "Trashed" by default |
-| `name` | `&'static str` | The key it reads, `trashed` by default |
-| `always_on` | | Keeps it on screen |
+`TrashedFilter::new()` has no specialized options. It accepts shared [filter options](filter-basics.md) except `default`; lists start outside the trash.
 
 ## Restoring and deleting for good
 
-A record that the filter lists from the trash offers the built-in **Restore** and **Force delete** where the table's record actions include them, as above, and doesn't offer **Delete**. Each runs under its policy method, which a resource with `soft_deletes` must have:
+Trashed rows can offer **Restore** and **Force delete** when declared as record actions. They do not offer **Delete**. A soft-deleting resource's policy must define `restore` and `force_delete`; Shop permits these to admins.
+
+[Delete, trash and restore records](../resources/soft-deletes.md) covers action placement, bulk operations and restore toasts.
 
 ```rust,standalone_crate {title="src/models/product.rs"}
 # use app::*;
@@ -117,11 +111,11 @@ impl ProductPolicy {
 # fn main() {}
 ```
 
-Shop's `ProductPolicy` has both, for admins. [Delete, trash and restore records](../resources/soft-deletes.md) covers the delete's toast with its **Restore**, the bulk actions and what a force delete removes. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TrashedFilter.html)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TrashedFilter.html)
 
 ## Testing
 
-`query` sets the filter by its key, `filter[trashed]`, with `0` for the trash alone:
+Request `filter[trashed]=0` to list only deleted records. [Test resource pages and writes](../testing/resources.md) covers restore and force-delete assertions.
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -151,8 +145,6 @@ async fn the_trash_lists_the_deleted_products_alone(
     Ok(())
 }
 ```
-
-[Test resource pages and writes](../testing/resources.md) covers restoring and deleting for good in a test.
 
 ## See also
 

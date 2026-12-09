@@ -1,6 +1,6 @@
 ---
 title: TernaryFilter
-description: A table filter that asks a yes-or-no question about a boolean or a nullable column, or a condition of your own, and lets the user leave it open.
+description: Filter boolean values, nullable columns or query conditions with yes, no and unrestricted choices.
 type: reference
 related:
   - tables/filter-basics
@@ -12,7 +12,7 @@ prerequisites:
 filament: TernaryFilter
 ---
 
-`TernaryFilter` is a table filter that asks a yes-or-no question, which the user may also leave open: "Featured?", "Shipped?", "Has ordered?".
+`TernaryFilter` offers yes, no and unrestricted choices for a column or resource query method.
 
 ## Usage
 
@@ -46,13 +46,13 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The filter offers three choices: "Shipped or not", which keeps every order, then "Shipped" and "Not shipped yet". `Order::shipped_at` is an `Option<Timestamp>`, so the question is whether it holds a value: yes keeps the orders that have a shipping time, and no those that don't. The chip above the list reads "Shipped: Not shipped yet" while the filter applies.
+The shipped filter asks whether `Order::shipped_at` holds a value. Its choices keep every order, shipped orders or orders awaiting shipment. An active chip describes the selected restriction.
 
-In the URL, `filter[shipped_at]=1` or `true` stands for yes and `0` or `false` for no. Any other value leaves the list unfiltered by it.
+The URL uses `1` or `true` for yes and `0` or `false` for no. Other values leave the filter unrestricted.
 
-**Binds to:** `bool`, on its value; `Option<bool>`, on its value, so no finds `false` rather than null; any other `Option<T>`, on whether it holds a value. [`TernaryFilter::query`](#ternaryfilterquery) binds to a method of the resource instead.
+**Binds to:** `bool` and `Option<bool>` by their boolean value; other `Option<T>` columns by presence. On `Option<bool>`, no matches `false`, not null. [`TernaryFilter::query`](#ternaryfilterquery) delegates to a resource method.
 
-**Compiles only on those columns.**
+**Compiles only on:** boolean or nullable columns.
 
 <details>
 <summary>A <code>TernaryFilter</code> on a text column</summary>
@@ -82,25 +82,31 @@ error[E0277]: a ternary filter can't split a column of type `std::string::String
 | [`default`](#default) | `bool` | Opens the list on the yes or the no records |
 | [`TernaryFilter::query`](#ternaryfilterquery) | a name | Leaves the answer to a method of the resource |
 
-`TernaryFilter` also takes every [filter option](filter-basics.md): `label`, `name` and `always_on`.
+`TernaryFilter` also accepts the shared [filter options](filter-basics.md).
 
 ## Choices
 
 ### `placeholder`
 
-Names the choice that leaves the question open and keeps every record. It reads "All" unless set. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.placeholder)
+Labels the unrestricted choice. Its default text is **All**.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.placeholder)
 
 ### `true_label`
 
-Names the choice that keeps the `true` records, or those with a value. It reads "Yes" unless set. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.true_label)
+Labels the yes choice, which defaults to **Yes**. Its matching behavior follows the bound column's type.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.true_label)
 
 ### `false_label`
 
-Names the choice that keeps the `false` records, or those without a value. It reads "No" unless set. Words that fit the question read better than yes and no: "With a phone" and "Without a phone" for a customer's phone. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.false_label)
+Labels the no choice, which defaults to **No**. Use wording suited to the question, such as **Without a phone** for an optional phone number.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.false_label)
 
 ### `default`
 
-Opens the list on the yes records with `default(true)`, or on the no records with `default(false)`, whenever its URL sets none of the table's filters. The products list opens on the featured products this way, which is what the store's home page shows:
+Applies yes with `default(true)` or no with `default(false)` when the URL sets none of the table's filters.
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -116,7 +122,9 @@ TernaryFilter::<Product>::new(Product::featured)
 
 ## TernaryFilter::query
 
-Some questions reach beyond a column, such as whether a customer has ever ordered, which only the customer's orders know. `TernaryFilter::query("has_orders")` reads `filter[has_orders]` and leaves the answer to the resource's method marked `#[ternary("has_orders")]`:
+Names a method marked `#[ternary]` to implement a question such as whether a customer has orders. The method receives the query, user and `Option<bool>` choice, then returns the narrowed query.
+
+It runs for every list query. `Some(true)` and `Some(false)` represent the two restrictions; `None` covers unrestricted or invalid input, and usually returns the query unchanged. Unpaired methods and declarations fail at boot.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -162,10 +170,6 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The method receives the list's query, the user and the choice as an `Option<bool>`: `Some(true)` for yes, `Some(false)` for no, and `None` while the question is open or the URL holds a value that is neither. It returns the narrowed query. It runs on every list query, so its `None` arm says what the open question keeps, usually every record.
-
-`#[halogen::resource]` pairs the filters with their methods, and the panel refuses to boot when one lacks the other:
-
 ```text
 CustomerResource can't apply `TernaryFilter::query("has_orders")`: add a `#[ternary("has_orders")]` method
 CustomerResource's `#[ternary("has_orders")]` method applies nothing: add `TernaryFilter::query("has_orders")` to `table()`
@@ -175,7 +179,7 @@ CustomerResource's `#[ternary("has_orders")]` method applies nothing: add `Terna
 
 ## Testing
 
-`filter` sets the filter by its typed column, and `filter_named` sets one by name, as a `TernaryFilter::query` needs:
+Use `filter` for a typed column or `filter_named` for the query constructor. [Test tables](../testing/tables.md) covers response assertions.
 
 ```rust,no_run,test_harness {title="tests/customers.rs"}
 use app::admin::resources::CustomerResource;
@@ -204,8 +208,6 @@ async fn the_list_finds_the_customers_who_never_ordered(
     Ok(())
 }
 ```
-
-[Test tables](../testing/tables.md) covers the other helpers.
 
 ## See also
 

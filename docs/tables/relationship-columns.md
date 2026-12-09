@@ -1,6 +1,6 @@
 ---
 title: Relationship and aggregate columns
-description: Columns that show a related record's value, count or sum up related records, or compute a value from the record, with how each sorts and searches.
+description: Display related values, relation aggregates and computed values with typed TextColumn constructors.
 type: reference
 related:
   - tables/text-column
@@ -14,11 +14,9 @@ filament: TextColumn
 roadmap: [P26]
 ---
 
-`TextColumn` has six constructors beyond `new`: one follows a relation to a related record's column, four sum up the records a relation leads to, and one computes a value from the record in Rust.
+Relationship and aggregate constructors let `TextColumn` display related data or values computed from a record.
 
 ## Usage
-
-The orders list names each order's customer, counts its lines and adds up its units:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -52,9 +50,11 @@ impl OrderResource {
 # fn main() {}
 ```
 
-A relation is a relation method of the model, written as a path, as `Order::customer`, and the column takes its type from it: `Customer::name` must be a column of the related model, or the code doesn't compile. In a `#[halogen::resource]` table, the macro names each column after its relation: `customer__name`, `items_count`, `items_exists`, `items_sum_quantity` and `items_avg_quantity`. Those names are what the URL's `sort` and the records' JSON carry.
+The orders table displays customer names, item counts and quantities through typed relations. A title column must belong to the related model.
 
-Whatever the number of rows, a page reads its related records, or each aggregate, in one more query, never one per row.
+**Binds to:** a declared model relation, or the record passed to a computed closure. The resource names relation columns `customer__name`, `items_count`, `items_exists`, `items_sum_quantity` and `items_avg_quantity`; those names appear in record JSON and sort parameters.
+
+A page batches each related-value or aggregate read into an additional query rather than querying per row.
 
 ## Options
 
@@ -67,11 +67,17 @@ Whatever the number of rows, a page reads its related records, or each aggregate
 | [`TextColumn::avg`](#textcolumnavg) | Their average | No | No |
 | [`TextColumn::computed`](#textcolumncomputed) | What a closure computes from the record | With `sortable_by` | With `searchable_by` |
 
-Each takes the formatting options of [`TextColumn`](text-column.md) that suit its value, such as `money` on a sum, and every [column option](column-basics.md).
+These constructors accept the [`TextColumn`](text-column.md) formatting methods supported by their result type and the shared [column options](column-basics.md).
 
 ## TextColumn::relationship
 
-Follows a relation and shows a column of the related record, or a blank cell when there is none:
+Displays a related model column, with an empty cell when no record is related.
+
+`sortable()` requires `#[belongs_to]` and joins the related table; other sortable relation types fail at boot. `sort_collation` controls text ordering.
+
+Text search supports any relation. Foreign-key relations can use up to 1,000 matching related keys (`MAX_RELATED_MATCHES`); larger results and other relation types use a subquery. Individual search and folding options follow [Search a table](search.md).
+
+`url_to_related()` uses the related record's authorized page URL, as described in [Column basics](column-basics.md#url_to_related).
 
 ```rust,standalone_crate
 # use app::*;
@@ -83,12 +89,6 @@ TextColumn::relationship(Order::customer, Customer::name).label("Customer")
 # fn main() {}
 ```
 
-`sortable()` sorts through a `#[belongs_to]` relation alone, whose foreign key the record holds, by joining the related table. A sortable relationship column through any other kind of relation stops the panel's boot. `sort_collation` sets how its text sorts, as on any text column.
-
-`searchable()` searches through any kind of relation. The list reads the keys of up to 1,000 related records that contain the word (`MAX_RELATED_MATCHES`) and keeps the records whose foreign key is one of them, through the foreign key's index. Past that many, or through a relation whose key isn't on the record, it uses a subquery. `searchable_individually()`, `without_global_search()` and `without_search_folding()` work as on a plain column (see [Search a table](search.md)).
-
-`url_to_related()` links the cell to the related record's page, as [Column basics](column-basics.md#url_to_related) shows:
-
 ```rust,ignore
 TextColumn::relationship(Order::customer, Customer::name).url_to_related()
 ```
@@ -97,7 +97,7 @@ TextColumn::relationship(Order::customer, Customer::name).url_to_related()
 
 ## TextColumn::count
 
-Counts the related records, the one aggregate a user can sort by:
+Counts related records. This aggregate can be sortable, except in cursor-paginated tables, where the boot check rejects it.
 
 ```rust,standalone_crate
 # use app::*;
@@ -109,11 +109,11 @@ TextColumn::count(Customer::orders).label("Orders").sortable()
 # fn main() {}
 ```
 
-A cursor-paginated table can't sort by a count, which the panel checks at boot. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.count)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.count)
 
 ## TextColumn::exists
 
-Tells whether there is at least one related record, as **Yes** or **No** in the viewer's language. [`IconColumn::exists`](icon-column.md) tells it with a check or a cross.
+Displays localized **Yes** or **No** for whether a relation contains any record. [`IconColumn::exists`](icon-column.md) represents the same result with an icon.
 
 ```rust,standalone_crate
 # use app::*;
@@ -129,7 +129,7 @@ TextColumn::exists(Product::order_items).label("Ever sold")
 
 ## TextColumn::sum
 
-Adds up a number column of the related records, and shows 0 for a record without any:
+Totals an integer, float or `Decimal` column across related records. Records without related values display zero.
 
 ```rust,standalone_crate
 # use app::*;
@@ -141,11 +141,11 @@ TextColumn::sum(Customer::orders, Order::total).label("Spent").money("USD")
 # fn main() {}
 ```
 
-The summed column must be a number, an integer, a float or a `Decimal`. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.sum)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.sum)
 
 ## TextColumn::avg
 
-Averages a number column of the related records, and stays blank when none of them has a value:
+Averages a numeric column across related records. The result is empty when no related value contributes.
 
 ```rust,standalone_crate
 # use app::*;
@@ -161,7 +161,11 @@ TextColumn::avg(Customer::orders, Order::total).label("Average order").money("US
 
 ## TextColumn::computed
 
-Shows what a closure computes from the whole record, under a name of its own, which also gives its default label. Name it apart from the table's other columns and the model's attributes. The closure runs on the server for each row of the page:
+Runs a Rust closure for each returned record and displays its result under the supplied name. Keep that name distinct from model attributes and other table columns.
+
+Use `sortable_by` to sort by underlying model columns in sequence and `searchable_by` to search underlying model columns. Repeated calls can add columns of different types. `searchable_individually` and `without_global_search` control the computed column's search input.
+
+A [client-side table](client-side.md#sort-and-search-in-the-browser) cannot use `sortable_by`, because its sorting operates on each displayed column's own value.
 
 ```rust,standalone_crate
 # use app::*;
@@ -178,17 +182,34 @@ TextColumn::computed("contact", |customer: &Customer| {
 # fn main() {}
 ```
 
-A computed value has no database column, so its sort and search name the model columns it comes from:
-
-- `sortable_by([..])` sorts by those columns in turn. Call it again to add columns of another type.
-- `searchable_by([..])` searches in those columns, as here the phone, an `Option<String>`, and the email, a `String`, in two calls.
-- `searchable_individually()` and `without_global_search()` give it a search box of its own.
-
-A [client-side table](client-side.md#sort-and-search-in-the-browser) sorts only by a column's own value, so a computed column's `sortable_by` stops its boot. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.computed)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.computed)
 
 ## Testing
 
-`assert_computed_column_exists("contact")` asserts that a list has a computed column, which no model column names, and `assert_table_column_exists` the others. A test sorts by a relationship or computed column with `sort_relationship` and `sort_computed` on `app.halogen()`. [Test tables](../testing/tables.md) has the samples.
+Use `assert_computed_column_exists("contact")` for named computed columns and `assert_table_column_exists` for model columns. `sort_relationship` and `sort_computed` request those sort kinds. [Test tables](../testing/tables.md) provides examples.
+
+```rust,no_run,test_harness {title="tests/tables.rs"}
+use app::admin::resources::OrderResource;
+use app::models::{Order, User};
+use halogen::testing::prelude::*;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn the_list_exposes_its_declared_values(
+    app: Application,
+) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let _record = Order::factory().create().await?;
+
+    app.halogen()
+        .index::<OrderResource>()
+        .acting_as(&user)
+        .await
+        .assert_halogen()
+        .equals("records.data.0.items_count", 0);
+    Ok(())
+}
+```
 
 ## See also
 
