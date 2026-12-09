@@ -35,6 +35,11 @@ pub struct TextInput {
     /// The mask that the input shows its value through, which the value itself doesn't hold.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mask: Option<Mask>,
+    /// The ISO 4217 code of the currency of a money input, as in `"VND"`. The input reads and
+    /// groups the amount in the page's formatting locale, with the currency's decimal places, shows
+    /// the currency's symbol where the locale writes it, and keeps a JSON number.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub currency: Option<String>,
     /// Whether a button beside the input copies its value to the clipboard.
     #[serde(default, skip_serializing_if = "is_false")]
     pub copyable: bool,
@@ -105,8 +110,9 @@ pub enum Mask {
     /// shown where it stands, as the spaces of `9999 9999`. The value holds only what was typed in
     /// the slots, and must fill every one.
     Pattern(String),
-    /// A sum of money in a number column: the input groups the digits by three with `thousands` and
-    /// shows up to `precision` digits after `decimal`, while the value stays a JSON number.
+    /// A sum of money in a number column, with fixed separators whatever the page's locale: the
+    /// input groups the digits by three with `thousands` and shows up to `precision` digits after
+    /// `decimal`, while the value stays a JSON number. An input's `currency` reads the locale's.
     #[serde(rename_all = "camelCase")]
     Money {
         /// The character between groups of three digits, such as `,`.
@@ -245,7 +251,7 @@ mod tests {
     }
 
     #[test]
-    fn masks_autofill_and_suggestions_round_trip() {
+    fn money_masks_autofill_and_suggestions_round_trip() {
         let fee = round_trip(BuiltinComponent::TextInput(TextInput {
             field: field("fee"),
             input_type: Some(TextInputType::Number),
@@ -264,6 +270,13 @@ mod tests {
                 &json!(true)
             )
         );
+        let price = round_trip(BuiltinComponent::TextInput(TextInput {
+            field: field("price"),
+            input_type: Some(TextInputType::Number),
+            currency: Some("VND".into()),
+            ..TextInput::default()
+        }));
+        assert_eq!(price["currency"], json!("VND"));
         let city = round_trip(BuiltinComponent::TextInput(TextInput {
             field: field("city"),
             autocomplete: Some(Autocomplete::AddressLevel2),

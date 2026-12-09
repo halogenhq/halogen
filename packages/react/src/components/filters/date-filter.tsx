@@ -23,7 +23,7 @@ import { INPUT, POPUP, TIME_SEGMENTS } from '@/components/fields/date-time-picke
 import type { FilterProps } from '@/components/filters/filter-select';
 import { Button } from '@/components/ui/button';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
-import { useTimeZone } from '@/lib/format';
+import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
 /** The catalog's name of each preset. */
@@ -54,6 +54,7 @@ const TIME = cn(
 export function DateFilter({ filter, value, onChange, labelId }: FilterProps) {
     const t = useTranslator();
     const timeZone = useTimeZone();
+    const locale = useFormattingLocale();
     const today = todayIn(timeZone);
     const [from, until] = dateRange(value).map(splitEnd);
     const range = from.date && until.date ? ([from.date, until.date] as [string, string]) : null;
@@ -77,6 +78,7 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps) {
 
     return (
         <DatePicker
+            locale={locale}
             mode="range"
             value={range}
             onValueChange={(next) => {
@@ -121,6 +123,7 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps) {
                             </div>
                             {hasTime && (
                                 <TimeInput
+                                    locale={locale}
                                     aria-label={timeLabel}
                                     granularity="minute"
                                     value={end.time}

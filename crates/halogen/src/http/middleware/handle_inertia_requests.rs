@@ -103,6 +103,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             login_field: U::LOGIN_FIELD.into(),
             locale: locale.clone(),
             timezone: i18n::timezone_name(),
+            formatting_locale: i18n::formatting_locale(),
             navigation: Vec::new(),
             // The browser writes the cookie, `false` once the user collapses the sidebar.
             sidebar: self

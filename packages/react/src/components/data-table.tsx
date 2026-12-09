@@ -416,6 +416,7 @@ function ListTable({
         savedViews?: SavedViews | null;
     }>().props;
     const t = useTranslator();
+    const formattingLocale = panel.formattingLocale;
     const base = `${panel.path}/${resource.slug}`;
     const key = (record: ResourceRecord) => recordKey(resource, record);
     const allows = (record: ResourceRecord, ability: RecordAbility) => can[key(record)]?.includes(ability) ?? false;
@@ -832,7 +833,7 @@ function ListTable({
     const groupSpec = tableGroups.find((group) => group.name === query.group?.name);
     /** The props of a group's row or heading: its title, and whether it collapses its records. */
     const groupProps = (group: RecordGroup) => ({
-        title: groupTitle(group, groupSpec, t),
+        title: groupTitle(group, groupSpec, t, formattingLocale),
         collapsible: !!groupSpec?.collapsible,
         collapsed: isCollapsed(group),
         onToggle: () =>
@@ -1302,7 +1303,7 @@ function ListTable({
                                             <DataTableCards
                                                 label={
                                                     run.group
-                                                        ? groupTitle(run.group, groupSpec, t)
+                                                        ? groupTitle(run.group, groupSpec, t, formattingLocale)
                                                         : (heading ?? resource.navigationLabel)
                                                 }
                                                 records={run.rows.map((row) => row.original)}
@@ -1488,7 +1489,12 @@ function ListTable({
                                                                     colSpan={visibleColumns}
                                                                     className="h-10 bg-inset"
                                                                 >
-                                                                    {groupTitle(run.group, groupSpec, t)}
+                                                                    {groupTitle(
+                                                                        run.group,
+                                                                        groupSpec,
+                                                                        t,
+                                                                        formattingLocale,
+                                                                    )}
                                                                 </TableCell>
                                                             </TableRow>
                                                         }

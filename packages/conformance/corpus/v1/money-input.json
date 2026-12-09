@@ -1,0 +1,39 @@
+{
+    "description": "TextInput::money: an amount of money in the page's formatting locale.",
+    "cases": [
+        {
+            "name": "an amount of money, read and grouped in the page's formatting locale beside its currency's symbol",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "inputMode": "decimal",
+                        "name": "fee",
+                        "label": "Fee",
+                        "required": false,
+                        "type": "number",
+                        "currency": "USD",
+                        "nullable": true
+                    }
+                ]
+            },
+            "record": {
+                "fee": 1250.5
+            },
+            "expect": [
+                {
+                    "role": "spinbutton",
+                    "name": "Fee"
+                },
+                {
+                    "text": "$"
+                }
+            ]
+        }
+    ]
+}

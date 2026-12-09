@@ -23,7 +23,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { copyText } from '@/lib/clipboard';
-import { useLocale, useTimeZone } from '@/lib/format';
+import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
 export const TEXT_SIZES: Record<TextSize, string> = { xs: 'text-xs', sm: 'text-sm', md: 'text-base', lg: 'text-lg' };
@@ -64,6 +64,7 @@ export function TextColumnCell({
 }: ColumnCellProps<TextColumn> & { link?: RowLinkWrapper }) {
     const t = useTranslator();
     const timeZone = useTimeZone();
+    const locale = useFormattingLocale();
     const [expanded, setExpanded] = useState(false);
     const wrap = link ?? ((content: ReactNode) => content);
     const state = isBlank(value) ? column.default : value;
@@ -83,6 +84,7 @@ export function TextColumnCell({
     const dateTooltip =
         column.dateTooltip && typeof state === 'string'
             ? formatDate(column.dateTooltip, state, {
+                  locale,
                   timeZone: column.timezone ?? timeZone,
                   dateStyle: column.dateStyle ?? undefined,
                   timeStyle: column.timeStyle ?? undefined,
@@ -219,7 +221,7 @@ type ItemProps = { format: TextFormat; item: unknown; last: boolean };
 export function TextItem({ format, item, last }: ItemProps) {
     const t = useTranslator();
     const timeZone = useTimeZone();
-    const locale = useLocale();
+    const locale = useFormattingLocale();
     const tone = forValue(format.colors, item)?.color ?? format.color ?? undefined;
     const content = (
         <>
@@ -238,7 +240,8 @@ export function TextItem({ format, item, last }: ItemProps) {
 }
 
 /**
- * The value as its label, yes or no, number in `locale`, date in `timeZone` or text, which `words` and `limit` cut.
+ * The value as its label, yes or no, number or date in `locale`, date in `timeZone` or text, which `words` and `limit`
+ * cut.
  */
 function formatted(options: TextFormat, item: unknown, timeZone: string, locale: string, t: Translator): ReactNode {
     const label = forValue(options.labels, item)?.label;
@@ -249,6 +252,7 @@ function formatted(options: TextFormat, item: unknown, timeZone: string, locale:
     const date =
         options.format && typeof item === 'string'
             ? formatDate(options.format, item, {
+                  locale,
                   timeZone,
                   dateStyle: options.dateStyle ?? undefined,
                   timeStyle: options.timeStyle ?? undefined,

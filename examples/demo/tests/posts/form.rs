@@ -209,7 +209,7 @@ async fn only_admins_see_and_set_a_writers_fee(app: Application) -> laravel::Res
         .await
         .assert_halogen();
     edit.equals("record.fee", 1_500_000);
-    assert_eq!(edit.form_field("fee")["suffix"], "₫");
+    assert_eq!(edit.form_field("fee")["currency"], "VND");
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::fee, 2_000_000))
@@ -221,9 +221,9 @@ async fn only_admins_see_and_set_a_writers_fee(app: Application) -> laravel::Res
 }
 
 #[laravel::test]
-async fn a_writers_fee_reads_grouped_and_posts_as_a_number(app: Application) -> laravel::Result<()> {
+async fn a_writers_fee_reads_in_the_admins_language_and_posts_as_a_number(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let admin = User::factory().has(User::publications, &forge).admin().create().await?;
+    let admin = create!(User::factory().has(User::publications, &forge).admin() { locale: "vi" }).await?;
     let post = create!(Post::factory() { fee: 1_500_000 }).recycle(&forge).await?;
     let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(post.id);
 
@@ -234,12 +234,14 @@ async fn a_writers_fee_reads_grouped_and_posts_as_a_number(app: Application) -> 
         .acting_as_staff(&admin)
         .await
         .assert_halogen();
+    page.equals("panel.formattingLocale", "vi");
+    let fee = page.form_field("fee");
     assert_eq!(
-        page.form_field("fee")["mask"],
-        json!({ "money": { "thousands": ",", "decimal": ".", "precision": 0 } })
+        (&fee["currency"], fee.get("mask"), fee.get("suffix")),
+        (&json!("VND"), None, None)
     );
 
-    // The input shows 2,500,000 and writes the number it reads.
+    // The input reads "2.500.000" in Vietnamese and writes the number it reads.
     app.halogen()
         .tenant(&forge)
         .update_raw::<PostResource>(post.id, json!({ "title": post.title, "fee": 2_500_000 }))
@@ -248,10 +250,10 @@ async fn a_writers_fee_reads_grouped_and_posts_as_a_number(app: Application) -> 
         .assert_redirect_to(&edit);
     assert_eq!(Post::find_or_fail(post.id).await?.fee, Some(2_500_000));
 
-    // The grouped text itself is no number.
+    // Text that the locale can't read reaches the server as it was typed, and is no number.
     app.halogen()
         .tenant(&forge)
-        .update_raw::<PostResource>(post.id, json!({ "title": post.title, "fee": "3,000,000" }))
+        .update_raw::<PostResource>(post.id, json!({ "title": post.title, "fee": "3.000.000" }))
         .acting_as_staff(&admin)
         .submitted_from(&edit)
         .await

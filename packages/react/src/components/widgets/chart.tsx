@@ -1,6 +1,6 @@
 import { afterWrites, chartColor, formatNumber, type Chart, type ChartDataset, type Curve } from '@halogenhq/core';
 import { CHART_LABELS_HOOK, formatBucket, isChartEmpty, isPartialBucket } from '@halogenhq/core/chart';
-import { router, usePage } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { ChevronDownIcon } from 'lucide-react';
 import { useState, type CSSProperties } from 'react';
 import {
@@ -37,7 +37,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { WidgetEmptyStateView } from '@/components/widgets/stats-overview';
-import { useTimeZone } from '@/lib/format';
+import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -146,10 +146,11 @@ function Filter({ data, name, prop, heading }: Props) {
 
 /**
  * The chart's formatters: of its bucket labels, short on the axis and long elsewhere, of its values, in its `yAxis`
- * format, and of a scatter's other coordinates, in the page's locale.
+ * format, and of a scatter's other coordinates, in the chart's own locale or else the page's formatting locale.
  */
 function useFormats(data: Chart) {
-    const locale = usePage().props.panel.locale;
+    const pageLocale = useFormattingLocale();
+    const locale = data.locale ?? pageLocale;
     const timeZone = useTimeZone();
     return {
         label: (label: unknown) => formatBucket(String(label), data.interval, { locale, timeZone }),

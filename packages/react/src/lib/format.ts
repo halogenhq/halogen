@@ -8,7 +8,11 @@ export function useTimeZone(): string {
     return usePage().props.panel.timezone;
 }
 
-/** The panel's locale, which core's `formatNumber` writes every number of the panel in. */
-export function useLocale(): string {
-    return usePage().props.panel.locale;
+/**
+ * The BCP 47 locale that the page writes its numbers, amounts of money and dates in, and its number inputs read typed
+ * numbers in: the page's own, or the one that the panel sets apart from its messages', whatever the browser's. Pass it
+ * to core's `formatNumber` and `formatDate`, so that a host's component writes a value as the panel's columns do.
+ */
+export function useFormattingLocale(): string {
+    return usePage().props.panel.formattingLocale;
 }

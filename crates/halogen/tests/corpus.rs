@@ -1105,6 +1105,16 @@ fn text_details() -> Vec<Value> {
     ]
 }
 
+fn money_input() -> Vec<Value> {
+    vec![form(
+        "an amount of money, read and grouped in the page's formatting locale beside its currency's symbol",
+        Operation::Edit,
+        Form::<Post>::new().components((TextInput::new(Post::fee).money("USD"),)),
+        json!({ "fee": 1250.5 }),
+        vec![role("spinbutton", "Fee"), text("$")],
+    )]
+}
+
 fn choice_details() -> Vec<Value> {
     vec![
         form(
@@ -4149,6 +4159,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "text-details",
             "TextInput's masks, suggestions and copy button, an accepted Toggle, Textarea's width and ColorPicker's swatches, format and transparency.",
             text_details(),
+        ),
+        (
+            "money-input",
+            "TextInput::money: an amount of money in the page's formatting locale.",
+            money_input(),
         ),
         (
             "choice-details",
