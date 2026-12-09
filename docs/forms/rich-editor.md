@@ -10,6 +10,7 @@ related:
 prerequisites:
   - forms
 filament: RichEditor
+preview: A product's form ending in a rich text description, with bold text and a bulleted list under the editor's toolbar.
 ---
 
 `RichEditor` is a field that edits formatted text in a TipTap editor and writes it to one column as HTML or as TipTap's JSON document.

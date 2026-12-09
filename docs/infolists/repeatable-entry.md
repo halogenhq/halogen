@@ -11,6 +11,7 @@ related:
 prerequisites:
   - infolists
 filament: RepeatableEntry
+preview: "A customer's name over their orders as the rows of a table: each order's number, status badge, total in dollars and placed date."
 ---
 
 `RepeatableEntry` repeats a schema of entries for each related record or JSON list item.

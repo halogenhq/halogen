@@ -10,6 +10,7 @@ related:
 prerequisites:
   - forms
 filament: Repeater
+preview: A customer's form with two addresses, Home and Office, each a card of its label, Primary toggle, street, postal code, city and country, and an Add address button.
 ---
 
 `Repeater` is a field that holds a list of items of one shape, each filled in through a small form of its own.

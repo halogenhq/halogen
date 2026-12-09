@@ -11,6 +11,7 @@ prerequisites:
   - forms
 filament: Section
 roadmap: [P32]
+preview: "An order's form in two sections: Order, with its fields in two columns, and Status, with the status as a column of buttons on Shipped and the shipped date."
 ---
 
 `Section`, `Fieldset` and `Group` are layout components: each holds some of a form's components and writes nothing of its own. A `Section` sets them under a heading, a `Fieldset` in a border under a legend, and a `Group` without any chrome.

@@ -13,6 +13,7 @@ prerequisites:
   - core-concepts/authorization
 filament: Select
 roadmap: [P28]
+preview: An order's form with a Customer select on Ethan Carter, the customer the order belongs to.
 ---
 
 A relationship select picks a related record for a foreign key, several records of a many-to-many relation, or a record of a model whose records nest in a tree. Its options are records of another resource of the panel, and the user sees only those that resource lets them see.

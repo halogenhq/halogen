@@ -10,6 +10,7 @@ related:
 prerequisites:
   - forms
 filament: Grid
+preview: A product's form with its name, slug and category, and a Pricing & inventory section that lays its price, SKU and stock out in three columns.
 ---
 
 `Grid` lays components out in columns, and `Flex` lays them out in a row, a main column beside an aside. Both respond to the width of the container they sit in, measured in container sizes.

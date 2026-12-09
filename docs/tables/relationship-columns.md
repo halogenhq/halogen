@@ -12,6 +12,7 @@ prerequisites:
   - tables
 filament: TextColumn
 roadmap: [P26]
+preview: "A list of orders: each number beside its customer's name, its count of lines and its sum of units."
 ---
 
 `TextColumn` has six constructors beyond `new`: one follows a relation to a related record's column, four sum up the records a relation leads to, and one computes a value from the record in Rust.

@@ -10,6 +10,7 @@ related:
 prerequisites:
   - forms
 filament: CodeEditor
+preview: A product's form ending in its structured data as highlighted JSON-LD in a code editor with numbered lines.
 ---
 
 `CodeEditor` is a field that edits code in a monospaced editor with numbered lines, and writes it to one column as text or as JSON.

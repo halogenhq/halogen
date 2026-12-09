@@ -10,6 +10,7 @@ related:
 prerequisites:
   - forms
 filament: Wizard
+preview: An order's form as a wizard of three steps, Customer, Items and Review, on its first step with the customer and the shipping country.
 ---
 
 `Wizard` is a layout component that shows a form one step at a time and submits it from its last step.

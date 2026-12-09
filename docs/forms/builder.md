@@ -10,6 +10,7 @@ related:
 prerequisites:
   - forms
 filament: Builder
+preview: A category's form ending in its page as three blocks, a banner with its heading and subheading, a Markdown text and a featured product, each headed by its icon and type.
 ---
 
 `Builder` is a field that composes a list from blocks of several types, each filled in through the form of its type.

@@ -1,0 +1,153 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "maxLength": 255,
+                "name": "name",
+                "label": "Name",
+                "required": true
+            },
+            {
+                "component": "TextInput",
+                "type": "email",
+                "name": "email",
+                "label": "Email",
+                "required": true
+            },
+            {
+                "component": "TextInput",
+                "maxLength": 100,
+                "name": "country",
+                "label": "Country",
+                "required": true
+            },
+            {
+                "component": "Repeater",
+                "children": [
+                    {
+                        "component": "TextInput",
+                        "maxLength": 50,
+                        "name": "label",
+                        "label": "Label",
+                        "required": true
+                    },
+                    {
+                        "component": "TextInput",
+                        "required": true,
+                        "name": "street",
+                        "label": "Street"
+                    },
+                    {
+                        "component": "FusedGroup",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "maxLength": 20,
+                                "name": "postal_code",
+                                "label": "Postal code",
+                                "required": false,
+                                "nullable": true
+                            },
+                            {
+                                "component": "TextInput",
+                                "maxLength": 100,
+                                "name": "city",
+                                "label": "City",
+                                "required": true,
+                                "columnSpan": {
+                                    "default": 2
+                                }
+                            }
+                        ],
+                        "label": "Postal code and city",
+                        "columns": {
+                            "default": 1,
+                            "md": 2,
+                            "2xl": 3
+                        }
+                    },
+                    {
+                        "component": "TextInput",
+                        "maxLength": 100,
+                        "name": "country",
+                        "label": "Country",
+                        "required": true
+                    }
+                ],
+                "name": "addresses",
+                "label": "Addresses",
+                "required": false,
+                "default": [],
+                "columns": {
+                    "default": 1
+                },
+                "itemLabel": "label"
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 2,
+        "name": "Ethan Carter",
+        "email": "ethan.carter@example.com",
+        "phone": "+1 415 555 0142",
+        "country": "United States",
+        "region": "California",
+        "newsletters": [
+            "new_arrivals",
+            "offers"
+        ],
+        "discount": 10,
+        "tags": [
+            "wholesale",
+            "vip"
+        ],
+        "addresses": [
+            {
+                "label": "Home",
+                "street": "1480 Valencia Street",
+                "postal_code": "94110",
+                "city": "San Francisco",
+                "country": "United States",
+                "primary": true
+            },
+            {
+                "label": "Office",
+                "street": "600 Montgomery Street",
+                "postal_code": "94111",
+                "city": "San Francisco",
+                "country": "United States",
+                "primary": false
+            }
+        ],
+        "orders": [
+            {
+                "values": {
+                    "number": "10263",
+                    "status": "shipped",
+                    "total": "378.00",
+                    "placed_at": "2026-11-14T09:30:00Z"
+                },
+                "urls": {}
+            },
+            {
+                "values": {
+                    "number": "10198",
+                    "status": "delivered",
+                    "total": "129.00",
+                    "placed_at": "2026-10-02T17:41:00Z"
+                },
+                "urls": {}
+            }
+        ]
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

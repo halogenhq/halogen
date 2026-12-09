@@ -10,6 +10,7 @@ related:
 prerequisites:
   - forms
 filament: Tabs
+preview: A product's form in three tabs, Details, Pricing and Specifications, open on Details with its name, slug, category and description.
 ---
 
 `Tabs` is a layout component that shows the components of one tab at a time, under a row of tab labels.

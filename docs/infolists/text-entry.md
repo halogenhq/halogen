@@ -12,6 +12,7 @@ prerequisites:
   - infolists
 filament: TextEntry
 roadmap: [P33]
+preview: An order's number as a heading over its status badge, customer, total in dollars, how long ago it was placed and its notes.
 ---
 
 `TextEntry` shows a value of the record as text or as a badge under its label, formatted by the value's type.

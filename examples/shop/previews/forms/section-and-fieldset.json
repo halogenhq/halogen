@@ -1,0 +1,197 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Flex",
+                "children": [
+                    {
+                        "component": "Section",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "prefix": "#",
+                                "name": "number",
+                                "label": "Number",
+                                "required": true
+                            },
+                            {
+                                "component": "Select",
+                                "relationship": {
+                                    "titleAttribute": "name"
+                                },
+                                "name": "customer_id",
+                                "label": "Customer id",
+                                "required": true
+                            },
+                            {
+                                "component": "TextInput",
+                                "prefix": "$",
+                                "name": "total",
+                                "label": "Total",
+                                "required": true,
+                                "inputMode": "decimal",
+                                "minValue": 0.0
+                            },
+                            {
+                                "component": "TextInput",
+                                "maxLength": 100,
+                                "name": "shipping_country",
+                                "label": "Shipping country",
+                                "required": true
+                            },
+                            {
+                                "component": "DateTimePicker",
+                                "inputWidth": "10rem",
+                                "name": "placed_at",
+                                "label": "Placed at",
+                                "required": true
+                            },
+                            {
+                                "component": "Textarea",
+                                "rows": 3,
+                                "name": "notes",
+                                "label": "Notes",
+                                "required": false,
+                                "columnSpan": {
+                                    "default": "full"
+                                },
+                                "nullable": true
+                            }
+                        ],
+                        "heading": "Order",
+                        "columns": {
+                            "default": 1,
+                            "md": 2
+                        }
+                    },
+                    {
+                        "component": "Section",
+                        "children": [
+                            {
+                                "component": "ToggleButtons",
+                                "columns": {
+                                    "default": 1
+                                },
+                                "name": "status",
+                                "label": "Status",
+                                "required": false,
+                                "options": [
+                                    {
+                                        "value": "pending",
+                                        "label": "Pending"
+                                    },
+                                    {
+                                        "value": "processing",
+                                        "label": "Processing"
+                                    },
+                                    {
+                                        "value": "shipped",
+                                        "label": "Shipped"
+                                    },
+                                    {
+                                        "value": "delivered",
+                                        "label": "Delivered"
+                                    },
+                                    {
+                                        "value": "cancelled",
+                                        "label": "Cancelled"
+                                    }
+                                ],
+                                "colors": {
+                                    "cancelled": "danger",
+                                    "delivered": "success",
+                                    "pending": "warning",
+                                    "processing": "info",
+                                    "shipped": "primary"
+                                },
+                                "icons": {
+                                    "cancelled": "circle-x",
+                                    "delivered": "package-check",
+                                    "pending": "clock",
+                                    "processing": "package",
+                                    "shipped": "truck"
+                                }
+                            },
+                            {
+                                "component": "DateTimePicker",
+                                "inputWidth": "10rem",
+                                "name": "shipped_at",
+                                "label": "Shipped at",
+                                "required": false
+                            }
+                        ],
+                        "heading": "Status",
+                        "icon": "truck",
+                        "grow": false
+                    }
+                ],
+                "from": "3xl"
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 263,
+        "customer_id": 2,
+        "customer__name": "Ethan Carter",
+        "number": "10263",
+        "status": "shipped",
+        "total": "378.00",
+        "shipping_country": "United States",
+        "notes": "Leave the parcel with the building's front desk.",
+        "placed_at": "2026-11-14T09:30:00Z",
+        "shipped_at": "2026-11-15T16:05:00Z",
+        "shipping_method": "express",
+        "gift_wrap": true,
+        "deliver_after": "18:30:00",
+        "items": [
+            {
+                "product_id": 1,
+                "quantity": 1,
+                "unit_price": "249.00"
+            },
+            {
+                "product_id": 2,
+                "quantity": 1,
+                "unit_price": "129.00"
+            }
+        ],
+        "items_count": 2,
+        "items_sum_quantity": 2
+    },
+    "props": {
+        "optionLabels": {
+            "customer_id": "Ethan Carter",
+            "items.product_id": [
+                {
+                    "value": "1",
+                    "label": "Aria Wireless Headphones"
+                },
+                {
+                    "value": "2",
+                    "label": "Pulse Sport Earbuds"
+                }
+            ]
+        }
+    },
+    "options": {
+        "customer_id": [
+            {
+                "value": "2",
+                "label": "Ethan Carter"
+            },
+            {
+                "value": "3",
+                "label": "Poppy Turner"
+            },
+            {
+                "value": "9",
+                "label": "Hugo Fontaine"
+            }
+        ]
+    }
+}

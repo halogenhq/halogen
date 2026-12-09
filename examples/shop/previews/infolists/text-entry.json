@@ -1,0 +1,131 @@
+{
+    "infolist": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextEntry",
+                "weight": "semibold",
+                "name": "number",
+                "label": "Number",
+                "hiddenLabel": true,
+                "columnSpan": {
+                    "default": "full"
+                },
+                "prefix": "#",
+                "size": "lg"
+            },
+            {
+                "component": "TextEntry",
+                "labels": [
+                    {
+                        "value": "pending",
+                        "label": "Pending"
+                    },
+                    {
+                        "value": "processing",
+                        "label": "Processing"
+                    },
+                    {
+                        "value": "shipped",
+                        "label": "Shipped"
+                    },
+                    {
+                        "value": "delivered",
+                        "label": "Delivered"
+                    },
+                    {
+                        "value": "cancelled",
+                        "label": "Cancelled"
+                    }
+                ],
+                "name": "status",
+                "label": "Status",
+                "badge": true,
+                "colors": [
+                    {
+                        "value": "pending",
+                        "color": "warning"
+                    },
+                    {
+                        "value": "processing",
+                        "color": "info"
+                    },
+                    {
+                        "value": "shipped",
+                        "color": "primary"
+                    },
+                    {
+                        "value": "delivered",
+                        "color": "success"
+                    },
+                    {
+                        "value": "cancelled",
+                        "color": "danger"
+                    }
+                ]
+            },
+            {
+                "component": "TextEntry",
+                "label": "Customer",
+                "name": "customer__name"
+            },
+            {
+                "component": "TextEntry",
+                "numeric": {
+                    "currency": "USD"
+                },
+                "name": "total",
+                "label": "Total"
+            },
+            {
+                "component": "TextEntry",
+                "dateTooltip": "dateTime",
+                "name": "placed_at",
+                "label": "Placed",
+                "format": "since"
+            },
+            {
+                "component": "TextEntry",
+                "lineClamp": 4,
+                "name": "notes",
+                "label": "Notes",
+                "placeholder": "No notes",
+                "columnSpan": {
+                    "default": "full"
+                }
+            }
+        ]
+    },
+    "record": {
+        "id": 263,
+        "customer_id": 2,
+        "customer__name": "Ethan Carter",
+        "number": "10263",
+        "status": "shipped",
+        "total": "378.00",
+        "shipping_country": "United States",
+        "notes": "Leave the parcel with the building's front desk.",
+        "placed_at": "2026-11-14T09:30:00Z",
+        "shipped_at": "2026-11-15T16:05:00Z",
+        "shipping_method": "express",
+        "gift_wrap": true,
+        "deliver_after": "18:30:00",
+        "items": [
+            {
+                "product_id": 1,
+                "quantity": 1,
+                "unit_price": "249.00"
+            },
+            {
+                "product_id": 2,
+                "quantity": 1,
+                "unit_price": "129.00"
+            }
+        ],
+        "items_count": 2,
+        "items_sum_quantity": 2
+    }
+}

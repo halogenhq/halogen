@@ -10,6 +10,7 @@ related:
 prerequisites:
   - forms
 filament: MarkdownEditor
+preview: An order's form ending in a Notes Markdown editor on its Write tab, its toolbar over a delivery instruction.
 ---
 
 `MarkdownEditor` is a field that edits Markdown in a textarea under a toolbar that inserts its syntax. Its **Write** and **Preview** tabs switch between the text and the result.

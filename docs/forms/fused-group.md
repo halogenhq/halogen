@@ -10,6 +10,7 @@ related:
 prerequisites:
   - forms
 filament: FusedGroup
+preview: A customer's form with two addresses, Home and Office, each with its postal code and city fused into one control under one label.
 ---
 
 `FusedGroup` is a layout component that fuses several fields into one control under one label, side by side in one box.
