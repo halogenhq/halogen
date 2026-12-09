@@ -161,8 +161,10 @@ async fn a_code_keeps_its_leading_zero() {
     let field = form.fields().next().expect("the code field");
     let rules = Rules::new().field(field.name(), field.rules());
 
-    assert!(rules.validate(&[("code".into(), "12345".into())].into()).await.is_err());
-    assert!(rules.validate(&[("code".into(), "012345".into())].into()).await.is_ok());
+    let short = [("code".into(), "12345".into())].into_iter().collect();
+    let complete = [("code".into(), "012345".into())].into_iter().collect();
+    assert!(rules.validate(&short).await.is_err());
+    assert!(rules.validate(&complete).await.is_ok());
 }
 ```
 
