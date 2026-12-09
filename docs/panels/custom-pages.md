@@ -13,13 +13,13 @@ prerequisites:
 filament: Custom pages
 ---
 
-Give the panel a page that fields and tables can't draw, such as a station where the staff scan packing slips to ship orders, with a component of your own inside the panel's layout.
+Build a scanning station or another task-specific screen with your own component inside the panel layout.
 
-Before you start: the component lives in an [asset module](../extending/asset-modules.md), so the panel needs one, and [Renderers and the frontend](../core-concepts/frontend.md) explains how a renderer hosts your code.
+Before you start: set up an [asset module](../extending/asset-modules.md) and read [Renderers and the frontend](../core-concepts/frontend.md).
 
 ## Declare the page and its props
 
-A custom page is a type that implements `CustomPage`. It names the component that draws it, its path and title, who may open it, and the props the component receives, a struct that ts-rs exports to TypeScript. Shop's packers ship an order by scanning the number on its packing slip:
+Implement `CustomPage` to declare its component, URL, access and typed props. The example lists recently shipped orders and handles packing-slip scans:
 
 ```rust,standalone_crate {title="src/admin/pages/scan_to_ship.rs"}
 # use app::*;
@@ -168,32 +168,32 @@ impl PageHandler<ScanToShipPage> for ShipScanned {
 # fn main() {}
 ```
 
-`.custom_page::<ScanToShipPage>()` adds the page to the panel at `/admin/scan-to-ship`, with an item in the Sales group. `props` runs on each visit, for the user who opens the page, so it reads the orders through `OrderResource::scoped_query`: the records the same user reaches on the orders list. `ScanToShipPage::url()` is the page's URL, for a navigation item or a widget's link.
+Register it with `.custom_page::<ScanToShipPage>()`. The page appears under Sales at `/admin/scan-to-ship`. Each visit computes `props` for the user. Reading through `OrderResource::scoped_query(user)` applies the orders list's scope to the shipment list.
 
-`cargo test` writes the TypeScript types into `resources/js/halogen/scan-to-ship.gen.ts`, so renaming a field in Rust breaks the component's type check rather than the page in production.
+`ScanToShipPage::url()` builds the page's URL. The `halogen::TS` derives export component types during `cargo test`, so changes to Rust fields reach TypeScript checking.
 
-The constants and functions a custom page takes:
-
-| Item | Does | Default |
+| Item | Purpose | Default |
 |---|---|---|
-| `COMPONENT` | The name the asset module registers the component under | Required |
-| `SLUG`, `TITLE` | The path segment, and the heading and tab title | Required |
-| `NAVIGATION_LABEL`, `NAVIGATION_ICON`, `NAVIGATION_GROUP`, `NAVIGATION_SORT` | The page's item in the navigation | The title, no icon, no group, unsorted |
-| `SHOULD_REGISTER_NAVIGATION` | `false` leaves the page out of the navigation | `true` |
-| `MAX_CONTENT_WIDTH` | How wide the content grows (see [Set the layout](layout.md#give-one-page-its-own-width)) | The panel's |
-| `REQUIRES_TENANT_SUBSCRIPTION` | `Some(true)` or `Some(false)` against the panel's [subscription](tenant-billing.md) | The panel's |
-| `authorize(user)` | Who may open the page | Required |
-| `Query`, `props(user, query)` | The URL's parameters, and the props for them | Required |
-| `navigation_badge(user)` | A badge on the item, which loads after the page | None |
-| `handlers(handlers)` | The requests the component sends | None |
-| `header_actions(actions)` | The actions beside the heading | None |
-| `transaction(enabled, write)` | Runs handlers and actions in a database transaction | Runs them as they are |
+| `User`, `Props`, `Query` | User, serialized props and query parameter types | Required; use `Query = ()` for no parameters |
+| `COMPONENT` | Registered component name | Required |
+| `SLUG`, `TITLE` | Path segment and heading | Required |
+| `NAVIGATION_LABEL` | Item label | Title |
+| `NAVIGATION_ICON`, `NAVIGATION_GROUP`, `NAVIGATION_SORT` | Navigation placement | No icon or group; unsorted |
+| `SHOULD_REGISTER_NAVIGATION` | Whether to show an item | `true` |
+| `MAX_CONTENT_WIDTH` | Override [content width](layout.md#give-one-page-its-own-width) | Panel width |
+| `REQUIRES_TENANT_SUBSCRIPTION` | Override the [subscription requirement](tenant-billing.md) | Panel requirement |
+| `authorize(user)` | Page access | Required |
+| `props(user, query)` | Load component props | Required |
+| `navigation_badge(user)` | Deferred badge future | None |
+| `handlers(handlers)` | Register component requests | None |
+| `header_actions(actions)` | Register header actions | None |
+| `transaction(enabled, write)` | Wrap handlers and actions | Run the write directly |
 
-A user whom `authorize` denies sees no item, and opening the URL gives them a `403` with the denial's message. A custom page joins no [cluster](clusters.md).
+Denied users see no navigation item; a direct visit returns `403` with the denial message. Custom pages don't join [clusters](clusters.md).
 
 ## Draw the page in a component
 
-The component receives `CustomPageProps<ScanToShipProps>` from `@halogenhq/core`: the page's `title`, its `maxContentWidth`, its `headerActions` and your `props`. The panel's layout draws the sidebar, the breadcrumbs and the header with the title and the actions, and the component draws the content below them:
+The renderer supplies `CustomPageProps<ScanToShipProps>` from `@halogenhq/core`. Your data lives in `props`; the surrounding fields describe the title, content width and header actions. The panel draws the header and navigation; your component draws the content:
 
 ```tsx {title="resources/js/halogen/pages/scan-to-ship.tsx"}
 import type { CustomPageProps } from '@halogenhq/core';
@@ -266,7 +266,7 @@ function reason(error: unknown): string {
 }
 ```
 
-Register the component under the page's `COMPONENT` in the asset module:
+Register its loader under the Rust `COMPONENT` name:
 
 ```ts {title="resources/js/halogen-extensions.ts"}
 import { registerHalogenPage } from '@halogenhq/core/registry';
@@ -274,27 +274,23 @@ import { registerHalogenPage } from '@halogenhq/core/registry';
 registerHalogenPage('ScanToShip', () => import('./halogen/pages/scan-to-ship'));
 ```
 
-The panel loads the module with `.asset_module(AssetModule::new::<React>("/build/halogen-extensions.js"))`, and the component downloads the first time a page shows it. `Section`, `Input`, `EmptyState` and `toast` come from `@halogenhq/react`, so the page matches the panel in light and dark mode, in its accent and in its density. [Asset modules](../extending/asset-modules.md) covers the build, and [Write a component for every renderer](../extending/custom-elements.md) draws the same page as a custom element, which imports no framework.
+Load the asset module with `.asset_module(AssetModule::new::<React>("/build/halogen-extensions.js"))`. The page component downloads when first needed. The renderer's `Section`, `Input`, `EmptyState` and `toast` use the panel's theme and density.
 
-Moving to or from the page replaces only the content: the sidebar stays mounted, as between Halogen's own pages. When the module fails to load, the page shows the panel's error page inside its layout, with the message "ScanToShip can't show, since the asset module /build/halogen-extensions.js failed to load." A component named in Halogen's `Halogen/` namespace fails the boot.
+[Write a component for every renderer](../extending/custom-elements.md) explains the custom-element alternative. Both approaches keep the layout mounted between visits. A module load failure displays an error within that layout. Component names in Halogen's `Halogen/` namespace fail boot.
 
 ## Handle the requests the component sends
 
-A handler is a typed `POST` that the component sends beside the page's visits. It implements `PageHandler` for the page:
+Add `PageHandler` types through `handlers`. Each defines a validated input, JSON output and `NAME`, producing `POST {panel}/{slug}/{name}`. `PageHandlers::add` panics on duplicate names, names outside one kebab-case segment, and the reserved name `actions`.
 
-- `NAME` places it at `POST {panel}/{SLUG}/{NAME}`, here `/admin/scan-to-ship/ship`. `PageHandlers::add` panics on a name that isn't one kebab-case segment, on a second handler of the same name, and on `actions`, which the header's actions use.
-- `Input` is a `#[laravel::input]` struct, which its rules validate. Invalid input answers `422` with the fields' errors.
-- `Output` is what `handle` answers, as JSON. ts-rs exports both types for the component.
-- `authorize` decides who may send it, after the page's own `authorize`, and its denial answers `403` with its message. Without it, everyone who may open the page may send it.
-- `handle` does the work, inside the page's `transaction`.
+The page's authorization runs before the handler's `authorize`. Without a handler override, every user admitted to the page may call it. Invalid input returns `422`; authorization denial returns `403`.
 
-`ShipScanned::url()` is the handler's URL, which `props` passes to the component. The component sends the input through Inertia's `useHttp`, so the request carries the session's XSRF token and waits its turn among the panel's own requests. A number that matches no order answers `404` with "No order #10263.", and an order that already shipped answers `403` with the policy's "Only a pending or processing order ships.", which the component shows in a danger toast.
+Pass `ShipScanned::url()` in props rather than constructing its path in TypeScript. Inertia's `useHttp` supplies the session's XSRF token and coordinates the request with other panel requests. The example returns `404` for a missing order and checks `OrderPolicy::ship` before changing a matching order. A shipped order is refused with "Only a pending or processing order ships.".
 
-The panel calls `transaction` for each handler and each header action, with `enabled` set from the panel's `database_transactions()`. Halogen has no database driver of its own, so a page that writes implements it with `laravel::db::transaction`, as above.
+Handlers and header actions run through `transaction`, with `enabled` set by `Panel::database_transactions()`. Implement the wrapper with `laravel::db::transaction`, as the example does, to make that option effective for the page's writes. The default wrapper opens no transaction.
 
 ## Read parameters from the URL
 
-`Query` is `()` for a page without parameters, or `laravel::http::Query<T>` of a `#[laravel::query]` struct, which the page's URL fills. A field with a fallback, such as an `Option`, falls back when the query string leaves it out or holds what it can't read, so an old bookmark still opens the page. Here `?hours=24` widens the list to a whole day:
+Set `Query` to `laravel::http::Query<T>` for a `#[laravel::query]` struct. Fields with fallbacks use them when parameters are absent or unreadable:
 
 ```rust,standalone_crate {title="src/admin/pages/scan_to_ship.rs"}
 # use app::*;
@@ -355,21 +351,27 @@ impl CustomPage for ScanToShipPage {
 # fn main() {}
 ```
 
-The page's `props` are an Inertia prop of their own, computed only when the response carries them. A visit that reloads only them runs `props` again with the new parameters and leaves the layout and the header as they are. In the component, `<Link href="?hours=24" only={['props']}>` and `router.reload({ only: ['props'] })` make such visits, as the scan station does after each order ships.
+Here `?hours=24` widens the shipment list, bounded between one and 72 hours. The `props` value is a separate Inertia prop. `<Link href="?hours=24" only={['props']}>` and `router.reload({ only: ['props'] })` recompute it without rebuilding the header or layout.
 
 ## Add actions to the header
 
-A custom page's header takes the same typed page actions as a [schema page's](schema-pages.md#add-actions-and-widgets-to-the-header). `header_actions` lists them, each a type that implements `PageAction<ScanToShipPage>`. The renderer draws them in the layout's header with its own action components, whatever draws the content, and runs them at `POST {panel}/{SLUG}/actions/{action}` under the page's `authorize` and the action's own, inside the page's `transaction`. A request for an action that is hidden, disabled or refused gets a `403`, and one for an unknown action a `404`.
+Implement `PageAction<ScanToShipPage>` and add it through `header_actions`, as on a [schema page](schema-pages.md#add-actions-and-widgets-to-the-header). The renderer draws these actions beside the heading and posts them to `{panel}/{slug}/actions/{action}`.
+
+Both page and action authorization apply inside the page's transaction wrapper. Hidden, disabled or denied actions return `403`; unknown actions return `404`.
+
+Generate an action and its test with:
 
 ```sh
 laravel make:halogen-action PrintPackingSlips --page ScanToShipPage
 ```
 
-writes such an action, authorized by the page's own `authorize`, with its test.
+The generated action starts with the page's authorization rule.
 
 ## Show the page in several panels
 
-A custom page is a type, so one page serves every panel that registers it, with its props, handlers, actions and access written once. `custom_page_with::<ScanToShipPage>(|page| page.navigation_label("Ship"))` adds it to a panel as `custom_page` does, with a `PageOptions` that sets its `slug`, `navigation_label`, `navigation_group`, `navigation_sort` and `navigation_badge` in that panel, or `without_navigation_group()`. Each panel routes the page and its handlers under its own path, and `ScanToShipPage::url_in::<Warehouse>()` is its URL in the panel `Warehouse`. `halogen::is_panel::<Warehouse>()` tells the page's code which panel serves the request. [Run several panels](multiple-panels.md) covers panels as types.
+Register the same type in each panel. `custom_page_with::<ScanToShipPage>(|page| page.navigation_label("Ship"))` supplies per-panel `PageOptions`: slug, navigation label, group, sort and badge. `without_navigation_group()` clears the declared group.
+
+Each panel routes its own page, handlers and actions. Use `ScanToShipPage::url_in::<Warehouse>()` and a handler's `url_in::<Warehouse>()` for typed links. `halogen::is_panel::<Warehouse>()` identifies the serving panel in shared code. [Run several panels](multiple-panels.md) covers panel identities.
 
 ## Generate a page
 
@@ -377,22 +379,22 @@ A custom page is a type, so one page serves every panel that registers it, with 
 laravel make:halogen-page ScanToShip --custom
 ```
 
-The command writes the page in `src/admin/pages/scan_to_ship.rs`, adds it to the panel, and writes its component in `resources/js/halogen/pages/scan-to-ship.tsx`, registered with `registerHalogenPage` in `resources/js/halogen-extensions.ts`. When the project has no asset module yet, it creates one, with `vite.halogen.config.ts`, the `build:halogen` and `watch:halogen` scripts, and the panel's `asset_module` line. `--element` writes the component as a custom element in `public/halogen/pages/scan-to-ship.js` instead, which needs no build. `--panel Warehouse` writes the page for that panel.
+The generator writes and registers the Rust page and its TSX component. If needed, it creates the asset module, `vite.halogen.config.ts`, build and watch scripts, and the panel's module registration.
+
+`--element` writes a custom element in `public/halogen/pages/scan-to-ship.js` without a build step. `--panel Warehouse` selects another panel.
 
 ## Troubleshooting
 
 ### The page shows an error that its component can't show
 
-The asset module didn't load, or registers no component under the page's `COMPONENT`. Check that the build wrote the file the panel's `asset_module` names, and that the name in `registerHalogenPage` matches `COMPONENT` exactly.
+Check that the asset build produced the registered module URL and that `registerHalogenPage` matches `COMPONENT` exactly. A missing file or registration prevents the renderer from loading the content.
 
 ### A handler answers 404
 
-The panel routes only the handlers that `handlers` adds, under each panel that registers the page. Check that the page's `handlers` adds the handler and that the component posts to the URL that `url()` gave, not one written by hand.
+Add it to the page's `handlers`, register that page in the target panel and post to its typed URL. Only registered handlers receive routes.
 
 ## See also
 
 - How-to: [Build a page from fields, tables and widgets](schema-pages.md)
-- Reference: [Asset modules](../extending/asset-modules.md)
-- How-to: [Write a component for every renderer](../extending/custom-elements.md)
 - Testing: [Test pages, dashboards and widgets](../testing/pages-and-widgets.md)
-- [`CustomPage` on docs.rs](https://docs.rs/halogen/latest/halogen/custom/trait.CustomPage.html)
+- Reference: [`CustomPage` on docs.rs](https://docs.rs/halogen/latest/halogen/custom/trait.CustomPage.html)

@@ -13,13 +13,13 @@ prerequisites:
 filament: Billing
 ---
 
-Bill each tenant through the payment service you already use: a billing page per tenant, and pages and writes that wait for an active subscription.
+Connect tenant billing to your payment provider and restrict subscribed pages and writes to paid stores.
 
-Before you start: give the panel tenants, as [Multi-tenancy](tenancy.md) does with Shop's `Store`.
+Before you start: configure Shop's `Store` as a tenant using [Multi-tenancy](tenancy.md).
 
 ## Write a billing provider
 
-Implement `halogen::BillingProvider<T>` using your subscription records. Your payment service's webhooks can keep those records up to date. This provider checks a store's paid period:
+Implement `BillingProvider<Store>` using your subscription data:
 
 ```rust,standalone_crate {title="src/billing.rs"}
 # use app::*;
@@ -54,7 +54,9 @@ impl BillingProvider<Store> for Subscriptions {
 # fn main() {}
 ```
 
-The panel takes the provider, and requires a subscription of every store:
+`billing` returns a portal redirect or your own billing response. `is_subscribed` answers whether the store's paid period remains active. Your payment integration keeps those rows accurate, for example through webhooks.
+
+Register the provider on the panel:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -106,25 +108,17 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`tenant_billing_provider(Subscriptions)` adds the tenant's billing page at `{panel}/{tenant}/billing`, as `/admin/audio/billing`, and the **Billing** item of the [tenant menu](tenant-pages.md#switch-tenants-from-the-tenant-menu). The page answers whatever the provider's `billing` returns for the store: a redirect to the payment service's portal, or a page of your own. An Inertia visit that the provider redirects follows with a full page load, through `inertia::location`, since a portal is no page of the panel.
-
-`tenant_billing_route_slug("plan")` moves the page to another slug, one path segment of letters, digits, `-` and `_`.
+The provider adds `{panel}/{tenant}/billing` and a **Billing** item in the [tenant menu](tenant-pages.md#switch-tenants-from-the-tenant-menu). An Inertia visit to a provider redirect uses `inertia::location` to load the destination in full. `tenant_billing_route_slug("plan")` changes the endpoint to another segment containing letters, digits, `-` or `_`.
 
 ## Require a subscription
 
-`requires_tenant_subscription()` asks the provider's `is_subscribed` before every page and write under a tenant, as Filament's `requiresTenantSubscription` does. A store that isn't subscribed:
+`requires_tenant_subscription()` enables `RequireTenantSubscription` before tenant pages and writes. An unsubscribed browser request receives `303` to billing and a warning toast from `tenancy.billing.unsubscribed`. Requests expecting JSON receive `402`. The handler doesn't run, so refused writes change nothing.
 
-- gets a `303` to its billing page from a visit or a form's write, with a warning toast in the words of the panel's `tenancy.billing.unsubscribed` message;
-- gets a `402` from a request that expects JSON, such as a field's options;
-- never reaches the page's or the write's handler, so a write writes nothing.
-
-The billing page, logout, the user's account and profile, the tenant's profile and tenant menu actions are exempt from the subscription check. Their access policies still apply. The check runs after `IdentifyTenant` and after your `tenant_middleware` (see [Add middleware and change requests](middleware.md)).
-
-Filament has its provider return a middleware of the application's own. Halogen owns the middleware, `RequireTenantSubscription`, and asks the provider a typed question, so the redirect, the routes that stay open and the handling of Inertia are the same for every provider.
+Billing, logout, user account and profile, tenant profile and tenant menu actions stay accessible under their own policies. The check follows `IdentifyTenant` and your `tenant_middleware`; see [Add middleware and change requests](middleware.md).
 
 ## Keep some pages open
 
-Resources and pages can override the panel's requirement. Set `requires_tenant_subscription = false` to keep one open, or `true` to require a subscription. For example, keep shared categories available when a store's plan lapses:
+Override the requirement per resource with `requires_tenant_subscription = false`, or require one with `true`:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -153,40 +147,24 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-Related resources also count. A nested resource, relation page, relation manager or relationship field remains closed if any resource it reaches requires a subscription. Exempting the containing resource doesn't bypass that requirement.
+Schema pages use the same macro argument. Custom pages set `REQUIRES_TENANT_SUBSCRIPTION` to `Some(false)` or `Some(true)`. [Record pages](../resources/record-pages.md) follow their resource; [record-store resources](../resources/record-stores.md) declare the same override.
 
-A schema page takes the same argument, `#[halogen::page(.., requires_tenant_subscription = false)]`. A custom page sets `const REQUIRES_TENANT_SUBSCRIPTION: Option<bool> = Some(false)`. A [record page](../resources/record-pages.md) needs what its resource needs, and a resource over a [record store](../resources/record-stores.md) says it the same way.
+A request that reaches related resources must satisfy each resource's requirement. This includes nested resources, relation pages and managers, and relationship options. Exempting the containing resource doesn't open a related subscribed resource.
 
 ## What the boot check refuses
 
-The panel fails to boot when:
+Billing requires a tenant model, and its provider must bill that model. A mismatch reports ``its billing provider bills `Team`, not its tenants' `Store` ``.
 
-- a billing provider comes without `tenant::<T>()`;
-- the provider bills another model than the panel's tenants:
+The billing slug must be distinct from resource and page slugs. A collision names the path and recommends `tenant_billing_route_slug`. Panel, resource or page subscription declarations require a provider, including declarations that opt out:
 
-  ```text
-  its billing provider bills `Team`, not its tenants' `Store`
-  ```
-
-- the billing page's slug is a resource's or a page's:
-
-  ```text
-  its billing page is at `billing` under a tenant, which a resource or a page takes too: give the one or the other another slug, as with `tenant_billing_route_slug`
-  ```
-
-- the panel, a resource or a page says whether a subscription is required, and no provider could confirm it:
-
-  ```text
-  the panel says whether a tenant's subscription is required, which no billing provider confirms: add one with `.tenant_billing_provider(provider)`
-  ```
+> the panel says whether a tenant's subscription is required, which no billing provider confirms: add one with `.tenant_billing_provider(provider)`
 
 ## Test it
 
-A test gives the provider a subscription row, or none, and visits a page under the tenant. An unsubscribed store's visit redirects to its billing page, and its write changes nothing. [Test tenant isolation](../testing/tenancy.md) shows how a test sends requests under a tenant.
+Test one subscribed store and one without a valid subscription. Verify that the latter redirects to billing and that a refused write leaves its data unchanged. [Test tenant isolation](../testing/tenancy.md) sets up tenant requests.
 
 ## See also
 
-- How-to: [Multi-tenancy](tenancy.md)
-- How-to: [Tenant switching, registration and profile](tenant-pages.md)
 - Reference: [`#[halogen::resource]`](../resources/resource-attribute.md)
+- How-to: [Tenant switching, registration and profile](tenant-pages.md)
 - Testing: [Test tenant isolation](../testing/tenancy.md)

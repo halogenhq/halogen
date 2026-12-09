@@ -13,33 +13,35 @@ prerequisites:
 filament: Global search
 ---
 
-Let users reach every page, record and action of the panel from the keyboard, through the command palette and the shortcut sheet.
+Let users find pages, run actions and search records from the keyboard.
 
-Before you start: the palette finds records in the resources that opt in to global search, as [Make records findable from global search](../resources/global-search.md) describes.
-
-Every panel has the palette and the sheet, with no code of yours. Both load the first time a user opens them, so a page where neither opens never downloads them.
+Before you start: opt resources into record search with [Make records findable from global search](../resources/global-search.md).
 
 ## Open the palette
 
-`Cmd+K` on a Mac, and `Ctrl+K` everywhere else, opens the command palette from any page of the panel, even while a field has the focus. The search field in the bar above the page opens it too, and shows the shortcut's hint. Typing narrows the list, and `Enter` or a click runs the highlighted item. The palette lists, in order:
+Press `Cmd+K` / `Ctrl+K` or use the top bar's search field. Type to filter the choices, then press `Enter` or select an item. The palette loads on first use and presents these groups in order:
 
-- **Recent records**: the last 5 records whose edit or View page the user opened, the newest first, each with its model's label. The browser keeps only their titles and keys, for the user who opened them and the tenant they were under, and forgets them at logout.
-- **Actions**: **Create** for each resource whose policy lets the user create, as **Create order** and **Create customer**, from any page, and the page's shortcuts: the header actions that declare [key bindings](../actions/key-bindings.md) and a form's save. Each shows its keys, and is disabled while it can't run.
-- **Pages**: the home dashboard and the navigation's items, under their groups' labels. The server has already left out what the user may not open, so the palette never offers a list the user can't see. An item that opens in another tab does so from the palette too.
-- **Records**: what global search finds in the resources that opt in, a group for each resource under its plural label, each record with its title, its details and its actions.
-- **Help**: the keyboard shortcuts, which opens [the sheet](#see-every-shortcut-on-the-page).
+| Group | Contents |
+|---|---|
+| Recent records | The last five edit or View pages opened, most recent first |
+| Actions | The current resource's create command when available, page actions with key bindings and the form's save action |
+| Pages | The home dashboard and top-level navigation links, with group labels beside them |
+| Records | Global search matches grouped by resource, with details and actions |
+| Help | A link to the keyboard shortcut sheet |
 
-The filter scores each item's label and keywords loosely, on the typed letters in order rather than whole words, so "ord" finds both **Orders** and a recent order. An action run from the palette opens its modal, if it has one, once the palette has closed, and the focus moves into the modal.
+Filtering matches label and keyword letters in order. Navigation items preserve their tab behavior. Disabled actions stay disabled, and actions with modals open them after the palette closes.
+
+The **Help** item opens [the shortcut sheet](#see-every-shortcut-on-the-page). Recent records keep titles and keys in browser storage scoped to user and tenant. Logout clears them.
 
 ## Find records
 
-Once the user stops typing for 500 ms, the palette asks the server for records, under the current tenant in a panel with [tenants](tenancy.md), and a status line says how many it found, which screen readers hear. The server searches only the resources whose policy lets the user list their records, under each resource's query scope and the tenant's, and returns only the records the user may view or edit. The palette shows nothing that the lists and the record pages wouldn't.
+Record search waits 500 ms after typing stops. A status line reports its result count to sighted users and screen readers. It searches only resources the user may list, applying resource and tenant scopes and checking access to each result's edit or View page.
 
-The palette searches for logged-in users alone, so a guest's palette lists pages and no records, and so does a page outside any tenant. Shop's resources don't opt in, so its palette lists pages and actions; one `globally_searchable_attributes` on a resource adds its records.
+Guests and pages outside a tenant offer no record search. Shop's resources don't opt in; their palette offers pages and actions until you declare `globally_searchable_attributes`. [Multi-tenancy](tenancy.md) describes the tenant scope.
 
 ## Change the shortcut and the search
 
-Three options shape the palette's search:
+Configure record search and its palette bindings on the panel:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -61,47 +63,40 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-| Method | Takes | Does |
+| Method | Takes | Default |
 |---|---|---|
-| `global_search_key_bindings` | `KeyBinding`s | The shortcuts that open the palette, `[KeyBinding::primary(Key::K)]` unless set. The search field in the top bar shows the first. |
-| `global_search_debounce` | `Duration` | How long the palette waits for the typing to stop before it searches, 500 ms unless set, at most 5 seconds |
-| `without_global_search` | | Leaves the records out of the palette, whichever resources opt in, and keeps its pages and actions |
+| `global_search_key_bindings` | An iterable of `KeyBinding` | `KeyBinding::primary(Key::K)` |
+| `global_search_debounce` | A `Duration` up to five seconds | 500 ms |
+| `without_global_search` | No argument; removes record search | Record search enabled |
 
-`KeyBinding::primary(key)` holds `Cmd` on a Mac and `Ctrl` elsewhere, `KeyBinding::new(key)` is the key alone, and `alt()` and `shift()` add a modifier. A `Key` is a letter, a digit, `Enter`, `Backspace`, `Delete`, `Comma`, `Period` or `Slash`: the keys whose press means the same on every keyboard layout.
+`KeyBinding::primary` uses `Cmd` on macOS and `Ctrl` elsewhere. `KeyBinding::new` binds the key alone; `alt()` and `shift()` add modifiers. `Key` supports letters, digits, `Enter`, `Backspace`, `Delete`, `Comma`, `Period` and `Slash`.
 
-The panel fails to boot with "the global search needs a key binding that opens the palette" when the list is empty, since the palette is how the keyboard reaches the panel's pages, and with "the global search can't wait more than 5 seconds for the typing to stop" over 5 seconds. Both options apply to a panel whose resources offer global search. In a panel without one, `Cmd+K` or `Ctrl+K` opens the palette.
+The boot check rejects an empty binding list with "the global search needs a key binding that opens the palette". A delay over five seconds reports "the global search can't wait more than 5 seconds for the typing to stop".
+
+These settings reach the renderer when the panel has a globally searchable resource. Without record search, the palette still offers pages and actions with its default `Cmd+K` / `Ctrl+K` binding.
 
 ## See every shortcut on the page
 
-`?` opens the keyboard shortcut sheet. It lists, section by section, the shortcuts that can run at that moment, each with its keys as the user's platform writes them, as `⌥⇧P` on a Mac and `Alt+Shift+P` elsewhere, and spelled out in full for screen readers:
+Press `?` to open the shortcut sheet, which also loads on first use. It lists panel shortcuts, page and focused-row actions, form save keys, and table row controls. It writes modifiers for the user's platform and supplies full names for screen readers.
 
-- **Panel**: the palette's keys, and the sheet's own.
-- **This page**: the header actions that declare key bindings and, on create and edit pages, `Cmd+S` or `Ctrl+S`, which saves the form. A row's actions run on the row that has the focus, so when a row has it as the sheet opens, the sheet lists those too.
-- **Rows of the table**: on a page with a table, the keys that move from row to row, open the focused row's record and select it.
+Shortcuts using `Cmd`, `Ctrl` or `Alt` work while a field has focus. Single-key shortcuts pause during text entry. Page shortcuts pause while a dialog is open, and focused controls retain keys they handle, such as menu arrows and `Escape`.
 
-A shortcut with `Cmd`, `Ctrl` or `Alt` runs even while a field has the focus. A single-key shortcut, a character key without those modifiers, doesn't run while the user types in a field. The page's shortcuts wait while a dialog is open, and a key that the focused control handles itself, such as `Escape` or an arrow key in an open menu, stays with that control.
-
-[Bind keys to actions](../actions/key-bindings.md) gives an action its shortcut, and [Keyboard shortcuts](../reference/keyboard-shortcuts.md) lists every key the panel binds.
+[Bind keys to actions](../actions/key-bindings.md) describes action bindings. [Keyboard shortcuts](../reference/keyboard-shortcuts.md) lists built-in keys.
 
 ## Turn single-key shortcuts off
 
-The sheet has a switch, **Single-key shortcuts**, that turns them off altogether, for users who dictate to the browser or press keys by accident (WCAG 2.1.4). `?` is a single-key shortcut itself, so while they are off, the palette's **Help** opens the sheet. An action bound to a single key and to a combination keeps the combination. The keys of a table's rows stay on, since they act only while a row has the focus.
+Turn off **Single-key shortcuts** in the sheet to disable character shortcuts throughout the panel. This includes `?`; open the sheet through the palette's **Help** item instead. Modified bindings remain available. Table row controls also remain available because they require row focus.
 
-The browser remembers the choice from one login to the next, since it belongs to whoever sits at the keyboard rather than to an account.
+The browser preserves this preference across logins for the person using the keyboard.
 
 ## What the boot check rejects
 
-The panel checks every key binding as it boots, and fails, naming the actions, on:
+Boot checks reject duplicate bindings on one page, reserved palette and sheet bindings, and form save bindings used by other actions. They also reject bare `Enter`, unsupported combinations and bindings on bulk actions.
 
-- two actions of one page with the same binding: "OrderResource's actions `mark-as-shipped` and `refund` both bind `s` on one page: give each its own";
-- an action that takes the palette's `Cmd+K`, the sheet's `?`, or `Cmd+S` on a create or edit page;
-- `Enter` without `Cmd`, `Ctrl` or `Alt`, which also presses the focused button;
-- a binding that the browser can't match on every keyboard;
-- a bulk action with key bindings, which no shortcut runs, since a bulk action runs on the selected records.
+A duplicate reports both actions, for example: "OrderResource's actions `mark-as-shipped` and `refund` both bind `s` on one page: give each its own".
 
 ## See also
 
-- How-to: [Make records findable from global search](../resources/global-search.md)
-- How-to: [Bind keys to actions](../actions/key-bindings.md)
-- Reference: [Keyboard shortcuts](../reference/keyboard-shortcuts.md)
 - Concept: [Accessibility](accessibility.md)
+- How-to: [Organize the navigation](navigation.md)
+- How-to: [Bind keys to actions](../actions/key-bindings.md)

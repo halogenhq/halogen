@@ -1,6 +1,6 @@
 ---
 title: Set the layout
-description: Set how wide the panel's pages grow, how the sidebar collapses and where it opens over the page, and what users see before the script loads.
+description: Set content widths, sidebar behavior and responsive layout, and understand the first paint and page loading.
 type: how-to
 related:
   - panels/navigation
@@ -12,15 +12,13 @@ prerequisites:
 filament: Panel layout
 ---
 
-Fit the panel's shell to how your team works: how wide the content grows on a large screen, how the sidebar folds away, and how the shell turns into a phone's.
+Choose content widths and sidebar behavior for the screens your team uses.
 
-Before you start: these are options of the panel, which [Panels](index.md) describes. Where the navigation shows is in [Organize the navigation](navigation.md).
-
-The shell lays out by the window's width: the sidebar, the bar above the page, and the page's header. Everything inside a page lays out by the width of its own region, its container size, so a form, a table or a widget looks the same in a page, a modal, an aside and a dashboard's column ([`Grid`, `Flex` and container sizes](../forms/grid-and-flex.md)).
+Before you start: configure a panel as described in [Panels](index.md).
 
 ## Cap the content's width
 
-In a wide window, a page's content stays centered under a bar that spans the whole width. `max_content_width` caps how wide the content grows:
+Set the panel's content limit and the width of its account forms:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -38,22 +36,22 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`halogen::Width` takes Tailwind's sizes, which [modals](../actions/modals.md) use too:
+Content stays centered within `max_content_width`; the top bar spans the window. `simple_page_max_content_width` applies to login, registration, password reset, verification and password confirmation pages.
 
-| `Width` | Size | `Width` | Size |
+| `Width` | Limit | `Width` | Limit |
 |---|---|---|---|
-| `Small` | 24rem | `FourExtraLarge` | 56rem |
+| `Small` | 24rem; account forms' default | `FourExtraLarge` | 56rem |
 | `Medium` | 28rem | `FiveExtraLarge` | 64rem |
 | `Large` | 32rem | `SixExtraLarge` | 72rem |
-| `ExtraLarge` | 36rem | `SevenExtraLarge` | 80rem, 1280 px: the panel's default |
-| `TwoExtraLarge` | 42rem | `Full` | No cap |
+| `ExtraLarge` | 36rem | `SevenExtraLarge` | 80rem; panel default |
+| `TwoExtraLarge` | 42rem | `Full` | No limit |
 | `ThreeExtraLarge` | 48rem | | |
 
-`simple_page_max_content_width` sets the width of the login pages: the login, the sign-up, the password reset, the email verification and the password confirmation, `Width::Small` unless set.
+[Modals](../actions/modals.md) use the same `Width` type. The shell responds to window width. Inside it, forms, tables and widgets respond to their containers; see [`Grid`, `Flex` and container sizes](../forms/grid-and-flex.md).
 
 ## Give one page its own width
 
-A page that needs the whole window takes its own width, whatever the panel's. Shop's orders list has the most columns, so it spans the window:
+Set `max_content_width` on a resource to override the panel for all its pages:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -85,58 +83,44 @@ impl OrderResource {
 # fn main() {}
 ```
 
-- A resource takes `max_content_width` in `#[halogen::resource]`, for its list, create, edit and View pages.
-- A [schema page](schema-pages.md) or a record page takes the same argument in `#[halogen::page]`.
-- A [custom page](custom-pages.md) sets `const MAX_CONTENT_WIDTH: Option<Width> = Some(Width::Full);`.
+A [schema page](schema-pages.md) or record page takes the same argument in `#[halogen::page]`. A [custom page](custom-pages.md) sets `const MAX_CONTENT_WIDTH: Option<Width> = Some(Width::Full);`.
 
 ## Set how the sidebar collapses
 
-The toggle in the bar above the page, or `Ctrl+B` (`Cmd+B` on a Mac), narrows the sidebar to a rail of its icons. A cookie keeps it narrow on the user's later visits, and the server paints it narrow from the first frame. On the rail, a group with an icon becomes one menu of its items, a badge shrinks to a dot, and the [collapsed logo](branding.md#add-a-logo-and-icons) takes the logo's place.
+Pass a `Sidebar` to `Panel::sidebar`, as in the panel example. Its options control the desktop rail and mobile overlay:
 
-`sidebar(Sidebar::new()…)` changes that:
-
-| Method | Takes | Does |
+| Method | Effect | Default |
 |---|---|---|
-| `fully_collapsible()` | | Hides the sidebar entirely instead of narrowing it to a rail |
-| `without_collapsing()` | | Keeps it open, without a toggle, on a wide screen |
-| `width` | a CSS length | Its width open, `16rem` unless set |
-| `collapsed_width` | a CSS length | The rail's width, `3rem` unless set |
-| `breakpoint` | `ScreenSize` | The window width under which it opens over the page, `ScreenSize::Lg` unless set |
+| `fully_collapsible()` | Hide the collapsed sidebar entirely | Collapse to an icon rail |
+| `without_collapsing()` | Keep the desktop sidebar open | Collapsing enabled |
+| `width` | Expanded width as a CSS length | `16rem` |
+| `collapsed_width` | Icon rail width as a CSS length | `3rem` |
+| `breakpoint` | Window size below which navigation opens over content | `ScreenSize::Lg` |
 
-A length that is empty or holds `;`, `{`, `}`, `<` or `>` panics as the panel is built, with "`…` isn't a CSS length: give one such as `18rem` or `280px`".
+`ScreenSize::{Sm, Md, Lg, Xl}` corresponds to 40, 48, 64 and 80rem. The React renderer docks no earlier than `Md`, so `Sm` uses the `Md` threshold. Below the threshold, the toggle opens an overlay with a close button, including with `without_collapsing()`.
 
-`ScreenSize` takes `Sm` (40rem), `Md` (48rem), `Lg` (64rem) and `Xl` (80rem). Under the breakpoint, the sidebar leaves the page and opens over it from its toggle, with a close button, even when it never collapses. The default, `Lg` or 1024 px, gives a tablet held upright the page's whole width. The React renderer docks the sidebar from `Md` at the least, so `Sm` behaves as `Md`.
+An empty length or one containing `;`, `{`, `}`, `<` or `>` panics during construction: "`…` isn't a CSS length: give one such as `18rem` or `280px`".
+
+The top bar toggle and `Cmd+B` / `Ctrl+B` collapse the sidebar. A cookie preserves its state for the first server paint. In the rail, icon groups become menus and badges become dots. The [collapsed logo](branding.md#add-a-logo-and-icons) replaces the full logo.
 
 ## How the shell fits a phone
 
-- The bar above the page sticks to the top as the page scrolls, and a table wider than its region scrolls sideways within its own box.
-- A heading too long for one line wraps, and the header's actions move into a **More** menu as they stop fitting. The breadcrumbs end in an ellipsis rather than wrap.
-- Under `sm` (640 px), the breadcrumbs give way to one link back to the first crumb that leads somewhere, such as **Back to Orders**. Dialogs rise from the bottom of the screen as sheets, and toasts center along their edge.
-- On a touch screen, every control keeps a hit area of at least 44 px, whatever the panel's [density](branding.md#set-the-density).
+The top bar stays visible while the page scrolls. Headings wrap; header actions that don't fit move into **More**. Below 640 px, breadcrumbs become one back link, dialogs open as bottom sheets and toasts center along the screen edge. Tables scroll within their own region.
 
-Every page has the same header: its breadcrumbs, its heading, and its actions in one row beside the heading. One action is primary and filled, at the row's end: the list's **New order**, the View page's **Edit**, or a schema or custom page's first action with a color. The others are outlined, and the destructive ones, such as **Delete**, sit apart at the end of the **More** menu. A create or edit page has no primary header action, since its **Save** is primary. A page with a [sub-navigation](clusters.md#order-the-sub-navigation) shows it beside its content.
+Each header places actions beside its heading. The list's create action or a View page's **Edit** is primary. A schema or custom page uses its first colored action. Create and edit pages reserve primary emphasis for **Save**. Destructive actions sit at the end of **More**. A [sub-navigation](clusters.md#order-the-sub-navigation) sits beside content on wide screens and above it below `lg`.
+
+Touch targets remain at least 44 px at either [density](branding.md#set-the-density). [Organize the navigation](navigation.md) covers top navigation and layouts without a sidebar or top bar.
 
 ## What users see before the script loads
 
-A page paints before the renderer's script has loaded. The server writes a frame of the layout into the page's HTML from the props it already holds: the sidebar with the brand and the navigation the user may see, narrowed if the user narrowed it, the bar above the page, and pulsing placeholders where the content goes. The login pages get a card of placeholders instead. The frame uses the design tokens and nothing else, so it looks the same whichever renderer takes over. Screen readers skip it, and its placeholders hold still when the system asks for reduced motion. An error page has no frame, since its layout depends on whether the panel admits the user.
+The server renders a layout frame from the page's props: brand, authorized navigation, top bar and content placeholders. It uses the sidebar cookie and theme tokens for the first paint. Account pages receive a card placeholder; error pages omit the frame because their layout depends on access. Screen readers skip the frame, and reduced motion stops its pulse.
 
-The same HTML preloads the visited page's script chunks with `modulepreload`, so the browser fetches them beside the renderer's entry rather than after it.
+The HTML preloads the visited page's script chunks with `modulepreload`. Later Inertia visits replace page props while the layout remains mounted. Navigation links prefetch on hover; record rows prefetch on pointer down. A list can display its create form immediately from the form schema it already holds, preserving input while the response arrives.
 
-From then on, a visit loads only the next page's props:
-
-- A clicked link or row is marked at once. When the next page takes more than about 300 ms, a placeholder shaped like that kind of page, such as a list or a form, holds its place until it arrives.
-- A navigation link prefetches its page while the pointer rests on it. A table row prefetches its record's page as the mouse button goes down, so a pointer that sweeps across a list starts nothing.
-- A list's create button paints the empty create form at once, from the form the list already holds, while the server sends the rest. Anything typed in the meantime stays in the form.
-- After a visit to another page, the focus moves to its heading, and screen readers announce its title, as after a full page load. A visit that keeps the URL, such as a sort or a save that fails validation, leaves the focus where it was.
-- The navigation in the top bar, and the tenant menu, load the first time a page shows them, so a panel without them never downloads them.
-- A link to another origin, such as another tenant's [domain](tenant-domains.md), loads its page in full.
-
-None of this takes an option. [Performance](../core-concepts/performance.md) explains the budgets behind it.
+A delayed visit shows a page-shaped placeholder after about 300 ms. Visits to another URL focus the heading and announce its title; same-URL visits preserve focus. Top navigation and the tenant menu load when needed. Links across origins, including [tenant domains](tenant-domains.md), load a full page. [Performance](../core-concepts/performance.md) explains the loading budgets.
 
 ## See also
 
-- How-to: [Organize the navigation](navigation.md)
-- How-to: [Brand a panel](branding.md)
-- Reference: [`Grid`, `Flex` and container sizes](../forms/grid-and-flex.md)
 - How-to: [Lay out a table on every screen](../tables/layout.md)
-- [`Sidebar` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.Sidebar.html)
+- How-to: [Brand a panel](branding.md)
+- Reference: [`Sidebar` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.Sidebar.html)
