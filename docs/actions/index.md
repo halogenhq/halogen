@@ -1,6 +1,6 @@
 ---
 title: Actions
-description: Actions are Rust types that run your application's work on a record, a selection or a page, each behind its own policy check.
+description: Declare typed operations for records, selections, pages and forms, with authorization and results shared across their placements.
 type: concept
 related:
   - actions/write-an-action
@@ -12,11 +12,18 @@ prerequisites:
 filament: Action
 ---
 
-A panel's users do more than create, edit and delete records. In the shop, the team ships an order, cancels one, restocks a product or writes to a selection of customers. That work belongs to your application, and Halogen calls each such operation an action. Every action is a Rust type, with its own policy check, its own input and its own result, so the compiler knows where it may run and the panel offers it only to the users who may run it.
+Actions give the team buttons for application work: shipping an order, restocking a product or contacting customers. A server action is a Rust type with authorization, input and a handler. Its result tells the panel what to show after the work finishes.
+
+```mermaid
+flowchart LR
+    Trigger --> Authorization
+    Authorization --> Handler
+    Handler --> Result
+```
 
 ## An action is a type
 
-`MarkAsShipped` is the action that Shop's team ships an order with. It hands an open order to the carrier, shows the row as shipped as soon as the user clicks, and confirms with a toast:
+Shop's **Mark as shipped** changes an order's status and shipment time. Its row shows the status immediately while the server processes the request:
 
 ```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
 # use app::*;
@@ -63,34 +70,33 @@ impl Action<OrderResource> for MarkAsShipped {
 # fn main() {}
 ```
 
-`#[derive(Action)]` names the action on the wire in kebab case, `mark-as-shipped`, and its label reads the type's name as a sentence, **Mark as shipped**. The trait it implements, `Action<OrderResource>`, ties it to the orders: the order resource lists it with `actions.add::<MarkAsShipped>()`, and a list of another resource refuses it at compile time.
-
-No code names an action by a string. A resource lists one by its type, a test runs it with `call_action::<OrderResource, MarkAsShipped>(..)`, and a toast's button runs it with `run::<OrderResource, MarkAsShipped>(..)`.
+`#[derive(Action)]` supplies the wire name `mark-as-shipped`. The default label reads **Mark as shipped**. `Action<OrderResource>` ties the implementation to orders; the resource places it with `actions.add::<MarkAsShipped>()`.
 
 ## Kinds of action
 
-| Kind | Declared as | Runs on | Shows in |
-|---|---|---|---|
-| Record action | `Action<R>` | One record | A table's rows, the headers of the edit and View pages, beside a View page's entries, a relation manager's rows, a toast |
-| Bulk action | `BulkAction<R>`, `BulkCollectionAction<R>` | The selected records, one at a time or all in one call | The selection bar of a list or a relation manager |
-| Resource action | `ResourceAction<R>` | No record | The header of any of the resource's pages, the list's toolbar, the empty list |
-| Page action | `PageAction<P>` | No record | The header of a schema page, a custom page or a dashboard |
-| User menu action | `UserMenuAction<U>` | The user who is logged in | The panel's user menu |
-| Form action | `FormAction<M>` | A form's unsaved state | Beside a field, in a row of a form, in a section's header or footer |
-| URL action | a `UrlAction<M>` value | Nothing: it opens a page | A table's rows, the headers of the edit and View pages, beside a View page's entries |
-| Client action | a `ClientAction<M>` value | A form's state, in the browser | Beside a field, in a form's rows, on a repeater's items |
+| Kind | Runs on | Placement |
+|---|---|---|
+| `Action<R>` | One record | Rows, record headers, entries and toasts |
+| `BulkAction<R>` | Each selected record | A list's selection bar |
+| `BulkCollectionAction<R>` | The allowed selection together | A list's selection bar |
+| `ResourceAction<R>` | No record | Resource headers and the list toolbar |
+| `PageAction<P>` | No record | Schema page, custom page or dashboard headers |
+| `UserMenuAction<U>` | The signed-in user | The user menu |
+| `FormAction<M>` | Unsaved form state | Fields, form rows and sections |
+| `UrlAction<M>` | A record's link | Rows, record headers and entries |
+| `ClientAction<M>` | Form state in the browser | Fields, form rows and repeater items |
 
 ## One authorization path
 
-Every kind that runs on the server has two functions it can't leave out. `authorize` decides who may run the action, so no action exists without its check, and `definition` shapes the trigger, the modal and the run. A record action's `authorize` sees the record, so the panel asks it for each row: the page shows the action only on the rows where the policy allows it, and the run asks again before `handle` touches anything. A request made by hand, or from a page that loaded before the user's role changed, meets the same check and gets a `403`.
+The page checks a server action's `authorize` before offering it. The endpoint checks again before calling `handle`, including the record's scope, visibility and disabled state. A request sent by hand meets the same checks.
 
-`handle` writes through your models, so their hooks and events run, and inside the panel's write transaction when it has one. Its `ActionResult` is what the user sees next: a toast, a redirect, a download or a summary of partial work.
+The handler writes through models, preserving their hooks and events. Record writes use the panel's transaction when configured. `ActionResult` supplies a toast, navigation, a download or a report of partial work.
 
-URL actions and client actions have no server-side `handle`. A URL action can use `visible_to` to show its link only to users whom a policy ability allows. The destination checks access again when it opens; [Link out with an action](url-actions.md#show-it-only-to-users-who-may-follow-it) covers the visibility rule.
+URL and client actions have no server handler. A URL action's destination enforces access when visited. [URL action visibility](url-actions.md#show-it-only-to-users-who-may-follow-it) controls who sees the link.
 
-## Why actions are types
+## Why it works this way [#why-actions-are-types]
 
-Filament builds an action from a name and closures, and finds it again by that name on each request. Halogen makes the action a type, so the compiler checks every place that lists it, every test that runs it and every toast that offers it, and a rename shows up as a compile error rather than a dead button. The input is a struct that derives [`halogen::Input`](../forms/extra-inputs.md), so the modal's fields bind to typed keys and `handle` receives the decoded struct.
+The compiler checks an action wherever code lists or calls it. Tests use `call_action::<OrderResource, MarkAsShipped>(..)`, and notification buttons use `run::<OrderResource, MarkAsShipped>(..)`. Renaming the type exposes callers that need attention. An input struct deriving [`halogen::Input`](../forms/extra-inputs.md) gives modal fields typed keys and gives the handler decoded values.
 
 ## Guides
 
