@@ -1,6 +1,6 @@
 ---
 title: Check a release with halogen:doctor
-description: Compare each resource with its table, list the policy method behind each ability, flag unsafe defaults, and stop a deploy or a probe on any problem.
+description: Compare each resource with its table, list the policy behind each ability, flag unsafe defaults, and stop a deploy on any problem.
 type: how-to
 related:
   - production/checklist
@@ -173,7 +173,7 @@ The doctor only advises: whatever it finds, it exits with `0`. With `--strict` i
 ./shop halogen:doctor --strict
 ```
 
-Run it after the migrations and before the new version takes traffic, with the production environment, so it reads the production database and settings.
+Run it after the migrations and before the release takes traffic, with the production environment, so it reads the production database and settings.
 
 ## Probe a release before it takes traffic
 

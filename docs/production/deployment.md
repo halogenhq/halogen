@@ -1,6 +1,6 @@
 ---
 title: Deploy a panel
-description: Build one release binary that serves the whole panel, give it a production environment, trust its proxies and hosts, and run what it needs beside it.
+description: Build one release binary that serves the whole panel, give it a production environment, trust its proxies and hosts, and run its workers.
 type: how-to
 related:
   - production/checklist
@@ -105,7 +105,7 @@ Each deploy runs the migrations once, checks the release, then restarts the serv
 
 `halogen:doctor` reads the production database with the production settings and fails the step on any problem it finds, as [Check a release with `halogen:doctor`](doctor.md) describes. Run the migrations from one server only when you run several.
 
-Replace the binary and restart the server and every queue worker, since a worker runs the code it was compiled with. Pages that are open when the new version starts reload on their next visit, because the panel's Inertia version is the hash of its assets, and a release that changes them changes it.
+Replace the binary and restart the server and every queue worker, since a worker runs the code it was compiled with. Pages that are open when the release starts reload on their next visit, because the panel's Inertia version is the hash of its assets, and a release that changes them changes it.
 
 Point the load balancer's health check at the application's `/up`, which answers once the server has started. A readiness probe that should also check the database can read `GET /admin/ready`, a route the panel adds when you ask for it, as [Probe a release before it takes traffic](doctor.md#probe-a-release-before-it-takes-traffic) shows.
 

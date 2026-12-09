@@ -36,7 +36,7 @@ On a `sync` default queue that work runs inside the request instead, holding the
 
 ## What a job checks before it runs
 
-Each job carries the panel and the tenant of the request that queued it, and runs under them. Before it reads or writes anything, a job of a queued action, an export or an import checks again that the panel lets its user in and, in a panel with tenants, that they still belong to the tenant. A user who lost either while the job waited writes nothing more. A queued action's job also authorizes each record again, and skips the records the user may no longer run it on.
+Each job carries the panel and the tenant of the request that queued it, and runs under them. Before it reads or writes anything, a job of a queued action, an export or an import checks again that the panel lets its user in and, in a panel with tenants, that they still belong to the tenant. A user who lost either while the job waited writes nothing more. A queued action's job also authorizes each record again, and skips the records the user has lost the right to run it on.
 
 An export freezes the keys of its records as it starts, in files of 10,000 keys on the panel's files disk, so each job writes its part of the file from records that no later write moves between parts. An Excel workbook is then written through the system's temporary directory, `TMPDIR` or `/tmp`, before it goes to the files disk, so a worker needs room there for the largest workbook its users export.
 
@@ -96,7 +96,7 @@ fn schedule(schedule: &mut Schedule) {
 - the uploads that no save took within a day;
 - the files of exports and imports older than the panel's [`exports_retention`](files.md#keep-export-files-for-as-long-as-you-need), a week unless set, with the record of the rows those imports wrote;
 - the [activity log](../realtime-and-collaboration/activity-log.md)'s entries older than `activity_log_retention`, for a panel that sets one; without it, the log keeps every entry;
-- the discussion messages of records that no longer exist;
+- the discussion messages of deleted records;
 - the drafts of [collaborative fields](../realtime-and-collaboration/collaborative-editing.md) that nobody edited within `collaboration_draft_retention`, 30 days unless set;
 - the [personal access tokens](../ai-and-apis/access.md) of AI clients that expired more than a day before;
 - the [assistant](../ai-and-apis/assistant.md)'s conversations older than its retention.

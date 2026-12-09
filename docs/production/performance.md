@@ -1,6 +1,6 @@
 ---
 title: Tune performance
-description: Keep a panel fast as its tables grow, with indexes, count and search modes for large lists, cached widgets, and the caching and compression the panel applies to everything it serves.
+description: Keep a panel fast as its tables grow, with indexes, count and search modes, cached widgets, and the caching and compression it applies itself.
 type: how-to
 related:
   - core-concepts/performance

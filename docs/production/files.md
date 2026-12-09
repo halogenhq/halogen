@@ -1,6 +1,6 @@
 ---
 title: Store uploads and files
-description: Choose the disks that hold a panel's uploads, stored files and exports, keep the panel's own files private, and bound how much users upload and how long exports stay.
+description: Choose the disks for a panel's uploads, stored files and exports, keep its own files private, and bound uploads and export retention.
 type: how-to
 related:
   - forms/file-upload
