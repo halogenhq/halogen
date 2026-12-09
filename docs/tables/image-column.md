@@ -138,7 +138,7 @@ ImageColumn::new(Product::images)
 
 Reads the images from the files at the column's paths on a disk of your application's filesystem, as a `FileUpload` stores them. Without it, the column holds URLs and the browser loads them as they are.
 
-Files on the `public` disk load from their public URLs. Files on any other disk load from signed URLs that last 30 minutes, which the panel signs only for the records that the user may view; any other record's cell stays empty. [Store uploads and files](../production/files.md) covers the disks.
+Files on the `public` disk load from their public URLs. Files on any other disk load from signed URLs that last 30 minutes, which the panel signs only for the records that the user may view; any other record's cell shows no image. [Store uploads and files](../production/files.md) covers the disks.
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -237,7 +237,7 @@ How far each stacked image overlaps the one before it, in pixels, 8 unless set. 
 
 ### `ring`
 
-The width of the ring around each stacked image, from 0 to 8 pixels, 2 unless set. A width above 8 panics as the panel builds the table.
+The width of the ring around each stacked image, from 0 to 8 pixels, 2 unless set. A width above 8 panics as the panel builds the table, with "a stacked image's ring is at most 8 pixels wide".
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -298,7 +298,7 @@ async fn the_list_shows_a_products_photos(app: Application) -> laravel::Result<(
         .cloned();
     assert!(url.is_some_and(|url| {
         url.as_str()
-            .is_some_and(|url| url.ends_with("aria-front.jpg"))
+            .is_some_and(|url| url.ends_with("/products/aria-front.jpg"))
     }));
     Ok(())
 }

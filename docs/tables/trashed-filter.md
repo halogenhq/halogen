@@ -90,26 +90,30 @@ ProductResource's `TrashedFilter` lists the trash, and the resource deletes its 
 A record that the filter lists from the trash offers the built-in **Restore** and **Force delete** where the table's record actions include them, as above, and doesn't offer **Delete**. Each runs under its policy method, which a resource with `soft_deletes` must have:
 
 ```rust,standalone_crate {title="src/models/product.rs"}
-# use app::models::{Product, User};
 # use app::*;
-# use laravel::auth::{Access, policy};
-# pub struct ProductPolicy;
-# #[policy]
-# impl ProductPolicy {
-pub fn restore(user: &User, _product: &Product) -> Access {
-    match user.is_admin() {
-        true => Access::allow(),
-        false => Access::deny("Only an admin changes the catalog."),
-    }
-}
+use laravel::auth::{Access, policy};
 
-pub fn force_delete(user: &User, _product: &Product) -> Access {
-    match user.is_admin() {
-        true => Access::allow(),
-        false => Access::deny("Only an admin changes the catalog."),
+use crate::models::{Product, User};
+
+# pub struct ProductPolicy;
+#[policy]
+impl ProductPolicy {
+    // view_any, create, update and delete, then the two abilities of the trash:
+
+    pub fn restore(user: &User, _product: &Product) -> Access {
+        match user.is_admin() {
+            true => Access::allow(),
+            false => Access::deny("Only an admin changes the catalog."),
+        }
+    }
+
+    pub fn force_delete(user: &User, _product: &Product) -> Access {
+        match user.is_admin() {
+            true => Access::allow(),
+            false => Access::deny("Only an admin changes the catalog."),
+        }
     }
 }
-# }
 # fn main() {}
 ```
 

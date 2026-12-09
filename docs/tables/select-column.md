@@ -50,7 +50,7 @@ impl OrderResource {
 # fn main() {}
 ```
 
-A member of the staff moves an order from pending to processing in its row, while packing it. The select writes through the form's field of the same column, here its `ToggleButtons`, as the edit page's save of that one field: the policy's `update`, the field's rules and `editable_by`, the save's hooks and events, and the row's version all apply. The new value shows at once, the toast "Order saved" confirms the write, and a write that fails puts the old value back. The server takes only one of the column's options, and refuses any other value with "The selected status is invalid.".
+A member of the staff moves an order from pending to processing in its row, while packing it. The select writes through the form's field of the same column, here its `ToggleButtons`, as the edit page's save of that one field: the policy's `update`, the field's rules and `editable_by`, the save's hooks and events, and the row's version all apply. The chosen value shows at once, the toast "Order saved" confirms the write, and a write that fails puts the old value back. The server takes only one of the column's options, and refuses any other value with the error "The selected status is invalid."
 
 [Edit records in the table](editable-cells.md) explains the write, its errors and its conflicts for every editable column.
 

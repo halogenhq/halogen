@@ -54,7 +54,7 @@ An integer or float column asks the browser for a number, and a `Decimal` column
 
 [Edit records in the table](editable-cells.md) explains the write, its errors and its conflicts for every editable column.
 
-**Binds to:** `String`, any integer, `f32`, `f64`, `Decimal`, `IpAddr`, or an `Option` of one.
+**Binds to:** `String`, any integer, `f32`, `f64`, `Decimal`, `IpAddr`, `Ipv4Addr`, `Ipv6Addr`, or an `Option` of one. An IP address column requires an address of its kind.
 
 **Compiles only on those columns,** and each option only where it fits: `email` on text, `step` on a number.
 
@@ -132,7 +132,7 @@ TextInputColumn::new(Customer::phone)
 
 ### `step`
 
-Sets the interval that a number input's arrows step by, in the column's own number type, or `f64` for a `Decimal`. Only on a number column.
+Sets the interval that a number input's arrows step by, in the column's own number type. Only on a number column. A `Decimal` column takes it as an `f64` and ignores it: its input is text, so that its digits reach the server exactly, and it has no arrows to step.
 
 ```rust,standalone_crate
 # use app::models::Product;

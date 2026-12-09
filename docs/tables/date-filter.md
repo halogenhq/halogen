@@ -1,6 +1,6 @@
 ---
 title: DateFilter
-description: A table filter that keeps the records whose date falls in a span of days, or of minutes, in the user's time zone.
+description: A table filter that keeps the records whose date falls in a span of days, or of minutes, in the panel's or the user's time zone.
 type: reference
 related:
   - tables/filter-basics
@@ -45,7 +45,7 @@ impl OrderResource {
 # fn main() {}
 ```
 
-At the end of a month, an admin lists the month's orders. One calendar picks both ends of the span, and its **From** and **Until** fields take them typed. Beside the calendar, its **Ranges** offer today, yesterday, the last 7 days, the last 30 days, this month, last month and this year. Either end may stay open, for everything since a day or everything until one. The fields sit side by side when the filter's place holds both, and one above the other in a popover or on a phone.
+At the end of a month, an admin lists the month's orders. One calendar picks both ends of the span, and its **From** and **Until** fields take them typed. Beside the calendar, its **Ranges** offer today, yesterday, the last 7 days, the last 30 days, this month, last month and this year. Either end may stay open, for everything since a day or everything until one. The two fields sit side by side when the filter has the room, and one above the other when it doesn't.
 
 The chip says the span: "Placed from 2026-11-01", "Placed until 2026-11-30", or "Placed: 2026-11-01 – 2026-11-30".
 
@@ -87,11 +87,11 @@ The filter ignores a value without the two dots, an end that isn't a date, and a
 
 The column decides where a day begins and ends:
 
-- a `Timestamp` column's days run from midnight to midnight in the user's [time zone](../panels/time-zones.md), so the filter keeps exactly the orders that the list shows on those days, wherever the server and the user are;
+- a `Timestamp` column's days run from midnight to midnight in the request's [time zone](../panels/time-zones.md), the panel's or the user's own, so the filter keeps exactly the orders that the list shows on those days, wherever the server is;
 - a `civil::Date` column compares its dates with the days as they are;
 - a `civil::DateTime` column keeps the wall days it stores, with no time zone applied.
 
-An order placed at 23:30 in New York on 30 November is in November for a user in New York, and in December for a user in Berlin.
+In a panel that reads each user's time zone, an order placed at 23:30 in New York on 30 November is in November for a user in New York, and in December for a user in Berlin.
 
 ## Options
 
@@ -109,7 +109,7 @@ Puts a time of day beside each end, to the minute, for a column that holds one. 
 filter[placed_at]=2026-11-27T09:00..2026-11-27T17:30
 ```
 
-The span then starts with the first moment of the first minute and closes with the last moment of the last. An end given as a day alone still spans the whole day. A `Timestamp` column takes the times in the user's time zone, and a `civil::DateTime` column takes them as wall times. On Black Friday, an admin narrows the orders to the hours of the sale:
+The span then starts with the first moment of the first minute and closes with the last moment of the last. An end given as a day alone still spans the whole day. A `Timestamp` column takes the times in the request's time zone, and a `civil::DateTime` column takes them as wall times. On Black Friday, an admin narrows the orders to the hours of the sale:
 
 ```rust,standalone_crate
 # use app::models::Order;

@@ -93,11 +93,11 @@ Supplies the constraints, a tuple of up to 16 of mixed types, or an array or a `
 
 ### `max_rules`
 
-A builder holds up to 100 rules, the rules inside "or" blocks included. `max_rules` sets a lower limit. Its **Add rule** buttons switch off once the rules run out, with "At most 100 rules" beside them, and the server enforces the same limit. A limit of 0 or above 100 panics, with "a query builder takes from 1 to 100 rules". [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.QueryBuilder.html#method.max_rules)
+A builder holds up to 100 rules, the rules inside "or" blocks included. `max_rules` sets a lower limit. The **Add rule** buttons switch off once the rules run out, with the limit beside them, as "At most 10 rules", and the server enforces the same limit. A limit of 0 or above 100 panics, with "a query builder takes from 1 to 100 rules". [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.QueryBuilder.html#method.max_rules)
 
 ### `max_depth`
 
-A builder nests up to five levels, its top-level rules being the first and each "or" block's groups one deeper. `max_depth` sets a lower limit, and a depth of 1 offers no "or" block at all. The builder offers "or" blocks only where they may nest. A depth of 0 or above 5 panics.
+A builder nests up to five levels, its top-level rules being the first and each "or" block's groups one deeper. `max_depth` sets a lower limit, and a depth of 1 offers no "or" block at all. The builder offers "or" blocks only where they may nest. A depth of 0 or above 5 panics, with "a query builder nests from 1 to 5 levels".
 
 ```rust,standalone_crate
 # use app::models::{Order, OrderStatus};
@@ -152,7 +152,7 @@ Compares numbers: at least, at most, equals. `operators` takes `NumberOperator`s
 
 ### `DateConstraint`
 
-Compares days: after a day, before a day, on a day, in a month as `YYYY-MM`, in a year as `YYYY`. A `Timestamp` column's days are those of the user's time zone, as a [`DateFilter`](date-filter.md#where-a-day-begins) reads them. `operators` takes `DateOperator`s. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.DateConstraint.html)
+Compares days: after a day, before a day, on a day, in a month as `YYYY-MM`, in a year as `YYYY`. A `Timestamp` column's days are those of the request's time zone, as a [`DateFilter`](date-filter.md#where-a-day-begins) reads them. `operators` takes `DateOperator`s. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.DateConstraint.html)
 
 ### `BooleanConstraint`
 

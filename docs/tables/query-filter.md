@@ -224,7 +224,7 @@ impl ProductResource {
 # fn main() {}
 ```
 
-`form.columns(2)` sets the two fields side by side wherever the filter's place holds two columns of 14 rem, and one above the other in a narrow popover. Where the filters apply as they change, the list waits half a second after the user stops typing in the form before it filters. A form has no on state, so `schema` after `toggle()` or `default()` panics as the panel builds the table. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.schema)
+`form.columns(2)` sets the two fields side by side wherever the filter's place holds two columns of 14 rem, and one above the other in a narrow popover. Where the filters apply as they change, the list waits half a second after the user stops typing in the form before it filters. A form has no on state, so `schema` after `toggle()` or `default()` panics as the panel builds the table, with "QueryFilter `…` with a form is neither a toggle nor on by default". [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.schema)
 
 ### `indicators`
 

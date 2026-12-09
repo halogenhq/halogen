@@ -252,6 +252,7 @@ The filters that no part names come after the parts, in the form's columns, and 
 
 ```text
 ProductResource's filters form lays out a `stock` filter, which isn't among its table's filters
+ProductResource's filters form lays the `status` filter out twice
 ```
 
 ## Keep the everyday filters in view

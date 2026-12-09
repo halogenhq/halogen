@@ -131,7 +131,7 @@ Names the choice that keeps every record, "All" unless set. [docs.rs](https://do
 
 Lets the user tick several choices, and keeps every record that matches one of them. The URL repeats the key, as `filter[status][]=draft&filter[status][]=active`, or numbers it, as `filter[status][0]=draft`. Each choice shows a checkbox, and the trigger names the choice picked, or counts them, as "2 selected".
 
-`multiple` and `has_empty_option` exclude each other, since one list query can't ask for some values and for none at once. A filter with both panics as the panel builds the table, with "a select filter with an empty option can't be `multiple`". [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.multiple)
+`multiple` and `has_empty_option` exclude each other, since one list query can't ask for some values and for none at once. A filter with both panics as the panel builds the table, with "a select filter with an empty option can't be `multiple`" or "a `multiple` select filter can't have an empty option", whichever came second. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.multiple)
 
 ### `has_empty_option`
 

@@ -47,7 +47,7 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Each order's status shows as its icon in its color: a clock in the warning color for a pending order, a truck for a shipped one. `OrderStatus::icons()` and `OrderStatus::colors()` come from the enum's `#[icon(..)]` and `#[color(..)]` attributes, so the icons match the status's badges and buttons everywhere else in the panel. A value without an icon leaves its cell empty.
+Each order's status shows as its icon in its color: a clock in the warning color for a pending order, a truck for a shipped one. `OrderStatus::icons()` and `OrderStatus::colors()` come from the enum's `#[icon(..)]` and `#[color(..)]` attributes, so the icons match the status's badges and buttons everywhere else in the panel. A value without an icon shows a dash.
 
 **Binds to:** a column of any type with `IconColumn::new`; a list, `Vec<T>` or `Json<Vec<T>>` or an `Option` of one, with [`IconColumn::list`](#iconcolumnlist); a relation with [`IconColumn::exists`](#iconcolumnexists).
 
