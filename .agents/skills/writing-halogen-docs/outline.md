@@ -1,13 +1,15 @@
 # The docs' outline
 
-Every page of Halogen's documentation, by section, in the order the sidebar shows them. It is the approved information architecture (the docs IA's section 2.3), adapted to the maintainer's decisions of 2026-12-09: the samples use Shop's domain (`examples/shop`), the tutorial builds Shop, and every feature of the roadmap is documented as available, the unbuilt ones from their phase specs and decisions.
+This is the approved structure of Halogen's documentation: the pages under `docs/`, grouped by section in sidebar order. Samples use the store in `examples/shop`, the tutorial builds that app, and features are described as available. Read shipped behavior from code and unbuilt behavior from its phase spec and decisions.
 
-- **Page** is the file under `docs/`, without `.md`, and the page's URL under `/docs/`. A section's first page is its folder's `index.md`.
-- **Type**: T tutorial, H how-to, C concept, R reference; "C·overview" for a section's opening page.
-- **Source** is what the page is written from: an original research reference from the guide's Git history, a phase spec in `roadmap/phases/` (written as specified, in the present tense), or "new".
-- A **bold row** is a subgroup of the sidebar, a separator in the folder's `meta.json`.
+- **Page** names a file under `docs/` without `.md`, and its route under `/docs/`. Opening pages use `index.md` where listed; not every section has one.
+- **Title** is the page's front-matter title. Code formatting in this inventory identifies API names; omit the backticks in front matter.
+- **Type** is T for tutorial, H for how-to, C for concept and R for reference. The overview suffix identifies an opening page, whose declared type still applies.
+- **Purpose** defines the page's scope.
+- **Source** records research provenance: paths and anchors from the guide's Git history, phase specs under `roadmap/phases/`, or original writing marked “new”. These entries do not replace reading the current page and code.
+- **Bold rows** define sidebar subgroups, represented by separators in `meta.json`.
 
-The folders and their `meta.json` files hold this order. A page added beyond this outline (another upgrade guide, say) goes in its folder's `meta.json` and in this file in the same change.
+Keep this inventory, the pages, each folder's explicit `meta.json` order and the attachments in `examples/shop/src/docs/` in agreement. A page added beyond the outline, such as an upgrade guide, joins all four in the same change. Rewrite this file whole under [SKILL.md](SKILL.md) when its structure or facts change.
 
 ## 1. Getting started (`getting-started/`)
 
@@ -23,7 +25,7 @@ The folders and their `meta.json` files hold this order. A page added beyond thi
 
 ## 2. Tutorial: build the Shop (`tutorial/`)
 
-A tutorial that builds Shop, the store of `examples/shop`: a team of admins and staff, a catalog of products in categories, customers and their orders. Each chapter's samples compile as doctests against Shop's crate, and the last chapter ends at `examples/shop`'s finished state. A chapter that teaches something Shop doesn't hold yet adds it to Shop in the same lane, under the rules of [shop.md](shop.md).
+The tutorial starts with a fresh Laravel for Rust app and builds Shop: admins and staff managing products, categories, customers and orders. Each chapter's samples compile against Shop, and the last chapter agrees with the finished app. If a chapter needs data or application behavior Shop lacks, extend it in the same lane under [shop.md](shop.md).
 
 | Page | Title | Type | Purpose | Source |
 |---|---|---|---|---|
