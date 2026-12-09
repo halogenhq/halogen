@@ -37,7 +37,7 @@
 - **No `code_window`.** The window is ±1 period with no opt-out (D12); Filament's `codeWindow(n)` widens it.
 - **The provider trait comes with passkeys (T15.7).** Filament's `MultiFactorAuthenticationProvider` is plugin API. Halogen shapes its trait from three implementations, app, email and passkeys, rather than from one.
 - **The management endpoints are Halogen's, not schema actions,** because the set-up dialog needs a secret that must not enter Inertia history. History encryption (D12) still covers the flashed recovery codes.
-- **Timing.** A challenge for an unknown user can't happen (the password step comes first), so only the password step needs equal timing, which waits on U15.
+- **Timing.** A challenge for an unknown user can't happen (the password step comes first), so only the password step needs equal timing, which P14 T14.10's timebox gives it.
 - **U16.** laravel-rust's two-factor work (#269) was closed unmerged on 2026-11-26, and #505 was closed as covered by it. If it lands, the derives and TOTP move to the framework and Halogen keeps the challenge, the gates and the UI.
 - **Shared wiring.** `panel.rs`, `routes.rs`, `auth.rs`, `en.json` and `packages/react/package.json` are also touched by P12 and P18 in wave P; the README's scheduling notes give each to one lane. Migrations are squashed (P43, D36): the user columns go into `create_users_table`.
 

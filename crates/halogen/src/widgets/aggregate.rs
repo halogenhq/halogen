@@ -327,7 +327,7 @@ impl<M: Aggregates> IntoFuture for StatAggregate<M> {
         Box::pin(async move {
             let Some(Comparison { date, days, copy }) = comparison else {
                 let value = M::aggregate(query, aggregate).await?;
-                return Ok(Stat::new(label, zero_for_no_sum(aggregate, value)));
+                return Ok(stat(label, zero_for_no_sum(aggregate, value)));
             };
             let now = laravel::now().timestamp();
             let start = now.checked_sub((i64::from(days) * 24).hours())?;
@@ -339,9 +339,16 @@ impl<M: Aggregates> IntoFuture for StatAggregate<M> {
                 change: change(&value, &zero_for_no_sum(aggregate, previous)),
                 days,
             };
-            Ok(Stat::new(label, value).comparison(comparison))
+            Ok(stat(label, value).comparison(comparison))
         })
     }
+}
+
+/// A stat of an aggregate's `value`, which the renderer formats as a number when it arrives as text.
+fn stat(label: String, value: Value) -> Stat {
+    let text = value.is_string();
+    let stat = Stat::new(label, value);
+    if text { stat.numeric() } else { stat }
 }
 
 /// SQL's SUM of no rows is NULL, where Laravel's `sum` is 0.
@@ -915,6 +922,25 @@ mod tests {
         assert_eq!(change(&json!("50"), &json!("100")), Some(-0.5));
         assert_eq!(change(&json!(3), &json!(0)), None);
         assert_eq!(change(&json!(3), &Value::Null), None);
+    }
+
+    #[test]
+    fn a_stat_formats_an_aggregate_that_arrives_as_text_as_a_number() {
+        use serde_json::json;
+
+        let sum = Number::Decimal.to_json(Some("19523.00".parse().unwrap()));
+        assert_eq!(
+            serde_json::to_value(stat("Revenue".into(), sum.clone())).unwrap(),
+            json!({ "label": "Revenue", "value": "19523.00", "numeric": {} })
+        );
+        assert_eq!(
+            serde_json::to_value(stat("Revenue".into(), sum).money("USD")).unwrap(),
+            json!({ "label": "Revenue", "value": "19523.00", "numeric": { "currency": "USD" } })
+        );
+        assert_eq!(
+            serde_json::to_value(stat("Orders".into(), json!(42))).unwrap(),
+            json!({ "label": "Orders", "value": 42 })
+        );
     }
 
     #[test]

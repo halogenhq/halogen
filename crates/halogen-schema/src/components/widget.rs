@@ -150,7 +150,8 @@ pub struct StatsOverview {
 pub struct Stat {
     /// What the stat counts.
     pub label: String,
-    /// A number, which the renderer formats in the page's locale, or text shown as it is.
+    /// A number, or under `numeric` the text of an exact one, as a sum of a decimal column arrives,
+    /// which the renderer formats in the page's locale; any other text shows as it is.
     #[cfg_attr(test, ts(type = "number | string | null"))]
     pub value: Value,
     /// How the renderer formats a number, such as an amount of money in a currency.

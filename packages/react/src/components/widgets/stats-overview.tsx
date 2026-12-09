@@ -34,7 +34,11 @@ export function StatsOverviewWidget({ data }: { data: StatsOverview }) {
 
 function StatCard({ stat }: { stat: Stat }) {
     const locale = useFormattingLocale();
-    const value = typeof stat.value === 'number' ? formatNumber(stat.value, stat.numeric ?? {}, locale) : stat.value;
+    // A number formats, and so does the text of an exact decimal under a number format, as a sum of a decimal column
+    // arrives, so that JS never rounds it; any other text, such as "21%", shows as it is.
+    const formatted =
+        typeof stat.value === 'number' || stat.numeric ? formatNumber(stat.value, stat.numeric ?? {}, locale) : null;
+    const value = formatted ?? stat.value;
     const descriptionColor = stat.descriptionColor ?? stat.color;
     const content = (
         <CardContent className="flex flex-col gap-1">

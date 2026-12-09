@@ -1541,7 +1541,8 @@ function ListTable({
                                                                         )
                                                                     }
                                                                     className={cn(
-                                                                        'group/row outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring has-[[data-loading]]:bg-primary-subtle has-[[data-row-link]]:cursor-pointer',
+                                                                        'group/row outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring has-[[data-row-link]]:cursor-pointer',
+                                                                        ROW_STATES,
                                                                         tint,
                                                                         clicks(row.original, row.getCanSelect()) &&
                                                                             'cursor-pointer',
@@ -1726,9 +1727,19 @@ type GroupSpan = {
 /** A column of the table, with its features. */
 type TableColumn = TanStackColumn<ListFeatures, ResourceRecord, unknown>;
 
-/** The surface of a pinned body cell, which covers the cells that scroll under it, and follows its row's states. */
+/**
+ * A body row's surface in each of its states, opaque, which replaces the registry row's translucent hover and its grey
+ * selection, so that the pinned cells can take it.
+ */
+const ROW_STATES =
+    'hover:bg-inset has-aria-expanded:bg-inset data-[state=selected]:bg-primary-subtle has-[[data-loading]]:bg-primary-subtle';
+
+/**
+ * The surface of a pinned body cell, which covers the cells that scroll under it: the page's, or its row's own while
+ * the row is in one of `ROW_STATES`, so the whole row shows one state.
+ */
 const PINNED_CELL =
-    'bg-background group-hover/row:bg-inset group-data-[state=selected]/row:bg-primary-subtle group-has-[[data-loading]]/row:bg-primary-subtle';
+    'bg-background group-hover/row:bg-inherit group-has-aria-expanded/row:bg-inherit group-data-[state=selected]/row:bg-inherit group-has-[[data-loading]]/row:bg-inherit';
 
 /**
  * The shadow that the edge of the pinned columns casts on the side the others scroll under, while some are there: a
