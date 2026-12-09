@@ -61,7 +61,7 @@ pub struct Venue {
     #[default]
     pub photos: Json<Vec<String>>,
     /// Where the venue is, as `{ "lat": .., "lng": .. }`.
-    pub location: Option<Json<Value>>,
+    pub location: Option<Value>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

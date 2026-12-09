@@ -118,8 +118,35 @@ async fn an_expired_page_goes_back_with_a_toast_and_saves_nothing(app: Applicati
         .component("Halogen/Resources/Index")
         .assert_notified(Status::Danger, "The page expired, so nothing was saved. Try again.");
 
-    // Outside an Inertia visit, the refusal stays the framework's `419`.
-    rename().await.assert_status(419);
+    // Outside an Inertia visit, the refusal stays the framework's `403`, whose header tells it from a denial.
+    rename()
+        .await
+        .assert_status(403)
+        .assert_header("x-csrf-error", "token-mismatch");
+
+    // A policy's `403` is no expired page: an author's rename shows the policy's own message.
+    let author = staff(Role::Author).await?;
+    let denied = app
+        .halogen()
+        .update::<CategoryResource>(
+            "kept",
+            FormData::new()
+                .set(Category::name, "Changed")
+                .set(Category::slug, "kept"),
+        )
+        .acting_as_staff(&author)
+        .from(&edit)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", &version)
+        .await;
+    denied.assert_status(303).assert_header_missing("x-csrf-error");
+    app.halogen()
+        .index::<CategoryResource>()
+        .acting_as_staff(&author)
+        .with_cookies_from(&denied)
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Danger, "The editors keep the sections.");
     let kept = Category::first_where(Category::slug.eq("kept")).await?.expect("kept");
     assert_eq!(kept.name, "Kept");
     Ok(())

@@ -140,7 +140,7 @@ pub struct Meetup {
     #[default]
     pub audiences: Json<Vec<Audience>>,
     /// The short public blurb, as TipTap JSON.
-    pub description: Option<Json<Value>>,
+    pub description: Option<Value>,
     /// The paths of the speakers' decks on the `public` disk, as PDFs, after the meetup.
     #[default]
     pub slides: Json<Vec<String>>,

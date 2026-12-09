@@ -5,7 +5,6 @@
 use app::admin::resources::MeetupResource;
 use app::models::{Meetup, Role, User};
 use halogen::testing::prelude::*;
-use laravel::db::Json;
 use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::storage::{self, FakeDisk};
@@ -47,15 +46,11 @@ fn image(attrs: Value) -> Value {
 }
 
 async fn described(title: &str, description: Value) -> laravel::Result<Meetup> {
-    create!(Meetup::factory() { title: title, description: Some(Json(description)) }).await
+    create!(Meetup::factory() { title: title, description: Some(description) }).await
 }
 
 async fn stored_images(public: &FakeDisk) -> laravel::Result<Vec<String>> {
     public.files("meetups").try_collect().await
-}
-
-fn description(meetup: &Meetup) -> Option<Value> {
-    meetup.description.clone().map(|description| description.0)
 }
 
 #[laravel::test]
@@ -76,7 +71,7 @@ async fn a_script_or_an_unsafe_link_posted_directly_is_stored_stripped(app: Appl
         .assert_redirect_contains("/edit");
     let saved = saved("Rust night").await?;
     assert_eq!(
-        description(&saved),
+        saved.description,
         Some(json!({ "type": "doc", "content": [
             { "type": "paragraph", "content": [
                 { "type": "text", "text": "Welcome", "marks": [{ "type": "bold" }] },
@@ -123,7 +118,7 @@ async fn an_attached_image_uploads_then_saves_with_its_public_url(app: Applicati
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect_contains("/edit");
-    let stored = description(&saved("Rust night").await?).expect("a description");
+    let stored = saved("Rust night").await?.description.expect("a description");
     let attrs = &stored["content"][0]["content"][1]["attrs"];
     let path = attrs["id"].as_str().expect("the image's path");
     assert!(path.starts_with("meetups/") && path.ends_with(".png"), "{path}");
@@ -163,7 +158,7 @@ async fn a_foreign_or_forged_attachment_id_is_rejected(app: Application) -> lara
             .assert_unprocessable();
     }
     assert_eq!(
-        description(&Meetup::find_or_fail(mine.id).await?),
+        Meetup::find_or_fail(mine.id).await?.description,
         Some(paragraph(json!([text("Mine")])))
     );
     app.assert_database_missing("meetups", json!({ "title": "New" })).await;

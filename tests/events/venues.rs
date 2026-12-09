@@ -99,7 +99,7 @@ async fn locate_on_map_pins_the_address_that_openstreetmap_finds(app: Applicatio
         .call_form_action::<VenueResource, LocateOnMap>(address())
         .acting_as_staff(&moderator)
         .await
-        .assert_set(Venue::location, Some(Json(json!({ "lat": 21.0245, "lng": 105.8532 }))));
+        .assert_set(Venue::location, Some(json!({ "lat": 21.0245, "lng": 105.8532 })));
     http.assert_sent(|request| {
         let url = request.url();
         url.starts_with(NOMINATIM)
@@ -118,7 +118,7 @@ async fn locate_on_map_pins_the_address_that_openstreetmap_finds(app: Applicatio
 #[laravel::test]
 async fn locate_on_map_leaves_the_pin_when_openstreetmap_finds_nothing(app: Application) -> laravel::Result<()> {
     let moderator = staff(Role::Moderator).await?;
-    let venue = create!(Venue::factory() { location: Some(Json(json!({ "lat": 21.0, "lng": 105.8 }))) }).await?;
+    let venue = create!(Venue::factory() { location: Some(json!({ "lat": 21.0, "lng": 105.8 })) }).await?;
 
     let http = client::fake().with("nominatim.openstreetmap.org/*", json!([]));
     app.halogen()
@@ -158,13 +158,13 @@ async fn a_host_field_round_trips_its_value(app: Application) -> laravel::Result
                 .set(Venue::city, "Ho Chi Minh City")
                 .set(Venue::country_code, "VN")
                 .set(Venue::capacity, 150)
-                .set(Venue::location, Some(Json(location.clone()))),
+                .set(Venue::location, Some(location.clone())),
         )
         .acting_as_staff(&moderator)
         .await
         .assert_redirect_contains("/edit");
     let hall = saved("Saigon Assembly Hall").await?;
-    assert_eq!(hall.location, Some(Json(location.clone())));
+    assert_eq!(hall.location, Some(location.clone()));
 
     app.halogen()
         .edit::<VenueResource>(hall.id)
@@ -190,7 +190,7 @@ async fn a_host_field_round_trips_its_value(app: Application) -> laravel::Result
 async fn the_list_and_the_view_page_show_the_location_with_host_components(app: Application) -> laravel::Result<()> {
     let viewer = staff(Role::Viewer).await?;
     let location = json!({ "lat": 21.0245, "lng": 105.8532 });
-    let loft = create!(Venue::factory() { name: "The Forge Loft", location: Some(Json(location.clone())) }).await?;
+    let loft = create!(Venue::factory() { name: "The Forge Loft", location: Some(location.clone()) }).await?;
 
     let index = app
         .halogen()

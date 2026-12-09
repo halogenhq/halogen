@@ -385,7 +385,7 @@ pub async fn events() -> laravel::Result<()> {
                     .map(|(path, _)| path.to_string())
                     .collect::<Vec<_>>()
             ),
-            location: Json(json!({ "lat": place.location.0, "lng": place.location.1 })),
+            location: json!({ "lat": place.location.0, "lng": place.location.1 }),
         })
         .await?;
         venues.push(venue);
@@ -414,7 +414,7 @@ pub async fn events() -> laravel::Result<()> {
             keywords: event.keywords,
             languages: Json(strings(event.languages)),
             audiences: Json(event.audiences.to_vec()),
-            description: Json(description(event.blurb)),
+            description: description(event.blurb),
             slides: Json(if index == 0 {
                 vec![SLIDES.0.to_owned()]
             } else {
