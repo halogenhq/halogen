@@ -57,11 +57,13 @@ jobs:
           cargo update -p laravel-rust
       - run: cargo fmt --all --check
         if: matrix.laravel == 'latest'
-      - name: Check that halogen builds without a database driver
+      # halogen enables laravel-rust's `database` feature and leaves the driver to the host, as the framework's packages
+      # guide has a package do, so a check of the crate alone takes one driver.
+      - name: Check that halogen names no database driver
         run: |
-          cargo check -p halogen
+          cargo check -p halogen --features laravel-rust/database-postgres
           if cargo tree -p halogen -e normal --prefix none | grep -qE '^(tokio-postgres|mysql_async|rusqlite) '; then
-            echo "::error::halogen depends on a database driver. It must build without one."
+            echo "::error::halogen depends on a database driver. The host picks it."
             exit 1
           fi
       - name: Check that halogen depends on no renderer
@@ -74,7 +76,7 @@ jobs:
       - name: Check that halogen builds without its default features
         run: cargo clippy -p halogen --no-default-features --lib --tests -- -D warnings
       - name: Check the API docs and their links
-        run: cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros
+        run: cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres
         env:
           RUSTDOCFLAGS: -D warnings
         if: matrix.laravel == 'latest'
@@ -84,14 +86,14 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - run: cargo test --workspace --exclude halogen-demo --features halogen/database
+      - run: cargo test --workspace --exclude halogen-demo
       - name: Run the demo host's feature tests against Postgres
         run: cargo test -p halogen-demo
       - name: Package halogen against the local halogen-schema and halogen-macros
         # Packaging the crates in one call verifies halogen against this halogen-schema and
         # halogen-macros, not the ones on crates.io, which may be older releases of the same version
         # (0.0.1 there only reserves the names). Publish them in this order.
-        run: cargo package -p halogen-schema -p halogen-macros -p halogen --locked
+        run: cargo package -p halogen-schema -p halogen-macros -p halogen --locked --features laravel-rust/database-postgres
         if: matrix.laravel == 'latest'
 
   # The demo's whole suite and an E2E smoke on every production target (D16), at each vendor's oldest and newest
@@ -239,7 +241,7 @@ jobs:
           ref: 0.x
           path: skeleton
       - run: rustup default stable
-      - run: cargo add halogen --path ../halogen/crates/halogen --features database
+      - run: cargo add halogen --path ../halogen/crates/halogen
       - run: cargo add halogen-react --path ../halogen/crates/halogen-react
       - name: Register HalogenServiceProvider with the React renderer in src/app.rs
         run: |

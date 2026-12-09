@@ -1,6 +1,5 @@
 use std::any::TypeId;
 
-#[cfg(any(feature = "database", test))]
 use laravel::db::Json;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -73,12 +72,10 @@ pub trait EntryItems {
     type Item;
 }
 
-#[cfg(any(feature = "database", test))]
 impl<T> EntryItems for Json<Vec<T>> {
     type Item = T;
 }
 
-#[cfg(any(feature = "database", test))]
 impl<T> EntryItems for Option<Json<Vec<T>>> {
     type Item = T;
 }

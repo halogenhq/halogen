@@ -7,11 +7,9 @@
 //! `TextColumn::count(Post::comments)` reach the related model through [`HasRelation`].
 
 use std::any::TypeId;
-#[cfg(any(feature = "database", test))]
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-#[cfg(any(feature = "database", test))]
 use laravel::db::Json;
 use laravel::hash::PasswordHash;
 use laravel::numeric::Decimal;
@@ -754,7 +752,6 @@ impl Time for Option<civil::Time> {
 )]
 pub trait TextList {}
 
-#[cfg(any(feature = "database", test))]
 impl TextList for Json<Vec<String>> {}
 impl TextList for Vec<String> {}
 impl<T: TextList> TextList for Option<T> {}
@@ -770,12 +767,10 @@ pub trait TextMap {
     const NULLABLE: bool;
 }
 
-#[cfg(any(feature = "database", test))]
 impl TextMap for Json<BTreeMap<String, String>> {
     const NULLABLE: bool = false;
 }
 
-#[cfg(any(feature = "database", test))]
 impl TextMap for Option<Json<BTreeMap<String, String>>> {
     const NULLABLE: bool = true;
 }
@@ -837,20 +832,16 @@ pub trait FileNames {
 impl FileNames for Option<String> {
     const LIST: bool = false;
 }
-#[cfg(any(feature = "database", test))]
 impl FileNames for Json<BTreeMap<String, String>> {
     const LIST: bool = true;
 }
-#[cfg(any(feature = "database", test))]
 impl FileNames for Option<Json<BTreeMap<String, String>>> {
     const LIST: bool = true;
 }
 
 impl FilePath for String {}
 impl FilePath for Option<String> {}
-#[cfg(any(feature = "database", test))]
 impl FilePath for Json<Vec<String>> {}
-#[cfg(any(feature = "database", test))]
 impl FilePath for Option<Json<Vec<String>>> {}
 
 /// A column type that `RichEditor` can write: HTML in a text column, or TipTap's JSON document in a
@@ -947,14 +938,12 @@ macro_rules! slider_value {
                 const RANGE: bool = false;
             }
 
-            #[cfg(any(feature = "database", test))]
             impl SliderValue for Json<[$ty; 2]> {
                 type Number = <$ty as Numeric>::Number;
                 const NULLABLE: bool = false;
                 const RANGE: bool = true;
             }
 
-            #[cfg(any(feature = "database", test))]
             impl SliderValue for Option<Json<[$ty; 2]>> {
                 type Number = <$ty as Numeric>::Number;
                 const NULLABLE: bool = true;

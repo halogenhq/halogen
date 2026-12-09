@@ -34,11 +34,10 @@ A panel is made of two crates, both on crates.io:
 - a [renderer](renderers.md), which draws the panel in the browser. Halogen's renderer is `halogen-react`, which carries the panel's React bundle inside the crate, so that the application's own binary serves it.
 
 ```shell
-cargo add halogen --features database
-cargo add halogen-react
+cargo add halogen halogen-react
 ```
 
-The `database` feature lets the panel's fields, columns and entries work on the application's JSON columns, as the [Cargo features](#cargo-features) below describe.
+`halogen` enables laravel-rust's `database` feature and names no driver: the driver feature that the application already enables, such as `database-postgres`, completes it, as the framework's [packages guide](https://github.com/laravel/rust-framework/blob/0.x/docs/packages.md) describes.
 
 Halogen's releases are 0.x, and before 1.0 a minor release, such as 0.2, may change Halogen's public API. A requirement such as `"0.1"` keeps the application on its minor release until you raise it, and the [upgrade guide](upgrade.md) lists the changes that each minor release asks for.
 
@@ -71,14 +70,13 @@ Some parts of the `halogen` crate bring dependencies or generated code of their 
 | `custom-components` | On | The [fields, columns, entries, pages, widgets and render hooks](plugins.md) whose components are your own, and `halogen::TS`, which types their props |
 | `generators` | On | `halogen:install`, `halogen:stubs` and every `make:halogen-*` command |
 | `passkeys` | On | `PasskeyAuthentication`, which lets users pass the panel's [multi-factor authentication](panel.md#multi-factor-authentication) with a passkey, on WebAuthn |
-| `database` | Off | The fields, columns, entries and filters over JSON columns, `laravel::db::Json`, such as a `Repeater`, a `Builder`, a `KeyValue`, a multiple `Select` or a `RepeatableEntry`. It turns on laravel-rust's `database` feature, whose types compile only beside the driver feature that the application enables, which is why it is off until the application turns it on with its driver |
 | `search` | Off | `SearchMode::Engine`, which hands a list's [search](columns.md#search-modes) to the search engine of a `#[model(searchable)]` model. It works with laravel-rust's own `search` feature, which the application enables beside it |
 
-An application that wants fewer crates to compile turns the defaults off and names the features it uses. One with JSON columns in its forms, tables or View pages keeps `database`, and one whose lists search through a search engine adds `search`. `halogen-react` has no features of its own:
+An application that wants fewer crates to compile turns the defaults off and names the features it uses. One whose lists search through a search engine adds `search`. `halogen-react` has no features of its own:
 
 ```toml
 [dependencies]
-halogen = { version = "0.1", default-features = false, features = ["database", "xlsx"] }
+halogen = { version = "0.1", default-features = false, features = ["xlsx"] }
 halogen-react = "0.1"
 ```
 

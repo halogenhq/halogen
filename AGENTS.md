@@ -39,7 +39,7 @@ Rebuild and commit `crates/halogen-react/dist` and the demo's theme (`npm --pref
 - **`laravel-rust` is a caret dependency.** CI tests the minimum version, the latest release and the `0.x` branch.
 - **Panel routes use `routing().routes()` with Halogen's own middleware stack, never `web()`.** Two nested Inertia middlewares loop on 409.
 - **No framework outside a renderer (D57).** `halogen`, `halogen-schema`, `halogen-macros`, `@halogenhq/core` and `@halogenhq/conformance` name no UI framework, framework adapter or framework-specific library, in code, comments, stubs or tests; React lives in `packages/react` and `crates/halogen-react` alone. The root `npm run check` enforces it with a `git grep` of those paths, oxlint's `no-restricted-imports` in core and the conformance package, and `npm ls`. Framework-free code moves to core and the renderer imports it from there, with no re-export or alias of an old path.
-- **The `halogen` crate builds without a database driver.** Database code lives in macro-generated code in the host crate. laravel-rust builds its `laravel::db` types only beside a driver feature, so Halogen code that names one, such as `laravel::db::Json` (laravel-rust's JSON column type), sits behind `halogen`'s `database` feature, which the host turns on beside its driver.
+- **The `halogen` crate names no database driver.** It enables laravel-rust's `database` feature, as the framework's packages guide documents, and the host's driver feature (`database-postgres`, `database-mysql` or `database-sqlite`) completes it. Database code lives in macro-generated code in the host crate.
 
 ## Conventions
 

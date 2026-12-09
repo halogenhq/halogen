@@ -24,14 +24,13 @@ passkeys = ["dep:webauthn-rs", "dep:uuid"]
 # `SearchMode::Engine`, which searches the model's search engine: the host enables laravel-rust's `search` feature
 # and makes the model `#[model(searchable)]`.
 search = ["halogen-macros/search"]
-# The fields, columns and entries over JSON columns, `laravel::db::Json`. laravel-rust builds its `database` types only
-# beside a driver feature, which the host enables, so Halogen itself builds without one.
-database = ["laravel-rust/database"]
 
 [dependencies]
 halogen-macros = { path = "../halogen-macros", version = "0.1.0" }
 halogen-schema = { path = "../halogen-schema", version = "0.1.0" }
-laravel-rust.workspace = true
+# `database` without a driver, as laravel-rust's packages guide has a package depend on it: the host's driver
+# feature completes it, so Halogen names no driver.
+laravel-rust = { workspace = true, features = ["database"] }
 serde.workspace = true
 # `preserve_order` keeps the keys of the host's `package.json` in their order as a generator adds its scripts.
 serde_json = { workspace = true, features = ["preserve_order"] }
@@ -83,20 +82,11 @@ webauthn-rs = { version = "0.6.2", default-features = false, features = ["danger
 # A passkey's user handle, which the authenticator keeps for the user.
 uuid = { version = "1.29.3", features = ["v5"], optional = true }
 
-# The API docs show the `database` feature's items, beside a driver that laravel-rust's types need to build.
+# laravel-rust's `database` types build beside a driver, which an application picks; the API docs take one.
 [package.metadata.docs.rs]
-features = ["database", "laravel-rust/database-postgres"]
-
-# The corpus and the compile-time checks hold every field, JSON columns' included.
-[[test]]
-name = "corpus"
-required-features = ["database"]
-
-[[test]]
-name = "ui"
-required-features = ["database"]
+features = ["laravel-rust/database-postgres"]
 
 [dev-dependencies]
-# The tests of the `database` feature, whose types laravel-rust builds only beside a driver.
+# A driver for the crate's own tests, which the host picks in an application.
 laravel-rust = { workspace = true, features = ["database-postgres"] }
 trybuild = "1"

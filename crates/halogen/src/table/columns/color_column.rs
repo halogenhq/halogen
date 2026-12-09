@@ -1,6 +1,5 @@
 use std::marker::PhantomData;
 
-#[cfg(any(feature = "database", test))]
 use laravel::db::Json;
 
 use crate::form::List;
@@ -32,7 +31,6 @@ pub trait Colors {}
 
 impl Colors for String {}
 impl Colors for Vec<String> {}
-#[cfg(any(feature = "database", test))]
 impl Colors for Json<Vec<String>> {}
 impl<T: Colors> Colors for Option<T> {}
 

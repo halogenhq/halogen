@@ -137,7 +137,7 @@ When a Filament feature is in neither these tables nor the docs, Halogen may not
 
 ### Repeaters, builders and other lists
 
-A repeater or a builder writes a JSON list of items, or the related records of a `#[has_many]` relation. A JSON list is a `laravel::db::Json<Vec<T>>` column, which every field, column and entry over a JSON column takes only with `halogen`'s `database` feature, as `installation.md` explains. Its items take every field type, files, relationship selects and `options_from` included, each named by its path in the form, such as `speakers.headshot`, and each under its own `visible_to` and `editable_by`. A few fields need a form of their own and fail the boot in an item: one that is `unique` or live, a form action, a select with an option form, a has-many repeater, and item conditions that read one another in a cycle.
+A repeater or a builder writes a JSON list of items, or the related records of a `#[has_many]` relation. Its items take every field type, files, relationship selects and `options_from` included, each named by its path in the form, such as `speakers.headshot`, and each under its own `visible_to` and `editable_by`. A few fields need a form of their own and fail the boot in an item: one that is `unique` or live, a form action, a select with an option form, a has-many repeater, and item conditions that read one another in a cycle.
 
 | Filament 6 | Halogen |
 |---|---|

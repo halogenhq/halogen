@@ -1,6 +1,5 @@
 use std::marker::PhantomData;
 
-#[cfg(any(feature = "database", test))]
 use laravel::db::Json;
 use serde::Serialize;
 
@@ -53,7 +52,6 @@ impl<T> ListItems for Vec<T> {
     type Item = T;
 }
 
-#[cfg(any(feature = "database", test))]
 impl<T> ListItems for Json<Vec<T>> {
     type Item = T;
 }

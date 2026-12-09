@@ -21,8 +21,7 @@ Try it on [the live demo](https://demo.halogenhq.dev).
 > **Status:** a preview. The 0.x releases may change the public API from one minor version to the next, as the [upgrade guide](crates/halogen/docs/upgrade.md) describes, and the [roadmap](docs/roadmap/README.md) lists what comes before 1.0.
 
 ```shell
-cargo add halogen --features database
-cargo add halogen-react
+cargo add halogen halogen-react
 ```
 
 A panel is Rust code. Its resources are fluent builders bound to your models' typed columns, so a field on a column that doesn't exist, or a `Toggle` on a text column, fails to compile. The builders produce a versioned JSON schema, which reaches the browser as Inertia props, and the panel's renderer draws it there. Halogen's renderer is React, from the `halogen-react` crate, which embeds the prebuilt bundle so that your binary serves it. The panel needs no Node, no Vite config and no frontend code in your application.
@@ -81,7 +80,7 @@ The reference app is [The Forge](https://github.com/halogenhq/demo), in its own 
 
 ## Requirements
 
-- A Laravel for Rust application on `laravel-rust` 0.3.0 or later, below 0.4, with a database driver feature, which Halogen's `database` feature builds on for JSON columns. Halogen is tested on PostgreSQL, MySQL, MariaDB and SQLite.
+- A Laravel for Rust application on `laravel-rust` 0.3.0 or later, below 0.4, with a database driver feature, which completes the `database` feature that Halogen enables. Halogen is tested on PostgreSQL, MySQL, MariaDB and SQLite.
 - Rust 1.99 or later.
 - Node only for frontend code of your own, such as a custom theme or components written in TypeScript, which import `@halogenhq/react` and `@halogenhq/core` from npm. The panel itself needs none.
 

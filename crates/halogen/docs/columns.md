@@ -82,8 +82,6 @@ While a search, a filter, a tab, a sort, a group or a page loads, the rows in vi
 
 The last four are [editable columns](#editable-columns), whose cells write the record.
 
-A column over a JSON list, `laravel::db::Json`, such as `TextColumn::list`, `ImageColumn::stacked` or a `ColorColumn` of several colors, needs Halogen's [`database` feature](installation.md#cargo-features), since laravel-rust builds that type only beside the application's driver.
-
 When no column here draws a cell the way it should look, a [custom column](plugins.md#custom-fields-columns-and-entries) does. Its Rust type names a component and types the props that the component receives. The application's asset module draws its cells, either as a component of the panel's [renderer](renderers.md), a React component under `halogen-react`, or as a custom element, which needs no framework and works under any renderer. On The Forge's venues list, one such column links each venue's coordinates to the map.
 
 ## Options of every column

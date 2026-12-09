@@ -1,12 +1,10 @@
 //! The write path of a form: which values an operation may write, and how each decodes into its
 //! column's type. `#[halogen::resource]` calls the model's typed setter with each decoded value.
 
-#[cfg(any(feature = "database", test))]
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-#[cfg(any(feature = "database", test))]
 use laravel::db::Json;
 use laravel::hash::{MAX_PASSWORD_BYTES, Password, PasswordHash};
 use laravel::numeric::Decimal;
@@ -346,7 +344,6 @@ fn is_time(text: &str) -> bool {
 }
 
 /// A JSON column that holds text by key, sent as a JSON object of strings.
-#[cfg(any(feature = "database", test))]
 impl FormValue for Json<BTreeMap<String, String>> {
     type Input = Json<BTreeMap<String, String>>;
 
@@ -434,7 +431,6 @@ impl<T: FormValue> FormValue for Vec<T> {
 }
 
 /// A JSON column that holds a list, as laravel-rust stores one.
-#[cfg(any(feature = "database", test))]
 impl<T: FormValue> FormValue for Json<Vec<T>> {
     type Input = Json<Vec<T::Input>>;
 
@@ -455,7 +451,6 @@ impl<T: FormValue> FormValue for Json<Vec<T>> {
 
 /// A JSON column that holds a pair, such as a range slider's low and high ends, sent as a JSON array
 /// of two values.
-#[cfg(any(feature = "database", test))]
 impl<T: FormValue> FormValue for Json<[T; 2]> {
     type Input = Json<[T::Input; 2]>;
 
@@ -471,7 +466,6 @@ impl<T: FormValue> FormValue for Json<[T; 2]> {
 }
 
 impl<T: FormValue> List for Vec<T> {}
-#[cfg(any(feature = "database", test))]
 impl<T: FormValue> List for Json<Vec<T>> {}
 impl<T: List> List for Option<T> {}
 
