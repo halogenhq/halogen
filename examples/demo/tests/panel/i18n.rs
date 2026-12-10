@@ -160,3 +160,23 @@ async fn a_sign_up_sheet_imported_in_vietnamese_reports_in_it(app: Application) 
     });
     Ok(())
 }
+
+/// Every message of Halogen's catalog has its Vietnamese, so that no Vietnamese persona reads a half-English panel.
+/// Vietnamese counts with `other` alone, so a message's `one` form needs none.
+#[test]
+fn the_vietnamese_catalog_words_every_message_of_halogens() {
+    let read = |json: &str| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(json).unwrap();
+    let english = read(include_str!("../../../../crates/halogen/resources/lang/en.json"));
+    let vietnamese = read(include_str!("../../resources/lang/halogen/vi.json"));
+    let missing: Vec<&String> = english
+        .keys()
+        .filter(|key| !vietnamese.contains_key(*key))
+        .filter(|key| match key.strip_suffix(".one") {
+            Some(base) => !vietnamese.contains_key(&format!("{base}.other")),
+            None => true,
+        })
+        .collect();
+    assert!(missing.is_empty(), "resources/lang/halogen/vi.json lacks {missing:?}");
+    let unknown: Vec<&String> = vietnamese.keys().filter(|key| !english.contains_key(*key)).collect();
+    assert!(unknown.is_empty(), "resources/lang/halogen/vi.json words messages Halogen doesn't have: {unknown:?}");
+}
