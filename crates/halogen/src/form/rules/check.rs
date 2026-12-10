@@ -1,0 +1,144 @@
+//! The check that a form must pass when the panel boots, and the [`SchemaError`] it fails with.
+
+use std::error::Error;
+use std::fmt;
+
+use crate::form::expr::condition_cycle;
+use crate::form::{Field, Form, Operation};
+
+impl<M: 'static> Form<M> {
+    /// Checks that the form can be submitted, when the panel boots:
+    ///
+    /// - The conditions that hide or disable its fields don't read one another in a cycle, as in
+    ///   `TextInput::new(Post::title).disabled_when(field(Post::title).filled())`: they could never
+    ///   settle which fields the form submits.
+    /// - Each field's `regex` pattern compiles.
+    /// - A create can't leave out a column in `required`, the columns that the model requires a
+    ///   create to set, such as those its `META` marks `required`: not an `Option`, not `#[default]`,
+    ///   and neither the key nor a timestamp. Each field of such a column must be required on create,
+    ///   or have a `default` or `default_with`, so that the create page asks for a value that the INSERT would otherwise
+    ///   fail without, unless another field of the column, such as a
+    ///   [`Hidden::fill_on_create`](crate::form::Hidden::fill_on_create), gives it one. A field hidden, disabled or read-only on create isn't written there, and
+    ///   neither is one that a condition or a policy method can hide or lock, so its `default` only
+    ///   states that a `creating` hook gives the column a value.
+    pub fn check(&self, required: &[&str]) -> Result<(), SchemaError> {
+        let fields: Vec<&Field> = self.fields().collect();
+        if let Some(cycle) = condition_cycle(&fields) {
+            return Err(SchemaError::ConditionCycle(cycle));
+        }
+        for field in &fields {
+            if let Some((pattern, error)) = field.field_rules().invalid_pattern() {
+                return Err(SchemaError::InvalidRegex {
+                    field: [field.name()],
+                    pattern: pattern.clone(),
+                    error: error.clone(),
+                });
+            }
+            if let Some(names) = field.upload().and_then(|upload| upload.names_field())
+                && !fields.iter().any(|other| other.name() == names)
+            {
+                return Err(SchemaError::MissingFileNames {
+                    field: [field.name()],
+                    names,
+                });
+            }
+        }
+        // A column that one of its fields gives a value without the user, such as a
+        // `Hidden::fill_on_create` beside a select that the create page hides, needs no other.
+        let given: Vec<&str> = fields
+            .iter()
+            .filter(|field| field.has_default())
+            .map(|field| field.name())
+            .collect();
+        let fields: Vec<_> = fields
+            .into_iter()
+            .filter(|field| required.contains(&field.name()) && !given.contains(&field.name()))
+            .filter(|field| field.can_be_left_out() || !field.is_required_on(Operation::Create))
+            .map(Field::name)
+            .collect();
+        if fields.is_empty() {
+            Ok(())
+        } else {
+            Err(SchemaError::RequiredColumns(fields))
+        }
+    }
+}
+
+/// A form that [`Form::check`] rejects.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum SchemaError {
+    /// A create could submit the form without these fields, whose columns have to have a value.
+    RequiredColumns(Vec<&'static str>),
+    /// The conditions that hide or disable these fields read one another in a cycle: each field's
+    /// read the next one's value, and the last one's the first's.
+    ConditionCycle(Vec<&'static str>),
+    /// The field's `regex` pattern doesn't compile.
+    InvalidRegex {
+        /// The field.
+        field: [&'static str; 1],
+        /// The pattern.
+        pattern: String,
+        /// Why it doesn't compile.
+        error: String,
+    },
+    /// The file field keeps its files' names in a column that no field of the form writes.
+    MissingFileNames {
+        /// The file field.
+        field: [&'static str; 1],
+        /// The column of the names.
+        names: &'static str,
+    },
+}
+
+impl SchemaError {
+    /// The fields at fault.
+    pub fn fields(&self) -> &[&'static str] {
+        match self {
+            Self::RequiredColumns(fields) | Self::ConditionCycle(fields) => fields,
+            Self::InvalidRegex { field, .. } | Self::MissingFileNames { field, .. } => field,
+        }
+    }
+}
+
+impl fmt::Display for SchemaError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let names = |fields: &[&str], separator| {
+            fields
+                .iter()
+                .map(|name| format!("`{name}`"))
+                .collect::<Vec<_>>()
+                .join(separator)
+        };
+        match self {
+            Self::RequiredColumns(fields) => write!(
+                f,
+                "a create could leave out {}, whose column the model requires: show the field on create, with no \
+                 condition that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, \
+                 give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or \
+                 `#[default]`",
+                names(fields, ", ")
+            ),
+            Self::ConditionCycle(fields) => write!(
+                f,
+                "the conditions that hide or disable {} read one another in a cycle ({} → `{}`), so the form could \
+                 never settle which fields it submits: a field's `visible_when`, `hidden_when` and `disabled_when` \
+                 can't read the field itself, nor a field whose own conditions read it",
+                names(fields, ", "),
+                names(fields, " → "),
+                fields[0]
+            ),
+            Self::InvalidRegex { field, pattern, error } => {
+                write!(f, "`{}` has an invalid regex `{pattern}`: {error}", field[0])
+            }
+            Self::MissingFileNames { field, names } => write!(
+                f,
+                "`{}` keeps its files' names in `{names}`, which no field of the form writes: add \
+                 `Hidden::new(..)` of that column beside it",
+                field[0]
+            ),
+        }
+    }
+}
+
+impl Error for SchemaError {}
