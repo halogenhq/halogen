@@ -9,11 +9,11 @@ related:
   - testing/smoke-tests
 ---
 
-`halogen::testing` provides typed requests, page assertions, contract checks and assertions on framework fakes; [docs.rs](https://docs.rs/halogen/latest/halogen/testing/index.html) gives their signatures.
+`halogen::testing` supplies typed panel requests, page assertions, contract checks and assertions on framework fakes. Use [docs.rs](https://docs.rs/halogen/latest/halogen/testing/index.html) for signatures.
 
 ## Requests to a resource
 
-[`TestPanel`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html) selects the default `Admin` panel through `app.halogen()`. Resource requests return the framework's `TestRequest`; authenticate and await them as ordinary requests. The routes below use Shop's `/admin` mount and record route keys.
+Start with `app.halogen()` to select the default `Admin` panel through [`TestPanel`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html). Resource helpers return the framework's `TestRequest`; authenticate it and await it as an ordinary request. The table uses Shop's `/admin` mount and record route keys.
 
 | Helper | Sends |
 |---|---|
@@ -30,6 +30,8 @@ related:
 Guides: [Resource pages and writes](resources.md), [relationship options](forms.md#fetch-a-relationship-selects-options).
 
 ## Writes
+
+Write helpers build resource requests for typed input, raw JSON, imports, exports and saved views.
 
 | Helper | Sends |
 |---|---|
@@ -49,11 +51,13 @@ Guides: [Resource pages and writes](resources.md), [relationship options](forms.
 | [`update_view::<OrderResource>(&id, changes)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.update_view) | `PATCH /admin/orders/saved-views/{id}`, with what a `SavedViewChanges` sets |
 | [`delete_view::<OrderResource>(&id)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.delete_view) | `DELETE /admin/orders/saved-views/{id}` |
 
-Use [`FormData::<M>::new()`](https://docs.rs/halogen/latest/halogen/testing/struct.FormData.html#method.new) for typed input and raw helpers for malformed JSON. `version` supplies the edit version for a [stale-save check](resources.md#catch-a-stale-save).
+Build typed input with [`FormData::<M>::new()`](https://docs.rs/halogen/latest/halogen/testing/struct.FormData.html#method.new). Use raw helpers to send malformed JSON. Supply `version` for a [stale-save check](resources.md#catch-a-stale-save).
 
 Guides: [Create, save and delete](resources.md#create-save-and-delete-a-record), [saved views](tables.md#test-saved-views), [exports and imports](exports-and-imports.md).
 
 ## Actions
+
+Choose a helper for the action's placement. Each requires the corresponding action trait and its input type.
 
 | Helper | Sends |
 |---|---|
@@ -65,9 +69,11 @@ Guides: [Create, save and delete](resources.md#create-save-and-delete-a-record),
 | [`call_bulk_collection_action::<R, A>(keys, input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_bulk_collection_action) | A collection action's run, once on the whole selection |
 | [`call_form_action::<R, A>(input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_form_action) | A `TestFormAction` for `POST /admin/{resource}/form-actions/{action}`, built with `record` and `acting_as`, that answers a `FormStateResponse` |
 
-Action helpers require the matching action trait and input type. Guide: [Test actions](actions.md).
+Guide: [Test actions](actions.md).
 
 ## Requests to a page
+
+Page helpers address schema pages, custom pages, dashboards and pages under a record. Relation-manager requests use the manager builder.
 
 | Helper | Sends |
 |---|---|
@@ -84,7 +90,7 @@ Guides: [Pages and widgets](pages-and-widgets.md), [relation managers](resources
 
 ## Relation manager requests
 
-`relation_manager::<R, M>(key)` selects the owner by route key. Its record requests then take related-model route keys and input. Clone a retained manager before consuming it with query builders.
+Select an owner by route key with `relation_manager::<R, M>(key)`. Subsequent record requests take related-model route keys and input. Clone a manager you need to retain before consuming it with query builders.
 
 | Helper | Does |
 |---|---|
@@ -108,6 +114,8 @@ Guides: [Pages and widgets](pages-and-widgets.md), [relation managers](resources
 
 ## Discussions and shared drafts
 
+Discussion helpers send JSON requests. Collaborative draft helpers exchange Yjs updates for a record field.
+
 | Helper | Sends |
 |---|---|
 | [`discussion::<R>(key)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.discussion) | `GET /admin/{resource}/{key}/discussion`, as JSON |
@@ -121,7 +129,7 @@ Guide: [Discussion requests and side effects](events-and-notifications.md#test-a
 
 ## The query string, the panel and the tenant
 
-These builders consume the panel value and configure subsequent requests:
+These builders consume the `TestPanel` value and configure the requests you build from it.
 
 | Helper | Does |
 |---|---|
@@ -134,13 +142,13 @@ These builders consume the panel value and configure subsequent requests:
 | [`panel::<P>()`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.panel) | Sends the requests to the panel whose ID type is `P`, at its path and on its domain |
 | [`tenant(&tenant)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.tenant) | Sends the requests under one of the panel's tenants |
 
-URL builders return addresses for visits and redirects: [`index_url`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.index_url), [`create_url`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.create_url), [`show_url`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.show_url), [`edit_url`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.edit_url) and [`page_url`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.page_url).
+Build visit and redirect addresses with [`index_url`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.index_url), [`create_url`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.create_url), [`show_url`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.show_url), [`edit_url`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.edit_url) and [`page_url`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.page_url).
 
-Use [`scope(async || ..)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.scope) to execute code directly in the selected panel and tenant context. Guides: [Table queries](tables.md), [tenant-scoped code](tenancy.md#run-your-own-code-under-a-tenant).
+For direct code execution, [`scope(async || ..)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.scope) enters the selected panel and tenant context. Guides: [Table queries](tables.md), [tenant-scoped code](tenancy.md#run-your-own-code-under-a-tenant).
 
 ## Assertions on a page
 
-`assert_halogen()` returns an [`AssertableHalogenPage`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html). Assertions can be chained; `resource::<R>()` types column assertions by the model.
+Call `assert_halogen()` on a response to obtain an [`AssertableHalogenPage`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html). Chain assertions and select `resource::<R>()` to type column assertions by that resource's model.
 
 | Assertion | Passes when |
 |---|---|
@@ -176,11 +184,11 @@ Use [`scope(async || ..)`](https://docs.rs/halogen/latest/halogen/testing/struct
 | [`reload_only(props).await`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.reload_only) | Asks again for the props it names, and returns the reloaded page |
 | [`equals(path, value)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.equals), [`has(path)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.has), [`has_count(path, n)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.has_count), [`missing(path)`](https://docs.rs/halogen/latest/halogen/testing/struct.AssertableHalogenPage.html#method.missing) | The props hold that value, a value, that many items, or nothing at the path |
 
-The page also exposes the framework's `AssertablePage` methods, including `prop` and `flash`.
+You can also use the framework's `AssertablePage` methods on the page, including `prop` and `flash`.
 
 ## Global search assertions
 
-[`assert_global_search()`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsGlobalSearch.html#tymethod.assert_global_search) exposes groups and results through `AssertableGlobalSearch`:
+Call [`assert_global_search()`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsGlobalSearch.html#tymethod.assert_global_search) for an `AssertableGlobalSearch` over the response's groups and results.
 
 | Method | Does |
 |---|---|
@@ -192,7 +200,7 @@ The page also exposes the framework's `AssertablePage` methods, including `prop`
 
 ## Form state responses
 
-Live-field hooks and form actions return [`FormStateResponse`](https://docs.rs/halogen/latest/halogen/testing/struct.FormStateResponse.html). It exposes patch assertions and dereferences to `TestResponse` for status and JSON assertions.
+Live-field hooks and form actions answer with [`FormStateResponse`](https://docs.rs/halogen/latest/halogen/testing/struct.FormStateResponse.html). Use its patch assertions below or its `TestResponse` dereference for status and JSON assertions.
 
 | Method | Does |
 |---|---|
@@ -201,6 +209,8 @@ Live-field hooks and form actions return [`FormStateResponse`](https://docs.rs/h
 | [`patch()`](https://docs.rs/halogen/latest/halogen/testing/struct.FormStateResponse.html#method.patch) | Returns the whole change: the values written and each touched field's state |
 
 ## Input builders
+
+Input builders describe values, choices and fixtures before a request or contract check.
 
 | Type | Methods |
 |---|---|
@@ -213,9 +223,11 @@ Live-field hooks and form actions return [`FormStateResponse`](https://docs.rs/h
 | [`TestFormState<M>`](https://docs.rs/halogen/latest/halogen/testing/struct.TestFormState.html) | [`record(key)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestFormState.html#method.record), [`set(column, value)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestFormState.html#method.set), [`acting_as(&user)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestFormState.html#method.acting_as) |
 | [`TestFormAction<M>`](https://docs.rs/halogen/latest/halogen/testing/struct.TestFormAction.html) | [`record(key)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestFormAction.html#method.record), [`acting_as(&user)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestFormAction.html#method.acting_as) |
 
-Await `TestFormState` or `TestFormAction` to send the configured request and receive a `FormStateResponse`.
+Await a configured `TestFormState` or `TestFormAction` to send its request and obtain a `FormStateResponse`.
 
 ## Rows without a request
+
+Use row helpers to exercise export and import behavior directly, or run a stored import's workflow step by step.
 
 | Helper | Does |
 |---|---|
@@ -224,9 +236,11 @@ Await `TestFormState` or `TestFormAction` to send the configured request and rec
 | [`import_row::<R>(&user, cells, mapping).await`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.import_row) | Writes one row of `R`'s import and answers an `ImportOutcome` |
 | [`app.run_import_workflow::<R>(user, import)`](https://docs.rs/halogen/latest/halogen/testing/trait.RunsImportWorkflows.html#tymethod.run_import_workflow) | Runs a stored import's workflow step by step |
 
-Row helpers enter the selected `TestPanel` context. Workflow tests enter the context retained in `QueuedImport`. Guide: [Test exports and imports](exports-and-imports.md).
+Row helpers enter the selected `TestPanel` context. Workflow execution enters the context stored in `QueuedImport`. Guide: [Test exports and imports](exports-and-imports.md).
 
 ## Checks of a whole resource or panel
+
+These checks cover boot, role-specific schemas, resource behavior, tenant boundaries and extension contracts.
 
 | Function | Checks |
 |---|---|
@@ -243,6 +257,8 @@ Guides: [Resource smoke tests](smoke-tests.md), [authorization snapshots](author
 
 ## Assertions on events and fakes
 
+Import the assertion traits to check the side effects recorded by framework fakes.
+
 | Function or trait | On | Asserts |
 |---|---|---|
 | [`assert_write_event::<E>(&events, matches)`](https://docs.rs/halogen/latest/halogen/testing/fn.assert_write_event.html) | the event fake | A write event: `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan`, `BulkActionRan` |
@@ -257,11 +273,29 @@ Guides: [Resource smoke tests](smoke-tests.md), [authorization snapshots](author
 | [`CollaborationAssertions`](https://docs.rs/halogen/latest/halogen/testing/trait.CollaborationAssertions.html) | the broadcast fake | [`assert_draft_synced::<R, U>(key, field)`](https://docs.rs/halogen/latest/halogen/testing/trait.CollaborationAssertions.html#tymethod.assert_draft_synced), [`assert_draft_not_synced::<R, U>(key, field)`](https://docs.rs/halogen/latest/halogen/testing/trait.CollaborationAssertions.html#tymethod.assert_draft_not_synced), [`assert_attachments_settled::<R, U>(key, field)`](https://docs.rs/halogen/latest/halogen/testing/trait.CollaborationAssertions.html#tymethod.assert_attachments_settled) |
 | [`ActivityLogAssertions`](https://docs.rs/halogen/latest/halogen/testing/trait.ActivityLogAssertions.html) | a `TestPanel` | [`assert_activity_logged::<R>(key, matches)`](https://docs.rs/halogen/latest/halogen/testing/trait.ActivityLogAssertions.html#tymethod.assert_activity_logged), [`assert_activity_not_logged::<R>(key)`](https://docs.rs/halogen/latest/halogen/testing/trait.ActivityLogAssertions.html#tymethod.assert_activity_not_logged) |
 
-Activity predicates receive [`LoggedActivity`](https://docs.rs/halogen/latest/halogen/testing/struct.LoggedActivity.html). Use [`changed(field)`](https://docs.rs/halogen/latest/halogen/testing/struct.LoggedActivity.html#method.changed) to test membership and [`change(field)`](https://docs.rs/halogen/latest/halogen/testing/struct.LoggedActivity.html#method.change) to read values. Match action kinds with [`ActivityEvent::action::<A>()`](https://docs.rs/halogen/latest/halogen/testing/enum.ActivityEvent.html#method.action) or [`ActivityEvent::bulk_action::<A>()`](https://docs.rs/halogen/latest/halogen/testing/enum.ActivityEvent.html#method.bulk_action).
+Activity predicates receive [`LoggedActivity`](https://docs.rs/halogen/latest/halogen/testing/struct.LoggedActivity.html). Check field membership with [`changed(field)`](https://docs.rs/halogen/latest/halogen/testing/struct.LoggedActivity.html#method.changed) and read values with [`change(field)`](https://docs.rs/halogen/latest/halogen/testing/struct.LoggedActivity.html#method.change). Match action kinds using [`ActivityEvent::action::<A>()`](https://docs.rs/halogen/latest/halogen/testing/enum.ActivityEvent.html#method.action) or [`ActivityEvent::bulk_action::<A>()`](https://docs.rs/halogen/latest/halogen/testing/enum.ActivityEvent.html#method.bulk_action).
+
+### `queued_export_plan::<R, _>()`
+
+A queued export request dispatches a planning job. With the queue fake, `queued_export_plan::<R, _>()` returns the last plan recorded for `R`. Run it with `app.job(..)` before using `assert_export_queued` or `queued_export`: the plan queues the batch that those helpers inspect.
+
+| Helper | Result |
+|---|---|
+| `queued_export_plan::<R, _>()` | Returns the recorded plan job for execution with `app.job(..)`; panics if none was recorded |
+| `assert_export_queued::<R, _>(jobs)` | Checks that a recorded export batch has the expected number of range jobs; panics if none matches |
+| `queued_export::<R, _>()` | Returns the last export batch's jobs and callback; panics if no batch was recorded |
+
+The plan rechecks panel access, tenant membership and the policy's export ability (`view_any`, then `export`). It reads record keys in list order and freezes them on the files disk in ranges of at most 10,000 (`halogen::export::RANGE_ROWS`). It then queues one batch job per range and a callback. The planning limit is `halogen::export::PLAN_TIMEOUT`, 30 minutes.
+
+Use `app.job(..)` for individual batch jobs and `app.callback(..)` for the callback, changing records or access between steps as needed. If the plan fails permanently because access is denied, it times out or storage fails, its `failed` hook sends the initiator an **Export failed** database notification and deletes its frozen ranges. A failed batch sends the same notification.
+
+Without a queue fake, the tests' sync queue executes the plan, batch jobs and callback during the request. Check the resulting file and notification in that case. For examples, use [Test exports and imports](exports-and-imports.md).
 
 Guide: [Events, notifications and realtime](events-and-notifications.md).
 
 ## Account helpers
+
+Account helpers seed challenge or confirmation sessions and expose the codes, links and impersonation state produced by account flows.
 
 | Helper | Does |
 |---|---|
@@ -278,6 +312,8 @@ Guide: [Test account flows](accounts.md).
 
 ## AI clients, the API and the assistant
 
+These clients and fakes exercise panel access through AI tools, the HTTP API and the assistant.
+
 | Helper | Does |
 |---|---|
 | [`app.halogen().access_token(&user)`](ai-and-api.md#create-an-access-token) | Creates a personal access token with `scopes`, `only::<R>()` and `expires_in`, and returns its plain text |
@@ -285,11 +321,11 @@ Guide: [Test account flows](accounts.md).
 | [`app.halogen().api(&user).scopes(..)`](ai-and-api.md#call-the-http-api) | A client over the panel's HTTP API, with `get`, `patch` and `action` |
 | [`fake_assistant()`](ai-and-api.md#script-the-assistant) | Scripts the assistant's provider with no network |
 
-Use the [AI testing guide](ai-and-api.md) for credential setup, tool results and assistant assertions.
+Use the [AI testing guide](ai-and-api.md) for credentials, tool results and assistant assertions.
 
 ## The prelude
 
-`use halogen::testing::prelude::*;` imports extension traits for the application, requests, responses and fakes:
+Import `use halogen::testing::prelude::*;` for application, request, response and fake extension traits.
 
 | Trait | Extends | With |
 |---|---|---|
@@ -304,9 +340,9 @@ Use the [AI testing guide](ai-and-api.md) for credential setup, tool results and
 | [`AssertsGlobalSearch`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsGlobalSearch.html) | `TestResponse` | [`assert_global_search()`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsGlobalSearch.html#tymethod.assert_global_search) |
 | [`RunsImportWorkflows`](https://docs.rs/halogen/latest/halogen/testing/trait.RunsImportWorkflows.html) | `Application` | [`run_import_workflow::<R>(user, import)`](https://docs.rs/halogen/latest/halogen/testing/trait.RunsImportWorkflows.html#tymethod.run_import_workflow) |
 
-It also imports `TestPanel`, `TestRelationManager`, `TestAccessToken`, `TestFormState`, `TestFormAction`, `FormStateResponse`, `AssertableHalogenPage`, `AssertableGlobalSearch`, `FormData`, `ExportChoice`, `ImportMapping`, `ImportOutcome`, `SavedViewChoice`, `MessageInput`, `StoreFixtures`, `ActivityEvent`, `SortDirection` and `Outcome`, together with the fake assertion traits and shipped contract checks. Import `assert_renderer_conforms` separately.
+The prelude also includes `TestPanel`, `TestRelationManager`, `TestAccessToken`, `TestFormState`, `TestFormAction`, `FormStateResponse`, `AssertableHalogenPage`, `AssertableGlobalSearch`, `FormData`, `ExportChoice`, `ImportMapping`, `ImportOutcome`, `SavedViewChoice`, `MessageInput`, `StoreFixtures`, `ActivityEvent`, `SortDirection` and `Outcome`. It includes the fake assertion traits and shipped contract checks. Import `assert_renderer_conforms` separately.
 
-Other module exports outside the prelude are `LoggedActivity` for activity predicates, `SearchedResource` for typed search results, `IntoInput` for form values, `WidgetData` for typed widget content, and `TableOf` and `Of` for model-bound queries.
+Module exports outside the prelude include `LoggedActivity` for activity predicates, `SearchedResource` for typed search results, `IntoInput` for form values, `WidgetData` for typed widget content, and the model-bound query types `TableOf` and `Of`.
 
 ## See also
 
