@@ -33,6 +33,8 @@ test('an editor creates a read token for Posts and Comments after confirming it 
     await page.getByLabel('Code', { exact: true }).fill(await freshCode(page, SECRETS['editor@example.com']));
     await page.waitForURL((url) => url.pathname === PROFILE);
     await expect(modal).toBeVisible();
+    // The open modal drops the query that reopened it, so a reload leaves it closed.
+    await expect(page).toHaveURL((url) => url.pathname === PROFILE && !url.searchParams.has('new_token'));
 
     await expect(modal.getByRole('checkbox', { name: 'Read' })).toBeChecked();
     await expect(modal.getByRole('checkbox', { name: 'Write' })).not.toBeChecked();
@@ -55,10 +57,12 @@ test('an editor creates a read token for Posts and Comments after confirming it 
     await expect(item).toContainText('Never used');
     await page.reload();
     await expect(page.getByText(/halogen_[0-9A-Za-z]{74}/)).toHaveCount(0);
+    await expect(modal).toBeHidden();
 
+    // Minh works in Vietnamese, whose catalog names the toasts' region; the AI access keeps the panel's English.
     await item.getByRole('button', { name: `Revoke ${name}` }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Revoke' }).click();
-    await toast(page, 'Token revoked').waitFor();
+    await toast(page, 'Token revoked', 'Thông báo').waitFor();
     await expect(item).toHaveCount(0);
     await context.close();
 });
