@@ -1245,6 +1245,16 @@ describe('KeyValueField', () => {
         expect(screen.queryByLabelText('Key 1')).toBeNull();
     });
 
+    it("keeps a row's inputs and their focus as a row before it goes (U14)", () => {
+        controlled({ venue: 'Hall A', floor: '2' }, (props) => <KeyValueField component={base} {...props} />);
+        const floor = screen.getByLabelText<HTMLInputElement>('Value 2');
+        floor.focus();
+        fireEvent.click(screen.getByRole('button', { name: 'Delete row 1' }));
+        expect(screen.getByLabelText('Value 1')).toBe(floor);
+        expect(floor.value).toBe('2');
+        expect(document.activeElement).toBe(floor);
+    });
+
     it('keeps its stored keys and offers no add or delete button when it is locked', () => {
         const component = { ...base, addable: false, deletable: false, editableKeys: false };
         const { onChange } = controlled({ venue: 'Hall A' }, (props) => (
