@@ -776,7 +776,7 @@ async fn the_profile_takes_a_square_portrait(app: Application) -> laravel::Resul
     upload_portrait(&app, &ada, Attachment::fake_image("wide.png", 800, 400))
         .await
         .assert_unprocessable()
-        .assert_invalid_messages(&[("file", "The file field must have an aspect ratio of 1:1.")]);
+        .assert_invalid_messages(&[("file", "The portrait field must have an aspect ratio of 1:1.")]);
     let uploaded = upload_portrait(&app, &ada, Attachment::fake_image("me.png", 500, 500)).await;
     uploaded.assert_ok();
     let token = uploaded.json()["token"]

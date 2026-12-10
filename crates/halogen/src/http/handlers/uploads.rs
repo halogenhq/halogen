@@ -54,7 +54,12 @@ impl ValidatesRequest for StoreUpload {
 
     async fn rules(&self, _request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let file: FileRules = laravel::context::get_hidden(FILE_RULES).unwrap_or_default();
-        Ok(rules.field("file", file.rules()))
+        let rules = rules.field("file", file.rules());
+        // The messages name the field by its label, as the save's do, rather than by the request's `file`.
+        Ok(match file.label() {
+            Some(label) => rules.label("file", label),
+            None => rules,
+        })
     }
 }
 
