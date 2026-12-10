@@ -1,26 +1,29 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RecordRow, RecordRows } from '@/components/data-table-row';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useHasRowNavigation, useRowNavigation } from '@/hooks/use-row-navigation';
+import { useHasRowNavigation } from '@/hooks/use-row-navigation';
 
 afterEach(cleanup);
 
-function Rows({ onToggle, onOpen }: { onToggle: (index: number) => void; onOpen: () => void }) {
-    const navigation = useRowNavigation({ count: 3, onToggle });
+type RowsProps = { names?: string[]; onRowToggle?: (key: string) => void; onOpen?: () => void };
+
+function Rows({ names = ['One', 'Two', 'Three'], onRowToggle = () => {}, onOpen = () => {} }: RowsProps) {
     return (
         <table>
-            <tbody onKeyDown={navigation.onKeyDown}>
-                {['One', 'Two', 'Three'].map((name, index) => (
-                    <tr key={name} aria-label={name} {...navigation.rowProps(index)}>
+            <RecordRows onRowToggle={onRowToggle}>
+                {names.map((name, index) => (
+                    <RecordRow key={name} value={name.toLowerCase()} index={index} aria-label={name}>
                         <td>
                             <a
-                                href={`/admin/posts/${index}`}
+                                href={`/admin/posts/${name}`}
                                 tabIndex={-1}
                                 onClick={(event) => {
                                     event.preventDefault();
@@ -29,6 +32,8 @@ function Rows({ onToggle, onOpen }: { onToggle: (index: number) => void; onOpen:
                             >
                                 {name}
                             </a>
+                        </td>
+                        <td>
                             <input aria-label={`Note on ${name}`} />
                             <DropdownMenu>
                                 <DropdownMenuTrigger>{`Actions of ${name}`}</DropdownMenuTrigger>
@@ -38,9 +43,9 @@ function Rows({ onToggle, onOpen }: { onToggle: (index: number) => void; onOpen:
                                 </DropdownMenuContent>
                             </DropdownMenu>
                         </td>
-                    </tr>
+                    </RecordRow>
                 ))}
-            </tbody>
+            </RecordRows>
         </table>
     );
 }
@@ -50,66 +55,108 @@ function Sheet() {
 }
 
 const row = (name: string) => screen.getByRole('row', { name });
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
-describe('useRowNavigation', () => {
-    it('makes the rows one tab stop, which the arrow keys, Home and End move', () => {
-        render(<Rows onToggle={() => {}} onOpen={() => {}} />);
+describe('RecordRows', () => {
+    it('makes the rows one tab stop, which the arrow keys, Home and End move', async () => {
+        const user = userEvent.setup();
+        render(<Rows />);
+        await settle();
         expect(['One', 'Two', 'Three'].map((name) => row(name).tabIndex)).toEqual([0, -1, -1]);
-        row('One').focus();
-        fireEvent.keyDown(row('One'), { key: 'ArrowDown', code: 'ArrowDown' });
+        await user.tab();
+        expect(document.activeElement).toBe(row('One'));
+        await user.keyboard('{ArrowDown}');
         expect(document.activeElement).toBe(row('Two'));
         expect(row('Two').tabIndex).toBe(0);
         expect(row('One').tabIndex).toBe(-1);
-        fireEvent.keyDown(row('Two'), { key: 'End', code: 'End' });
+        await user.keyboard('{End}');
         expect(document.activeElement).toBe(row('Three'));
-        fireEvent.keyDown(row('Three'), { key: 'ArrowDown', code: 'ArrowDown' });
+        await user.keyboard('{ArrowDown}');
         expect(document.activeElement, 'the last row stays').toBe(row('Three'));
-        fireEvent.keyDown(row('Three'), { key: 'Home', code: 'Home' });
+        await user.keyboard('{Home}');
         expect(document.activeElement).toBe(row('One'));
-        fireEvent.keyDown(row('One'), { key: 'ArrowUp', code: 'ArrowUp' });
+        await user.keyboard('{ArrowUp}');
         expect(document.activeElement, 'the first row stays').toBe(row('One'));
     });
 
-    it("opens the row's link with Enter, and selects it with Space or x", () => {
-        const onToggle = vi.fn();
+    it("opens the row's link with Enter, and selects its record with Space or x", async () => {
+        const user = userEvent.setup();
+        const onRowToggle = vi.fn();
         const onOpen = vi.fn();
-        render(<Rows onToggle={onToggle} onOpen={onOpen} />);
-        row('Two').focus();
-        fireEvent.keyDown(row('Two'), { key: 'Enter', code: 'Enter' });
+        render(<Rows onRowToggle={onRowToggle} onOpen={onOpen} />);
+        await settle();
+        act(() => row('Two').focus());
+        await user.keyboard('{Enter}');
         expect(onOpen).toHaveBeenCalledTimes(1);
-        fireEvent.keyDown(row('Two'), { key: ' ', code: 'Space' });
-        fireEvent.keyDown(row('Two'), { key: 'x', code: 'KeyX' });
-        expect(onToggle.mock.calls).toEqual([[1], [1]]);
+        await user.keyboard(' x');
+        expect(onRowToggle.mock.calls).toEqual([['two'], ['two']]);
     });
 
-    it('leaves the keys of a field in a row to the field', () => {
-        const onToggle = vi.fn();
-        render(<Rows onToggle={onToggle} onOpen={() => {}} />);
+    it('takes the tab stop to the row of a control that takes the focus', async () => {
+        render(<Rows />);
+        await settle();
+        act(() => screen.getByRole('button', { name: 'Actions of Three' }).focus());
+        expect(row('Three').tabIndex).toBe(0);
+        expect(row('One').tabIndex).toBe(-1);
+    });
+
+    it('hands the focus of a row that leaves to the row that takes its place, or the last', async () => {
+        const { rerender } = render(<Rows />);
+        await settle();
+        act(() => row('Two').focus());
+        rerender(<Rows names={['One', 'Three']} />);
+        await settle();
+        expect(document.activeElement).toBe(row('Three'));
+        rerender(<Rows names={['One']} />);
+        await settle();
+        expect(document.activeElement).toBe(row('One'));
+    });
+
+    it('keeps the focus on its record when the rows reorder', async () => {
+        const { rerender } = render(<Rows />);
+        await settle();
+        act(() => row('Two').focus());
+        rerender(<Rows names={['Three', 'Two', 'One']} />);
+        await settle();
+        expect(document.activeElement).toBe(row('Two'));
+        expect(row('Two').tabIndex).toBe(0);
+    });
+
+    it('leaves the keys of a field in a row to the field', async () => {
+        const user = userEvent.setup();
+        const onRowToggle = vi.fn();
+        render(<Rows onRowToggle={onRowToggle} />);
+        await settle();
         const field = screen.getByRole('textbox', { name: 'Note on One' });
-        field.focus();
-        fireEvent.keyDown(field, { key: 'x', code: 'KeyX' });
-        fireEvent.keyDown(field, { key: 'ArrowDown', code: 'ArrowDown' });
-        expect(onToggle).not.toHaveBeenCalled();
+        await user.click(field);
+        await user.keyboard('x{ArrowDown}');
+        expect(onRowToggle).not.toHaveBeenCalled();
         expect(document.activeElement).toBe(field);
     });
 
-    it("leaves the keys of a row's open menu to the menu", () => {
-        const onToggle = vi.fn();
-        render(<Rows onToggle={onToggle} onOpen={() => {}} />);
+    it("leaves the keys of a row's open menu to the menu", async () => {
+        const onRowToggle = vi.fn();
+        render(<Rows onRowToggle={onRowToggle} />);
+        await settle();
         fireEvent.click(screen.getByRole('button', { name: 'Actions of One' }));
         const edit = screen.getByRole('menuitem', { name: 'Edit' });
         edit.focus();
         fireEvent.keyDown(edit, { key: 'ArrowDown', code: 'ArrowDown' });
         fireEvent.keyDown(document.activeElement!, { key: 'x', code: 'KeyX' });
         expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Delete' }));
-        expect(onToggle).not.toHaveBeenCalled();
+        expect(onRowToggle).not.toHaveBeenCalled();
+    });
+
+    it("draws the focused row's ring through core's record-row pattern, on its cells above pinned ones", () => {
+        render(<Rows />);
+        expect([...row('One').classList]).toContain('record-row');
     });
 
     it('tells the shortcut sheet whether the page shows rows that the keyboard moves along', () => {
         const { rerender } = render(
             <>
                 <Sheet />
-                <Rows onToggle={() => {}} onOpen={() => {}} />
+                <Rows />
             </>,
         );
         expect(screen.getByText('rows')).not.toBeNull();

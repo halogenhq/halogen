@@ -32,8 +32,8 @@ import {
 } from '@/components/data-table-cells';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import type { useRowNavigation } from '@/hooks/use-row-navigation';
+import { RecordRow, RecordRows } from '@/components/data-table-row';
+import { Table, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useTranslator } from '@/lib/i18n';
 import type { ListFeatures } from '@/lib/table-features';
 
@@ -111,7 +111,8 @@ type Props = {
     head: RefObject<HTMLTableSectionElement | null>;
     tableRef: (table: HTMLTableElement | null) => void;
     rowsContext: RowsContextValue;
-    navigation: ReturnType<typeof useRowNavigation>;
+    /** Selects the row of a record, or deselects it, from the keyboard. */
+    onRowToggle: (key: string) => void;
     /** The place of each shown row among them, by row id, which the keyboard moves along. */
     rowIndexes: Map<string, number>;
     /** The props of a group's row: its title, and whether it collapses its records. */
@@ -143,7 +144,7 @@ export function DataTableGrid({
     head,
     tableRef,
     rowsContext,
-    navigation,
+    onRowToggle,
     rowIndexes,
     groupProps,
     isCollapsed,
@@ -319,9 +320,9 @@ export function DataTableGrid({
                     ))}
                 </TableHeader>
                 {/* While a visit loads the next records, the rows stay, dimmed, rather than jump to placeholders. */}
-                <TableBody
+                <RecordRows
                     className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
-                    onKeyDown={navigation.onKeyDown}
+                    onRowToggle={onRowToggle}
                 >
                     <RowsContext value={rowsContext}>
                         {table.getRowModel().rows.length ? (
@@ -354,19 +355,20 @@ export function DataTableGrid({
                                                      * page loads. The row takes the focus, which the arrow keys move
                                                      * along the rows.
                                                      */}
-                                                    <TableRow
+                                                    <RecordRow
+                                                        value={row.id}
+                                                        index={index}
                                                         data-record-row=""
                                                         data-state={row.getIsSelected() ? 'selected' : undefined}
                                                         aria-selected={
                                                             row.getCanSelect() ? row.getIsSelected() : undefined
                                                         }
-                                                        {...navigation.rowProps(index)}
                                                         onMouseDown={click}
                                                         onMouseUp={click}
                                                         onClick={click}
                                                         // At least the density's row height.
                                                         className={cn(
-                                                            'group/row h-row outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring has-[[data-row-link]]:cursor-pointer',
+                                                            'group/row h-row has-[[data-row-link]]:cursor-pointer',
                                                             ROW_STATES,
                                                             tint,
                                                             rowsContext.clicks(row.original, row.getCanSelect()) &&
@@ -403,7 +405,7 @@ export function DataTableGrid({
                                                                 </Fixed>
                                                             </TableCell>
                                                         ))}
-                                                    </TableRow>
+                                                    </RecordRow>
                                                     {shown && (
                                                         <TableRow className="hover:bg-transparent">
                                                             <TableCell colSpan={visibleColumns} className="p-0">
@@ -432,7 +434,7 @@ export function DataTableGrid({
                             </TableRow>
                         )}
                     </RowsContext>
-                </TableBody>
+                </RecordRows>
             </Table>
         </div>
     );

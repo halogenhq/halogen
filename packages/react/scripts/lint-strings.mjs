@@ -51,13 +51,15 @@ function report(file, line, message) {
 
 /**
  * Whether a literal isn't shown to the user: a type, a module specifier, a value compared against or matched by a
- * `case`, or the message of an error thrown for the developer.
+ * `case`, the message of an error thrown for the developer, or a primitive's reason that a slot needs no focus or keys.
  */
 function isExempt(node) {
     for (let current = node.parent; current; current = current.parent) {
         if (ts.isTypeNode(current) || ts.isImportDeclaration(current) || ts.isExportDeclaration(current)) return true;
         if (ts.isNewExpression(current) && current.expression.getText().endsWith('Error')) return true;
         if (ts.isCaseClause(current) && current.expression === node) return true;
+        // A UI SDK slot's `{ none: "why" }` tells the developer why another element takes its focus or keys.
+        if (ts.isPropertyAssignment(current) && current.name.getText() === 'none') return true;
         if (ts.isBinaryExpression(current)) {
             const kind = current.operatorToken.kind;
             return [

@@ -124,7 +124,7 @@ export function FormRenderer({
         renderItems,
     };
     const root = useRef<HTMLDivElement>(null);
-    useFocusFirstError(root, store.processing, store.errors);
+    useFocusFirstError(root, store.processing, Object.keys(store.errors).length > 0);
     useAutofocus(store.operation === 'view' ? undefined : store.fields.find((field) => field.autofocus)?.name);
     useEffect(() => preload(store.components, store.operation), [store.components, store.operation]);
     const form = (
@@ -556,7 +556,7 @@ function useAutofocus(name: string | undefined) {
 function LayoutPlaceholder() {
     return (
         <div aria-hidden="true" className="flex flex-col gap-4">
-            <Skeleton className="h-(--control-h)" />
+            <Skeleton className="h-8 pointer-coarse:h-(--control-h)" />
             <Skeleton className="min-h-40" />
         </div>
     );

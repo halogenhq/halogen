@@ -268,9 +268,17 @@ pub struct FileRules {
     pub(super) max_size: Option<u32>,
     pub(super) dimensions: Option<ImageDimensions>,
     pub(super) aspect_ratio: Option<AspectRatio>,
+    /// What the upload's messages call the field, as its save's do, where they'd name the request's `file`.
+    #[serde(default)]
+    pub(super) label: Option<String>,
 }
 
 impl FileRules {
+    /// What the upload's messages call the field that the rules check.
+    pub(crate) fn label(&self) -> Option<&str> {
+        self.label.as_deref()
+    }
+
     pub(crate) fn rules(&self) -> Vec<Rule> {
         let mut rules = Vec::new();
         if self.image {
@@ -1358,7 +1366,9 @@ pub(crate) fn upload_rules(
     if locked || !owner.is_some_and(writable) || !writable(field) {
         return Err(laravel::abort(403));
     }
-    Ok(field.upload().map(Upload::rules).cloned().unwrap_or_default())
+    let mut rules = field.upload().map(Upload::rules).cloned().unwrap_or_default();
+    rules.label = Some(field.field_rules().attribute(&field.label()));
+    Ok(rules)
 }
 
 /// The paths a file column's JSON `value` holds.
@@ -1562,6 +1572,7 @@ mod tests {
             max_size: Some(512),
             dimensions: Some(ImageDimensions::new().min_width(1200)),
             aspect_ratio: None,
+            label: None,
         };
         assert_eq!(rules.rules().len(), 5);
     }
@@ -1694,7 +1705,9 @@ mod tests {
         let fields: Vec<&Field> = form.fields().collect();
         let rules = |access: &FieldAccess, path: &str| upload_rules(&fields, access, path, Operation::Create);
         let anyone = FieldAccess::default();
-        assert!(rules(&anyone, "gallery.image").expect("the item's file field").image);
+        let image = rules(&anyone, "gallery.image").expect("the item's file field");
+        assert!(image.image);
+        assert_eq!(image.label(), Some("image"));
         assert!(rules(&anyone, "body").is_ok());
         for path in [
             "gallery",

@@ -332,13 +332,23 @@ describe('FormRenderer layout', () => {
             },
         ] as AnyComponent[];
         renderForm(undefined, schema);
-        const inline = '@sm:[&>[role=group]]:grid @sm:[&>[role=group]]:grid-cols-3';
+        // A field drawn in a row, such as a toggle beside its label, keeps its own layout.
+        const inline =
+            '@sm:[&>[role=group]:not([data-orientation=horizontal])]:grid @sm:[&>[role=group]:not([data-orientation=horizontal])]:grid-cols-3';
         expect(item('Title').className).not.toContain(inline);
         expect(item('Slug').className).toContain(inline);
         expect(item('Email').className).toContain(inline);
         // The heading keeps the first column: the rule that moves the control to the other two leaves it out.
-        expect(item('Slug').className).toContain('@sm:[&>[role=group]>:not([popover],:first-child)]:col-start-2');
-        expect(item('Slug').className).not.toContain('@sm:[&>[role=group]>:not([popover])]:col-start-2');
+        expect(item('Slug').className).toContain(
+            '@sm:[&>[role=group]:not([data-orientation=horizontal])>:not([popover],:first-child)]:col-start-2',
+        );
+        expect(item('Slug').className).not.toContain(
+            '@sm:[&>[role=group]:not([data-orientation=horizontal])>:not([popover])]:col-start-2',
+        );
+        // A heading with a hint or its actions spans the columns, its label in the first, the rest above the control.
+        expect(item('Slug').className).toContain(
+            '@sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child:has(>:nth-child(2))]:grid-cols-subgrid',
+        );
     });
 });
 

@@ -122,7 +122,7 @@ describe('DiscussionSheet', () => {
         expect(await screen.findByText('Ship it')).toBeTruthy();
         expect(document.activeElement).toBe(composer);
         expect((composer as HTMLTextAreaElement).value).toBe('');
-        expect(screen.getByRole('status').textContent).toBe("9 wasn't notified, because they can't see this.");
+        expect(screen.getByText("9 wasn't notified, because they can't see this.").getAttribute('role')).toBe('status');
     });
 
     it("reads out the others' new messages as the discussion reloads", async () => {

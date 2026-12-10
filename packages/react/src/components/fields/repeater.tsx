@@ -8,7 +8,6 @@ import {
     type FormStore,
     type Repeater,
     type RepeaterColumn,
-    type Translator,
 } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { cn } from 'cn';
@@ -76,11 +75,11 @@ export function RepeaterField(props: Props) {
         onChange(next);
     });
     const blank = () => initialValues(shownFields(component.children, store.operation)) as Item;
+    // An item without its label yet is "Item 3", which already holds its number, so only a label takes one.
     const headingOf = (index: number) => {
-        const heading = itemHeading(t, items[index], itemLabel, index);
-        return component.itemNumbers && itemLabel
-            ? t('forms.fields.repeater.numbered', { position: index + 1, label: heading })
-            : heading;
+        const label = itemLabelOf(items[index], itemLabel);
+        if (label === undefined) return t('forms.fields.repeater.item', { position: index + 1 });
+        return component.itemNumbers ? t('forms.fields.repeater.numbered', { position: index + 1, label }) : label;
     };
 
     const item = (index: number) => {
@@ -134,9 +133,15 @@ export function RepeaterField(props: Props) {
                 labelOf={headingOf}
                 row={(index, handle) => {
                     const { heading, store: itemStore, siblings } = item(index);
+                    // The handle and the actions sit in a box of the inputs' height, at their top, on their middle.
+                    const y = component.compact ? 'py-1' : 'py-2';
                     return (
                         <>
-                            {handle && <TableCell className="w-0 pe-0">{handle}</TableCell>}
+                            {handle && (
+                                <TableCell className={cn('w-0 pe-0 align-top', y)}>
+                                    <div className={CONTROL_ROW}>{handle}</div>
+                                </TableCell>
+                            )}
                             {component.children.map((child, column) => (
                                 <TableCell
                                     key={column}
@@ -145,8 +150,8 @@ export function RepeaterField(props: Props) {
                                     {renderItem(itemStore, `${id}.${index}.`, siblings, [inCell(child)])}
                                 </TableCell>
                             ))}
-                            <TableCell className="w-0 ps-0 align-top">
-                                <div className="flex items-center justify-end gap-1 py-1">
+                            <TableCell className={cn('w-0 ps-0 align-top', y)}>
+                                <div className={cn(CONTROL_ROW, 'justify-end gap-1')}>
                                     {actions(index, heading, itemStore)}
                                 </div>
                                 {store.errors[`${component.name}.${index}`] && (
@@ -291,14 +296,22 @@ function RepeaterTable({
 
 const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
 
+/** A row as tall as an input, the registry's `h-8`, or a coarse pointer's control height. */
+const CONTROL_ROW = 'flex h-8 items-center pointer-coarse:h-(--control-h)';
+
 /**
- * A column's header, at the column's width. The width is its minimum too, so that a narrow form scrolls the table
- * sideways rather than squeeze a column's control below what it shows.
+ * A column's header, at the column's width. The width is its minimum too, and a column without one keeps the
+ * column minimum, so that a narrow form scrolls the table sideways rather than squeeze a column's control below what
+ * it shows.
  */
 function ColumnHead({ column }: { column: RepeaterColumn }) {
     return (
         <TableHead
-            className={cn(column.alignment && ALIGNMENTS[column.alignment], column.wrapHeader && 'whitespace-normal')}
+            className={cn(
+                column.alignment && ALIGNMENTS[column.alignment],
+                column.wrapHeader && 'whitespace-normal',
+                !column.width && 'min-w-column',
+            )}
             style={column.width ? { width: column.width, minWidth: column.width } : undefined}
         >
             <span className={cn(column.hiddenHeaderLabel && 'sr-only')}>{column.label}</span>
@@ -440,10 +453,8 @@ function SimpleItem({
     );
 }
 
-/** The item's `itemLabel` value, or its position. */
-function itemHeading(t: Translator, item: Item, itemLabel: string | null | undefined, index: number) {
+/** The item's `itemLabel` value, unless it has none yet. */
+function itemLabelOf(item: Item, itemLabel: string | null | undefined) {
     const value = itemLabel ? item[itemLabel] : undefined;
-    return (typeof value === 'string' && value.trim() !== '') || typeof value === 'number'
-        ? String(value)
-        : t('forms.fields.repeater.item', { position: index + 1 });
+    return (typeof value === 'string' && value.trim() !== '') || typeof value === 'number' ? String(value) : undefined;
 }

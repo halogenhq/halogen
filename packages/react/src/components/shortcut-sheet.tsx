@@ -1,4 +1,5 @@
 import type { Translator } from '@halogenhq/core';
+import { ROW_KEYS } from '@halogenhq/core/rows';
 import { shortcuts, useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { useId, useMemo } from 'react';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -13,7 +14,7 @@ import {
     useSingleKeyShortcuts,
     type RegisteredKeyBinding,
 } from '@/hooks/use-key-bindings';
-import { ROW_KEYS, useHasRowNavigation } from '@/hooks/use-row-navigation';
+import { useHasRowNavigation } from '@/hooks/use-row-navigation';
 import { useTranslator } from '@/lib/i18n';
 
 /**

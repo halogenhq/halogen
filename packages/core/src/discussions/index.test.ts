@@ -4,9 +4,7 @@ import type { DiscussionMessage } from '../schema.gen';
 import {
     draftKey,
     fetchLoaded,
-    insertMention,
     lastSeenKey,
-    mentionQuery,
     mentionedKeys,
     mergeMessages,
     readLastSeen,
@@ -104,20 +102,6 @@ describe('the message that the user saw last', () => {
 });
 
 describe('mentions', () => {
-    it('finds the mention typed before the caret, after a space or at the start', () => {
-        expect(mentionQuery('Ask @mi', 7)).toEqual({ start: 4, search: 'mi' });
-        expect(mentionQuery('@', 1)).toEqual({ start: 0, search: '' });
-        expect(mentionQuery('mail@example', 12)).toBeNull();
-        expect(mentionQuery('Ask @mi now', 11)).toBeNull();
-    });
-
-    it('replaces the typed mention with the picked name and moves the caret after it', () => {
-        expect(insertMention('Ask @mi please', 4, 7, 'Minh Nguyen')).toEqual({
-            text: 'Ask @Minh Nguyen  please',
-            caret: 17,
-        });
-    });
-
     it('sends the keys of the picked users whose mention is still in the text', () => {
         const picked = [
             { id: 2, name: 'Minh Nguyen' },

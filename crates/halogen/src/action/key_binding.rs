@@ -30,8 +30,7 @@ impl<M, I: 'static> ActionDefinition<M, I> {
     ///
     /// A shortcut of a character key alone, such as `KeyBinding::new(Key::A)`, doesn't run while the
     /// focus is in a field, and each user can turn such shortcuts off. The panel fails to boot when two
-    /// actions of one page share a binding, one takes the command palette's `mod+k` or `?`, or one holds
-    /// Alt or Shift with a punctuation key, which the browser can't match yet.
+    /// actions of one page share a binding, or one takes the command palette's `mod+k` or `?`.
     pub fn key_bindings(mut self, bindings: impl IntoIterator<Item = KeyBinding>) -> Self {
         self.key_bindings = bindings.into_iter().collect();
         self.key_bindings.sort();
@@ -65,8 +64,8 @@ pub(crate) fn resource_problems(name: &str, table: &schema::Table, headers: &Pag
 }
 
 /// What is wrong with the key bindings of the actions of one page, which `name` defines: two actions
-/// that share one, one that the panel takes, Enter without ⌘, Ctrl or Alt, which would also press the
-/// focused button, and a punctuation key with Alt or Shift, which the renderer can't match.
+/// that share one, one that the panel takes, and Enter without ⌘, Ctrl or Alt, which would also press
+/// the focused button.
 pub(crate) fn page_problems<'a>(name: &str, lists: impl IntoIterator<Item = &'a [ActionItem]>) -> Vec<String> {
     clashes(name, lists, &[])
 }
@@ -86,14 +85,6 @@ fn clashes<'a>(
                 problems.push(format!(
                     "{name}'s action `{}` binds `{binding}`, which also presses the focused button: hold `mod` or \
                      `alt` with it, as in `KeyBinding::primary(Key::Enter)`",
-                    action.name,
-                ));
-            }
-            if is_unmatched(binding) {
-                problems.push(format!(
-                    "{name}'s action `{}` binds `{binding}`, which the browser can't match yet: UI SDK matches `,`, \
-                     `.` and `/` only by the character they type, which Alt and Shift change \
-                     (https://github.com/vercel-labs/ui/issues/1974): give it another key",
                     action.name,
                 ));
             }
@@ -117,15 +108,6 @@ fn clashes<'a>(
         }
     }
     problems
-}
-
-/// Whether UI SDK's shortcuts can't match `binding` on every keyboard: they match a punctuation key
-/// only by the character it types, which Alt changes on a Mac, as ⌥, types `≤`, and Shift changes on a
-/// US layout, as Shift with `,` types `<` (vercel-labs/ui#1974). Shift with `/` is written `?`, the
-/// character itself, which they match however the layout types it.
-fn is_unmatched(binding: KeyBinding) -> bool {
-    let key = binding.key();
-    key.is_punctuation() && (binding.has_alt() || (binding.has_shift() && key != Key::Slash))
 }
 
 /// The actions of `items`, those of its groups included.
@@ -210,34 +192,17 @@ mod tests {
     }
 
     #[test]
-    fn a_punctuation_key_with_alt_or_shift_is_refused_but_question_mark() {
-        let refused = action(
-            "refused",
+    fn a_punctuation_key_with_alt_or_shift_is_a_binding_like_any_other() {
+        let punctuation = action(
+            "punctuation",
             [
                 KeyBinding::new(Key::Comma).alt(),
                 KeyBinding::primary(Key::Period).shift(),
                 KeyBinding::new(Key::Slash).alt().shift(),
+                KeyBinding::new(Key::Period).shift(),
             ],
         );
-        let matched = action(
-            "matched",
-            [
-                KeyBinding::primary(Key::Comma),
-                KeyBinding::new(Key::Period),
-                KeyBinding::primary(Key::Slash).shift(),
-                KeyBinding::new(Key::P).alt().shift(),
-                KeyBinding::new(Key::Digit1).alt(),
-            ],
-        );
-        let problems = page_problems("Settings", [&[refused, matched][..]]);
-        let refusal = |binding: &str| {
-            format!(
-                "Settings's action `refused` binds `{binding}`, which the browser can't match yet: UI SDK matches `,`, \
-                 `.` and `/` only by the character they type, which Alt and Shift change \
-                 (https://github.com/vercel-labs/ui/issues/1974): give it another key"
-            )
-        };
-        assert_eq!(problems, [refusal("alt+,"), refusal("mod+shift+."), refusal("alt+?")]);
+        assert!(page_problems("Settings", [&[punctuation][..]]).is_empty());
     }
 
     #[test]

@@ -99,7 +99,6 @@ import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
 import { useListQuery } from '@/hooks/use-list-query';
-import { useRowNavigation } from '@/hooks/use-row-navigation';
 import { usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-table-scrolling';
 import { useTranslator } from '@/lib/i18n';
 import { listFeatures, type ClientTable, type ListFeatures } from '@/lib/table-features';
@@ -573,13 +572,10 @@ function ListTable({
     const isCollapsed = (group: RecordGroup | null) => !!group && !!collapsed[groupId(group)];
     const shownRows = runs.flatMap((run) => (isCollapsed(run.group) ? [] : run.rows));
     const rowIndexes = new Map(shownRows.map((row, index) => [row.id, index]));
-    const navigation = useRowNavigation({
-        count: shownRows.length,
-        onToggle: (index) => {
-            const row = shownRows[index];
-            if (row?.getCanSelect()) row.toggleSelected();
-        },
-    });
+    const toggleRow = (key: string) => {
+        const row = shownRows.find((row) => row.id === key);
+        if (row?.getCanSelect()) row.toggleSelected();
+    };
     const groupSpec = tableGroups.find((group) => group.name === query.group?.name);
     /** The props of a group's row or heading: its title, and whether it collapses its records. */
     const groupProps = (group: RecordGroup) => ({
@@ -1009,7 +1005,7 @@ function ListTable({
                         head={head}
                         tableRef={tableRef}
                         rowsContext={rowsContext}
-                        navigation={navigation}
+                        onRowToggle={toggleRow}
                         rowIndexes={rowIndexes}
                         groupProps={groupProps}
                         isCollapsed={isCollapsed}

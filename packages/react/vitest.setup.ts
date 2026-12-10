@@ -28,6 +28,8 @@ if (typeof window !== 'undefined') {
     Element.prototype.scrollIntoView = function () {};
     Element.prototype.checkVisibility = () => true;
     Element.prototype.getClientRects = () => [] as unknown as DOMRectList;
+    document.elementFromPoint = () => null;
+    document.elementsFromPoint = () => [];
     globalThis.ResizeObserver ??= class {
         observe() {}
         unobserve() {}

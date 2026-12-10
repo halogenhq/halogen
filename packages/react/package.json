@@ -36,7 +36,7 @@
         "format": "oxfmt",
         "check": "oxfmt --check && oxlint --deny-warnings && node scripts/lint-strings.mjs && npm run bundle:check && npm run tree:check && npm run ui:check && npm run values:check",
         "bundle:check": "git grep --untracked -a -l -F data-agent- -- ':/crates/halogen-react/dist'; test $? -eq 1",
-        "tree:check": "git grep --untracked -a -n -o -E -e '@base[-]ui' -e 'Base[ ]UI' -e 'cmd[k]([^-]|$)' -e 'tinyke[y]s' -- src package.json ':/packages/core' ':/crates/halogen-react/dist' ':/examples/demo/e2e' ':/docs' ':(top,exclude)docs/project/changelog.md' ':/.agents/skills' ':/crates/halogen/resources/agents' ':/README.md' ':/SECURITY.md' ':/crates/*/README.md' ':/examples/demo/README.md' ':(top,exclude)*.png' ':(top,exclude)*.woff2'; test $? -eq 1",
+        "tree:check": "git grep --untracked -a -n -o -E -e '@base[-]ui' -e 'Base[ ]UI' -e 'cmd[k]([^-]|$)' -e 'tinyke[y]s' -- src package.json ':/packages/core' ':/crates/halogen-react/dist' ':/examples/demo/e2e' ':/docs' ':(top,exclude)docs/project/changelog.md' ':/.agents/skills' ':/crates/halogen/resources/agents' ':/README.md' ':/SECURITY.md' ':/crates/*/README.md' ':/examples/demo/README.md' ':(top,exclude)*.png' ':(top,exclude)*.woff2'; test $? -eq 1 && { git grep -n -E -e 'data-selected[:/]' -- src ':(exclude)src/components/ui'; test $? -eq 1; }",
         "ui:check": "npx shadcn@4.24.1 add $(ls src/components/ui | sed 's/[.]tsx$//') --dry-run 2>&1 | grep -E 'Files [(][0-9]+[)] =[0-9]+ skip$'",
         "values:check": "git grep -n -E -e '[a-z0-9]-\\[[^] ]+\\]([^]:/]|$)' -e '(^|[^]a-z0-9)-])\\[-?-?[a-z][a-z-]*:[^]: ][^] ]*\\]([^]:/]|$)' -e '(^|[^a-z0-9-])(top|bottom)-[0-9]{2}([^0-9]|$)' -- 'src/*.ts' 'src/*.tsx' ':!src/components/ui' ':!src/hooks/use-mobile.ts' ':!*.test.ts' ':!*.test.tsx' ':!src/components/actions/action-trigger.tsx' ':!src/components/database-notifications-trigger.tsx' ':!src/components/fields/builder.tsx' ':!src/components/fields/color-picker.tsx' ':!src/components/fields/date-time-picker.tsx' ':!src/components/fields/file-upload.tsx' ':!src/components/fields/image-editor.tsx' ':!src/components/fields/key-value.tsx' ':!src/components/fields/markdown-editor.tsx' ':!src/components/fields/rich-editor/index.tsx' ':!src/components/fields/text-input.tsx' ':!src/components/submit-button.tsx' ':!src/components/toaster.tsx' ':!src/lib/modal-width.ts'; test $? -eq 1",
         "test": "vitest run",
@@ -69,8 +69,8 @@
         "@tiptap/starter-kit": "^3.35.2",
         "@tiptap/suggestion": "^3.35.2",
         "@tiptap/y-tiptap": "^3.3.2",
-        "@ui-sdk/core": "0.1.0-beta.24",
-        "@ui-sdk/react": "0.1.0-beta.24",
+        "@ui-sdk/core": "0.1.0-beta.25",
+        "@ui-sdk/react": "0.1.0-beta.25",
         "class-variance-authority": "^0.7.1",
         "cn": "^0.5.2",
         "codemirror": "^6.0.2",
@@ -92,6 +92,7 @@
         "@tailwindcss/vite": "^4.3.3",
         "@testing-library/dom": "^10.4.2",
         "@testing-library/react": "^16.3.3",
+        "@testing-library/user-event": "^14.6.13",
         "@types/node": "^24.19.4",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
@@ -134,7 +135,7 @@
                 "../../crates/halogen-react/dist/assets/data-table-????????.js"
             ],
             "gzip": true,
-            "limit": "34.7 kB"
+            "limit": "35.1 kB"
         },
         {
             "name": "The posts list's whole first load: the shell, the layout, the page, and every chunk and icon they import",
