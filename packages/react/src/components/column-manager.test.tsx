@@ -40,6 +40,14 @@ describe('ColumnManager', () => {
         expect(list.getByRole('button', { name: 'Move ID up' })).toHaveProperty('ariaDisabled', 'true');
     });
 
+    it('moves a column by one place among the others, past the title that the table keeps first', async () => {
+        const list = await manager('title');
+        fireEvent.click(list.getByRole('button', { name: 'Move Slug up' }));
+        expect(list.getAllByRole('listitem').map((item) => item.dataset.column)).toEqual(['title', 'slug', 'id']);
+        fireEvent.click(list.getByRole('button', { name: 'Move Slug down' }));
+        expect(list.getAllByRole('listitem').map((item) => item.dataset.column)).toEqual(['title', 'id', 'slug']);
+    });
+
     it("lists the table's own order where the table keeps no title", async () => {
         const list = await manager();
         expect(list.getAllByRole('listitem').map((item) => item.dataset.column)).toEqual(['id', 'title', 'slug']);

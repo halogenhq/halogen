@@ -177,6 +177,7 @@ function Draft({ columns, draft, gridColumns, measure, title, onChange }: DraftP
     const names = columns.map((column) => column.name);
     const kept = title !== undefined && names.includes(title) && !draft.pinned.includes(title) ? title : undefined;
     const ordered = withKept(orderedColumns(draft, names), draft.pinned, kept);
+    const movable = names.filter((name) => name !== kept);
     return (
         <>
             <ul className={cn('grid gap-x-6 gap-y-1', GRID_COLUMNS[gridColumns])} aria-label={t('table.columns')}>
@@ -217,14 +218,14 @@ function Draft({ columns, draft, gridColumns, measure, title, onChange }: DraftP
                             <IconButton
                                 label={t('table.layout.move_up', { label: column.label })}
                                 disabled={isKept || place === 0}
-                                onClick={() => onChange(withMoved(draft, names, name, -1))}
+                                onClick={() => onChange(withMoved(draft, movable, name, -1))}
                             >
                                 <ArrowUpIcon />
                             </IconButton>
                             <IconButton
                                 label={t('table.layout.move_down', { label: column.label })}
                                 disabled={isKept || place === group.length - 1}
-                                onClick={() => onChange(withMoved(draft, names, name, 1))}
+                                onClick={() => onChange(withMoved(draft, movable, name, 1))}
                             >
                                 <ArrowDownIcon />
                             </IconButton>

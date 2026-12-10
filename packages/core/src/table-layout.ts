@@ -96,11 +96,16 @@ export function withPinned(layout: TableLayout, id: string, pinned: boolean, wid
     };
 }
 
-/** `layout` with the column `id` swapped with its neighbour `offset` away: among the pinned ones, or among the rest. */
+/**
+ * `layout` with the column `id` swapped with its neighbour `offset` away: among the pinned ones, or among the rest of
+ * `names`, the columns that move. A column left out of `names`, such as a title that the table keeps in place, is never
+ * the neighbour.
+ */
 export function withMoved(layout: TableLayout, names: string[], id: string, offset: -1 | 1): TableLayout {
     if (layout.pinned.includes(id)) return { ...layout, pinned: swapped(layout.pinned, id, offset) };
     const order = [...layout.columnOrder, ...names.filter((name) => !layout.columnOrder.includes(name))];
-    return { ...layout, columnOrder: swapped(order, id, offset, (name) => !layout.pinned.includes(name)) };
+    const among = (name: string) => names.includes(name) && !layout.pinned.includes(name);
+    return { ...layout, columnOrder: swapped(order, id, offset, among) };
 }
 
 /** `order` with `id` swapped with its neighbour `offset` away among the names that `among` keeps. */
