@@ -1,8 +1,9 @@
 // `@halogenhq/core/table`: what a list's table runs over its query, its sort's levels, its groups, its search, its
-// pages, its selection and its saved views, which only the table's chunk loads.
+// pages, its selection, its query string and its saved views, which only the table's chunk loads.
 export * from './saved-views';
 export * from './table-group';
 export * from './table-pagination';
+export * from './table-query';
 export * from './table-search';
 export * from './table-selection';
 export * from './table-sort';
