@@ -227,7 +227,7 @@ function Items({
             return (
                 <div
                     key={`layout-${index}`}
-                    hidden={isComponentHidden(component, context.store)}
+                    hidden={isHidden(component, context.store)}
                     className={cn('min-w-0', span.className)}
                     style={span.style}
                 >
@@ -305,7 +305,7 @@ function Cards({ components, context }: { components: AnyComponent[]; context: F
         ) : (
             <div
                 key={index}
-                hidden={card.components.every((component) => isComponentHidden(component, context.store))}
+                hidden={card.components.every((component) => isHidden(component, context.store))}
                 className="col-span-full min-w-0"
             >
                 <div className="section-card">
@@ -422,7 +422,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: F
                                 (child): child is Extract<BuiltinComponent, { component: 'Tab' }> =>
                                     child.component === 'Tab',
                             )
-                            .filter((tab) => !isComponentHidden(tab, context.store))
+                            .filter((tab) => !isHidden(tab, context.store))
                             .map((tab) => ({
                                 tab,
                                 errors: invalidFields(tab.children),
@@ -444,7 +444,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: F
                                 (child): child is Extract<BuiltinComponent, { component: 'Step' }> =>
                                     child.component === 'Step',
                             )
-                            .filter((step) => !isComponentHidden(step, context.store))
+                            .filter((step) => !isHidden(step, context.store))
                             .map((step) => ({
                                 step,
                                 fields: shownFields(step.children, operation).map(({ name }) => name),
@@ -508,7 +508,7 @@ function isHiddenByConditions(component: LayoutComponent | ContentComponent, val
  * Whether the page hides `component` now: a field that its state hides, a layout or a content component that its
  * conditions hide, and a layout every one of whose components hides, so that no empty layout shows.
  */
-function isComponentHidden(component: AnyComponent, store: Shown): boolean {
+function isHidden(component: AnyComponent, store: Shown): boolean {
     const { states, submitted, operation } = store;
     if (isCustomField(component)) return states.get(component.name)?.hidden ?? false;
     if (!isBuiltin(component) || isEntry(component)) return false;
@@ -516,7 +516,7 @@ function isComponentHidden(component: AnyComponent, store: Shown): boolean {
     if (isLayout(component)) {
         if (isHiddenByConditions(component, submitted)) return true;
         const children = shownComponents(component.children, operation);
-        return component.children.length > 0 && children.every((child) => isComponentHidden(child, store));
+        return component.children.length > 0 && children.every((child) => isHidden(child, store));
     }
     if (component.component === 'Hidden') return true;
     return states.get(component.name)?.hidden ?? false;
@@ -525,7 +525,7 @@ function isComponentHidden(component: AnyComponent, store: Shown): boolean {
 /** The headings of the sections that show, in the form's order, inside layouts or not. */
 function sectionHeadings(components: AnyComponent[], store: Shown): string[] {
     return shownComponents(components, store.operation).flatMap((component) => {
-        if (!isBuiltin(component) || !isLayout(component) || isComponentHidden(component, store)) return [];
+        if (!isBuiltin(component) || !isLayout(component) || isHidden(component, store)) return [];
         const inner = sectionHeadings(component.children, store);
         return component.component === 'Section' ? [component.heading, ...inner] : inner;
     });
