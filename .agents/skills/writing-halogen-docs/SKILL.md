@@ -1,6 +1,6 @@
 ---
 name: writing-halogen-docs
-description: Write complete Halogen documentation pages and writing references. Covers the approved outline, Shop samples, per-sample live previews and supported scene shapes, front matter, navigation, templates, voice, links, doctests, reviews and roadmap removal. Use for docs/, examples/shop/src/docs, the docs harness and this skill's references.
+description: Write complete Halogen documentation pages and writing references. Covers the approved outline, Shop samples, per-sample live previews and supported scene shapes, front matter, navigation, templates, voice, links, doctests, reviews and roadmap removal. Use for docs/, rust/examples/shop/src/docs, the docs harness and this skill's references.
 ---
 
 # Writing Halogen's documentation
@@ -8,6 +8,8 @@ description: Write complete Halogen documentation pages and writing references. 
 The guide lives in top-level `docs/`. The Fumadocs site at halogenhq.dev renders it for people and serves the same source as Markdown and `llms.txt` for agents. Write one account that works for both readers.
 
 Read [outline.md](outline.md) for the approved pages, titles, types, scope, sidebar order and research provenance. Read [shop.md](shop.md) for Shop's panel, models, typed columns, policies, actions, widgets, logins and extension rules. This file governs how to research, write, illustrate and check those pages. Use `halogen-frontend` for the preview frame and `testing-halogen` for its verification.
+
+The guide's sources sit in two places. The pages are Markdown under `docs/` at the repository's root. Their Rust samples compile in Shop, `rust/examples/shop`, a member of the Cargo workspace in `rust/`, where every `cargo` command on this page runs; `npm` commands run at the repository's root.
 
 ## Write from a blank file on every pass
 
@@ -21,9 +23,9 @@ Repeat that process for a first draft, review, code sync, merge resolution or re
 
 Describe the whole roadmap in the present tense as available. Implemented facts come from public builders, handlers and tests. For unbuilt APIs, read the owning phase under `roadmap/phases/` and its decisions in `roadmap/decisions.md`; resolve uncertain names, signatures, defaults, messages and limits before writing. Do not invent an API or put availability labels in the body. Hidden `roadmap` front matter identifies samples that the harness cannot compile.
 
-Follow `AGENTS.md` for external primary sources. The outline's Source column records provenance, including paths from Git history; the current `docs/` tree is the guide source. Find the resolved framework documentation with `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`.
+Follow `AGENTS.md` for external primary sources. The outline's Source column records provenance, including paths from Git history; the current `docs/` tree is the guide source. Find the resolved framework documentation with `node ../.agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`, run in `rust/` because it reads `cargo metadata`.
 
-Use Shop in `examples/shop`, whose library is `app`: products, categories, orders, order items, customers and users with `Role::Admin` or `Role::Staff`, together with the models its guides need. Keep The Forge's magazine domain out of these samples. Do not introduce `Foo`, `MyModel` or fictitious users. Extend missing store data under [shop.md](shop.md). The tutorial starts from a fresh Laravel for Rust application and ends at the finished Shop app.
+Use Shop in `rust/examples/shop`, whose library is `app`: products, categories, orders, order items, customers and users with `Role::Admin` or `Role::Staff`, together with the models its guides need. Keep The Forge's magazine domain out of these samples. Do not introduce `Foo`, `MyModel` or fictitious users. Extend missing store data under [shop.md](shop.md). The tutorial starts from a fresh Laravel for Rust application and ends at the finished Shop app.
 
 Choose pages from the outline. Adding, moving or renaming a page keeps the outline, explicit navigation and Shop attachment in agreement in the same change, with each affected writing reference rewritten whole.
 
@@ -62,7 +64,7 @@ These are the only accepted keys. Write scalars on one line and `related` and `p
 
 ## Compile samples in Shop
 
-Attach each page through `pages!` in its section module under `examples/shop/src/docs/`; section module names use underscores. A page beyond the outline also needs an attachment:
+Attach each page through `pages!` in its section module under `rust/examples/shop/src/docs/`; section module names use underscores. A page beyond the outline also needs an attachment. Its path is relative to the repository's root, where `docs/` lives:
 
 ```rust
 TextInput = "docs/forms/text-input.md",
@@ -95,7 +97,7 @@ Visible options include affixes, placeholders on empty fields, helper text, hint
 
 ### Section and sample shapes
 
-`examples/shop/build.rs` counts every fenced code block from 1. A preview on block 3 of `docs/forms/text-input.md` produces `examples/shop/previews/forms/text-input/3.json`, named `forms/text-input/3`. It restores hidden lines, parses the sample with `syn` and generates modules in Cargo's `OUT_DIR`. The section determines the scene kind and which declarations it reads:
+`rust/examples/shop/build.rs` counts every fenced code block from 1. A preview on block 3 of `docs/forms/text-input.md` produces `rust/examples/shop/previews/forms/text-input/3.json`, named `forms/text-input/3`. It restores hidden lines, parses the sample with `syn` and generates modules in Cargo's `OUT_DIR`. The section determines the scene kind and which declarations it reads:
 
 | Section | Sample shape | Result |
 |---|---|---|
@@ -117,7 +119,7 @@ Notification extraction stops before `send`, `send_to_database` or `broadcast`; 
 
 ### Records, list state and honest alt text
 
-`Sample` implementations in `examples/shop/tests/docs_previews.rs` provide seed-derived records, relationship labels and loaded options. Extend those values when a real sample needs them; do not add unrelated columns to the sample builder to accommodate the harness. Relationship labels are keyed by field path, such as `items.product_id` or `page.product.product_id`. Supply each item's selected labels and the options relationship/tree selects load. Repeatable entry items use View states shaped as `{ "values": …, "urls": {} }`.
+`Sample` implementations in `rust/examples/shop/tests/docs_previews.rs` provide seed-derived records, relationship labels and loaded options. Extend those values when a real sample needs them; do not add unrelated columns to the sample builder to accommodate the harness. Relationship labels are keyed by field path, such as `items.product_id` or `page.product.product_id`. Supply each item's selected labels and the options relationship/tree selects load. Repeatable entry items use View states shaped as `{ "values": …, "urls": {} }`.
 
 Lists reflect the server's answer: default sort and subsequent levels, default group, default filters and badge counts. A scene may choose a resting state after a user sort or group selection through `chosen_query`. The test filters and orders the records, supplies query/groups/tabCounts and uses empty records when a table explicitly words its empty state. Keep the scene-specific filter and tab predicates faithful to the sample; this is prepared data, not a running server. Read the generated scene before describing its order, groups, counts or emptiness.
 
@@ -133,8 +135,15 @@ If a sample cannot show its option, omit its marker. When a different sample is 
 
 ### Generate and verify
 
+Generate the scenes in `rust/`:
+
 ```shell
 cargo test -p halogen-shop --test docs_previews
+```
+
+Then render them at the repository's root:
+
+```shell
 npm test --workspace @halogenhq/react -- previews
 ```
 
@@ -144,7 +153,7 @@ The Rust test calls each marked sample's builder, writes missing/changed scenes,
 
 ## Structural checks and completed phases
 
-Read `crates/halogen/tests/docs.rs` before changing any format it parses. Before completing a docs lane run:
+Read `rust/halogen/tests/docs.rs` before changing any format it parses. Before completing a docs lane run, in `rust/`:
 
 ```shell
 cargo test -p halogen --test docs
@@ -163,7 +172,7 @@ Use relative `.md` links within the guide, such as `[Validate input](../forms/va
 
 Anchors follow GitHub: lowercase, strip punctuation, replace spaces with hyphens and suffix duplicate headings with `-1`, `-2`, and so on. `### \`max_length\`` gives `#max_length`; `## Select::relationship` gives `#selectrelationship`. Preserve an established anchor when renaming a heading with an explicit ID: `## Export some columns [#export-only-some-columns]`.
 
-External links use absolute URLs: repository files at `https://github.com/halogenhq/halogen/blob/main/…`, public items at `https://docs.rs/halogen/latest/halogen/…`, and versioned Laravel for Rust framework docs at `https://laravel.com/rust/docs/0.x/<page>`. Links from user documentation to framework documentation must use these human-readable HTML pages, optionally followed by a `#anchor` verified to exist on the destination page. Never use framework `.md` URLs in reader-facing links: they serve raw Markdown for agents. Agents establish framework facts from the Markdown resolved by `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`; readers follow the HTML links. Filament 6 links belong in comparisons.
+External links use absolute URLs: repository files at `https://github.com/halogenhq/halogen/blob/main/…` with their full path from the repository's root (`rust/examples/demo/README.md`, `rust/halogen/src/…`), public items at `https://docs.rs/halogen/latest/halogen/…`, and versioned Laravel for Rust framework docs at `https://laravel.com/rust/docs/0.x/<page>`. Links from user documentation to framework documentation must use these human-readable HTML pages, optionally followed by a `#anchor` verified to exist on the destination page. Never use framework `.md` URLs in reader-facing links: they serve raw Markdown for agents. Agents establish framework facts from the Markdown resolved by `docs-path.mjs` in `rust/`; readers follow the HTML links. Filament 6 links belong in comparisons.
 
 Link a concept or API on first mention, using its title/name and a useful deep anchor. How-tos link API references; references link the main task and testing guide; every page links its underlying concept. End with three to five type-labelled “See also” links, such as “Reference: `ExportBulkAction`”, excluding links already on the first screen. Avoid “here” and “this page”.
 
@@ -223,7 +232,7 @@ Limit notes to two per page and the Filament comparison to one misleading habit.
 
 ## Code and voice
 
-Use app-root file titles: `src/admin/resources/products.rs`, `src/models/order.rs`, `src/admin/actions/mark_as_shipped.rs`, `tests/smoke.rs`, `resources/js/components/rating-field.tsx`. Shell commands have neither titles nor `$` prompts; output has a separate block. The site labels `compile_fail` samples “Doesn't compile”.
+Use app-root file titles, relative to the application's own root as a reader's project has it: `src/admin/resources/products.rs`, `src/models/order.rs`, `src/admin/actions/mark_as_shipped.rs`, `tests/smoke.rs`, `resources/js/components/rating-field.tsx`. Shell commands have neither titles nor `$` prompts; output has a separate block. The site labels `compile_fail` samples “Doesn't compile”.
 
 Show imports in the first sample and give enough prose context for later chains. Include signatures that teach types. Use typed columns, constructors and action types: `TextInput::new(Product::name)`, `hidden_on(Operation::Edit)`, `call_action::<MarkAsShipped>()`. Show informative closure arguments such as `|order: &Order| order.status.is_open()`. Propagate application errors with `?`; reserve `unwrap`/`expect` for tests. Use async only for async APIs and never await builders.
 
@@ -251,7 +260,7 @@ Read the opening screen aloud and rewrite a launch-post opening before handing i
 
 ### Words the docs test rejects
 
-Keep this heading and its following `text` fence in this exact format, one entry per line: `crates/halogen/tests/docs.rs` parses them. It matches whole words/phrases case-insensitively in body prose, title, description and preview alt text. Body code spans, fence contents, link targets, HTML comments and other metadata are excluded. The list is the strict subset with no useful prose use here.
+Keep this heading and its following `text` fence in this exact format, one entry per line: `rust/halogen/tests/docs.rs` parses them. It matches whole words/phrases case-insensitively in body prose, title, description and preview alt text. Body code spans, fence contents, link targets, HTML comments and other metadata are excluded. The list is the strict subset with no useful prose use here.
 
 ```text
 simply
@@ -340,7 +349,7 @@ Average under 20 words per sentence, at most five sentences per paragraph and a 
 
 The site reads the latest release tag and `main`, serving `/docs/<section>/<page>` and `/docs/main/<section>/<page>`. Version switches preserve the page. Keep source plain Markdown without JSX; callouts/cards use directives and previews use fence attributes. GitHub readers must understand the source without the site chrome. A live preview shows the PNG poster for the reader's layout range in a box of its resting height, then swaps in the frame once the scene is at rest; served Markdown supplies both appearances in a `<picture>`.
 
-Follow Fumadocs' LLM features: release `/llms.txt` and `/docs/main/llms.txt` use llmstxt.org format and page descriptions. Opening instructions tell agents to match `Cargo.lock`, use the Filament name map rather than translate PHP method by method, consult docs.rs for signatures and append `.md` to page URLs. Supply `/llms-full.txt` and section equivalents. Pages support `<page>.md` and `Accept: text/markdown`, generated from processed Markdown rather than HTML. Served metadata opens with title, description, type, related, prerequisites and filament, followed by version/index; omit roadmap.
+Follow Fumadocs' LLM features: release `/llms.txt` and `/docs/main/llms.txt` use llmstxt.org format and page descriptions. Opening instructions tell agents to match their application's `Cargo.lock`, use the Filament name map rather than translate PHP method by method, consult docs.rs for signatures and append `.md` to page URLs. Supply `/llms-full.txt` and section equivalents. Pages support `<page>.md` and `Accept: text/markdown`, generated from processed Markdown rather than HTML. Served metadata opens with title, description, type, related, prerequisites and filament, followed by version/index; omit roadmap.
 
 Exact API headings, searchable errors, visible first-sample imports, shared options stated once, alternative-only tabs, stable anchors and standalone descriptions serve both audiences. Keep the Filament map explicit.
 
