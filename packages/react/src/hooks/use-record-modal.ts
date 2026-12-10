@@ -17,12 +17,14 @@ export type Loaded = { loading: boolean; modal?: RecordModal };
 /**
  * The record's modal of the action whose endpoint `url` names the record and the action, when the modal `loads` it, as a
  * partial reload of the page: the list, or the record's edit or View page, each time the modal opens, as the record may
- * have changed since, or the edit page for a row of one of its relation managers. A footer action's sends its parent's
+ * have changed since, or the edit page for a row of one of its relation managers. On a page that serves no modal, such
+ * as a dashboard with a table widget, the resource's list at `modalFrom` serves it. A footer action's sends its parent's
  * input along.
  */
 export function useRecordModal(
     loads: boolean,
     url: string,
+    modalFrom: string | undefined,
     open: boolean,
     parentInput: FormStoreValues | undefined,
     onFailed: () => void,
@@ -47,11 +49,11 @@ export function useRecordModal(
         http.getClient()
             .request({
                 method: 'get',
-                url: `${new URL(page.url, window.location.href).pathname}?${query}`,
+                url: `${new URL(modalFrom ?? page.url, window.location.href).pathname}?${query}`,
                 headers: {
                     'X-Inertia': 'true',
                     ...(page.version ? { 'X-Inertia-Version': page.version } : {}),
-                    'X-Inertia-Partial-Component': page.component,
+                    'X-Inertia-Partial-Component': modalFrom ? 'Halogen/Resources/Index' : page.component,
                     'X-Inertia-Partial-Data': 'actionModal',
                 },
                 signal: controller.signal,

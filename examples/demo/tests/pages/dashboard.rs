@@ -343,6 +343,47 @@ async fn the_pending_comments_page_under_their_own_name(app: Application) -> lar
 }
 
 #[laravel::test]
+async fn the_pending_comments_open_the_tab_the_moderator_picks(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let post = Post::factory().published().recycle(&forge).create().await?;
+    for status in [CommentStatus::Pending, CommentStatus::Approved, CommentStatus::Spam] {
+        create!(Comment::factory().status(status) { post: &post, author_name: format!("{status:?}") })
+            .recycle(&forge)
+            .await?;
+    }
+    let tab = |query: &'static str| reload(&app, &moderator, query, "widget:pending-comments");
+
+    // The widget opens on the pending comments, and a click on another tab opens that one.
+    tab("")
+        .await
+        .assert_halogen()
+        .equals("widget:pending-comments.query.filters.tab", "pending");
+    for (query, name, author) in [
+        ("pending-comments[tab]=approved", "approved", "Approved"),
+        (
+            "pending-comments[tab]=spam&pending-comments[sort]=-created_at",
+            "spam",
+            "Spam",
+        ),
+        ("pending-comments[tab]=pending", "pending", "Pending"),
+    ] {
+        tab(query)
+            .await
+            .assert_halogen()
+            .equals("widget:pending-comments.query.filters.tab", name)
+            .has_count("widget:pending-comments.records.data", 1)
+            .equals("widget:pending-comments.records.data.0.author_name", author);
+    }
+    // A filter keeps the tab that the query string names, as on the queue.
+    tab("pending-comments[tab]=spam&pending-comments[filter][trashed]=0")
+        .await
+        .assert_halogen()
+        .equals("widget:pending-comments.query.filters.tab", "spam");
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_next_meetup_shows_with_its_venues_place(app: Application) -> laravel::Result<()> {
     let viewer = staff(Role::Viewer).await?;
     let next = || reload(&app, &viewer, "", "widget:next-meetup");

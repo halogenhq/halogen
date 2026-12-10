@@ -1,0 +1,26 @@
+{
+  "skills": {
+    "cf-cli": {
+      "commit": "a1a43d22585ad23bc4e51dc45dd70be030315939",
+      "computedHash": "b06da96c11553c2ff3a8c51d7eebc07afb334726ffae7ab3d92bf987b23ef596",
+      "skillPath": "skills/cf-cli/SKILL.md",
+      "source": "cloudflare/skills",
+      "sourceType": "github"
+    },
+    "table-state": {
+      "computedHash": "e2464a131077ffbef95a4832316a15d88a280597a01cc4a527ef5439bb0e1350",
+      "skillPath": "skills/table-state/SKILL.md",
+      "source": "@tanstack/react-table",
+      "sourceType": "node_modules",
+      "version": "9.3.1"
+    },
+    "ui-sdk": {
+      "computedHash": "1528778f4a86bf0550a44ccb18d69b2ecbbaef0f6ca528e5a23bbd77f2a7c87e",
+      "skillPath": "skills/ui-sdk/SKILL.md",
+      "source": "@ui-sdk/core",
+      "sourceType": "node_modules",
+      "version": "0.1.0-beta.24"
+    }
+  },
+  "version": 2
+}

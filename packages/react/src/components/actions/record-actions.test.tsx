@@ -5,7 +5,7 @@ import { checkPattern, settle } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ActionGroupMenu } from '@/components/actions/action-group-menu';
-import { useActionRunner } from '@/components/actions/action-runner';
+import { useActionRunner, type RunOptions } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { RecordActions, RowActions, rowSlots } from '@/components/actions/record-actions';
 import { toast } from '@/lib/toast';
@@ -54,9 +54,14 @@ const openOriginal: Action = {
     shouldOpenUrlInNewTab: true,
 };
 
-function renderActions(items: ActionItem[], states: Record<string, RecordActionState>, tableProp?: string) {
+function renderActions(
+    items: ActionItem[],
+    states: Record<string, RecordActionState>,
+    tableProp?: string,
+    defaults?: RunOptions,
+) {
     function Row() {
-        const runner = useActionRunner('posts', '/admin/posts');
+        const runner = useActionRunner('posts', '/admin/posts', undefined, undefined, defaults);
         return (
             <>
                 <RecordActions
@@ -824,5 +829,69 @@ describe('Deep links', () => {
         expect(post).not.toHaveBeenCalled();
         expect(getClient).not.toHaveBeenCalled();
         expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
+});
+
+describe("A table widget's runs", () => {
+    const widget = 'widget:latest-posts';
+    const defaults = { only: [widget, 'navigationBadges'], modalFrom: '/admin/posts' };
+
+    it("reload the widget and the navigation's badges alone, rather than every widget of the dashboard", async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const approve: Action = { name: 'approve', label: 'Approve', requiresConfirmation: false };
+        renderActions(
+            [archive, approve],
+            { archive: {}, approve: { optimistic: { status: 'approved' } } },
+            widget,
+            defaults,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+        expect(post).toHaveBeenCalledWith(
+            '/admin/posts/1/actions/archive',
+            {},
+            expect.objectContaining({ only: [widget, 'navigationBadges'] }),
+        );
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+        });
+        expect(post).toHaveBeenLastCalledWith(
+            '/admin/posts/1/actions/approve',
+            {},
+            expect.objectContaining({ only: [widget, 'navigationBadges'], optimistic: expect.any(Function) }),
+        );
+    });
+
+    it("ask the resource's list for their modal's record, which the dashboard doesn't serve", async () => {
+        const page = vi.mocked(usePage).getMockImplementation()!;
+        vi.mocked(usePage).mockImplementation(() => ({ ...page(), url: '/admin', component: 'Halogen/Dashboard' }));
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const request = vi.fn().mockResolvedValue({
+            data: JSON.stringify({ component: 'Halogen/Resources/Index', props: { actionModal: {} } }),
+        });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        try {
+            renderActions([{ ...publish, hasRecordModal: true }], { publish: {} }, widget, defaults);
+            await act(async () => {
+                fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+            });
+            const dialog = await screen.findByRole('alertdialog', { name: 'Publish “Hello”' });
+            expect(request).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    url: '/admin/posts?action=publish&record=1',
+                    headers: expect.objectContaining({
+                        'X-Inertia-Partial-Component': 'Halogen/Resources/Index',
+                        'X-Inertia-Partial-Data': 'actionModal',
+                    }),
+                }),
+            );
+            fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
+            expect(post).toHaveBeenCalledWith(
+                '/admin/posts/1/actions/publish',
+                {},
+                expect.objectContaining({ only: [widget, 'navigationBadges'] }),
+            );
+        } finally {
+            vi.mocked(usePage).mockImplementation(page);
+        }
     });
 });
