@@ -817,7 +817,9 @@ function ListTable({
                         onSort={sortBy}
                         group={query.group}
                         onGroup={(group) => visit({ [GROUP]: groupParam(resource.table, group), page: undefined })}
-                        columnManager={managesColumns ? { layout, measure: widthOf, onApply: setLayout } : undefined}
+                        columnManager={
+                            managesColumns ? { layout, measure: widthOf, title, onApply: setLayout } : undefined
+                        }
                         savedViews={
                             keepsViews && savedViews
                                 ? {
@@ -997,7 +999,10 @@ function ListTable({
                         layout={layout}
                         schemaColumns={schemaColumns}
                         runs={runs}
-                        multiSort={sorting.length > 1}
+                        multiSort={
+                            sorting.length > 1 &&
+                            shownColumns.some((column) => column.name === sorting[0].id && column.sortable)
+                        }
                         loading={loading}
                         frame={frame}
                         head={head}

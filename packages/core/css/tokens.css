@@ -68,11 +68,15 @@
     --sidebar-primary-foreground: var(--primary-foreground);
     --sidebar-ring: var(--ring);
 
-    /* Surfaces: chrome, inset, card and popover. */
+    /*
+     * Surfaces: chrome, inset, card and popover, and a table row under the pointer, a step past the inset that a
+     * striped table's rows take.
+     */
     --background: #f8f9fb;
     --inset: #f2f4f6;
     --card: #ffffff;
     --popover: #ffffff;
+    --row-hover: #e8eaee;
     --inverse: #121418;
     --inverse-foreground: #ffffff;
 
@@ -148,6 +152,7 @@
     --inset: #121315;
     --card: #16171a;
     --popover: #1c1e21;
+    --row-hover: #1f2124;
     --inverse: #eff0f3;
     --inverse-foreground: #0d0e11;
 

@@ -70,6 +70,8 @@ const text: [string, string][] = [
     ]),
     ['foreground', 'primary-subtle'],
     ['muted-foreground', 'primary-subtle'],
+    ['foreground', 'row-hover'],
+    ['muted-foreground', 'row-hover'],
     ['inverse-foreground', 'inverse'],
     ['secondary-foreground', 'secondary'],
     ['accent-foreground', 'accent'],
@@ -143,6 +145,10 @@ describe.each(
 
     it.each(translucentNonText)('sets %s at %d on %s at 3:1 or more', (foreground, alpha, background) => {
         expect(translucentContrast(theme, foreground, alpha, background)).toBeGreaterThanOrEqual(3);
+    });
+
+    it("sets the row under the pointer apart from a striped row's inset", () => {
+        expect(contrast(theme, 'row-hover', 'inset')).toBeGreaterThanOrEqual(1.05);
     });
 });
 

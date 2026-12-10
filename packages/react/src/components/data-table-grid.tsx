@@ -100,7 +100,10 @@ type Props = {
     /** The table's schema columns, by name. */
     schemaColumns: Map<string, Column>;
     runs: Runs;
-    /** Whether the records are sorted by more than one level, whose places in the sort the headers show. */
+    /**
+     * Whether the records are sorted by more than one level whose first shows with its sort button, so that the headers
+     * show each level's place in the sort from 1.
+     */
     multiSort: boolean;
     loading: boolean;
     /** The box around the table, which shows its density and the shadows of its columns that scroll. */
@@ -261,7 +264,7 @@ export function DataTableGrid({
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        className={column?.alignment === 'end' ? '-me-2' : '-ms-2'}
+                                        className={cn('text-sm', column?.alignment === 'end' ? '-me-2.5' : '-ms-2.5')}
                                         onClick={header.column.getToggleSortingHandler()}
                                     >
                                         <table.FlexRender header={header} />
@@ -448,10 +451,10 @@ type TableColumn = TanStackColumn<ListFeatures, ResourceRecord, unknown>;
 
 /**
  * A body row's surface in each of its states, opaque, which replaces the registry row's translucent hover and its grey
- * selection, so that the pinned cells can take it.
+ * selection, so that the pinned cells can take it. The pointer's row is a step past a striped row's inset.
  */
 const ROW_STATES =
-    'hover:bg-inset has-aria-expanded:bg-inset data-[state=selected]:bg-primary-subtle has-[[data-loading]]:bg-primary-subtle';
+    'hover:bg-(--row-hover) has-aria-expanded:bg-inset data-[state=selected]:bg-primary-subtle has-[[data-loading]]:bg-primary-subtle';
 
 /**
  * The surface of a pinned body cell, which covers the cells that scroll under it: the page's, or its row's own while
