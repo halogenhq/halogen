@@ -25,10 +25,10 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 | Area | Command |
 |---|---|
 | Rust | `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `RUSTDOCFLAGS='-D warnings' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres` |
-| Frontend | `npm ci` at the root, which installs every workspace (`packages/*`, the demo and its E2E) from the root lock file; then `npm run check` (the neutrality gate, then each workspace's `check`), `types:check`, `test` and `build` at the root, or one workspace's with `--workspace @halogenhq/react` |
+| Frontend | `npm ci` at the root, which installs every workspace (`packages/*`, the demo and its E2E) from the root lock file; then `npm run check` (the neutrality gate, then each workspace's `check`), `types:check`, `test` and `build` at the root, or one workspace's with `--workspace @halogenhq/react`; the demo's theme and asset module with `npm --prefix examples/demo run build:theme` and `build:halogen` |
 | Demo | `cargo test -p halogen-demo` with `DATABASE_URL` pointing at Postgres, or another engine with its feature (`examples/demo/README.md`). `refresh_database` gives each test its own database. |
 
-Rebuild and commit `crates/halogen-react/dist` and the demo's theme (`npm --prefix examples/demo run build:theme`) whenever `packages/core` or `packages/react` changes; CI fails when they drift.
+`crates/halogen-react/dist` and the demo's `public/build` (its theme and asset module) are committed by CI alone: after a merge to `main` that changes their sources, the `build` workflow builds and commits them. Build them locally to test a change, then put them back before committing (`git restore --source=HEAD --staged --worktree -- crates/halogen-react/dist examples/demo/public/build && git clean -fdq -- crates/halogen-react/dist examples/demo/public/build`); a pull request never contains build output.
 
 ## Rules
 
@@ -101,7 +101,7 @@ Rebuild and commit `crates/halogen-react/dist` and the demo's theme (`npm --pref
 ## Working on the repo
 
 - Agents work on the branch their task names (`phase/<p>-<lane>`). They never commit to `main`, push, open PRs or publish. The orchestrator lands each phase through a pull request on the public `halogenhq/halogen` repository. It runs the full checks locally first, then merges the PR straight away.
-- A change and the demo work that goes with it (code, tests, coverage map, theme) are committed on the same branch and land in the same pull request.
+- A change and the demo work that goes with it (code, tests, coverage map) are committed on the same branch and land in the same pull request.
 - Never modify `~/Workspaces/laravel-rust`, run servers from it, or use port 8000 or the `laravel` database: the maintainer uses them. Reading or copying from it is fine. E2E servers run on a free port from 8001 up.
 - One logical change per commit.
 

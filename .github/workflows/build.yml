@@ -1,0 +1,70 @@
+name: build
+
+# The build output that the repository keeps, so that a clone builds with no Node and the halogen-react package on
+# crates.io carries the renderer's bundle: crates/halogen-react/dist, and The Forge's theme and asset module under
+# examples/demo/public/build. Pull requests leave it out. After a push to main that changes what it's built from, this
+# workflow builds it from main's latest commit and commits it as github-actions[bot]. A push made with the GITHUB_TOKEN
+# starts no workflow run, so the bot's commit starts neither this workflow nor any other.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - packages/core/**
+      - packages/react/**
+      - examples/demo/resources/css/**
+      - examples/demo/resources/js/**
+      - examples/demo/vite.halogen.config.ts
+      - examples/demo/package.json
+      - package.json
+      - package-lock.json
+      - .node-version
+      - .github/workflows/build.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# One build at a time. A run that waits gives way to a newer one, which builds the same latest commit of main.
+concurrency:
+  group: build-output
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      # Every workspace's build, the React renderer's into crates/halogen-react/dist among them.
+      - run: npm run build
+      # The demo's theme compiles the renderer's stylesheet with the demo's components, and its asset module bundles
+      # them. The asset module's build keeps its directory, which holds the theme too, so a chunk that the sources no
+      # longer make would stay behind: both build into an empty public/build, which holds nothing else.
+      - run: rm -rf public/build && npm run build:theme && npm run build:halogen
+        working-directory: examples/demo
+      - name: Commit the build output
+        run: |
+          output=(crates/halogen-react/dist examples/demo/public/build)
+          if [ -z "$(git status --porcelain -- "${output[@]}")" ]; then
+            echo "The build output already matches main's sources."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all -- "${output[@]}"
+          git commit --quiet -m "Build the renderer's dist and the demo's theme" -m "Built from $(git rev-parse HEAD)."
+          # A merge that lands while this builds moves main on: the commit goes on top of it, and when that merge
+          # changed the sources too, its own run builds them next.
+          for _ in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            git fetch --depth=1 origin main
+            git rebase --onto FETCH_HEAD HEAD~1
+          done
+          exit 1

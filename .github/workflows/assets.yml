@@ -23,41 +23,14 @@ jobs:
       # One install of every workspace (packages/*, the demo and its E2E) from the root lock file.
       - run: npm ci
       - run: npm audit
+      # The build comes before the checks, whose bundle and tree checks read the React renderer's build in
+      # crates/halogen-react/dist: this commit's, not the committed one, which the build workflow updates after a merge.
+      - run: npm run build
       - run: npm run check
       - run: npm run types:check
       # Core's Vitest runs without a UI framework; the React renderer's renders the schema corpus of every supported
       # version (D31), which the rust job checks is frozen.
       - run: npm test
-      - run: npm run build
-      - name: Check that the React renderer's dist matches the source
-        run: |
-          if [ -n "$(git status --porcelain -- crates/halogen-react/dist)" ]; then
-            git status --porcelain -- crates/halogen-react/dist
-            echo "::error::crates/halogen-react/dist is stale. Run 'npm --prefix packages/react run build' and commit the result."
-            exit 1
-          fi
-      # The demo's theme compiles the React renderer's stylesheet with the demo's components, so it changes with
-      # packages/react and packages/core, and is committed, as the renderer's dist is.
-      - run: npm run build:theme
-        working-directory: examples/demo
-      - name: Check that the demo's theme matches the source
-        run: |
-          if [ -n "$(git status --porcelain -- examples/demo/public/build/halogen)" ]; then
-            git status --porcelain -- examples/demo/public/build/halogen
-            echo "::error::The demo's theme is stale. Run 'npm --prefix examples/demo run build:theme' and commit the result."
-            exit 1
-          fi
-      # The demo's asset module is built from its TSX sources by the pipeline that `make:halogen-component` writes,
-      # and committed, so that the demo runs without Node.
-      - run: npm run build:halogen
-        working-directory: examples/demo
-      - name: Check that the demo's asset module matches its sources
-        run: |
-          if [ -n "$(git status --porcelain -- examples/demo/public/build)" ]; then
-            git status --porcelain -- examples/demo/public/build
-            echo "::error::The demo's asset module is stale. Run 'npm --prefix examples/demo run build:halogen' and commit the result."
-            exit 1
-          fi
       # size-limit fails above the gzip budgets in package.json.
       - run: npm run size
         working-directory: packages/react
