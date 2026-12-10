@@ -1,5 +1,6 @@
 use halogen::entries::{Alignment, IconEntry, Infolist, RepeatableEntry, TableColumn, TextEntry};
 use halogen::form::{Form, TextInput};
+use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{FontWeight, Table, TextColumn, TextSize};
 use halogen::{HasColor, HasOptions, Icon};
 
@@ -17,6 +18,19 @@ use crate::models::{Address, Customer, CustomerPolicy, Order, OrderStatus};
     record_title_attribute = Customer::name
 )]
 impl CustomerResource {
+    fn import(action: ImportAction<Customer>) -> ImportAction<Customer> {
+        action
+            .columns([
+                ImportColumn::new(Customer::name).required_mapping(),
+                ImportColumn::new(Customer::email)
+                    .required_mapping()
+                    .guess(["E-mail", "Email address"]),
+                ImportColumn::new(Customer::phone).sensitive().ignore_blank_state(),
+                ImportColumn::new(Customer::country).required_mapping(),
+            ])
+            .resolve_record(Customer::email)
+    }
+
     fn form(form: Form<Customer>) -> Form<Customer> {
         form.components((
             TextInput::new(Customer::name).required().max_length(255),
