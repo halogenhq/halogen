@@ -52,7 +52,12 @@ test("a custom block's dialog applies into the editor without leaving the page",
     await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
 
-    await page.getByRole('button', { name: 'Insert a block' }).click();
+    // A toolbar narrower than its tools holds the block menu in its overflow menu.
+    const toolbar = page.getByRole('toolbar', { name: 'Formatting of Content' });
+    const insert = toolbar.getByRole('button', { name: 'Insert a block' });
+    const more = toolbar.getByRole('button', { name: 'More formatting' });
+    await expect(insert.or(more).first()).toBeVisible();
+    await ((await insert.isVisible()) ? insert : more).click();
     await page.getByRole('menuitem', { name: 'Meetup card' }).click();
     const dialog = page.getByRole('dialog', { name: 'Meetup card' });
     await expect(dialog.getByRole('button', { name: 'Apply' })).toBeVisible();
