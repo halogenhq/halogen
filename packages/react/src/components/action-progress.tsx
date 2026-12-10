@@ -1,6 +1,8 @@
 import type { QueuedRun } from '@halogenhq/core';
 import { router, usePage, usePoll } from '@inertiajs/react';
-import { useEffect } from 'react';
+import { announce } from '@ui-sdk/core';
+import { useEffect, useRef } from 'react';
+import { ProgressBar } from '@/components/patterns/progress-bar';
 import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
@@ -11,9 +13,10 @@ const POLLING_INTERVAL = 3000;
 const PROP = 'queuedRuns';
 
 /**
- * The user's runs of queued actions, each with its progress and a button that cancels it, under the top bar of every
- * page until a run's notification sums it up. In a panel that broadcasts, the prop is live and each chunk's job
- * refreshes it; otherwise the runs reload alone while one of them goes on, never while a write is in flight.
+ * The user's runs of queued actions, each with its progress on UI SDK's Progress and a button that cancels it, under
+ * the top bar of every page until a run's notification sums it up; screen readers hear a run end or stop. In a panel
+ * that broadcasts, the prop is live and each chunk's job refreshes it; otherwise the runs reload alone while one of
+ * them goes on, never while a write is in flight.
  */
 export function ActionProgress() {
     const t = useTranslator();
@@ -51,22 +54,18 @@ function Run({ run }: { run: QueuedRun }) {
           ? t('actions.queued.done')
           : t('actions.queued.progress', { progress: run.progress });
     const title = t('actions.queued.records', { label: run.label, count: run.records });
+    // A run that ends or stops while the page shows it says so; one that had ended before says nothing.
+    const went = useRef(going);
+    useEffect(() => {
+        if (went.current && !going) announce(`${title}: ${state}`);
+        went.current = going;
+    }, [going]);
 
     return (
         <li className="flex items-center gap-3 text-sm">
             <span className="min-w-0 flex-1 truncate font-medium">{title}</span>
-            <div
-                role="progressbar"
-                aria-label={title}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={run.progress}
-                aria-valuetext={state}
-                className="h-1.5 w-32 shrink-0 overflow-hidden rounded-full bg-muted"
-            >
-                <div className="h-full bg-primary transition-all" style={{ width: `${run.progress}%` }} />
-            </div>
-            <span className="w-24 shrink-0 text-muted-foreground tabular-nums" aria-live="polite">
+            <ProgressBar value={run.progress} label={title} valueText={state} className="w-32 shrink-0" />
+            <span aria-hidden="true" className="w-24 shrink-0 text-muted-foreground tabular-nums">
                 {state}
             </span>
             {going && (

@@ -60,25 +60,33 @@ export type RowLinkWrapper = (content: ReactNode) => ReactNode;
  * Renders a cell with its column's built-in, or the component that the host's asset module registers for it, or as
  * text when neither renders it. `link` wraps a text cell's value in its row's link, which its description and buttons
  * stay out of, and any other cell whole. An editable column's cell writes to `edit`, and only shows its value without
- * one.
+ * one. A `truncate` text cell keeps to one line, cut with an ellipsis.
  */
 export function ColumnCell({
     column,
     link,
     edit,
+    truncate,
     ...cell
-}: Omit<ColumnCellProps<AnyColumn>, 'write'> & { link?: RowLinkWrapper; edit?: CellEdit | null }) {
+}: Omit<ColumnCellProps<AnyColumn>, 'write'> & { link?: RowLinkWrapper; edit?: CellEdit | null; truncate?: boolean }) {
     const whole = (content: ReactNode) => (link ? link(content) : content);
     if (isCustomColumn(column)) {
         return whole(<HostComponent<CustomColumnProps> name={column.component} props={{ column, ...cell }} />);
     }
     if (!isBuiltin(column)) {
         const { name, label, sortable, searchable, toggleable } = column;
-        return <TextColumnCell column={{ name, label, sortable, searchable, toggleable }} link={link} {...cell} />;
+        return (
+            <TextColumnCell
+                column={{ name, label, sortable, searchable, toggleable }}
+                link={link}
+                truncate={truncate}
+                {...cell}
+            />
+        );
     }
     switch (column.component) {
         case 'TextColumn':
-            return <TextColumnCell column={column} link={link} {...cell} />;
+            return <TextColumnCell column={column} link={link} truncate={truncate} {...cell} />;
         case 'IconColumn':
             return whole(<IconColumnCell column={column} linked={!!link} {...cell} />);
         case 'ImageColumn':

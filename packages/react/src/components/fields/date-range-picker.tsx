@@ -8,7 +8,7 @@ import {
 } from '@ui-sdk/react/date-picker';
 import { cn } from 'cn';
 import { CalendarIcon } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
     calendarProps,
     DATE_BOX,
@@ -37,7 +37,9 @@ export type RangeEnd = FieldProps<DateTimePicker>;
  * own, labelled by its column and as wide as its `inputWidth` at most, with the button that opens the calendar inside it
  * and a time beside it unless the range picks dates only, and writes its column as a date and time picker does. The
  * calendar opens under the range's row, from either end's button. The range is whole or empty: the calendar sets both
- * ends, and clearing either date clears both. The ends and the zone's offset wrap where the column is narrow.
+ * ends, and clearing either date clears both. A date typed at one end alone writes nothing, so once the input is left
+ * the other end says that it is empty. The ends wrap where the column is narrow, and the zone's offset follows the end's
+ * time on its row.
  */
 export function DateRangePickerField({
     component,
@@ -60,6 +62,13 @@ export function DateRangePickerField({
     const helperId = component.helperText ? `${start.id}-range-description` : undefined;
     const legendId = `${start.id}-range`;
     const range = startParts.date !== null && endParts.date !== null ? [startParts.date, endParts.date] : null;
+    // Which ends hold text, read when an input is left or committed with Enter, for the values the range showed then:
+    // a range that the form resets shows its own ends again.
+    const inputs = useRef<Record<'start' | 'end', HTMLInputElement | null>>({ start: null, end: null });
+    const shown = `${start.value}|${end.value}`;
+    const [typed, setTyped] = useState({ shown, start: false, end: false });
+    const lone = typed.shown === shown && range === null && typed.start !== typed.end;
+    const note = () => setTyped({ shown, start: !!inputs.current.start?.value, end: !!inputs.current.end?.value });
     const focused = start.component.defaultFocusedDate;
     const ends = [
         { field: start, parts: startParts, change: changeStart, isEnd: false },
@@ -92,8 +101,14 @@ export function DateRangePickerField({
                         const chooseLabel = t('forms.fields.date.choose', {
                             label: isEnd ? field.component.label : component.label,
                         });
+                        const empty = lone && (isEnd ? typed.start : typed.end);
+                        const error =
+                            field.error ??
+                            (empty ? t('forms.fields.date.range_incomplete', { label: field.component.label }) : null);
                         const describedBy =
-                            [zoneId, helperId, field.ariaDescribedBy].filter(Boolean).join(' ') || undefined;
+                            [zoneId, helperId, field.ariaDescribedBy, empty && !field.error && errorId(field.id)]
+                                .filter(Boolean)
+                                .join(' ') || undefined;
                         return (
                             <div key={field.id} className="flex min-w-0 flex-col gap-1.5">
                                 <FieldHeading component={field.component} id={field.id} />
@@ -101,10 +116,17 @@ export function DateRangePickerField({
                                     <div className={DATE_BOX} style={inputWidth(field.component)}>
                                         <DatePickerInput
                                             end={isEnd}
+                                            ref={(input) => {
+                                                inputs.current[isEnd ? 'end' : 'start'] = input;
+                                            }}
                                             id={field.id}
                                             required={field.component.required}
-                                            onBlur={field.onBlur}
-                                            aria-invalid={!!field.error}
+                                            onBlur={() => {
+                                                note();
+                                                field.onBlur?.();
+                                            }}
+                                            onKeyDown={(event) => event.key === 'Enter' && note()}
+                                            aria-invalid={!!error}
                                             aria-describedby={describedBy}
                                             className={cn(INPUT, 'pe-9')}
                                         />
@@ -139,20 +161,16 @@ export function DateRangePickerField({
                                             onChange={(time) => change({ ...parts, time } satisfies Parts)}
                                             onBlur={field.onBlur}
                                             describedBy={describedBy}
-                                            invalid={!!field.error}
+                                            invalid={!!error}
                                             disabled={field.disabled}
                                         />
                                     )}
+                                    {isEnd && offset && <ZoneNote id={zoneId!} offset={offset} />}
                                 </div>
-                                <FieldError id={errorId(field.id)}>{field.error}</FieldError>
+                                <FieldError id={errorId(field.id)}>{error}</FieldError>
                             </div>
                         );
                     })}
-                    {offset && (
-                        <div className="self-end pb-1.5">
-                            <ZoneNote id={zoneId!} offset={offset} />
-                        </div>
-                    )}
                 </div>
                 <DatePickerContent anchor={row} className={POPUP}>
                     <CalendarMonths />

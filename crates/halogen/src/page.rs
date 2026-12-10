@@ -194,6 +194,13 @@ pub trait Page: PanelPage {
         None
     }
 
+    /// The label of the form's submit button for `user`, with the data that `mount` gave, which says
+    /// what submitting does, such as "Register publication": "Save changes" by default.
+    fn submit_label(user: &Self::User, data: Option<&Self::Data>) -> Option<String> {
+        let _ = (user, data);
+        None
+    }
+
     /// The widgets above the page's content, built on `widgets` as a dashboard's are:
     /// `widgets.add::<NextMeetup>()`. Each shows to the users whom its `can_view` lets see it. None by
     /// default.
@@ -692,6 +699,7 @@ impl<P: Page> Registered<P> {
             subheading: None,
             form: self.form.to_schema(),
             has_submit: P::HAS_SUBMIT,
+            submit_label: None,
             submit_denial: None,
             header_actions: self.actions.to_schema(),
             max_content_width: P::MAX_CONTENT_WIDTH,

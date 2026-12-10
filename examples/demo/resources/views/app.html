@@ -1,16 +1,33 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Halogen demo</title>
-        {{ inertia_head }}
-    </head>
-    <body>
-        <main>
-            <h1>Halogen demo</h1>
-            <p><a href="/admin">Open the admin panel</a></p>
-        </main>
-        {{ inertia }}
-    </body>
-</html>
+{% extends "layouts.site" %}
+
+{% block head %}
+    {{ inertia_head }}
+{% endblock %}
+
+{# The magazine's own pages draw no frontend, so the root view renders each one's page on the server. #}
+{% block content %}
+    {% if page.component == "Error" %}
+        <section class="stack" aria-labelledby="error-heading">
+            <p class="status">{{ page.props.error.status }}</p>
+            {% if page.props.error.status == 404 %}
+                <h1 id="error-heading">Not found</h1>
+                <p class="muted">This page doesn't exist, or it has moved.</p>
+            {% else %}
+                <h1 id="error-heading">{{ page.props.error.message }}</h1>
+                <p class="muted">Something went wrong on our side. Try again in a moment.</p>
+            {% endif %}
+            <p><a href="/">Back to The Forge</a></p>
+        </section>
+    {% else %}
+        <section class="stack" aria-labelledby="welcome-heading">
+            <h1 id="welcome-heading">The Forge</h1>
+            <p class="muted">A magazine about building software, written by its community.</p>
+            <p><a href="/login">Log in to write for us</a></p>
+            <p class="muted">Staff of the newsroom log in to <a href="/admin/login">the admin panel</a>.</p>
+        </section>
+    {% endif %}
+{% endblock %}
+
+{% block after %}
+    {{ inertia }}
+{% endblock %}

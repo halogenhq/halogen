@@ -1059,6 +1059,7 @@ async fn the_segments_sit_in_a_sidebar_that_waits_for_apply(app: Application) ->
         .equals("resource.table.filters.0.alwaysOn", true)
         .equals("resource.table.filters.3.alwaysOn", true)
         .equals("resource.table.filters.3.component", "QueryBuilder")
+        .equals("resource.table.filters.3.label", "Rules")
         .equals("resource.table.filters.3.maxRules", 100)
         .equals("resource.table.filters.3.constraints.3.name", "status")
         .equals("resource.table.filters.3.constraints.3.kind", "select")

@@ -29,7 +29,7 @@ export function CalendarMonths({ className }: { className?: string }) {
         <div
             data-slot="calendar"
             className={cn('relative w-fit p-2', className)}
-            style={{ '--cell-size': 'var(--control-sm)', '--cell-radius': 'var(--radius-md)' } as CSSProperties}
+            style={{ '--cell-size': 'var(--control-h-sm)', '--cell-radius': 'var(--radius-md)' } as CSSProperties}
         >
             <div className="absolute inset-x-2 top-2 flex items-center justify-between gap-1">
                 <CalendarPrevious aria-label={t('forms.fields.date.previous_month')} className={arrow}>

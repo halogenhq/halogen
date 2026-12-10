@@ -9,6 +9,7 @@ use halogen::form::{
     FormData, Grid, Group, Hidden, ImageDimensions, Operation, Radio, RichEditor, RichEditorNode, RichEditorTool,
     Section, Select, Slot, Text, TextInput, Textarea, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, field,
 };
+use halogen::i18n::{Catalog, Label};
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::rich_content::Mentions;
 use halogen::table::{
@@ -34,6 +35,7 @@ use crate::admin::actions::{
 };
 use crate::admin::blocks::MeetupCard;
 use crate::admin::navigation::Desk;
+use crate::admin::newsroom::Newsroom;
 use crate::admin::pages::SeoPreviewPage;
 use crate::admin::relation_managers::{CommentsRelationManager, TagsRelationManager};
 use crate::admin::widgets::PostsPerWeek;
@@ -84,12 +86,15 @@ impl PostResource {
         query.with((Post::user, Post::category))
     }
 
-    fn global_search_result_details(post: &Post) -> Vec<(&'static str, String)> {
+    fn global_search_result_details(post: &Post) -> Vec<(Label, String)> {
         let category = post
             .category
             .as_ref()
-            .map_or("Uncategorized", |category| category.name.as_str());
-        vec![("Author", post.user.name.clone()), ("Category", category.to_owned())]
+            .map_or_else(|| Newsroom::Uncategorized.message(), |category| category.name.clone());
+        vec![
+            (Newsroom::Author.into(), post.user.name.clone()),
+            (Newsroom::Category.into(), category),
+        ]
     }
 
     /// The "My posts" toggle: the posts the user writes.
@@ -452,9 +457,12 @@ impl PostResource {
                 .expandable_limited_list()
                 .placeholder("No tags"),
             IconEntry::new(Post::published).boolean(),
+            // The lock or the globe says Private or Public on hover and to a screen reader.
             IconEntry::new(Post::visibility)
                 .icons(Visibility::icons())
-                .colors(Visibility::colors()),
+                .colors(Visibility::colors())
+                .labels(Visibility::options())
+                .icon_only(),
             TextEntry::new(Post::excerpt)
                 .line_clamp(3)
                 .placeholder("No excerpt yet")
@@ -499,7 +507,8 @@ impl PostResource {
                     .suffix(" min")
                     .placeholder("Not timed"),
             )),
-            Section::new("Activity").lazy().collapsible().schema((
+            // Named apart from the activity log's card, which the View page shows under it.
+            Section::new("Dates, words and comments").lazy().collapsible().schema((
                 TextEntry::new(Post::created_at).label("Created").since(),
                 TextEntry::new(Post::updated_at).label("Updated").date_time(),
                 TextEntry::state("word_count", word_count)

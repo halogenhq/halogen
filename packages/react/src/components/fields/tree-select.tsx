@@ -125,7 +125,7 @@ export function TreeSelectField({
 function Items({ items }: { items: TreeItemData[] }) {
     return items.map((item) => (
         <TreeItem key={item.value} value={item.value}>
-            <TreeItemLabel className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm data-selected:bg-accent data-highlighted:bg-muted">
+            <TreeItemLabel className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm data-[selected]:bg-accent data-highlighted:bg-muted">
                 {item.children ? (
                     <TreeItemIndicator className="text-muted-foreground data-expanded:rotate-90">
                         <ChevronRightIcon className="size-4 rtl:-scale-x-100" />

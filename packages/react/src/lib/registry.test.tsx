@@ -4,8 +4,10 @@ import { registerHalogenComponent, registerHalogenIcon } from '@halogenhq/core/r
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
+import { HostComponent } from '@/components/host-component';
 import { Icon } from '@/components/icon';
 import { useFormStore } from '@/lib/form-store';
+import { loadHostComponent } from '@/lib/registry';
 
 afterEach(() => {
     cleanup();
@@ -81,6 +83,16 @@ describe('the host registry', () => {
             'The code of BrokenPicker failed to load. Reload the page to try again.',
         );
         expect(screen.getByLabelText('Location')).toBeTruthy();
+    });
+
+    it('renders a component whose code has loaded in the first commit, with no fallback (UX-051)', async () => {
+        registerHalogenComponent('ReadingTime', () =>
+            Promise.resolve({ default: ({ minutes }: { minutes: number }) => <p>{minutes} min read</p> }),
+        );
+        await loadHostComponent('ReadingTime');
+        render(<HostComponent name="ReadingTime" props={{ minutes: 6 }} fallback={<p>Loading</p>} />);
+        expect(screen.queryByText('Loading')).toBeNull();
+        expect(screen.getByText('6 min read')).toBeTruthy();
     });
 
     it('draws a custom icon from the node that its asset module registers, and leaves an unregistered one empty', () => {

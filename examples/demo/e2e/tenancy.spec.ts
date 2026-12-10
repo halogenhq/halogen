@@ -30,7 +30,8 @@ test('the section editor switches from The Forge to The Anvil and stays on the p
     expect(forgePosts.length, 'The Forge has posts').toBeGreaterThan(0);
 
     await publicationMenu(page, 'The Forge').click();
-    const others = page.getByRole('list', { name: 'Switch to' });
+    // The editor reads the panel in Vietnamese.
+    const others = page.getByRole('list', { name: 'Chuyển sang' });
     await others.getByRole('link', { name: /The Anvil/ }).click();
 
     await page.waitForURL('/admin/anvil/posts');
@@ -51,7 +52,7 @@ test('a title launched from the publication menu becomes the current one', async
     await page.waitForURL('/admin/new');
     await page.getByLabel('Name', { exact: true }).fill(name);
     await page.getByLabel('Slug', { exact: true }).fill(slug);
-    await page.getByRole('button', { name: 'Save changes' }).click();
+    await page.getByRole('button', { name: 'Register publication' }).click();
 
     await page.waitForURL(`/admin/${slug}`);
     await expect(publicationMenu(page, name)).toBeVisible();
@@ -61,6 +62,6 @@ test('the open publication menu passes axe', async ({ page }) => {
     await logIn(page, 'editor@example.com');
     await page.goto('/admin/forge/posts');
     await publicationMenu(page, 'The Forge').click();
-    await page.getByRole('list', { name: 'Switch to' }).getByRole('link', { name: /The Anvil/ }).waitFor();
+    await page.getByRole('list', { name: 'Chuyển sang' }).getByRole('link', { name: /The Anvil/ }).waitFor();
     await audit(page, 'the publication menu');
 });

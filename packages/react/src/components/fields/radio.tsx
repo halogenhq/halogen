@@ -9,7 +9,7 @@ import { useTranslator } from '@/lib/i18n';
 /**
  * Radio buttons under the field's label, stacked, in a row when `inline`, or in the field's `columns`, filled across
  * or, with the `column` direction, down, each with its option's description under its label. A disabled option shows
- * but can't be checked. The value is the checked option's, a boolean for a `boolean` radio, or `null`, as a select
+ * dimmed, its label with its radio, and can't be checked. The value is the checked option's, a boolean for a `boolean` radio, or `null`, as a select
  * with no choice has. A `boolean` radio without options offers `true` and `false` in the locale's words.
  */
 export function RadioField(props: FieldProps<Radio>) {
@@ -30,8 +30,15 @@ export function RadioField(props: FieldProps<Radio>) {
     const items = options.map((option, index) => {
         const optionId = `${id}-${index}`;
         const description = descriptions[option.value];
+        const unavailable = disabled || disabledOptions.includes(option.value);
         return (
-            <Field key={option.value} orientation="horizontal" className="w-auto">
+            // The field's data-disabled dims the option's label with its radio.
+            <Field
+                key={option.value}
+                orientation="horizontal"
+                className="w-auto"
+                data-disabled={unavailable || undefined}
+            >
                 <RadioGroupItem
                     id={optionId}
                     value={option.value}

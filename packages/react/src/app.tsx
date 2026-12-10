@@ -9,14 +9,21 @@ import {
     type CustomPageProps,
     type SharedProps,
 } from '@halogenhq/core';
-import { describeMissing, loadAssetModules, registeredElement, registeredPage } from '@halogenhq/core/registry';
+import {
+    defineHalogenElement,
+    describeMissing,
+    loadAssetModules,
+    registeredElement,
+    registeredPage,
+} from '@halogenhq/core/registry';
 import type { Page } from '@inertiajs/core';
 import { createInertiaApp, router, setLayoutProps, usePage } from '@inertiajs/react';
 import { createElement, lazy, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { HostElement } from '@/components/host-element';
+import { renderHooksOn } from '@/components/render-hook';
 import { initializeAppearance } from '@/hooks/use-appearance';
-import type { CustomPage } from '@/lib/registry';
+import { loadHostComponent, type CustomPage } from '@/lib/registry';
 import { isHalogenPage, pages } from '@/lib/pages';
 import { toast } from '@/lib/toast';
 import type { LayoutProps } from '@/types';
@@ -183,7 +190,21 @@ void createInertiaApp({
         // The host's components and pages render in the panel's layout, whose pages wait for its asset modules, and in
         // the login pages' only through the render hooks that guests get.
         const hasModules = layout === 'app' || (layout === 'auth' && !!page?.props.panel?.renderHooks?.length);
-        const modules = hasModules ? loadAssetModules(page?.props.panel?.assetModules ?? []) : Promise.resolve();
+        // The page waits for its render hooks' custom elements and components too, so that they paint with it rather
+        // than push it down as they load; one whose props the page asks for later waits for them anyway.
+        const modules = hasModules
+            ? loadAssetModules(page?.props.panel?.assetModules ?? []).then(() =>
+                  Promise.all(
+                      (page ? renderHooksOn(page) : [])
+                          .filter((item) => item.propsKey == null)
+                          .map((item) =>
+                              registeredElement(item.component)
+                                  ? defineHalogenElement(item.component)
+                                  : loadHostComponent(item.component),
+                          ),
+                  ),
+              )
+            : Promise.resolve();
         // Loaded with the page, so that `layout` can return the component synchronously.
         const [component] = await Promise.all([
             name.startsWith('Halogen/') ? halogenPage(name) : modules.then(() => hostPage(name)),

@@ -8,7 +8,7 @@ afterEach(cleanup);
 
 function Form({ processing, errors }: { processing: boolean; errors: Record<string, string> }) {
     const root = useRef<HTMLDivElement>(null);
-    useFocusFirstError(root, processing, errors);
+    useFocusFirstError(root, processing, Object.keys(errors).length > 0);
     return (
         <div ref={root}>
             <input aria-label="Title" aria-invalid={!!errors.title} />

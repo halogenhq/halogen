@@ -1,6 +1,6 @@
 ---
 title: Bind keys to actions
-description: Bind typed keyboard shortcuts to actions and resolve conflicts, reserved keys and unsupported combinations at boot.
+description: Bind typed keyboard shortcuts to actions and resolve shared, reserved and Enter-only bindings that the boot check refuses.
 type: how-to
 related:
   - panels/command-palette
@@ -12,13 +12,13 @@ prerequisites:
 filament: Action
 ---
 
-Let users run actions from the keyboard, either in the page header or on the table row holding focus.
+Let users run an action from the keyboard, in the page header or on the table row that has the focus.
 
-Before you start: [Place actions on pages](placing-actions.md) describes the placements that accept shortcuts.
+Before you start: [Place actions on pages](placing-actions.md) describes the placements that take shortcuts.
 
 ## Bind a key
 
-Set `ActionDefinition::key_bindings` with typed `KeyBinding` values. This shipping action uses `S`:
+Pass typed `KeyBinding` values to `ActionDefinition::key_bindings`. This shipping action runs on `S`:
 
 ```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
 # use app::*;
@@ -52,7 +52,7 @@ fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order
 # fn main() {}
 ```
 
-Arrow keys move focus between rows, and `S` runs shipping on the focused order. A shortcut follows the trigger's behavior, including opening a modal. For a deliberate combination, use `KeyBinding::primary(Key::Backspace)`: `Cmd+Backspace` on Apple devices and `Ctrl+Backspace` elsewhere.
+The arrow keys move the focus between rows, and `S` ships the focused order. A shortcut does what the action's trigger does, opening its modal when it has one. For a combination that's harder to press by accident, use `KeyBinding::primary(Key::Backspace)`: `Cmd+Backspace` on Apple devices and `Ctrl+Backspace` elsewhere.
 
 ## Write a binding
 
@@ -60,31 +60,31 @@ Arrow keys move focus between rows, and `S` runs shipping on the focused order. 
 |---|---|
 | `KeyBinding::new(Key::S)` | `S` alone |
 | `KeyBinding::primary(Key::P)` | `Cmd+P` or `Ctrl+P` |
-| `.alt()`, `.shift()` | Add modifiers, such as `KeyBinding::new(Key::P).alt().shift()` |
+| `.alt()`, `.shift()` | Add a modifier, as in `KeyBinding::new(Key::P).alt().shift()` |
 
-`halogen::Key` includes letters, digits, Enter, Backspace, Delete, Comma, Period and Slash. An action can have several bindings.
+`halogen::Key` holds the letters, the digits, Enter, Backspace, Delete, Comma, Period and Slash. An action can take several bindings.
 
-`KeyBinding` formats and parses a canonical string through `Display` and `FromStr`: modifiers appear as `mod`, `alt`, `shift`, followed by the key, joined with `+`. Thus `mod+shift+p` is one binding, while `s mod+shift+s` is two. Shift with Slash is written `?`.
+`KeyBinding` writes and reads a canonical string through `Display` and `FromStr`: the modifiers `mod`, `alt` and `shift` in that order, then the key, joined by `+`. `mod+shift+p` is one binding, and `s mod+shift+s` is two. Shift with Slash is written `?`, and with Alt held too it's `alt+shift+/`.
 
 ## Match keys across layouts [#how-the-browser-matches-keys]
 
-Letters and digits match physical keys, including with Alt and Shift. This preserves combinations such as `alt+shift+p` across alphabets and Apple Option characters. `?` matches the character produced by the keyboard layout.
+The browser matches a binding by the physical key, whatever character Alt or Shift makes it type. `alt+shift+p` runs on a Russian layout, where the key types a Cyrillic letter, and `alt+,` runs on a Mac, where Option with Comma types `≤`. `shift+.` runs on a US layout, where it types `>`.
 
-Comma, Period and Slash match their typed characters. Alt combinations with these punctuation keys are rejected, as are Shift combinations with Comma or Period, because the browser cannot match them reliably.
+`?` is the exception: it matches the character, so it runs however the layout types it, such as Shift with 7 on a Russian layout. Alt changes that character on a Mac, so a binding of Alt, Shift and Slash is written `alt+shift+/` and matches the key.
 
-Single-character shortcuts without the primary modifier or Alt do not run inside fields. Users can disable them in the shortcut sheet; the browser remembers that preference. Other combinations on the same action keep working. Shortcuts with the primary modifier or Alt can run inside fields.
+A single-character shortcut, one without the primary modifier or Alt, doesn't run while the focus is in a field. Users can turn these shortcuts off in the shortcut sheet, and the browser remembers the choice. The action's other bindings keep working. Shortcuts with the primary modifier or Alt also run in fields.
 
 ## Keep the panel's shortcuts available [#keys-the-panel-keeps]
 
-| Shortcut | Panel behavior |
+| Shortcut | What the panel does |
 |---|---|
-| `?` | Opens the shortcut sheet for the panel, page and focused row |
-| `Cmd+K` / `Ctrl+K` | Opens the [command palette](../panels/command-palette.md), including bound header actions |
-| `Cmd+S` / `Ctrl+S` | Saves create and edit forms |
+| `?` | Opens the shortcut sheet for the panel, the page and the focused row |
+| `Cmd+K` / `Ctrl+K` | Opens the [command palette](../panels/command-palette.md), with the header's bound actions |
+| `Cmd+S` / `Ctrl+S` | Saves the create and edit forms |
 
 ## Resolve boot errors [#what-the-boot-check-refuses]
 
-The boot check compares actions that share a page. On lists, this includes row and header actions; other resource pages include their header actions.
+The boot check compares the actions that share a page. On a list, those are its row and header actions; on the other resource pages, their header actions.
 
 ### Two actions share a binding
 
@@ -92,7 +92,7 @@ The boot check compares actions that share a page. On lists, this includes row a
 OrderResource's actions `mark-as-shipped` and `ship-now` both bind `s` on one page: give each its own
 ```
 
-Assign distinct bindings to the named actions.
+Give each named action its own binding.
 
 ### An action takes a panel's shortcut
 
@@ -100,7 +100,7 @@ Assign distinct bindings to the named actions.
 OrderResource's edit page's action `mark-as-shipped` binds `mod+s`, which saves the form: give it another key
 ```
 
-Choose another key. Reports for `mod+k` identify the command palette, and reports for `?` identify the keyboard shortcuts sheet.
+Choose another key. The report for `mod+k` names the command palette, and the one for `?` names the keyboard shortcuts sheet.
 
 ### Enter without a modifier
 
@@ -108,11 +108,7 @@ Choose another key. Reports for `mod+k` identify the command palette, and report
 OrderResource's action `mark-as-shipped` binds `enter`, which also presses the focused button: hold `mod` or `alt` with it, as in `KeyBinding::primary(Key::Enter)`
 ```
 
-Use the primary modifier or Alt to avoid also pressing the focused button.
-
-### A punctuation key the browser can't match
-
-Replace combinations of Alt with Comma, Period or Slash, and combinations of Shift with Comma or Period, with another binding. The boot report links the browser library's [punctuation issue](https://github.com/vercel-labs/ui/issues/1974).
+Hold the primary modifier or Alt with Enter, so the shortcut doesn't also press the focused button.
 
 ### A bulk action with a binding
 
@@ -120,7 +116,7 @@ Replace combinations of Alt with Comma, Period or Slash, and combinations of Shi
 OrderResource's bulk action `mark-selected-as-shipped` has key bindings, which no shortcut runs: a bulk action runs on the selected records, so remove them
 ```
 
-Remove the binding: bulk actions run from the selection bar. Form action definitions also reject bindings while the form is built.
+Remove the binding: a bulk action runs from the selection bar. A form action's definition refuses bindings as the form is built.
 
 ## See also
 

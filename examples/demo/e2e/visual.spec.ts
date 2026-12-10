@@ -151,8 +151,12 @@ for (const { width, height, touch, density, colorScheme } of VARIANTS) {
             stylePath: fileURLToPath(new URL('visual.css', import.meta.url)),
         });
 
-        /** Compares the whole page, in a window as tall as the page, with its baseline. */
+        /**
+         * Compares the whole page, in a window as tall as the page, with its baseline. The page takes the screenshot's
+         * styles before it is measured, since they can change its height, as a `<time>` that wraps in a phone's card.
+         */
         const page = async (page: Page, name: string) => {
+            await page.addStyleTag({ path: fileURLToPath(new URL('visual.css', import.meta.url)) });
             await settle(page);
             const full = await page.evaluate(() => document.documentElement.scrollHeight);
             await page.setViewportSize({ width, height: Math.max(height, full) });

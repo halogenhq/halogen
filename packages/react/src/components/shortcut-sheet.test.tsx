@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { setPlatform } from '@ui-sdk/core/testing';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ShortcutSheet } from '@/components/shortcut-sheet';
@@ -65,6 +65,11 @@ describe('ShortcutSheet', () => {
         expect(within(page).queryByText('Archive'), "an action that can't run now").toBeNull();
         expect(within(page).getByText('Approve')).toBeTruthy();
         expect(within(page).getByText('On the row that has the focus')).toBeTruthy();
+    });
+
+    it('opens with the focus on itself, so a Space read as scrolling turns no setting off', async () => {
+        const sheet = openSheet();
+        await waitFor(() => expect(document.activeElement).toBe(sheet));
     });
 
     it('turns single keys off', () => {

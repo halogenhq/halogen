@@ -128,3 +128,12 @@ async fn an_address_signs_up_once(app: Application) -> laravel::Result<()> {
     app.post("/write/register").json(lan()).await.assert_invalid(&["email"]);
     Ok(())
 }
+
+#[laravel::test]
+async fn an_empty_sign_up_names_every_field_to_fill_at_once(app: Application) -> laravel::Result<()> {
+    app.post("/write/register")
+        .json(json!({}))
+        .await
+        .assert_invalid(&["name", "email", "password"]);
+    Ok(())
+}

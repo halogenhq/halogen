@@ -127,7 +127,7 @@ describe('the table’s chrome', () => {
         // The row's surface is opaque in every state, rather than the registry's grey selection and translucent hover,
         // so the pinned cells, which must cover what scrolls under them, can show it too.
         expect(row.classList).toContain('data-[state=selected]:bg-primary-subtle');
-        expect(row.classList).toContain('hover:bg-inset');
+        expect(row.classList).toContain('hover:bg-(--row-hover)');
         expect(row.classList).not.toContain('data-[state=selected]:bg-muted');
         expect(row.classList).not.toContain('hover:bg-muted/50');
         const pinned = [...row.querySelectorAll<HTMLElement>('td[data-pinned]')];
@@ -155,6 +155,34 @@ describe('the table’s chrome', () => {
         const table = renderTable(undefined, { columns: [{ ...column('title', 'Title'), alignment: 'end' }] });
         const title = within(table).getByText('Rust in production').closest('td')!.firstElementChild!;
         expect(title.className).toContain('ms-auto');
+    });
+
+    it('cuts the title to one line with an ellipsis, and shows it whole in a tooltip while it is cut (UX-015)', () => {
+        const widths = {
+            scrollWidth: vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get'),
+            clientWidth: vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get'),
+        };
+        widths.scrollWidth.mockImplementation(function (this: HTMLElement) {
+            return this.matches('[data-row-link] .truncate') && this.textContent?.startsWith('Rust') ? 240 : 0;
+        });
+        widths.clientWidth.mockReturnValue(192);
+        const table = renderTable();
+        const link = within(table).getByRole('link', { name: 'Rust in production' });
+        const line = link.querySelector('.truncate')!;
+        expect(line.className).toMatch(/(^|\s)block truncate/);
+        expect(
+            within(table)
+                .getAllByRole('tooltip', { hidden: true })
+                .map((tip) => tip.textContent),
+        ).toEqual(['Rust in production']);
+    });
+
+    it('keeps a striped row apart from the row under the pointer (UX-044)', () => {
+        const [, second] = within(renderTable(undefined, { striped: true }))
+            .getAllByRole('row')
+            .slice(1);
+        expect(second.classList).toContain('bg-inset');
+        expect(second.classList).not.toContain('hover:bg-inset');
     });
 
     it('moves the actions before the checkboxes, or between them and the columns', () => {
@@ -203,6 +231,41 @@ describe('cards', () => {
         const line = cards[0].firstElementChild as HTMLElement;
         expect(within(line).getByRole('checkbox', { name: t('table.selection.select_row') })).not.toBeNull();
         expect(within(line).getByRole('button', { name: t('table.actions.open') })).not.toBeNull();
+    });
+
+    it('floats the actions on the first line and keeps the meta on one baseline, uncut by its pair (UX-037, UX-038, UX-040)', async () => {
+        onPhone();
+        renderTable(undefined, {
+            columns: [
+                { ...column('title', 'Title'), card: 'title' },
+                { ...column('status', 'Status'), card: 'meta' },
+            ],
+        } as Partial<Resource['table']>);
+        const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
+        const actions = within(card)
+            .getByRole('button', { name: t('table.actions.open') })
+            .closest('.float-end');
+        expect(actions).not.toBeNull();
+        expect(actions!.nextElementSibling!.className).not.toMatch(/(^|\s)flex(\s|$)/);
+        const meta = within(card).getByRole('definition');
+        expect(meta.closest('dl')!.className).toContain('items-baseline');
+        expect(meta.className).not.toMatch(/(^|\s)(truncate|overflow-hidden)(\s|$)/);
+        expect(meta.querySelector('.truncate')?.textContent).toBe('published');
+    });
+
+    it('lets a badge move under a long title rather than narrow it (UX-039)', async () => {
+        onPhone();
+        renderTable(undefined, {
+            columns: [
+                { ...column('title', 'Title'), card: 'title' },
+                { ...column('status', 'Status'), card: 'badge' },
+            ],
+        } as Partial<Resource['table']>);
+        const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
+        const title = card.querySelector<HTMLElement>('[data-column="title"]')!;
+        expect(title.parentElement!.className).toContain('flex-wrap');
+        expect(title.className).toContain('wrap-break-word');
+        expect(title.className).not.toContain('wrap-anywhere');
     });
 
     // U1: a phone’s toolbar is the search and one button, which opens the rest in a bottom sheet.
@@ -534,6 +597,27 @@ describe('the table’s query', () => {
         expect(within(title).getByRole('button').textContent).toBe('Title2');
     });
 
+    it("heads a sortable column in the header row's type, lined up with its cells (UX-043)", () => {
+        const table = renderTable(undefined, { columns: sortable } as Partial<Resource['table']>);
+        const sort = within(within(table).getAllByRole('columnheader')[1]).getByRole('button');
+        expect(sort.className).toMatch(/(^|\s)text-sm(\s|$)/);
+        expect(sort.className).toMatch(/(^|\s)px-2(\s|$)/);
+        expect(sort.className).toMatch(/(^|\s)-ms-2(\s|$)/);
+    });
+
+    it("numbers no level while the sort's first level has no header to show it (UX-042)", () => {
+        const table = renderTable(undefined, { columns: sortable } as Partial<Resource['table']>, {
+            query: {
+                ...query,
+                sort: [
+                    { name: 'stage', descending: false },
+                    { name: 'title', descending: true },
+                ],
+            },
+        });
+        expect(within(within(table).getAllByRole('columnheader')[1]).getByRole('button').textContent).toBe('Title');
+    });
+
     it('runs the rows of a grouped page under their groups’ rows, which collapse them', async () => {
         const table = renderTable(
             undefined,
@@ -775,6 +859,19 @@ describe('the toolbar', () => {
     });
 
     // B5: the sort select always shows the list's sort, its default included, and the default order sorts by default.
+    it("draws the toolbar's actions at the toolbar's height (UX-045)", async () => {
+        renderTable(
+            undefined,
+            {
+                toolbarActions: [{ type: 'action', name: 'export', label: 'Export', isResourceAction: true }],
+            } as unknown as Partial<Resource['table']>,
+            { toolbarStates: { export: {} } },
+        );
+        const exported = await screen.findByRole('button', { name: 'Export' });
+        expect(exported.className).toMatch(/(^|\s)h-8(\s|$)/);
+        expect(exported.className).not.toMatch(/(^|\s)h-7(\s|$)/);
+    });
+
     it('shows the sort that the list has in the Sort by select, the default order included', async () => {
         const defaults = {
             columns: sortable,

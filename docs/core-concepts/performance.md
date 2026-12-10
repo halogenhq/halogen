@@ -9,28 +9,28 @@ related:
   - core-concepts/request-lifecycle
 ---
 
-A list's cost depends on the queries it runs, the props it transfers and the JavaScript needed to draw it. Halogen provides separate controls for each cost. Choose them according to how users navigate the data, then measure the resulting requests rather than treating every large table alike.
+A list spends time querying records, transferring props and loading the JavaScript that draws them. Halogen controls those costs separately. Choose controls that fit how users browse the data, then measure the requests they make.
 
 ## Work on each visit
 
-A request still runs its middleware and access checks. Lazy props restrict the work needed to answer the visit: a partial reload of the bell's unread count does not fetch orders. Props that need the same records share a request-local result.
+Every request passes through middleware and access checks. Lazy props evaluate the work requested by the visit: reloading the bell's unread count doesn't fetch orders. Props that read the same list share a request-local result.
 
-On a full orders-list visit, rows, row permissions, query state and heading data arrive first. Deferred tab counts follow. Widgets have their own data props: deferred widgets load after the page, charts load when visible by default, and eager widgets load with the page. Resource schemas, navigation, user-menu data and translations use reusable props keyed by the values that affect them.
+A full orders-list visit supplies records, row abilities, query state and heading data. Tab badge counts arrive in a deferred request. Widgets have independent data props: deferred widgets load after the page, charts wait until visible by default, and eager widgets arrive with the page. Resource schemas, navigation, user-menu data and translations use reusable Inertia props with keys that reflect their scope.
 
-Relationship filter options are separate from the cached resource schema. They load on a full visit and can be skipped by a records-only reload. Filters switch to server search beyond their option limit, 50 by default; selected labels are fetched together. Relationship columns eager-load related values rather than querying for every displayed row.
+Relationship filter options live outside the reusable resource schema. A full list visit reads them; a records-only reload can omit them. Beyond the option limit, 50 by default, relationship filters use server search. Selected relationship labels are fetched together, and relationship columns eager-load related values instead of querying for every row.
 
 ## Counting and paging
 
-Exact pagination counts matching records and displays numbered pages. For large matching sets, a table can avoid that count or cap its work:
+The default pager counts matching records and offers numbered pages. Large lists can bound that count or use navigation that needs no total:
 
 | Mode | Pager | Database work |
 |---|---|---|
-| Exact, the default | Numbered pages and total | Exact count of matching records |
-| `simple_paginate()` | Previous and next | No total count |
-| `cursor_paginate()` | Previous and next by cursor | No total count or deep offset |
-| `count_limit(n)` | Numbered pages below the cap; previous/next and a capped total above it | Reads at most `n + 1` matching keys for the count |
+| Exact, the default | Numbered pages and total | Counts all matching records |
+| `simple_paginate()` | Previous and next | Fetches no total count |
+| `cursor_paginate()` | Previous and next by cursor | Avoids a total count and deep offsets |
+| `count_limit(n)` | Numbered pages through the cap; previous/next and a capped total beyond it | Counts a subquery containing at most `n + 1` matching keys |
 
-For example, the customers list can cap its count at 10,000:
+For example, cap the customers list's count at 10,000:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -58,39 +58,49 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-Paging within the same list query can carry its counted total instead of counting again. The modes use exact results or explicit caps rather than database-statistics estimates. [Paginate and count](../tables/pagination.md) covers their behavior.
+Page turns within the same list query can carry the counted total to avoid another count. Totals are exact or explicitly capped; these modes don't use database-statistics estimates. [Paginate and count](../tables/pagination.md) explains their constraints.
 
 ## Search and indexes
 
-`SearchMode::Contains` matches words inside searchable text columns. Folding ignores case and accents by default where the database supports it; SQLite's `like` folds ASCII case only. Numeric and other typed columns match values that decode as their type.
+`SearchMode::Contains` finds search words inside text columns. Folding ignores case and accents by default where the engine supports it; SQLite's `like` folds ASCII case only. Searches of numeric and other typed columns match values that decode as the column's type.
 
-Contains searches can require scans. The other modes provide different access paths:
+Contains matching can scan many rows. Indexed modes offer other access paths:
 
-- `SearchMode::Trigram` uses a PostgreSQL trigram index for contains matching; other engines retain contains behavior.
-- `SearchMode::FullText` searches a full-text index, including FTS5 on SQLite, and ranks results while no user sort overrides it.
-- `SearchMode::Engine` asks the model's search engine for at most 1,000 keys, then applies the resource's scope.
+- `SearchMode::Trigram` uses a PostgreSQL trigram index for contains matching. Other engines keep contains behavior.
+- `SearchMode::FullText` searches a full-text index, using FTS5 on SQLite. Relevance determines order until a user sort overrides it.
+- `SearchMode::Engine` retrieves at most 1,000 keys from the model's search engine, then applies the resource's scope.
 
-Input is capped at 1,000 search characters and 50 words. The mode must match the indexes you maintain. [Keep large tables fast](../tables/large-tables.md) shows the configuration and engine requirements.
+Search input is truncated to 1,000 characters. With term splitting enabled, quoted phrases count as one term; input containing more than 50 terms is searched as a whole rather than split. Maintain the indexes required by the selected mode. [Keep large tables fast](../tables/large-tables.md) covers configuration and engine requirements.
 
 ## Work per record
 
-A page contains at most 100 records and a selection processes at most 1,000. Bulk operations load and authorize records individually, then perform each operation and emit its event. Their cost grows with the selection because rules and side effects can differ per record.
+Default page-size choices are 10, 25, 50 and 100 records. A table can configure other sizes, bounded by its `max_selectable_records`, which defaults to 1,000. That setting also bounds bulk selections; 100 is the largest default page-size choice rather than a hard page limit.
 
-Exports use keyset traversal over the list's sort and record key, avoiding offsets that grow with progress. Up to 50,000 rows can stream to a download; larger exports run in the queue and deliver the file through a database notification. Indexes still determine how efficiently the database can follow the sort and filters.
+Bulk operations load and authorize records individually, perform each permitted operation and emit its event. Their cost grows with selection size because records can have different policies and side effects.
+
+Exports traverse the list's sort and record key with keyset paging, avoiding progressively deeper offsets. CSV exports can stream up to their row cap, 50,000 by default, configurable through `ExportAction::max_rows`. Larger exports, XLSX exports and exports configured to queue run in background jobs and deliver a download link through a database notification. Without database notifications, an export above the streaming cap is refused with a request to narrow it. Indexes still determine the cost of following the sort and filters.
 
 ## Browser loading and budgets
 
-The renderer uses dynamic imports and `React.lazy` to split pages and optional UI. A page component loads on first visit; modal forms, charts and editors load when needed. Icons have separate chunks. Content-versioned asset URLs allow immutable browser caching.
+Dynamic imports and `React.lazy` split the renderer into pages and optional UI. Page components load on their first visit; modal forms, charts and editors load when needed. Record rows load with the table grid, while expansion controls and their infolist renderer load from a separate module when shown. Icons have individual chunks, and content-versioned URLs support immutable browser caching.
 
-The renderer's `size-limit` configuration measures gzip size for the shell, the reference list's page and table, and its full first load. Their configured limits are 131.7 kB, 34.6 kB and 344.13 kB respectively. These are build budgets for those measured groups, rather than a limit on every possible panel page. CI rejects a build that exceeds them.
+The authoritative gzip budgets are the `size-limit` entries in `packages/react/package.json`:
+
+| Measured group | Limit |
+|---|---|
+| Shell shared by every page | 132.4 kB |
+| Posts list's page and table | 34.7 kB |
+| Posts list's whole first load | 346.5 kB |
+
+CI checks these configured file groups. They describe the reference posts list, rather than every possible panel page; the whole-load globs can also include matching chunks used later.
 
 ## Request benchmarks
 
-The benchmark in `examples/demo/benches/panel` exercises the reference application through routing, middleware, policies and the database. It runs release builds with 10,000 and 1,000,000 rows on PostgreSQL, MySQL, MariaDB and SQLite. Cases include lists with search, sorting, filters and deep paging, record edits and saves, bulk deletion, notification reloads, exports and the dashboard.
+`examples/demo/benches/panel` measures The Forge through routing, middleware, policies and the database, without a network socket. The `bench` workflow runs release builds at 10,000 and 1,000,000 rows on PostgreSQL, MySQL, MariaDB and SQLite. Local runs default to 10,000 rows. Cases cover search, sorting, filtering, deep paging, edits, saves, bulk deletion, notification reloads, exports and the dashboard.
 
-Reports record p50 and p99 latency, query counts, response sizes, peak heap and page JavaScript. The `bench` workflow retains reports and compares pull requests with the main branch's baseline for the same engine. It rejects additional queries, response or bundle growth over 5%, heap growth over 25%, and median latency growth over the configured tolerance, 30% by default. Heap and latency comparisons also require absolute increases above 256 KB and 5 ms respectively. The `accept-bench-regression` label allows an intentional regression.
+Reports include p50 and p99 latency, query counts, response sizes, peak heap and initial page JavaScript. Pull requests compare against the main branch's report for the same engine when that baseline is available. The comparison rejects extra queries, response-body or gzipped bundle growth over 5%, heap growth over 25%, and median latency growth over the configured tolerance, 30% by default. Heap and latency failures also require absolute increases over 256 KB and 5 ms respectively. The `accept-bench-regression` label permits an intentional regression.
 
-[Halogen and its alternatives](../project/alternatives.md) publishes release comparisons. For tuning your own application, [Tune performance](../production/performance.md) connects these measures to indexes, reloads and deployment settings.
+Run against a dedicated benchmark database:
 
 ```shell
 DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 \
@@ -101,13 +111,15 @@ DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 \
 The benchmark empties its database. Use a dedicated database whose name contains `bench`.
 :::
 
+[Halogen and its alternatives](../project/alternatives.md) covers release comparisons. [Tune performance](../production/performance.md) applies these measurements to application queries and deployment settings.
+
 ## Why it works this way
 
-Lazy, deferred and reusable Inertia props reduce request and transfer work without a separate endpoint for every fragment. Standard code splitting reduces initial JavaScript, while explicit pagination and search modes expose the database decisions in the table declaration.
+Lazy, deferred and reusable Inertia props reduce query and transfer work while retaining the page's existing request contract. Standard code splitting reduces initial JavaScript. Explicit pagination and search modes put database choices in the table declaration.
 
-Exact counting is the default because a complete numbered pager needs an exact total. A large table can choose a cap, a simpler pager or cursor navigation according to what its users need.
+Exact counting supplies the total required by a complete numbered pager. A count cap, simpler pager or cursor navigation lets a large table choose a different cost according to its users' needs.
 
-Per-record authorization and events deliberately cost more than a bulk SQL statement. Filament's bulk `deleteAny` check makes a different trade-off. Halogen keeps record-dependent rules and listeners active and bounds selection size; benchmarks make that cost reviewable.
+Per-record authorization and events preserve record-dependent rules and listeners. Halogen bounds selections and measures the extra work in benchmarks so that its cost can be reviewed.
 
 ## See also
 

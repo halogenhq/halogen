@@ -86,9 +86,19 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
     if (legendId) {
         return (
             <>
-                <FieldLegend id={legendId} variant="label" className={labelClass} data-field-control={id}>
+                <FieldLegend
+                    id={legendId}
+                    variant="label"
+                    // A fieldset colours nothing when it's invalid, where a field colours its label.
+                    className={cn('[[data-invalid=true]>&]:text-destructive', labelClass)}
+                    data-field-control={id}
+                >
                     {label}
-                    {mark && <span aria-hidden="true">{ASTERISK}</span>}
+                    {mark && (
+                        <span aria-hidden="true" className={MARK}>
+                            {ASTERISK}
+                        </span>
+                    )}
                 </FieldLegend>
                 {mark && <span className="sr-only">{mark}</span>}
                 {(slots || note) && (
@@ -148,12 +158,15 @@ const ROW = 'flex min-h-5 flex-wrap items-center gap-2';
 
 const ASTERISK = '*';
 
+/** The asterisk's look, in a label's row and in a legend alike. */
+const MARK = 'text-sm leading-none font-medium text-danger-text';
+
 /** The mark of a required field: an asterisk that assistive technology skips, and "required" for it alone. */
 export function RequiredMark() {
     const t = useTranslator();
     return (
         <>
-            <span aria-hidden="true" className="text-sm leading-none font-medium text-danger-text">
+            <span aria-hidden="true" className={MARK}>
                 {ASTERISK}
             </span>
             <span className="sr-only">{t('forms.fields.required')}</span>

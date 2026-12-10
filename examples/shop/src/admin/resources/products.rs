@@ -9,6 +9,10 @@ use halogen::{HasColor, HasIcon, HasOptions, Icon};
 use crate::admin::Department;
 use crate::models::{Category, Product, ProductPolicy, ProductStatus, Tag};
 
+/// What `Derive::Slug` writes: lowercase letters, marks and digits of any script, between single
+/// dashes, as "Café Crème" gives `café-crème`.
+const SLUG: &str = r"^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+)*$";
+
 /// The catalog. A product is written in a wide column beside an aside that keeps its status and its
 /// category in view, and the whole team reads it on its View page.
 #[halogen::resource(
@@ -32,7 +36,7 @@ impl ProductResource {
                         .derive_from(Product::name, Derive::Slug)
                         .required()
                         .max_length(255)
-                        .regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")
+                        .regex(SLUG)
                         .unique(),
                     RichEditor::new(Product::description)
                         .toolbar_buttons(&[&[Bold, Italic, Link], &[H2, H3, BulletList, OrderedList], &[Undo, Redo]])

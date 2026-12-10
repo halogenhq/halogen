@@ -66,6 +66,13 @@ afterEach(() => {
 });
 
 describe('the tenant menu', () => {
+    it("rounds its avatar's ring as it rounds the avatar (UX-059)", () => {
+        renderMenu(forge);
+        const avatar = document.querySelector<HTMLElement>('[data-slot="avatar"]')!;
+        expect(avatar.className).toContain('after:rounded-lg');
+        expect(avatar.className).not.toMatch(/(^|\s)after:rounded-full(\s|$)/);
+    });
+
     it('shows the current tenant, and asks for the other tenants only once it opens', async () => {
         renderMenu(forge);
         const trigger = screen.getByRole('button', { name: /The Forge/ });

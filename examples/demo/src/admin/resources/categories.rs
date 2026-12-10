@@ -43,7 +43,8 @@ impl CategoryResource {
                 .prefix("/categories/")
                 .required()
                 .max_length(255)
-                .regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")
+                // What a name's slug writes: the lowercase letters, marks and digits of any script.
+                .regex(r"^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+)*$")
                 .not_one_of(["feed", "search", "admin"])
                 .unique()
                 .live_validation(),

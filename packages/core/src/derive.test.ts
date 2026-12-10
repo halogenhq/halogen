@@ -16,6 +16,20 @@ describe('slug', () => {
     ])('slugs %j as %j', (text, expected) => {
         expect(slug(text)).toBe(expected);
     });
+
+    it("writes what a rule of any script's lowercase letters and digits between single dashes takes", () => {
+        for (const text of [
+            'Ngôn ngữ lập trình',
+            'سلام دنیا',
+            'Ünïcode Straße',
+            'ラーメン の 店',
+            'हिन्दी भाषा',
+            'Rust -- 2026',
+        ]) {
+            expect(slug(text)).toMatch(/^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+)*$/u);
+        }
+        expect(slug('Ngôn ngữ lập trình')).toBe('ngôn-ngữ-lập-trình');
+    });
 });
 
 describe('derive', () => {

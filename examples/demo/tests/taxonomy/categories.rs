@@ -161,6 +161,14 @@ async fn the_slug_follows_the_name_and_keeps_clear_of_reserved_paths(app: Applic
         .await
         .assert_redirect_to(LIST);
     app.assert_database_has("categories", json!({ "slug": "guides" })).await;
+    // The slug that a Vietnamese name derives keeps its letters, and the rule takes it.
+    app.halogen()
+        .tenant(&forge)
+        .store::<CategoryResource>(section("Ngôn ngữ lập trình", "ngôn-ngữ-lập-trình"))
+        .acting_as_staff(&editor)
+        .from(LIST)
+        .await
+        .assert_redirect_to(LIST);
     Ok(())
 }
 

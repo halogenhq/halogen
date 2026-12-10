@@ -292,18 +292,29 @@ function faintIndicators(page: Page, focus = false) {
                     )
                 )
                     return [];
-                /** An outline, or else a shadow with a spread and no blur, as a field's ring is. */
+                /**
+                 * An outline, or else a shadow with no blur that draws a line: a spread, as a field's ring has, or an
+                 * inset offset, as a record row's cells draw their share of the row's ring.
+                 */
                 const ringOf = (node: Element) => {
                     const style = getComputedStyle(node);
                     if (style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0)
                         return style.outlineColor;
                     return style.boxShadow
                         .split(/,(?![^(]*\))/)
-                        .map((layer) => /^(.+\))\s+\S+\s+\S+\s+0px\s+([\d.]+)px$/.exec(layer.trim()))
-                        .find((layer) => layer && Number(layer[2]) > 0 && rgba(layer[1])[3] > 0)?.[1];
+                        .map((layer) =>
+                            /^(.+\))\s+(-?[\d.]+)px\s+(-?[\d.]+)px\s+0px\s+([\d.]+)px(\s+inset)?$/.exec(layer.trim()),
+                        )
+                        .find(
+                            (layer) =>
+                                layer &&
+                                (Number(layer[4]) > 0 || (!!layer[5] && (Number(layer[2]) || Number(layer[3])))) &&
+                                rgba(layer[1])[3] > 0,
+                        )?.[1];
                 };
-                // An input group, a combobox's chips or an editor's frame rings the field inside it.
-                let ringed: Element | null = element;
+                // An input group, a combobox's chips or an editor's frame rings the field inside it, and a record
+                // row's cells ring the row, since its pinned cells would paint over a ring of its own.
+                let ringed: Element | null = element instanceof HTMLTableRowElement ? element.cells[0] : element;
                 let ring: string | undefined;
                 for (let depth = 0; ringed && depth < 4 && !ring; depth++) {
                     ring = ringOf(ringed);
@@ -411,8 +422,11 @@ test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
     test('every control is a 44 px target', async ({ page }) => {
-        await logIn(page);
+        await page.goto('/admin/login');
         expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'the pointer is coarse').toBe(true);
+        await page.getByLabel('Password', { exact: true }).waitFor();
+        expect.soft(await smallTargets(page, 44), 'every control on the login page is 44 px').toEqual([]);
+        await logIn(page);
         await walkControls(page, async (view) =>
             expect.soft(await smallTargets(page, 44), `every control on ${view} is 44 px`).toEqual([]),
         );

@@ -94,11 +94,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
 import { useListQuery } from '@/hooks/use-list-query';
-import { useRowNavigation } from '@/hooks/use-row-navigation';
 import { usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-table-scrolling';
 import { useTranslator } from '@/lib/i18n';
 import { listFeatures, type ClientTable, type ListFeatures } from '@/lib/table-features';
@@ -117,12 +117,12 @@ const DataTableCards = lazy(() =>
     })),
 );
 const RowExpansion = lazy(() =>
-    import('@/components/data-table-row').then((module) => ({
+    import('@/components/data-table-expansion').then((module) => ({
         default: module.RowExpansion,
     })),
 );
 const ExpandToggle = lazy(() =>
-    import('@/components/data-table-row').then((module) => ({
+    import('@/components/data-table-expansion').then((module) => ({
         default: module.ExpandToggle,
     })),
 );
@@ -572,13 +572,10 @@ function ListTable({
     const isCollapsed = (group: RecordGroup | null) => !!group && !!collapsed[groupId(group)];
     const shownRows = runs.flatMap((run) => (isCollapsed(run.group) ? [] : run.rows));
     const rowIndexes = new Map(shownRows.map((row, index) => [row.id, index]));
-    const navigation = useRowNavigation({
-        count: shownRows.length,
-        onToggle: (index) => {
-            const row = shownRows[index];
-            if (row?.getCanSelect()) row.toggleSelected();
-        },
-    });
+    const toggleRow = (key: string) => {
+        const row = shownRows.find((row) => row.id === key);
+        if (row?.getCanSelect()) row.toggleSelected();
+    };
     const groupSpec = tableGroups.find((group) => group.name === query.group?.name);
     /** The props of a group's row or heading: its title, and whether it collapses its records. */
     const groupProps = (group: RecordGroup) => ({
@@ -817,7 +814,9 @@ function ListTable({
                         onSort={sortBy}
                         group={query.group}
                         onGroup={(group) => visit({ [GROUP]: groupParam(resource.table, group), page: undefined })}
-                        columnManager={managesColumns ? { layout, measure: widthOf, onApply: setLayout } : undefined}
+                        columnManager={
+                            managesColumns ? { layout, measure: widthOf, title, onApply: setLayout } : undefined
+                        }
                         savedViews={
                             keepsViews && savedViews
                                 ? {
@@ -997,13 +996,16 @@ function ListTable({
                         layout={layout}
                         schemaColumns={schemaColumns}
                         runs={runs}
-                        multiSort={sorting.length > 1}
+                        multiSort={
+                            sorting.length > 1 &&
+                            shownColumns.some((column) => column.name === sorting[0].id && column.sortable)
+                        }
                         loading={loading}
                         frame={frame}
                         head={head}
                         tableRef={tableRef}
                         rowsContext={rowsContext}
-                        navigation={navigation}
+                        onRowToggle={toggleRow}
                         rowIndexes={rowIndexes}
                         groupProps={groupProps}
                         isCollapsed={isCollapsed}
@@ -1054,7 +1056,6 @@ function ListTable({
         </div>
     );
     const tabbed = tabs.length > 0 && tab !== undefined;
-    const tabId = (name: string) => `${tableId}-tab-${encodeURIComponent(name)}`;
 
     return (
         <div data-halogen-table="" className="@container/list flex min-w-0 flex-col gap-4">
@@ -1071,30 +1072,30 @@ function ListTable({
                     )}
                 </div>
             )}
-            {/* The tabs load beside the list, never around it, so that the list stays mounted as they do. */}
             {!embedded && <RenderHook hook="listRecordsTabsStart" />}
-            {tabbed && (
-                <Suspense
-                    fallback={<Skeleton aria-hidden="true" className="h-9 w-64 max-w-full pointer-coarse:h-12" />}
-                >
-                    <DataTableTabs
-                        tabs={tabs}
-                        value={tab}
-                        counts={tabCounts ?? undefined}
-                        label={resource.navigationLabel}
-                        tabId={tabId}
-                        panelId={`${tableId}-panel`}
-                        onChange={(name) => visit({ tab: name, page: undefined })}
-                    />
-                </Suspense>
-            )}
-            {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
             {tabbed ? (
-                <div role="tabpanel" id={`${tableId}-panel`} aria-labelledby={tabId(tab)} className="flex flex-col">
-                    {list}
-                </div>
+                // The URL's tab is the tabs' value, which a visit changes. The tabs' list loads beside the panel,
+                // never around it, so that the list stays mounted as it does.
+                <Tabs
+                    value={tab}
+                    onValueChange={(name) => name !== null && visit({ tab: name, page: undefined })}
+                    className="gap-4"
+                >
+                    <Suspense
+                        fallback={<Skeleton aria-hidden="true" className="h-9 w-64 max-w-full pointer-coarse:h-12" />}
+                    >
+                        <DataTableTabs tabs={tabs} counts={tabCounts ?? undefined} label={resource.navigationLabel} />
+                    </Suspense>
+                    {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
+                    <TabsContent value={tab} className="flex flex-col">
+                        {list}
+                    </TabsContent>
+                </Tabs>
             ) : (
-                list
+                <>
+                    {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
+                    {list}
+                </>
             )}
             {!embedded && listRunner.modal}
             {preview && (

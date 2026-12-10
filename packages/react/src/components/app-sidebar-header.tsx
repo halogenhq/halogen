@@ -4,7 +4,7 @@ import { useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { ArrowLeftIcon, SearchIcon } from 'lucide-react';
 import { Fragment, lazy } from 'react';
 import { Suspense } from '@/components/suspense';
-import { SidebarToggle, TenantMenu } from '@/components/app-sidebar';
+import { SidebarToggle, TenantMenu, TenantMenuPlaceholder } from '@/components/app-sidebar';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { NavUser } from '@/components/nav-user';
@@ -76,7 +76,7 @@ export function AppSidebarHeader({
                 </Link>
             )}
             {panel.tenant?.menu && place !== 'sidebar' && !(place === 'topbar' && overPage) && (
-                <Suspense>
+                <Suspense fallback={<TenantMenuPlaceholder placement="topbar" />}>
                     <TenantMenu placement="topbar" />
                 </Suspense>
             )}

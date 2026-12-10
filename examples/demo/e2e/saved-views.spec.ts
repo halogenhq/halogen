@@ -11,15 +11,15 @@ test("the moderator's default view opens the comments queue", async ({ page }) =
 
     await page.waitForURL('/admin/forge/comments?group=&tab=spam');
     await expect(page.getByRole('tab', { name: /^Spam \d+$/, selected: true })).toBeVisible();
-    await page.getByRole('button', { name: 'View', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Views: My spam sweep' })).toBeVisible();
+    await page.getByRole('button', { name: 'Hiển thị', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Chế độ xem: My spam sweep' })).toBeVisible();
     await page.keyboard.press('Escape');
 
     // Another tab leaves the view, and the queue keeps the tab the moderator chose.
     await page.getByRole('tab', { name: /^Pending \d+$/ }).click();
     await page.waitForURL(/[?&]tab=pending/);
-    await page.getByRole('button', { name: 'View', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Views', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Hiển thị', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Chế độ xem', exact: true })).toBeVisible();
 });
 
 test("a shared view applies for the newsroom, which copies it but doesn't change it", async ({ page }) => {

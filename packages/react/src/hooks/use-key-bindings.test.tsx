@@ -138,29 +138,22 @@ describe("the schema's key bindings on UI SDK's matchesShortcut", () => {
         }
     }
 
-    // The builder refuses Alt with `,`, `.` or `/`, and Shift with `,` or `.`, at boot, since UI SDK matches punctuation
-    // only by the character typed, which ⌥ on macOS and Shift on a US layout change (vercel-labs/ui#1974). When one of
-    // these matches, a UI SDK release has fixed it, and the refusal in `crates/halogen/src/action/key_binding.rs` goes.
-    it.each<[string, Press]>([
-        ['alt+,', { code: 'Comma', key: '≤', alt: true }],
-        ['alt+.', { code: 'Period', key: '≥', alt: true }],
-        ['alt+/', { code: 'Slash', key: '÷', alt: true }],
-        ['alt+?', { code: 'Slash', key: '¿', alt: true, shift: true }],
-        ['mod+alt+,', { code: 'Comma', key: '≤', mod: true, alt: true }],
-    ])('still misses %s on macOS, which the builder refuses', (binding, keys) => {
-        setPlatform('apple');
-        expect(matchesShortcut(press('apple', keys), binding)).toBe(false);
-    });
-
-    it.each<[string, Press]>([
-        ['shift+,', { code: 'Comma', key: '<', shift: true }],
-        ['shift+.', { code: 'Period', key: '>', shift: true }],
-        ['mod+shift+,', { code: 'Comma', key: '<', mod: true, shift: true }],
-    ])('still misses %s on a US layout, which the builder refuses', (binding, keys) => {
-        for (const platform of ['apple', 'other'] as const) {
-            setPlatform(platform);
-            expect(matchesShortcut(press(platform, keys), binding)).toBe(false);
-        }
+    // ⌥ on macOS and Shift on a US layout type another character with a punctuation key, which UI SDK matches by the
+    // key's place. Alt with Shift and `/` is written `alt+shift+/`, since ⌥ with Shift and `/` types `¿` on macOS.
+    it.each<[string, 'apple' | 'other', Press]>([
+        ['alt+,', 'apple', { code: 'Comma', key: '≤', alt: true }],
+        ['alt+.', 'apple', { code: 'Period', key: '≥', alt: true }],
+        ['alt+/', 'apple', { code: 'Slash', key: '÷', alt: true }],
+        ['alt+shift+/', 'apple', { code: 'Slash', key: '¿', alt: true, shift: true }],
+        ['mod+alt+,', 'apple', { code: 'Comma', key: '≤', mod: true, alt: true }],
+        ['alt+,', 'other', { code: 'Comma', key: ',', alt: true }],
+        ['alt+shift+/', 'other', { code: 'Slash', key: '?', alt: true, shift: true }],
+        ['shift+,', 'apple', { code: 'Comma', key: '<', shift: true }],
+        ['shift+.', 'other', { code: 'Period', key: '>', shift: true }],
+        ['mod+shift+,', 'other', { code: 'Comma', key: '<', mod: true, shift: true }],
+    ])('matches %s on %s by the key, whatever character it types', (binding, platform, keys) => {
+        setPlatform(platform);
+        expect(matchesShortcut(press(platform, keys), binding)).toBe(true);
     });
 });
 

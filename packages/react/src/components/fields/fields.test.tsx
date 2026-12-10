@@ -2,6 +2,7 @@
 import type { FieldBase, FieldProps, MarkdownEditor, RichEditor, Select, SelectOption } from '@halogenhq/core';
 import { EditorView } from '@codemirror/view';
 import type { FormDataConvertible } from '@inertiajs/core';
+import type { Editor } from '@tiptap/react';
 import { http, usePage } from '@inertiajs/react';
 import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -259,13 +260,17 @@ describe('TextInputField as a password', () => {
         const input = screen.getByLabelText('Title');
         expect(input.getAttribute('type')).toBe('password');
         expect(input.getAttribute('autocomplete')).toBe('new-password');
-        fireEvent.change(input, { target: { value: 'secret' } });
+        fireEvent.input(input, { target: { value: 'secret' } });
         expect(onChange).toHaveBeenLastCalledWith('secret');
         expect(input).toHaveProperty('value', 'secret');
-        fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
+        const toggle = screen.getByRole('button', { name: 'Show password' });
+        fireEvent.click(toggle);
         expect(input.getAttribute('type')).toBe('text');
-        fireEvent.click(screen.getByRole('button', { name: 'Hide password' }));
+        expect(toggle.getAttribute('aria-pressed')).toBe('true');
+        expect(toggle.getAttribute('type')).toBe('button');
+        fireEvent.click(toggle);
         expect(input.getAttribute('type')).toBe('password');
+        expect(toggle.getAttribute('aria-pressed')).toBe('false');
     });
 
     it('has no reveal button unless it is revealable', () => {
@@ -690,18 +695,22 @@ describe('DateTimePickerField, designed', () => {
         expect(await screen.findByRole('grid', { name: 'March 2027' })).toBeTruthy();
     });
 
-    it('lists the times that its minutes step allows and writes the one picked, as a wall time', async () => {
+    it("lists the times that its minutes step allows on the locale's clock and writes the one picked, as a wall time", async () => {
         const component = { ...picker, withoutTimezone: true, withoutSeconds: true, minutesStep: 15 };
         const { onChange } = controlled('2026-12-02T10:30:00', (props) => (
             <DateTimePickerField component={component} {...props} />
         ));
         const time = screen.getByRole('combobox', { name: 'Time of Title' });
-        expect(time.textContent).toBe('10:30');
+        expect(time.textContent).toMatch(/^10:30\sAM$/);
         fireEvent.click(time);
         const times = await screen.findAllByRole('option');
         expect(times).toHaveLength(96);
-        expect(times.slice(0, 3).map((option) => option.textContent)).toEqual(['00:00', '00:15', '00:30']);
-        fireEvent.click(screen.getByRole('option', { name: '18:45' }));
+        expect(times.slice(0, 3).map((option) => option.textContent?.replace(/\s/g, ' '))).toEqual([
+            '12:00 AM',
+            '12:15 AM',
+            '12:30 AM',
+        ]);
+        fireEvent.click(screen.getByRole('option', { name: /^06:45\sPM$/ }));
         expect(onChange).toHaveBeenLastCalledWith('2026-12-02T18:45:00');
         await act(async () => {
             await checkPattern(time.closest('[data-slot="field"]')!, 'combobox');
@@ -757,6 +766,18 @@ describe('RadioField', () => {
         fireEvent.click(published);
         expect(onChange).not.toHaveBeenCalled();
         expect(document.querySelector('[data-slot="grid"]')?.className).toContain('columns-(--choice-columns)');
+    });
+
+    it("dims a disabled option's label with its radio, and marks a required legend as a label is marked", () => {
+        const component = { ...base, options, required: true, disabledOptions: ['published'] };
+        controlled('draft', (props) => <RadioField component={component} {...props} />);
+        const published = screen.getByRole('radio', { name: 'Published' });
+        expect(published.closest('[data-slot="field"]')?.getAttribute('data-disabled')).toBe('true');
+        expect(
+            screen.getByRole('radio', { name: 'Draft' }).closest('[data-slot="field"]')?.hasAttribute('data-disabled'),
+        ).toBe(false);
+        const legend = document.querySelector('[data-slot="field-legend"]')!;
+        expect(legend.querySelector('[aria-hidden="true"]')?.className).toContain('text-danger-text');
     });
 });
 
@@ -1109,6 +1130,51 @@ describe('ToggleButtonsField', () => {
         expect(draft.className).not.toContain('inline-flex');
         expect(draft.className).toContain('w-full');
     });
+
+    it("keeps the registry's gap between separate buttons, which only wrap when they aren't joined", () => {
+        controlled('draft', (props) => <ToggleButtonsField component={{ ...base, options }} {...props} />);
+        const separate = screen.getByRole('button', { name: 'Draft' }).parentElement!;
+        expect(separate.style.getPropertyValue('--gap')).toBe('2');
+        expect(separate.className).toContain('flex-wrap');
+        cleanup();
+        controlled('draft', (props) => (
+            <ToggleButtonsField component={{ ...base, options, grouped: true }} {...props} />
+        ));
+        const joined = screen.getByRole('button', { name: 'Draft' }).parentElement!;
+        expect(joined.getAttribute('data-spacing')).toBe('0');
+        expect(joined.className).not.toContain('flex-wrap');
+    });
+
+    it('stacks joined buttons while their row is wider than the field, and goes back to a row once it fits', () => {
+        const observers: (() => void)[] = [];
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                constructor(report: () => void) {
+                    observers.push(report);
+                }
+                observe() {}
+                disconnect() {}
+            },
+        );
+        const widths = { row: 400, field: 300 };
+        vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+            return this.tagName === 'DIV' && !!this.querySelector(':scope > [aria-pressed]') ? widths.row : 0;
+        });
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+            return this.dataset.slot === 'field-set' ? widths.field : 0;
+        });
+        controlled('draft', (props) => (
+            <ToggleButtonsField component={{ ...base, options, grouped: true }} {...props} />
+        ));
+        const group = screen.getByRole('button', { name: 'Draft' }).parentElement!;
+        expect(group.getAttribute('data-orientation')).toBe('vertical');
+        widths.field = 500;
+        act(() => observers.forEach((report) => report()));
+        expect(group.getAttribute('data-orientation')).toBe('horizontal');
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
 });
 
 describe('TagsInputField', () => {
@@ -1241,6 +1307,16 @@ describe('KeyValueField', () => {
         expect(screen.queryByLabelText('Key 1')).toBeNull();
     });
 
+    it("keeps a row's inputs and their focus as a row before it goes (U14)", () => {
+        controlled({ venue: 'Hall A', floor: '2' }, (props) => <KeyValueField component={base} {...props} />);
+        const floor = screen.getByLabelText<HTMLInputElement>('Value 2');
+        floor.focus();
+        fireEvent.click(screen.getByRole('button', { name: 'Delete row 1' }));
+        expect(screen.getByLabelText('Value 1')).toBe(floor);
+        expect(floor.value).toBe('2');
+        expect(document.activeElement).toBe(floor);
+    });
+
     it('keeps its stored keys and offers no add or delete button when it is locked', () => {
         const component = { ...base, addable: false, deletable: false, editableKeys: false };
         const { onChange } = controlled({ venue: 'Hall A' }, (props) => (
@@ -1304,7 +1380,13 @@ describe('TimePickerField', () => {
         const { onChange } = controlled(null, (props) => <TimePickerField component={component} {...props} />);
         fireEvent.click(screen.getByLabelText('Title'));
         const times = await screen.findAllByRole('option');
-        expect(times.map((option) => option.textContent)).toEqual(['09:00', '09:30', '10:00', '10:30', '11:00']);
+        expect(times.map((option) => option.textContent?.replace(/\s/g, ' '))).toEqual([
+            '09:00 AM',
+            '09:30 AM',
+            '10:00 AM',
+            '10:30 AM',
+            '11:00 AM',
+        ]);
         fireEvent.click(times[1]);
         expect(onChange).toHaveBeenLastCalledWith('09:30:00');
     });
@@ -1385,7 +1467,7 @@ describe('DateRangePickerField', () => {
         const writes = rangeOf('2027-03-04T11:00:00Z', '2027-03-04T14:00:00Z');
         expect(screen.getByLabelText('Starts at')).toHaveProperty('value', expect.stringMatching(/2027|3\/4/));
         fireEvent.click(screen.getByRole('combobox', { name: 'Time of Ends at' }));
-        fireEvent.click(await screen.findByRole('option', { name: '15:45' }));
+        fireEvent.click(await screen.findByRole('option', { name: /^03:45\sPM$/ }));
         expect(writes.end).toHaveBeenLastCalledWith('2027-03-04T15:45:00.000Z');
         expect(writes.start).not.toHaveBeenCalled();
     });
@@ -1501,8 +1583,9 @@ describe('FileUploadField', () => {
         expect(trackUpload).toHaveBeenCalledTimes(1);
         expect(end).toHaveBeenCalledTimes(1);
         expect(screen.getByText('cover.png')).toBeTruthy();
-        // One file fills the field, until it is removed.
+        // One file fills the field: the next replaces it.
         expect(screen.queryByText('browse')).toBeNull();
+        expect(screen.getByText('Replace').tagName).toBe('BUTTON');
         fireEvent.click(screen.getByRole('button', { name: 'Remove cover.png' }));
         expect(onChange).toHaveBeenLastCalledWith(null);
     });
@@ -1624,11 +1707,18 @@ describe('FileUploadField', () => {
     });
 
     it('uploads a pasted file unless withoutPasting', async () => {
+        // jsdom has no ClipboardEvent, which File Input takes a paste as.
+        vi.stubGlobal('ClipboardEvent', class extends Event {});
         const { request, release } = serve();
         const decks = { ...base, name: 'decks', multiple: true };
         const paste = () =>
             fireEvent.paste(screen.getByText('browse'), {
-                clipboardData: { files: [pdf('pasted.pdf')] },
+                clipboardData: {
+                    files: [pdf('pasted.pdf')],
+                    items: [{ kind: 'file', type: 'application/pdf', getAsFile: () => pdf('pasted.pdf') }],
+                    types: ['Files'],
+                    getData: () => '',
+                },
             });
         controlled([], (props) => <FileUploadField component={decks} target={posts} {...props} />);
         paste();
@@ -1641,6 +1731,59 @@ describe('FileUploadField', () => {
         paste();
         expect(screen.queryByRole('progressbar')).toBeNull();
         expect(request).toHaveBeenCalledTimes(1);
+        vi.unstubAllGlobals();
+    });
+
+    it("replaces a single file that the field holds, through a Replace button that the field's label names", async () => {
+        const { request, release } = serve();
+        const { onChange } = controlled('covers/old.png', (props) => (
+            <FileUploadField component={cover} target={posts} {...props} />
+        ));
+        const replace = screen.getByText('Replace');
+        expect(replace.id).toBe('title');
+        // The label names the button, so a press on it opens the picker.
+        expect(screen.getByRole('button', { name: 'Cover' })).toBe(replace);
+        choose(new File(['png'], 'new.png', { type: 'image/png' }));
+        await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+        // While the new file uploads, the zone takes no other.
+        expect(screen.queryByText('Replace')).toBeNull();
+        await release();
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('t-new.png'));
+        expect(screen.getByText('Replace')).toBeTruthy();
+    });
+
+    it("refuses a file of a type that the field doesn't take, and says which", async () => {
+        const request = vi.fn();
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        controlled([], (props) => (
+            <FileUploadField
+                component={{ ...base, name: 'decks', multiple: true, acceptedFileTypes: ['application/pdf'] }}
+                target={posts}
+                {...props}
+            />
+        ));
+        choose(new File(['txt'], 'notes.txt', { type: 'text/plain' }), pdf('deck.pdf'));
+        expect((await screen.findByRole('alert')).textContent).toBe("notes.txt isn't a type that this field takes.");
+        await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+        expect((request.mock.calls[0][0] as { data: FormData }).data.get('file')).toMatchObject({ name: 'deck.pdf' });
+    });
+
+    it("says a single file's largest size, and the bounds and shape of an image, before a file is chosen", () => {
+        controlled(null, (props) => (
+            <FileUploadField
+                component={{
+                    ...cover,
+                    maxSize: 2048,
+                    imageDimensions: { minWidth: 640 },
+                    imageAspectRatio: { width: 16, height: 9 },
+                }}
+                target={posts}
+                {...props}
+            />
+        ));
+        expect(screen.getByText('Up to 2048 KB.')).toBeTruthy();
+        expect(screen.getByText('An aspect ratio of 16:9.')).toBeTruthy();
+        expect(screen.getByText('At least 640 px wide.')).toBeTruthy();
     });
 
     it('shows stored files under their names, with links that download and open them, and no remove button', () => {
@@ -1679,7 +1822,7 @@ describe('FileUploadField', () => {
         const avatar = { ...base, name: 'avatar', label: 'Avatar', image: true, imageEditor: true, avatar: true };
         controlled(null, (props) => <FileUploadField component={avatar} target={{ page: 'profile' }} {...props} />);
         choose(new File(['png'], 'me.png', { type: 'image/png' }));
-        expect(screen.getByRole('status').textContent).toBe('Cropping me.png');
+        expect(screen.getByText('Cropping me.png').getAttribute('role')).toBe('status');
         const dialog = await screen.findByRole('dialog', { name: 'Crop me.png' });
         expect(dialog.querySelector('img')?.getAttribute('src')).toBe('blob:photo');
         fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
@@ -1892,27 +2035,61 @@ describe('RichEditorField', () => {
         ]);
     });
 
-    it('mentions a record that the server finds', async () => {
+    /** Types `text` into the rich editor at its caret, as a person's typing reaches TipTap: as one transaction. */
+    function typeInEditor(editor: HTMLElement, text: string) {
+        act(() => {
+            editor.focus();
+            (editor as HTMLElement & { editor: Editor }).editor.commands.insertContent(text);
+        });
+    }
+
+    it('mentions a record that the server finds, chosen with Enter, in one paragraph', async () => {
         const request = vi.fn(async () => ({ status: 200, data: '[{"value":"7","label":"Ann"}]', headers: {} }));
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        const { onChange } = controlled('<p>@an</p>', (props) => (
+        const { onChange } = controlled('<p>Hi</p>', (props) => (
             <RichEditorField component={letter} resourceUrl="/admin/posts" {...props} />
         ));
         const editor = await screen.findByRole('textbox', { name: 'Body' });
-        act(() => {
-            editor.focus();
-            document.getSelection()?.collapse(editor.querySelector('p')!.firstChild!, 3);
-            document.dispatchEvent(new Event('selectionchange'));
-        });
+        act(() => (editor as HTMLElement & { editor: Editor }).editor.commands.focus('end'));
+        typeInEditor(editor, ' @an');
         const option = await screen.findByRole('option', { name: 'Ann' });
         expect(screen.getByRole('listbox', { name: 'Suggestions' })).toBeTruthy();
-        await act(async () => fireEvent.mouseDown(option));
+        expect(option.closest('[popover]')).toBeTruthy();
+        expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/posts/fields/body/mentions' }));
+        await act(async () => fireEvent.keyDown(editor, { key: 'Enter' }));
         await waitFor(() =>
             expect(onChange).toHaveBeenLastCalledWith(
-                expect.stringContaining('data-type="mention" data-id="7" data-label="Ann"'),
+                expect.stringMatching(
+                    /^<p>Hi <span data-type="mention" data-id="7" data-label="Ann"[^>]*>@Ann<\/span> <\/p>$/,
+                ),
             ),
         );
-        expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/posts/fields/body/mentions' }));
+    });
+
+    it('closes the suggestions on Escape and keeps what was typed', async () => {
+        const { onChange } = controlled('<p></p>', (props) => (
+            <RichEditorField component={letter} resourceUrl="/admin/issues" {...props} />
+        ));
+        const editor = await screen.findByRole('textbox', { name: 'Body' });
+        typeInEditor(editor, '{{fi');
+        expect(await screen.findByRole('option', { name: 'First name' })).toBeTruthy();
+        await act(async () => fireEvent.keyDown(editor, { key: 'Escape' }));
+        await waitFor(() => expect(screen.queryByRole('option', { name: 'First name' })).toBeNull());
+        expect(onChange).toHaveBeenLastCalledWith('<p>{{fi</p>');
+    });
+
+    it('inserts a merge tag typed after {{, matched by its name', async () => {
+        const { onChange } = controlled('<p></p>', (props) => (
+            <RichEditorField component={letter} resourceUrl="/admin/issues" {...props} />
+        ));
+        const editor = await screen.findByRole('textbox', { name: 'Body' });
+        typeInEditor(editor, '{{first_');
+        await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'First name' })));
+        await waitFor(() =>
+            expect(onChange).toHaveBeenLastCalledWith(
+                expect.stringContaining('<span data-type="mergeTag" data-id="first_name">{{ First name }}</span>'),
+            ),
+        );
     });
 
     it('shows attached images from their URLs', () => {

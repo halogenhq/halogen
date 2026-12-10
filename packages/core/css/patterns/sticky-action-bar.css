@@ -1,7 +1,10 @@
 /*
  * The sticky action bar: a form's actions, held at the bottom of the window while the form scrolls, across the form's
- * width on the chrome's tone, above the safe area. While one is on the page, toasts rise above it by
- * `--toast-offset-bottom`, so that a toast never covers the form's actions.
+ * width on the chrome's tone, above the safe area. While one is on the page, the document scrolls a focused control
+ * clear of it (`--sticky-offset-bottom`, which `tokens.css` reads), and toasts rise above it by
+ * `--toast-offset-bottom`, so that neither the focus nor a toast hides under the form's actions. Its tone mixes the
+ * page's colour in Oklab, where every engine keeps a near-grey's hue: a polar space's mix with `transparent` loses it in
+ * Chromium.
  */
 
 @utility sticky-action-bar {
@@ -15,7 +18,7 @@
     gap: 0.5rem;
     padding-block: 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
     border-top: 1px solid var(--border);
-    background-color: color-mix(in oklch, var(--background) 92%, transparent);
+    background-color: color-mix(in oklab, var(--background) 92%, transparent);
     backdrop-filter: blur(8px);
 }
 
@@ -24,5 +27,6 @@
 }
 
 :root:has([data-sticky-action-bar]) {
-    --toast-offset-bottom: calc(var(--control-h) + 2.5rem + env(safe-area-inset-bottom));
+    --sticky-offset-bottom: calc(var(--control-h) + 1.5rem + env(safe-area-inset-bottom));
+    --toast-offset-bottom: calc(var(--sticky-offset-bottom) + 1rem);
 }

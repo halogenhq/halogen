@@ -12,7 +12,7 @@ import {
 import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { LoaderCircleIcon } from 'lucide-react';
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { createContext, use, useId, type ComponentProps, type ReactNode } from 'react';
 import { ActionIcon, actionLabel, builtinName } from '@/components/actions/builtin-actions';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -34,6 +34,12 @@ type TriggerProps = {
     /** Whether the trigger is joined to others in a button group, which outlines an icon button as it does a button. */
     joined?: boolean;
 };
+
+/**
+ * Where the popups of triggers joined in a button group render: beside the group rather than among its buttons, whose
+ * child rules would round and raise the last popup as the group's last button (shadcn-ui/ui#13019).
+ */
+export const PopupContainer = createContext<HTMLElement | null>(null);
 
 /** How a trigger looks, which an action or a group sets, and a record may change for an action. */
 type TriggerStyle = Pick<ActionGroup, 'color' | 'outlined' | 'size' | 'iconPosition' | 'labeledFrom' | 'badge'>;
@@ -207,6 +213,7 @@ function CountBadge({ badge }: { badge: NavigationBadge }) {
 export function ActionTrigger({ action: schema, state, view: fallback, running, onRun, bulk, joined }: TriggerProps) {
     const { panel } = usePage().props;
     const t = useTranslator();
+    const container = use(PopupContainer) ?? undefined;
     const action = onRecord(schema, state);
     const label = actionLabel(action, t, bulk);
     const view = action.view ?? fallback;
@@ -224,7 +231,7 @@ export function ActionTrigger({ action: schema, state, view: fallback, running, 
         />
     );
     const reason = state.disabled ? (state.tooltip ?? action.tooltip) : undefined;
-    if (reason) return <DisabledTrigger button={props} content={content} reason={reason} />;
+    if (reason) return <DisabledTrigger button={props} content={content} reason={reason} container={container} />;
     const trigger =
         state.url && !state.disabled && !action.inModal ? (
             <Button {...props} render={link(state.url, action, panel.path)}>
@@ -245,7 +252,7 @@ export function ActionTrigger({ action: schema, state, view: fallback, running, 
     return (
         <Tooltip>
             <TooltipTrigger render={trigger} />
-            <TooltipContent>{tooltip}</TooltipContent>
+            <TooltipContent container={container}>{tooltip}</TooltipContent>
         </Tooltip>
     );
 }
@@ -261,10 +268,12 @@ function DisabledTrigger({
     button,
     content,
     reason,
+    container,
 }: {
     button: ComponentProps<typeof Button>;
     content: ReactNode;
     reason: string;
+    container?: HTMLElement;
 }) {
     const id = useId();
     return (
@@ -284,7 +293,12 @@ function DisabledTrigger({
             <span id={id} hidden>
                 {reason}
             </span>
-            <PopoverContent side="top" initialFocus="none" className="w-auto max-w-xs px-2 py-1 text-xs">
+            <PopoverContent
+                side="top"
+                initialFocus="none"
+                container={container}
+                className="w-auto max-w-xs px-2 py-1 text-xs"
+            >
                 {reason}
             </PopoverContent>
         </Popover>

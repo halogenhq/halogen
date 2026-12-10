@@ -14,7 +14,7 @@ import {
 } from '@halogenhq/core';
 import { cn } from 'cn';
 import { CopyIcon } from 'lucide-react';
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { ColumnCellProps, RowLinkWrapper } from '@/components/columns/column-cell';
 import { forValue } from '@/components/columns/color';
 import { isBlank, Placeholder } from '@/components/columns/placeholder';
@@ -54,14 +54,17 @@ export const FONT_FAMILIES: Record<FontFamily, string> = { sans: 'font-sans', se
  * `default` as any other, or else the `placeholder`. `icon` leads the value, the record's `description` attribute
  * follows it, `tooltip`, or the date of `dateTooltip`, shows on hover or focus of the value, and `copyable` adds a copy
  * button. What the record's row carries for the cell (`cellState`) gives it a tooltip, a color, an icon or a
- * description of its own. `link` wraps the value, or the placeholder, in the row's link, which the value names.
+ * description of its own. `link` wraps the value, or the placeholder, in the row's link, which the value names. A
+ * `truncate` cell, such as a table's title, keeps its value and description to one line each, cut with an ellipsis,
+ * and shows the whole value in a tooltip while it is cut.
  */
 export function TextColumnCell({
     column,
     value,
     record,
     link,
-}: ColumnCellProps<TextColumn> & { link?: RowLinkWrapper }) {
+    truncate = false,
+}: ColumnCellProps<TextColumn> & { link?: RowLinkWrapper; truncate?: boolean }) {
     const t = useTranslator();
     const timeZone = useTimeZone();
     const locale = useFormattingLocale();
@@ -125,14 +128,17 @@ export function TextColumnCell({
             </ul>
         );
     } else {
-        // Wrapped text flows as lines, which `lineClamp` counts, rather than as a row of boxes.
+        // Wrapped text flows as lines, which `lineClamp` counts, rather than as a row of boxes, and so does cut text,
+        // whose last line the ellipsis ends.
         const layout = column.list
             ? 'flex flex-col items-start gap-1'
             : column.wrap
               ? 'block whitespace-normal break-words'
-              : 'inline-flex flex-wrap items-center gap-1';
-        content = (
-            <span className={cn(layout, type)} style={column.wrap ? clamp : undefined}>
+              : truncate
+                ? 'block truncate'
+                : 'inline-flex flex-wrap items-center gap-1';
+        const shown = (
+            <>
                 {limited.map((item, index) => (
                     <TextItem
                         key={index}
@@ -142,8 +148,16 @@ export function TextColumnCell({
                     />
                 ))}
                 {more}
-            </span>
+            </>
         );
+        content =
+            truncate && !tooltip && layout === 'block truncate' ? (
+                <CutText className={type}>{shown}</CutText>
+            ) : (
+                <span className={cn(layout, type)} style={column.wrap ? clamp : undefined}>
+                    {shown}
+                </span>
+            );
     }
     if (tooltip) {
         // Inside the row's link, the value itself shows the tooltip, since a link holds no button. Its line is shorter
@@ -151,7 +165,7 @@ export function TextColumnCell({
         content = (
             <Tooltip>
                 <TooltipTrigger
-                    className="relative hit-area cursor-default text-start"
+                    className={cn('relative hit-area cursor-default text-start', truncate && 'block max-w-full')}
                     render={link ? <span /> : undefined}
                 >
                     {content}
@@ -162,12 +176,15 @@ export function TextColumnCell({
     }
 
     return (
-        <span className="inline-flex items-center gap-1.5">
+        <span className={cn('inline-flex items-center gap-1.5', truncate && 'max-w-full')}>
             {icon && <Icon name={icon} className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
-            <span className="inline-flex flex-col items-start">
+            <span className={cn('inline-flex flex-col items-start', truncate && 'min-w-0 *:max-w-full')}>
                 {wrap(content)}
                 {!isBlank(descriptionValue) && (
-                    <span data-cell-description="" className="text-xs whitespace-normal text-muted-foreground">
+                    <span
+                        data-cell-description=""
+                        className={cn('text-xs text-muted-foreground', truncate ? 'truncate' : 'whitespace-normal')}
+                    >
                         {valueText(descriptionValue)}
                     </span>
                 )}
@@ -192,6 +209,40 @@ export function TextColumnCell({
                 >
                     <CopyIcon />
                 </Button>
+            )}
+        </span>
+    );
+}
+
+/**
+ * Text cut to its line, with an ellipsis, which shows whole in a tooltip while it is cut. Its line is measured as it
+ * draws and as it resizes, and only cut text holds a tooltip, whose hidden copy of the text the page would otherwise
+ * hold for every row.
+ */
+function CutText({ className, children }: { className?: string; children: ReactNode }) {
+    const line = useRef<HTMLSpanElement>(null);
+    const [cut, setCut] = useState(false);
+    useLayoutEffect(() => {
+        const element = line.current!;
+        setCut(element.scrollWidth > element.clientWidth);
+    });
+    useLayoutEffect(() => {
+        const element = line.current!;
+        const observer = new ResizeObserver(() => setCut(element.scrollWidth > element.clientWidth));
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
+    return (
+        <span ref={line} className={cn('block truncate', className)}>
+            {cut ? (
+                <Tooltip type="label">
+                    <TooltipTrigger className="cursor-default" render={<span />}>
+                        {children}
+                    </TooltipTrigger>
+                    <TooltipContent>{children}</TooltipContent>
+                </Tooltip>
+            ) : (
+                children
             )}
         </span>
     );

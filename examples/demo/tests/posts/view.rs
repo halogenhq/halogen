@@ -45,9 +45,12 @@ async fn a_moderator_sees_the_tags_and_comments_of_a_post_but_not_its_author(app
     // Moderators have no staff list, so the author's entry shows its placeholder.
     view.equals("record.user__name", json!(null))
         .equals("record.tags__handle", json!(["rust"]));
-    view.reload_only(&["lazyEntries.activity"])
+    view.reload_only(&["lazyEntries.dates-words-and-comments"])
         .await
-        .equals("lazyEntries.activity.values.comments.0.values.body", "First!");
+        .equals(
+            "lazyEntries.dates-words-and-comments.values.comments.0.values.body",
+            "First!",
+        );
     Ok(())
 }
 

@@ -10,6 +10,7 @@ import {
 import { markdownImage, withImageSources } from '@halogenhq/core/rich-content';
 import { uploadError, uploadFile, type UploadTarget } from '@halogenhq/core/upload';
 import { usePage } from '@inertiajs/react';
+import { matchesShortcut } from '@ui-sdk/core';
 import {
     BoldIcon,
     CodeXmlIcon,
@@ -33,6 +34,7 @@ import { EditorToolbar, ToolButton } from '@/components/fields/editor-toolbar';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldError } from '@/components/ui/field';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
 import { useTranslator } from '@/lib/i18n';
 
 /** A change to the text: `insert` replaces `from..to`, then the selection is `select`. */
@@ -150,8 +152,10 @@ export function MarkdownEditorField(props: Props) {
     };
 
     const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-        if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-        const tool = component.toolbarButtons.flat().find((tool) => tools[tool].key === event.key.toLowerCase());
+        const tool = component.toolbarButtons.flat().find((tool) => {
+            const key = tools[tool].key;
+            return key !== undefined && matchesShortcut(event.nativeEvent, `mod+${key}`);
+        });
         if (!tool) return;
         event.preventDefault();
         run(tool);
@@ -164,8 +168,8 @@ export function MarkdownEditorField(props: Props) {
                 value={tab}
                 onValueChange={(next) => next !== null && setTab(next)}
                 className={cn(
-                    'gap-0 overflow-hidden rounded-lg border border-input bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-1 focus-within:ring-ring dark:bg-input/30',
-                    error && 'border-destructive ring-destructive/20 dark:ring-destructive/40',
+                    'gap-0 overflow-hidden rounded-lg border border-input bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30',
+                    error && 'border-destructive ring-3 ring-destructive/20 dark:ring-destructive/40',
                     disabled && 'opacity-50',
                 )}
             >
@@ -193,7 +197,7 @@ export function MarkdownEditorField(props: Props) {
                             }}
                         />
                     )}
-                    <textarea
+                    <Textarea
                         ref={textarea}
                         id={id}
                         name={name}
@@ -210,7 +214,8 @@ export function MarkdownEditorField(props: Props) {
                         aria-invalid={!!error}
                         aria-describedby={ariaDescribedBy}
                         spellCheck
-                        className="block min-h-40 w-full resize-y bg-transparent px-3 py-2 font-mono text-sm outline-none field-sizing-content placeholder:text-muted-foreground"
+                        // The editor's frame draws the field's border and rings around its tabs, toolbar and text.
+                        className="block min-h-40 resize-y rounded-none border-0 bg-transparent px-3 py-2 font-mono text-sm focus-visible:ring-0 aria-invalid:ring-0 md:text-sm dark:bg-transparent"
                         style={{
                             minHeight: component.minHeight ?? undefined,
                             maxHeight: component.maxHeight ?? undefined,

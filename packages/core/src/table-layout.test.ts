@@ -120,6 +120,13 @@ describe("a draft of the viewer's layout", () => {
         expect(withMoved(defaultLayout(columns), names, 'title', -1).columnOrder).toEqual(names);
     });
 
+    it('moves a column past one that the table keeps in place, which is never its neighbour', () => {
+        const kept = { ...defaultLayout(columns), columnOrder: names };
+        const movable = names.filter((name) => name !== names[1]);
+        const moved = withMoved(kept, movable, names[2], -1);
+        expect(moved.columnOrder).toEqual([names[2], names[1], names[0], ...names.slice(3)]);
+    });
+
     it('shows or hides a column, and gives it a width within the bounds or its own again', () => {
         expect(withVisibility(defaultLayout(columns), 'title', false).columnVisibility.title).toBe(false);
         const wide = withWidth(defaultLayout(columns), 'title', 5000);

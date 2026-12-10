@@ -1,5 +1,6 @@
 import { translator, type AuthSetUpRequiredMultiFactorAuthenticationProps, type SharedProps } from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
+import { AuthLinkButton } from '@/components/auth-link';
 import { MultiFactorAuthentication } from '@/components/multi-factor-authentication';
 import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
@@ -23,12 +24,11 @@ export default function SetUpRequiredMultiFactorAuthentication({ multiFactorAuth
                     {t('auth.multi_factor.set_up.continue')}
                 </Button>
             ) : (
-                <Button
-                    variant="link"
+                <AuthLinkButton
                     onClick={() => router.post(`${panel.path}/logout`, {}, { onSuccess: () => router.flushAll() })}
                 >
                     {t('layout.user_menu.logout')}
-                </Button>
+                </AuthLinkButton>
             )}
         </div>
     );

@@ -10,8 +10,9 @@ import {
 import { currencyAffix, numberInputText, readNumber } from '@halogenhq/core/number-input';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { stepBy, stepFromKey } from '@ui-sdk/core/number';
+import { PasswordInput, PasswordInputControl, PasswordInputToggle } from '@ui-sdk/react/password-input';
 import { CopyIcon, EyeIcon, EyeOffIcon } from 'lucide-react';
-import { useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import { useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { AffixActions, useHasAffixActions } from '@/components/fields/form-actions';
 import { controlState, groupControlState } from '@/components/fields/control-state';
@@ -43,9 +44,10 @@ const MUTED_SUFFIX = 'self-stretch rounded-e-[inherit] border-s border-input bg-
  * An amount of money also shows its currency's symbol where the locale writes it, and groups the amount at the
  * currency's decimal places once the input loses focus, as a money mask groups it with its own separators whatever the
  * locale; a pattern mask types its fixed characters for the user. A
- * password always starts empty, since the record never sends it, and with `revealable` a button shows and hides what
- * the user typed. The prefix, its icon and the prefix actions show before the input, and the suffix's icon, the suffix,
- * the copy button and the suffix actions after it, the prefix and the suffix as muted add-ons.
+ * password always starts empty, since the record never sends it, and with `revealable` it is UI SDK's Password Input,
+ * whose toggle shows and hides what the user typed, keeps the caret, and hides it again as its form submits. The
+ * prefix, its icon and the prefix actions show before the input, and the suffix's icon, the suffix, the copy button and
+ * the suffix actions after it, the prefix and the suffix as muted add-ons.
  */
 export function TextInputField(props: FieldProps<TextInput>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
@@ -60,7 +62,6 @@ export function TextInputField(props: FieldProps<TextInput>) {
     const spins = isNumber && !money;
     const isPassword = component.type === 'password';
     const revealable = isPassword && !!component.revealable;
-    const [revealed, setRevealed] = useState(false);
     const t = useTranslator();
     const locale = useFormattingLocale();
     const read = (text: string) => (money ? parseMoney(text, money) : readNumber(text, locale, currency));
@@ -76,7 +77,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
     const input = {
         id,
         name,
-        type: (isPassword && revealed) || isNumber ? 'text' : (component.type ?? 'text'),
+        type: isNumber ? 'text' : (component.type ?? 'text'),
         required,
         disabled,
         readOnly: readOnly ?? undefined,
@@ -132,43 +133,69 @@ export function TextInputField(props: FieldProps<TextInput>) {
         </InputGroupButton>
     );
 
+    // A revealable password is Password Input's: it holds the value and the field's state, and sets the input's type.
+    const { type: _type, value: text, onChange: _change, name: _name, required: _required, ...control } = input;
+    const group = (children: ReactNode) =>
+        revealable ? (
+            <PasswordInput
+                value={text}
+                onValueChange={(next) => onChange(textValue(component, next))}
+                name={name}
+                required={required}
+                disabled={disabled}
+                readOnly={readOnly ?? undefined}
+                autoComplete={input.autoComplete}
+                render={
+                    <InputGroup
+                        aria-disabled={disabled || undefined}
+                        className={controlState({ readOnly, disabled })}
+                    />
+                }
+            >
+                <PasswordInputControl
+                    render={<InputGroupInput {...control} className={groupControlState({ disabled })} />}
+                />
+                {children}
+            </PasswordInput>
+        ) : (
+            // A disabled group is inactive as a whole, its prefix and suffix included.
+            <InputGroup aria-disabled={disabled || undefined} className={controlState({ readOnly, disabled })}>
+                <InputGroupInput {...input} className={groupControlState({ disabled })} />
+                {children}
+            </InputGroup>
+        );
+
     return (
         <Field data-invalid={!!error}>
             <FieldHeading component={component} id={id} />
             {prefixText || suffixText || prefixIcon || suffixIcon || revealable || copy || hasActions ? (
-                // A disabled group is inactive as a whole, its prefix and suffix included.
-                <InputGroup aria-disabled={disabled || undefined} className={controlState({ readOnly, disabled })}>
-                    <InputGroupInput {...input} className={groupControlState({ disabled })} />
-                    {(prefixText || prefixIcon) && (
-                        <InputGroupAddon align="inline-start" className={cn(prefixText && MUTED_PREFIX)}>
-                            {prefixText && <InputGroupText>{prefixText}</InputGroupText>}
-                            {prefixIcon && <Icon name={prefixIcon} aria-hidden="true" />}
-                        </InputGroupAddon>
-                    )}
-                    <AffixActions actions={prefixActions} align="inline-start" />
-                    {(suffixText || suffixIcon || revealable || copy) && (
-                        <InputGroupAddon align="inline-end" className={cn(suffixText && MUTED_SUFFIX)}>
-                            {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" />}
-                            {suffixText && <InputGroupText>{suffixText}</InputGroupText>}
-                            {copy}
-                            {revealable && (
-                                <InputGroupButton
-                                    size="icon-xs"
-                                    aria-label={t(
-                                        revealed ? 'forms.fields.password.hide' : 'forms.fields.password.show',
-                                    )}
-                                    aria-controls={id}
-                                    aria-pressed={revealed}
-                                    disabled={disabled}
-                                    onClick={() => setRevealed((shown) => !shown)}
-                                >
-                                    {revealed ? <EyeOffIcon /> : <EyeIcon />}
-                                </InputGroupButton>
-                            )}
-                        </InputGroupAddon>
-                    )}
-                    <AffixActions actions={suffixActions} align="inline-end" />
-                </InputGroup>
+                group(
+                    <>
+                        {(prefixText || prefixIcon) && (
+                            <InputGroupAddon align="inline-start" className={cn(prefixText && MUTED_PREFIX)}>
+                                {prefixText && <InputGroupText>{prefixText}</InputGroupText>}
+                                {prefixIcon && <Icon name={prefixIcon} aria-hidden="true" />}
+                            </InputGroupAddon>
+                        )}
+                        <AffixActions actions={prefixActions} align="inline-start" />
+                        {(suffixText || suffixIcon || revealable || copy) && (
+                            <InputGroupAddon align="inline-end" className={cn(suffixText && MUTED_SUFFIX)}>
+                                {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" />}
+                                {suffixText && <InputGroupText>{suffixText}</InputGroupText>}
+                                {copy}
+                                {revealable && (
+                                    <PasswordInputToggle
+                                        aria-label={t('forms.fields.password.show')}
+                                        render={<InputGroupButton size="icon-xs" />}
+                                    >
+                                        {(state) => (state.visible ? <EyeOffIcon /> : <EyeIcon />)}
+                                    </PasswordInputToggle>
+                                )}
+                            </InputGroupAddon>
+                        )}
+                        <AffixActions actions={suffixActions} align="inline-end" />
+                    </>,
+                )
             ) : (
                 <Input {...input} className={controlState({ readOnly, disabled })} />
             )}

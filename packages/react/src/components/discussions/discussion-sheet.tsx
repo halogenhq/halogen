@@ -11,13 +11,14 @@ import {
     writeLastSeen,
 } from '@halogenhq/core/discussions';
 import { useRemember, usePoll } from '@inertiajs/react';
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@ui-sdk/react/dialog';
+import { DialogContent } from '@ui-sdk/react/dialog';
 import { announce } from '@ui-sdk/core';
 import { XIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DiscussionComposer } from '@/components/discussions/discussion-composer';
 import { DiscussionMessage } from '@/components/discussions/discussion-message';
 import { Button } from '@/components/ui/button';
+import { Sheet, SheetClose, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { useTranslator } from '@/lib/i18n';
 
 /**
@@ -182,18 +183,20 @@ export function DiscussionSheet({
     }
 
     return (
-        <Dialog open modal={false} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="fixed inset-0 z-50 flex flex-col bg-popover text-sm text-popover-foreground shadow-lg sm:inset-y-0 sm:end-0 sm:start-auto sm:w-full sm:max-w-md sm:border-s">
+        <Sheet open modal={false} onOpenChange={(open) => !open && onClose()}>
+            {/*
+              The registry's SheetContent always draws a backdrop, which would cover the page that a non-modal sheet
+              leaves usable, so the sheet's content is UI SDK's, without one, as its non-modal dialog is documented.
+            */}
+            <DialogContent className="fixed inset-0 flex flex-col bg-popover text-sm text-popover-foreground shadow-lg sm:inset-y-0 sm:end-0 sm:start-auto sm:w-full sm:max-w-md sm:border-s">
                 <div className="flex items-start gap-2 border-b p-4">
                     <div className="min-w-0 flex-1">
-                        <DialogTitle className="text-base font-medium">{t('discussions.title')}</DialogTitle>
-                        <DialogDescription className="text-muted-foreground">
-                            {t('discussions.description')}
-                        </DialogDescription>
+                        <SheetTitle>{t('discussions.title')}</SheetTitle>
+                        <SheetDescription>{t('discussions.description')}</SheetDescription>
                     </div>
-                    <DialogClose render={<Button variant="ghost" size="icon-sm" aria-label={t('layout.close')} />}>
-                        <XIcon aria-hidden />
-                    </DialogClose>
+                    <SheetClose render={<Button variant="ghost" size="icon-sm" aria-label={t('layout.close')} />}>
+                        <XIcon aria-hidden="true" />
+                    </SheetClose>
                 </div>
                 <div className="flex-1 overflow-y-auto p-4">
                     {before && (
@@ -265,6 +268,6 @@ export function DiscussionSheet({
                     )}
                 </div>
             </DialogContent>
-        </Dialog>
+        </Sheet>
     );
 }

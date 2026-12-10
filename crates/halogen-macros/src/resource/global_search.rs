@@ -352,12 +352,12 @@ pub(super) fn global_search(
                     let page = <#resource as ::halogen::ModelResource>::record_url(record, page)?;
                     let title: ::std::string::String = #title;
                     let custom: ::core::option::Option<::std::string::String> = #url;
-                    let details: ::std::vec::Vec<(&'static str, ::std::string::String)> = #details;
+                    let details: ::std::vec::Vec<(::halogen::i18n::Label, ::std::string::String)> = #details;
                     results.extend(global.result(slug, record, title, (page, custom), details, &actions));
                 }
                 ::core::result::Result::Ok(::core::option::Option::Some(::halogen::schema::GlobalSearchResultGroup {
                     resource: ::std::string::String::from(slug),
-                    label: ::core::clone::Clone::clone(&self.labels.plural_model_label),
+                    label: ::core::clone::Clone::clone(&self.labels.navigation_label),
                     results,
                 }))
             })

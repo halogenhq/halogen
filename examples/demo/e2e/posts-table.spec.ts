@@ -106,7 +106,8 @@ test('the posts table', async ({ page, browser, run }) => {
     // from its typed schema and draws through the form renderer and its fields (P14 T14.7: 297.3 KB). The form renderer
     // loads each control and layout beyond the basic ones from a chunk of its own, so the login form loads its text
     // inputs and checkbox alone (P6, P28, P29, P48: about 372 KB with the wave's controls in the first load, 225.8 KB
-    // after the split).
+    // after the split). The UI and UX polish grew it with UI SDK's password input, the field and form store's fixes and
+    // the popups' placement (P68: 238.6 KB before, 247.0 KB after).
     await page.goto('/admin/login');
     await page.getByLabel('Email address').waitFor();
     let initial = 0;
@@ -119,7 +120,7 @@ test('the posts table', async ({ page, browser, run }) => {
         [...scripts].some((url) => new URL(url).pathname === '/build/halogen-extensions.js'),
         "the first load includes the demo's asset module",
     ).toBe(true);
-    expect(initial, 'the first load needs under 240 KB of gzipped JavaScript').toBeLessThan(240 * 1024);
+    expect(initial, 'the first load needs under 250 KB of gzipped JavaScript').toBeLessThan(250 * 1024);
     await logIn(page);
 
     // The sidebar stays mounted across visits.
@@ -269,12 +270,12 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     const defaultHeight = await rowHeight();
     const manager = page.getByRole('dialog', { name: 'Columns' });
 
-    // Hide the slug, pin the title, move the category ahead of the author, widen the stage and give the rows room, in
-    // the manager's modal, which applies them together.
+    // Hide the slug, move the category ahead of the author, widen the stage and give the rows room, in the manager's
+    // modal, which applies them together. The title, the row's link, stays pinned, and its pin is locked.
     await page.getByRole('button', { name: 'View', exact: true }).click();
     await page.getByRole('button', { name: 'Columns' }).click();
     await manager.getByRole('checkbox', { name: 'Slug' }).click();
-    await manager.getByRole('button', { name: 'Pin Title' }).click();
+    await expect(manager.getByRole('button', { name: 'Pin Title' })).toBeDisabled();
     await manager.getByRole('button', { name: 'Move Category up' }).click();
     const width = manager.getByRole('spinbutton', { name: 'Width of Stage' });
     await width.fill('240');

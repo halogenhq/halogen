@@ -364,11 +364,11 @@ async fn a_cover_too_narrow_or_off_its_shape_is_refused_at_upload_and_on_save(ap
     for (file, message) in [
         (
             Attachment::fake_image("small.png", 320, 180),
-            "The file field must be at least 640 pixels wide.",
+            "The cover field must be at least 640 pixels wide.",
         ),
         (
             Attachment::fake_image("square.png", 800, 800),
-            "The file field must have an aspect ratio of 16:9.",
+            "The cover field must have an aspect ratio of 16:9.",
         ),
     ] {
         upload(&app, &author, "cover", file)

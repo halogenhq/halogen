@@ -57,6 +57,8 @@ test("a post's rich content", async ({ page, run }) => {
     await toolbar.getByRole('button', { name: 'Link', exact: true }).click();
     await page.getByLabel('Link address').fill('https://theforge.example/guides');
     await page.getByRole('button', { name: 'Apply', exact: true }).click();
+    // The link's popover closes over the editor, which the next click would otherwise land on.
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(editor.getByRole('link'), 'the link applies to the selection').toHaveAttribute(
         'href',
         'https://theforge.example/guides',

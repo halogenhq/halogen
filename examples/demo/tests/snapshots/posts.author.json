@@ -537,20 +537,7 @@
       },
       {
         "component": "IconEntry",
-        "colors": [
-          {
-            "value": "public",
-            "color": "success"
-          },
-          {
-            "value": "members",
-            "color": "info"
-          },
-          {
-            "value": "private",
-            "color": "gray"
-          }
-        ],
+        "iconOnly": true,
         "name": "visibility",
         "label": "Visibility",
         "icons": [
@@ -565,6 +552,34 @@
           {
             "value": "private",
             "icon": "lock"
+          }
+        ],
+        "colors": [
+          {
+            "value": "public",
+            "color": "success"
+          },
+          {
+            "value": "members",
+            "color": "info"
+          },
+          {
+            "value": "private",
+            "color": "gray"
+          }
+        ],
+        "labels": [
+          {
+            "value": "public",
+            "label": "Public"
+          },
+          {
+            "value": "members",
+            "label": "Members"
+          },
+          {
+            "value": "private",
+            "label": "Private"
           }
         ]
       },
@@ -701,9 +716,9 @@
             }
           }
         ],
-        "heading": "Activity",
+        "heading": "Dates, words and comments",
         "collapsible": true,
-        "lazy": "activity"
+        "lazy": "dates-words-and-comments"
       }
     ]
   },

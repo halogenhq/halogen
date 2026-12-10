@@ -1,5 +1,5 @@
 import { HALOGEN_CHANGE, HALOGEN_LAYOUT, type HalogenLayoutDetail } from '@halogenhq/core';
-import { defineHalogenElement } from '@halogenhq/core/registry';
+import { defineHalogenElement, registeredElement } from '@halogenhq/core/registry';
 import { createElement, use } from 'react';
 import { UnknownComponent } from '@/components/host-component';
 
@@ -21,7 +21,11 @@ type Props = {
  * `focusout`, which React's `onBlur` listens to.
  */
 export function HostElement({ name, props, onLayout }: Props) {
-    const tag = use(defineHalogenElement(name));
+    // An element the platform has already, such as a render hook's that the page waited for, renders without suspending.
+    // A page's still suspends once: it announces its layout as it connects, which the layout takes only once mounted.
+    const element = registeredElement(name);
+    const isDefined = !onLayout && element !== undefined && customElements.get(element.tag) !== undefined;
+    const tag = isDefined ? element.tag : use(defineHalogenElement(name));
     if (!tag) return <UnknownComponent name={name} />;
     const { id, title, ariaDescribedBy, onChange, onBlur, ...properties } = props as Record<string, unknown>;
     return createElement(tag, {

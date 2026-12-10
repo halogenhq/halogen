@@ -64,7 +64,7 @@ test('New post paints the empty form before the create page arrives', async ({ p
     );
     await page.evaluate(() => new Promise(requestAnimationFrame));
     releaseComponent();
-    await expect(page.getByRole('heading', { name: 'Create Post' }), 'the page shows at once').toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Create post' }), 'the page shows at once').toBeVisible();
     await expect(page.getByLabel('Title', { exact: true }), 'with its empty form').toHaveValue('');
     await expect(page, 'the address is the create page').toHaveURL(/\/admin\/forge\/posts\/create$/);
 
