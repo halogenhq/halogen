@@ -20,13 +20,13 @@ Halogen publishes four Rust crates under one version, with signatures and trait 
 | `halogen-schema` | The versioned schema types that the builders produce and the renderer draws, and the props of each page. `halogen` re-exports it as `halogen::schema`. | [docs.rs/halogen-schema](https://docs.rs/halogen-schema/latest/halogen_schema/) |
 | `halogen-macros` | The attribute and derive macros. `halogen` re-exports each of them, so an application never depends on this crate. | [docs.rs/halogen-macros](https://docs.rs/halogen-macros/latest/halogen_macros/) |
 
-An application normally depends on `halogen` and `halogen-react`; the former re-exports the schema and macros. [Installation](../getting-started/installation.md) shows the dependency declarations.
+An application depends on `halogen` and `halogen-react`; the former re-exports the schema and macros. [Installation](../getting-started/installation.md) shows the dependency declarations.
 
 ## Modules of `halogen`
 
 | Module | What it holds |
 |---|---|
-| `halogen` (root) | The panel, its ID types, the traits of resources, pages, dashboards, plugins, tenants and renderers, and the types the builders share. See [The crate root](#the-crate-root). |
+| `halogen` (root) | The panel, its ID types, the traits of resources and their capabilities, pages, dashboards, plugins, tenants and renderers, and the types the builders share. See [The crate root](#the-crate-root). |
 | `halogen::action` | Actions, bulk actions, resource actions, form actions, the built-in actions, `ActionGroup`, `ActionResult` and outcomes. See [Actions](../actions/index.md). |
 | `halogen::activity_log` | The activity log's store and its entries. See [Keep an activity log](../realtime-and-collaboration/activity-log.md). |
 | `halogen::auth` | The login pages as types, registration, the profile, email change, impersonation, social login and multi-factor authentication. See [Users and access](../users-and-access/index.md). |
@@ -66,7 +66,8 @@ Commonly used types are available directly from `halogen`:
 | Group | Items |
 |---|---|
 | Panels | `Panel`, `PanelId`, `Admin`, `is_panel`, `any_user`, `HalogenServiceProvider` |
-| Resources | `Resource`, `ModelResource`, `ResourceAbility`, `RecordAbility`, `ResourcePage`, `RedirectPage`, `SoftDeletes`, `ParentRecord`, `HeadingPage`, `CreateUsing`, `CreateWrite`, `SaveUsing`, `SaveWrite`, `DeleteUsing`, `DeleteWrite` |
+| Resources | `ModelResource`, `ResourceAbility`, `RecordAbility`, `ResourcePage`, `RedirectPage`, `SoftDeletes`, `ParentRecord`, `HeadingPage`, `CreateUsing`, `CreateWrite`, `SaveUsing`, `SaveWrite`, `DeleteUsing`, `DeleteWrite` |
+| Resource capabilities | `Resource`, `ResourceIdentity`, `ResourceNavigation`, `ResourceSchema`, `ResourceReads`, `ResourceAuthorization`, `ResourceActions`, `ResourceWrites`, `ResourceExports`, `ResourceImports`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceActivityLog`, `ResourceDiscussions` |
 | Pages | `Page`, `PanelPage`, `RecordPage`, `NestedResource`, `PageOptions`, `PageTable`, `SubNavigation`, `SubNavigationPage`, `Dashboard`, `Cluster` |
 | Actions | `Action`, `ActionDefinition`, `ActionResult`, `BulkAction`, `BulkCollectionAction`, `Input`, `RowPatch`, `Skip`, `Fail` |
 | Navigation | `NavigationGroup`, `NavigationItem`, `NavigationBuilder`, `MenuItem`, `Badge`, `Sidebar` |
@@ -79,7 +80,11 @@ Commonly used types are available directly from `halogen`:
 | Extending | `Plugin`, `AssetModule`, `ModuleTarget`, `RenderHook`, `HookComponent`, `HookRegistration`, `Renderer`, `CustomElements`, `TS` |
 | Column kinds | `ModelColumn`, `HasRelation`, `Text`, `Numeric`, `Boolean`, `DateTime`, `Time`, `TextList`, `TextMap`, `FilePath`, `FileNames`, `RichContent`, `Code`, `Searchable`, `TextInputValue`, `SliderValue`, `Ternary`, `IntoModelColumns` |
 
-`TS`, `HookComponent` and `HookRegistration` require `custom-components`. Halogen implements `ModelColumn` for every column that Laravel for Rust's `#[model]` declares and `HasRelation` for every relation, so a model needs no declaration of its own. The column-kind traits constrain builders to compatible column types. For example, `Toggle::new(Product::name)` fails because `String` doesn't satisfy the boolean component's bound.
+`TS`, `HookComponent` and `HookRegistration` require `custom-components`.
+
+`#[halogen::resource]` implements a resource's capabilities, each a trait of its own, on the resource's type: who it is (`ResourceIdentity`, its slug, labels, model and place in the panel), its sidebar item and headings, its schema, its reads, what its policy allows and its actions' runs, and, when it has them, its writes, export, import, global search, tenant ownership, activity log and discussions. `Resource<U>` hands the panel one object per capability through its accessors, such as `reads()` and `identity()`, and those of the optional capabilities return an `Option`. Your code declares resources and never implements these traits. A test calls a resource's method directly by importing its capability, as `use halogen::ResourceImports;` brings `CustomerResource::new().importer()` into scope.
+
+Halogen implements `ModelColumn` for every column that Laravel for Rust's `#[model]` declares and `HasRelation` for every relation, so a model needs no declaration of its own. The column-kind traits constrain builders to compatible column types. For example, `Toggle::new(Product::name)` fails because `String` doesn't satisfy the boolean component's bound.
 
 ## The macros
 
@@ -102,7 +107,7 @@ Use macros through their `halogen` paths:
 
 ## Reading docs.rs
 
-Open the type you hold to inspect its methods. [`halogen::form::TextInput`](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html) lists both shared field options and input-specific methods. Methods restricted to a column kind carry a bound or appear in a separate `impl`, such as `TextInput<M, V, Masked>`.
+Open the type you hold to inspect its methods. [`halogen::form::TextInput`](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html) lists both shared field options and input-specific methods. Methods restricted to a column kind carry a bound or appear in a separate `impl`, such as `TextInput<M, V, Masked>`. A resource's generated methods appear under the capability traits that its type implements, such as [`ResourceImports`](https://docs.rs/halogen/latest/halogen/trait.ResourceImports.html).
 
 Select the release matching `Cargo.lock`. The docs.rs build enables default features and PostgreSQL, so it omits `SearchMode::Engine`. [Cargo features](cargo-features.md) lists the available gates. Generate local documentation with the features your application uses:
 
