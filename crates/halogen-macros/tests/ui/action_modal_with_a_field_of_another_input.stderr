@@ -9,7 +9,7 @@ error[E0277]: `halogen::form::TextInput<ArchiveInput, std::string::String>` isn'
    = note: a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`
 help: the trait `FormComponent<PublishInput>` is not implemented for `halogen::form::TextInput<ArchiveInput, std::string::String>`
       but trait `FormComponent<ArchiveInput>` is implemented for it
-  --> $WORKSPACE/crates/halogen/src/form/field.rs
+  --> $WORKSPACE/crates/halogen/src/form/field/macros.rs
    |
    |         impl<M: 'static $($(, $v: 'static)+)?> $crate::form::FormComponent<M> for $ty<M $($(, $v)+)?> {
    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
