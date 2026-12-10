@@ -442,7 +442,7 @@ impl<'a> FormActions<'a> {
             return Err(laravel::abort(403));
         }
         crate::auth::confirmation::require::<U>(action, None).await?;
-        super::throttle(server.rate_limit.as_ref(), user, &format!("form:{scope}|{name}")).await?;
+        super::run::throttle(server.rate_limit.as_ref(), user, &format!("form:{scope}|{name}")).await?;
         let mut state = self.reach.state(input);
         let panel = crate::panel::current::<U>().await?;
         let (notification, redirect) = (server.handle)(&mut state, erased).await?.into_visit(&*panel)?;
