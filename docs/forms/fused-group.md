@@ -1,6 +1,6 @@
 ---
 title: FusedGroup
-description: Several fields fused into one control under one label, such as a postal code and a city, each still validated and written on its own.
+description: Several fields joined into one control on one row, such as a postal code and a city, each validated and written on its own.
 type: reference
 related:
   - forms/grid-and-flex
@@ -12,7 +12,7 @@ prerequisites:
 filament: FusedGroup
 ---
 
-`FusedGroup` places several fields inside one shared box with a single visible label.
+`FusedGroup` joins several fields into one control on one row, under a single visible label.
 
 ## Usage
 
@@ -60,7 +60,7 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-Shop joins each address's postal code and city. The controls retain separate accessible labels, validation rules and saved values. Errors appear beneath the box with their individual paths, such as `addresses.0.city`.
+Shop joins each address's postal code and city: the postal code takes one of three columns and the city the other two. The controls keep their own accessible labels, validation rules and saved values. Their errors appear together beneath the box, each under its own path, such as `addresses.0.city`.
 
 ## Options
 
@@ -68,9 +68,17 @@ Shop joins each address's postal code and city. The controls retain separate acc
 |---|---|---|
 | [`new`](#new) | `impl Into<String>` | Creates the group under its label |
 | [`schema`](#schema) | fields | Sets the fused fields |
-| [`columns`](#columns) | `impl Into<Columns>` | Sets the columns the fields share |
+| [`columns`](#columns) | `u8` | Sets the columns of the fields' row |
 | [`column_span`](#column_span), [`column_start`](#column_start), [`column_order`](#column_order) | `Responsive` | Its place in its parent's grid |
 | `hidden_on`, `visible_when`, `hidden_when`, `visible_to` | | Shows and hides it as a [section](section-and-fieldset.md#visibility) does |
+
+## One control on one row
+
+The fields of a group share one row at every width the form gives them, as one control does. Their boxes join into one: the inner borders overlap, only the outer corners are rounded, and the row draws a single focus ring around the whole control while any of its fields has the keyboard's focus. A field that fails validation turns the row's ring to the danger colour, and the field's own border shows which part failed.
+
+Where the group's container is narrower than 20rem, one row can't hold the fields. There they stack as separate fields, each with its own border, corners and focus ring, rather than two boxes sharing one border.
+
+Each field's label stays for screen readers, and each control reads its own error through `aria-describedby`. The list of errors under the box is for sighted users.
 
 ## Fields and placement
 
@@ -88,7 +96,7 @@ Shop joins each address's postal code and city. The controls retain separate acc
 
 ### `columns`
 
-`FusedGroup::columns` accepts numeric or responsive counts using [`Grid`](grid-and-flex.md#columns) sizing. Children span one column unless they set a span. Without a count, the group gives each child an equal column in one row.
+`FusedGroup::columns` sets how many columns the fields' row has, at least one. The row keeps that count at every container width, unlike a [`Grid`](grid-and-flex.md#columns), whose columns step down as its container narrows. Each field spans one column unless it sets `column_span`, as the city's `column_span(2)` does beside the postal code. Without `columns`, each field takes an equal column.
 
 [`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.columns)
 
@@ -116,7 +124,7 @@ The group passes [section visibility restrictions](section-and-fieldset.md#visib
 
 ## Testing
 
-Submit the address fields through [`FormData`](../testing/forms.md). The city rule still reports the indexed child path even though its input shares a box:
+Submit the address fields through [`FormData`](../testing/forms.md). The city rule reports the indexed child path even though its input shares a box:
 
 ```rust,no_run,test_harness {title="tests/customers.rs"}
 use app::admin::resources::CustomerResource;

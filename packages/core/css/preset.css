@@ -21,6 +21,7 @@
 @import './patterns/status-badge.css';
 @import './patterns/responsive-dialog.css';
 @import './patterns/tile-grid.css';
+@import './patterns/fused-group.css';
 
 @custom-variant dark (&:is(.dark *));
 

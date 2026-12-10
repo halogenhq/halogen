@@ -559,7 +559,7 @@ Resources provide list, create and edit pages unless configured otherwise. These
 | `Toggle::default` | Meetup `online`, `default(false)` | The create page's conditions read its default. | [Fields](../../docs/forms/select.md) |
 | `Checkbox`, `visible_to` | Post `featured`, `visible_to(PostPolicy::feature)` | Featuring a post is the editors' call. | [Fields](../../docs/forms/field-authorization.md) |
 | `Checkbox::accepted` | Post `cover_licensed`, `visible_when(field(Post::cover).filled())` | Uploading a cover takes the rights to it. | [Fields](../../docs/forms/select.md) |
-| `ToggleButtons::options`, `colors`, `icons`, `grouped`, `default` | Post `stage`; Meetup `kind` | A post's stage keeps one color and one icon on the form's buttons, the list's badges and the View page, all three taken from its enum. | [Fields](../../docs/forms/select.md) |
+| `ToggleButtons::options`, `colors`, `icons`, `grouped`, `default` | Post `stage`, joined buttons that stack rather than wrap in a narrow column; Meetup `kind`; `e2e/joined-controls.spec.ts` | A post's stage keeps one color and one icon on the form's buttons, the list's badges and the View page, all three taken from its enum. | [Fields](../../docs/forms/select.md) |
 | `ToggleButtons::multiple`, `tooltips`, `hidden_button_labels` | Venue `amenities`; `tests/events/venues.rs` | Wi-Fi, step-free access, a projector and parking read as their icons alone, each named by its tooltip and to a screen reader. | [Fields](../../docs/forms/select.md) |
 | `ToggleButtons::boolean` | Issue `track_opens` | | [Fields](../../docs/forms/select.md) |
 | `options_from` | Post `subcategory_id`, from `category_id` | The subcategory belongs to the chosen category. | [Fields](../../docs/forms/relationship-select.md) |
@@ -653,7 +653,7 @@ Resources provide list, create and edit pages unless configured otherwise. These
 | `Wizard`, `Step::description`, `Step::icon`, `skippable_on(Operation::Edit)` | The Issue form: Compose, Sections, Schedule | A campaign comes together step by step, and Precognition validates each step; an issue that exists has been through them all. | [Fields](../../docs/forms/wizard.md) |
 | `prime::UnorderedList` | The Issue's Schedule step | The checks before an issue goes out, which can't be taken back. | [Fields](../../docs/forms/content.md) |
 | `Fieldset`, `columns` | The venue's "Address" | | [Fields](../../docs/forms/layout.md) |
-| `FusedGroup` | The venue's postal code and city | An envelope reads them together, as one line. | [Fields](../../docs/forms/layout.md) |
+| `FusedGroup`, `columns(3)` with the city's `column_span(2)` | The venue's postal code and city, one control on one row at every width with one focus ring, stacked on a narrow column; `e2e/joined-controls.spec.ts` | An envelope reads them together, as one line. | [Fields](../../docs/forms/fused-group.md) |
 | `visible_to` on a layout | The Staff form's "API access" section, in its Security tab | Only an admin hands out or rotates a token, so nobody else receives the section or its field. | [Fields](../../docs/forms/layout.md) |
 | `Fieldset::without_border` | The meetup's "Discovery" (`topics`, `keywords`) | | [Fields](../../docs/forms/layout.md) |
 | `Group`, `columns`, `visible_when` | The meetup's times, in two columns; its online group | | [Fields](../../docs/forms/conditions.md) |
