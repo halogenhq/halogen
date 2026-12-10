@@ -54,7 +54,9 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
     };
 
     return (
-        <FieldSet data-invalid={!!error}>
+        // A fieldset is at least as wide as its content, so without `min-w-0` the joined row would widen the field
+        // past its column rather than stack.
+        <FieldSet data-invalid={!!error} className="min-w-0">
             <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
             <ToggleGroup
                 ref={group}
