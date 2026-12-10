@@ -48,7 +48,7 @@ export function DataTableView(props: Props) {
             {sortable && <SortSelect {...props} />}
             {!!table.groups?.length && <GroupSelect {...props} />}
             {(props.columnManager || props.savedViews) && (
-                <div className="flex flex-wrap gap-2 *:flex-1">
+                <div className="flex flex-wrap gap-2 [&>:not([popover])]:flex-1">
                     {props.columnManager && (
                         <ColumnManager
                             {...props.columnManager}

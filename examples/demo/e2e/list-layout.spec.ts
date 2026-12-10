@@ -1,10 +1,11 @@
-// The lists as a browser lays them out, which jsdom can't: sortable headers keep the header row's type and line up
-// with their cells (UX-043), and number no sort level while the first has no header (UX-042); a cut title ends in an
+// The lists as a browser lays them out, which jsdom can't: sortable headers keep the header row's type and line up with
+// their cells (UX-043), and number no sort level while the first has no header (UX-042); a cut title ends in an
 // ellipsis (UX-015); a striped row and the row under the pointer differ (UX-044); the toolbar's controls share one
 // height (UX-045); a row's joined actions round their last corner (UX-036); the column manager lists the kept title
-// first and names its icons (UX-035, UX-073); a phone's cards keep their actions on the first line, their meta on one
-// baseline and their targets whole (UX-037 to UX-040); the query builder offers one Or block per group (UX-041); and
-// the import's selects line up under a formatted row limit (UX-074). It changes no data.
+// first, names its icons and isn't stretched by the View's row of buttons (UX-035, UX-073, UX-012); a phone's cards
+// keep their actions on the first line, their meta on one baseline and their targets whole (UX-037 to UX-040); the
+// query builder offers one Or block per group (UX-041); and the import's selects line up under a formatted row limit
+// (UX-074). It changes no data.
 import type { Locator } from '@playwright/test';
 
 import { expect, logIn, test } from './support';
@@ -81,6 +82,10 @@ test('a cut title and the column manager', async ({ page }) => {
         'title',
     );
     await expect(columns.first().getByRole('button', { name: 'Pin Title' })).toHaveAttribute('aria-pressed', 'true');
+    const grow = await page
+        .getByRole('list', { name: 'Columns' })
+        .evaluate((list) => getComputedStyle(list.closest('[popover]')!).flexGrow);
+    expect(grow, 'the View’s row of buttons doesn’t stretch the open manager').toBe('0');
     await page.getByRole('button', { name: 'Pin ID' }).hover();
     await expect(page.getByRole('tooltip', { name: 'Pin ID' }), 'an icon’s button shows its name').toBeVisible();
 });
