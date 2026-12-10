@@ -37,7 +37,8 @@ test("the issue wizard's steps are one tab stop, and a failed Next focuses the f
     await expect(compose).toHaveAttribute('tabindex', '0');
     await expect(sections, "a step the user hasn't reached says so").toHaveAttribute('aria-disabled', 'true');
     await expect(sections, 'and stays out of the tab order').toHaveAttribute('tabindex', '-1');
-    await expect(sections).not.toBeDisabled();
+    // Playwright counts `aria-disabled` as disabled; the step only isn't the native kind, which takes no focus.
+    await expect(sections).not.toHaveAttribute('disabled');
 
     await compose.focus();
     await page.keyboard.press('ArrowRight');
@@ -86,7 +87,7 @@ test("a staff member's flat Security sections keep their header and footer apart
 }) => {
     await logIn(page);
     await page.goto('/admin/forge/staff/2/edit?tab=security');
-    const password = page.getByRole('region', { name: 'Password' });
+    const password = page.getByRole('group', { name: 'Password' });
     const description = password.getByText('Leave it blank to keep the current one.');
     const field = password.getByLabel('Password', { exact: true });
     const gap = (await box(field)).y - ((await box(description)).y + (await box(description)).height);
@@ -104,7 +105,7 @@ test("a meetup's Agenda scrolls on a phone with every column usable, and a new s
     await logIn(page);
     await page.goto('/admin/forge/meetups/6/edit');
 
-    const agenda = page.getByRole('table', { name: 'Agenda' });
+    const agenda = page.getByRole('group', { name: 'Agenda' }).first().getByRole('table');
     await agenda.scrollIntoViewIfNeeded();
     const title = agenda.getByRole('textbox', { name: /Title/ }).first();
     expect((await box(title)).width, 'the unsized Title column keeps a usable width (UX-013)').toBeGreaterThan(120);
@@ -134,6 +135,6 @@ test("the profile's AI access is one card, after the profile's fields and their 
         await access.evaluate((element) => element.parentElement?.closest('[data-slot="card"]') === null),
         'no card wraps its own card (UX-022)',
     ).toBe(true);
-    const save = page.getByRole('button', { name: 'Save', exact: true });
+    const save = page.getByRole('button', { name: 'Save changes', exact: true });
     expect((await box(save)).y, 'the profile saves before its AI access begins').toBeLessThan((await box(access)).y);
 });
