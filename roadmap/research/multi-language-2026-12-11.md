@@ -269,7 +269,7 @@ The restructure (the contract, the layout, the conformance suites, the docs infr
 ## 5. Risks
 
 - **Laravel for Go churns.** Minors so far land every few days and break things (section 2.2's maturity). Halogen runs its Go CI on the minimum `go.laravel.com` it supports, the latest tag and `0.x`, as it does for laravel-rust, and each Go release builds on the framework's current minor.
-- **Outside contributions rarely land, and issues are disabled.** An ask can only be a pull request or a discussion, and most outside pull requests are closed in bulk. Halogen's own implementation of what the framework lacks is permanent (D38), and each ask is filed only after a dedupe of the open and closed pull requests and a verified reproduction, worded as any user's problem.
+- **Outside contributions rarely land, and issues are disabled.** An ask can only be a pull request or a discussion, and most outside pull requests are closed in bulk. Halogen's own implementation of what the framework lacks stays until upstream ships (D38), and each ask, a bug fix or a small public API, is filed only after a dedupe of the open and closed pull requests and a verified reproduction, worded as any user's problem.
 - **Boot-time column checks.** Go's builders can't prove at compile time that a field is a column, its relation kind or that an aggregate field exists; a mistake fails `Register` at boot, with the panel's named error, rather than the compiler. Every Go Forge test boots the panel, and `halogen:doctor` reports the same checks, so a mistake never reaches production unseen; the docs say which checks are the compiler's in Rust and the boot's in Go.
 - **Two committed bundles.** The dist is copied twice; the copies are written by one CI step and checked identical.
 - **The vanity path depends on the site.** halogenhq.dev must serve the meta tag for the module's life. proxy.golang.org keeps fetched versions, so an outage hurts only uncached fetches.
@@ -279,7 +279,7 @@ The restructure (the contract, the layout, the conformance suites, the docs infr
 
 ## 6. Upstream asks for Laravel for Go
 
-Each is filed only after a search of the open and closed pull requests (issues are disabled) and a reproduction verified on the framework's `0.x`, in neutral wording that never names admin panels, Halogen or Filament. "Mirror" names the laravel-rust ask with the same need.
+Each is a bug fix or a small public API (D38), filed only after a search of the open and closed pull requests (issues are disabled) and a reproduction verified on the framework's `0.x`, shaped as a failing test wherever the ask allows, in neutral wording that never names admin panels, Halogen or Filament. Halogen's own implementation meets each need until upstream ships. "Mirror" names the laravel-rust ask with the same need.
 
 | ID | Ask (neutral wording) | What it unblocks | Mirror | Evidence |
 |---|---|---|---|---|

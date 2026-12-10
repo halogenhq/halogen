@@ -34,7 +34,7 @@ On 2026-12-11 the maintainer decided that Halogen becomes one product over sever
 - **One vocabulary:** the same concept names in every language; only case and mechanism differ (D6, D7). Rust writes `TextInput::new(Post::title)` over the resource macro and typed columns; Go writes `halogen.TextInput(&p.Title)` over field pointers on a probe value, which the compiler checks and Halogen resolves to columns at boot. The resource capabilities map one to one to Go interfaces of the same names. A wire identifier never comes from a language's type name: an action's ID comes from its declaration (D26).
 - **Docs and the apps:** one docs tree with a Rust and a Go tab per sample. Rust samples stay doctests in Shop; Go samples are compiled files in Go Shop, included by region with Fumadocs' `include`. The Forge and Shop exist in both languages, with the same domain and seed (D59).
 - **Timing:** the restructure (the contract, the layout, the conformance suites, the docs infrastructure and a Go spike) is P69, right after P68 lands and before wave V. The remaining v1 phases build on it in Rust, and full Go parity follows 1.0 as a wave of its own (D16).
-- **Releases and upstream:** the release tool is chosen on evidence inside P69, between Craft and release-please, and the commit style changes only if release-please wins. Halogen's asks of Laravel for Go, LG1–LG13 in the roadmap's Upstream section, are filed one by one, each after a search of the open and closed pull requests and a verified reproduction, in neutral wording (D38). The website, `halogenhq/website`, serves the `go-import` meta tag and renders the language tabs.
+- **Releases and upstream:** the release tool is chosen on evidence inside P69, between Craft and release-please, and the commit style changes only if release-please wins. One upstream rule holds for both editions (D38): bug fixes and small public APIs are filed one at a time, each after a search of the open and closed pull requests and a verified reproduction, in neutral wording, and Halogen's own implementation stays until upstream ships. Halogen's asks of Laravel for Go are LG1–LG13 in the roadmap's Upstream section. The website, `halogenhq/website`, serves the `go-import` meta tag and renders the language tabs.
 
 The research is `roadmap/research/multi-language-2026-12-11.md`.
 
@@ -51,7 +51,8 @@ Amends:
 - **D8:** one version across npm, crates and Go, with `go/vX.Y.Z` tags.
 - **D11, D13, D21, D37:** each states its mechanism in Go, where boot checks what Rust's compiler does.
 - **D16:** the must-v1 set adds P69; Go parity follows 1.0.
-- **D17, D19, D29, D38, D41:** each edition's gaps, met by Halogen's own in both.
+- **D17, D19, D29, D41:** each edition's gaps, met by Halogen's own in both.
+- **D38:** one upstream rule for both editions: bug fixes and small public APIs, deduped, reproduced and neutrally worded, with Halogen's own implementation until upstream ships.
 - **D23:** native to each language rather than Rust-first.
 - **D26:** wire IDs come from declarations.
 - **D31:** the corpus holds for every language, with builder parity.
@@ -687,19 +688,17 @@ UI SDK's agent bridge (`createAgent`, `agentTools`, WebMCP's `registerTools`, `a
 
 ### D38: Halogen owns what the framework lacks
 
-When Halogen needs something that a Laravel edition it runs on lacks, the same rule holds for each edition:
-- **Halogen can implement it correctly with the edition's public API,** with no internals (laravel-rust's `#[doc(hidden)]` or `__`-prefixed items, Laravel for Go's `internal` packages) and no hacks: Halogen ships its own implementation, and it is permanent, not a stopgap. It is designed, documented and tested as Halogen's own, with no plan to delete it when the framework adds something similar; moving onto a framework facility later is an ordinary change, decided on its merits, after which D36 removes Halogen's.
-- **It can't be done cleanly:** the work that needs it is `blocked` on its ask, and the gate waits with it unless the maintainer accepts the gap as a documented limitation.
-- **Asks go upstream one by one, after a dedupe and a verified reproduction.** Halogen searches the open and closed pull requests first, reproduces the need on the edition's `0.x`, and words the pull request as any user's problem, never naming admin panels, Halogen or Filament. An ask that upstream closed isn't asked again.
-  - **laravel-rust:** only bug fixes go upstream, shaped as a failing test that the change makes pass, about correctness, performance or security; features and new public APIs aren't asked for.
-  - **Laravel for Go:** the maintainer decided on 2026-12-11 that Halogen's asks LG1–LG13, some of them public APIs, are filed this way, each shaped as a failing test on `0.x` wherever the ask allows (D62).
-- **The framework's maintainers' own work is used once it ships.** Where they build a facility themselves (MCP in #321, the AI SDK in #909, translations in #309), the phase that needs it checks its state when the phase starts and builds on it if it has shipped.
+One rule holds for every Laravel edition Halogen runs on, laravel-rust and Laravel for Go alike:
+- **Halogen meets the need with the edition's public API,** with no internals (laravel-rust's `#[doc(hidden)]` or `__`-prefixed items, Laravel for Go's `internal` packages) and no hacks. Its implementation is designed, documented and tested as Halogen's own, and it stays until upstream ships what it stands in for; moving onto upstream's is then an ordinary change, decided on its merits, after which D36 removes Halogen's.
+- **Bug fixes and small public APIs go upstream,** one at a time, each after a search of the open and closed pull requests and a reproduction verified on the edition's `0.x`, shaped as a failing test wherever the ask allows, and worded as any user's problem, never naming admin panels, Halogen or Filament. A larger feature isn't asked for, and an ask that upstream closed isn't asked again.
+- **What can't be done cleanly waits on its ask:** the work that needs it is `blocked`, and the gate waits with it unless the maintainer accepts the gap as a documented limitation.
+- **The framework's maintainers' own work is used once it ships.** Where they build a facility themselves (laravel-rust's MCP in #321, its AI SDK in #909, translations in #309), the phase that needs it checks its state when the phase starts and builds on it if it has shipped.
 
-The phase that needs something applies the rule when its task starts, against the edition versions CI tests, and records which case holds in the ask's row of the roadmap's Upstream tables, one per edition. D17 (localization), D19 (soft deletes) and D29 (Precognition) follow it.
+The phase that needs something applies the rule when its task starts, against the edition versions CI tests, and records the case and the ask's state in the ask's row of the roadmap's Upstream tables: U-numbered for laravel-rust, LG-numbered for Laravel for Go. D17 (localization), D19 (soft deletes) and D29 (Precognition) follow it.
 
-Why: both editions have GitHub issues off. laravel-rust's maintainers closed 322 outside pull requests without merging them between 2026-12-05 and 2026-12-08, Halogen's #683, #684, #687 and #690 among them, and Laravel for Go's closed 137 on 2026-12-05 and 58 on 2026-12-08. The outside pull requests they merge are bug, performance and security fixes, often after a failing test is confirmed; features come from the maintainers themselves (AI in #909, MCP in #320–#322, translations in #309). An ask that waits for an outside feature pull request would wait indefinitely, and the gate with it.
+Why: both editions have GitHub issues off, so an ask is a pull request, and both close most outside pull requests unmerged: laravel-rust's maintainers closed 322 between 2026-12-05 and 2026-12-08, Halogen's #683, #684, #687 and #690 among them, and Laravel for Go's closed 137 on 2026-12-05 and 58 on 2026-12-08. What they merge from outside is small and proven: fixes with a failing test, and narrow additions to an API; larger features come from the maintainers themselves. Halogen's own implementation keeps every phase moving while an ask waits, and a small, reproduced, neutral ask is the kind that lands.
 
-The maintainer decided this on 2026-12-09. It replaces the rule of 2026-12-04 (the v1 audit's open decision 14), under which every ask went upstream first as an issue and a pull request, and Halogen's own implementation was deleted once the framework's landed.
+The maintainer set this rule for both editions on 2026-12-11 (D62). It follows the rule of 2026-12-09, which sent only bug fixes upstream, and that of 2026-12-04 (the v1 audit's open decision 14), under which every ask went upstream first and Halogen's own implementation was deleted once the framework's landed.
 
 ### D17: Localization
 
