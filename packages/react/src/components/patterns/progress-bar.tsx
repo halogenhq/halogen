@@ -23,7 +23,7 @@ export function ProgressBar({
             className={className}
         >
             <ProgressTrack className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                <ProgressIndicator className="h-full bg-primary transition-[width] duration-(--duration-fast)" />
+                <ProgressIndicator className="h-full bg-primary transition-all duration-(--duration-fast)" />
             </ProgressTrack>
         </Progress>
     );

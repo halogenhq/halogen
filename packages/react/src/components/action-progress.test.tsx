@@ -7,12 +7,18 @@ import translations from '../../../../crates/halogen/resources/lang/en.json';
 import { ActionProgress } from '@/components/action-progress';
 
 const page = vi.hoisted(() => ({ props: {} as Record<string, unknown> }));
+const announce = vi.hoisted(() => vi.fn());
 const poll = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn() }));
 
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
     usePage: () => page,
     usePoll: () => poll,
+}));
+
+vi.mock('@ui-sdk/core', async (original) => ({
+    ...(await original<typeof import('@ui-sdk/core')>()),
+    announce,
 }));
 
 function show(runs: QueuedRun[], broadcasting: unknown = null) {
@@ -47,6 +53,7 @@ describe('ActionProgress', () => {
         show([run()]);
         const bar = screen.getByRole('progressbar', { name: 'Unsubscribe on 250 records' });
         expect(bar.getAttribute('aria-valuenow')).toBe('40');
+        expect(bar.getAttribute('aria-valuetext')).toBe('40% done');
         expect(screen.getByText('40% done')).toBeTruthy();
 
         fireEvent.click(screen.getByRole('button', { name: 'Cancel Unsubscribe' }));
@@ -61,6 +68,18 @@ describe('ActionProgress', () => {
         expect(screen.getByText('Done')).toBeTruthy();
         expect(screen.getByText('Cancelled')).toBeTruthy();
         expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('says that a run ended once, as it ends, and nothing of one that had ended', () => {
+        const { rerender } = show([run()]);
+        expect(announce).not.toHaveBeenCalled();
+        page.props = { ...page.props, queuedRuns: [run({ progress: 100, isFinished: true })] };
+        rerender(<ActionProgress />);
+        expect(announce).toHaveBeenCalledExactlyOnceWith('Unsubscribe on 250 records: Done');
+        cleanup();
+        announce.mockClear();
+        show([run({ isCancelled: true })]);
+        expect(announce).not.toHaveBeenCalled();
     });
 
     it('polls while a run goes on in a panel that does not broadcast', () => {
