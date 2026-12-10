@@ -38,6 +38,9 @@ async fn the_mailing_list_is_exported_over_a_queue_batch(app: Application) -> la
             "You'll get a notification with the file once it's ready.",
         )
         .flash("toasts.0.status", "info");
+    app.job(queue.queued_export_plan::<SubscriberResource, _>())
+        .await
+        .assert_succeeded();
     queue.assert_export_queued::<SubscriberResource, _>(1);
     Ok(())
 }
@@ -295,6 +298,9 @@ async fn a_sponsors_report_holds_the_readers_selected_for_it_alone(app: Applicat
         .acting_as_staff(&moderator)
         .await
         .assert_redirect();
+    app.job(queue.queued_export_plan::<SubscriberResource, _>())
+        .await
+        .assert_succeeded();
     queue.assert_export_queued::<SubscriberResource, _>(1);
     Ok(())
 }
@@ -341,6 +347,9 @@ async fn only_admins_and_moderators_export_the_mailing_list(app: Application) ->
         .acting_as_staff(&admin)
         .await
         .assert_redirect();
+    app.job(queue.queued_export_plan::<SubscriberResource, _>())
+        .await
+        .assert_succeeded();
     queue.assert_export_queued::<SubscriberResource, _>(1);
     Ok(())
 }

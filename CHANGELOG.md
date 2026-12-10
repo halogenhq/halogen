@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- **Exports:** a queued export's request queues a job that plans it, which reads the keys of the list's records and queues the batch that writes them, rather than reading every key during the request, whose time limit a list of a million records on MariaDB went past. A test of a queued export under the queue fake runs the plan, which `BatchAssertions::queued_export_plan::<R, _>()` returns, with `app.job(..)` before `assert_export_queued` or `queued_export` find its batch.
+
 ### Fixed
 
 - **Table widgets:** a click on one of the table's tabs opens it, where the widget's default tab from `TableWidget::filter(TAB, ..)` kept the table on that tab; a record action whose modal shows the record, such as an `Approve` with content, reads it from the resource's list and opens, where the dashboard served no modal and the run failed with an error toast; and a record action's run reloads the widget and the navigation's badges alone, where it reloaded the whole dashboard and every widget loaded again from its skeleton.

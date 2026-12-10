@@ -166,7 +166,7 @@ assert_halogen reads known PageComponent props into Rust types with unknown fiel
 
 Every async feature ships fake-based assertions (D35): write/security events; database/broadcast notifications; record broadcasts; queued actions/bulk batches; queued exports; workflow-started imports or stepwise execution; discussion notification/mail; panel-scoped activity presence/absence.
 
-Use queued_export/queued_run to retrieve jobs/callbacks and execute one at a time with app.job/app.callback so records/access can change between steps. Check global_search with its typed assertion and role-specific results. acting_as bypasses the MFA challenge; staff helpers or with_multi_factor_challenge_passed satisfy it. Test actual challenges with frozen time and app_authentication_code or the mail fake's email_authentication_code.
+A queued export's request queues its plan, which reads the list's keys away from the request and queues the batch: under the queue fake, run `queued_export_plan` with app.job before assert_export_queued or queued_export find the batch. Use queued_export/queued_run to retrieve jobs/callbacks and execute one at a time with app.job/app.callback so records/access can change between steps. Check global_search with its typed assertion and role-specific results. acting_as bypasses the MFA challenge; staff helpers or with_multi_factor_challenge_passed satisfy it. Test actual challenges with frozen time and app_authentication_code or the mail fake's email_authentication_code.
 
 ## Browser scenarios
 

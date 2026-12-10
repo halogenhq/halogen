@@ -293,9 +293,10 @@ pub trait Resource<U>: Send + Sync {
         Box::pin(async { Ok(None) })
     }
 
-    /// Plans `export` on ranges of the list's order and dispatches it as a queue batch: one job for
-    /// each range of at most [`RANGE_ROWS`](crate::export::RANGE_ROWS) records, which checks the
-    /// panel's access rule and the export's ability again, then a callback that writes the file and
+    /// Queues `export`: a job that plans it on ranges of the list's order, away from the request,
+    /// since it reads the key of every record, then dispatches it as a queue batch: one job for each
+    /// range of at most [`RANGE_ROWS`](crate::export::RANGE_ROWS) records, which checks the panel's
+    /// access rule and the export's ability again, then a callback that writes the file and
     /// notifies `user`, and deletes the jobs' parts. A `404` for a resource without `export`.
     fn queue_export<'a>(&'a self, user: &'a U, export: QueuedExport) -> BoxFuture<'a, ()> {
         let _ = (user, export);

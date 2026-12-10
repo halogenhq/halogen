@@ -248,12 +248,12 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
     })
     .await;
 
-    // The CSV of the whole list: streamed up to the row cap, and above it queued. A queued export's request plans it
-    // and queues its batch, whose jobs and callback the sample then runs one after the other, as a worker would, out
-    // of the request and its time limit; the sample's time and heap take both. A user may start ten exports a minute,
-    // so each sample starts a minute after the last, once the last sample's file is gone from the files disk. The
-    // clock stays where the last sample left it: the limiter has counted those minutes, and a clock taken back to
-    // the present would find the next scale's exports throttled.
+    // The CSV of the whole list: streamed up to the row cap, and above it queued. A queued export's request queues the
+    // job that plans it, which queues its batch; the sample then runs the plan, the batch's jobs and its callback one
+    // after the other, as a worker would, out of the request and its time limit; the sample's time and heap take them
+    // all. A user may start ten exports a minute, so each sample starts a minute after the last, once the last sample's
+    // file is gone from the files disk. The clock stays where the last sample left it: the limiter has counted those
+    // minutes, and a clock taken back to the present would find the next scale's exports throttled.
     let posts = Post::query().count().await?;
     let is_queued = posts > MAX_ROWS;
     let name = if is_queued {
@@ -278,6 +278,10 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
                 let Some(queue) = &queue else {
                     return Ok(());
                 };
+                let plan = queue.queued_export_plan::<PostResource, _>();
+                if let Some(error) = app.job(plan).await.error() {
+                    return Err(laravel::Error::msg(format!("the export's plan failed: {error:#}")));
+                }
                 let (jobs, finished) = queue.queued_export::<PostResource, _>();
                 for job in jobs {
                     if let Some(error) = app.job(job).await.error() {
