@@ -8,6 +8,10 @@ All notable changes to this project are documented in this file. The format foll
 
 - `halogen::columns!(Model)`: `halogen` implements `ModelColumn`, `HasRelation`, `HasUniqueRule`, `HasExistsRule`, `HasQuery`, `HasKey`, `StoredRecords` and `Aggregates` for every `laravel::model::Model`, so a host deletes its `columns!` lines and `make:halogen-resource` writes none.
 
+### Fixed
+
+- **Table widgets:** a click on one of the table's tabs opens it, where the widget's default tab from `TableWidget::filter(TAB, ..)` kept the table on that tab; a record action whose modal shows the record, such as an `Approve` with content, reads it from the resource's list and opens, where the dashboard served no modal and the run failed with an error toast; and a record action's run reloads the widget and the navigation's badges alone, where it reloaded the whole dashboard and every widget loaded again from its skeleton.
+
 ## [0.2.0] - 2026-12-10
 
 The second preview, on Laravel for Rust 0.3. The [upgrade guide](docs/project/upgrade/0-2.md) walks through its breaking changes.

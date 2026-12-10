@@ -88,7 +88,7 @@ type ModalProps = ActionModalProps & { loaded: Loaded };
 export function ActionModal(props: ActionModalProps) {
     const { action, url, open, options, parentInput, onOpenChange } = props;
     const loads = action.hasRecordModal === true || options.authorize === true;
-    const loaded = useRecordModal(loads, url, open, parentInput, () => onOpenChange(false));
+    const loaded = useRecordModal(loads, url, options.modalFrom, open, parentInput, () => onOpenChange(false));
     // A download action's run sends the browser to its file, which it saves while the page stays: the run is done.
     useEffect(() => (open ? router.on('location', () => succeeded(props)) : undefined), [open]);
     const shown = { ...props, open: open && !(options.authorize && loaded.loading), loaded };
@@ -501,6 +501,7 @@ function ActionForm(props: ActionFormProps) {
                     uploads={uploads}
                     options={{
                         only: options.only,
+                        modalFrom: options.modalFrom,
                         onSuccess: () => {
                             onOpenChange(false);
                             options.onSuccess?.();
