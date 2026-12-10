@@ -383,7 +383,7 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
     );
     assert_eq!(entries[1]["alignment"], "end");
     // The address, the capacity, the city and the phone pair up in the two columns.
-    for entry in &entries[..4] {
+    for entry in &entries.as_array().expect("a list of entries")[..4] {
         assert_eq!(entry["columnSpan"], json!({ "default": 1 }));
     }
     assert_eq!(
