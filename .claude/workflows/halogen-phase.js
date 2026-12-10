@@ -65,10 +65,11 @@ const PLAN = {
     specPaths: { type: 'array', items: { type: 'string' } },
     waves: { type: 'array', items: { type: 'array', items: LANE_PLAN } },
     acceptance: { type: 'string' },
+    baseSha: { type: 'string', description: "The phase branch's commit before any lane of this run merges" },
     skipped: { type: 'array', items: { type: 'string' } },
     blockers: { type: 'array', items: { type: 'string' } },
   },
-  required: ['specPaths', 'waves', 'acceptance', 'skipped', 'blockers'],
+  required: ['specPaths', 'waves', 'acceptance', 'baseSha', 'skipped', 'blockers'],
 }
 const LANE_RESULT = {
   type: 'object',
@@ -135,7 +136,7 @@ const plan = await agent(
 ${RULES}
 1. Read AGENTS.md, roadmap/README.md and each spec: ${ids.map((id) => `${REPO}/roadmap/phases/${id.toLowerCase()}-*.md`).join(', ')}.
 2. Check each phase's dependencies are done (README status column). If not, list blockers and stop.
-3. If ${branch} is missing, create it from ${base} without checking it out (git branch ${branch} ${base}).
+3. If ${branch} is missing, create it from ${base} without checking it out (git branch ${branch} ${base}). Return its commit, git -C ${REPO} rev-parse ${branch}, as baseSha.
 4. Collect every task not marked done${only ? ` whose id is in ${JSON.stringify(only)}` : ''}.
 5. Order the tasks into as few waves as possible. Waves run one after another, so each extra wave adds its slowest lane to the phase's time:
    - when a task depends on another task's result, put both in one lane, in order, rather than in two waves;
@@ -256,13 +257,16 @@ Set checksPassed when nothing fails but failures in files that these later lanes
 phase('Review')
 // Codex reviews through codex-plugin-cc so the review doesn't use Claude; the runner only shells out and parses.
 const specs = plan.specPaths.map((s) => s.replace(`${REPO}/`, '')).join(', ')
+// A run based on its own phase branch diffs against the branch's commit from before the lanes merged: the branch's
+// name would review an empty diff.
+const reviewBase = base === branch ? plan.baseSha : base
 const focus = `Halogen phase(s) ${P}. Read AGENTS.md, ${specs} and roadmap/decisions.md. Challenge: correctness and edge cases; security (authorization on every write, input whitelisting, CSRF, mass assignment); data loss; weak or missing tests; AGENTS.md conventions; framework internals; dead, redundant, superseded or incorrect code, aliases or docs left behind (D36); unmet acceptance criteria: ${plan.acceptance}`
 const review = await agent(
   `Run two Codex reviews of Halogen phase(s) ${P} and return their findings. Do not review the code yourself.
 1. git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/codex-review-${p} ${branch}; cd into it.
 2. Write the focus text below to a temp file outside the repo. Start both reviews in ONE Bash call with run_in_background: true; each command appends an exit marker:
-   (node ${CODEX} review --wait --base ${base} > <out-a> 2>&1; echo "exit-a $?" >> <out-a>) &
-   (node ${CODEX} adversarial-review --wait --base ${base} "$(cat <focus-file>)" > <out-b> 2>&1; echo "exit-b $?" >> <out-b>) &
+   (node ${CODEX} review --wait --base ${reviewBase} > <out-a> 2>&1; echo "exit-a $?" >> <out-a>) &
+   (node ${CODEX} adversarial-review --wait --base ${reviewBase} "$(cat <focus-file>)" > <out-b> 2>&1; echo "exit-b $?" >> <out-b>) &
    wait
    Focus text: ${focus}
    A review takes 20 to 60 minutes. You can't wait for a notification: ending your turn makes you return at once, and returning kills the reviews. So wait in the FOREGROUND: run Bash with timeout 600000 and the command
