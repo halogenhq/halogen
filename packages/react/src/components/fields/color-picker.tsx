@@ -106,7 +106,7 @@ export function ColorPickerField(props: FieldProps<ColorPicker>) {
                                             <ColorPickerSwatchItem
                                                 key={swatch}
                                                 value={swatch}
-                                                className="size-6 cursor-pointer rounded-sm border border-border bg-(--color-picker-color) data-selected:ring-2 data-selected:ring-ring"
+                                                className="size-6 cursor-pointer rounded-sm border border-border bg-(--color-picker-color) data-[selected]:ring-2 data-[selected]:ring-ring"
                                             />
                                         ))}
                                     </ColorPickerSwatches>

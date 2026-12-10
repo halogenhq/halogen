@@ -150,7 +150,7 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps) {
                                 <Button
                                     variant="ghost"
                                     size="sm"
-                                    className="justify-start data-selected:bg-inset data-selected:font-medium"
+                                    className="justify-start data-[selected]:bg-inset data-[selected]:font-medium"
                                 />
                             }
                         >
