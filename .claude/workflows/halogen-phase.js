@@ -32,7 +32,8 @@ const REPO = '/Users/ngoquocdat/Workspaces/halogen'
 const SEED = `${REPO}/.claude/target-seed`
 const SETUP = `export DATABASE_URL=\${HALOGEN_DATABASE_URL:-postgres://ngoquocdat@127.0.0.1/halogen_demo} && { [ -d target ] || cp -c -R ${SEED} target 2>/dev/null || true; }`
 const CODEX = '~/.claude/plugins/marketplaces/openai-codex/plugins/codex/scripts/codex-companion.mjs'
-const FULL_CHECKS = 'cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace; cargo check -p halogen --features laravel-rust/database-postgres; RUSTDOCFLAGS=\'-D warnings\' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros -p halogen-react --features laravel-rust/database-postgres; npm run check; npm run types:check; npm test; npm run build && npm --prefix examples/demo run build:theme && git diff --exit-code crates/halogen-react/dist examples/demo'
+const FULL_CHECKS = 'npm run build && npm --prefix examples/demo run build:theme && npm --prefix examples/demo run build:halogen; cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace; cargo check -p halogen --features laravel-rust/database-postgres; RUSTDOCFLAGS=\'-D warnings\' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros -p halogen-react --features laravel-rust/database-postgres; npm run check; npm run types:check; npm test'
+const OUTPUT = 'crates/halogen-react/dist examples/demo/public/build'
 const RULES = `
 Follow AGENTS.md. In particular:
 - Repository: ${REPO}. In your worktree root, before any cargo or npm command, run: ${SETUP}
@@ -42,7 +43,7 @@ Follow AGENTS.md. In particular:
 - When the demo needs something Halogen (or laravel-rust) can't do yet, never fake it or work around it: leave that row unplaced and report it in gaps, with the place in the demo that needs it.
 - Standard over custom (AGENTS.md): use documented framework and library APIs and established tooling; no hand-rolled build plugins, generated maps, homegrown scripts or other custom machinery, even to save bytes. Optimize only through standard mechanisms.
 - When a change touches a user docs page or a skill (AGENTS.md, User docs and skills), rewrite that whole page as one coherent text for the current state, in the same change: plan it afresh and write the whole file with the Write tool. Never append or patch; a handful of edited lines is not a rewrite and will be redone. This holds for review fixes and merge conflicts on such pages too.
-- If packages/core or packages/react changes, run npm ci at the root when node_modules is missing, npm run build and the demo's build:theme, and commit crates/halogen-react/dist and the theme.
+- If packages/core or packages/react changes, run npm ci at the root when node_modules is missing, then npm run build and the demo's build:theme and build:halogen to test the change (rebuild the demo, or run it with APP_DEBUG=true, which reads the renderer's dist from disk). Never commit the build output: before each commit, restore it with \`git restore --source=HEAD --staged --worktree -- ${OUTPUT} && git clean -fdq -- ${OUTPUT}\`. CI builds and commits it after the merge to main.
 - Finish with \`git switch --detach\` so your branch is free for the next agent, then delete your worktree's \`target/\` (\`rm -rf target\`): a lane's build grows to 30-50 GB and finished worktrees otherwise fill the disk.${args && args.notes ? `\n- ${args.notes}` : ''}`
 
 const LANE_PLAN = {
@@ -202,7 +203,8 @@ ${RULES}${isFast(w) ? FAST : ''}
 You are in a fresh git worktree. Run: git switch ${branch}
 Merge the lane branches with --no-ff. Merge a lane with commits even if done=false; skip only lanes without commits. Resolve conflicts keeping every lane's intent:
 ${finished.map((r) => `- ${r.branch} (done=${r.done}; outside owned: ${r.outsideOwned.join('; ') || 'none'}): ${r.notes}`).join('\n')}
-Rebuild crates/halogen-react/dist and the demo's theme if packages/core or packages/react changed, then run the full checks once: ${FULL_CHECKS}
+Run the full checks once, which build crates/halogen-react/dist and the demo's theme and asset module to test them: ${FULL_CHECKS}
+Then restore the build output (git restore --source=HEAD --staged --worktree -- ${OUTPUT} && git clean -fdq -- ${OUTPUT}) and never commit it: CI builds and commits it after the merge to main.
 ${isFast(w) ? 'Report e2e as skipped (fast mode): the E2E runs in the batched verify.' : lastWave ? 'If the phase changed packages/core, packages/react or crates/halogen/src/http, run the full E2E (the scenario and visual projects of every renderer) from the testing-halogen skill on a free port >= 8001 once, regenerate the screenshot baselines only for intended visual changes after viewing each changed image, and stop your server; otherwise report e2e as skipped.' : 'Report e2e as skipped (not the last wave): the E2E runs only at the last integration.'}
 Fix integration breakage only. Commit on ${branch}.`,
     { label: `integrate:${P}:w${w + 1}`, phase: 'Integrate', schema: INTEGRATION, isolation: 'worktree' },
