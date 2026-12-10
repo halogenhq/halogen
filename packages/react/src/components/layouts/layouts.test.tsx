@@ -238,11 +238,24 @@ describe('WizardLayout', () => {
         for (const connector of row.querySelectorAll('li[aria-hidden]')) expect(connector.className).toContain('mt-4');
     });
 
-    it("doesn't open a step that the user hasn't reached", async () => {
+    it("reaches a step that the user hasn't reached from the arrow keys, and doesn't open it", async () => {
         render(<Form schema={wizard} overrides={{ validate: vi.fn() }} />);
         const steps = within(await screen.findByRole('navigation', { name: 'Steps' }));
-        expect(steps.getByRole('button', { name: /Post/ }).getAttribute('aria-current')).toBe('step');
-        expect(steps.getByRole('button', { name: /Comment/ })).toHaveProperty('disabled', true);
+        const post = steps.getByRole('button', { name: /Post/ });
+        const comment = steps.getByRole('button', { name: /Comment/ });
+        expect(post.getAttribute('aria-current')).toBe('step');
+        expect(comment.getAttribute('aria-disabled')).toBe('true');
+        expect(comment).toHaveProperty('disabled', false);
+        expect(post.hasAttribute('aria-disabled')).toBe(false);
+        expect([post.tabIndex, comment.tabIndex], 'the row is one tab stop').toEqual([0, -1]);
+
+        post.focus();
+        fireEvent.keyDown(post, { key: 'ArrowRight', code: 'ArrowRight' });
+        expect(document.activeElement).toBe(comment);
+        fireEvent.click(comment);
+        expect(screen.queryByLabelText('Body')).toBeNull();
+        fireEvent.keyDown(comment, { key: 'Home', code: 'Home' });
+        expect(document.activeElement).toBe(post);
     });
 
     it('opens the first step with errors when a save fails on other steps only', async () => {

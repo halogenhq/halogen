@@ -82,6 +82,11 @@
             "types": "./dist/sortable.d.ts",
             "import": "./dist/sortable.js"
         },
+        "./stepper": {
+            "@halogenhq/source": "./src/stepper.ts",
+            "types": "./dist/stepper.d.ts",
+            "import": "./dist/stepper.js"
+        },
         "./table": {
             "@halogenhq/source": "./src/table.ts",
             "types": "./dist/table.d.ts",
