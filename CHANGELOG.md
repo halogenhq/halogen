@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- **UI SDK 0.1.0-beta.25:** `@halogenhq/react` and `@halogenhq/core` take `@ui-sdk/core` and `@ui-sdk/react` 0.1.0-beta.25, which match a punctuation shortcut held with Alt or Shift by its key. The boot no longer refuses an action's `,`, `.` or `/` with Alt, or `,` or `.` with Shift, and `KeyBinding` writes Alt, Shift and Slash as `alt+shift+/`, which matches the key where ⌥ makes it type `¿`.
+
 ### Removed
 
 - `halogen::columns!(Model)`: `halogen` implements `ModelColumn`, `HasRelation`, `HasUniqueRule`, `HasExistsRule`, `HasQuery`, `HasKey`, `StoredRecords` and `Aggregates` for every `laravel::model::Model`, so a host deletes its `columns!` lines and `make:halogen-resource` writes none.

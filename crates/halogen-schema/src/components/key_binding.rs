@@ -149,17 +149,13 @@ impl Key {
     pub const fn is_character(self) -> bool {
         !matches!(self, Self::Enter | Self::Backspace | Self::Delete)
     }
-
-    /// Whether the key types a punctuation mark: `,`, `.` or `/`.
-    pub const fn is_punctuation(self) -> bool {
-        matches!(self, Self::Comma | Self::Period | Self::Slash)
-    }
 }
 
 /// A keyboard shortcut: a [`Key`] with the modifiers held while it is pressed. In the schema it is a
 /// shortcut in UI SDK's syntax: the modifiers in the order `mod`, `alt`, `shift`, then the key, joined
 /// by `+`, as `mod+shift+p`. `mod` is ⌘ on Apple devices and Ctrl elsewhere. Shift with `/` is `?`,
-/// the character it types, which UI SDK matches however the keyboard's layout types it.
+/// the character it types, which UI SDK matches however the keyboard's layout types it, unless Alt
+/// is held too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct KeyBinding {
     primary: bool,
@@ -223,19 +219,11 @@ impl KeyBinding {
         self.primary || self.alt
     }
 
-    /// Whether the shortcut holds Alt.
-    pub const fn has_alt(self) -> bool {
-        self.alt
-    }
-
-    /// Whether the shortcut holds Shift.
-    pub const fn has_shift(self) -> bool {
-        self.shift
-    }
-
-    /// Whether the shortcut is Shift with `/`, which the schema writes as `?`.
+    /// Whether the shortcut is Shift with `/` and no Alt, which the schema writes as `?`. Alt changes
+    /// the character, as ⌥ with Shift and `/` types `¿` on a Mac, so with Alt it stays `alt+shift+/`,
+    /// which UI SDK matches by the key's place.
     const fn is_question_mark(self) -> bool {
-        self.shift && matches!(self.key, Key::Slash)
+        self.shift && !self.alt && matches!(self.key, Key::Slash)
     }
 }
 
@@ -285,8 +273,8 @@ impl FromStr for KeyBinding {
         let primary = modifiers.next_if_eq(&"mod").is_some();
         let alt = modifiers.next_if_eq(&"alt").is_some();
         let shift = modifiers.next_if_eq(&"shift").is_some();
-        // Shift with `/` is written `?` alone.
-        if modifiers.next().is_some() || (shift && key == Key::Slash) {
+        // Shift with `/` is written `?` alone, unless Alt is held too.
+        if modifiers.next().is_some() || (shift && !alt && key == Key::Slash) || (question && alt) {
             return Err(error());
         }
         Ok(Self {
@@ -343,6 +331,8 @@ mod tests {
             (KeyBinding::new(Key::Slash), "/"),
             (KeyBinding::new(Key::Slash).shift(), "?"),
             (KeyBinding::primary(Key::Slash).shift(), "mod+?"),
+            (KeyBinding::new(Key::Slash).alt().shift(), "alt+shift+/"),
+            (KeyBinding::primary(Key::Comma).alt().shift(), "mod+alt+shift+,"),
         ] {
             assert_eq!(binding.to_string(), written);
             assert_eq!(written.parse(), Ok(binding), "{written}");
@@ -380,6 +370,8 @@ mod tests {
             "del",
             "shift+/",
             "shift+?",
+            "alt+?",
+            "mod+alt+?",
         ] {
             assert_eq!(
                 binding.parse::<KeyBinding>(),
