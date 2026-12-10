@@ -98,7 +98,7 @@ Registration is typed to the owner's model. The related resource's [scope](scopi
 
 ## Know what each page allows
 
-Managers on Edit can write after the owner passes `update`. On View they are read-only: rows retain **View**, with no header or toolbar actions. They share the record content's column, so a form's [`max_width`](create-and-edit-pages.md#narrow-a-short-form) also narrows its managers.
+Managers on Edit can write after the owner passes `update`. On View they are read-only: rows keep **View**, with no header or toolbar actions. They share the record content's column, so a form's [`max_width`](create-and-edit-pages.md#narrow-a-short-form) also narrows its managers.
 
 ## Choose the manager's actions
 
@@ -112,7 +112,7 @@ Each returns the same builder type it receives.
 
 ## Attach and detach records
 
-A many-to-many relation links existing records through a join table. This supplier relation uses `product_supplier`:
+A many-to-many relation links existing records through a join table. This supplier model relates its products through `product_supplier`, and the manager binds to its columns and relation as declared:
 
 ```rust,standalone_crate {title="src/models/supplier.rs"}
 # use app::*;
@@ -132,8 +132,6 @@ pub struct Supplier {
     #[belongs_to_many]
     pub products: BelongsToMany<Product>,
 }
-
-halogen::columns!(Supplier);
 # fn main() {}
 ```
 
@@ -154,7 +152,6 @@ Declare the attach and detach actions on its manager:
 #     #[belongs_to_many]
 #     pub products: BelongsToMany<Product>,
 # }
-# halogen::columns!(Supplier);
 # pub struct SupplierPolicy;
 # #[policy]
 # impl SupplierPolicy {

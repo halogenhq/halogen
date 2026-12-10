@@ -44,8 +44,6 @@ pub struct Store {
     pub users: BelongsToMany<User>,
 }
 
-halogen::columns!(Store);
-
 impl Tenant for Store {
     fn name(&self) -> String {
         self.name.clone()
@@ -79,7 +77,7 @@ impl HasTenants<Store> for User {
 # fn main() {}
 ```
 
-`Tenant::name` labels the tenant menu. `avatar_url` supplies an image or falls back to initials; `current_tenant_label` optionally adds a line above the name. `halogen::columns!` exposes the key the panel uses.
+`Tenant::name` labels the tenant menu. `avatar_url` supplies an image or falls back to initials; `current_tenant_label` optionally adds a line above the name. The panel reads the store's primary key from its `#[model]` declaration, with no other code of yours.
 
 `HasTenants::tenants` lists the user's stores in menu order. `can_access_tenant` authorizes each identified store. `default_tenant` selects the landing store, using the first listed tenant by default. This example lets admins access every store and restricts staff by membership.
 
@@ -174,7 +172,7 @@ impl CouponResource {
 # fn main() {}
 ```
 
-The request supplies `store_id`, regardless of submitted input. Shared categories instead opt out of tenant scope:
+The request supplies `store_id`, whatever the submitted input holds. Shared categories instead opt out of tenant scope:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -208,7 +206,7 @@ A shared resource still applies its query hook. A [record store](../resources/re
 
 Compilation rejects ownership keys of the wrong type, optional keys, pivot relations to another tenant model, incomplete ownership declarations and ownership combined with `without_tenant_scope`.
 
-Boot checks reject form fields, editable/searchable columns and filters over the ownership column. They also reject ownership through a parent without its tenant-owned resource, ownership without panel tenants and ownership for a different tenant model.
+Boot checks reject form fields, editable or searchable columns and filters over the ownership column. They also reject ownership through a parent without its tenant-owned resource, ownership without panel tenants and ownership for a different tenant model.
 
 [Serve tenants on their own domains](tenant-domains.md#own-records-through-a-join-table) shows pivot ownership and its restrictions.
 
@@ -216,7 +214,7 @@ Boot checks reject form fields, editable/searchable columns and filters over the
 
 On column-owned resources, `unique()` checks only the tenant's records. Two stores can each use coupon code `WELCOME10`; a duplicate within one store fails. This avoids exposing another tenant's values through validation.
 
-For application-wide uniqueness, explicitly use `rule(Rule::unique(Coupon::code))`; see [Validate input](../forms/validation.md). Parent-owned resources can't use `unique()` because their table has no tenant key for the check. Boot identifies the field and parent relation. Use column ownership or an explicit rule.
+For application-wide uniqueness, use `rule(Rule::unique(Coupon::code))` explicitly; see [Validate input](../forms/validation.md). Parent-owned resources can't use `unique()` because their table has no tenant key for the check. Boot names the field and the parent relation. Use column ownership or an explicit rule.
 
 ## Find tenants by another column
 
@@ -238,7 +236,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`tenant_slug_attribute(Store::slug)` produces `{tenant:slug}` binding. `tenant_route_prefix("store")` produces `/admin/store/audio`, separating store slugs from panel routes. An attribute from another model fails boot, as do tenant options without `tenant::<T>()`.
+`tenant_slug_attribute(Store::slug)` produces a `{tenant:slug}` binding. `tenant_route_prefix("store")` produces `/admin/store/audio`, separating store slugs from panel routes. An attribute from another model fails boot, as do tenant options without `tenant::<T>()`.
 
 ## What happens under a tenant
 
@@ -269,7 +267,7 @@ pub async fn current_store() -> laravel::Result<Store> {
 # fn main() {}
 ```
 
-`request.extension::<Store>()` supplies the already identified model to handlers. `key::<Store>()` fails without tenant context.
+`request.extension::<Store>()` supplies the identified model to handlers. `key::<Store>()` fails without tenant context.
 
 Resource scope doesn't change model queries. `Coupon::find` can reach every store. Filter direct queries by the key, or use `CouponResource::scoped_query(&user)?` for the resource's tenant and query restrictions. Use that scoped entry point for widgets, custom pages and badge counts too.
 
@@ -277,13 +275,13 @@ Resource scope doesn't change model queries. `Coupon::find` can reach every stor
 
 The panel root and login lead to the default tenant's home. That home uses the configured dashboard or `home_url_using` destination. Users without a tenant reach tenant registration if configured and authorized; otherwise they receive `403` with the catalog's `tenancy.waiting` message. [Tenant switching, registration and profile](tenant-pages.md) covers those pages.
 
-Account gates and operations remain outside tenant routing: login, sign-up, email verification, second-factor setup, password confirmation, impersonation and the user's broadcast channel. Your `routes` and `authenticated_routes` also remain under the panel root.
+Account gates and operations stay outside tenant routing: login, sign-up, email verification, second-factor setup, password confirmation, impersonation and the user's broadcast channel. Your `routes` and `authenticated_routes` also stay under the panel root.
 
 ## Run code outside a request
 
 Halogen's queued actions, exports, imports and discussion notifications carry panel and tenant context. Laravel for Rust also passes hidden request context to your dispatched jobs, so they can read the same tenant key.
 
-Console commands, scheduled tasks and direct calls without tenant context can't read tenant-owned records through resources. Direct model queries still run. Choose a store and explicitly filter those queries when iterating stores outside requests. Tests establish context with `app.halogen().tenant(&audio).scope(async || ..)`; see [Test tenant isolation](../testing/tenancy.md).
+Console commands, scheduled tasks and direct calls without tenant context can't read tenant-owned records through resources. Direct model queries still run. Choose a store and filter those queries explicitly when iterating stores outside requests. Tests establish context with `app.halogen().tenant(&audio).scope(async || ..)`; see [Test tenant isolation](../testing/tenancy.md).
 
 Tenant panels reject [guest access](../users-and-access/guest-access.md) at boot because guests have no membership.
 

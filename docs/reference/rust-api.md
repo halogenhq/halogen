@@ -79,7 +79,7 @@ Commonly used types are available directly from `halogen`:
 | Extending | `Plugin`, `AssetModule`, `ModuleTarget`, `RenderHook`, `HookComponent`, `HookRegistration`, `Renderer`, `CustomElements`, `TS` |
 | Column kinds | `ModelColumn`, `HasRelation`, `Text`, `Numeric`, `Boolean`, `DateTime`, `Time`, `TextList`, `TextMap`, `FilePath`, `FileNames`, `RichContent`, `Code`, `Searchable`, `TextInputValue`, `SliderValue`, `Ternary`, `IntoModelColumns` |
 
-`TS`, `HookComponent` and `HookRegistration` require `custom-components`. Column-kind traits constrain builders to compatible column types. For example, `Toggle::new(Product::name)` fails because `String` does not satisfy the boolean component's bound.
+`TS`, `HookComponent` and `HookRegistration` require `custom-components`. Halogen implements `ModelColumn` for every column that Laravel for Rust's `#[model]` declares and `HasRelation` for every relation, so a model needs no declaration of its own. The column-kind traits constrain builders to compatible column types. For example, `Toggle::new(Product::name)` fails because `String` doesn't satisfy the boolean component's bound.
 
 ## The macros
 
@@ -87,7 +87,6 @@ Use macros through their `halogen` paths:
 
 | Macro | Goes on |
 |---|---|
-| `halogen::columns!(Product)` | After a `#[model]` struct, once per model that a resource, filter or relation names |
 | `#[halogen::resource(..)]` | The `impl` block of a resource. See [`#[halogen::resource]`](../resources/resource-attribute.md). |
 | `#[halogen::page(..)]` | The `impl` block of a schema page or a record page |
 | `#[halogen::cluster(..)]` | A cluster's unit struct |

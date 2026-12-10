@@ -32,7 +32,7 @@ fn panel_boots(_app: Application) {
 }
 ```
 
-`assert_panel_boots` panics with the boot report. In a `#[laravel::test]`, it checks configured disks, plugin sections and public assets as application boot does. Call it for each panel. It does not inspect database tables: use [`halogen:doctor`](commands.md#halogendoctor) for that. [Smoke-test every resource](../testing/smoke-tests.md) covers page and write checks; [Check a release with `halogen:doctor`](../production/doctor.md) covers deployment checks.
+`assert_panel_boots` panics with the boot report. In a `#[laravel::test]`, it checks configured disks, plugin sections and public assets as application boot does. Call it for each panel. It doesn't inspect database tables: use [`halogen:doctor`](commands.md#halogendoctor) for that. [Smoke-test every resource](../testing/smoke-tests.md) covers page and write checks; [Check a release with `halogen:doctor`](../production/doctor.md) covers deployment checks.
 
 ## The renderer and asset modules
 
@@ -50,7 +50,7 @@ The panel has no renderer registration. Add `.renderer::<halogen_react::React>()
 the renderer React's ID `react/ui` isn't a plain name, such as `fixture`, which its vendor namespace needs
 ```
 
-The renderer ID cannot form a vendor namespace. Set `Renderer::ID` to a plain name such as `react`.
+The renderer ID can't form a vendor namespace. Set `Renderer::ID` to a plain name such as `react`.
 
 ### A renderer of another schema version
 
@@ -214,7 +214,7 @@ The destination is absent from the panel. Register it with `.resource::<ProductR
 two navigation items name `ProductResource`: keep one
 ```
 
-The resource has duplicate explicit navigation items. Retain one `navigation_item(..)` registration.
+The resource has duplicate explicit navigation items. Keep one `navigation_item(..)` registration.
 
 ### An item is its own parent
 
@@ -278,7 +278,7 @@ A nested resource takes its location from its parent record. Move `cluster = Sal
 the resource `products` joins the cluster `CatalogCluster`, whose resources' slugs start with `catalog/`
 ```
 
-A hand-written resource omits its cluster prefix. Use a slug such as `catalog/products`; the resource macro supplies this prefix automatically.
+A hand-written resource omits its cluster prefix. Use a slug such as `catalog/products`; the resource macro supplies this prefix itself.
 
 ## Relationships
 
@@ -312,7 +312,7 @@ The action select has no matching form select to supply its relationship scope. 
 OrderResource's relationship select of `customer_id` writes a related record's key in a column that no `#[belongs_to]` relation of Order holds its key in: choose the relation's foreign key, as in `Select::relationship(Post::user_id, User::name)`
 ```
 
-The selected column is not a declared relationship foreign key. Bind `Select::relationship(Order::customer_id, Customer::name)` to the key of `customer: BelongsTo<Customer>`.
+The selected column isn't a declared relationship foreign key. Bind `Select::relationship(Order::customer_id, Customer::name)` to the key of `customer: BelongsTo<Customer>`.
 
 ## Forms
 
@@ -322,7 +322,7 @@ The selected column is not a declared relationship foreign key. Bind `Select::re
 ProductResource can't show `sku` on the list page: write its column as `Product::sku` in `table()`
 ```
 
-The macro cannot identify the displayed column. Write `Product::sku` directly in `table()`; the edit-page variant requires it in `form()`.
+The macro can't identify the displayed column. Write `Product::sku` directly in `table()`; the edit-page variant requires it in `form()`.
 
 ### A unique rule cannot read the column type
 
@@ -330,7 +330,7 @@ The macro cannot identify the displayed column. Write `Product::sku` directly in
 ProductResource can't check that `sku` is unique: `Rule::unique` can't look up its column's type
 ```
 
-The uniqueness rule cannot resolve the column type. Use a supported type or replace `.unique()` with a custom rule.
+The uniqueness rule can't resolve the column type. Use a supported type or replace `.unique()` with a custom rule.
 
 ### Live fields outside a resource form
 
@@ -338,7 +338,7 @@ The uniqueness rule cannot resolve the column type. Use a supported type or repl
 ShopDashboard's filters can't run the `after_state_updated` of `status`: only a resource's create and edit forms send their state
 ```
 
-Dashboard filters do not submit live form state. Place `.after_state_updated(..)` on a resource form field.
+Dashboard filters don't submit live form state. Place `.after_state_updated(..)` on a resource form field.
 
 ### The same form action appears twice
 
@@ -362,7 +362,7 @@ A required model column can reach insertion without a value. Make its create fie
 ProductResource can't save the form field `sku`: write its column as `Product::sku` in `form()`
 ```
 
-The form contains a field whose column the macro cannot identify. Write `Product::sku` directly inside `form()`.
+The form contains a field whose column the macro can't identify. Write `Product::sku` directly inside `form()`.
 
 ### An invalid regex
 
@@ -373,7 +373,7 @@ ProductResource: `sku` has an invalid regex `[A-Z`: regex parse error:
 error: unclosed character class
 ```
 
-The field pattern cannot be compiled. Correct the unclosed character class, for example `.regex("[A-Z]")`.
+The field pattern can't be compiled. Correct the unclosed character class, for example `.regex("[A-Z]")`.
 
 ### Conditions that read one another
 
@@ -427,7 +427,7 @@ OrderResource can't apply `Tab::query("pending")`: add a `#[tab("pending")]` met
 OrderResource's `#[tab("pending")]` method applies nothing: add `Tab::query("pending")` to `table()`
 ```
 
-The declaration and its named method do not match. Pair `Tab::query` with `#[tab]`, `Sort::using` with `#[sort]`, `Table::search_using` with `#[search]`, `TernaryFilter::query` with `#[ternary]` and `QueryFilter::new` with `#[filter]`. Remove unused methods or add their declarations. Unused filter methods report "applies no filter".
+The declaration and its named method don't match. Pair `Tab::query` with `#[tab]`, `Sort::using` with `#[sort]`, `Table::search_using` with `#[search]`, `TernaryFilter::query` with `#[ternary]` and `QueryFilter::new` with `#[filter]`. Remove unused methods or add their declarations. Unused filter methods report "applies no filter".
 
 ### A relation hidden from the macro
 
@@ -435,7 +435,7 @@ The declaration and its named method do not match. Pair `Tab::query` with `#[tab
 ProductResource can't filter through `category`: write its relation as `Product::category` in `table()`
 ```
 
-The macro cannot identify the filter relation. Write `SelectFilter::relationship(Product::category, Category::name)` directly in `table()`.
+The macro can't identify the filter relation. Write `SelectFilter::relationship(Product::category, Category::name)` directly in `table()`.
 
 ### A search column hidden from the macro
 
@@ -443,7 +443,7 @@ The macro cannot identify the filter relation. Write `SelectFilter::relationship
 ProductResource can't search `sku`: write its column as `Product::sku` in `table()`
 ```
 
-The searchable column is not visible to the macro. Name `Product::sku` directly in `table()`.
+The searchable column isn't visible to the macro. Name `Product::sku` directly in `table()`.
 
 ### An engine mode hidden from the macro
 
@@ -451,7 +451,7 @@ The searchable column is not visible to the macro. Name `Product::sku` directly 
 ProductResource searches its search engine only when `table()` names `SearchMode::Engine` itself
 ```
 
-The macro cannot generate engine search from an indirect declaration. Write `.search_mode(SearchMode::Engine)` directly in `table()`.
+The macro can't generate engine search from an indirect declaration. Write `.search_mode(SearchMode::Engine)` directly in `table()`.
 
 ### A column action absent from the row actions
 
@@ -499,7 +499,7 @@ The toggle has no polling interval to control. Set `.poll(Duration::from_secs(15
 OrderResource counts no records, which `simple_paginate()` pages without: remove `count_limit(500)` or `simple_paginate()`
 ```
 
-The pagination mode does not use a total. Remove `.count_limit(500)` or use numbered pagination. The check also covers cursor, infinite-scroll and unpaginated lists.
+The pagination mode doesn't use a total. Remove `.count_limit(500)` or use numbered pagination. The check also covers cursor, infinite-scroll and unpaginated lists.
 
 ### One page combined with a cursor
 
@@ -515,7 +515,7 @@ Unpaginated and cursor-based modes conflict. Keep one of `.without_pagination()`
 ProductResource orders what its full-text search finds by relevance, which `cursor_paginate()` can't page by: remove `search_mode(SearchMode::FullText)` or `cursor_paginate()`
 ```
 
-Relevance ordering cannot provide the cursor sort. Use numbered pagination with `.search_mode(SearchMode::FullText)` or select another search mode; infinite scroll has the same restriction.
+Relevance ordering can't provide the cursor sort. Use numbered pagination with `.search_mode(SearchMode::FullText)` or select another search mode; infinite scroll has the same restriction.
 
 ### An editable column without its form field
 
@@ -531,7 +531,7 @@ The cell has no writable edit-form field for validation and saving. Add `Toggle:
 OrderResource can't sort by `shipped_at`: a cursor-paginated table can't sort by a column that holds NULL. Remove `sortable()` or `cursor_paginate()`
 ```
 
-A nullable sort cannot supply the cursor values. Use a non-nullable sort column or numbered pagination; see [Paginate and count](../tables/pagination.md).
+A nullable sort can't supply the cursor values. Use a non-nullable sort column or numbered pagination; see [Paginate and count](../tables/pagination.md).
 
 ### Cursor groups ordered by labels
 
@@ -539,7 +539,7 @@ A nullable sort cannot supply the cursor values. Use a non-nullable sort column 
 OrderResource can't order its `status` groups by their labels: a cursor-paginated table orders by columns alone. Remove the group's `labels(..)` or `cursor_paginate()`
 ```
 
-Label order cannot be represented by the column cursor. Remove `.labels(..)` from the group or use numbered pagination.
+Label order can't be represented by the column cursor. Remove `.labels(..)` from the group or use numbered pagination.
 
 ### Cursor groups on a nullable column
 
@@ -555,7 +555,7 @@ The group column permits null cursor values. Group by a non-null column such as 
 OrderResource can't sort by `by_total`: a cursor-paginated table can't sort through a method. Remove `Sort::using("by_total", ..)` or `cursor_paginate()`
 ```
 
-The custom sort cannot be encoded as a column cursor. Replace `Sort::using(..)` with a column sort or use numbered pagination.
+The custom sort can't be encoded as a column cursor. Replace `Sort::using(..)` with a column sort or use numbered pagination.
 
 ### A cursor sort by a count
 
@@ -563,7 +563,7 @@ The custom sort cannot be encoded as a column cursor. Replace `Sort::using(..)` 
 CustomerResource can't sort by `orders_count`: a cursor-paginated table can't sort by a count. Remove `sortable()` or `cursor_paginate()`
 ```
 
-The count expression cannot supply a cursor sort. Remove `.sortable()` from the count column or use numbered pagination.
+The count expression can't supply a cursor sort. Remove `.sortable()` from the count column or use numbered pagination.
 
 ### A page larger than the selection cap
 
@@ -595,7 +595,7 @@ The selection cap exceeds the records sent to the browser. Lower `.max_selectabl
 CategoryResource can't group its records in the browser: remove `groups(..)` or `client_side()`
 ```
 
-Browser tables do not group records. Remove `.groups(..)` or `.client_side()`.
+Browser tables don't group records. Remove `.groups(..)` or `.client_side()`.
 
 ### Client-side search through a method
 
@@ -603,7 +603,7 @@ Browser tables do not group records. Remove `.groups(..)` or `.client_side()`.
 ProductResource can't search through `by_sku` in the browser: remove `search_using("by_sku")` or `client_side()`
 ```
 
-A browser search cannot call the server method. Remove `.search_using(..)` or `.client_side()`.
+A browser search can't call the server method. Remove `.search_using(..)` or `.client_side()`.
 
 ### Client-side search of an absent column
 
@@ -611,7 +611,7 @@ A browser search cannot call the server method. Remove `.search_using(..)` or `.
 ProductResource can't search `sku` in the browser, which searches the values that its columns show: show it in a column or remove `client_side()`
 ```
 
-The browser does not receive a searchable column. Add `TextColumn::new(Product::sku)` or remove `.client_side()`.
+The browser doesn't receive a searchable column. Add `TextColumn::new(Product::sku)` or remove `.client_side()`.
 
 ### A search mode on a client-side table
 
@@ -647,7 +647,7 @@ Source diagnostics include the owner and full `TableSource` type path. These exa
 RecentOrders sorts by `number`, which its source `app::admin::sources::RecentOrders` doesn't sort by
 ```
 
-The table offers a sort the source does not declare. Add `number` to `TableSource::SORTABLE` and implement its ordering, or remove `.sortable()`.
+The table offers a sort the source doesn't declare. Add `number` to `TableSource::SORTABLE` and implement its ordering, or remove `.sortable()`.
 
 ### A paginated source cannot sort its key
 
@@ -705,7 +705,7 @@ The import has no form field through which to write the value. Add `TextInput::n
 CustomerResource: the import has two `email` columns
 ```
 
-The importer declares the same column twice. Retain one `ImportColumn::new(Customer::email)`.
+The importer declares the same column twice. Keep one `ImportColumn::new(Customer::email)`.
 
 ### A fallback on an ordinary import column
 
@@ -721,7 +721,7 @@ Fallback lookup applies only to relationships. Remove `.fallback(..)` or declare
 CustomerResource: the import only updates records, which it finds by `resolve_record`: add it
 ```
 
-The importer cannot locate an existing record. Set `.resolve_record(Customer::email)`.
+The importer can't locate an existing record. Set `.resolve_record(Customer::email)`.
 
 ### An import resolver absent from its columns
 
@@ -729,7 +729,7 @@ The importer cannot locate an existing record. Set `.resolve_record(Customer::em
 CustomerResource: the import resolves records by `email`, which it doesn't import: add an `ImportColumn` for it
 ```
 
-The resolver names a value the file does not import. Add `ImportColumn::new(Customer::email)` to `.columns([..])`.
+The resolver names a value the file doesn't import. Add `ImportColumn::new(Customer::email)` to `.columns([..])`.
 
 ## Actions and key bindings
 
@@ -751,7 +751,7 @@ The action requires a different record context. Place record actions in `record_
 OrderResource's actions `mark-as-shipped` and `cancel-order` both bind `alt+shift+s` on one page: give each its own
 ```
 
-The page cannot distinguish two action bindings. Assign distinct `.key_bindings([..])`. Index checks combine row and header actions; other resource pages check their headers.
+The page can't distinguish two action bindings. Assign distinct `.key_bindings([..])`. Index checks combine row and header actions; other resource pages check their headers.
 
 ### An action takes one of the panel's keys
 
@@ -845,7 +845,7 @@ Two sign-in entries use one provider ID. List that provider once in `social_logi
 its multi-factor authentication has two providers with the ID `app`, which the challenge can't tell apart: give each its own
 ```
 
-The challenge cannot distinguish providers with the same ID. Register each once and give custom providers distinct `id()` values.
+The challenge can't distinguish providers with the same ID. Register each once and give custom providers distinct `id()` values.
 
 ### Social login without a login page
 
@@ -939,7 +939,7 @@ The resource has no ownership declaration in a tenant panel. Set `tenant = Store
 the `orders` resource's records belong to a `Store`, and the panel has no tenants: name them with `.tenant::<Store>()`, or remove `tenant` from the resource
 ```
 
-Resource ownership and panel tenancy do not match. Register `.tenant::<Store>()` or remove the resource's tenant declaration. A different panel model is named in the diagnostic.
+Resource ownership and panel tenancy don't match. Register `.tenant::<Store>()` or remove the resource's tenant declaration. A different panel model is named in the diagnostic.
 
 ### A field, column or filter over the tenant's column
 
@@ -1003,7 +1003,7 @@ The tenant-menu link lacks a destination. Set `.url(..)` on the item.
 the tenant menu has the action `switch-store` twice
 ```
 
-The tenant menu lists one typed action twice. Retain one registration in `.tenant_menu_items([..])`.
+The tenant menu lists one typed action twice. Keep one registration in `.tenant_menu_items([..])`.
 
 ### A tenant route prefix with several segments
 
@@ -1011,7 +1011,7 @@ The tenant menu lists one typed action twice. Retain one registration in `.tenan
 the tenants' route prefix `stores/current` isn't one path segment of letters, digits, `-` and `_`
 ```
 
-The prefix is not a single route segment. Use `.tenant_route_prefix("stores")`.
+The prefix isn't a single route segment. Use `.tenant_route_prefix("stores")`.
 
 ### An invalid billing slug
 
@@ -1031,7 +1031,7 @@ its tenant domain `shop.example.com` isn't a host with one `{tenant}` label, suc
 its tenants answer on their own hosts, `{tenant}.example.com`, where `tenant_route_prefix` has no path to shape: drop it, and find the tenants by their model's route key, as `#[model(route_key = "slug")]` sets it
 ```
 
-The tenant host pattern must contain exactly one `{tenant}` label and cannot combine host routing with a tenant path prefix. Use `.tenant_domain("{tenant}.example.com")`, remove `.tenant_route_prefix(..)` and identify tenants by the model route key. See [Serve tenants on their own domains](../panels/tenant-domains.md).
+The tenant host pattern must contain exactly one `{tenant}` label and can't combine host routing with a tenant path prefix. Use `.tenant_domain("{tenant}.example.com")`, remove `.tenant_route_prefix(..)` and identify tenants by the model route key. See [Serve tenants on their own domains](../panels/tenant-domains.md).
 
 ### A subscription that nothing confirms
 
@@ -1123,7 +1123,7 @@ The application catalog is incomplete or contains undeclared keys. Supply every 
 the panel's time zone: `Asia/Saigon City` isn't a time zone of the IANA database, such as `Asia/Ho_Chi_Minh`: failed to find time zone `Asia/Saigon City` in time zone database
 ```
 
-The time-zone name is not recognized. Set `.timezone("Asia/Ho_Chi_Minh")` or another IANA name.
+The time-zone name isn't recognized. Set `.timezone("Asia/Ho_Chi_Minh")` or another IANA name.
 
 ### An invalid formatting locale
 
@@ -1131,7 +1131,7 @@ The time-zone name is not recognized. Set `.timezone("Asia/Ho_Chi_Minh")` or ano
 the panel's formatting locale: "vi_VN" isn't a BCP 47 language tag, such as "vi" or "vi-VN"
 ```
 
-The formatting locale is not a valid Unicode language tag. Use `.formatting_locale("vi-VN")`; a separate message catalog is unnecessary for a formatting-only locale.
+The formatting locale isn't a valid Unicode language tag. Use `.formatting_locale("vi-VN")`; a separate message catalog is unnecessary for a formatting-only locale.
 
 ### An invalid currency code
 
@@ -1249,7 +1249,7 @@ The page shadows a built-in record route. Choose another slug, such as `packing-
 PackingSlipPage can't show a file field: a record page takes no uploads, so its record's edit page edits the files
 ```
 
-Record pages do not accept uploads. Move `FileUpload` to the resource edit form.
+Record pages don't accept uploads. Move `FileUpload` to the resource edit form.
 
 ### A record page needs a resource-only field
 
@@ -1265,7 +1265,7 @@ The field requires routes or model context a record page lacks. Place the relati
 CustomerResource's relation page `orders` has `is_visible`, which a page of the record's sub-navigation can't follow: show it as a tab of `relation_managers` instead
 ```
 
-Sub-navigation cannot follow a manager's `is_visible` condition. Register it in `relation_managers` instead of `record_sub_navigation`.
+Sub-navigation can't follow a manager's `is_visible` condition. Register it in `relation_managers` instead of `record_sub_navigation`.
 
 ### Duplicate sub-navigation pages
 
@@ -1283,7 +1283,7 @@ The same page appears twice in the record navigation. Keep one entry in `record_
 OrderItemResource can't show `quantity`: its `after_state_updated` needs the form's state, which a nested resource's form doesn't send
 ```
 
-Nested forms do not send live state. Remove `.after_state_updated(..)`.
+Nested forms don't send live state. Remove `.after_state_updated(..)`.
 
 ### A nested resource needs an options route
 
@@ -1299,7 +1299,7 @@ The nested resource has no endpoint for relationship or dependent options. Use a
 OrderItemResource's form can't run a form action on the server: a nested resource's form doesn't run them
 ```
 
-Nested forms do not run server form actions. Remove those action placements.
+Nested forms don't run server form actions. Remove those action placements.
 
 ### A nested resource uploads files
 
@@ -1327,13 +1327,13 @@ The nested slug collides with a parent record route. Set a distinct slug, such a
 
 ## Common compile errors
 
-### A model without `halogen::columns!`
+### A resource over a struct that isn't a model
 
 ```text
-error[E0277]: `Product` has no `halogen::columns!` line, so Halogen's builders can't reach its columns
+error[E0277]: the trait bound `Draft: Model` is not satisfied
 ```
 
-The model has no typed column implementation. Add `halogen::columns!(Product);` after its struct; the missing implementation can also produce "isn't a column of `_`" diagnostics.
+The type that `model = ..` names lacks Laravel for Rust's `#[model]` attribute, so it has no table, key or typed columns. Add `#[model]` to the struct, or name the model the resource manages, such as `model = Product`. Halogen's builders take the columns of every `#[model]` struct with no other declaration.
 
 ### A component that doesn't fit the column
 
