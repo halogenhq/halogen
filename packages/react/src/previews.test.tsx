@@ -62,3 +62,30 @@ it('sizes a toast scene to its toasts at rest while they still grow in', async (
     await waitFor(() => expect(container.querySelector<HTMLElement>(':scope > div')?.style.height).toBe('92px'));
     act(unmount);
 });
+
+it('sizes a toast scene to its toasts again when the frame changes width', async () => {
+    // The observer of the frame's document, as the browser calls it when the frame's width changes.
+    let resized: ResizeObserverCallback = () => {};
+    vi.stubGlobal(
+        'ResizeObserver',
+        class {
+            constructor(private callback: ResizeObserverCallback) {}
+            observe(target: Element) {
+                if (target === document.body) resized = this.callback;
+            }
+            unobserve() {}
+            disconnect() {}
+        },
+    );
+    const contentHeight = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(60);
+    const scene: Scene = { toasts: [{ status: 'success', title: 'Saved.' }] };
+    Object.assign(page, scenePage(scene));
+    const { container, unmount } = await act(async () => render(<SceneView scene={scene} />));
+    const box = () => container.querySelector<HTMLElement>(':scope > div')?.style.height;
+    await waitFor(() => expect(box()).toBe('92px'));
+    // A narrower frame wraps the toast's text onto another line, with no change to the toaster's elements.
+    contentHeight.mockReturnValue(80);
+    act(() => resized([], {} as ResizeObserver));
+    expect(box()).toBe('112px');
+    act(unmount);
+});

@@ -357,6 +357,7 @@ const TOAST_INSET = 16;
  * as their stack: the toaster's region is fixed to the window, which is the frame, as tall as what it draws. A preview
  * shows a toast at rest, so each stays until the reader closes it, and the box takes a toast's height at rest from its
  * content's own height, as soon as the toast shows, rather than from its box, which grows to that height as it enters.
+ * The box measures again when the frame's width changes, which wraps the toasts' text anew.
  */
 function Toasts({ scene: { toasts } }: { scene: NotificationScene }) {
     const [height, setHeight] = useState(0);
@@ -372,7 +373,12 @@ function Toasts({ scene: { toasts } }: { scene: NotificationScene }) {
         };
         const observer = new MutationObserver(measure);
         observer.observe(document.body, { childList: true, subtree: true });
-        return () => observer.disconnect();
+        const resizes = new ResizeObserver(measure);
+        resizes.observe(document.body);
+        return () => {
+            observer.disconnect();
+            resizes.disconnect();
+        };
     }, []);
     return (
         <div style={{ height }}>
