@@ -1881,14 +1881,19 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
 
             impl #resource {
-                /// Plans `export` once the panel's access rule still lets `user` in, and queues its
-                /// batch: a job for each range of its records, then the callback.
+                /// Plans `export` once the panel's access rule and the policy's export ability still
+                /// let `user` in, and queues its batch: a job for each range of its records, then the
+                /// callback.
                 async fn queue_export_batch(
                     &self,
                     user: &#user,
                     export: ::halogen::export::QueuedExport,
                 ) -> ::laravel::Result<()> {
                     export.authorize(user).await?;
+                    ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "export")
+                        .authorize(resource_access(user, ::halogen::ResourceAbility::Export, false))
+                        .await?
+                        .authorize()?;
                     let export = self.plan_export(user, export).await?;
                     let jobs: ::std::vec::Vec<#export_chunk> = (0..export.chunks())
                         .map(|chunk| #export_chunk {

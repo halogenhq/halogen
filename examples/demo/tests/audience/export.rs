@@ -353,3 +353,32 @@ async fn only_admins_and_moderators_export_the_mailing_list(app: Application) ->
     queue.assert_export_queued::<SubscriberResource, _>(1);
     Ok(())
 }
+
+#[laravel::test]
+async fn a_moderator_moved_to_the_editors_desk_before_the_plan_runs_exports_no_reader(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let local = storage::fake("local")?;
+    let mut moderator = staff(Role::Moderator).await?;
+    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" })
+        .recycle(&forge)
+        .await?;
+    let queue = queue::fake();
+
+    app.halogen()
+        .tenant(&forge)
+        .export::<SubscriberResource>()
+        .acting_as_staff(&moderator)
+        .await
+        .assert_redirect();
+    // An editor opens the readers' list but doesn't export it, so the plan reads no reader's key.
+    moderator.update().role(Role::Editor).await?;
+    app.job(queue.queued_export_plan::<SubscriberResource, _>())
+        .await
+        .assert_failed();
+    queue.assert_nothing_batched();
+    let files: Vec<String> = local.all_files("halogen-files").try_collect().await?;
+    assert!(files.is_empty(), "{files:?}");
+    Ok(())
+}
