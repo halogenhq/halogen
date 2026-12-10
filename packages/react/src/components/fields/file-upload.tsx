@@ -5,19 +5,12 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
 import type { ImageCrop } from '@ui-sdk/react/image-cropper';
 import { cn } from 'cn';
-import {
-    ArrowDownIcon,
-    ArrowUpIcon,
-    DownloadIcon,
-    ExternalLinkIcon,
-    FileIcon,
-    UploadIcon,
-    UserIcon,
-    XIcon,
-} from 'lucide-react';
-import { lazy, Suspense, useId, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react';
+import { ArrowDownIcon, ArrowUpIcon, UserIcon, XIcon } from 'lucide-react';
+import { lazy, Suspense, useId, useRef, useState } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
+import { accepted, FileDropZone } from '@/components/fields/file-drop-zone';
+import { FileItem, type Item, PendingItem } from '@/components/fields/file-items';
+import { SortableHandle, SortableInstructions, SortableList } from '@/components/fields/sortable';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError } from '@/components/ui/field';
 import { useTranslator } from '@/lib/i18n';
@@ -56,9 +49,6 @@ type Pending = {
 
 /** An image that waits for the user to crop it in the image editor before it uploads. */
 type Editing = { key: number; file: File };
-
-/** A file of the field's value, as it shows. */
-type Item = { value: string; label: string; preview?: string; url?: string };
 
 /** The files this page uploaded, by token, which outlive the field, as a tab or a step that hides it unmounts it. */
 const uploaded = new Map<string, Uploaded>();
@@ -378,242 +368,6 @@ export function FileUploadField(props: Props) {
     );
 }
 
-type DropZoneProps = {
-    /** The id of the browse button, which the field's label names. */
-    id: string;
-    /** The file input's name. */
-    name: string;
-    multiple: boolean;
-    /** The file picker's `accept` (see `accepted`). */
-    accept?: string;
-    invalid?: boolean;
-    ariaDescribedBy?: string;
-    /** Whether a file pasted while the zone holds the focus counts as dropped. */
-    pastes?: boolean;
-    onBlur?: () => void;
-    /** Called with the files that the user dropped, pasted or picked, one at most without `multiple`. */
-    onFiles: (files: File[]) => void;
-    className?: string;
-    /** What the zone says below its call to drop, such as the largest size. */
-    children?: ReactNode;
-};
-
-/**
- * A zone that takes files: dropped on it, pasted into it while its browse button has the focus, or picked through the
- * browse button's file picker. It hands them to `onFiles` and uploads nothing itself, so any field that takes files can
- * use it.
- */
-export function FileDropZone({
-    id,
-    name,
-    multiple,
-    accept,
-    invalid,
-    ariaDescribedBy,
-    pastes = true,
-    onBlur,
-    onFiles,
-    className,
-    children,
-}: DropZoneProps) {
-    const t = useTranslator();
-    const input = useRef<HTMLInputElement>(null);
-    const [dragging, setDragging] = useState(false);
-    const take = (files: FileList | null | undefined) => {
-        const chosen = Array.from(files ?? []);
-        if (chosen.length > 0) onFiles(multiple ? chosen : chosen.slice(0, 1));
-    };
-    const onDrop = (event: DragEvent) => {
-        event.preventDefault();
-        setDragging(false);
-        take(event.dataTransfer.files);
-    };
-    const onPaste = (event: ClipboardEvent) => {
-        if (!pastes || event.clipboardData.files.length === 0) return;
-        event.preventDefault();
-        take(event.clipboardData.files);
-    };
-    return (
-        <div
-            onDragOver={(event) => {
-                event.preventDefault();
-                setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={onDrop}
-            onPaste={onPaste}
-            className={cn(
-                'flex flex-col items-center gap-1 rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground',
-                dragging && 'border-primary bg-primary/5',
-                invalid && 'border-destructive',
-                className,
-            )}
-        >
-            <UploadIcon aria-hidden="true" className="size-5" />
-            <p>
-                {t(multiple ? 'forms.fields.file_upload.drop_many' : 'forms.fields.file_upload.drop')}{' '}
-                <Button
-                    id={id}
-                    type="button"
-                    variant="link"
-                    className="h-auto p-0 text-primary-text"
-                    aria-invalid={invalid}
-                    aria-describedby={ariaDescribedBy}
-                    onClick={() => input.current?.click()}
-                    onBlur={onBlur}
-                >
-                    {t('forms.fields.file_upload.browse')}
-                </Button>
-            </p>
-            {children}
-            <input
-                ref={input}
-                type="file"
-                hidden
-                tabIndex={-1}
-                name={name}
-                multiple={multiple}
-                accept={accept}
-                onChange={(event) => {
-                    take(event.target.files);
-                    event.target.value = '';
-                }}
-            />
-        </div>
-    );
-}
-
-type ItemProps = {
-    item: Item;
-    layout: string;
-    component: FileUpload;
-    handle?: ReactNode;
-    children: ReactNode;
-};
-
-/**
- * A file of the value, with its preview, its name, its links and the buttons that `children` give. With a `handle`,
- * it is an item of the field's sortable list, which the handle moves.
- */
-function FileItem({ item, layout, component, handle, children }: ItemProps) {
-    const t = useTranslator();
-    const links = item.url && (
-        <>
-            {component.downloadable && (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t('forms.fields.file_upload.download', {
-                        label: item.label,
-                    })}
-                    render={<a href={item.url} download={item.label} />}
-                >
-                    <DownloadIcon aria-hidden="true" />
-                </Button>
-            )}
-            {component.openable && (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t('forms.fields.file_upload.open', { label: item.label })}
-                    render={<a href={item.url} target="_blank" rel="noopener noreferrer" />}
-                >
-                    <ExternalLinkIcon aria-hidden="true" />
-                </Button>
-            )}
-        </>
-    );
-    const row = (className: string, content: ReactNode) =>
-        handle ? (
-            <SortableItem value={item.value} className={className} render={<li />}>
-                {content}
-            </SortableItem>
-        ) : (
-            <li className={className}>{content}</li>
-        );
-    if (layout === 'avatar') {
-        return row(
-            'flex flex-col items-center gap-2',
-            <>
-                <Thumbnail preview={item.preview} className="size-24 rounded-full" />
-                <span className="sr-only">{item.label}</span>
-                <div className="flex items-center gap-1">
-                    {handle}
-                    {links}
-                    {children}
-                </div>
-            </>,
-        );
-    }
-    if (layout === 'grid') {
-        return row(
-            'flex min-w-0 flex-col overflow-hidden rounded-md border bg-background',
-            <>
-                <Thumbnail preview={item.preview} className="aspect-square w-full rounded-none" />
-                <div className={cn('flex items-center gap-1 p-1', handle ? 'ps-1' : 'ps-2')}>
-                    {handle}
-                    <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>
-                    {links}
-                    {children}
-                </div>
-            </>,
-        );
-    }
-    return row(
-        'flex items-center gap-3 rounded-md border bg-background p-2',
-        <>
-            {handle}
-            <Thumbnail preview={item.preview} />
-            <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>
-            {links}
-            {children}
-        </>,
-    );
-}
-
-type PendingProps = {
-    name: string;
-    layout: string;
-    action?: ReactNode;
-    children: ReactNode;
-};
-
-/** A file on its way: one that waits for the image editor, uploads or failed to, with its state in `children`. */
-function PendingItem({ name, layout, action, children }: PendingProps) {
-    return (
-        <li
-            className={cn(
-                'flex items-center gap-3 rounded-md border bg-background p-2',
-                layout === 'grid' && 'min-w-0 flex-col items-stretch',
-            )}
-        >
-            {layout === 'grid' ? (
-                <Thumbnail className="aspect-square h-auto w-full" />
-            ) : (
-                <Thumbnail className={cn(layout === 'avatar' && 'size-24 rounded-full')} />
-            )}
-            <div className="flex min-w-0 flex-1 items-center gap-1">
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="truncate text-sm">{name}</span>
-                    {children}
-                </div>
-                {action}
-            </div>
-        </li>
-    );
-}
-
-function Thumbnail({ preview, className }: { preview?: string; className?: string }) {
-    if (preview) {
-        return <img src={preview} alt="" className={cn('size-10 shrink-0 rounded object-cover', className)} />;
-    }
-    return (
-        <span className={cn('flex size-10 shrink-0 items-center justify-center rounded bg-muted', className)}>
-            <FileIcon aria-hidden="true" className="size-4 text-muted-foreground" />
-        </span>
-    );
-}
-
 /** What's wrong with the size of a file that the field would upload, as the message that says it. */
 function sizeProblem(file: File, minSize?: number | null, maxSize?: number | null) {
     if (maxSize != null && file.size > maxSize * 1024) {
@@ -640,10 +394,4 @@ function toValues(value: FormDataConvertible): string[] {
 /** The last segment of a stored file's path, which names it. */
 function fileName(path: string) {
     return path.slice(path.lastIndexOf('/') + 1);
-}
-
-/** The picker's `accept`: the field's MIME types, and its extensions with their dot, or any image. */
-export function accepted(types: string[], image: boolean) {
-    if (types.length === 0) return image ? 'image/*' : undefined;
-    return types.map((type) => (type.includes('/') || type.startsWith('.') ? type : `.${type}`)).join(',');
 }

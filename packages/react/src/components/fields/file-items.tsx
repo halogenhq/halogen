@@ -1,0 +1,141 @@
+import { type FileUpload } from '@halogenhq/core';
+import { cn } from 'cn';
+import { DownloadIcon, ExternalLinkIcon, FileIcon } from 'lucide-react';
+import { type ReactNode } from 'react';
+import { SortableItem } from '@/components/fields/sortable';
+import { Button } from '@/components/ui/button';
+import { useTranslator } from '@/lib/i18n';
+
+/** A file of the field's value, as it shows. */
+export type Item = { value: string; label: string; preview?: string; url?: string };
+
+type ItemProps = {
+    item: Item;
+    layout: string;
+    component: FileUpload;
+    handle?: ReactNode;
+    children: ReactNode;
+};
+
+/**
+ * A file of the value, with its preview, its name, its links and the buttons that `children` give. With a `handle`,
+ * it is an item of the field's sortable list, which the handle moves.
+ */
+export function FileItem({ item, layout, component, handle, children }: ItemProps) {
+    const t = useTranslator();
+    const links = item.url && (
+        <>
+            {component.downloadable && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t('forms.fields.file_upload.download', {
+                        label: item.label,
+                    })}
+                    render={<a href={item.url} download={item.label} />}
+                >
+                    <DownloadIcon aria-hidden="true" />
+                </Button>
+            )}
+            {component.openable && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t('forms.fields.file_upload.open', { label: item.label })}
+                    render={<a href={item.url} target="_blank" rel="noopener noreferrer" />}
+                >
+                    <ExternalLinkIcon aria-hidden="true" />
+                </Button>
+            )}
+        </>
+    );
+    const row = (className: string, content: ReactNode) =>
+        handle ? (
+            <SortableItem value={item.value} className={className} render={<li />}>
+                {content}
+            </SortableItem>
+        ) : (
+            <li className={className}>{content}</li>
+        );
+    if (layout === 'avatar') {
+        return row(
+            'flex flex-col items-center gap-2',
+            <>
+                <Thumbnail preview={item.preview} className="size-24 rounded-full" />
+                <span className="sr-only">{item.label}</span>
+                <div className="flex items-center gap-1">
+                    {handle}
+                    {links}
+                    {children}
+                </div>
+            </>,
+        );
+    }
+    if (layout === 'grid') {
+        return row(
+            'flex min-w-0 flex-col overflow-hidden rounded-md border bg-background',
+            <>
+                <Thumbnail preview={item.preview} className="aspect-square w-full rounded-none" />
+                <div className={cn('flex items-center gap-1 p-1', handle ? 'ps-1' : 'ps-2')}>
+                    {handle}
+                    <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>
+                    {links}
+                    {children}
+                </div>
+            </>,
+        );
+    }
+    return row(
+        'flex items-center gap-3 rounded-md border bg-background p-2',
+        <>
+            {handle}
+            <Thumbnail preview={item.preview} />
+            <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>
+            {links}
+            {children}
+        </>,
+    );
+}
+
+type PendingProps = {
+    name: string;
+    layout: string;
+    action?: ReactNode;
+    children: ReactNode;
+};
+
+/** A file on its way: one that waits for the image editor, uploads or failed to, with its state in `children`. */
+export function PendingItem({ name, layout, action, children }: PendingProps) {
+    return (
+        <li
+            className={cn(
+                'flex items-center gap-3 rounded-md border bg-background p-2',
+                layout === 'grid' && 'min-w-0 flex-col items-stretch',
+            )}
+        >
+            {layout === 'grid' ? (
+                <Thumbnail className="aspect-square h-auto w-full" />
+            ) : (
+                <Thumbnail className={cn(layout === 'avatar' && 'size-24 rounded-full')} />
+            )}
+            <div className="flex min-w-0 flex-1 items-center gap-1">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="truncate text-sm">{name}</span>
+                    {children}
+                </div>
+                {action}
+            </div>
+        </li>
+    );
+}
+
+function Thumbnail({ preview, className }: { preview?: string; className?: string }) {
+    if (preview) {
+        return <img src={preview} alt="" className={cn('size-10 shrink-0 rounded object-cover', className)} />;
+    }
+    return (
+        <span className={cn('flex size-10 shrink-0 items-center justify-center rounded bg-muted', className)}>
+            <FileIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+        </span>
+    );
+}
