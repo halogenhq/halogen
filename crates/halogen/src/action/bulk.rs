@@ -1,3 +1,7 @@
+//! Bulk actions, one concern end to end: the records a run selects, the traits a host implements,
+//! the outcome of each record, the table's list and groups of bulk actions, and the run that loads
+//! the selection in chunks.
+
 use std::any::Any;
 use std::collections::BTreeMap;
 use std::future::Future;

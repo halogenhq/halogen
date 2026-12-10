@@ -1,3 +1,7 @@
+//! [`Select`], one field end to end: its static, enum, dependent and relationship options, the
+//! options the panel serves while the user searches, and the rules and hints of what it accepts. It
+//! stays one file because each part reads the same options.
+
 use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;

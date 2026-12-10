@@ -1,3 +1,7 @@
+//! [`Repeater`], one field end to end: its items' form and layout, the list it reads and writes as
+//! JSON or as related records, and how a save validates and stores its items. It stays one file
+//! because each part walks the same items.
+
 use std::any::Any;
 use std::fmt;
 use std::marker::PhantomData;

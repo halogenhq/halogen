@@ -1,3 +1,8 @@
+//! [`FileUpload`], one field end to end: where its files are stored and who may read them, the
+//! upload that waits for a save, the rules each file passes, and the save that stores the record's
+//! files and deletes those it no longer holds. It stays one file because each part follows the same
+//! upload.
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::marker::PhantomData;
