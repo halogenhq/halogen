@@ -94,6 +94,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
@@ -1059,7 +1060,6 @@ function ListTable({
         </div>
     );
     const tabbed = tabs.length > 0 && tab !== undefined;
-    const tabId = (name: string) => `${tableId}-tab-${encodeURIComponent(name)}`;
 
     return (
         <div data-halogen-table="" className="@container/list flex min-w-0 flex-col gap-4">
@@ -1076,30 +1076,30 @@ function ListTable({
                     )}
                 </div>
             )}
-            {/* The tabs load beside the list, never around it, so that the list stays mounted as they do. */}
             {!embedded && <RenderHook hook="listRecordsTabsStart" />}
-            {tabbed && (
-                <Suspense
-                    fallback={<Skeleton aria-hidden="true" className="h-9 w-64 max-w-full pointer-coarse:h-12" />}
-                >
-                    <DataTableTabs
-                        tabs={tabs}
-                        value={tab}
-                        counts={tabCounts ?? undefined}
-                        label={resource.navigationLabel}
-                        tabId={tabId}
-                        panelId={`${tableId}-panel`}
-                        onChange={(name) => visit({ tab: name, page: undefined })}
-                    />
-                </Suspense>
-            )}
-            {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
             {tabbed ? (
-                <div role="tabpanel" id={`${tableId}-panel`} aria-labelledby={tabId(tab)} className="flex flex-col">
-                    {list}
-                </div>
+                // The URL's tab is the tabs' value, which a visit changes. The tabs' list loads beside the panel,
+                // never around it, so that the list stays mounted as it does.
+                <Tabs
+                    value={tab}
+                    onValueChange={(name) => name !== null && visit({ tab: name, page: undefined })}
+                    className="gap-4"
+                >
+                    <Suspense
+                        fallback={<Skeleton aria-hidden="true" className="h-9 w-64 max-w-full pointer-coarse:h-12" />}
+                    >
+                        <DataTableTabs tabs={tabs} counts={tabCounts ?? undefined} label={resource.navigationLabel} />
+                    </Suspense>
+                    {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
+                    <TabsContent value={tab} className="flex flex-col">
+                        {list}
+                    </TabsContent>
+                </Tabs>
             ) : (
-                list
+                <>
+                    {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
+                    {list}
+                </>
             )}
             {!embedded && listRunner.modal}
             {preview && (
