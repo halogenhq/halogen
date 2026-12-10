@@ -388,6 +388,34 @@
             "headerActions": [],
             "createAnother": true,
             "searchable": true,
+            "importer": {
+                "columns": [
+                    {
+                        "name": "name",
+                        "label": "Name",
+                        "isMappingRequired": true
+                    },
+                    {
+                        "name": "email",
+                        "label": "Email",
+                        "isMappingRequired": true,
+                        "guesses": [
+                            "E-mail",
+                            "Email address"
+                        ]
+                    },
+                    {
+                        "name": "phone",
+                        "label": "Phone"
+                    },
+                    {
+                        "name": "country",
+                        "label": "Country",
+                        "isMappingRequired": true
+                    }
+                ],
+                "maxRows": 10000
+            },
             "paginationPageOptions": [
                 10,
                 25,
