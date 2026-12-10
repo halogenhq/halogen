@@ -11,24 +11,32 @@
         {% if shell %}
         {#
             The shell that the page paints before the renderer's bundle runs: the panel's layout, from the props that
-            the page already holds, with placeholders where the page will be. The renderer draws into `#app`, which
-            hides it. Its rules read only the tokens of Halogen's core, which every renderer's stylesheet and a host's
-            theme carry, and the widths that the shell sets itself.
+            the page already holds, with placeholders where the page will be, at the places the app draws them: the
+            sidebar's width, its brand and tenant rows, the dashboard and the items without a group, then each group,
+            folded as the server starts it, an icon's place beside each item, the top bar's height and the page's
+            padding. The renderer draws into `#app`, which hides it. Its rules read only the tokens of Halogen's core,
+            which every renderer's stylesheet and a host's theme carry, and the widths that the panel sets.
         #}
         <style nonce="{{ csp_nonce() }}">
             #app:not(:empty) ~ [data-halogen-shell] { display: none; }
             [data-halogen-shell] { display: flex; min-height: 100svh; background: var(--background); color: var(--foreground); }
             [data-halogen-shell] .bar { border-radius: var(--radius); background: var(--inset); animation: halogen-shell-pulse 1.6s ease-in-out infinite; }
-            [data-halogen-shell="app"] .sidebar { display: none; flex-direction: column; gap: 0.25rem; flex: none; width: var(--shell-width, 14.5rem); padding: 0.5rem; border-inline-end: 1px solid var(--sidebar-border); background: var(--background); color: var(--sidebar-foreground); font-size: 0.875rem; }
-            [data-halogen-shell="app"] .brand { display: flex; align-items: center; height: 3rem; padding-inline: 0.5rem; font-weight: 600; color: var(--foreground); }
-            [data-halogen-shell="app"] .group { padding: 0.75rem 0.5rem 0.25rem; font-size: 0.75rem; font-weight: 500; color: var(--sidebar-muted); }
-            [data-halogen-shell="app"] .item { display: flex; align-items: center; height: var(--nav-item-h); padding-inline: 0.5rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
-            [data-halogen-shell="app"] .child { padding-inline-start: 1.75rem; font-weight: 400; }
-            [data-halogen-shell="app"][data-collapsed] .sidebar { width: var(--shell-width-collapsed, 3rem); }
-            [data-halogen-shell="app"][data-collapsed] :is(.brand, .group, .item) { visibility: hidden; }
+            [data-halogen-shell="app"] .sidebar { display: none; flex-direction: column; flex: none; width: var(--shell-width, var(--sidebar-width-open)); border-inline-end: 1px solid var(--sidebar-border); background: var(--background); color: var(--sidebar-foreground); font-size: 0.875rem; }
+            [data-halogen-shell="app"] .head { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5rem; }
+            [data-halogen-shell="app"] :is(.brand, .tenant) { display: flex; align-items: center; height: 3rem; padding-inline: 0.5rem; overflow: hidden; white-space: nowrap; }
+            [data-halogen-shell="app"] .brand { font-weight: 600; color: var(--foreground); }
+            [data-halogen-shell="app"] .tenant::before { content: ""; flex: none; width: 2rem; height: 2rem; margin-inline-end: 0.5rem; border-radius: var(--radius); background: var(--inset); }
+            [data-halogen-shell="app"] .group { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.5rem; }
+            [data-halogen-shell="app"] .label { display: flex; align-items: center; height: 2rem; padding-inline: 0.5rem; font-size: 0.75rem; font-weight: 500; color: var(--sidebar-muted); }
+            [data-halogen-shell="app"] .item { display: flex; align-items: center; gap: 0.5rem; height: var(--nav-item-h); padding-inline: 0.5rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+            [data-halogen-shell="app"] .item::before { content: ""; flex: none; width: 1rem; height: 1rem; border-radius: 0.25rem; background: var(--inset); }
+            [data-halogen-shell="app"] .child { margin-inline-start: 0.875rem; padding-inline-start: 0.625rem; border-inline-start: 1px solid var(--sidebar-border); }
+            [data-halogen-shell="app"] .child::before { content: none; }
+            [data-halogen-shell="app"][data-collapsed] .sidebar { width: var(--shell-width-collapsed, var(--sidebar-width-rail)); }
+            [data-halogen-shell="app"][data-collapsed] :is(.brand, .tenant, .label, .item) { visibility: hidden; }
             [data-halogen-shell="app"] .main { flex: 1; min-width: 0; }
-            [data-halogen-shell="app"] .header { height: 3.5rem; border-bottom: 1px solid var(--border); }
-            [data-halogen-shell="app"] .content { display: flex; flex-direction: column; gap: 1.5rem; max-width: 80rem; margin-inline: auto; padding: 1.5rem; }
+            [data-halogen-shell="app"] .header { height: var(--topbar-height); border-bottom: 1px solid var(--border); }
+            [data-halogen-shell="app"] .content { display: flex; flex-direction: column; gap: var(--region-gap); max-width: var(--content-width); margin-inline: auto; padding: var(--page-padding); }
             [data-halogen-shell="auth"] { align-items: center; justify-content: center; padding: 1.5rem; }
             [data-halogen-shell="auth"] .card { display: flex; flex-direction: column; gap: 1rem; width: 100%; max-width: 24rem; }
             @media (min-width: 40rem) { [data-breakpoint="sm"] .sidebar { display: flex; } }
@@ -50,10 +58,19 @@
         <div data-halogen-shell="app" data-breakpoint="{{ sidebar.breakpoint or "lg" }}" {% if sidebar.isCollapsed %}data-collapsed{% endif %} aria-hidden="true" style="{% if sidebar.width %}--shell-width: {{ sidebar.width }};{% endif %}{% if sidebar.collapsedWidth %}--shell-width-collapsed: {{ sidebar.collapsedWidth }};{% endif %}">
             {% if not panel.topNavigation and not panel.withoutNavigation %}
             <div class="sidebar">
-                <div class="brand">{{ panel.brandName }}</div>
-                {% for group in panel.navigation or [] %}
-                {% if group.label %}<div class="group">{{ group.label }}</div>{% endif %}
-                {% for item in group.items %}<div class="item">{{ item.label }}</div>{% for child in item.children or [] %}<div class="item child">{{ child.label }}</div>{% endfor %}{% endfor %}
+                <div class="head">
+                    <div class="brand">{{ panel.brandName }}</div>
+                    {% if panel.tenant and panel.tenant.menu %}<div class="tenant">{{ panel.tenant.name }}</div>{% endif %}
+                </div>
+                <div class="group">
+                    {% if not panel.homeUrl %}<div class="item">{{ page.props.translations["pages.dashboard.title"] }}</div>{% endif %}
+                    {% for group in panel.navigation or [] if not group.label %}{% for item in group.items %}<div class="item">{{ item.label }}</div>{% for child in item.children or [] %}<div class="item child">{{ child.label }}</div>{% endfor %}{% endfor %}{% endfor %}
+                </div>
+                {% for group in panel.navigation or [] if group.label %}
+                <div class="group">
+                    <div class="label">{{ group.label }}</div>
+                    {% if not (group.collapsible and group.collapsed) %}{% for item in group.items %}<div class="item">{{ item.label }}</div>{% for child in item.children or [] %}<div class="item child">{{ child.label }}</div>{% endfor %}{% endfor %}{% endif %}
+                </div>
                 {% endfor %}
             </div>
             {% endif %}

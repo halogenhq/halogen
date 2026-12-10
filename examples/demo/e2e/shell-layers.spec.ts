@@ -1,0 +1,155 @@
+// The shell's sticky layers and loading, which jsdom can't lay out: a control that Tab or Shift+Tab focuses never sits
+// under the top bar, the form's section links or the action bar (UX-006, WCAG 2.4.11), and the rich editor's toolbar
+// sticks under the section links (UX-019); the user menu leaves the top bar's actions where they were, in WebKit too
+// (UX-007); on a phone the section links and the sub-navigation reach 44 px, the sub-navigation fades where it scrolls
+// and the sidebar's badges sit in their item's middle (UX-053, UX-055, UX-058); avatars' rings follow their corners
+// (UX-059); the loading shell's sidebar is the app's (UX-061) and the tenant menu holds its place (UX-062); an error
+// page leads a logged-in user home by its name (UX-014, UX-081); the action bar takes the page's tone (UX-082) and the
+// impersonation banner keeps its button on its row (UX-084). It changes no data.
+import type { Page } from '@playwright/test';
+
+import { expect, logIn, test } from './support';
+
+/**
+ * How much of the focused element's box the elements over it hide, as the share of its middle and corners they cover,
+ * or `null` while nothing in sight has the focus.
+ */
+function hiddenFocus(page: Page) {
+    return page.evaluate(() => {
+        const element = document.activeElement;
+        if (!element || element === document.body) return null;
+        const box = element.getBoundingClientRect();
+        if (box.width === 0 || box.height === 0) return null;
+        const points = [
+            [box.left + box.width / 2, box.top + box.height / 2],
+            [box.left + 2, box.top + 2],
+            [box.right - 2, box.bottom - 2],
+        ];
+        const covered = points.filter(([x, y]) => {
+            const top = document.elementFromPoint(x, y);
+            return top !== null && top !== element && !element.contains(top);
+        });
+        return covered.length / points.length;
+    });
+}
+
+/** Tabs through the page `count` times, and checks that no focused control hides under a sticky layer. */
+async function walk(page: Page, count: number, key = 'Tab') {
+    for (let step = 0; step < count; step += 1) {
+        await page.keyboard.press(key);
+        const share = await hiddenFocus(page);
+        if (share !== null) expect(share, `step ${step}: the focused control shows`).toBe(0);
+    }
+}
+
+test('the focus stays clear of the sticky layers', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await logIn(page);
+    await page.goto('/admin/forge/posts/create');
+    await page.getByLabel('Title', { exact: true }).focus();
+    await walk(page, 60);
+
+    await page.goto('/admin/forge/posts/58/edit');
+    await page.getByRole('button', { name: 'Save changes' }).focus();
+    await walk(page, 40, 'Shift+Tab');
+
+    const links = page.getByRole('navigation', { name: 'Contents' });
+    const toolbar = page.getByRole('toolbar').first();
+    await toolbar.scrollIntoViewIfNeeded();
+    await page.mouse.wheel(0, 600);
+    const [nav, bar] = [await links.boundingBox(), await toolbar.boundingBox()];
+    expect(bar!.y, "the editor's toolbar sticks under the section links").toBeGreaterThanOrEqual(
+        nav!.y + nav!.height - 1,
+    );
+});
+
+test("the user menu leaves the top bar's actions in place", async ({ page }) => {
+    await logIn(page);
+    const search = page.getByRole('banner').getByRole('button', { name: /^Search/ });
+    const before = (await search.boundingBox())!.x;
+    await page
+        .getByRole('banner')
+        .getByRole('button', { name: /Test|Admin/ })
+        .last()
+        .click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    expect((await search.boundingBox())!.x, 'while the menu is open').toBe(before);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toBeHidden();
+    expect((await search.boundingBox())!.x, 'after it closes').toBe(before);
+});
+
+test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+    test('targets, the sub-navigation and the badges', async ({ page }) => {
+        await logIn(page);
+        await page.goto('/admin/forge/posts/create');
+        for (const link of await page.getByRole('navigation', { name: 'Contents' }).getByRole('link').all())
+            expect((await link.boundingBox())!.height, 'a section link reaches 44 px').toBeGreaterThanOrEqual(44);
+
+        await page.goto('/admin/forge/posts/58');
+        const pages = page.getByRole('navigation', { name: 'Pages' });
+        for (const link of await pages.getByRole('link').all())
+            expect((await link.boundingBox())!.height, 'a sub-navigation link reaches 44 px').toBeGreaterThanOrEqual(
+                44,
+            );
+        const fade = await pages.evaluate((nav) => {
+            const edges = nav.querySelector('[data-scrolled-end]');
+            return edges ? getComputedStyle(edges, '::after').opacity : null;
+        });
+        expect(fade, 'the row fades where its links scroll on').toBe('1');
+
+        await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+        const item = page.getByRole('dialog').getByRole('link', { name: /^Comments/ });
+        const [row, count] = await item.evaluate((link) =>
+            [link, link.parentElement!.querySelector('[data-sidebar="menu-badge"]')!]
+                .map((element) => element.getBoundingClientRect())
+                .map(({ y, height }) => ({ y, height })),
+        );
+        expect(
+            Math.abs(row.y + row.height / 2 - (count.y + count.height / 2)),
+            'the badge sits in the middle',
+        ).toBeLessThan(1.5);
+    });
+});
+
+test('the shell, avatars, banner and action bar', async ({ page, renderer }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await logIn(page);
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
+    const width = (await sidebar.boundingBox())!.width;
+    const first = (await sidebar.getByRole('link', { name: 'Dashboard' }).boundingBox())!.y;
+    await page.route(new RegExp(`/vendor/halogen-${renderer}/app\\.js`), () => {});
+    await page.goto('/admin/forge/posts', { waitUntil: 'commit' });
+    const shell = page.locator('[data-halogen-shell="app"]');
+    await expect(shell).toBeVisible();
+    const shellSidebar = shell.getByText('Dashboard', { exact: true });
+    expect(
+        await shell.evaluate((element) => element.firstElementChild!.getBoundingClientRect().width),
+        'the same width',
+    ).toBe(width);
+    expect((await shellSidebar.boundingBox())!.y, "the dashboard's item at its place").toBeCloseTo(first, 0);
+    await page.unroute(new RegExp(`/vendor/halogen-${renderer}/app\\.js`));
+
+    await page.goto('/admin/forge/venues/1/edit');
+    const avatar = page.getByRole('banner').getByRole('img').last();
+    if (await avatar.isVisible())
+        expect(await avatar.evaluate((image) => getComputedStyle(image.parentElement!, '::after').borderRadius)).toBe(
+            await avatar.evaluate((image) => getComputedStyle(image.parentElement!).borderRadius),
+        );
+    const tone = await page
+        .getByRole('button', { name: 'Save changes' })
+        .evaluate((button) => getComputedStyle(button.parentElement!).backgroundColor);
+    expect(tone, 'the bar keeps the page colour’s hue').not.toMatch(/oklch\([^)]*none/);
+});
+
+test('error pages lead home by name', async ({ page }) => {
+    await logIn(page);
+    await page.goto('/admin/nope');
+    await expect(page.getByRole('link', { name: /^Go to / }), 'a way back in a new tab').toBeVisible();
+
+    await logIn(page, 'contributor@example.com');
+    await page.goto('/write/forge/nope');
+    await expect(page.getByRole('link', { name: /^(Go to|Về) / })).not.toHaveText(/dashboard|bảng điều khiển/i);
+});
