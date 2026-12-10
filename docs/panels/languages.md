@@ -13,7 +13,7 @@ prerequisites:
 filament: Localization
 ---
 
-Translate the interface and application labels for each member of your team.
+Translate the interface and your application's labels for each member of your team.
 
 Before you start: configure a panel as described in [Panels](index.md).
 
@@ -45,11 +45,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Halogen embeds English under `en`. Catalogs are flat JSON objects of message keys and strings. Missing translated keys fall back individually to English, so partial catalogs render. For a full translation, copy [Halogen's English catalog](https://github.com/halogenhq/halogen/blob/main/crates/halogen/resources/lang/en.json), translate its values and load it with `.translations("es", include_str!("../../lang/halogen/es.json"))`.
+Halogen embeds English under `en`. A catalog is a flat JSON object of message keys and strings. Each key missing from a translation falls back to English on its own, so a partial catalog renders. For a full translation, copy [Halogen's English catalog](https://github.com/halogenhq/halogen/blob/main/rust/halogen/resources/lang/en.json), translate its values and load the result with `.translations("es", include_str!("../../lang/halogen/es.json"))`.
 
-Messages interpolate named values such as `:count`. Count-dependent messages use the locale's CLDR plural categories, such as `.one` and `.other`; the renderer selects them with `Intl.PluralRules`. [Translation keys](../reference/translation-keys.md) lists the interface messages.
+Messages interpolate named values such as `:count`. Messages that depend on a count use the locale's CLDR plural categories, such as `.one` and `.other`, and the renderer selects between them with `Intl.PluralRules`. [Translation keys](../reference/translation-keys.md) lists the interface messages.
 
-Invalid locale tags, JSON that isn't an object of strings, and unknown keys fail boot. A misspelled key reports:
+An invalid locale tag, JSON that isn't an object of strings, and an unknown key each fail boot. A misspelled key reports:
 
 ```text
 the `es` translations name messages that Halogen doesn't have: `resources.creado`
@@ -75,13 +75,13 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The example changes direction while retaining English fallbacks. Translate the rest of the catalog for an Arabic interface. Each request sets `<html lang dir>` from its chosen locale.
+The example changes the direction and keeps the English fallbacks; translate the rest of the catalog for an Arabic interface. Each request sets `<html lang dir>` from its chosen locale.
 
-The sidebar moves to inline start, menus align with their triggers, directional icons mirror, and sliders, toasts and page content follow the same direction. Use logical spacing and positioning, such as `ms`, `me`, `ps`, `pe`, `start` and `end`, in custom components and [themes](../extending/themes.md).
+The sidebar moves to the inline start, menus align with their triggers, directional icons mirror, and sliders, toasts and page content follow the same direction. Use logical spacing and positioning, such as `ms`, `me`, `ps`, `pe`, `start` and `end`, in custom components and [themes](../extending/themes.md).
 
 ## Reword Halogen's English
 
-Override selected English messages with the same method:
+Override chosen English messages with the same method:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -97,17 +97,17 @@ Panel::new(AdminPolicy::view_panel)
 # fn main() {}
 ```
 
-All other messages retain their defaults. This includes tenant, account and error messages; for example, `tenancy.waiting` describes an account without a tenant. [Error pages and breadcrumbs](errors-and-breadcrumbs.md) covers error wording.
+Every other message keeps its default, tenant, account and error messages included; `tenancy.waiting`, for example, describes an account without a tenant. [Error pages and breadcrumbs](errors-and-breadcrumbs.md) covers error wording.
 
 ## Choose the locale per request
 
-`locale` defaults to `en`. A selected default needs a registered message catalog:
+`locale` defaults to `en`. A chosen default needs a registered message catalog:
 
 ```text
 the panel's locale `es` has no messages: add them with `Panel::translations("es", ..)`
 ```
 
-Use `locale_using` to prefer a user's stored language and then a request header:
+Use `locale_using` to prefer a user's stored language, then a request header:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -133,13 +133,13 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The resolver returns `Option<String>`. `None` or an unavailable locale falls back to the panel default. Regional tags can use their language catalog, so `es-MX` can read `es`.
+The resolver returns `Option<String>`. `None` or a locale with no catalog falls back to the panel's default. A regional tag can use its language's catalog, so `es-MX` reads `es`.
 
-Each panel has its own catalogs and default; [Run several panels](multiple-panels.md) describes separate audiences. Request locale enters hidden context and follows dispatched jobs, including queued exports. It also supplies number and date formatting unless a formatting override selects another locale; see [Time zones and formatting](time-zones.md).
+Each panel has its own catalogs and default; [Run several panels](multiple-panels.md) describes separate audiences. The request's locale enters the hidden context and follows dispatched jobs, queued exports included. It also drives number and date formatting unless a formatting override selects another locale; see [Time zones and formatting](time-zones.md).
 
 ## Label your own fields from a catalog
 
-Declare application message keys as an enum deriving `Catalog`:
+Declare your application's message keys as an enum that derives `Catalog`:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -166,9 +166,9 @@ fn table(table: Table<Product>) -> Table<Product> {
 # fn main() {}
 ```
 
-Variant names become snake_case keys unless `#[key("…")]` overrides them. Each locale supplies a flat JSON object, either inline or through `include_str!`. Builders accept variants for fields, columns, filters, table tabs, entries, export columns and action labels.
+Variant names become snake_case keys unless `#[key("…")]` overrides them. Each locale supplies a flat JSON object, inline or through `include_str!`. Builders accept variants as the labels of fields, columns, filters, table tabs, entries, export columns and actions.
 
-The key resolves in the request locale with an English fallback. Use `Display` or `message()` to read it in your code, and `message_with` to interpolate values:
+The key resolves in the request's locale with an English fallback. Use `Display` or `message()` to read it in your code, and `message_with` to interpolate values:
 
 ```rust,standalone_crate {title="src/admin/widgets/low_stock.rs"}
 # use app::*;
@@ -190,7 +190,7 @@ pub fn low_stock(units: i32) -> String {
 
 ## Register the catalog
 
-Register application catalogs on every panel that uses them:
+Register an application catalog on every panel that uses it:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -217,7 +217,7 @@ Panel::new(AdminPolicy::view_panel)
 # fn main() {}
 ```
 
-Boot checks compare each catalog with `en` and the locales registered through `translations`. They reject absent locales, missing messages and keys absent from the enum. For example:
+Boot checks compare each catalog with `en` and with the locales registered through `translations`. They reject a missing locale, a missing message and a key the enum doesn't declare. For example:
 
 ```text
 the `ShopText` catalog's `es` messages lack `low_stock`
@@ -225,9 +225,9 @@ the `ShopText` catalog's `es` messages lack `low_stock`
 
 ## What stays as written
 
-Literal builder labels aren't translated. Neither are constant macro labels, cluster titles, dashboard or custom page titles, or per-panel navigation labels. Records retain their stored text.
+Literal builder labels aren't translated, and neither are constant macro labels, cluster titles, dashboard or custom page titles, or per-panel navigation labels. Records keep their stored text.
 
-Laravel for Rust supplies validation messages in English. Policy denials and application error messages pass through unchanged. Translate those in your application code where needed.
+Laravel for Rust supplies validation messages in English. Policy denials and application error messages pass through unchanged; translate them in your application code where you need to.
 
 ## See also
 
