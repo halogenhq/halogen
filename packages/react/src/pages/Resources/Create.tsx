@@ -20,10 +20,8 @@ Create.layout = (props: Props & SharedProps): LayoutProps => {
     const t = translator(props);
     return withHeading(
         {
-            // Title case, as Filament's `getTitleCaseModelLabel`: "Create Blog Post".
-            title: t('resources.pages.create.title', {
-                label: resource.modelLabel.replace(/(^|\s)\S/g, (letter) => letter.toUpperCase()),
-            }),
+            // The label as the resource words it: a title-cased "Tạo Bài Viết" reads wrong in most languages.
+            title: t('resources.pages.create.title', { label: resource.modelLabel }),
             breadcrumbs: [
                 ...breadcrumbItems(resource.breadcrumbs),
                 { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },
