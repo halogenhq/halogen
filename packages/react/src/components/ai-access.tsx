@@ -14,6 +14,7 @@ import { HttpResponseError } from '@inertiajs/core';
 import { http, router, usePage } from '@inertiajs/react';
 import { BotIcon, CopyIcon, KeyRoundIcon } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
+import { RequiredMark } from '@/components/fields/field-label';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Section } from '@/components/patterns/section';
 import { SubmitButton } from '@/components/submit-button';
@@ -30,7 +31,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
     Field,
     FieldContent,
@@ -220,10 +221,12 @@ function Clients({ state, url }: { state: AiAccessState; url: string }) {
 
     return (
         <FieldSet>
-            <FieldLegend variant="label" className="mb-0">
-                {t('ai.clients.title')}
-            </FieldLegend>
-            <FieldDescription>{t('ai.clients.description')}</FieldDescription>
+            <div className="flex min-w-0 flex-col gap-1">
+                <FieldLegend variant="label" className="mb-0">
+                    {t('ai.clients.title')}
+                </FieldLegend>
+                <FieldDescription>{t('ai.clients.description')}</FieldDescription>
+            </div>
             {state.clients.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t('ai.clients.empty')}</p>
             ) : (
@@ -399,7 +402,7 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
             <form
                 noValidate
                 onSubmit={(event) => {
-                    // React carries a submit through the portal to the page's own form, which this one isn't part of.
+                    // React carries the submit through its own tree to the page's form, which holds this one only there.
                     event.preventDefault();
                     event.stopPropagation();
                     void submit();
@@ -407,7 +410,10 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
             >
                 <FieldGroup>
                     <Field data-invalid={!!errors.name}>
-                        <FieldLabel htmlFor={`${id}-name`}>{t('ai.tokens.name')}</FieldLabel>
+                        <span className="flex items-baseline">
+                            <FieldLabel htmlFor={`${id}-name`}>{t('ai.tokens.name')}</FieldLabel>
+                            <RequiredMark />
+                        </span>
                         <Input
                             id={`${id}-name`}
                             value={name}
@@ -500,6 +506,9 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
                         <FieldError>{errors.expiresInDays}</FieldError>
                     </FieldSet>
                     <DialogFooter>
+                        <DialogClose render={<Button type="button" variant="outline" disabled={pending} />}>
+                            {t('actions.cancel')}
+                        </DialogClose>
                         <SubmitButton pending={pending}>{t('ai.tokens.create')}</SubmitButton>
                     </DialogFooter>
                 </FieldGroup>

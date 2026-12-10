@@ -93,6 +93,15 @@ describe('AiAccess', () => {
         expect(router.reload).toHaveBeenCalledWith({ only: ['aiAccess'] });
     });
 
+    it("marks New token's Name required and closes it from Cancel", async () => {
+        render(<AiAccess state={state()} />);
+        fireEvent.click(screen.getByRole('button', { name: 'New token' }));
+        const name = screen.getByLabelText('Name');
+        expect(name.parentElement?.querySelector('[aria-hidden="true"]')?.textContent).toBe('*');
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(screen.queryByRole('heading', { name: 'New token' })).toBeNull());
+    });
+
     it("creates a token from inside the profile's own form without submitting that form", async () => {
         const request = vi.fn(() => Promise.resolve({ data: JSON.stringify(created) }));
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
