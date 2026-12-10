@@ -35,6 +35,18 @@ async function titles(page: Page) {
 }
 
 /**
+ * Whether `titles` are in a language's alphabetical order, as the database's own collation sorts them (D41). Collations
+ * differ on the spaces and punctuation between words: glibc's `en_US.utf8`, which Postgres uses on Linux, passes over
+ * them until the letters tie ("Accessible forms in practice" before "A field guide to accessible forms"), where MySQL's,
+ * MariaDB's, SQLite's and macOS's weigh a space before any letter. Either order is sorted.
+ */
+function isAlphabetical(titles: string[]) {
+    return [new Intl.Collator('en'), new Intl.Collator('en', { ignorePunctuation: true })].some((collator) =>
+        titles.every((title, index) => index === 0 || collator.compare(titles[index - 1], title) <= 0),
+    );
+}
+
+/**
  * Whether the cell shows its timestamp as a date and time in the browser's locale and in the time zone of the seeded
  * admin, who keeps the newsroom's, Hanoi's, whatever the zone of the machine that runs the browser.
  */
@@ -152,7 +164,7 @@ test('the posts table', async ({ page, browser, run }) => {
     const ascending = await titles(page);
     await visit(page, /sort=-title/, () => page.getByRole('button', { name: 'Title' }).click());
     const descending = await titles(page);
-    expect(ascending, 'sorting by title sorts the posts').toEqual([...ascending].sort((a, b) => a.localeCompare(b)));
+    expect(isAlphabetical(ascending), `sorting by title sorts the posts: ${ascending.join(', ')}`).toBe(true);
     expect(descending[0] > ascending[0], 'sorting by title again reverses them').toBe(true);
 
     // The ternary filter.
