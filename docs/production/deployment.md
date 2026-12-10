@@ -14,7 +14,7 @@ prerequisites:
 
 Deploy your panel as a release binary, with the environment and background processes it needs to serve users.
 
-Before you start: run the panel's tests. [Ship it](../tutorial/ship.md) walks through Shop's release; the [Laravel for Rust deployment guide](https://laravel.com/rust/docs/0.x/deployment.md) covers the application server.
+Before you start: run the panel's tests. [Ship it](../tutorial/ship.md) walks through Shop's release; the [Laravel for Rust deployment guide](https://laravel.com/rust/docs/0.x/deployment) covers the application server.
 
 ## Build one binary
 

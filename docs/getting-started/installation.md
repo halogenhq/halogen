@@ -12,7 +12,7 @@ related:
 
 Install Halogen at `/admin` in a Laravel for Rust application, then create a user who can enter the panel.
 
-Before you start: create an application with the [Laravel for Rust installation guide](https://laravel.com/rust/docs/0.x/installation.md) and configure its database. For a Shop walkthrough, follow [Set up the shop](../tutorial/set-up.md).
+Before you start: create an application with the [Laravel for Rust installation guide](https://laravel.com/rust/docs/0.x/installation) and configure its database. For a Shop walkthrough, follow [Set up the shop](../tutorial/set-up.md).
 
 ## Check the requirements
 
@@ -40,7 +40,7 @@ cargo add halogen halogen-react
 
 `halogen` provides Rust declarations and the HTTP layer. `halogen-react` draws the schema and embeds browser assets in your binary. Keep both crates on the same release.
 
-Halogen enables Laravel for Rust's `database` feature and names no driver. The application's driver feature completes it, as the framework's [packages guide](https://laravel.com/rust/docs/0.x/packages.md) describes. Your models need nothing beyond `#[model]`: Halogen's builders take the typed columns of every Laravel for Rust model.
+Halogen enables Laravel for Rust's `database` feature and names no driver. The application's driver feature completes it, as the framework's [packages guide](https://laravel.com/rust/docs/0.x/packages) describes. Your models need nothing beyond `#[model]`: Halogen's builders take the typed columns of every Laravel for Rust model.
 
 Before 1.0, minor releases may change public APIs. Pin a minor line through Cargo requirements:
 

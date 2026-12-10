@@ -14,7 +14,7 @@ prerequisites:
 
 Store panel files on disks that your web servers and workers can share, with separate access rules for published files and private working files.
 
-Before you start: configure disks using the framework's [file storage guide](https://laravel.com/rust/docs/0.x/filesystem.md).
+Before you start: configure disks using the framework's [file storage guide](https://laravel.com/rust/docs/0.x/filesystem).
 
 ## Choose a disk for each kind of file
 
@@ -73,7 +73,7 @@ AWS_DEFAULT_REGION=eu-west-1
 AWS_BUCKET=shop-private
 ```
 
-Register a separate public disk in `src/config/filesystems.rs` when your application publishes images. The framework's [S3 configuration](https://laravel.com/rust/docs/0.x/filesystem.md#s3-compatible-disks) covers endpoints and disk definitions.
+Register a separate public disk in `src/config/filesystems.rs` when your application publishes images. The framework's [S3 configuration](https://laravel.com/rust/docs/0.x/filesystem#s3-compatible-disks) covers endpoints and disk definitions.
 
 ## Keep the files disk private
 

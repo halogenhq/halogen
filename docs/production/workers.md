@@ -14,7 +14,7 @@ prerequisites:
 
 Run workers and the scheduled maintenance, so that the panel's queued work finishes and temporary files don't pile up.
 
-Before you start: deploy the application as [Deploy a panel](deployment.md) describes. The framework's [queues guide](https://laravel.com/rust/docs/0.x/queues.md) and [scheduling guide](https://laravel.com/rust/docs/0.x/scheduling.md) cover how to run and configure the processes.
+Before you start: deploy the application as [Deploy a panel](deployment.md) describes. The framework's [queues guide](https://laravel.com/rust/docs/0.x/queues) and [scheduling guide](https://laravel.com/rust/docs/0.x/scheduling) cover how to run and configure the processes.
 
 ## Run a queue worker
 

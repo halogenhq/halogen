@@ -66,7 +66,7 @@ Start the server in a separate terminal:
 laravel reverb:start
 ```
 
-Signed-in panel pages receive the public key, host, port and scheme. The secret stays on the server. The browser loads `pusher-js` when it subscribes, and the panel allows the Reverb origin in its Content Security Policy's `connect-src`. The framework's [broadcasting guide](https://laravel.com/rust/docs/0.x/broadcasting.md) and [WebSockets guide](https://laravel.com/rust/docs/0.x/websockets.md) describe the connection settings.
+Signed-in panel pages receive the public key, host, port and scheme. The secret stays on the server. The browser loads `pusher-js` when it subscribes, and the panel allows the Reverb origin in its Content Security Policy's `connect-src`. The framework's [broadcasting guide](https://laravel.com/rust/docs/0.x/broadcasting) and [WebSockets guide](https://laravel.com/rust/docs/0.x/websockets) describe the connection settings.
 
 A default connection other than Reverb, or a Reverb connection with an empty key, supplies no browser connection. A broadcasting panel then polls lists every 15 seconds. Forms and badges load with the page; widgets use any polling interval you configure. A configured socket disconnecting doesn't turn on this fallback.
 

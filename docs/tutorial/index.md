@@ -23,7 +23,7 @@ Policies let both roles read the catalog while reserving its writes for admins. 
 
 ## What you need
 
-Install Rust 1.99 or later, Node.js, Git and the `laravel` command following the [Laravel for Rust installation guide](https://laravel.com/rust/docs/0.x/installation.md). Have a PostgreSQL server available for the application and its tests. The chapters also identify the database settings that differ for MySQL, MariaDB and SQLite.
+Install Rust 1.99 or later, Node.js, Git and the `laravel` command following the [Laravel for Rust installation guide](https://laravel.com/rust/docs/0.x/installation). Have a PostgreSQL server available for the application and its tests. The chapters also identify the database settings that differ for MySQL, MariaDB and SQLite.
 
 The panel's renderer ships prebuilt in its Rust crate. Node.js serves the starter application's frontend during development; you don't build the panel's assets yourself.
 

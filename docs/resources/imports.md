@@ -176,7 +176,7 @@ A failed row records its reason without stopping other valid rows.
 
 ## How the import runs
 
-The macro generates a durable [workflow](https://laravel.com/rust/docs/0.x/workflows.md), such as `CustomerResourceImport`. Jobs process `chunk_size` rows, 100 by default, in batches of ten chunks. Each retains the initiating panel and tenant and repeats access checks.
+The macro generates a durable [workflow](https://laravel.com/rust/docs/0.x/workflows), such as `CustomerResourceImport`. Jobs process `chunk_size` rows, 100 by default, in batches of ten chunks. Each retains the initiating panel and tenant and repeats access checks.
 
 The workflow resumes pending work after interruption. Each successful row is recorded in `imported_rows` in the same transaction as its write. Repeated jobs skip completed rows.
 

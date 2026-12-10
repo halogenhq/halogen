@@ -125,7 +125,7 @@ cargo build --release
 
 Check `target/release/` for the binary named by your application package, such as `shop`. The renderer crate embeds the panel's JavaScript, styles, fonts and icons, and the binary serves them.
 
-Build the starter application's own frontend with `npm run build` if you deploy it. Put `public/`, `resources/views/` and `storage/` beside the binary following the [Laravel for Rust deployment guide](https://laravel.com/rust/docs/0.x/deployment.md). These files include the logos and any application pages or uploads served from disk.
+Build the starter application's own frontend with `npm run build` if you deploy it. Put `public/`, `resources/views/` and `storage/` beside the binary following the [Laravel for Rust deployment guide](https://laravel.com/rust/docs/0.x/deployment). These files include the logos and any application pages or uploads served from disk.
 
 ## Production has its environment and database
 
@@ -143,7 +143,7 @@ QUEUE_CONNECTION=database
 
 Generate a production key with `./shop key:generate --show`. Keep it stable across deployments: it protects cookies, upload tokens and signed private-file URLs. `APP_URL` supplies the HTTPS address for generated links. `APP_DEBUG=false` keeps application error details out of write-failure toasts.
 
-The database queue needs its tables before it can accept jobs. Shop's migrations don't include them; add the framework's queue migration before enabling queued exports, imports, actions or notifications, following [Queues](https://laravel.com/rust/docs/0.x/queues.md#the-jobs-table). The starter application supplies a `create_jobs_table` migration if you retained it.
+The database queue needs its tables before it can accept jobs. Shop's migrations don't include them; add the framework's queue migration before enabling queued exports, imports, actions or notifications, following [Queues](https://laravel.com/rust/docs/0.x/queues#the-jobs-table). The starter application supplies a `create_jobs_table` migration if you retained it.
 
 Apply the release's migrations and run its check against production:
 
@@ -166,7 +166,7 @@ Start the application under a process manager that restarts it after failure or 
 ./shop
 ```
 
-Set `SERVER_HOST` and `SERVER_PORT` for the address your deployment uses. Behind a proxy that terminates HTTPS, configure trusted proxies following the framework's [middleware guide](https://laravel.com/rust/docs/0.x/middleware.md). Send health checks to `/up`.
+Set `SERVER_HOST` and `SERVER_PORT` for the address your deployment uses. Behind a proxy that terminates HTTPS, configure trusted proxies following the framework's [middleware guide](https://laravel.com/rust/docs/0.x/middleware). Send health checks to `/up`.
 
 After enabling queued work and migrating its tables, run a worker under the process manager as well:
 

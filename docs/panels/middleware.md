@@ -35,7 +35,7 @@ Keep panel routes outside the application's `web` group and don't wrap them in a
 
 ## Add middleware to every request
 
-Write a [Laravel for Rust middleware](https://laravel.com/rust/docs/0.x/middleware.md) function. This one reports elapsed application time in a response header:
+Write a [Laravel for Rust middleware](https://laravel.com/rust/docs/0.x/middleware) function. This one reports elapsed application time in a response header:
 
 ```rust,standalone_crate {title="src/http/middleware/server_timing.rs"}
 # use app::*;
