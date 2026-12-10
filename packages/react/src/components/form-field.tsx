@@ -7,6 +7,7 @@ import {
     isDisabled,
     isPresented,
     siblingChoices,
+    unreachable,
     type AnyComponent,
     type BuiltinComponent,
     type CustomField,
@@ -483,8 +484,4 @@ function EditorPlaceholder({ component, id }: { component: FieldBase; id: string
             </div>
         </Field>
     );
-}
-
-export function unreachable(component: never): never {
-    throw new Error(`Unhandled built-in component ${JSON.stringify(component)}`);
 }

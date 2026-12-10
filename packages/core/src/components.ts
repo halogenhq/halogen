@@ -130,6 +130,11 @@ export function isLayout(component: BuiltinComponent): component is LayoutCompon
     return Object.hasOwn(layouts, component.component);
 }
 
+/** Throws on a built-in that a renderer's switch has no case for, which `tsc` flags first through `never`. */
+export function unreachable(component: never): never {
+    throw new Error(`Unhandled built-in component ${JSON.stringify(component)}`);
+}
+
 /** Where a built-in sits in its parent's grid. A tab and a step have no place of their own. */
 export function placement(component: BuiltinComponent) {
     return component.component === 'Tab' || component.component === 'Step' ? {} : component;

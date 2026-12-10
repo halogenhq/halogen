@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placement } from './components';
+import { placement, unreachable } from './components';
 import type { BuiltinComponent } from './schema.gen';
 
 describe('placement', () => {
@@ -8,5 +8,12 @@ describe('placement', () => {
         expect(placement(section as unknown as BuiltinComponent)).toBe(section);
         expect(placement({ component: 'Tab', label: 'One', children: [] } as unknown as BuiltinComponent)).toEqual({});
         expect(placement({ component: 'Step', label: 'One', children: [] } as unknown as BuiltinComponent)).toEqual({});
+    });
+});
+
+describe('unreachable', () => {
+    it('names the built-in that a renderer has no case for', () => {
+        const component = { component: 'Unknown' } as never;
+        expect(() => unreachable(component)).toThrow('Unhandled built-in component {"component":"Unknown"}');
     });
 });

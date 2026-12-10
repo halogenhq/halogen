@@ -1,6 +1,7 @@
 import {
     isCustomEntry,
     isSafeUrl,
+    unreachable,
     type Alignment,
     type CustomEntry,
     type CustomEntryProps,
@@ -170,8 +171,4 @@ function link(url: string, newTab: boolean, panelPath: string, content?: ReactNo
             {content}
         </a>
     );
-}
-
-function unreachable(component: never): never {
-    throw new Error(`Unhandled entry ${JSON.stringify(component)}`);
 }

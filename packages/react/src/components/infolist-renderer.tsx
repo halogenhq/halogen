@@ -1,10 +1,11 @@
 import {
     isBuiltin,
-    placement,
     isCustomEntry,
     isEntry,
     isLayout,
+    placement,
     shownComponents,
+    unreachable,
     type AnyComponent,
     type BuiltinComponent,
     type ColumnSpan,
@@ -311,8 +312,4 @@ function EntriesSkeleton({ label }: { label: string }) {
             ))}
         </div>
     );
-}
-
-function unreachable(component: never): never {
-    throw new Error(`Unhandled built-in component ${JSON.stringify(component)}`);
 }
