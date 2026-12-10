@@ -39,6 +39,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { FieldGroup } from '@/components/ui/field';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { type Loaded, useRecordModal } from '@/hooks/use-record-modal';
+import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
@@ -133,7 +134,10 @@ function ConfirmationModal(props: ModalProps) {
                 initialFocus={() => (danger ? heading.current : submit.current)}
                 finalFocus={finalFocus}
             >
-                <AlertDialogHeader className={alignment.header}>
+                {/* The header's grid would stretch its two columns over a wider dialog, parting the icon from its text. */}
+                <AlertDialogHeader
+                    className={cn('sm:has-data-[slot=alert-dialog-media]:justify-start', alignment.header)}
+                >
                     <ModalIcon action={action} media />
                     <AlertDialogTitle ref={heading} tabIndex={-1} className="outline-none">
                         {text.heading}
@@ -162,8 +166,10 @@ function ConfirmationModal(props: ModalProps) {
 /**
  * The modal of an action with content, fields or footer actions: a dialog centred in the window from `sm` up and a
  * bottom sheet below it, or a slide-over. Its header and its buttons stay in view as its body scrolls in a slide-over,
- * and in a dialog with `stickyModalHeader` or `stickyModalFooter`; any other dialog scrolls as a whole. Its buttons sit
- * in one row, the action's own first, and those that the row has no room for move into its "More" menu. Closing it once the user has changed a field asks first, when the panel alerts on unsaved changes, and
+ * and in a dialog with `stickyModalHeader` or `stickyModalFooter`; any other dialog scrolls as a whole. Its buttons
+ * follow every dialog's footer: Cancel first and the action's own last, in one row whose footer actions move into its
+ * "More" menu when it has no room for them, and stacked under a bottom sheet with the action's own on top. Closing it
+ * once the user has changed a field asks first, when the panel alerts on unsaved changes, and
  * `withoutClosingByClickingAway` keeps a click outside it from closing it at all.
  *
  * The focus starts on the heading, so that the user reads what the modal is for before its first field, unless a field
@@ -174,6 +180,7 @@ function FormModal(props: ModalProps) {
     const { action, options, loaded, open, onOpenChange, finalFocus, onClosed } = props;
     const t = useTranslator();
     const alerts = usePage().props.panel.unsavedChangesAlerts ?? false;
+    const narrow = useIsBelow('sm');
     const dirty = useRef(false);
     const [asking, setAsking] = useState(false);
     const text = modalText(action, options, t, loaded.modal);
@@ -215,7 +222,7 @@ function FormModal(props: ModalProps) {
             }}
         />
     );
-    const content = (className: string, footer: (toolbar: ReactNode) => ReactNode) =>
+    const content = (className: string, footer: (buttons: ReactNode) => ReactNode, stacks = false) =>
         loaded.loading ? (
             <div className="flex justify-center py-6" aria-busy>
                 <LoaderCircleIcon className="animate-spin text-muted-foreground" />
@@ -229,6 +236,7 @@ function FormModal(props: ModalProps) {
                 onShown={focusLoaded}
                 className={className}
                 footer={footer}
+                stacks={stacks}
                 close={close}
                 dirty={dirty}
             />
@@ -252,8 +260,8 @@ function FormModal(props: ModalProps) {
                         </SheetTitle>
                         {text.description && <SheetDescription>{text.description}</SheetDescription>}
                     </SheetHeader>
-                    {content('flex-1 overflow-y-auto px-4', (toolbar) => (
-                        <SheetFooter>{toolbar}</SheetFooter>
+                    {content('flex-1 overflow-y-auto px-4', (buttons) => (
+                        <SheetFooter>{buttons}</SheetFooter>
                     ))}
                     {discard}
                 </SheetContent>
@@ -275,9 +283,13 @@ function FormModal(props: ModalProps) {
                     </DialogTitle>
                     {text.description && <DialogDescription>{text.description}</DialogDescription>}
                 </DialogHeader>
-                {content(sticky ? 'min-h-0 flex-1 overflow-y-auto' : '', (toolbar) => (
-                    <DialogFooter>{toolbar}</DialogFooter>
-                ))}
+                {content(
+                    sticky ? 'min-h-0 flex-1 overflow-y-auto' : '',
+                    (buttons) => (
+                        <DialogFooter>{buttons}</DialogFooter>
+                    ),
+                    narrow,
+                )}
                 {discard}
             </ResponsiveDialogContent>
         </ResponsiveDialog>
@@ -312,8 +324,10 @@ type ActionFormProps = ModalProps & {
     onShown: () => void;
     /** The classes of the body's container, which scrolls when the header and the buttons stay in view. */
     className: string;
-    /** Places the row of the modal's buttons in the modal's footer. */
-    footer: (toolbar: ReactNode) => ReactNode;
+    /** Places the modal's buttons in the modal's footer. */
+    footer: (buttons: ReactNode) => ReactNode;
+    /** Whether the buttons stack, as a bottom sheet's footer stacks them, rather than share one row. */
+    stacks: boolean;
     /** Closes the modal, asking first when the user changed a field. */
     close: (open: boolean) => void;
     /** Whether the user changed a field, which the modal reads as it closes. */
@@ -346,6 +360,7 @@ function ActionForm(props: ActionFormProps) {
         onShown,
         className,
         footer,
+        stacks,
         close,
         dirty,
     } = props;
@@ -419,14 +434,14 @@ function ActionForm(props: ActionFormProps) {
         </>
     );
     const wizard = hasWizard(components);
-    // The row of buttons under a modal without a wizard, by priority: the action's own, its footer actions, Cancel.
+    // The row under a modal without a wizard keeps Cancel longest, then the footer actions, and always the action's own.
     const items: ToolbarItem[] = [
         {
-            key: 'submit',
-            control: submitControl(),
+            key: 'cancel',
+            control: cancel,
             menuItem: (
-                <DropdownMenuItem disabled={busy} onClick={() => submitButton.current?.click()}>
-                    {submit}
+                <DropdownMenuItem disabled={store.processing} onClick={() => close(false)}>
+                    {t('actions.cancel')}
                 </DropdownMenuItem>
             ),
         },
@@ -440,16 +455,16 @@ function ActionForm(props: ActionFormProps) {
                 </DropdownMenuItem>
             ),
         })),
-        {
-            key: 'cancel',
-            control: cancel,
-            menuItem: (
-                <DropdownMenuItem disabled={store.processing} onClick={() => close(false)}>
-                    {t('actions.cancel')}
-                </DropdownMenuItem>
-            ),
-        },
     ];
+    // A bottom sheet's footer runs its column in reverse, so the action's own button stacks on top.
+    const buttons = stacks ? (
+        <>
+            {cancel}
+            {run()}
+        </>
+    ) : (
+        <Toolbar items={items} primary={submitControl()} className={cn('w-full', alignmentOf(action).footer)} />
+    );
 
     return (
         <>
@@ -490,7 +505,7 @@ function ActionForm(props: ActionFormProps) {
                         />
                     </WizardActions>
                 </FieldGroup>
-                {!wizard && footer(<Toolbar items={items} className={cn('w-full', alignmentOf(action).footer)} />)}
+                {!wizard && footer(buttons)}
             </form>
             {stacked && (
                 <ActionModal
