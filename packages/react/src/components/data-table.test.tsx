@@ -601,7 +601,8 @@ describe('the table’s query', () => {
         const table = renderTable(undefined, { columns: sortable } as Partial<Resource['table']>);
         const sort = within(within(table).getAllByRole('columnheader')[1]).getByRole('button');
         expect(sort.className).toMatch(/(^|\s)text-sm(\s|$)/);
-        expect(sort.className).toMatch(/(^|\s)-ms-2\.5(\s|$)/);
+        expect(sort.className).toMatch(/(^|\s)px-2(\s|$)/);
+        expect(sort.className).toMatch(/(^|\s)-ms-2(\s|$)/);
     });
 
     it("numbers no level while the sort's first level has no header to show it (UX-042)", () => {

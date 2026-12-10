@@ -265,7 +265,9 @@ export function DataTableGrid({
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        className={cn('text-sm', column?.alignment === 'end' ? '-me-2.5' : '-ms-2.5')}
+                                        // The button's padding is the cell's, and its margin takes it back, so its
+                                        // label lines up with the cells below and the button keeps to its own cell.
+                                        className={cn('px-2 text-sm', column?.alignment === 'end' ? '-me-2' : '-ms-2')}
                                         onClick={header.column.getToggleSortingHandler()}
                                     >
                                         <table.FlexRender header={header} />
