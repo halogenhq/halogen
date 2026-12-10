@@ -54,7 +54,7 @@ Allow the session cookie to reach the panel and tenant hosts:
 SESSION_DOMAIN=.shop.example.com
 ```
 
-With `APP_URL=https://shop.example.com`, production host checks permit that host and its subdomains. When the application uses another base domain, configure [trusted hosts](https://laravel.com/rust/docs/0.x/middleware.md#trusting-hosts):
+With `APP_URL=https://shop.example.com`, production host checks permit that host and its subdomains. When the application uses another base domain, configure [trusted hosts](https://laravel.com/rust/docs/0.x/middleware#trusting-hosts):
 
 ```rust,standalone_crate {title="src/app.rs"}
 # use app::*;

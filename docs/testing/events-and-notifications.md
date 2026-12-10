@@ -13,7 +13,7 @@ prerequisites:
 
 Check the events, notifications, broadcasts and persisted activity produced by panel requests with framework fakes and Halogen assertions.
 
-Before you start: [Set up tests](set-up.md) and read the framework's [fake setup](https://laravel.com/rust/docs/0.x/testing.md#fakes).
+Before you start: [Set up tests](set-up.md) and read the framework's [fake setup](https://laravel.com/rust/docs/0.x/testing#fakes).
 
 ## Assert a write event
 

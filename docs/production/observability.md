@@ -14,7 +14,7 @@ prerequisites:
 
 Export resource-level traces and retain security events so you can investigate slow requests and access decisions.
 
-Before you start: configure the application's output using the framework's [logging guide](https://laravel.com/rust/docs/0.x/logging.md).
+Before you start: configure the application's output using the framework's [logging guide](https://laravel.com/rust/docs/0.x/logging).
 
 ## Export traces
 
@@ -30,7 +30,7 @@ OTEL_SERVICE_NAME=shop
 OTEL_EXPORTER_OTLP_ENDPOINT=https://otel.example.com
 ```
 
-The [tracing guide](https://laravel.com/rust/docs/0.x/tracing.md) covers exporter settings. Halogen adds resource spans beneath the request trace, grouping queries with the stage that runs them:
+The [tracing guide](https://laravel.com/rust/docs/0.x/tracing) covers exporter settings. Halogen adds resource spans beneath the request trace, grouping queries with the stage that runs them:
 
 | Span | Work measured |
 |---|---|

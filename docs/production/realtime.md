@@ -50,7 +50,7 @@ REVERB_PORT=443
 REVERB_SCHEME=https
 ```
 
-The framework's `reverb:start` server is intended for development. Its [broadcasting guide](https://laravel.com/rust/docs/0.x/broadcasting.md) and [WebSockets guide](https://laravel.com/rust/docs/0.x/websockets.md) cover managed connections.
+The framework's `reverb:start` server is intended for development. Its [broadcasting guide](https://laravel.com/rust/docs/0.x/broadcasting) and [WebSockets guide](https://laravel.com/rust/docs/0.x/websockets) cover managed connections.
 
 The application signs publications with the secret. Page props expose only the key, host, port and scheme. With `https`, browsers connect through `wss://`. Both browser and application use the configured address, so that address must be reachable from both networks.
 

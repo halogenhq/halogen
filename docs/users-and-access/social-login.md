@@ -14,7 +14,7 @@ filament: Social login plugin
 
 Offer provider login buttons that authenticate existing users through OAuth.
 
-Before you start: configure the provider applications using [Laravel for Rust's social login guide](https://laravel.com/rust/docs/0.x/social-login.md).
+Before you start: configure the provider applications using [Laravel for Rust's social login guide](https://laravel.com/rust/docs/0.x/social-login).
 
 ## Offer providers on the login page
 
@@ -91,7 +91,7 @@ This implementation creates no accounts. Use `verified_email()` for an email mat
 
 ## Store a link by provider account ID
 
-For a persistent provider link, store `profile.provider` and `profile.id` together. Matching that pair survives a provider email change. [Preparing your users table](https://laravel.com/rust/docs/0.x/social-login.md#preparing-your-users-table) describes the columns and queries. Shop's implementation uses verified email and stores no such links.
+For a persistent provider link, store `profile.provider` and `profile.id` together. Matching that pair survives a provider email change. [Preparing your users table](https://laravel.com/rust/docs/0.x/social-login#preparing-your-users-table) describes the columns and queries. Shop's implementation uses verified email and stores no such links.
 
 ## Handle admission and challenges
 
@@ -126,7 +126,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Use `Provider::new` for a provider registered through `app.social().extend(..)`. [Adding providers](https://laravel.com/rust/docs/0.x/social-login.md#adding-providers) explains the framework integration.
+Use `Provider::new` for a provider registered through `app.social().extend(..)`. [Adding providers](https://laravel.com/rust/docs/0.x/social-login#adding-providers) explains the framework integration.
 
 The panel's boot checks require at least one provider, distinct provider names and an enabled panel login page:
 

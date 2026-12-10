@@ -147,9 +147,9 @@ Panel::new(WarehousePolicy::view_panel)
 # fn main() {}
 ```
 
-Routes answer only on that host, and generated URLs include it. Panels on separate hosts can share `/`. [Laravel for Rust domain routing](https://laravel.com/rust/docs/0.x/routing.md) supplies the route behavior.
+Routes answer only on that host, and generated URLs include it. Panels on separate hosts can share `/`. [Laravel for Rust domain routing](https://laravel.com/rust/docs/0.x/routing) supplies the route behavior.
 
-Production hosts outside `APP_URL` and its subdomains must join the application's [trusted hosts](https://laravel.com/rust/docs/0.x/middleware.md#trusting-hosts). Invalid hosts fail boot:
+Production hosts outside `APP_URL` and its subdomains must join the application's [trusted hosts](https://laravel.com/rust/docs/0.x/middleware#trusting-hosts). Invalid hosts fail boot:
 
 ```text
 its domain `https://warehouse.example.com` isn't a host, such as `write.example.com`

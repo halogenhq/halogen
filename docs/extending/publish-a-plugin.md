@@ -191,7 +191,7 @@ impl ServiceProvider for MaintenanceBannerServiceProvider {
 # fn main() {}
 ```
 
-Add `MaintenanceBannerServiceProvider` in the application's `with_providers`. If the configuration section is absent, registration reports its name and refuses startup. [Laravel for Rust's packages guide](https://laravel.com/rust/docs/0.x/packages.md) explains provider registration.
+Add `MaintenanceBannerServiceProvider` in the application's `with_providers`. If the configuration section is absent, registration reports its name and refuses startup. [Laravel for Rust's packages guide](https://laravel.com/rust/docs/0.x/packages) explains provider registration.
 
 ## Ship the bundle in the crate
 

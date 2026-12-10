@@ -40,7 +40,7 @@ Add the panel and renderer crates before declaring the user role:
 cargo add halogen halogen-react
 ```
 
-For MySQL or SQLite, replace the application's `database-postgres` feature with `database-mysql` or `database-sqlite`. Set its connection URL following the [database guide](https://laravel.com/rust/docs/0.x/database.md). Keep migrations unapplied until the role column is declared below. The application directory contains `Cargo.toml` and `.env`, ready for the user model.
+For MySQL or SQLite, replace the application's `database-postgres` feature with `database-mysql` or `database-sqlite`. Set its connection URL following the [database guide](https://laravel.com/rust/docs/0.x/database). Keep migrations unapplied until the role column is declared below. The application directory contains `Cargo.toml` and `.env`, ready for the user model.
 
 ## Every user has a role
 
