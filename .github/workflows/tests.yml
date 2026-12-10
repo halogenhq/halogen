@@ -80,6 +80,13 @@ jobs:
       - run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy,rustfmt
           rustup default "$RUST_TOOLCHAIN"
+      # The dependencies' build, keyed by the toolchain and the lock file. Only main saves it, so pull requests'
+      # caches don't evict main's from the repository's cache quota.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust -> target
+          key: ${{ matrix.laravel }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Use the minimum supported laravel-rust
         if: matrix.laravel == 'minimum'
         run: cargo update -p laravel-rust --precise 0.3.0
@@ -234,6 +241,11 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust -> target
+          key: ${{ matrix.feature }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Run the demo host's feature tests
         run: cargo test -p halogen-demo --no-default-features --features ${{ matrix.feature }} --locked
         env:
@@ -301,6 +313,10 @@ jobs:
           ref: 0.x
           path: skeleton
       - run: rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: skeleton -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo add halogen --path ../halogen/rust/halogen
       - run: cargo add halogen-react --path ../halogen/rust/halogen-react
       - name: Register HalogenServiceProvider with the React renderer in src/app.rs
@@ -335,6 +351,10 @@ jobs:
           msrv=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "halogen") | .rust_version')
           rustup toolchain install "$msrv" --profile minimal
           echo "MSRV=$msrv" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo +"$MSRV" check --workspace --all-targets --locked
 
   # Advisories, yanked releases, licenses and sources of the committed rust/Cargo.lock (rust/deny.toml). The daily run catches
@@ -394,6 +414,10 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo build -p halogen-demo --locked
       - name: Give the demo its .env and an APP_KEY
         run: cp .env.example .env && ../../target/debug/halogen-demo key:generate
@@ -454,6 +478,10 @@ jobs:
         with:
           node-version-file: .node-version
       - run: rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo build -p halogen-demo --locked
       - name: Serve The Forge on a fresh seed
         run: |
