@@ -2,6 +2,7 @@ import { translator, type AuthMultiFactorChallengeProps, type MessageKey, type S
 import { Form, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { CodeField, RecoveryCodeField } from '@/components/multi-factor-authentication';
+import { AuthLink, AuthLinkButton } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldError, FieldGroup, FieldSeparator } from '@/components/ui/field';
@@ -59,25 +60,26 @@ export default function MultiFactorChallenge(props: Props) {
             ) : (
                 <PasskeyChallenge url={url} provider={provider.id} options={passkeyOptions} />
             )}
-            <div className="flex flex-col items-center gap-1">
-                {!recovery && resendUrl && (
-                    <Button
-                        variant="link"
-                        onClick={() => router.post(resendUrl, {}, { preserveScroll: true, preserveState: true })}
-                    >
-                        {t('auth.multi_factor.challenge.resend')}
-                    </Button>
-                )}
-                {hasRecovery && (
-                    <Button variant="link" onClick={() => setRecovery((shown) => !shown)}>
-                        {t(
-                            recovery
-                                ? 'auth.multi_factor.challenge.use_code'
-                                : 'auth.multi_factor.challenge.use_recovery_code',
-                        )}
-                    </Button>
-                )}
-            </div>
+            {((!recovery && resendUrl) || hasRecovery) && (
+                <div className="flex flex-col items-center gap-2">
+                    {!recovery && resendUrl && (
+                        <AuthLinkButton
+                            onClick={() => router.post(resendUrl, {}, { preserveScroll: true, preserveState: true })}
+                        >
+                            {t('auth.multi_factor.challenge.resend')}
+                        </AuthLinkButton>
+                    )}
+                    {hasRecovery && (
+                        <AuthLinkButton onClick={() => setRecovery((shown) => !shown)}>
+                            {t(
+                                recovery
+                                    ? 'auth.multi_factor.challenge.use_code'
+                                    : 'auth.multi_factor.challenge.use_recovery_code',
+                            )}
+                        </AuthLinkButton>
+                    )}
+                </div>
+            )}
             {others.length > 0 && (
                 <nav aria-label={t('auth.multi_factor.challenge.methods')} className="flex flex-col gap-2">
                     <FieldSeparator>{t('auth.multi_factor.challenge.methods')}</FieldSeparator>
@@ -94,19 +96,13 @@ export default function MultiFactorChallenge(props: Props) {
                 </nav>
             )}
             {isLoggedIn ? (
-                <Button
-                    variant="link"
+                <AuthLinkButton
                     onClick={() => router.post(`${panel.path}/logout`, {}, { onSuccess: () => router.flushAll() })}
                 >
                     {t('layout.user_menu.logout')}
-                </Button>
+                </AuthLinkButton>
             ) : (
-                <Link
-                    href={loginUrl}
-                    className="self-center text-sm text-primary-text underline underline-offset-4 hover:no-underline"
-                >
-                    {t('auth.multi_factor.challenge.back')}
-                </Link>
+                <AuthLink href={loginUrl}>{t('auth.multi_factor.challenge.back')}</AuthLink>
             )}
         </div>
     );

@@ -1,6 +1,7 @@
 import { translator, type AuthRegisterProps, type SharedProps } from '@halogenhq/core';
 import { Link, router } from '@inertiajs/react';
 import { FormRenderer } from '@/components/form-renderer';
+import { AUTH_LINK } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { FieldGroup } from '@/components/ui/field';
 import { useFormStore } from '@/lib/form-store';
@@ -37,7 +38,7 @@ export default function Register({ form, url, loginUrl }: Props) {
             </form>
             <p className="text-center text-sm text-muted-foreground">
                 {t('auth.registration.have_account')}{' '}
-                <Link href={loginUrl} className="text-primary-text underline underline-offset-4 hover:no-underline">
+                <Link href={loginUrl} className={AUTH_LINK}>
                     {t('auth.registration.log_in')}
                 </Link>
             </p>

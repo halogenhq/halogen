@@ -1,7 +1,7 @@
 import { loginLabel, translator, type AuthRequestPasswordResetProps, type SharedProps } from '@halogenhq/core';
-import { Link } from '@inertiajs/react';
 import { FormRenderer } from '@/components/form-renderer';
 import { RenderHook } from '@/components/render-hook';
+import { AuthLink } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { FieldGroup } from '@/components/ui/field';
 import { useFormStore } from '@/lib/form-store';
@@ -34,12 +34,7 @@ export default function RequestPasswordReset({ form, url, loginUrl }: Props) {
                     <SubmitButton pending={store.processing} className="w-full">
                         {t('auth.password_reset.request.action')}
                     </SubmitButton>
-                    <Link
-                        href={loginUrl}
-                        className="self-center text-sm text-primary-text underline underline-offset-4 hover:no-underline"
-                    >
-                        {t('auth.password_reset.request.back')}
-                    </Link>
+                    <AuthLink href={loginUrl}>{t('auth.password_reset.request.back')}</AuthLink>
                 </FieldGroup>
             </form>
             <RenderHook hook="requestPasswordResetFormAfter" />

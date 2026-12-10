@@ -2,6 +2,7 @@ import { translator, type AuthConfirmPasswordProps, type MessageKey, type Shared
 import { Form, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { CodeField } from '@/components/multi-factor-authentication';
+import { AuthLink, AuthLinkButton } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel, FieldSeparator } from '@/components/ui/field';
@@ -80,13 +81,11 @@ export default function ConfirmPassword({
                 </Form>
             )}
             {resendUrl && (
-                <Button
-                    variant="link"
-                    className="self-center"
+                <AuthLinkButton
                     onClick={() => router.post(resendUrl, {}, { preserveScroll: true, preserveState: true })}
                 >
                     {t('auth.multi_factor.challenge.resend')}
-                </Button>
+                </AuthLinkButton>
             )}
             {others.length > 0 && (
                 <nav aria-label={t('auth.multi_factor.challenge.methods')} className="flex flex-col gap-2">
@@ -102,12 +101,7 @@ export default function ConfirmPassword({
                     ))}
                 </nav>
             )}
-            <Link
-                href={cancelUrl}
-                className="self-center text-sm text-primary-text underline underline-offset-4 hover:no-underline"
-            >
-                {t('actions.cancel')}
-            </Link>
+            <AuthLink href={cancelUrl}>{t('actions.cancel')}</AuthLink>
         </div>
     );
 }

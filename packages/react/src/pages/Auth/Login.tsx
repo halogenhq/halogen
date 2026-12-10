@@ -3,6 +3,7 @@ import { Link, router } from '@inertiajs/react';
 import { FormRenderer } from '@/components/form-renderer';
 import { Icon } from '@/components/icon';
 import { RenderHook } from '@/components/render-hook';
+import { AUTH_LINK, AuthLink } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldGroup, FieldSeparator } from '@/components/ui/field';
@@ -40,12 +41,7 @@ export default function Login({ form, url, requestPasswordResetUrl, registration
                         {t('auth.login.actions.login')}
                     </SubmitButton>
                     {requestPasswordResetUrl && (
-                        <Link
-                            href={requestPasswordResetUrl}
-                            className="self-center text-sm text-primary-text underline underline-offset-4 hover:no-underline"
-                        >
-                            {t('auth.login.forgot_password')}
-                        </Link>
+                        <AuthLink href={requestPasswordResetUrl}>{t('auth.login.forgot_password')}</AuthLink>
                     )}
                 </FieldGroup>
             </form>
@@ -63,10 +59,7 @@ export default function Login({ form, url, requestPasswordResetUrl, registration
             {registrationUrl && (
                 <p className="text-center text-sm text-muted-foreground">
                     {t('auth.login.no_account')}{' '}
-                    <Link
-                        href={registrationUrl}
-                        className="text-primary-text underline underline-offset-4 hover:no-underline"
-                    >
+                    <Link href={registrationUrl} className={AUTH_LINK}>
                         {t('auth.login.sign_up')}
                     </Link>
                 </p>
