@@ -1825,7 +1825,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
 
             /// The job that a queued export starts with, which freezes its records' keys and queues
-            /// the batch that writes them.
+            /// the batch that writes them, or, when it fails, tells the user who asked for the export
+            /// and deletes the keys that it froze.
             #[derive(::core::clone::Clone, ::laravel::queue::Queueable)]
             pub struct #export_plan {
                 user: #user,
@@ -1836,6 +1837,14 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             impl #export_plan {
                 async fn handle(self) -> ::laravel::Result<()> {
                     #resource::new().queue_export_batch(&self.user, self.export).await
+                }
+
+                async fn failed(self, error: &::laravel::Error) -> ::laravel::Result<()> {
+                    let _ = error;
+                    let cleaned = self.export.clean_up().await;
+                    let notification = self.export.fail::<#user>().await?;
+                    (&Notifies(&self.user)).send(notification).await?;
+                    cleaned
                 }
             }
 

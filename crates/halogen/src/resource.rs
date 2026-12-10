@@ -297,8 +297,8 @@ pub trait Resource<U>: Send + Sync {
     /// since it reads the key of every record, then dispatches it as a queue batch: one job for each
     /// range of at most [`RANGE_ROWS`](crate::export::RANGE_ROWS) records, then a callback that
     /// writes the file and notifies `user`, and deletes the jobs' parts. The plan and each job check
-    /// the panel's access rule and the export's ability again. A `404` for a resource without
-    /// `export`.
+    /// the panel's access rule and the export's ability again, and a plan that fails notifies `user`
+    /// and deletes its ranges. A `404` for a resource without `export`.
     fn queue_export<'a>(&'a self, user: &'a U, export: QueuedExport) -> BoxFuture<'a, ()> {
         let _ = (user, export);
         Box::pin(async { Err(laravel::abort(404)) })

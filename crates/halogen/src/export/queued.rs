@@ -9,7 +9,9 @@
 //! the start lands in one range alone, so the file holds it once, however its values move it in the
 //! list's order while the jobs run, and a record added since waits for the next export. A record
 //! deleted since, or one that the user's query scope or the export's filters no longer let in, is
-//! left out. The plan runs for at most [`PLAN_TIMEOUT`].
+//! left out. The plan runs for at most [`PLAN_TIMEOUT`], and when it fails, as when it runs out of
+//! time, the files disk can't be written or the user may no longer export the list, it tells the user
+//! that the export failed and deletes the ranges that it wrote.
 //!
 //! Each job appends its rows to a part of the file on the export's files disk, as CSV lines or, for
 //! a workbook, as a JSON line for each row, and the callback writes the file from the parts as
@@ -56,7 +58,7 @@ pub const RANGE_ROWS: u64 = 10_000;
 
 /// How long the job that plans a queued export may run, past the queue's default of a minute, since
 /// it reads the key of every record that the list holds and writes them to the files disk. A worker
-/// cancels a plan that runs out.
+/// cancels a plan that runs out, and the user who asked for the export is told that it failed.
 pub const PLAN_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 
 /// The queued work of a resource's export: the job that plans it, which freezes the keys of its
