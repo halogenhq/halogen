@@ -7,7 +7,7 @@ import { defaultClientConditions, defineConfig, type Plugin } from 'vite';
 // The modules that a host's asset module (`Panel::asset_module`) imports by bare specifier, which the page's import map
 // resolves to these entries, so that the host's components share the panel's module instances: one core, one registry,
 // one Inertia router, one React, and one TipTap core, on which a rich editor plugin's extensions run. Halogen names the first three for every renderer (`SHARED_MODULES` in
-// `crates/halogen/src/plugin.rs`), and this renderer the rest (`halogen_react::React`'s `SHARED_MODULES`). Each is an
+// `rust/halogen/src/plugin.rs`), and this renderer the rest (`halogen_react::React`'s `SHARED_MODULES`). Each is an
 // entry of the build beside `app.js`, which the page loads as `app.js?id=<hash>` (`vendor_asset`). Rolldown keeps every
 // entry's signature (`preserveEntrySignatures: 'strict'`), so it never moves a shared module into an entry: the entries
 // and the page chunks import the shared chunks, and no chunk imports `app.js` or `runtime/*.js`, which would load a
@@ -84,7 +84,7 @@ export default defineConfig({
         conditions: ['@halogenhq/source', ...defaultClientConditions],
     },
     build: {
-        outDir: '../../crates/halogen-react/dist',
+        outDir: '../../rust/halogen-react/dist',
         emptyOutDir: true,
         // The manifest of every entry and chunk, which the renderer contract requires beside the entries.
         manifest: 'manifest.json',

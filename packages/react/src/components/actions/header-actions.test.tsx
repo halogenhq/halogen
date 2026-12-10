@@ -3,7 +3,7 @@ import { colorClass, type Action, type Records, type Resource, type TableQuery }
 import { router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '../../../../../crates/halogen/resources/lang/en.json';
+import translations from '../../../../../rust/halogen/resources/lang/en.json';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { HeaderActions, headerSlots, ResourceHeaderActions } from '@/components/actions/header-actions';
 import { DataTableBulkBar } from '@/components/data-table-bulk-bar';

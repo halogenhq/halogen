@@ -6,7 +6,7 @@ import { createInertiaApp, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentType } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '../../../crates/halogen/resources/lang/en.json';
+import translations from '../../../rust/halogen/resources/lang/en.json';
 import type { CustomPage } from '@/lib/registry';
 import type { LayoutProps } from '@/types';
 

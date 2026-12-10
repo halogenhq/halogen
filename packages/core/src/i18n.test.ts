@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import translations from '../../../crates/halogen/resources/lang/en.json';
+import translations from '../../../rust/halogen/resources/lang/en.json';
 import { translator } from './i18n';
 import type { Panel } from './schema.gen';
 

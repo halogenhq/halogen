@@ -32,7 +32,7 @@ const external = [...Object.keys(pkg.peerDependencies), ...Object.keys(pkg.depen
 const outDir = fileURLToPath(new URL('./dist', import.meta.url));
 
 // The `en` catalog, whose keys type `MessageKey`, ships in the package, where the declarations import it from.
-const catalog = fileURLToPath(new URL('../../crates/halogen/resources/lang/en.json', import.meta.url));
+const catalog = fileURLToPath(new URL('../../rust/halogen/resources/lang/en.json', import.meta.url));
 const shippedCatalog = 'lang/en.json';
 
 function shipCatalog(): Plugin {
@@ -57,7 +57,7 @@ export default defineConfig({
                 const path = relative(dirname(filePath), resolve(outDir, shippedCatalog));
                 return {
                     content: content.replace(
-                        /(['"])(?:\.\.\/)+crates\/halogen\/resources\/lang\/en\.json\1/g,
+                        /(['"])(?:\.\.\/)+rust\/halogen\/resources\/lang\/en\.json\1/g,
                         `'${path.startsWith('.') ? path : `./${path}`}'`,
                     ),
                 };

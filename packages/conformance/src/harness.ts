@@ -2,7 +2,7 @@ import { translator, type MessageKey, type SharedProps } from '@halogenhq/core';
 import { screen, waitFor, type ByRoleMatcher } from '@testing-library/dom';
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, vi, type MockInstance } from 'vitest';
-import translations from '../../../crates/halogen/resources/lang/en.json';
+import translations from '../../../rust/halogen/resources/lang/en.json';
 import type { Mount, Scene, Unmount } from './scene';
 
 /**

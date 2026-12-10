@@ -4,7 +4,7 @@ import { router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import english from '../../../crates/halogen/resources/lang/en.json';
+import english from '../../../rust/halogen/resources/lang/en.json';
 import { DataTable } from '@/components/data-table';
 import { TextInputField } from '@/components/fields/text-input';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';

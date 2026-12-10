@@ -23,7 +23,7 @@ export type CorpusCase = {
 
 type Corpus = { description: string; cases: CorpusCase[] };
 
-/** The package's corpus, `corpus/v{N}/*.json`, which `crates/halogen/tests/corpus.rs` generates from the builders. */
+/** The package's corpus, `corpus/v{N}/*.json`, which `rust/halogen/tests/corpus.rs` generates from the builders. */
 const root = join(import.meta.dirname, '../corpus');
 
 export type CorpusOptions = {

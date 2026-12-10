@@ -4,12 +4,15 @@ import { router } from '@inertiajs/react';
 import { act, render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '../../../crates/halogen/resources/lang/en.json';
+import translations from '../../../rust/halogen/resources/lang/en.json';
 import { atRest } from '../preview/rest';
 import { scenePage, SceneView, type ScenePage } from '../preview/scene';
 
-// The scenes of the docs' live previews, which `examples/shop/tests/docs_previews.rs` writes from the pages' samples.
-const scenes = import.meta.glob<Scene>('../../../examples/shop/previews/**/*.json', { eager: true, import: 'default' });
+// The scenes of the docs' live previews, which `rust/examples/shop/tests/docs_previews.rs` writes from the pages' samples.
+const scenes = import.meta.glob<Scene>('../../../rust/examples/shop/previews/**/*.json', {
+    eager: true,
+    import: 'default',
+});
 
 /** The page that the scene renders on, which the components read through `usePage`. */
 const page: ScenePage = { url: '/admin', props: {} };

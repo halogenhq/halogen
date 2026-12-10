@@ -1,0 +1,26 @@
+error[E0277]: a search can't look in a column of type `laravel::time::Timestamp`
+ --> tests/ui/relationship_column_searchable_on_a_timestamp.rs:7:98
+  |
+7 |     let _ = Table::<Post>::new().columns((TextColumn::relationship(Post::user, User::created_at).searchable(),));
+  |                                                                                                  ^^^^^^^^^^ this column isn't text
+  |
+  = help: the trait `Searchable` is not implemented for `laravel::time::Timestamp`
+  = note: search matches text with `LIKE`, so only `String` and `Option<String>` columns are searchable
+help: the following other types implement trait `Searchable`
+ --> $WORKSPACE/halogen/src/model_column.rs
+  |
+  | impl Searchable for String {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `std::string::String`
+  | impl Searchable for Option<String> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `std::option::Option<std::string::String>`
+  = note: there are multiple different versions of crate `jiff` in the dependency graph
+  = help: you can use `cargo tree` to explore your dependency tree
+note: required by a bound in `halogen::table::TextColumn::<M, V, halogen::table::Related>::searchable`
+ --> $WORKSPACE/halogen/src/table/columns/text_column.rs
+  |
+  | impl<M, V> TextColumn<M, V, Related> {
+...
+  |     pub fn searchable(mut self) -> Self
+  |     where
+  |         V: Searchable,
+  |            ^^^^^^^^^^ required by this bound in `TextColumn::<M, V, Related>::searchable`

@@ -9,8 +9,8 @@ import { atRest } from './rest';
 import { scenePage, SceneView } from './scene';
 
 /*
- * The docs' preview frame: it draws the scene that a docs sample emits (`examples/shop/previews/<section>/<page>/<n>.json`
- * for the page's `n`th code block, which `examples/shop/tests/docs_previews.rs` writes), named by the frame's
+ * The docs' preview frame: it draws the scene that a docs sample emits (`rust/examples/shop/previews/<section>/<page>/<n>.json`
+ * for the page's `n`th code block, which `rust/examples/shop/tests/docs_previews.rs` writes), named by the frame's
  * `?scene=forms/text-input/3`, in the panel's stylesheet and fonts, light or dark as `?appearance=` says. Beside the
  * scene, the file holds the options that its selects load from their `fields/{field}/options` endpoint, which the
  * frame's HTTP client answers. Every preview of a page loads the same frame, so the browser fetches its scripts and
@@ -27,12 +27,12 @@ import { scenePage, SceneView } from './scene';
 /** A scene with the options of its selects that load theirs, by field. */
 type PreviewScene = Scene & { options?: Record<string, SelectOption[]> };
 
-const scenes = import.meta.glob<PreviewScene>('../../../examples/shop/previews/**/*.json', { import: 'default' });
+const scenes = import.meta.glob<PreviewScene>('../../../rust/examples/shop/previews/**/*.json', { import: 'default' });
 
 type Message = { halogenPreview?: { appearance?: 'light' | 'dark' } };
 
 const params = new URLSearchParams(location.search);
-const load = scenes[`../../../examples/shop/previews/${params.get('scene')}.json`];
+const load = scenes[`../../../rust/examples/shop/previews/${params.get('scene')}.json`];
 if (!load) throw new Error(`No docs preview is named ${params.get('scene')}`);
 
 function appearance(theme: string | null | undefined) {

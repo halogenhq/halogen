@@ -3,7 +3,7 @@ import type { RenderHookComponent, RenderHookProps } from '@halogenhq/core';
 import { registerHalogenComponent } from '@halogenhq/core/registry';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import translations from '../../../../crates/halogen/resources/lang/en.json';
+import translations from '../../../../rust/halogen/resources/lang/en.json';
 import { RenderHook, renderHooksOn } from '@/components/render-hook';
 
 const renderHooks: RenderHookComponent[] = [

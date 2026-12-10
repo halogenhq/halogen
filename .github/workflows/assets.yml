@@ -24,13 +24,8 @@ jobs:
       - run: npm ci
       - run: npm audit
       # The build comes before the checks, whose bundle and tree checks read the React renderer's build in
-      # crates/halogen-react/dist: this commit's, not the committed one, which the build workflow updates after a merge.
+      # rust/halogen-react/dist: this commit's, not the committed one, which the build workflow updates after a merge.
       - run: npm run build
-      # The root's check runs cargo-machete over the Rust workspace, beside knip over the npm one.
-      - name: Install cargo-machete
-        run: cargo install cargo-machete --version "$CARGO_MACHETE" --locked
-        env:
-          CARGO_MACHETE: 0.10.1
       - run: npm run check
       - run: npm run types:check
       # Core's Vitest runs without a UI framework; the React renderer's renders the schema corpus of every supported
@@ -58,7 +53,7 @@ jobs:
       - name: Set up the host project with the demo's sources
         run: |
           mkdir -p "$RUNNER_TEMP/host"
-          cp -R examples/demo/resources examples/demo/vite.halogen.config.ts "$RUNNER_TEMP/host/"
+          cp -R rust/examples/demo/resources rust/examples/demo/vite.halogen.config.ts "$RUNNER_TEMP/host/"
           cat > "$RUNNER_TEMP/host/package.json" <<'JSON'
           { "name": "host", "private": true, "type": "module" }
           JSON

@@ -9,7 +9,7 @@ import { prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import translations from '../../../../../../crates/halogen/resources/lang/en.json';
+import translations from '../../../../../../rust/halogen/resources/lang/en.json';
 import { RichEditorField } from '@/components/fields/rich-editor';
 import { LiveFieldsContext, type LiveFields } from '@/components/presence-avatars';
 import { ResourceForm } from '@/components/resource-form';

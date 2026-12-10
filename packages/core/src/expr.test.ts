@@ -15,7 +15,7 @@ type StateCase = {
 };
 
 const fixture = (name: string) =>
-    readFileSync(new URL(`../../../crates/halogen-schema/fixtures/${name}`, import.meta.url), 'utf8');
+    readFileSync(new URL(`../../../rust/halogen-schema/fixtures/${name}`, import.meta.url), 'utf8');
 const { cases } = JSON.parse(fixture('expr-cases.json')) as { cases: Case[] };
 const { cases: stateCases } = JSON.parse(fixture('field-state-cases.json')) as { cases: StateCase[] };
 
