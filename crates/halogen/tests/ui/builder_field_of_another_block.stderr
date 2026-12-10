@@ -9,7 +9,7 @@ error[E0277]: `halogen::form::TextInput<QuoteBlock, std::string::String>` isn't 
    = note: a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`
 help: the trait `FormComponent<HeadingBlock>` is not implemented for `halogen::form::TextInput<QuoteBlock, std::string::String>`
       but trait `FormComponent<QuoteBlock>` is implemented for it
-  --> src/form/field.rs
+  --> src/form/field/macros.rs
    |
    |         impl<M: 'static $($(, $v: 'static)+)?> $crate::form::FormComponent<M> for $ty<M $($(, $v)+)?> {
    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

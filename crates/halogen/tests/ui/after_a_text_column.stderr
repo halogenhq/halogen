@@ -23,7 +23,7 @@ help: the following other types implement trait `halogen::DateTime`
    | impl<T: DateTime> DateTime for Option<T> {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `std::option::Option<T>`
 note: required by a bound in `halogen::form::DateTimePicker::<M, V>::after`
-  --> src/form/rules.rs
+  --> src/form/rules/modifiers.rs
    |
    |         impl<M, $($p),+> $ty<M, $($p),+> where $v: $bound {
 ...

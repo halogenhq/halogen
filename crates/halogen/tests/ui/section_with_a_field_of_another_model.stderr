@@ -9,7 +9,7 @@ error[E0277]: `halogen::form::TextInput<Comment, String>` isn't a component of a
    = note: a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`
 help: the trait `FormComponent<Post>` is not implemented for `halogen::form::TextInput<Comment, String>`
       but trait `FormComponent<Comment>` is implemented for it
-  --> src/form/field.rs
+  --> src/form/field/macros.rs
    |
    |         impl<M: 'static $($(, $v: 'static)+)?> $crate::form::FormComponent<M> for $ty<M $($(, $v)+)?> {
    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
