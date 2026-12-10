@@ -24,38 +24,46 @@ Before creating a panel, register `halogen::HalogenServiceProvider::<React>::new
 
 ## What it serves
 
-The `/vendor/halogen-react/` route serves embedded `app.js`, `app.css`, `fonts.css`, Vite's `manifest.json`, page/component chunks and shared module entries. The page's import map shares `@halogenhq/core`, `@halogenhq/core/registry`, `@inertiajs/core`, `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react` and `@halogenhq/react` with application asset modules. Those modules use the panel's single React, Inertia router, registry and UI primitives.
+The `/vendor/halogen-react/` route serves the embedded `app.js`, `app.css`, `fonts.css`, Vite's `manifest.json`, the page and component chunks and the shared modules' entries. The page's import map shares `@halogenhq/core`, `@halogenhq/core/registry`, `@inertiajs/core`, `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react` and `@halogenhq/react` with the application's asset modules, so those modules use the panel's single React, Inertia router, registry and UI primitives.
 
 Application themes import `@halogenhq/react/app.css`. `make:halogen-theme` writes that theme entry.
 
 ## What it hosts
 
-The renderer draws Halogen pages, fields, columns, entries, widgets and actions, together with application components registered by an asset module. `make:halogen-component` and `make:halogen-page --custom` generate React components from this crate's TypeScript templates.
+The renderer draws Halogen's pages, fields, columns, entries, widgets and actions, together with the application components that an asset module registers. `make:halogen-component` and `make:halogen-page --custom` generate React components from this crate's TypeScript templates.
 
-It also hosts framework-free custom elements, the shared extension contract for components such as plugins that support every renderer. Read the [plugins guide](https://halogenhq.dev/docs/extending/build-a-plugin) for both forms and the [renderers guide](https://halogenhq.dev/docs/extending/renderers) for the contract this crate implements.
+It also hosts framework-free custom elements, the shared extension contract for components, such as a plugin's, that work on every renderer. Read the [plugins guide](https://halogenhq.dev/docs/extending/build-a-plugin) for both forms and the [renderers guide](https://halogenhq.dev/docs/extending/renderers) for the contract this crate implements.
 
 ## Conformance
 
-Crate tests call `halogen::testing::assert_renderer_conforms::<React>()` to verify the bundle, manifest, shared entries, templates and stylesheet. The npm renderer's tests render every schema component's corpus and `@halogenhq/conformance`'s custom-element cases through React.
+The crate's tests call `halogen::testing::assert_renderer_conforms::<React>()` to verify the bundle, its manifest, the shared entries, the templates and the stylesheet. The npm renderer's tests render every schema component's corpus and `@halogenhq/conformance`'s custom-element cases through React.
 
 ## Building the bundle
 
-The crate's `dist/` directory contains the embedded build. In the Halogen repository, root `npm run build` compiles `packages/react` into `crates/halogen-react/dist` with base `/vendor/halogen-react/`. The repository retains this output so the crates.io package ships its bundle. CI alone commits it; pull requests and agent branches contain sources.
+The crate's `dist/` directory holds the embedded build. In the Halogen repository the crate lives at `rust/halogen-react`, inside the Cargo workspace in `rust/`, and `npm run build` at the repository's root compiles `packages/react` into `rust/halogen-react/dist` with the base `/vendor/halogen-react/`. The repository keeps this output so that the crates.io package ships its bundle. CI alone commits it; pull requests and agent branches carry the sources only.
 
-To verify a local change, run root `npm run build`, then `npm --prefix examples/demo run build:theme` and `npm --prefix examples/demo run build:halogen`. Run `npm run check` after building because its renderer bundle/tree checks read dist. Rebuild the demo binary to embed that dist, or set `APP_DEBUG=true`: while the directory exists, debug delivery reads it from disk and a watching build appears without recompiling Rust.
-
-Keep the local build until tests and E2E finish. Immediately before committing, restore both retained outputs to HEAD:
+To verify a local change, run these at the repository's root, then `npm run check`, whose bundle and tree checks read `dist`:
 
 ```shell
-git restore --source=HEAD --staged --worktree -- crates/halogen-react/dist examples/demo/public/build
-git clean -fdq -- crates/halogen-react/dist examples/demo/public/build
+npm run build
+npm --prefix rust/examples/demo run build:theme
+npm --prefix rust/examples/demo run build:halogen
 ```
 
-The demo's public/build contains only `halogen/theme.css` from build:theme and asset module `halogen-extensions.js`/`halogen/*.js` from build:halogen. CI builds them into an empty directory to remove obsolete chunks that the demo's Vite outDir preservation would retain.
+Rebuild the demo binary to embed that `dist`, or set `APP_DEBUG=true`: while the directory exists, debug delivery reads it from disk, and a watching build shows without recompiling Rust.
 
-The `frontend` jobs in `.github/workflows/tests.yml` and `bench.yml` build source-matching output and upload `frontend-build`. Rust, database, skeleton, E2E, MCP authorization-server and benchmark jobs replace committed output with it. The assets workflow builds before check, types:check, tests and size-limit; it does not compare committed output against sources.
+Keep the local build until the tests and E2E finish. Immediately before committing, restore both kept outputs to `HEAD`:
 
-After source-changing pushes to `main`, `.github/workflows/build.yml` builds `main`'s latest commit and commits output as github-actions[bot]. Its GITHUB_TOKEN push starts no workflow run. Releases use a commit whose bundle was built from its own sources.
+```shell
+git restore --source=HEAD --staged --worktree -- rust/halogen-react/dist rust/examples/demo/public/build
+git clean -fdq -- rust/halogen-react/dist rust/examples/demo/public/build
+```
+
+The demo's `public/build` holds only `halogen/theme.css`, from `build:theme`, and the asset module's `halogen-extensions.js` and `halogen/*.js`, from `build:halogen`. CI builds them into an empty directory, which drops the obsolete chunks that the demo's Vite build would keep in its `outDir`.
+
+The `frontend` jobs in `.github/workflows/tests.yml` and `bench.yml` build output that matches the sources and upload it as `frontend-build`. The Rust, database, skeleton, E2E, MCP authorization-server and benchmark jobs replace the committed output with it and run Cargo in `rust/`. The `assets` workflow builds before `npm run check`, `types:check`, the tests and size-limit; it doesn't compare the committed output with the sources.
+
+After a push to `main` that changes the sources, `.github/workflows/build.yml` builds `main`'s latest commit and commits the output as `github-actions[bot]`. Its `GITHUB_TOKEN` push starts no workflow run. A release uses a commit whose bundle was built from its own sources.
 
 ## License
 

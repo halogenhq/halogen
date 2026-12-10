@@ -1,8 +1,8 @@
 # Shop, the app of Halogen's guide
 
-Shop is an online store's admin panel. Its team takes and ships orders, imports customer lists and keeps a product catalog. The tutorial builds the store, and documentation samples compile against its models and resources. The app follows Laravel for Rust's application layout, with path dependencies on `halogen` and `halogen-react` from the same commit.
+Shop is an online store's admin panel. Its team takes and ships orders, imports customer lists and keeps a product catalog. The tutorial builds the store, and documentation samples compile against its models and resources. The app follows Laravel for Rust's application layout and lives in `rust/examples/shop`, a member of the Cargo workspace in `rust/`, whose path dependencies supply `halogen` and `halogen-react` from the same commit.
 
-The guide lives in top-level [`docs/`](../../docs/getting-started/index.md). Coding agents read the same text through the site's `llms.txt` index and per-page Markdown. The Forge (`examples/demo`) holds framework feature tests, browser scenarios, benchmarks and the public demo.
+The guide lives in the repository's top-level [`docs/`](../../../docs/getting-started/index.md). Coding agents read the same text through the site's `llms.txt` index and per-page Markdown. The Forge (`rust/examples/demo`) holds framework feature tests, browser scenarios, benchmarks and the public demo.
 
 ## The store
 
@@ -24,7 +24,7 @@ The guide lives in top-level [`docs/`](../../docs/getting-started/index.md). Cod
 
 `src/admin/mod.rs` mounts the panel at `/admin`. **Sales** holds Orders and Customers; order items appear under their order. **Catalog** holds Products, Categories and Tags. Categories and tags edit in modals. Orders have status tabs, row and bulk **Mark as shipped** actions, a View page and an items relation manager. Products have a View page.
 
-Customer imports map name, email, phone and country, resolving existing customers by email. The workflow and imported-row migrations support resumable processing. [Import records](../../docs/resources/imports.md) explains configuration, and [Test exports and imports](../../docs/testing/exports-and-imports.md) exercises file requests. Policies allow staff to read the catalog and work with orders and customers; admins maintain the catalog and may delete orders and customers.
+Customer imports map name, email, phone and country, resolving existing customers by email. The workflow and imported-row migrations support resumable processing. [Import records](../../../docs/resources/imports.md) explains configuration, and [Test exports and imports](../../../docs/testing/exports-and-imports.md) exercises file requests. Policies allow staff to read the catalog and work with orders and customers; admins maintain the catalog and may delete orders and customers.
 
 The dashboard compares revenue, orders, customers and average order with the preceding 30 days. Its charts show weekly revenue and orders by status. The Stock alerts plugin places a low-stock count at the sidebar's end and offers admins a CSV download.
 
@@ -32,17 +32,17 @@ Users can reset passwords, change verified email addresses and edit profiles. Th
 
 ## Running the shop
 
-`.env.example` names the app in `APP_NAME` and provides `DB_CONNECTION` and `DATABASE_URL` presets for each engine. Keep the preset matching your build's driver. Pass its feature to `cargo run`, as in `cargo run --no-default-features --features sqlite -- serve`. PostgreSQL is the default:
+`.env.example` names the app in `APP_NAME` and provides `DB_CONNECTION` and `DATABASE_URL` presets for each engine. Keep the preset matching your build's driver. Pass its feature to `cargo run`, as in `cargo run --no-default-features --features sqlite -- serve`. PostgreSQL is the default. From the repository's root:
 
 ```shell
-cd examples/shop
+cd rust/examples/shop
 cp .env.example .env
 cargo run -- key:generate
 cargo run -- migrate:fresh --seed --force
 cargo run -- serve --port 8080
 ```
 
-Open `http://localhost:8080/admin`. Run a queue worker for customer imports as described in [Run queue workers, the scheduler and pruning](../../docs/production/workers.md).
+Open `http://localhost:8080/admin`. Run a queue worker for customer imports as described in [Run queue workers, the scheduler and pruning](../../../docs/production/workers.md).
 
 ## Logins
 
@@ -57,7 +57,10 @@ The deterministic seed uses tables in `database/seeders`, without fake data or S
 
 ## Tests and compiled samples
 
+Cargo commands run from `rust/`, the Cargo workspace's root, or from any directory below it:
+
 ```shell
+cd rust
 cargo test -p halogen-shop
 ```
 
@@ -65,17 +68,22 @@ Set `DATABASE_URL` for your own PostgreSQL database. `refresh_database` gives ea
 
 The boot test checks panel configuration. Smoke tests walk registered resources and policy denials. Shipping-action and schema-snapshot tests verify tutorial examples. Framework feature tests belong to The Forge.
 
-`src/docs.rs` attaches documentation pages to modules in `src/docs/`. The library is named `app`, letting doctests resolve Shop's models and resources. Application samples use `rust,standalone_crate` with hidden setup; test samples use `rust,no_run,test_harness`. Unbuilt API samples use `rust,ignore`, with their owning phases in `roadmap` front matter.
+`src/docs.rs` attaches the pages of the repository's `docs/` to modules in `src/docs/`. The library is named `app`, letting doctests resolve Shop's models and resources. Application samples use `rust,standalone_crate` with hidden setup; test samples use `rust,no_run,test_harness`. Unbuilt API samples use `rust,ignore`, with their owning phases in `roadmap` front matter.
 
 ```shell
+cd rust
 cargo test -p halogen-shop --doc
 cargo test -p halogen-shop --doc forms::TextInput
 cargo test -p halogen --test docs
 ```
 
-The last command checks navigation, front matter, links, prose and sample attachments. The READMEs compile in Shop too.
+The last command checks navigation, front matter, links, prose and sample attachments. The repository's README and the `halogen` crate's compile in Shop too.
+
+A sample that asks for a live preview with a `preview` attribute in its fence gets a scene. `build.rs` reads the docs' pages and writes a module for each such sample, and `tests/docs_previews.rs` compiles them and writes each scene to `previews/<section>/<page>/<n>.json`, which the docs site's preview frame draws. As the schema corpus does, the test rewrites a stale scene and fails, so a sample's change shows in the committed scene.
 
 ## Layout
+
+Paths are relative to `rust/examples/shop`:
 
 - `src/models/` holds models, value types, policies and factories.
 - `src/admin/` holds the panel, resources, actions, relation managers, profile, widgets and plugin.
@@ -83,3 +91,4 @@ The last command checks navigation, front matter, links, prose and sample attach
 - `public/` holds light and dark logos and a favicon.
 - `src/testing.rs` configures tests.
 - `src/docs.rs` and `src/docs/` compile documentation samples.
+- `build.rs`, `tests/docs_previews.rs` and `previews/` make the docs' live previews.

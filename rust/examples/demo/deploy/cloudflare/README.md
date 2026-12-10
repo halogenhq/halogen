@@ -1,6 +1,6 @@
 # The Forge on Cloudflare Containers
 
-This directory deploys The Forge to [demo.halogenhq.dev](https://demo.halogenhq.dev).
+This directory, `rust/examples/demo/deploy/cloudflare` in Halogen's repository, deploys The Forge to [demo.halogenhq.dev](https://demo.halogenhq.dev).
 
 ## How it works
 
@@ -14,7 +14,7 @@ A Worker (`src/index.ts`) fronts one Durable Object, `Forge`, named by the reque
 
 ## Deploying
 
-The app is a release build of `halogen-demo` for x86-64 Linux, cross-compiled from the Halogen commit being deployed. The build runs in Docker, from an archive of that commit, with its target directory in the volume `halogen-xbuild-target`:
+The app is a release build of `halogen-demo` for x86-64 Linux, cross-compiled from the Halogen commit being deployed. The build runs in Docker, from an archive of that commit, in the Cargo workspace's directory, `rust/`, with its target directory in the volume `halogen-xbuild-target`:
 
 ```sh
 cd path/to/halogen
@@ -24,7 +24,7 @@ git archive --format=tar HEAD |
     mkdir -p /src && tar -x -C /src
     apt-get update -qq && apt-get install -y -qq gcc-x86-64-linux-gnu libc6-dev-amd64-cross
     rustup target add x86_64-unknown-linux-gnu
-    cd /src/examples/demo
+    cd /src/rust/examples/demo
     export CARGO_TARGET_DIR=/target CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc \
       CC_x86_64_unknown_linux_gnu=x86_64-linux-gnu-gcc AR_x86_64_unknown_linux_gnu=x86_64-linux-gnu-ar \
       CARGO_PROFILE_RELEASE_OPT_LEVEL=1 CARGO_BUILD_JOBS=1 CARGO_PROFILE_RELEASE_STRIP=symbols
