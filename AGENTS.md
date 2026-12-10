@@ -122,6 +122,7 @@ Halogen's own skills and the vendored framework ones are committed files. A skil
 | `halogen-frontend` | `packages/core`, `packages/react`, `packages/conformance`, the root workspace and `crates/halogen-react/dist` |
 | `ui-sdk` | Any new or changed primitive, keyboard behaviour or interactive control in `packages/react` or `packages/core` on `@ui-sdk/core` and `@ui-sdk/react`: choosing UI SDK's component, building what it doesn't ship from its behaviours, testing keys, focus and ARIA, and reporting a suspected UI SDK bug. Shipped by `@ui-sdk/core` (linked) |
 | `table-state` | TanStack Table v9's state in React: reading it, subscribing, controlled slices and render boundaries, for the list's `DataTable` and its parts. Shipped by `@tanstack/react-table` (linked); `halogen-frontend` says where Halogen's rules override it |
+| `cf-cli` | The demo's deploy to Cloudflare in `examples/demo/deploy/cloudflare` (`cloudflare.config.ts`), with the `cf` that its `package.json` pins, run through `npx cf` after `npm ci` there rather than a global install. From cloudflare/skills, pinned to a commit in `skills-lock.json`; `npx skills@1.10.1 update cf-cli` moves it |
 | `testing-halogen` | Unit, trybuild, demo feature and E2E tests |
 | `writing-halogen-docs` | The docs in `docs/`: the outline, page templates, style, compiled samples in `examples/shop/src/docs`, and extending Shop for a page |
 | `writing-laravel-rust-apps` | Laravel for Rust docs lookup and application patterns (`examples/demo`) |

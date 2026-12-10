@@ -1,5 +1,12 @@
 {
   "skills": {
+    "cf-cli": {
+      "commit": "a1a43d22585ad23bc4e51dc45dd70be030315939",
+      "computedHash": "b06da96c11553c2ff3a8c51d7eebc07afb334726ffae7ab3d92bf987b23ef596",
+      "skillPath": "skills/cf-cli/SKILL.md",
+      "source": "cloudflare/skills",
+      "sourceType": "github"
+    },
     "table-state": {
       "computedHash": "e2464a131077ffbef95a4832316a15d88a280597a01cc4a527ef5439bb0e1350",
       "skillPath": "skills/table-state/SKILL.md",
