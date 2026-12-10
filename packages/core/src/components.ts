@@ -130,6 +130,11 @@ export function isLayout(component: BuiltinComponent): component is LayoutCompon
     return Object.hasOwn(layouts, component.component);
 }
 
+/** Where a built-in sits in its parent's grid. A tab and a step have no place of their own. */
+export function placement(component: BuiltinComponent) {
+    return component.component === 'Tab' || component.component === 'Step' ? {} : component;
+}
+
 const entries: Record<EntryComponent['component'], true> = {
     TextEntry: true,
     IconEntry: true,
