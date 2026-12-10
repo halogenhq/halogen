@@ -9,6 +9,7 @@ use laravel::time::{ToSpan, civil, today};
 use serde::{Deserialize, Serialize};
 
 use crate::admin::navigation::Desk;
+use crate::admin::newsroom::Newsroom;
 use crate::admin::widgets::{
     AudienceOverview, NewSubscribers, NextMeetup, PendingComments, PostsByCategory, WriterFees,
 };
@@ -42,7 +43,7 @@ impl DashboardFilters {
 
 /// The days on one calendar, from and to, which ends no earlier than it starts.
 fn days() -> DateRangePicker<DashboardFilters, Option<civil::Date>, Option<civil::Date>> {
-    DateRangePicker::new(DashboardFilters::from, DashboardFilters::to).label("Days")
+    DateRangePicker::new(DashboardFilters::from, DashboardFilters::to).label(Newsroom::Days)
 }
 
 /// The panel's home page: the editor-in-chief's morning.

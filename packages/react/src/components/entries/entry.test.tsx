@@ -316,6 +316,8 @@ describe('a field on a View page without an infolist', () => {
         );
         const text = screen.getByRole('textbox', { name: 'Title' });
         expect([text.textContent, text.getAttribute('aria-readonly')]).toEqual(['Hi', 'true']);
+        // The label sits as far above its value as an entry's does above its own (UX-079).
+        expect(text.parentElement?.className).toContain('gap-2');
     });
 
     it('renders Markdown, sanitized', async () => {

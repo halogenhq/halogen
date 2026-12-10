@@ -1,6 +1,6 @@
 //! A post's View page: its infolist rather than the form, the article that the server sanitizes, the
 //! fee that only admins receive, the actions that follow the publishing date and the canonical URL,
-//! the lazy Activity section with the comments it repeats, and the licensed cover that shows by a
+//! the lazy section of its dates, words and comments, and the licensed cover that shows by a
 //! signed URL.
 
 use app::admin::actions::{Publish, PublishInput};
@@ -39,7 +39,7 @@ async fn the_view_page_shows_the_infolist_rather_than_the_form(app: Application)
         .assert_halogen();
     view.component("Halogen/Resources/View")
         .equals("resource.infolist.components.0.name", "title")
-        .equals("resource.infolist.components.13.lazy", "activity")
+        .equals("resource.infolist.components.13.lazy", "dates-words-and-comments")
         .equals("record.id", post.id)
         .assert_infolist_entry_state("title", "Hello")
         .assert_infolist_entry_state("content", "<p>One <em>two</em> three</p>")
@@ -50,15 +50,28 @@ async fn the_view_page_shows_the_infolist_rather_than_the_form(app: Application)
         .missing("record.version")
         .missing("optionLabels")
         // A lazy section's entries wait until it shows.
-        .missing("lazyEntries.activity")
+        .missing("lazyEntries.dates-words-and-comments")
         .missing("record.word_count");
 
-    let activity = view.reload_only(&["lazyEntries.activity"]).await;
+    // The visibility's icon names itself, on hover and to a screen reader.
+    let components = view.prop("resource.infolist.components").expect("the entries").clone();
+    let visibility = components
+        .as_array()
+        .and_then(|components| components.iter().find(|entry| entry["name"] == "visibility"))
+        .expect("the visibility entry");
+    assert_eq!(visibility["iconOnly"], true);
+    assert!(
+        visibility["labels"]
+            .as_array()
+            .is_some_and(|labels| labels.iter().any(|label| label["label"] == "Private"))
+    );
+
+    let activity = view.reload_only(&["lazyEntries.dates-words-and-comments"]).await;
     activity
-        .equals("lazyEntries.activity.values.word_count", 3)
-        .has("lazyEntries.activity.values.created_at")
-        .has("lazyEntries.activity.values.updated_at")
-        .equals("lazyEntries.activity.urls", json!({}));
+        .equals("lazyEntries.dates-words-and-comments.values.word_count", 3)
+        .has("lazyEntries.dates-words-and-comments.values.created_at")
+        .has("lazyEntries.dates-words-and-comments.values.updated_at")
+        .equals("lazyEntries.dates-words-and-comments.urls", json!({}));
 
     // The edit page still shows the form, with its version.
     app.halogen()
@@ -198,13 +211,19 @@ async fn a_lazy_section_loads_the_comments_it_repeats(app: Application) -> larav
     .equals("resource.infolist.components.13.children.3.name", "comments")
     .equals("resource.infolist.components.13.children.3.children.0.name", "body")
     .missing("record.comments");
-    view.reload_only(&["lazyEntries.activity"])
+    view.reload_only(&["lazyEntries.dates-words-and-comments"])
         .await
-        .equals("lazyEntries.activity.values.comments.0.values.body", "First!")
-        .equals("lazyEntries.activity.values.comments.1.values.body", "Second")
-        .has("lazyEntries.activity.values.comments.0.values.created_at")
-        .missing("lazyEntries.activity.values.comments.0.values.post_id")
-        .missing("lazyEntries.activity.values.comments.0.values.author_email");
+        .equals(
+            "lazyEntries.dates-words-and-comments.values.comments.0.values.body",
+            "First!",
+        )
+        .equals(
+            "lazyEntries.dates-words-and-comments.values.comments.1.values.body",
+            "Second",
+        )
+        .has("lazyEntries.dates-words-and-comments.values.comments.0.values.created_at")
+        .missing("lazyEntries.dates-words-and-comments.values.comments.0.values.post_id")
+        .missing("lazyEntries.dates-words-and-comments.values.comments.0.values.author_email");
     Ok(())
 }
 

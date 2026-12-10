@@ -92,6 +92,8 @@ async fn the_agenda_page_lists_the_meetups_own_slots_under_its_breadcrumbs(app: 
             ),
         ]
     );
+    // Each page of the meetup has its icon, so their labels line up.
+    page.equals("subNavigation.2.icon", "list-ordered");
 
     app.halogen()
         .tenant(&forge)

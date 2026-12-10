@@ -122,7 +122,7 @@ function ReadOnlyText({
     const prefix = component.component === 'TextInput' ? component.prefix : undefined;
     const suffix = component.component === 'TextInput' ? component.suffix : undefined;
     return (
-        <div className={cn('flex min-w-0 gap-1', component.inlineLabel ? 'flex-row items-start gap-4' : 'flex-col')}>
+        <div className={cn('flex min-w-0', component.inlineLabel ? 'flex-row items-start gap-4' : 'flex-col gap-2')}>
             <span
                 id={labelId}
                 className={cn(

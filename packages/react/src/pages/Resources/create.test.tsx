@@ -1,0 +1,19 @@
+// @vitest-environment jsdom
+import type { SharedProps } from '@halogenhq/core';
+import { describe, expect, it } from 'vitest';
+import Create from '@/pages/Resources/Create';
+
+type LayoutArgs = Parameters<typeof Create.layout>[0];
+
+describe('Create', () => {
+    it('heads the page with the model label as the resource words it, in any language', () => {
+        const props = {
+            panel: { path: '/write', locale: 'vi' },
+            translations: { 'resources.pages.create.title': 'Tạo :label' },
+            resource: { modelLabel: 'bài viết', navigationLabel: 'Bài của tôi', slug: 'drafts', breadcrumbs: [] },
+            headerActions: [],
+            actionStates: {},
+        } as unknown as LayoutArgs & SharedProps;
+        expect(Create.layout(props).title).toBe('Tạo bài viết');
+    });
+});

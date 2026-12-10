@@ -6,6 +6,7 @@ use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
+use laravel::validation::{InvalidInput, ValidationError};
 use serde_json::{Map, Value};
 
 use crate::PanelId;
@@ -53,9 +54,9 @@ pub async fn create<P: Registration, I: PanelId>(panel: Inject<Panel<P::User, I>
     .without_ssr()
 }
 
-/// Signs a guest up, `POST {panel}/register`: the form's fields are validated, the password against
-/// its confirmation and the password rules, then the page's [`register`](Registration::register)
-/// creates the user, whom the panel logs in. With [`email_verification`](Panel::email_verification),
+/// Signs a guest up, `POST {panel}/register`: the form's fields, and the password against its
+/// confirmation and the password rules, are validated together, so that every error shows at once,
+/// then the page's [`register`](Registration::register) creates the user, whom the panel logs in. With [`email_verification`](Panel::email_verification),
 /// the prompt follows and sends the new address a link, and the panel stays closed until it is
 /// opened, after which the link's page returns the user to the panel's home. Over the limit of the
 /// address or of the login, the login field names the seconds to wait.
@@ -81,8 +82,12 @@ pub async fn store<P: Registration, I: PanelId>(
         }
     }
     // Validated first, so that the passwords stay out of the input flashed back with the errors.
-    let NewPassword { password } = request.validate().await?;
-    let (data, values) = validate(&form::<P>(&panel), input).await?;
+    let password = request.validate::<NewPassword>().await;
+    let form = validate(&form::<P>(&panel), input).await;
+    let (NewPassword { password }, (data, values)) = match (password, form) {
+        (Ok(password), Ok(form)) => (password, form),
+        (password, form) => return Err(every_error(form.err(), password.err())),
+    };
     let text = |key: &str| values.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
     let account = NewAccount {
         name: text(auth::registration::NAME),
@@ -108,6 +113,23 @@ pub async fn store<P: Registration, I: PanelId>(
         return Ok(Redirect::to(panel.url("/verify-email")));
     }
     Ok(Redirect::to(home))
+}
+
+/// The form's errors and the password's together, so that the guest sees every field to fix at
+/// once, or the first failure that isn't a field's, such as a check that couldn't run.
+fn every_error(form: Option<laravel::Error>, password: Option<ValidationError>) -> laravel::Error {
+    let mut errors = InvalidInput::new();
+    for error in form.into_iter().chain(password.map(laravel::Error::from)) {
+        let Some(invalid) = error.downcast_ref::<InvalidInput>() else {
+            return error;
+        };
+        for (field, messages) in invalid.errors() {
+            for message in messages {
+                errors.add(field.clone(), message.clone());
+            }
+        }
+    }
+    errors.into()
 }
 
 /// The registration page `P`'s form, in the request's locale.

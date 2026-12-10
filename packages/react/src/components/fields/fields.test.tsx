@@ -767,6 +767,18 @@ describe('RadioField', () => {
         expect(onChange).not.toHaveBeenCalled();
         expect(document.querySelector('[data-slot="grid"]')?.className).toContain('columns-(--choice-columns)');
     });
+
+    it("dims a disabled option's label with its radio, and marks a required legend as a label is marked", () => {
+        const component = { ...base, options, required: true, disabledOptions: ['published'] };
+        controlled('draft', (props) => <RadioField component={component} {...props} />);
+        const published = screen.getByRole('radio', { name: 'Published' });
+        expect(published.closest('[data-slot="field"]')?.getAttribute('data-disabled')).toBe('true');
+        expect(
+            screen.getByRole('radio', { name: 'Draft' }).closest('[data-slot="field"]')?.hasAttribute('data-disabled'),
+        ).toBe(false);
+        const legend = document.querySelector('[data-slot="field-legend"]')!;
+        expect(legend.querySelector('[aria-hidden="true"]')?.className).toContain('text-danger-text');
+    });
 });
 
 describe('SelectField', () => {
@@ -1117,6 +1129,51 @@ describe('ToggleButtonsField', () => {
         expect(draft.className).toMatch(/(^|\s)flex(\s|$)/);
         expect(draft.className).not.toContain('inline-flex');
         expect(draft.className).toContain('w-full');
+    });
+
+    it("keeps the registry's gap between separate buttons, which only wrap when they aren't joined", () => {
+        controlled('draft', (props) => <ToggleButtonsField component={{ ...base, options }} {...props} />);
+        const separate = screen.getByRole('button', { name: 'Draft' }).parentElement!;
+        expect(separate.style.getPropertyValue('--gap')).toBe('2');
+        expect(separate.className).toContain('flex-wrap');
+        cleanup();
+        controlled('draft', (props) => (
+            <ToggleButtonsField component={{ ...base, options, grouped: true }} {...props} />
+        ));
+        const joined = screen.getByRole('button', { name: 'Draft' }).parentElement!;
+        expect(joined.getAttribute('data-spacing')).toBe('0');
+        expect(joined.className).not.toContain('flex-wrap');
+    });
+
+    it('stacks joined buttons while their row is wider than the field, and goes back to a row once it fits', () => {
+        const observers: (() => void)[] = [];
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                constructor(report: () => void) {
+                    observers.push(report);
+                }
+                observe() {}
+                disconnect() {}
+            },
+        );
+        const widths = { row: 400, field: 300 };
+        vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+            return this.tagName === 'DIV' && !!this.querySelector(':scope > [aria-pressed]') ? widths.row : 0;
+        });
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+            return this.dataset.slot === 'field-set' ? widths.field : 0;
+        });
+        controlled('draft', (props) => (
+            <ToggleButtonsField component={{ ...base, options, grouped: true }} {...props} />
+        ));
+        const group = screen.getByRole('button', { name: 'Draft' }).parentElement!;
+        expect(group.getAttribute('data-orientation')).toBe('vertical');
+        widths.field = 500;
+        act(() => observers.forEach((report) => report()));
+        expect(group.getAttribute('data-orientation')).toBe('horizontal');
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
     });
 });
 

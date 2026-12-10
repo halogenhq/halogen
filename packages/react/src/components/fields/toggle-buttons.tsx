@@ -1,5 +1,6 @@
 import { colorClass, errorId, type ActionSize, type FieldProps, type ToggleButtons } from '@halogenhq/core';
 import { cn } from 'cn';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { choiceLayout, gridColumns } from '@/components/fields/grid';
 import { toKey } from '@/components/fields/select';
@@ -15,8 +16,9 @@ const sizes: Record<ActionSize, 'sm' | 'default' | 'lg'> = { xs: 'sm', sm: 'sm',
 /**
  * Buttons under the field's label, one per option, with its icon, its tooltip and, while chosen, its color; joined
  * into one control when `grouped`, laid out in the field's `columns`, or stretched to its width when `fullWidth`. With
- * `hiddenButtonLabels`, a button shows its icon alone, and its label still names it for a screen reader. A disabled
- * option's button shows but can't be pressed. The value is the chosen option's, a boolean for a `boolean` field, or
+ * `hiddenButtonLabels`, a button shows its icon alone, and its label still names it for a screen reader. Separate
+ * buttons wrap onto the next row; joined ones never wrap, which would tear their shared borders, and stack instead
+ * while their row doesn't fit the field. A disabled option's button shows but can't be pressed. The value is the chosen option's, a boolean for a `boolean` field, or
  * `null`, which only a nullable column takes back by pressing the chosen button again. With `multiple`, it is the
  * list of the chosen options' values. A `boolean` field without options offers `true` and `false` in the locale's
  * words.
@@ -40,6 +42,9 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
     const chosen = toKey(value);
     const pressed = multiple ? (Array.isArray(value) ? value.map(String) : []) : chosen === null ? [] : [chosen];
     const layout = columns ? choiceLayout(gridColumns(columns), gridDirection) : null;
+    const spacing = grouped ? 0 : 2;
+    const group = useRef<HTMLDivElement>(null);
+    const stacks = useStacks(group, !!grouped && !layout);
 
     const choose = (next: string[]) => {
         if (multiple) return onChange(next);
@@ -52,6 +57,7 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
         <FieldSet data-invalid={!!error}>
             <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
             <ToggleGroup
+                ref={group}
                 id={id}
                 multiple={!!multiple}
                 value={pressed}
@@ -60,11 +66,13 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                 disabled={disabled}
                 variant="outline"
                 size={sizes[component.size ?? 'md']}
-                spacing={grouped ? 0 : 2}
+                spacing={spacing}
+                orientation={stacks ? 'vertical' : 'horizontal'}
                 aria-labelledby={`${id}-legend`}
                 aria-describedby={ariaDescribedBy}
-                className={cn('flex-wrap', (fullWidth || layout) && 'w-full', layout?.className)}
-                style={layout?.style}
+                className={cn(!grouped && 'flex-wrap', (fullWidth || layout) && 'w-full', layout?.className)}
+                // The registry's group sets its gap through a style that one of its own replaces whole.
+                {...(layout && { style: { ...layout.style, '--gap': spacing } as CSSProperties })}
             >
                 {options.map((option) => {
                     const icon = icons[option.value];
@@ -98,7 +106,8 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                     return (
                         <Tooltip key={option.value}>
                             <TooltipTrigger render={button} />
-                            <TooltipContent>{tooltip}</TooltipContent>
+                            {/* In place, it would be the group's last child and take the joined buttons' end corners. */}
+                            <TooltipContent container={document.body}>{tooltip}</TooltipContent>
                         </Tooltip>
                     );
                 })}
@@ -107,4 +116,33 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
             <FieldError id={errorId(id)}>{error}</FieldError>
         </FieldSet>
     );
+}
+
+/**
+ * Whether a joined group stacks: once its row is wider than the field, until the field holds that width again. The
+ * row's width is measured while it shows, since a stacked group is as wide as its widest button.
+ */
+function useStacks(group: RefObject<HTMLDivElement | null>, joined: boolean) {
+    const [stacks, setStacks] = useState(false);
+    const row = useRef(0);
+    useLayoutEffect(() => {
+        const element = group.current;
+        const field = element?.parentElement;
+        if (!joined || !element || !field) return;
+        const measure = () => {
+            if (element.dataset.orientation !== 'vertical') {
+                if (element.scrollWidth <= field.clientWidth) return;
+                row.current = element.scrollWidth;
+                setStacks(true);
+            } else if (field.clientWidth >= row.current) {
+                setStacks(false);
+            }
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(field);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [joined]);
+    return joined && stacks;
 }

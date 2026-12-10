@@ -13,13 +13,13 @@ prerequisites:
 filament: State casting and mutation
 ---
 
-Transform individual values between the form and storage, while keeping validation at the appropriate stage.
+Change a value between the form and the database, each change at the stage where validation sees the right value.
 
-Before you start: [Field basics](field-basics.md) describes shared field methods.
+Before you start: [Field basics](field-basics.md) describes the methods every field shares.
 
 ## Fill a field from others
 
-Use `derive_from` on `TextInput` or `Textarea` to fill text from a source field:
+Use `derive_from` on a `TextInput` or a `Textarea` to fill its text from another field:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -52,7 +52,7 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Typing "Aria Headphones" produces `aria-headphones` locally. The derived value still passes normal server validation, including uniqueness. Manual edits stop the derivation. A value that differs from its derivation when the page opens also starts in that manual state.
+Typing "Aria Headphones" fills the slug with `aria-headphones` in the browser, with no request. The derived value goes through the server's validation like any typed value, uniqueness included. Once the user edits the slug by hand, it stops following the name. A slug that differs from its derivation when the page opens starts in that hand-edited state.
 
 | `Derive` | Fills in |
 |---|---|
@@ -61,7 +61,9 @@ Typing "Aria Headphones" produces `aria-headphones` locally. The derived value s
 | `Derive::Lowercase`, `Derive::Uppercase` | The other field in one case |
 | `Derive::Trim` | The other field without the whitespace at either end |
 
-`derive_from_template` combines several columns. Each `{}` consumes one source value, using empty text for an empty field; `{{` and `}}` insert braces. A placeholder count that differs from the source count stops boot.
+`Derive::Slug` writes a slug as Laravel for Rust's `Str::slug` does. Letters and digits of any script stay, in lowercase, with one `-` for each run of spaces, dashes and underscores between them, and `@` becomes `at`. Every other character is dropped, so "Café Crème" is `café-crème` and "Ngôn ngữ" is `ngôn-ngữ`. The slug isn't transliterated to ASCII. A format rule beside it has to accept those letters, as the [slug rule in Validate input](validation.md#add-rules-to-a-field) does.
+
+`derive_from_template` combines several columns. Each `{}` takes the next source's value, and an empty field gives empty text; `{{` and `}}` write a brace. A template whose placeholders don't match the number of sources stops the boot.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -80,11 +82,11 @@ TextInput::new(ListingInput::title)
 # ; }
 ```
 
-Offer [`ClientAction::set`](field-basics.md#hint_client_action) to let users regenerate the value on request.
+Offer a [`ClientAction::set`](field-basics.md#hint_client_action) so the user can fill the value again after editing it.
 
 ## Clean text before it's checked
 
-`TextInput`, `Textarea` and `TagsInput` trim surrounding whitespace on the server by default. `strip_characters` removes listed characters before validation. This phone input stores `5550100199` when users paste `(555) 010-0199`:
+`TextInput`, `Textarea` and `TagsInput` trim the whitespace around their text on the server by default. `strip_characters` removes the listed characters before validation. This phone input stores `5550100199` when the user pastes `(555) 010-0199`:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -98,11 +100,11 @@ TextInput::new(Customer::phone)
 # ; }
 ```
 
-[`TextInput`](text-input.md#cleaning-the-value) describes trimming overrides and character removal.
+[`TextInput`](text-input.md#cleaning-the-value) describes how to turn trimming off and how characters are removed.
 
 ## Change the value before it's checked
 
-`dehydrate_state` transforms submitted JSON before rules run:
+`dehydrate_state` changes the submitted JSON before the rules run:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -121,11 +123,11 @@ TextInput::new(Customer::email)
 # ; }
 ```
 
-The closure receives and returns `halogen::json::Value` because input has not passed validation. Lowercasing before `unique` lets the rule compare the normalized email address.
+The closure takes and returns a `halogen::json::Value`, because the input hasn't been validated yet. Lowercasing the address before `unique` runs makes the rule compare lowercase addresses.
 
 ## Change the value before it's written
 
-`mutate_dehydrated_state` transforms a value after validation, using its column type:
+`mutate_dehydrated_state` changes a value after validation, as its column's type:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -141,13 +143,13 @@ TextInput::new(Customer::name)
 # ; }
 ```
 
-The argument must match the column, including `Option` for nullable values. A type mismatch panics during form construction and stops boot. On an [extra input](extra-inputs.md), the result goes to resource hooks instead of a column.
+The closure's argument has the column's type, an `Option` for a nullable column. Another type panics while the form is built, which stops the boot. On an [extra input](extra-inputs.md), the result goes to the resource's hooks instead of a column.
 
 ## Change the value a page shows
 
-`after_state_hydrated` transforms typed values for Edit and View and also runs on create [defaults](field-basics.md#defaults). `format_state` then transforms JSON for Edit and View; it does not run on create defaults.
+`after_state_hydrated` changes the typed value that Edit and View show, and also runs on Create's [defaults](field-basics.md#defaults). `format_state` then changes the JSON for Edit and View, and doesn't run on Create's defaults.
 
-This SKU field displays stored text in uppercase:
+This SKU field shows the stored text in uppercase:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -158,7 +160,7 @@ TextInput::new(Product::sku).after_state_hydrated(|sku: String| sku.to_uppercase
 # ; }
 ```
 
-Pair `format_state` with `dehydrate_state` when display and storage use different representations:
+Pair `format_state` with `dehydrate_state` when the form shows a value in another unit or shape than the column stores:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -178,29 +180,33 @@ TextInput::new(ParcelInput::weight)
 # ; }
 ```
 
-A typed hydration hook returns a server error if a stored value cannot decode as the column type.
+A typed hydration hook answers with a server error when a stored value doesn't decode as the column's type.
 
 ## The order of the steps
 
-Submission runs character removal and trimming, then each `dehydrate_state`, then validation, then each typed `mutate_dehydrated_state`. The result reaches the model setter or the resource hooks for extra inputs.
+A submit removes characters and trims, then runs each `dehydrate_state`, then validates, then runs each typed `mutate_dehydrated_state`. The result reaches the model's setter, or the resource's hooks for an extra input.
 
-Display runs each typed `after_state_hydrated`, followed by each JSON `format_state`. Repeated hook calls add transformations in declaration order.
+A page that shows a record runs each typed `after_state_hydrated`, then each JSON `format_state`. Calling a hook several times adds its changes in the order of the calls.
 
 ## Change several values at once
 
-Use resource hooks when a transformation needs several fields or the record: `mutate_before_create` and `mutate_before_save` transform writes, while `mutate_before_fill` prepares display values. Their `FormData` reads and writes typed columns; [Run code before and after a write](../resources/lifecycle-hooks.md) covers them.
+Use the resource's hooks when a change needs several fields or the record. `mutate_before_create` and `mutate_before_save` change the writes, and `mutate_before_fill` prepares the values a page shows. Their `FormData` reads and writes typed columns; [Run code before and after a write](../resources/lifecycle-hooks.md) covers them.
 
-For an assignment based only on the creating user, use [`Hidden::fill_on_create`](field-authorization.md#set-a-value-the-user-never-chooses).
+For a value set from the creating user alone, use [`Hidden::fill_on_create`](field-authorization.md#set-a-value-the-user-never-chooses).
 
 ## Troubleshooting
 
 ### The panel doesn't boot after adding a hook
 
-Match the closure argument to the column's type. An `i32` column needs `i32`, and a nullable column needs its full `Option` type.
+Give the closure's argument the column's type. An `i32` column needs an `i32`, and a nullable column its whole `Option` type.
 
 ### The derived field stops following
 
-Manual edits stop automatic derivation, including an existing value that differs from the derivation on page load. Provide a client set action if users need to regenerate it.
+An edit by hand stops the derivation, as does a stored value that differs from the derivation when the page opens. Add a `ClientAction::set` so the user can fill it again.
+
+### A derived slug fails its format rule
+
+`Derive::Slug` keeps letters of every script, such as `é` or `ữ`, so a rule that allows only `a-z` refuses the slug of "Café". Widen the rule to the letters the slug writes, as [Validate input](validation.md#add-rules-to-a-field) shows.
 
 ## See also
 

@@ -1,0 +1,76 @@
+/*
+ * Fused fields: one control made of several, such as a postal code and a city. While the group is 20rem wide or more,
+ * the fields share one row in the group's columns and join into one box: each control drops its corners, its shadow
+ * and its own ring, the ones after the first overlap the border before them, and the row draws one focus ring and one
+ * invalid ring around them all, so nothing clips a ring. Narrower, where one row can't hold them, the fields stack as
+ * separate controls, each with its own border, corners and ring.
+ *
+ * The rules name the controls a field draws, `input`, `input-group` and `select-trigger`, and outrank the registry's
+ * focus and invalid rings, which a control would otherwise draw over its neighbour.
+ */
+
+@utility fused-group {
+    container: fused-group / inline-size;
+
+    @container fused-group (width < 20rem) {
+        & [data-slot='grid'] {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        & [data-slot='grid'] > * {
+            grid-column: 1 / -1;
+        }
+    }
+
+    @container fused-group (width >= 20rem) {
+        & [data-slot='grid'] {
+            column-gap: 0;
+            border-radius: var(--radius-lg);
+        }
+
+        & [data-slot='grid']:has(:focus-visible) {
+            box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+        }
+
+        & [data-slot='grid']:has([aria-invalid='true']) {
+            box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent);
+
+            @variant dark {
+                box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 40%, transparent);
+            }
+        }
+
+        & [data-slot='grid'] > * {
+            position: relative;
+        }
+
+        & [data-slot='grid'] > * + * {
+            margin-inline-start: -1px;
+        }
+
+        & [data-slot='grid'] > :focus-within {
+            z-index: 10;
+        }
+
+        & [data-slot='grid'] > * :is([data-slot='input'], [data-slot='input-group'], [data-slot='select-trigger']) {
+            border-radius: 0;
+            box-shadow: none;
+        }
+
+        &
+            [data-slot='grid']
+            > :first-child
+            :is([data-slot='input'], [data-slot='input-group'], [data-slot='select-trigger']) {
+            border-start-start-radius: var(--radius-lg);
+            border-end-start-radius: var(--radius-lg);
+        }
+
+        &
+            [data-slot='grid']
+            > :last-child
+            :is([data-slot='input'], [data-slot='input-group'], [data-slot='select-trigger']) {
+            border-start-end-radius: var(--radius-lg);
+            border-end-end-radius: var(--radius-lg);
+        }
+    }
+}

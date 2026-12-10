@@ -13,19 +13,19 @@ prerequisites:
 filament: registration
 ---
 
-Let guests create accounts through a sign-up form linked from the panel's login page.
+Let guests create their own accounts through a sign-up form that the panel's login page links to.
 
-Before you start: choose the [panel access rule](panel-access.md) that will apply to accounts created through registration.
+Before you start: choose the [panel access rule](panel-access.md) that applies to the accounts a sign-up creates.
 
 ## Generate the page
 
-Generate a page implementing `halogen::auth::Registration`:
+Generate a page that implements `halogen::auth::Registration`:
 
 ```sh
 cargo run -- make:halogen-page Register --registration
 ```
 
-The command writes `src/admin/pages/register.rs` and registers it on the panel. Your `register` method creates the account because the application owns its user model. This example accepts work addresses and assigns `Role::Staff`:
+The command writes `src/admin/pages/register.rs` and registers it on the panel. Your `register` method creates the account, because the application owns its user model. This one accepts work addresses alone and gives each new account `Role::Staff`:
 
 ```rust,standalone_crate {title="src/admin/pages/register.rs"}
 # use app::*;
@@ -74,13 +74,13 @@ impl Registration for RegisterPage {
 # fn main() {}
 ```
 
-`NewAccount` contains the validated `name`, the login field's dehydrated `login`, the password and your page's `data`. The password has passed confirmation and password rules. Text fields are trimmed by default.
+`NewAccount` holds the validated `name`, the login field's dehydrated `login`, the password and your page's `data`. The password has passed its confirmation and the password rules, and text fields are trimmed by default.
 
-Check uniqueness in `register` with an explicit database rule. Registration forms have no resource table for field-level `unique()`. Keep a unique database index too, so concurrent requests cannot claim the same address. Return `InvalidInput` to attach errors to fields; failed submissions retain input except passwords.
+Check uniqueness in `register` with an explicit database rule, since a registration form has no resource table for a field's `unique()`. Keep a unique index in the database too, so that two requests at once can't claim the same address. Return `InvalidInput` to attach an error to a field. A failed submit keeps what the guest typed, except the passwords.
 
 ## Turn it on with email verification
 
-Use `registration::<P>()` to expose `{panel}/register` and **Sign up** beneath login. Pair it with `email_verification()` when the application needs proof of address ownership:
+`registration::<P>()` serves the page at `{panel}/register` and adds **Sign up** under the login form. Pair it with `email_verification()` when the application needs proof that the guest owns the address:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -106,19 +106,23 @@ pub fn with_registration<P: halogen::auth::Registration<User = User>>() -> Panel
 # fn main() {}
 ```
 
-Call `with_registration::<RegisterPage>()` with your page type. The example admits unverified team members through panel admission, then uses the verification gate to restrict their pages. Requiring `email_verified_at` in admission would also block the verification prompt.
+Call `with_registration::<RegisterPage>()` with your page's type. The policy admits team members whose address isn't verified yet, and the verification gate keeps them off the panel's pages until they open their link. An admission rule that required `email_verified_at` would also shut them out of the verification prompt.
 
-On **Create account**, the panel validates the form, calls `register`, logs the returned user in and dispatches `Registered` with the user key and client IP. With email verification enabled, it redirects to `{panel}/verify-email`; opening the prompt sends the verification link. Otherwise it redirects home. Admission runs on the resulting protected request, so creating an account does not guarantee access.
+## What happens on Create account
+
+When the guest presses **Create account**, the panel validates every field of the form, the password's confirmation and the password rules together. An empty or wrong submit marks each field to fix at once, so the guest never fixes one error only to meet the next. The checks in your `register` run once the form passes, so an address that's taken shows its error on that later submit.
+
+Then `register` creates the user, whom the panel logs in, and the panel dispatches `Registered` with the user's key and the client's IP. With email verification, the guest lands on `{panel}/verify-email`, and opening that prompt sends the link. Without it, they land on the panel's home. The panel's admission rule runs on that first protected request, so creating an account doesn't by itself open the panel.
 
 :::warning
-Without email verification or an ownership check in `register`, a guest can register an address they do not control.
+Without email verification or a check of ownership in `register`, a guest can sign up with an address they don't control.
 :::
 
-Registration allows 2 attempts a minute per IP and 2 per login. Over either limit, the form remains visible and the login field states the wait, as on [login](auth-pages.md#limit-failed-logins).
+Registration allows 2 attempts a minute for each IP and 2 for each login. Over either limit, the form stays on screen and the login field names the wait, as on the [login page](auth-pages.md#limit-failed-logins).
 
 ## Ask for more than the panel's fields
 
-`RegistrationFields` supplies `name`, `login`, `password` and `password_confirmation` in that order. Set `type Data` to an input struct for additional fields and read them from `account.data`. This variation requires acceptance of the team's rules:
+`RegistrationFields` gives the `name`, `login`, `password` and `password_confirmation` fields, in that order. Set `type Data` to an input struct for more fields, and read them from `account.data`. This page also asks the guest to accept the team's rules:
 
 ```rust,standalone_crate {title="src/admin/pages/register.rs"}
 # use app::*;
@@ -195,17 +199,17 @@ impl Registration for RegisterPage {
 # fn main() {}
 ```
 
-The supplied fields accept their normal builder options, including `helper_text` and `hint`.
+The panel's fields take their usual builder options, such as `helper_text` and `hint`. The checkbox's `accepted()` is validated with the other fields, so an unticked box shows its error beside the others.
 
 ## Link the login and the sign-up
 
-The registration page links returning users to panel login. With [`without_login()`](auth-pages.md#use-your-applications-login-page), it links to the panel base path, which sends guests to application login. Add a link to `{panel}/register` from that application page.
+The registration page links returning users to the panel's login. With [`without_login()`](auth-pages.md#use-your-applications-login-page), it links to the panel's base path, which sends guests on to your application's login; link that page to `{panel}/register` yourself.
 
-Use `registration_route_slug("join")` to serve registration at `{panel}/join`. In a panel with [tenants](../panels/tenancy.md), registration creates no membership. The user must be added to a tenant or [register one](../panels/tenant-pages.md).
+`registration_route_slug("join")` serves the page at `{panel}/join` instead. In a panel with [tenants](../panels/tenancy.md), a sign-up creates no membership: the user waits until someone adds them to a tenant, or [registers one](../panels/tenant-pages.md).
 
 ## Test the sign-up
 
-Configure registration and email verification on the test application's panel, then submit as a guest:
+Set up registration and email verification on the test application's panel, then submit the form as a guest:
 
 ```rust,no_run,test_harness {title="tests/registration.rs"}
 use app::models::User;
@@ -235,7 +239,7 @@ async fn a_colleague_signs_up_with_an_unverified_address(
 }
 ```
 
-The test checks the verification redirect and the unverified stored address. [Test account flows](../testing/accounts.md) covers following verification links and asserting security events.
+The test checks the redirect to the verification prompt and the stored address, which isn't verified yet. An empty JSON submit answers `422` with an error for each of `name`, `email` and `password`, which `assert_invalid(&["name", "email", "password"])` checks. [Test account flows](../testing/accounts.md) covers following verification links and asserting security events.
 
 ## See also
 

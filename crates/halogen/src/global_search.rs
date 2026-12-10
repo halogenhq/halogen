@@ -11,8 +11,8 @@
 //!     global_search_results_limit = 5,
 //! )]
 //! impl PostResource {
-//!     fn global_search_result_details(post: &Post) -> Vec<(&'static str, String)> {
-//!         vec![("Author", post.user.name.clone())]
+//!     fn global_search_result_details(post: &Post) -> Vec<(Label, String)> {
+//!         vec![("Author".into(), post.user.name.clone())]
 //!     }
 //!
 //!     fn modify_global_search_query(query: Builder<Post>, search: &str) -> Builder<Post> {
@@ -29,7 +29,9 @@
 //! [`SearchMode::Contains`] does. A column that the table shows only to some users is searched only for them, so that which records match never tells a
 //! value that the user may not see. Each record found is a result only when the policy lets the user
 //! `view` or `update` it, and it carries its title, the details the resource returns, its URL and its
-//! URL actions, never the record itself.
+//! URL actions, never the record itself. The results of a resource come as a group under its
+//! navigation label, as its sidebar item names it, and each detail's label is words or a key of a
+//! [`Catalog`](crate::i18n::Catalog), worded in the request's locale.
 //!
 //! The optional hooks of the resource's `impl`:
 //!
@@ -37,7 +39,7 @@
 //! |---|---|
 //! | `fn modify_global_search_query(query: Builder<Post>, search: &str) -> Builder<Post>` | The query as it is, after the scope and the terms |
 //! | `fn global_search_result_title(record: &Post) -> String` | The record's title, as its pages show it |
-//! | `fn global_search_result_details(record: &Post) -> Vec<(&'static str, String)>` | None |
+//! | `fn global_search_result_details(record: &Post) -> Vec<(Label, String)>` | None, each label words or a catalog's key |
 //! | `fn global_search_result_url(record: &Post) -> Option<String>` | The View page when `view = true` and the policy allows it, else the Edit page |
 //! | `fn global_search_result_actions() -> Vec<UrlAction<Post>>` | None |
 //!
@@ -48,6 +50,7 @@
 use std::marker::PhantomData;
 
 use crate::action::UrlAction;
+use crate::i18n::Label;
 use crate::model_column::{HasRelation, ModelColumn};
 use crate::schema;
 use crate::table::{SearchMode, Table};
@@ -227,7 +230,7 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
         record: &M,
         title: String,
         (page, custom): (String, Option<String>),
-        details: Vec<(&'static str, String)>,
+        details: Vec<(Label, String)>,
         actions: &[UrlAction<M>],
     ) -> Option<schema::GlobalSearchResult> {
         let url = match custom {
@@ -247,7 +250,7 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
             details: details
                 .into_iter()
                 .map(|(label, value)| schema::GlobalSearchResultDetail {
-                    label: label.to_owned(),
+                    label: label.text(),
                     value,
                 })
                 .collect(),
@@ -390,7 +393,7 @@ mod tests {
                 &Post,
                 "Hello".into(),
                 ("/admin/posts/1/edit".into(), custom.map(str::to_owned)),
-                vec![("Author", "Ann".into())],
+                vec![("Author".into(), "Ann".into())],
                 &[],
             )
         };

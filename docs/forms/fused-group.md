@@ -1,6 +1,6 @@
 ---
 title: FusedGroup
-description: Several fields fused into one control under one label, such as a postal code and a city, each still validated and written on its own.
+description: Several fields joined into one control on one row, such as a postal code and a city, each validated and written on its own.
 type: reference
 related:
   - forms/grid-and-flex
@@ -12,7 +12,7 @@ prerequisites:
 filament: FusedGroup
 ---
 
-`FusedGroup` places several fields inside one shared box with a single visible label.
+`FusedGroup` joins several fields into one control on one row, under a single visible label.
 
 ## Usage
 
@@ -60,7 +60,7 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-Shop joins each address's postal code and city. The controls retain separate accessible labels, validation rules and saved values. Errors appear beneath the box with their individual paths, such as `addresses.0.city`.
+Shop joins each address's postal code and city into one control. The postal code takes one of the row's three columns and the city the other two. Each field keeps its own accessible label, validation rules and saved value, and their errors show together under the box, each under its own path, such as `addresses.0.city`.
 
 ## Options
 
@@ -68,55 +68,65 @@ Shop joins each address's postal code and city. The controls retain separate acc
 |---|---|---|
 | [`new`](#new) | `impl Into<String>` | Creates the group under its label |
 | [`schema`](#schema) | fields | Sets the fused fields |
-| [`columns`](#columns) | `impl Into<Columns>` | Sets the columns the fields share |
-| [`column_span`](#column_span), [`column_start`](#column_start), [`column_order`](#column_order) | `Responsive` | Its place in its parent's grid |
-| `hidden_on`, `visible_when`, `hidden_when`, `visible_to` | | Shows and hides it as a [section](section-and-fieldset.md#visibility) does |
+| [`columns`](#columns) | `u8` | Sets the columns of the fields' row |
+| [`column_span`](#column_span), [`column_start`](#column_start), [`column_order`](#column_order) | `Responsive` | Places the group in its parent's grid |
+| `hidden_on`, `visible_when`, `hidden_when`, `visible_to` | | Show and hide the group as they do a [section](section-and-fieldset.md#visibility) |
+
+## One control on one row
+
+A fused group is one control, so its fields share one row at every width the form gives them. Their boxes join: each field after the first overlaps the border before it, and only the row's outer corners are rounded. The row draws a single focus ring around the whole control while any of its fields has the keyboard's focus. When a field fails validation, the row's ring turns to the danger colour and that field's border shows which part failed.
+
+Where the group's container is narrower than 20rem, one row can't hold the fields. There they stack as separate fields, each with its own border, corners and focus ring, rather than as two boxes sharing one border.
+
+Each field's label stays for screen readers, and each control announces its own error through `aria-describedby`. The list of errors under the box is for sighted users.
 
 ## Fields and placement
 
 ### `new`
 
-`FusedGroup::new` supplies the visible label for the combined control.
+`FusedGroup::new` takes the visible label of the combined control, which the panel shows above the box.
 
 [`new` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.new)
 
 ### `schema`
 
-`FusedGroup::schema` appends child fields in their display order.
+`FusedGroup::schema` sets the fused fields, in the order the row shows them.
 
 [`schema` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.schema)
 
 ### `columns`
 
-`FusedGroup::columns` accepts numeric or responsive counts using [`Grid`](grid-and-flex.md#columns) sizing. Children span one column unless they set a span. Without a count, the group gives each child an equal column in one row.
+`FusedGroup::columns` sets how many columns the fields' row has, at least one. The row keeps that count at every container width, unlike a [`Grid`](grid-and-flex.md#columns), whose columns step down as its container narrows. Each field spans one column unless it sets `column_span`, as the city's `column_span(2)` does beside the postal code. Without `columns`, each field takes an equal column.
 
 [`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.columns)
 
 ### `column_span`
 
-`FusedGroup::column_span` controls the group's width in its parent grid. Use `column_span_full()` to occupy every column.
+`FusedGroup::column_span` sets how many of its parent grid's columns the group spans. `column_span_full()` spans all of them, which is the default.
 
 [`column_span` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.column_span)
 
 ### `column_start`
 
-`FusedGroup::column_start` selects the parent-grid column where the group begins.
+`FusedGroup::column_start` sets the column of the parent grid where the group begins.
 
 [`column_start` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.column_start)
 
 ### `column_order`
 
-`FusedGroup::column_order` changes visual order with fixed or responsive values, following [`Grid` components](grid-and-flex.md#column_order).
+`FusedGroup::column_order` moves the group in the parent grid's visual order, with a fixed or responsive value, as it does for the [`Grid`'s children](grid-and-flex.md#column_order).
 
 [`column_order` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.column_order)
 
-The group passes [section visibility restrictions](section-and-fieldset.md#visibility) to its children. A shared condition can hide the box and its fields together.
+## Visibility
+
+The group's visibility applies to its fields as a [section's](section-and-fieldset.md#visibility) does to its own. One condition on the group hides the box and every field in it, and a hidden field's value isn't validated or written.
 
 [`FusedGroup` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html)
 
 ## Testing
 
-Submit the address fields through [`FormData`](../testing/forms.md). The city rule still reports the indexed child path even though its input shares a box:
+Submit the address fields through [`FormData`](../testing/forms.md). The city's rule reports the indexed path of its own field, even though its input shares a box with the postal code:
 
 ```rust,no_run,test_harness {title="tests/customers.rs"}
 use app::admin::resources::CustomerResource;

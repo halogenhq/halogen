@@ -4,6 +4,7 @@ pub mod blocks;
 pub mod components;
 pub mod dashboard;
 pub mod navigation;
+pub mod newsroom;
 pub mod pages;
 pub mod plugins;
 pub mod profile;
@@ -188,6 +189,7 @@ pub fn panel() -> Panel<User> {
         .timezone("Asia/Ho_Chi_Minh")
         .timezone_using(|user: &User| user.timezone.clone())
         .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
+        .catalog::<newsroom::Newsroom>()
         // A Hanoi newsroom: the staff member's language, or else the browser's first, such as `vi-VN`,
         // which Halogen matches to the `vi` messages.
         .locale_using(|request, user: Option<&User>| match user {

@@ -8,8 +8,9 @@ use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Restriction
 use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 
 /// Fields fused into one control under one label, such as a postal code and a city: they sit side
-/// by side in one box, each named by its own label for assistive technology alone, and their
-/// errors show under the box together. Each field is still validated and written on its own.
+/// by side in one box on one row, each named by its own label for assistive technology alone, and
+/// their errors show under the box together. Where one row can't hold them, they stack as separate
+/// fields. Each field is still validated and written on its own.
 ///
 /// ```ignore
 /// FusedGroup::new("Postal code and city")
@@ -27,8 +28,8 @@ pub struct FusedGroup<C: ?Sized> {
 }
 
 impl<C: ?Sized> FusedGroup<C> {
-    /// Fields fused under `label`, which share one row unless [`columns`](Self::columns) sets
-    /// columns for them.
+    /// Fields fused under `label`, which share one row in a column each unless
+    /// [`columns`](Self::columns) sets more columns for them.
     pub fn new(label: impl Into<String>) -> Self {
         Self {
             label: label.into(),
@@ -41,11 +42,13 @@ impl<C: ?Sized> FusedGroup<C> {
         }
     }
 
-    /// Sets the columns that the fields share: a number, of which the container shows as many as keep 14rem each, or
-    /// [`Responsive`] of them, each at least one. Each field then spans one of them unless it sets
-    /// its `column_span`.
-    pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
-        self.columns = columns.into().into_responsive();
+    /// Sets the columns of the fields' row, at least one, which every width keeps: a fused control
+    /// never steps down with its container. Each field spans one of them unless it sets its
+    /// `column_span`, as the city's `column_span(2)` beside a postal code in three columns.
+    pub fn columns(mut self, columns: u8) -> Self {
+        // The schema carries a count as every grid's does, in its container steps, of which the
+        // renderer draws the widest on the group's one row.
+        self.columns = crate::schema::Columns::from(columns).into_responsive();
         self
     }
 

@@ -7,7 +7,7 @@ use halogen::form::{
     FileVisibility, Form, FormState, Group, Hidden, Repeater, RichEditor, RichEditorTool, Select, SplitKey, TagsInput,
     TextInput, TimePicker, Toggle, ToggleButtons, field,
 };
-use halogen::i18n::timezone;
+use halogen::i18n::{Catalog, Label, timezone};
 use halogen::table::{
     Alignment, DateStyle, FilterValue, FontWeight, IconColumn, IconSize, QueryFilter, Sort, SortDirection, Table,
     TextColumn, TextSize,
@@ -19,6 +19,7 @@ use laravel::validation::Rule;
 
 use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected, TestStream, UploadSlides};
 use crate::admin::navigation::Desk;
+use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::AgendaItemResource;
 use crate::models::{AgendaItem, Audience, Level, Meetup, MeetupKind, MeetupPolicy, Speaker, User, Venue};
 
@@ -55,13 +56,19 @@ impl MeetupResource {
         query.with(Meetup::venue)
     }
 
-    fn global_search_result_details(meetup: &Meetup) -> Vec<(&'static str, String)> {
-        let venue = meetup.venue.as_ref().map_or("Online", |venue| venue.name.as_str());
+    fn global_search_result_details(meetup: &Meetup) -> Vec<(Label, String)> {
+        let venue = meetup
+            .venue
+            .as_ref()
+            .map_or_else(|| Newsroom::Online.message(), |venue| venue.name.clone());
         let date = meetup
             .starts_at
             .to_zoned_datetime(timezone())
             .strftime("%-d %b %Y, %H:%M");
-        vec![("Venue", venue.to_owned()), ("Date", date.to_string())]
+        vec![
+            (Newsroom::Venue.into(), venue),
+            (Newsroom::Date.into(), date.to_string()),
+        ]
     }
 
     fn form(form: Form<Meetup>) -> Form<Meetup> {

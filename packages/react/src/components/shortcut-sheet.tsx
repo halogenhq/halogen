@@ -117,7 +117,7 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
     const page = pageKeyBindings(listed);
     return (
         <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-            <ResponsiveDialogContent className="sm:max-w-lg">
+            <ResponsiveDialogContent className="sm:max-w-lg" initialFocus="content">
                 <DialogHeader>
                     <DialogTitle>{t('shortcuts.title')}</DialogTitle>
                     <DialogDescription>{t('shortcuts.description')}</DialogDescription>

@@ -126,3 +126,14 @@ async fn an_admin_runs_every_title_without_being_listed(app: Application) -> lar
     app.get("/admin/press").acting_as_staff(&admin).await.assert_not_found();
     Ok(())
 }
+
+#[laravel::test]
+async fn a_new_title_is_registered_under_a_button_that_says_so(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    app.get("/admin/new")
+        .acting_as_staff(&admin)
+        .await
+        .assert_halogen()
+        .equals("page.submitLabel", json!("Register publication"));
+    Ok(())
+}

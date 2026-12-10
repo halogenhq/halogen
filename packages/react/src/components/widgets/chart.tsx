@@ -244,7 +244,14 @@ function Drawing({ data }: { data: Chart }) {
         switch (data.type) {
             case 'bar':
                 return (
-                    <Bar key={key} dataKey={key} fill={color} stackId={stackId} radius={4} isAnimationActive={false}>
+                    <Bar
+                        key={key}
+                        dataKey={key}
+                        fill={color}
+                        stackId={stackId}
+                        radius={barRadius(data, index)}
+                        isAnimationActive={false}
+                    >
                         {rows.map((_, row) => (
                             // The bucket still in progress is paler, as its figure isn't final.
                             <Cell key={row} fillOpacity={partial(row) ? 0.45 : 1} />
@@ -326,6 +333,20 @@ function Drawing({ data }: { data: Chart }) {
             </Cartesian>
         </ChartContainer>
     );
+}
+
+/**
+ * The corners of the bar of the series at `index`: every corner apart, and in a stack only the stack's two ends, as
+ * shadcn's stacked bar chart rounds them, so that the joins between the series stay square. Recharts takes the
+ * corners from the top left, clockwise.
+ */
+export function barRadius(data: Chart, index: number): number | [number, number, number, number] {
+    const last = data.datasets.length - 1;
+    if (!data.stacked || last === 0) return 4;
+    const first = index === 0;
+    if (!first && index !== last) return 0;
+    if (data.type === 'bar' && data.horizontal) return first ? [4, 0, 0, 4] : [0, 4, 4, 0];
+    return first ? [0, 0, 4, 4] : [4, 4, 0, 0];
 }
 
 /** The dot of a line or an area: only the bucket still in progress has one, hollow, as its figure isn't final. */

@@ -407,7 +407,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: F
                         hasError(errors, name) ? [errors[name]] : [],
                     )}
                 >
-                    {ownColumns(component.children, component.columns ?? { default: component.children.length }, fused)}
+                    {ownColumns(component.children, fusedGroup.rowColumns(component), fused)}
                 </fusedGroup.FusedGroupLayout>
             );
         }

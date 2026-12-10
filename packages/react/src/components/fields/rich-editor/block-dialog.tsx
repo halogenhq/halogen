@@ -46,7 +46,9 @@ export function BlockDialog({ url, resourceUrl, edit, onSaved, onClosed }: Props
     }, [url, edit.block.id]);
 
     return (
+        // A dialog renders in place, so the page's form would hold this one's form: the body holds it instead.
         <ResponsiveDialog
+            container={document.body}
             open={open}
             onOpenChange={setOpen}
             onOpenChangeComplete={(next: boolean) => !next && onClosed()}
@@ -105,7 +107,7 @@ function BlockForm({
             noValidate
             onSubmit={(event) => {
                 event.preventDefault();
-                // The modal renders outside the page's form in the document, but its submit bubbles through React's tree.
+                // React carries the submit through its own tree to the page's form, which holds this one only there.
                 event.stopPropagation();
                 setPending(true);
                 previewBlock(url, edit.block.id, store.submitted as FormStoreValues)

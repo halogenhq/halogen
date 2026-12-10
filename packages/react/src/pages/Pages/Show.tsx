@@ -70,7 +70,11 @@ export default function Show({
     useUnsavedChanges(!!endpoint && store.isDirty);
 
     const submit = (label?: string) =>
-        endpoint && <SubmitButton pending={store.processing}>{label ?? t('resources.form.save')}</SubmitButton>;
+        endpoint && (
+            <SubmitButton pending={store.processing}>
+                {label ?? page.submitLabel ?? t('resources.form.save')}
+            </SubmitButton>
+        );
 
     const form = components.length > 0 && (
         <form
