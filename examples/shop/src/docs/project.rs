@@ -2,7 +2,8 @@
 
 pages! {
     Upgrade = "docs/project/upgrade/index.md",
-    Upgrade02 = "docs/project/upgrade/0-2.md",
+    Upgrade03 = "docs/project/upgrade/0-3.md",
+    Upgrade02 ="docs/project/upgrade/0-2.md",
     Versions = "docs/project/versions.md",
     Changelog = "docs/project/changelog.md",
     Alternatives = "docs/project/alternatives.md",
