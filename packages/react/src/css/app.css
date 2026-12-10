@@ -50,6 +50,7 @@
         [data-slot='input'],
         [data-slot='select-trigger'],
         [data-slot='input-group'],
+        [data-slot='password-input'],
         [data-slot='combobox-chips'],
         [data-slot='date-picker-input'],
         [role='group']:has(> [role='spinbutton']),

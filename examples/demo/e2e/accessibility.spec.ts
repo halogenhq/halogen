@@ -422,8 +422,11 @@ test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
     test('every control is a 44 px target', async ({ page }) => {
-        await logIn(page);
+        await page.goto('/admin/login');
         expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'the pointer is coarse').toBe(true);
+        await page.getByLabel('Password', { exact: true }).waitFor();
+        expect.soft(await smallTargets(page, 44), 'every control on the login page is 44 px').toEqual([]);
+        await logIn(page);
         await walkControls(page, async (view) =>
             expect.soft(await smallTargets(page, 44), `every control on ${view} is 44 px`).toEqual([]),
         );
