@@ -8,7 +8,8 @@ import {
 } from '@halogenhq/core';
 import type { FormDataConvertible, OptimisticCallback } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy, useEffect, useState, type ReactNode } from 'react';
+import { Suspense } from '@/components/suspense';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { toast } from '@/lib/toast';
 

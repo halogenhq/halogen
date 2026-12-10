@@ -2,7 +2,8 @@ import type { IconAlias, Icon as IconName } from '@halogenhq/core';
 import { registeredIcon } from '@halogenhq/core/registry';
 import { usePage } from '@inertiajs/react';
 import { Icon as NodeIcon, type LucideIcon, type LucideIconNode, type LucideProps } from 'lucide-react';
-import { lazy, Suspense } from 'react';
+import { lazy } from 'react';
+import { Loading, Suspense } from '@/components/suspense';
 
 // Loaded on first use, since `DynamicIcon` brings the map of every icon to its chunk.
 const DynamicIcon = lazy(() => import('lucide-react/dynamic').then((module) => ({ default: module.DynamicIcon })));
@@ -13,6 +14,16 @@ const CUSTOM = 'custom:';
 /** Holds the icon's place while its chunk loads, sized like the icon by the same styles. */
 function Placeholder() {
     return <svg aria-hidden="true" width={24} height={24} />;
+}
+
+/** The placeholder of an icon whose drawing loads after its chunk, which counts as loading meanwhile. */
+function LoadingPlaceholder() {
+    return (
+        <>
+            <Placeholder />
+            <Loading />
+        </>
+    );
 }
 
 /**
@@ -27,7 +38,11 @@ export function Icon({ name, ...props }: LucideProps & { name: IconName }) {
     }
     return (
         <Suspense fallback={<Placeholder />}>
-            <DynamicIcon name={name as Exclude<IconName, `custom:${string}`>} fallback={Placeholder} {...props} />
+            <DynamicIcon
+                name={name as Exclude<IconName, `custom:${string}`>}
+                fallback={LoadingPlaceholder}
+                {...props}
+            />
         </Suspense>
     );
 }

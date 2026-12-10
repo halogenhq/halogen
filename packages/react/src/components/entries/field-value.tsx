@@ -9,7 +9,8 @@ import type {
     TextEntry,
 } from '@halogenhq/core';
 import { cn } from 'cn';
-import { lazy, Suspense } from 'react';
+import { lazy } from 'react';
+import { Suspense } from '@/components/suspense';
 import { EntryView } from '@/components/entries/entry';
 import { Skeleton } from '@/components/ui/skeleton';
 

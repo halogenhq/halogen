@@ -1,5 +1,6 @@
 import type { BuiltinColumn, Column, CustomColumn, CustomColumnProps, ResourceRecord } from '@halogenhq/core';
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, type ReactNode } from 'react';
+import { Suspense } from '@/components/suspense';
 import type { CellEdit, CellWrite } from '@/components/columns/cell-write';
 import { ColorColumnCell } from '@/components/columns/color-column';
 import { IconColumnCell } from '@/components/columns/icon-column';

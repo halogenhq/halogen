@@ -1,6 +1,7 @@
 import type { FilterValue } from '@halogenhq/core';
 import { FilterIcon } from 'lucide-react';
-import { lazy, Suspense, type ComponentProps } from 'react';
+import { lazy, type ComponentProps } from 'react';
+import { Suspense } from '@/components/suspense';
 import type { FiltersProps } from '@/components/filters/table-filters';
 import { AliasedIcon } from '@/components/icon';
 import { Badge } from '@/components/ui/badge';

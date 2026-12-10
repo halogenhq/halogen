@@ -1,5 +1,6 @@
 import { searchesOptions, selectOptions } from '@halogenhq/core/filters';
-import { lazy, Suspense } from 'react';
+import { lazy } from 'react';
+import { Suspense } from '@/components/suspense';
 import { FilterSelect, type FilterProps } from '@/components/filters/filter-select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslator } from '@/lib/i18n';

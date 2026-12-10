@@ -20,7 +20,8 @@ import type {
     Scene,
 } from '@halogenhq/conformance';
 import { usePage } from '@inertiajs/react';
-import { Suspense, useEffect, useState, type ComponentType } from 'react';
+import { useEffect, useState, type ComponentType } from 'react';
+import { Suspense } from '@/components/suspense';
 import translations from '../../../crates/halogen/resources/lang/en.json';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';

@@ -1,7 +1,8 @@
 import { breadcrumbItems, recordTitle, translator, type SharedProps, type ResourcesViewProps } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
 import { cn } from 'cn';
-import { lazy, Suspense } from 'react';
+import { lazy } from 'react';
+import { Suspense } from '@/components/suspense';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { DiscussionButton } from '@/components/discussions/discussion-button';
 import { ActivitySection } from '@/components/activity-timeline';
