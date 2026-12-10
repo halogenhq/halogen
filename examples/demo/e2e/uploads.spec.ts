@@ -52,7 +52,12 @@ test("a cover's hint states its size and shape, and a refusal names the field by
 test("a venue's photos show as square tiles", async ({ page }) => {
     await logIn(page);
     await page.goto('/admin/forge/venues/1/edit');
-    const tiles = await page.getByText('Photos', { exact: true }).evaluate((label) =>
+    const photos = page.getByText('Photos', { exact: true });
+    // The previews draw once their images load.
+    await expect
+        .poll(() => photos.evaluate((label) => label.closest('[data-slot="field"]')!.querySelectorAll('img').length))
+        .toBeGreaterThan(0);
+    const tiles = await photos.evaluate((label) =>
         Array.from(label.closest('[data-slot="field"]')!.querySelectorAll('img'), (image) => {
             const { width, height } = image.getBoundingClientRect();
             return { width, height };

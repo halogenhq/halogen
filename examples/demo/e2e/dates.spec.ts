@@ -70,11 +70,16 @@ test("the dates' rings and ranges", async ({ page }) => {
     const title = page.getByRole('textbox', { name: 'Title', exact: true }).first();
     await title.focus();
     expect(halo, "a date's focus ring is a text input's").toBe(await ring(title));
-    const clocks = await page
+    // A time's segments draw their values from their attributes, and a 12-hour clock has a segment for its period.
+    const twelve = await page
         .getByRole('combobox', { name: /^Time of / })
         .or(page.getByRole('group', { name: /^Time of / }))
-        .allInnerTexts();
-    const twelve = clocks.map((text) => /AM|PM/.test(text));
+        .evaluateAll((clocks) =>
+            clocks.map(
+                (clock) =>
+                    /AM|PM/.test((clock as HTMLElement).innerText) || !!clock.querySelector('[data-type="dayPeriod"]'),
+            ),
+        );
     expect(new Set(twelve).size, "the form's times share one clock").toBe(1);
 
     await page.goto('/admin/forge/meetups/create');

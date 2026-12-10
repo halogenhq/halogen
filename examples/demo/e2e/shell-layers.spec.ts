@@ -66,13 +66,10 @@ test('the focus stays clear of the sticky layers', async ({ page }) => {
 
 test("the user menu leaves the top bar's actions in place", async ({ page }) => {
     await logIn(page);
-    const search = page.getByRole('banner').getByRole('button', { name: /^Search/ });
+    // The top bar sits in the page's main landmark, so it is no banner.
+    const search = page.getByRole('button', { name: 'Search', exact: true });
     const before = (await search.boundingBox())!.x;
-    await page
-        .getByRole('banner')
-        .getByRole('button', { name: /Test|Admin/ })
-        .last()
-        .click();
+    await page.getByRole('button', { name: /^Linh Tran/ }).click();
     await expect(page.getByRole('menu')).toBeVisible();
     expect((await search.boundingBox())!.x, 'while the menu is open').toBe(before);
     await page.keyboard.press('Escape');
@@ -95,11 +92,17 @@ test.describe('on a phone', () => {
             expect((await link.boundingBox())!.height, 'a sub-navigation link reaches 44 px').toBeGreaterThanOrEqual(
                 44,
             );
-        const fade = await pages.evaluate((nav) => {
-            const edges = nav.querySelector('[data-scrolled-end]');
-            return edges ? getComputedStyle(edges, '::after').opacity : null;
-        });
-        expect(fade, 'the row fades where its links scroll on').toBe('1');
+        // Once the fade's transition ends.
+        await expect
+            .poll(
+                () =>
+                    pages.evaluate((nav) => {
+                        const edges = nav.querySelector('[data-scrolled-end]');
+                        return edges ? getComputedStyle(edges, '::after').opacity : null;
+                    }),
+                { message: 'the row fades where its links scroll on' },
+            )
+            .toBe('1');
 
         await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
         const item = page.getByRole('dialog').getByRole('link', { name: /^Comments/ });
@@ -134,7 +137,7 @@ test('the shell, avatars, banner and action bar', async ({ page, renderer }) => 
     await page.unroute(new RegExp(`/vendor/halogen-${renderer}/app\\.js`));
 
     await page.goto('/admin/forge/venues/1/edit');
-    const avatar = page.getByRole('banner').getByRole('img').last();
+    const avatar = page.getByRole('button', { name: /^Linh Tran/ }).getByRole('img');
     if (await avatar.isVisible())
         expect(await avatar.evaluate((image) => getComputedStyle(image.parentElement!, '::after').borderRadius)).toBe(
             await avatar.evaluate((image) => getComputedStyle(image.parentElement!).borderRadius),
@@ -164,11 +167,15 @@ test("a render hook's element paints with its page", async ({ page }) => {
     ).toBe(false);
 });
 
-test('error pages lead home by name', async ({ page }) => {
+test('error pages lead home by name', async ({ page, errors }) => {
+    // The missing pages answer 404, which the browser logs.
+    errors.allow(/status of 404/);
     await logIn(page);
     await page.goto('/admin/nope');
     await expect(page.getByRole('link', { name: /^Go to / }), 'a way back in a new tab').toBeVisible();
 
+    // The contributor's session replaces the admin's.
+    await page.context().clearCookies();
     await logIn(page, 'contributor@example.com');
     await page.goto('/write/forge/nope');
     await expect(page.getByRole('link', { name: /^(Go to|Về) / })).not.toHaveText(/dashboard|bảng điều khiển/i);
