@@ -10,6 +10,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Fixed
 
+- **Forms:** a field heading too narrow for its label and its hint, as an inline label's column can be, wraps the hint under the label, where the hint ran over the control beside it.
 - **Table widgets:** a click on one of the table's tabs opens it, where the widget's default tab from `TableWidget::filter(TAB, ..)` kept the table on that tab; a record action whose modal shows the record, such as an `Approve` with content, reads it from the resource's list and opens, where the dashboard served no modal and the run failed with an error toast; and a record action's run reloads the widget and the navigation's badges alone, where it reloaded the whole dashboard and every widget loaded again from its skeleton.
 
 ## [0.2.0] - 2026-12-10
