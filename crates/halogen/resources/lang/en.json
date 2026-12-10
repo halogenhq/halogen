@@ -557,6 +557,7 @@
     "forms.fields.date.previous_month": "Previous month",
     "forms.fields.date.next_month": "Next month",
     "forms.fields.date.time": "Time of :label",
+    "forms.fields.date.range_incomplete": "Enter both dates: :label is empty.",
     "forms.fields.slider.low": "Low end of :label",
     "forms.fields.slider.high": "High end of :label",
     "forms.fields.checkbox_list.select_all": "Select all",

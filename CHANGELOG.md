@@ -11,6 +11,7 @@ All notable changes to this project are documented in this file. The format foll
 ### Fixed
 
 - **Table widgets:** a click on one of the table's tabs opens it, where the widget's default tab from `TableWidget::filter(TAB, ..)` kept the table on that tab; a record action whose modal shows the record, such as an `Approve` with content, reads it from the resource's list and opens, where the dashboard served no modal and the run failed with an error toast; and a record action's run reloads the widget and the navigation's badges alone, where it reloaded the whole dashboard and every widget loaded again from its skeleton.
+- **Dates and times:** a date picker's calendar is a month of seven equal columns with its arrows beside the heading, where every cell shrank to its digits; a date's input and a time's segments draw a text input's focus halo and invalid ring; a time with an hours or minutes step lists its times on the formatting locale's clock, as a time without one shows them; a range with one date alone says that the other end is empty when it is left, where the form applied no range without a word; a range's zone offset stays on its controls' row under an error; and a date filter shows each end's name in its input and opens the calendar from either end.
 
 ## [0.2.0] - 2026-12-10
 

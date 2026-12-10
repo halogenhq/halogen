@@ -690,18 +690,22 @@ describe('DateTimePickerField, designed', () => {
         expect(await screen.findByRole('grid', { name: 'March 2027' })).toBeTruthy();
     });
 
-    it('lists the times that its minutes step allows and writes the one picked, as a wall time', async () => {
+    it("lists the times that its minutes step allows on the locale's clock and writes the one picked, as a wall time", async () => {
         const component = { ...picker, withoutTimezone: true, withoutSeconds: true, minutesStep: 15 };
         const { onChange } = controlled('2026-12-02T10:30:00', (props) => (
             <DateTimePickerField component={component} {...props} />
         ));
         const time = screen.getByRole('combobox', { name: 'Time of Title' });
-        expect(time.textContent).toBe('10:30');
+        expect(time.textContent).toMatch(/^10:30\sAM$/);
         fireEvent.click(time);
         const times = await screen.findAllByRole('option');
         expect(times).toHaveLength(96);
-        expect(times.slice(0, 3).map((option) => option.textContent)).toEqual(['00:00', '00:15', '00:30']);
-        fireEvent.click(screen.getByRole('option', { name: '18:45' }));
+        expect(times.slice(0, 3).map((option) => option.textContent?.replace(/\s/g, ' '))).toEqual([
+            '12:00 AM',
+            '12:15 AM',
+            '12:30 AM',
+        ]);
+        fireEvent.click(screen.getByRole('option', { name: /^06:45\sPM$/ }));
         expect(onChange).toHaveBeenLastCalledWith('2026-12-02T18:45:00');
         await act(async () => {
             await checkPattern(time.closest('[data-slot="field"]')!, 'combobox');
@@ -1304,7 +1308,13 @@ describe('TimePickerField', () => {
         const { onChange } = controlled(null, (props) => <TimePickerField component={component} {...props} />);
         fireEvent.click(screen.getByLabelText('Title'));
         const times = await screen.findAllByRole('option');
-        expect(times.map((option) => option.textContent)).toEqual(['09:00', '09:30', '10:00', '10:30', '11:00']);
+        expect(times.map((option) => option.textContent?.replace(/\s/g, ' '))).toEqual([
+            '09:00 AM',
+            '09:30 AM',
+            '10:00 AM',
+            '10:30 AM',
+            '11:00 AM',
+        ]);
         fireEvent.click(times[1]);
         expect(onChange).toHaveBeenLastCalledWith('09:30:00');
     });
@@ -1385,7 +1395,7 @@ describe('DateRangePickerField', () => {
         const writes = rangeOf('2027-03-04T11:00:00Z', '2027-03-04T14:00:00Z');
         expect(screen.getByLabelText('Starts at')).toHaveProperty('value', expect.stringMatching(/2027|3\/4/));
         fireEvent.click(screen.getByRole('combobox', { name: 'Time of Ends at' }));
-        fireEvent.click(await screen.findByRole('option', { name: '15:45' }));
+        fireEvent.click(await screen.findByRole('option', { name: /^03:45\sPM$/ }));
         expect(writes.end).toHaveBeenLastCalledWith('2027-03-04T15:45:00.000Z');
         expect(writes.start).not.toHaveBeenCalled();
     });
