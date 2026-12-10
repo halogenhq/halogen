@@ -349,7 +349,7 @@
     "errors.descriptions.unregistered": "No asset module registers :component. The panel loads :module.",
     "errors.descriptions.no_asset_modules": "No asset module registers :component, since the panel loads none.",
     "errors.actions.back": "Go back",
-    "errors.actions.dashboard": "Go to dashboard",
+    "errors.actions.go_to": "Go to :label",
     "errors.actions.login": "Log in",
 
     "actions.cancel": "Cancel",

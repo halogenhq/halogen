@@ -63,7 +63,7 @@ test("a host page whose module is missing is the panel's error page", { tag: '@r
         page.getByText(/^Calendar can't show, since the asset module \/build\/halogen-extensions\.js/),
         'which names the page and the module',
     ).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Go to dashboard' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Go to Dashboard' })).toBeVisible();
     expect(await page.evaluate(() => window.e2eDocument), 'with no document swap').toBe('kept');
     await expect(sidebar, 'and the sidebar left mounted').toHaveAttribute('data-e2e-mark', 'kept');
 });

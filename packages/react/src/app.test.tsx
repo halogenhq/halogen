@@ -123,7 +123,7 @@ describe("a host's page that doesn't render", () => {
                 "ReportsPage can't show, since the asset module /build/missing-extensions.js failed to load.",
             ),
         ).toBeTruthy();
-        expect(screen.getByRole('link', { name: 'Go to dashboard' })).toBeTruthy();
+        expect(screen.getByRole('link', { name: 'Go to Dashboard' })).toBeTruthy();
     });
 
     it('names the page that no asset module registers', async () => {
