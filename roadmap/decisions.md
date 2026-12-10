@@ -17,14 +17,14 @@ A guarantee that one language gives at compile time and another at boot is the s
 
 ### D62: One Halogen over Laravel for Rust and Laravel for Go
 
-On 2026-12-11 the maintainer decided that Halogen becomes one product over several Laravel editions, designed as if it were built today for all of them: it keeps everything it has, and it has one design in every language, with nothing written one way for Rust and another for Go and nothing bolted on. The decisions are final:
+On 2026-12-11 the maintainer decided that Halogen becomes one product over several Laravel editions, designed as if it had been built for all of them from the start: it keeps everything it has, and it has one design in every language, with nothing written one way for Rust and another for Go and nothing bolted on. The decisions are final:
 - **Backends:** Laravel for Rust and Laravel for Go first. The contract and the design are ready for any official Laravel edition after them, PHP included.
 - **A neutral contract.** The wire is hand-written JSON Schema 2020-12 under `contract/v1/`, one file per area joined by file-relative `$ref`s, with no generator in the authoring loop and no language as its source (D1). It covers the UI schema, the page props and shared props, the paginator, flash and toasts, errors, the query-string grammar, uploads, broadcast events and the catalog. `@halogenhq/core`'s TypeScript is generated from it with json-schema-to-typescript; Rust's serde types and Go's `encoding/json/v2` types are hand-written, and each language's tests validate the corpus against the schema and round-trip every file.
 - **A symmetric layout:** `contract/`, `conformance/`, `packages/` (npm), `rust/` (the Cargo workspace: the crates and `rust/examples/{demo,shop}`), `go/`, `docs/` and `roadmap/` at the top level. `go/` holds the packages `halogen` (its root), `schema`, `react` (the renderer's bundle, a real copy) and `halogentest`, and `go/examples/{demo,shop}` as nested modules. The neutrality gate covers the neutral library code and the contract's data: `contract/`, `conformance/`'s data and the runners that read it, `packages/core`, `packages/conformance`, the crates `halogen`, `halogen-schema` and `halogen-macros`, and the Go module's library packages apart from `go/react`. Application code and renderer bindings sit outside it by name: `rust/examples/**`, `go/examples/**`, the browser suite's configuration and specs, `go/react`, `rust/halogen-react` and `packages/react` (D57); and what core reads from a language's tree (the `en` catalog, the renderer's build output, the string lint) moves to neutral places.
 - **The Go module** is `halogenhq.dev/halogen`, served from `go/` through a `go-import` meta tag on halogenhq.dev with the subdirectory field that Go 1.25 added. Its tags are `go/vX.Y.Z` on the same commit as `vX.Y.Z`, from the release that completes Go parity, and its floor is Go 1.27, as Laravel for Go's is.
 - **One product version, one release policy (D8):** npm, the crates and the Go module carry one version and are released together. The Go module joins the release train at the release that completes Go parity: that release tags `go/vX.Y.Z` beside `vX.Y.Z`, such as `go/v1.3.0` beside `v1.3.0`, and every product release from then on tags Go with the same number. Before it the module is untagged and used by pseudo-version. The schema version `v` stays a separate integer (D31).
 - **Five conformance suites,** each neutral JSON data that each language's own test runner reads:
-  - **contract:** validation and round-trip of the corpus in every language;
+  - **contract:** validation and round-trip of the corpus and of presence cases (each optional field absent, `null` and set) in every language;
   - **renderer:** the corpus and the element cases, as `@halogenhq/conformance` runs them (D57);
   - **builder parity:** the same declaration emits the same JSON in each language, with a reviewed known-missing list (D31);
   - **HTTP:** request and response cases in the format of Filament's conformance cases, run against The Forge in each language, plus a narrow fixture only for misuse, hostile configuration and races;
@@ -58,7 +58,7 @@ Amends:
 - **D31:** the corpus holds for every language, with builder parity.
 - **D32, D61:** a plugin is a package per language under one contract.
 - **D35:** each language's fakes, `halogentest` in Go.
-- **D57:** the contract replaces ts-rs as the types' one source, and a renderer is an npm package with a package per backend.
+- **D57:** the contract replaces ts-rs as the types' one source, a renderer is an npm package with a package per backend, and the gate covers the neutral library code and the contract's data.
 - **D59:** The Forge lives in `rust/examples/demo` and `go/examples/demo`.
 
 ### D46: Independent, complete and AI-forward
