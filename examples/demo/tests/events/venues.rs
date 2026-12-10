@@ -273,8 +273,9 @@ async fn the_venue_form_writes_its_logistics(app: Application) -> laravel::Resul
 
     let edit = app.halogen().tenant(&forge).edit_url::<VenueResource>(loft.id);
     let invalid = [
-        (json!({ "postal_code": "10000" }), "postal_code"),
+        (json!({ "postal_code": "1000" }), "postal_code"),
         (json!({ "postal_code": "10000a" }), "postal_code"),
+        (json!({ "postal_code": "1000000" }), "postal_code"),
         (json!({ "country_code": "US" }), "country_code"),
         (json!({ "country_code": "V1" }), "country_code"),
         (json!({ "website": "loft.theforge.example" }), "website"),
@@ -292,6 +293,19 @@ async fn the_venue_form_writes_its_logistics(app: Application) -> laravel::Resul
             .assert_redirect_back_with_errors(&[name]);
     }
     assert_eq!(saved("The Forge Loft").await?.postal_code.as_deref(), Some("100000"));
+
+    // A Bangkok venue's postcode has five digits.
+    app.halogen()
+        .tenant(&forge)
+        .update_raw::<VenueResource>(
+            loft.id,
+            venue_input("The Forge Loft", json!({ "postal_code": "10110", "country_code": "TH" })),
+        )
+        .acting_as_staff(&moderator)
+        .submitted_from(&edit)
+        .await
+        .assert_redirect_contains("/edit");
+    assert_eq!(saved("The Forge Loft").await?.postal_code.as_deref(), Some("10110"));
     Ok(())
 }
 
@@ -313,6 +327,7 @@ async fn the_venue_form_suggests_the_cities_and_names_its_amenities_by_icon(app:
         (&city["autocapitalize"], &city["autocomplete"]),
         (&json!("words"), &json!("address-level2"))
     );
+    assert_eq!(create.form_field("postal_code")["autocomplete"], "postal-code");
     assert_eq!(create.form_field("phone")["copyable"], true);
     let amenities = create.form_field("amenities");
     assert_eq!(
@@ -364,6 +379,10 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
         (&json!(true), &json!("map-pin"))
     );
     assert_eq!(entries[1]["alignment"], "end");
+    // The address, the capacity, the city and the phone pair up in the two columns.
+    for entry in &entries[..4] {
+        assert_eq!(entry["columnSpan"], json!({ "default": 1 }));
+    }
     assert_eq!(
         (&entries[4]["component"], &entries[4]["stacked"], &entries[4]["limit"]),
         (&json!("ImageEntry"), &json!(true), &json!(4))

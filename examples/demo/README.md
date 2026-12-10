@@ -532,7 +532,7 @@ Resources provide list, create and edit pages unless configured otherwise. These
 | `url`, `starts_with(["https://"])`, `validation_attribute("stream address")` | Meetup `stream_url` | A stream is an HTTPS link. | [Fields](../../docs/forms/validation.md) |
 | `url`, `prefix_icon(Icon::Globe)` | Venue `website` | | [Fields](../../docs/forms/text-input.md) |
 | `suffix_icon(Icon::Mail)`, `placeholder` | Subscriber `email` | | [Fields](../../docs/forms/text-input.md) |
-| `integer` and `length(6)` on a `String` | Venue `postal_code` | A Vietnamese postcode is six digits. | [Fields](../../docs/forms/validation.md) |
+| `integer`, `min_length(5)` and `max_length(6)` on a `String`, `autocomplete(Autocomplete::PostalCode)` | Venue `postal_code`; `tests/events/venues.rs` | Vietnamese and Singaporean postcodes are six digits and Thai ones five, and the browser's contact AutoFill fills the postcode itself. | [Fields](../../docs/forms/validation.md) |
 | `alpha`, `length(2)`, `one_of(["VN", "SG", "TH"])` | Venue `country_code` | The Forge's meetups happen in three countries. | [Fields](../../docs/forms/validation.md) |
 | `alpha_num` | Tag `handle` | A hashtag can't hold a dash. | [Fields](../../docs/forms/validation.md) |
 | `alpha_dash`, `prefix("github.com/")`, `validation_attribute("GitHub account")` | Speaker `github` | A GitHub user name, which the messages name as an account rather than as "gitHub". | [Fields](../../docs/forms/validation.md) |
@@ -855,7 +855,7 @@ Lists sort, filter and count in the database using the indexes below. Every fore
 
 | Feature | Place | Why there | Docs |
 |---|---|---|---|
-| `Infolist::columns` | The venue, in two columns | | [Entries](../../docs/infolists/index.md) |
+| `Infolist::columns` with `column_span(1)` | The venue, in two columns: the address beside the capacity, and the city beside the phone; `tests/events/venues.rs` | | [Entries](../../docs/infolists/index.md) |
 | `TextEntry::relationship` with `badge`, `prefix("#")`, `limit_list(5)`, `placeholder`, through the related resources' scopes and policies | The post's author, and its tags by `handle` | A moderator, who has no staff list, sees the tags and not the author. | [Entries](../../docs/infolists/text-entry.md) |
 | `limit` | Post `seo_title`, `limit(60)` | As much as search engines show. | [Entries](../../docs/infolists/text-entry.md) |
 | `badge`, `labels`, `colors` | Post `stage`; Subscriber `status` | | [Entries](../../docs/infolists/text-entry.md) |

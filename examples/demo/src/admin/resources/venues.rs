@@ -43,8 +43,13 @@ impl VenueResource {
                     .column_span_full(),
                 // Read together on an envelope, so they share one control: the postcode, then the city.
                 FusedGroup::new("Postal code and city").columns(3).schema((
-                    // Vietnamese postcodes are six digits.
-                    TextInput::new(Venue::postal_code).integer().length(6),
+                    // Vietnamese and Singaporean postcodes are six digits, and Thai ones five. The token lets
+                    // the browser's contact AutoFill fill the postcode itself.
+                    TextInput::new(Venue::postal_code)
+                        .integer()
+                        .min_length(5)
+                        .max_length(6)
+                        .autocomplete(Autocomplete::PostalCode),
                     // The cities that already host meetups come first, written as the website writes them.
                     TextInput::new(Venue::city)
                         .required()
@@ -111,15 +116,21 @@ impl VenueResource {
     }
 
     fn infolist(infolist: Infolist<Venue>) -> Infolist<Venue> {
+        // The address beside the capacity, and the city beside the phone: an entry spans both columns
+        // unless it takes one.
         infolist.columns(2).components((
-            TextEntry::new(Venue::address).inline_label().icon(Icon::MapPin),
+            TextEntry::new(Venue::address)
+                .inline_label()
+                .icon(Icon::MapPin)
+                .column_span(1),
             TextEntry::new(Venue::capacity)
                 .inline_label()
                 .numeric(0)
                 .suffix(" seats")
-                .alignment(Alignment::End),
-            TextEntry::new(Venue::city),
-            TextEntry::new(Venue::phone).placeholder("No phone"),
+                .alignment(Alignment::End)
+                .column_span(1),
+            TextEntry::new(Venue::city).column_span(1),
+            TextEntry::new(Venue::phone).placeholder("No phone").column_span(1),
             ImageEntry::new(Venue::photos)
                 .alt("Photo of the venue")
                 .disk("public")
