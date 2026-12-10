@@ -3,7 +3,8 @@
 // sticks under the section links (UX-019); the user menu leaves the top bar's actions where they were, in WebKit too
 // (UX-007); on a phone the section links and the sub-navigation reach 44 px, the sub-navigation fades where it scrolls
 // and the sidebar's badges sit in their item's middle (UX-053, UX-055, UX-058); avatars' rings follow their corners
-// (UX-059); the loading shell's sidebar is the app's (UX-061) and the tenant menu holds its place (UX-062); an error
+// (UX-059); the loading shell's sidebar is the app's (UX-061), the tenant menu holds its place (UX-062) and the
+// Redirects plugin's notice paints with the post's edit page rather than pushing it down (UX-051); an error
 // page leads a logged-in user home by its name (UX-014, UX-081); the action bar takes the page's tone (UX-082) and the
 // impersonation banner keeps its button on its row (UX-084). It changes no data.
 import type { Page } from '@playwright/test';
@@ -142,6 +143,25 @@ test('the shell, avatars, banner and action bar', async ({ page, renderer }) => 
         .getByRole('button', { name: 'Save changes' })
         .evaluate((button) => getComputedStyle(button.parentElement!).backgroundColor);
     expect(tone, 'the bar keeps the page colour’s hue').not.toMatch(/oklch\([^)]*none/);
+});
+
+test("a render hook's element paints with its page", async ({ page }) => {
+    await logIn(page);
+    // Whether the page's heading ever showed without the notice under it, from a hard load on.
+    await page.addInitScript(() => {
+        const seen = { alone: false };
+        (window as unknown as { e2eHeading: typeof seen }).e2eHeading = seen;
+        new MutationObserver(() => {
+            if (document.querySelector('[data-halogen-page-header] h1') && !document.querySelector('redirects-notice'))
+                seen.alone = true;
+        }).observe(document, { childList: true, subtree: true });
+    });
+    await page.goto('/admin/forge/posts/1/edit');
+    await expect(page.getByText('Renamed posts keep their old /posts/ links.', { exact: true })).toBeVisible();
+    expect(
+        await page.evaluate(() => (window as unknown as { e2eHeading: { alone: boolean } }).e2eHeading.alone),
+        'the heading never shows before the notice under it',
+    ).toBe(false);
 });
 
 test('error pages lead home by name', async ({ page }) => {

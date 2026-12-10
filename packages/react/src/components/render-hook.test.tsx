@@ -4,7 +4,7 @@ import { registerHalogenComponent } from '@halogenhq/core/registry';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../../crates/halogen/resources/lang/en.json';
-import { RenderHook } from '@/components/render-hook';
+import { RenderHook, renderHooksOn } from '@/components/render-hook';
 
 const renderHooks: RenderHookComponent[] = [
     { hook: 'sidebarNavEnd', component: 'RenderHookNotice', props: { text: 'Old URLs redirect' } },
@@ -58,5 +58,15 @@ describe('RenderHook', () => {
     it('renders nothing for a hook without components', () => {
         const { container } = render(<RenderHook hook="loginFormAfter" />);
         expect(container.innerHTML).toBe('');
+    });
+});
+
+describe('renderHooksOn', () => {
+    it('names the components of every hook on a page, which the page waits for as it loads (UX-051)', () => {
+        const page = {
+            component: 'Halogen/Resources/Edit',
+            props: { panel: { renderHooks }, resource: { slug: 'posts' } },
+        } as unknown as Parameters<typeof renderHooksOn>[0];
+        expect(renderHooksOn(page)).toEqual([renderHooks[0], renderHooks[1], renderHooks[2], renderHooks[3]]);
     });
 });
