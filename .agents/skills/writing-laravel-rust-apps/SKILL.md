@@ -5,7 +5,7 @@ description: Builds and refactors Laravel for Rust application code using the in
 
 # Writing Laravel for Rust Applications
 
-> Vendored from the Laravel for Rust skeleton (MIT, Laravel Holdings Inc.). In this repo the application these skills describe is the demo host app in `examples/demo`. For package code in `crates/halogen`, also load `writing-laravel-rust-packages`.
+> Vendored from the Laravel for Rust skeleton (MIT, Laravel Holdings Inc.). In this repo the application these skills describe is the demo host app in `rust/examples/demo`, a member of the Cargo workspace in `rust/`. `docs-path.mjs` reads `cargo metadata`, so it runs in `rust/` (`node ../.agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`), and the demo's `laravel-rust` requirement and its features live in `rust/Cargo.toml`'s `[workspace.dependencies]` and `rust/examples/demo/Cargo.toml`. For package code in `rust/halogen`, also load `writing-laravel-rust-packages`.
 
 ## 1. Consult the Installed Framework Docs
 
