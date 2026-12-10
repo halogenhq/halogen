@@ -43,7 +43,8 @@ impl CategoryResource {
                 .prefix("/categories/")
                 .required()
                 .max_length(255)
-                .regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")
+                // What the name's slug writes: lowercase letters of any script, as Vietnamese sections are named.
+                .regex(r"^[\p{Ll}\p{Lo}\p{N}]+(?:-[\p{Ll}\p{Lo}\p{N}]+)*$")
                 .not_one_of(["feed", "search", "admin"])
                 .unique()
                 .live_validation(),
