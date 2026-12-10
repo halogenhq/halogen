@@ -53,8 +53,9 @@ pub fn quote_column(driver: Driver, column: &str) -> String {
 
 /// The condition that the text `column` of `M`, as a query names it, contains `term`: ignoring
 /// case and accents when `folded`, so that "pho" finds "Phở", or else the exact text (D41). Each
-/// driver gets there its own way, which [`contains_pattern`] tells. In `Trigram` mode, Postgres
-/// folds accents through `immutable_unaccent`, which a trigram index of the column can hold.
+/// driver gets there its own way, and a `%`, `_` or `\` of the term matches only itself. In
+/// `Trigram` mode, Postgres folds accents through `immutable_unaccent`, which a trigram index of
+/// the column can hold.
 pub fn text_matches<M: Model>(column: &str, term: &str, folded: bool, mode: SearchMode) -> laravel::Result<Condition> {
     let connection = connection::<M>()?;
     let driver = connection.driver();

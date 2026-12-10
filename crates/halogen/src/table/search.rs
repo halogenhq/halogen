@@ -130,7 +130,7 @@ impl<M: 'static> Table<M> {
 /// The `like` pattern that matches the text containing `term`, with `\` escaping the `%`, `_` and
 /// `\` of the term, which then match only themselves. Postgres, MySQL and MariaDB escape with `\`
 /// unless told otherwise.
-pub fn contains_pattern(term: &str) -> String {
+pub(crate) fn contains_pattern(term: &str) -> String {
     let mut pattern = String::with_capacity(term.len() + 2);
     pattern.push('%');
     for character in term.chars() {
@@ -146,7 +146,7 @@ pub fn contains_pattern(term: &str) -> String {
 /// `column`, as `name` or `table.name`, quoted as SQL identifiers with `mark`: the backtick of MySQL
 /// and MariaDB, or the double quote of Postgres and SQLite, for the SQL that the query builder can't
 /// write, such as a collation. A mark inside a name is doubled.
-pub fn quote_identifier(column: &str, mark: char) -> String {
+pub(crate) fn quote_identifier(column: &str, mark: char) -> String {
     let mut quoted = String::with_capacity(column.len() + 4);
     for (index, part) in column.split('.').enumerate() {
         if index > 0 {
