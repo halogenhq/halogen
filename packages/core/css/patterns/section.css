@@ -1,9 +1,10 @@
 /*
  * A section: a card with a title, a description and header actions above its content, whose body is a container, so
  * that what it holds lays out by the section's own width, on a page, in a modal or in an aside. Its variant is
- * `data-variant` on the section: `flat` drops the card's chrome, `compact` tightens its padding, and `aside` sets the
- * title beside the content (`section-aside`) once the section is wide enough for both. A collapsible section's header
- * holds its trigger, and keeps the inset under it while the section is collapsed.
+ * `data-variant` on the section: `flat` drops the card's chrome and keeps its parts apart by the padding it drops,
+ * `compact` tightens its padding, and `aside` sets the title beside the content (`section-aside`) once the section is
+ * wide enough for both. A collapsible section's header holds its trigger, and keeps the inset under it while the
+ * section is collapsed.
  */
 
 @utility section-card {
@@ -22,10 +23,12 @@
         --section-inset: 1rem;
     }
 
+    /* A flat section has no inset, so the gap that a card's inset makes keeps its header, body and footer apart. */
     &[data-variant='flat'] {
         border-color: transparent;
         background-color: transparent;
         box-shadow: none;
+        row-gap: var(--section-padding);
         --section-inset: 0px;
     }
 
