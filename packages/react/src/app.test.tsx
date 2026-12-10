@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type { Action, SharedProps } from '@halogenhq/core';
-import { registerHalogenPage } from '@halogenhq/core/registry';
+import type { Action, RenderHookProps, SharedProps } from '@halogenhq/core';
+import { registerHalogenComponent, registerHalogenPage } from '@halogenhq/core/registry';
 import type { Page } from '@inertiajs/core';
 import { createInertiaApp, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -138,5 +138,44 @@ describe("a host's page that doesn't render", () => {
         await missingPage('BrokenPage', []);
 
         expect(screen.getByText('The code of BrokenPage failed to load. Reload the page to try again.')).toBeTruthy();
+    });
+});
+
+describe("a page's render hooks", () => {
+    it("wait for the code of a render hook's component, which renders with the page (UX-051)", async () => {
+        let arrive: (() => void) | undefined;
+        const ReadingTime = ({ props }: RenderHookProps<{ minutes: number }>) => <p>{props.minutes} min read</p>;
+        registerHalogenComponent(
+            'ReadingTime',
+            () =>
+                new Promise<{ default: typeof ReadingTime }>((done) => (arrive = () => done({ default: ReadingTime }))),
+        );
+        const props = {
+            title: 'Calendar',
+            props: {},
+            panel: {
+                path: '/admin',
+                locale: 'en',
+                renderHooks: [{ hook: 'pageHeaderHeadingAfter', component: 'ReadingTime', props: { minutes: 6 } }],
+            },
+            translations,
+        };
+        let isResolved = false;
+        const resolving = resolve('PlainPage', {
+            component: 'PlainPage',
+            props,
+            url: '/admin/calendar',
+        } as unknown as Page<SharedProps>).then(() => (isResolved = true));
+
+        await vi.waitFor(() => expect(arrive).toBeDefined());
+        await new Promise((done) => setTimeout(done));
+        expect(isResolved).toBe(false);
+        arrive?.();
+        await resolving;
+
+        const { RenderHook } = await import('@/components/render-hook');
+        vi.mocked(usePage).mockReturnValue({ component: 'PlainPage', props } as unknown as ReturnType<typeof usePage>);
+        render(<RenderHook hook="pageHeaderHeadingAfter" />);
+        expect(screen.getByText('6 min read')).toBeTruthy();
     });
 });
