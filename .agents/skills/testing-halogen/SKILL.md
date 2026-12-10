@@ -25,10 +25,10 @@ Choose tests by the behavior's owner and the magazine record that uses it. `AGEN
 | Domain features | examples/demo/tests/<area> | `cargo test -p halogen-demo`, or an area with `--test posts` |
 | Engine behavior | PostgreSQL/MySQL/MariaDB/SQLite, CI oldest/latest supported releases and E2E smoke | Demo default Postgres, or `--no-default-features --features mysql` / `sqlite` with explicit DATABASE_URL |
 | Frontend | Core Node Vitest, renderer jsdom Vitest, workspace tsc including page-map proofs | Root `npm test`; `npm run types:check` |
-| Static gates | Neutrality, Knip and workspace checks | Root `npm run check` |
+| Static gates | Neutrality, Knip over the npm packages, cargo-machete over the crates, and workspace checks | Root `npm run check` |
 | Browser | Demo Playwright, accessibility, delivery and Linux-image visuals | Run from examples/demo/e2e as below |
 
-Use root `npm ci` to install every workspace from the single lock file. Root `check` starts with neutrality and Knip, followed by workspace formatting/lint, strings, agent/replaced-library absence, registry/value checks and E2E selector lint. Its renderer bundle and tree checks inspect `crates/halogen-react/dist`, so run `npm run build` before `npm run check`. Root `types:check`, `test` and `build` invoke workspace scripts; `--workspace <name>` scopes targeted verification.
+Use root `npm ci` to install every workspace from the single lock file, and `cargo install cargo-machete --locked` once for the check's unused-dependency gate. Root `check` starts with neutrality, Knip and cargo-machete, followed by workspace formatting/lint, strings, agent/replaced-library absence, registry/value checks and E2E selector lint. cargo-machete reads `[workspace.metadata.cargo-machete.renamed]` in the root `Cargo.toml`, which names `laravel-rust`'s library `laravel`. Its renderer bundle and tree checks inspect `crates/halogen-react/dist`, so run `npm run build` before `npm run check`. Root `types:check`, `test` and `build` invoke workspace scripts; `--workspace <name>` scopes targeted verification.
 
 ### Review generated output
 
@@ -62,7 +62,7 @@ git clean -fdq -- crates/halogen-react/dist examples/demo/public/build
 
 The `frontend` jobs in `.github/workflows/tests.yml` and `.github/workflows/bench.yml` run `npm ci` and `npm run build`. They clear `examples/demo/public/build`, run `build:theme` and `build:halogen` into that empty directory, then upload `frontend-build`. The demo's Vite config keeps its outDir; without clearing, a chunk absent from the sources could survive. The `rust`, `databases`, `skeleton`, `e2e` and `mcp-authorization-server` jobs, and the bench, replace committed output with the artifact.
 
-The assets workflow runs `npm run build` before `npm run check`, `types:check`, `npm test` and size-limit. It doesn't compare committed output with sources. The bench runs for pull requests touching `crates/**`, `examples/demo/**`, `packages/core/**`, `packages/react/**`, root `package.json`, `package-lock.json`, `.node-version`, `Cargo.lock`, `Cargo.toml` or its own workflow.
+The assets workflow runs `npm run build` and installs cargo-machete, pinned the way cargo-deny is, before `npm run check`, `types:check`, `npm test` and size-limit. It doesn't compare committed output with sources. The bench runs for pull requests touching `crates/**`, `examples/demo/**`, `packages/core/**`, `packages/react/**`, root `package.json`, `package-lock.json`, `.node-version`, `Cargo.lock`, `Cargo.toml` or its own workflow.
 
 After a push to `main` affecting output sources, `.github/workflows/build.yml` builds from main's latest commit, clears public/build before the demo builds and commits as `github-actions[bot]`. Its source paths are `packages/core/**`, `packages/react/**`, the demo's `resources/css/**`, `resources/js/**`, `vite.halogen.config.ts` and `package.json`, and root `package.json`, `package-lock.json` and `.node-version`. The bot pushes with `GITHUB_TOKEN`, which starts no workflow run.
 

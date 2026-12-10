@@ -47,7 +47,7 @@ RUSTDOCFLAGS='-D warnings' cargo doc --no-deps -p halogen -p halogen-schema \
     -p halogen-macros --features laravel-rust/database-postgres
 ```
 
-Adapt the connection's credentials to your server. After the run, drop the database with `dropdb -h 127.0.0.1 halogen_contributor`, along with the test copies that an interrupted run leaves.
+Adapt the connection’s credentials to your server. After the run, drop the database with `dropdb -h 127.0.0.1 halogen_contributor`, along with the test copies that an interrupted run leaves.
 
 A check of `halogen` alone needs a driver, such as `--features laravel-rust/database-postgres`: the crate enables the framework’s `database` feature, and the application supplies the driver. CI checks that boundary, and that `halogen` depends on no renderer. Package tests use a fixture renderer; `cargo test -p halogen-react` checks the embedded bundle and the templates.
 
@@ -57,9 +57,10 @@ CI checks the minimum Rust version and tests the oldest compatible Laravel for R
 
 ## Run the frontend checks
 
-Use `.node-version` and install every workspace from the root lock file:
+Use `.node-version`, install cargo-machete once, and install every workspace from the root lock file:
 
 ```shell
+cargo install cargo-machete --locked
 npm ci
 npm run build
 npm run check
@@ -67,7 +68,7 @@ npm run types:check
 npm test
 ```
 
-The build comes first, since the renderer’s checks read what it writes. The check command runs the neutrality gate, formatting and linting; the renderer’s checks also cover catalog strings, the bundle’s contents, dependency remnants, registry primitives and arbitrary CSS values, and the browser tests’ lint holds them to Playwright’s locator rules.
+The build comes first, since the renderer’s checks read what it writes. The check command runs the neutrality gate, then Knip, which refuses an npm package’s unused files, exports and dependencies, and cargo-machete, which refuses a crate’s unused dependencies, then each workspace’s formatting and linting. The renderer’s checks also cover catalog strings, the bundle’s contents, dependency remnants, registry primitives and arbitrary CSS values, and the browser tests’ lint holds them to Playwright’s locator rules.
 
 Vitest runs core’s logic tests without a UI framework. The renderer’s conformance tests mount the schema corpus and the custom-element fixtures, and check the console and accessibility.
 
