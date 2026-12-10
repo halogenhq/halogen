@@ -43,12 +43,7 @@ export function SubNavigation({ items, children }: Props) {
                 <RenderHook hook="subNavigationBefore" />
                 <div
                     ref={edges}
-                    className={cn(
-                        'group/edges relative',
-                        FADE.start,
-                        FADE.end,
-                        column && 'lg:before:hidden lg:after:hidden',
-                    )}
+                    className={cn('relative', FADE.start, FADE.end, column && 'lg:before:hidden lg:after:hidden')}
                 >
                     <div ref={setRow} className={cn('-m-1 overflow-x-auto p-1', column && 'lg:overflow-visible')}>
                         <ul className={cn('flex gap-1', column && 'lg:flex-col')}>
@@ -81,6 +76,6 @@ export function SubNavigation({ items, children }: Props) {
 
 /** The fade over each edge of the row where links scroll out of view, as `useScrollEdges` marks it. */
 const FADE = {
-    start: 'before:pointer-events-none before:absolute before:inset-y-0 before:start-0 before:z-raised before:w-6 before:bg-linear-to-r before:from-background before:opacity-0 before:transition-opacity before:duration-(--duration-fast) rtl:before:bg-linear-to-l group-data-[scrolled-start]/edges:before:opacity-100',
-    end: 'after:pointer-events-none after:absolute after:inset-y-0 after:end-0 after:z-raised after:w-6 after:bg-linear-to-l after:from-background after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-r group-data-[scrolled-end]/edges:after:opacity-100',
+    start: 'before:pointer-events-none before:absolute before:inset-y-0 before:start-0 before:z-raised before:w-6 before:bg-linear-to-r before:from-background before:opacity-0 before:transition-opacity before:duration-(--duration-fast) rtl:before:bg-linear-to-l data-[scrolled-start]:before:opacity-100',
+    end: 'after:pointer-events-none after:absolute after:inset-y-0 after:end-0 after:z-raised after:w-6 after:bg-linear-to-l after:from-background after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-r data-[scrolled-end]:after:opacity-100',
 };

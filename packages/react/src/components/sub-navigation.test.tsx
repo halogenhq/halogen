@@ -69,7 +69,7 @@ describe('SubNavigation', () => {
         const nav = screen.getByRole('navigation', { name: 'Pages' });
         const edges = nav.querySelector<HTMLElement>('[data-scrolled-end]');
         expect(edges?.hasAttribute('data-scrolled-start')).toBe(false);
-        expect(edges?.className).toContain('group-data-[scrolled-end]/edges:after:opacity-100');
+        expect(edges?.className).toContain('data-[scrolled-end]:after:opacity-100');
         for (const link of within(nav).getAllByRole('link')) {
             expect(link.className).toMatch(/(^|\s)min-h-nav-item(\s|$)/);
             expect(link.className).toContain('focus-visible:ring-3');
