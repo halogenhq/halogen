@@ -94,7 +94,7 @@ On 2026-12-05 Dan Harrin committed a draft cross-language Filament specification
 Why: the specification is the yardstick against which users will measure any admin on a Laravel edition, and Filament builds its PHP, Rust and Go panels to it. Halogen already meets most of it and goes further in places (stale-write protection by default, typed actions, one wire contract tested in every language, the activity log in v1), so closing the rest before the launch leaves no capability of the contract that only the official port has.
 
 Amends:
-- **D16:** the must-v1 set adds the specification's parity, about 56 lane-days by the new tasks' and phases' estimates.
+- **D16:** the must-v1 set adds the specification's parity, about 56 lane-days by the estimates of the tasks and phases it added.
 - **D17:** Halogen still ships English only, but its layouts support right-to-left languages (P35 T35.7) and its numbers, money, dates and times follow a configurable locale (P35 T35.6), as the specification's localization requires.
 - **D46:** "complete" means full Filament 6.x parity and the specification's contract.
 
@@ -361,7 +361,7 @@ The default policy is `script-src 'nonce-…' 'strict-dynamic'` with no `'unsafe
 
 ### D47: An MCP server in core
 
-Each panel can serve a Model Context Protocol server at `{panel}/mcp`, in core and free (P55). The host turns it on with `Panel::mcp(..)`, and `halogen:install` turns it on for a new application. It speaks MCP 2026-07-28 over Streamable HTTP, and the initialize-based versions that its SDK still serves, since which clients speak 2026-07-28 is unverified.
+Each panel can serve a Model Context Protocol server at `{panel}/mcp`, in core and free (P55). The host turns it on with `Panel::mcp(..)`, and `halogen:install` turns it on in the application it installs into. It speaks MCP 2026-07-28 over Streamable HTTP, and the initialize-based versions that its SDK still serves, since which clients speak 2026-07-28 is unverified.
 
 - **A few generic tools, not one per resource:** `describe-resources`, `list-records`, `get-record`, `search-records`, `create-record`, `update-record`, `delete-record` and `run-action`. A model chooses tools worse past 30–50 of them (`roadmap/research/ai-and-mcp-2026-12-05.md`, section 5), and a tool per resource and operation grows with the panel. `describe-resources` returns each reachable resource's fields, filters, sorts and actions, with the JSON Schemas of their inputs generated from the typed forms and action inputs (D26).
 - **Listed per caller:** `tools/list` holds only the tools the credential's scopes and the user's policies allow, which the spec permits (it may vary by credentials, never by connection).
@@ -370,7 +370,7 @@ Each panel can serve a Model Context Protocol server at `{panel}/mcp`, in core a
 
 This supersedes D34's MCP gateway, which was not in v1 "because it exposes real permissions to prompt-injected agents and needs its own token and scope design". D48 is that design and D49 bounds what an agent can do; leaving the server out was the alternative, and the maintainer chose to answer the risk instead.
 
-The maintainer decided the server in core on 2026-12-05, and the same day that it is opt-in per panel with `Panel::mcp(..)`, which `halogen:install` turns on for a new application, while an existing panel opts in.
+The maintainer decided the server in core on 2026-12-05, and the same day that it is opt-in per panel with `Panel::mcp(..)`, which `halogen:install` turns on in the application it installs into, while a panel that predates it opts in.
 
 ### D48: AI clients sign in as the user
 
@@ -544,7 +544,7 @@ Everything is free first: on 2026-12-09 the maintainer decided that no paid prod
 
 On 2026-12-04 the maintainer moved two planned paid plugins into core: named saved views and per-user layouts (D22, P49 T49.6), and the audit trail: recording who did what to which record, its timeline and diff UI, and its filters (D25, P53).
 
-On 2026-12-05 the maintainer moved AI into core (D46, D47). Until then an MCP gateway was out of v1, because it exposes real permissions to prompt-injected agents and needs its own token and scope design, and whether it shipped in core or in the paid AI assistant plugin was open; D48 and D49 now answer those risks.
+On 2026-12-05 the maintainer moved AI into core (D46, D47). Until then an MCP gateway was out of v1, because it exposes real permissions to prompt-injected agents and needs its own token and scope design, and whether it shipped in core or in the paid AI assistant plugin was open; D48 and D49 answer those risks.
 
 ### D5: v0.1.0 date
 
@@ -554,7 +554,7 @@ Withdrawn: D8 and D16 replace a date-driven release.
 
 ### D9: Redo before features
 
-R1–R4 run before new feature phases, because shipped code had security and contract defects that every later phase builds on.
+R1–R4 run before further feature phases, because shipped code had security and contract defects that every later phase builds on.
 
 R4 supersedes the planned `NumberInput`, `Password` and `Placeholder`:
 - `NumberInput` becomes `TextInput` on numeric columns;
@@ -616,10 +616,10 @@ Accessible names and alternatives are required where they are declared, not left
 - **Image alternatives are required before an image is used.** In Rust, `ImageColumn` (P24) and `ImageEntry` (P33) are a typestate: they implement their column or entry trait only after `alt(..)` or `decorative()`, so an image without either fails to compile, earlier than a boot check and with no schema inspection, as `TextInput::revealable` already does. Go has no typestate that reads well, so the panel's boot rejects an image with neither, naming the resource and the control, as it rejects an empty label (D23, D62).
 - **Icon buttons** (P8) are named by their action's label, which can't be empty, so they need no typestate.
 
-### D39: Layout now, style with the design system
+### D39: Layout in its phase, style with the design system
 
 A visual fix outside P44 lands in two parts:
-- **Layout and semantics land now,** in the phase that owns them: breakpoints, widths, structure and hierarchy, such as the shell's reflow (P23 T23.4), form width and `Flex` (P29 T29.4) and the infolist's label and value hierarchy (P33 T33.4).
+- **Layout and semantics land in the phase that owns them:** breakpoints, widths, structure and hierarchy, such as the shell's reflow (P23 T23.4), form width and `Flex` (P29 T29.4) and the infolist's label and value hierarchy (P33 T33.4).
 - **Colors, spacing and style wait for P44's tokens** (T44.3). Until then a phase uses today's tokens and adds no color, spacing or style value of its own, and T44.3–T44.4 restyle every page once.
 
 The defaults that shape every page belong to the design system and are set by D45: the content width (PNL-02), the default form columns and width (LAY-01), and the breakpoint below which the sidebar goes off-canvas (PNL-03). They are schema values or core tokens, never a renderer's constants, so every renderer reads the same ones (D57).
@@ -628,7 +628,7 @@ The maintainer decided this on 2026-12-04 (the v1 audit's open decisions 1, 5 an
 
 ### D43: No eject registry
 
-Halogen ships no shadcn eject registry, and the planned P20 is dropped. Hosts change how the panel looks through P44's host theming (T44.5: the exported primitives, the Tailwind preset, the `data-halogen-*` hooks and `make:halogen-theme`), and add what it lacks through custom pages and components (P34) and plugins (P18). An ejected component is a fork that the host owns: it no longer takes Halogen's fixes, accessibility work or schema changes, so each upgrade becomes a merge by hand.
+Halogen ships no shadcn eject registry, and the planned P20 is dropped. Hosts change how the panel looks through P44's host theming (T44.5: the exported primitives, the Tailwind preset, the `data-halogen-*` hooks and `make:halogen-theme`), and add what it lacks through custom pages and components (P34) and plugins (P18). An ejected component is a fork that the host owns: it doesn't take Halogen's fixes, accessibility work or schema changes, so each upgrade becomes a merge by hand.
 
 The maintainer decided this on 2026-12-04 (the v1 audit's open decision 15).
 
@@ -667,7 +667,7 @@ On 2026-12-05 the maintainer decided to move the renderer's primitives from shad
 The trade-offs accepted:
 - **A beta:** `0.1.0-beta.24` on 2026-12-05, under Vercel's beta terms, whose APIs may change. Halogen pins the exact version and upgrades on purpose (P58 T58.1).
 - **Heavier components:** select is about 47.6 kB gzip and combobox 50.7 kB in UI SDK's own budget, each with its core, against the shell's 130 kB budget. The budgets are measured again and rise only by the measured amount, with the reason (P58 T58.4).
-- **CSS added at run time:** UI SDK takes the nonce from the `<meta property="csp-nonce">` that the panel's page already renders, and needs `style-src-attr 'unsafe-inline'` only for server-rendered pages, which Halogen doesn't have. The policy keeps its directives (P46), with no new `'unsafe-inline'` (P58 T58.2).
+- **CSS added at run time:** UI SDK takes the nonce from the `<meta property="csp-nonce">` that the panel's page already renders, and needs `style-src-attr 'unsafe-inline'` only for server-rendered pages, which Halogen doesn't have. The policy keeps its directives (P46), with no added `'unsafe-inline'` (P58 T58.2).
 - **Toasts redone:** wave I had just moved them to Base UI (P44 T44.7); they move again.
 
 Why: one library of tested behaviors under every primitive, in the top layer without portals or providers, which also covers what later phases would otherwise take from other libraries or build by hand (a command palette, keyboard shortcuts, a date picker, time input, color picker, tree, OTP input, image cropper and resizable panes), and an agent bridge on the same components for the AI phases. The research is `roadmap/research/ui-sdk-2026-12-05.md`.
@@ -680,7 +680,7 @@ The switch is one clean rewrite, and these rules bind P58:
 - **CSP the documented way:** UI SDK's `csp-nonce` meta, or its constructed style sheets, with every changed directive written down and why, and no blanket `'unsafe-inline'`.
 - **No feature flag and no dual path:** P58 lands the switch whole.
 
-It supersedes the choice of Base UI for the primitives (the base under P44's components, and its T44.7 toasts) and cmdk under P42's command palette. The design system (D45) is applied on the new components. The phase is P58, after wave J and before wave K, so waves K–S build on the new base.
+It supersedes the choice of Base UI for the primitives (the base under P44's components, and its T44.7 toasts) and cmdk under P42's command palette. The design system (D45) is applied on UI SDK's components. The phase is P58, after wave J and before wave K, so waves K–S build on UI SDK's base.
 
 UI SDK's agent bridge (`createAgent`, `agentTools`, WebMCP's `registerTools`, `allow`, and the `data-agent-confirm`, `data-agent-hidden` and `data-agent-secret` marks) comes after v1, with P55 and P56 (D53).
 
