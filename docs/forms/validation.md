@@ -13,13 +13,13 @@ prerequisites:
 filament: Validation
 ---
 
-Reject invalid input before a record is written, and show the server’s errors beneath the affected controls.
+Refuse invalid input before a record is written, and show the server's errors under the controls they concern.
 
-Before you start: [Field basics](field-basics.md) explains how to configure a field in a resource form.
+Before you start: [Field basics](field-basics.md) explains how to set up a field in a resource's form.
 
 ## Add rules to a field
 
-Place the constraints on the field that receives the value:
+Put each constraint on the field that receives the value:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -27,6 +27,11 @@ use halogen::form::{Derive, Form, TextInput};
 use halogen::table::{Table, TextColumn};
 
 use crate::models::{Product, ProductPolicy};
+
+/// What `Derive::Slug` writes: lowercase letters, marks and digits of any script,
+/// between single dashes.
+const SLUG: &str =
+    r"^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+)*$";
 
 #[halogen::resource(
     model = Product,
@@ -41,7 +46,7 @@ impl ProductResource {
                 .derive_from(Product::name, Derive::Slug)
                 .required()
                 .max_length(255)
-                .regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")
+                .regex(SLUG)
                 .unique(),
             TextInput::new(Product::sku)
                 .label("SKU")
@@ -60,13 +65,15 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Laravel for Rust's validator runs these rules on save. Failed validation writes nothing and returns errors to the form. Halogen also decodes each value as the column's Rust type, so text such as `"abc"` cannot reach a price column.
+Laravel for Rust's validator runs these rules when the form is saved. A failed validation writes nothing and sends the errors back to the form. Halogen also decodes each value as its column's Rust type, so text such as `"abc"` never reaches a price column.
 
-The schema carries browser constraints where available: requirements, length limits, patterns, numeric bounds and input kinds. These guide keyboard entry and assistive technology; the server remains responsible for accepting input.
+The slug's pattern accepts what [`Derive::Slug`](transforming-values.md#fill-a-field-from-others) writes from any name. That derivation keeps letters of every script, so "Café Crème" fills the slug with `café-crème`. A pattern of `a-z` alone would refuse the slug the form wrote for the user.
+
+The schema carries the constraints a browser understands: requirements, length limits, patterns, numeric bounds and input kinds. They guide keyboard entry and assistive technology, and the server still decides what it accepts.
 
 ## Require a value
 
-`required()` applies on Create and Edit; `required_on(Operation::Create)` applies only on Create. [Trimming](text-input.md#trim) treats whitespace-only text as empty.
+`required()` applies on Create and Edit, and `required_on(Operation::Create)` on Create alone. [Trimming](text-input.md#trim) makes text of only whitespace count as empty.
 
 | Rule | Requires the field while |
 |---|---|
@@ -77,7 +84,7 @@ The schema carries browser constraints where available: requirements, length lim
 | `required_if_accepted(Product::featured)` | the other field, a `bool`, is on |
 | `required_when(condition)` | the [condition](conditions.md#require-a-field-under-a-condition) holds |
 
-Conditional rules read another field in the same form. This shipped order requires its ship date:
+A conditional rule reads another field of the same form. A shipped order needs its ship date:
 
 ```rust,standalone_crate {preview="A Shipped status select and Shipped at picker with a required asterisk."}
 # use app::*;
@@ -94,15 +101,15 @@ fn form(form: Form<Order>) -> Form<Order> {
 # fn main() {}
 ```
 
-Requirements accumulate. A value is required whenever any of its requirements matches.
+Requirements add up: a value is required as soon as one of them matches.
 
 ## Check the text [#text-rules]
 
-Use these rules on text columns in `TextInput`, `Textarea` or `MarkdownEditor`:
+These rules apply to text columns in a `TextInput`, a `Textarea` or a `MarkdownEditor`:
 
 | Rule | Checks |
 |---|---|
-| `max_length(n)`, `min_length(n)`, `length(n)` | The number of characters. `min_length` and `length` only check a value that's given. |
+| `max_length(n)`, `min_length(n)`, `length(n)` | The number of characters. `min_length` and `length` check only a value that's given. |
 | `regex(pattern)`, `not_regex(pattern)` | That the text matches the pattern, or doesn't. |
 | `alpha()`, `alpha_num()`, `alpha_dash()` | Letters only, letters and digits, or those with `-` and `_`, in any script. |
 | `ascii()` | ASCII characters only. |
@@ -114,9 +121,9 @@ Use these rules on text columns in `TextInput`, `Textarea` or `MarkdownEditor`:
 | `json()` | Text that parses as JSON. |
 | `hex_color()` | A color such as `#3654d5`: `#` and 3, 4, 6 or 8 hexadecimal digits. |
 
-[`TextInput`](text-input.md#kinds-of-input) adds email, telephone and URL validation through its input-kind methods. Numeric fields provide bounds, multiples and comparisons. [`DateTimePicker`](date-time-picker.md) provides date constraints.
+[`TextInput`](text-input.md#kinds-of-input) adds email, telephone and URL validation through its input kinds. Numeric fields have bounds, multiples and comparisons, and [`DateTimePicker`](date-time-picker.md) has date constraints.
 
-Use text rules to keep slugs away from reserved store paths:
+Text rules also keep a slug away from the store's reserved paths. This category's slug is typed by hand, so its pattern allows ASCII alone:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -130,11 +137,11 @@ TextInput::new(Category::slug)
 # ; }
 ```
 
-Invalid Rust regular expressions stop boot. Browser patterns use JavaScript's `v` flag and match the entire value. Anchor server expressions with `^` and `$` for equivalent matching, and escape a trailing hyphen in a class, such as `[a-z\-]`.
+An invalid Rust regular expression stops the boot. In the browser, the pattern runs with JavaScript's `v` flag and matches the whole value. Anchor the server's expression with `^` and `$` so that both match alike, and escape a hyphen at the end of a class, as in `[a-z\-]`. Unicode classes such as `\p{Ll}` work on both sides.
 
 ## Keep a value unique
 
-`unique()` checks the model’s connection and table while excluding the edited record. Use `unique_where` to narrow the Laravel for Rust `Unique` query without losing that exclusion:
+`unique()` checks the model's connection and table and leaves the edited record out. `unique_where` narrows Laravel for Rust's `Unique` query and keeps that exclusion:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -149,17 +156,17 @@ TextInput::new(Category::name)
 # ; }
 ```
 
-Within [`Repeater`](repeater.md) items and builder blocks, `distinct()` checks for duplicates among sibling items.
+Inside the items of a [`Repeater`](repeater.md) or the blocks of a builder, `distinct()` refuses a value that a sibling item already holds.
 
 ## Check a value against another table
 
-Require a matching row with `exists_in(Category::id)`. Column compatibility is checked during compilation. Narrow the lookup with `exists_in_where(Category::id, |rule| rule.filter(Category::parent_id.is_null()))`.
+`exists_in(Category::id)` requires a matching row, and the compiler checks that the columns fit together. `exists_in_where(Category::id, |rule| rule.filter(Category::parent_id.is_null()))` narrows the lookup.
 
-Use a [relationship select](relationship-select.md) when choosing a related record. It both offers and validates records through the related resource's scope.
+To choose a related record, use a [relationship select](relationship-select.md). It offers and validates the records within the related resource's scope.
 
 ## Compare with other fields
 
-Use typed columns to compare the values that a form submits:
+These rules compare the values a form submits, through typed columns:
 
 | Rule | Checks |
 |---|---|
@@ -169,7 +176,7 @@ Use typed columns to compare the values that a form submits:
 | `prohibited_if(column, value)`, `prohibited_unless(column, value)` | That it's left empty while another field holds a value, or unless it does |
 | `prohibits(column)` | That another field is left empty while this one is filled |
 
-A confirmation field is usually an [extra input](extra-inputs.md#confirm-a-value-typed-twice), so it can participate in validation without being stored.
+A confirmation field is usually an [extra input](extra-inputs.md#confirm-a-value-typed-twice), which takes part in validation without being stored.
 
 ## Add any other rule
 
@@ -185,11 +192,11 @@ TextInput::new(Product::sku).rule(Rule::uppercase())
 # ; }
 ```
 
-Such a rule supplies no browser constraint. Prefer the field method when one exists.
+Such a rule gives the browser no constraint, so prefer the field's method when there is one.
 
 ## Check what depends on the user or the record
 
-Implement the resource’s `rules` method for checks that need the acting user or edited record. Create passes `None` as the record:
+Implement the resource's `rules` for checks that need the acting user or the edited record. Create passes `None` as the record:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -227,13 +234,13 @@ impl OrderResource {
 # fn main() {}
 ```
 
-These typed `Rules<Order>` run alongside field rules and attach errors to their columns. Invalid column names or incompatible rule values fail compilation. Laravel for Rust rules convert with `Rule::from(...)`.
+The typed `Rules<Order>` run beside the field rules and attach their errors to their columns. A wrong column name or a rule value of another type fails to compile. A Laravel for Rust rule converts with `Rule::from(...)`.
 
-A resource rule targeting a column the form never writes stops boot. For a database-dependent decision about the write as a whole, use a [`before_save` hook](../resources/lifecycle-hooks.md).
+A resource rule on a column that the form never writes stops the boot. For a decision about the whole write that needs the database, use a [`before_save` hook](../resources/lifecycle-hooks.md).
 
 ## Word the messages
 
-`validation_attribute` names the field in errors. Use `validation_message` with a `RuleKind` to replace a rule’s message; `:attribute` inserts that name. The form declares the status that its requirement reads:
+`validation_attribute` names the field in its errors. `validation_message` with a `RuleKind` replaces one rule's message, in which `:attribute` stands for that name. The form declares the status that the requirement reads:
 
 ```rust,standalone_crate
 # use app::*;
@@ -257,7 +264,7 @@ fn form(form: Form<Order>) -> Form<Order> {
 
 ## Validate a field as the user leaves it
 
-Add `live_validation()` to check a changed value when its field loses focus:
+Add `live_validation()` to check a changed value when its field loses the focus:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -268,37 +275,39 @@ TextInput::new(Product::sku).required().max_length(32).unique().live_validation(
 # ; }
 ```
 
-The browser sends a [Precognition](https://laravel.com/docs/precognition) request to the form's store or update route. The server authorizes the request and validates the named field against the form's submit values, including uniqueness, without writing.
+The browser sends a [Precognition](https://laravel.com/docs/precognition) request to the form's store or update route. The server authorizes it and validates the named field against the form's values, uniqueness included, without writing anything.
 
-Requests are debounced and skip unchanged or already checked values. A successful response clears the field error. [Current-password](text-input.md#current_password) checks wait for submission so blur requests do not spend password guesses.
+The requests are debounced and skip a value that's unchanged or already checked. A successful answer clears the field's error. A [current password](text-input.md#current_password) is checked on submit alone, so leaving the field doesn't spend a password guess.
 
-Enable this across the panel with `FormDefaults::new().live_validation()`, or opt one field out with `without_live_validation()`; see [The panel's form defaults](field-basics.md#the-panels-form-defaults). Resource forms, relation-manager forms and schema pages support it. Action modals validate on run. A user has a shared panel Precognition budget of 60 requests per minute.
+`FormDefaults::new().live_validation()` turns it on across the panel, and `without_live_validation()` turns it off for one field; see [The panel's form defaults](field-basics.md#the-panels-form-defaults). Resource forms, relation managers' forms and schema pages validate live. Action modals validate when they run. Each user has one budget of 60 Precognition requests per minute across the panel.
 
 ## How errors show
 
-Forms display server errors beside their associated controls and suppress browser validation bubbles. A failed save focuses the first failing field. [Tabs](tabs.md) count errors, while a [wizard](wizard.md) opens the first failing step. During submission the button keeps its focus and width, displays a spinner and blocks repeated submission.
+A form shows the server's errors beside their controls, and the browser's own validation bubbles stay hidden. A failed save moves the focus to the first failing field. [Tabs](tabs.md) count their errors, and a [wizard](wizard.md) opens its first failing step. While a submit runs, its button keeps its focus and width, shows a spinner and refuses a second submit.
 
 ## Troubleshooting
 
-
-
 ### The panel doesn't boot after adding a `regex`
 
-An invalid Rust expression stops boot with the field name and expression:
+An invalid Rust expression stops the boot, naming the field and the expression:
 
 ```text
 `sku` has an invalid regex `[A-Z`: regex parse error: …
 ```
 
-Check brackets and string escaping. Write a digit class as `r"\d"` or `"\\d"` in Rust.
+Check the brackets and the string's escapes. Write a digit class as `r"\d"` or `"\\d"` in Rust.
 
 ### The browser accepts a value the server refuses, or the other way round
 
-Compare the Rust expression with JavaScript’s whole-value pattern match. Anchor the server expression and escape hyphens in character classes.
+Compare the Rust expression with JavaScript's match of the whole value. Anchor the server's expression and escape the hyphens in character classes.
+
+### A derived slug fails its own pattern
+
+`Derive::Slug` keeps accented and non-Latin letters, so a pattern of `a-z` refuses the slug of "Café". Use a pattern of Unicode classes, as the products' slug does in [Add rules to a field](#add-rules-to-a-field).
 
 ### A field with rules is never validated
 
-Hidden-by-page, disabled and read-only fields are excluded from validation. [`dehydrated_when_hidden`](conditions.md#keep-a-hidden-fields-value) can retain a condition-hidden field. Resource rules do not bypass these exclusions.
+Fields hidden on the page, disabled or read-only aren't validated. [`dehydrated_when_hidden`](conditions.md#keep-a-hidden-fields-value) keeps the value of a field that a condition hides. A resource's rules don't reach past these exclusions.
 
 ## See also
 

@@ -18,8 +18,15 @@ describe('slug', () => {
     });
 
     it("writes what a rule of any script's lowercase letters and digits between single dashes takes", () => {
-        for (const text of ['Ngôn ngữ lập trình', 'سلام دنیا', 'Ünïcode Straße', 'Rust -- 2026']) {
-            expect(slug(text)).toMatch(/^[\p{Ll}\p{Lo}\p{N}]+(?:-[\p{Ll}\p{Lo}\p{N}]+)*$/u);
+        for (const text of [
+            'Ngôn ngữ lập trình',
+            'سلام دنیا',
+            'Ünïcode Straße',
+            'ラーメン の 店',
+            'हिन्दी भाषा',
+            'Rust -- 2026',
+        ]) {
+            expect(slug(text)).toMatch(/^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+)*$/u);
         }
         expect(slug('Ngôn ngữ lập trình')).toBe('ngôn-ngữ-lập-trình');
     });
