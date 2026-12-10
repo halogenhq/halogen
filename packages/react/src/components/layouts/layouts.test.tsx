@@ -38,7 +38,7 @@ const wizard = [
     },
 ] as AnyComponent[];
 
-type Overrides = Partial<Pick<FormStore, 'errors' | 'processing' | 'validate'>>;
+type Overrides = Partial<Pick<FormStore, 'errors' | 'processing' | 'validate' | 'validating'>>;
 
 /** Renders the form over its store, with `overrides` of the store's state, and the form's buttons for a wizard. */
 function Form({ schema, overrides }: { schema: AnyComponent[]; overrides: Overrides }) {
@@ -256,6 +256,32 @@ describe('WizardLayout', () => {
         expect(screen.queryByLabelText('Body')).toBeNull();
         fireEvent.keyDown(comment, { key: 'Home', code: 'Home' });
         expect(document.activeElement).toBe(post);
+    });
+
+    it("moves the focus to the step's first invalid field when its check fails (UX-010)", async () => {
+        const validate = vi.fn<NonNullable<FormStore['validate']>>();
+        const { rerender } = render(<Form schema={wizard} overrides={{ validate }} />);
+        const next = await screen.findByRole('button', { name: 'Next' });
+        next.focus();
+        fireEvent.click(next);
+        rerender(<Form schema={wizard} overrides={{ validate, validating: true }} />);
+        expect(document.activeElement).toBe(next);
+        rerender(
+            <Form schema={wizard} overrides={{ validate, validating: false, errors: { post_id: 'Required.' } }} />,
+        );
+        expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Post' }));
+    });
+
+    it("leaves the focus alone when a field's own check fails, with no Next pressed", async () => {
+        const validate = vi.fn<NonNullable<FormStore['validate']>>();
+        const { rerender } = render(<Form schema={wizard} overrides={{ validate }} />);
+        const next = await screen.findByRole('button', { name: 'Next' });
+        next.focus();
+        rerender(<Form schema={wizard} overrides={{ validate, validating: true }} />);
+        rerender(
+            <Form schema={wizard} overrides={{ validate, validating: false, errors: { post_id: 'Required.' } }} />,
+        );
+        expect(document.activeElement).toBe(next);
     });
 
     it('opens the first step with errors when a save fails on other steps only', async () => {
