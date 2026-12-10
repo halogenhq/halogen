@@ -22,12 +22,17 @@ async function filePending(page: Page, name: string) {
   await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
 }
 
-/** The props that the dashboard's requests from now on reload, each request's comma-separated list. */
+/**
+ * The props that the dashboard's requests from now on reload, each request's comma-separated list. It reads them with
+ * `allHeaders()`, since `headers()` leaves some of a request's headers out.
+ */
 function reloads(page: Page) {
-  const seen: string[] = [];
+  const seen: Promise<string>[] = [];
   const listen = (request: Request) => {
-    const props = request.headers()["x-inertia-partial-data"];
-    if (new URL(request.url()).pathname === "/admin/forge") seen.push(props ?? "the whole page");
+    if (new URL(request.url()).pathname !== "/admin/forge") return;
+    seen.push(
+      request.allHeaders().then((headers) => headers["x-inertia-partial-data"] ?? "the whole page"),
+    );
   };
   page.on("request", listen);
   return seen;
@@ -98,7 +103,7 @@ test("the pending comments are moderated from the dashboard without reloading it
     "no widget loads again",
   ).toHaveCount(0);
   expect(
-    seen.filter((props) => !props.split(",").includes("widget:pending-comments")),
+    (await Promise.all(seen)).filter((props) => !props.split(",").includes("widget:pending-comments")),
     "the runs reload the widget alone, never the whole dashboard or its other widgets",
   ).toEqual([]);
 });
