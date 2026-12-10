@@ -2,7 +2,7 @@
 import type { ActivityChange, ActivityEntry } from '@halogenhq/core';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import translations from '../../../../crates/halogen/resources/lang/en.json';
+import translations from '../../../../rust/halogen/resources/lang/en.json';
 import { ActivityChanges, activityLabel } from '@/components/activity-timeline';
 import { translator } from '@halogenhq/core';
 

@@ -6,7 +6,7 @@ import { checkPattern, setPlatform, settle } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '../../../../crates/halogen/resources/lang/en.json';
+import translations from '../../../../rust/halogen/resources/lang/en.json';
 import { CommandPalette } from '@/components/command-palette';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 

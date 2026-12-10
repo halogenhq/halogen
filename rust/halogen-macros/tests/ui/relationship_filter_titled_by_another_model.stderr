@@ -1,0 +1,27 @@
+error[E0277]: `laravel::model::Column<Post, std::string::String>` isn't a column of `support::User`
+ --> tests/ui/relationship_filter_titled_by_another_model.rs:8:82
+  |
+8 |     let _ = Table::<Post>::new().filters((SelectFilter::relationship(Post::user, Post::title),));
+  |                                           --------------------------             ^^^^^^^^^^^ expected a column of `support::User`
+  |                                           |
+  |                                           required by a bound introduced by this call
+  |
+  = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<support::User>` is not implemented for `laravel::model::Column<Post, std::string::String>`
+      but trait `ModelColumn<Post>` is implemented for it
+ --> $WORKSPACE/halogen/src/model_column.rs
+  |
+  | impl<M: Model, T: 'static> ModelColumn<M> for Column<M, T> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: for that trait implementation, expected `Post`, found `support::User`
+  = note: there are multiple different versions of crate `laravel` in the dependency graph
+  = help: you can use `cargo tree` to explore your dependency tree
+note: required by a bound in `SelectFilter::<M>::relationship`
+ --> $WORKSPACE/halogen/src/table/filters/select_filter.rs
+  |
+  | impl<M> SelectFilter<M> {
+...
+  |     pub fn relationship<R, Q, T>(_relation: R, title: T) -> Self
+...
+  |         T: ModelColumn<<M as HasRelation<R>>::Related>,
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `SelectFilter::<M>::relationship`

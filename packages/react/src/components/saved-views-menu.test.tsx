@@ -3,7 +3,7 @@ import type { SavedView, SavedViews, TableLayout } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '../../../../crates/halogen/resources/lang/en.json';
+import translations from '../../../../rust/halogen/resources/lang/en.json';
 import { SavedViewsMenu } from '@/components/saved-views-menu';
 
 const page = { url: '/admin/posts', props: { panel: { locale: 'en' }, translations } };

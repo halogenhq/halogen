@@ -4,7 +4,7 @@ import { CHART_LABELS_HOOK } from '@halogenhq/core/chart';
 import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '../../../../../crates/halogen/resources/lang/en.json';
+import translations from '../../../../../rust/halogen/resources/lang/en.json';
 import { barRadius, ChartWidget } from '@/components/widgets/chart';
 
 beforeEach(() => {

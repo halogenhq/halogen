@@ -4,7 +4,7 @@ import { router } from '@inertiajs/react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import translations from '../../../../../crates/halogen/resources/lang/en.json';
+import translations from '../../../../../rust/halogen/resources/lang/en.json';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
 import { Widgets } from '@/components/widgets/widget';
 
