@@ -1,5 +1,5 @@
-use halogen::form::{Form, TextInput, TimePicker, Toggle};
 use halogen::Icon;
+use halogen::form::{Form, TextInput, TimePicker, Toggle};
 use halogen::table::{IconColumn, SortDirection, Table, TextColumn};
 
 use crate::admin::resources::MeetupResource;

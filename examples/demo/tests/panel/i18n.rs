@@ -178,5 +178,8 @@ fn the_vietnamese_catalog_words_every_message_of_halogens() {
         .collect();
     assert!(missing.is_empty(), "resources/lang/halogen/vi.json lacks {missing:?}");
     let unknown: Vec<&String> = vietnamese.keys().filter(|key| !english.contains_key(*key)).collect();
-    assert!(unknown.is_empty(), "resources/lang/halogen/vi.json words messages Halogen doesn't have: {unknown:?}");
+    assert!(
+        unknown.is_empty(),
+        "resources/lang/halogen/vi.json words messages Halogen doesn't have: {unknown:?}"
+    );
 }

@@ -65,7 +65,10 @@ impl MeetupResource {
             .starts_at
             .to_zoned_datetime(timezone())
             .strftime("%-d %b %Y, %H:%M");
-        vec![(Newsroom::Venue.into(), venue), (Newsroom::Date.into(), date.to_string())]
+        vec![
+            (Newsroom::Venue.into(), venue),
+            (Newsroom::Date.into(), date.to_string()),
+        ]
     }
 
     fn form(form: Form<Meetup>) -> Form<Meetup> {

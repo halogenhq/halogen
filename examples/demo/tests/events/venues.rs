@@ -299,7 +299,10 @@ async fn the_venue_form_writes_its_logistics(app: Application) -> laravel::Resul
         .tenant(&forge)
         .update_raw::<VenueResource>(
             loft.id,
-            venue_input("The Forge Loft", json!({ "postal_code": "10110", "country_code": "TH" })),
+            venue_input(
+                "The Forge Loft",
+                json!({ "postal_code": "10110", "country_code": "TH" }),
+            ),
         )
         .acting_as_staff(&moderator)
         .submitted_from(&edit)

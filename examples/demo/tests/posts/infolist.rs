@@ -213,8 +213,14 @@ async fn a_lazy_section_loads_the_comments_it_repeats(app: Application) -> larav
     .missing("record.comments");
     view.reload_only(&["lazyEntries.dates-words-and-comments"])
         .await
-        .equals("lazyEntries.dates-words-and-comments.values.comments.0.values.body", "First!")
-        .equals("lazyEntries.dates-words-and-comments.values.comments.1.values.body", "Second")
+        .equals(
+            "lazyEntries.dates-words-and-comments.values.comments.0.values.body",
+            "First!",
+        )
+        .equals(
+            "lazyEntries.dates-words-and-comments.values.comments.1.values.body",
+            "Second",
+        )
         .has("lazyEntries.dates-words-and-comments.values.comments.0.values.created_at")
         .missing("lazyEntries.dates-words-and-comments.values.comments.0.values.post_id")
         .missing("lazyEntries.dates-words-and-comments.values.comments.0.values.author_email");
