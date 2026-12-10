@@ -1,0 +1,64 @@
+// The dialogs that hold a form of their own over the page's form: a relationship select's option form and a rich
+// editor's custom block. UI SDK renders a dialog where it's put, so each one renders its form outside the page's, which
+// would otherwise submit it natively as a GET of the page and drop what the user typed. Creating a tag from a new
+// post keeps the post's title and chooses the tag; a meetup card's block applies into the editor without leaving the
+// page. No page with such a dialog open holds a form inside another.
+import type { Page } from '@playwright/test';
+import { expect, logIn, test, toast } from './support';
+
+/** The forms that sit inside another form in the document, which the browser would submit natively. */
+const nestedForms = (page: Page) => page.evaluate(() => document.querySelectorAll('form form').length);
+
+test('a tag created from the post form keeps what the post holds', async ({ page, run }) => {
+    const title = `Tagged ${run}`;
+    await logIn(page);
+    await page.goto('/admin/forge/posts/create');
+    await page.getByLabel('Title', { exact: true }).fill(title);
+
+    await page.getByRole('button', { name: 'Create a record for Tags' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Create tag' });
+    await dialog.getByLabel('Name', { exact: true }).fill(`Dialog${run}`);
+    expect(await nestedForms(page), 'the option form sits outside the page form').toBe(0);
+    await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+
+    await expect(dialog, 'the save closes the dialog').toHaveCount(0);
+    await expect(page, 'the page stays where it was, with no query of the dialog').toHaveURL(
+        '/admin/forge/posts/create',
+    );
+    await expect(page.getByLabel('Title', { exact: true }), 'the post keeps its title').toHaveValue(title);
+    await expect(page.getByRole('button', { name: `Remove Dialog${run}` }), 'the new tag is chosen').toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await toast(page, 'Post created').waitFor();
+});
+
+test("an option form's errors show in its dialog, and the page keeps its values", async ({ page, run }) => {
+    const title = `Untagged ${run}`;
+    await logIn(page);
+    await page.goto('/admin/forge/posts/create');
+    await page.getByLabel('Title', { exact: true }).fill(title);
+
+    await page.getByRole('button', { name: 'Create a record for Tags' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Create tag' });
+    await dialog.getByLabel('Name', { exact: true }).press('Enter');
+    await expect(dialog.getByText(/field is required/).first(), 'the errors show in the dialog').toBeVisible();
+    await expect(page, 'nothing reloads the page').toHaveURL('/admin/forge/posts/create');
+    await expect(page.getByLabel('Title', { exact: true })).toHaveValue(title);
+});
+
+test("a custom block's dialog applies into the editor without leaving the page", async ({ page, run }) => {
+    const title = `Blocked ${run}`;
+    await logIn(page);
+    await page.goto('/admin/forge/posts/create');
+    await page.getByLabel('Title', { exact: true }).fill(title);
+
+    await page.getByRole('button', { name: 'Insert a block' }).click();
+    await page.getByRole('menuitem', { name: 'Meetup card' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Meetup card' });
+    await expect(dialog.getByRole('button', { name: 'Apply' })).toBeVisible();
+    expect(await nestedForms(page), 'the block form sits outside the page form').toBe(0);
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+
+    await expect(page, 'applying never submits the page form').toHaveURL('/admin/forge/posts/create');
+    await expect(page.getByLabel('Title', { exact: true })).toHaveValue(title);
+});
