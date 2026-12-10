@@ -204,7 +204,7 @@ impl<M: 'static> Form<M> {
         let mut options = options.clone();
         options.set_search(search);
         options.set_except(record);
-        related.record_options(user, &options).await
+        related.reads().record_options(user, &options).await
     }
 
     /// The options of the records of `related` whose keys are `values`, among those that the
@@ -219,7 +219,7 @@ impl<M: 'static> Form<M> {
         values: &[Value],
     ) -> laravel::Result<Vec<Option<SelectOption>>> {
         match self.relationship(field) {
-            Some(options) => related.record_options_for(user, options, values).await,
+            Some(options) => related.reads().record_options_for(user, options, values).await,
             None => Ok(vec![None; values.len()]),
         }
     }
@@ -311,7 +311,7 @@ pub(crate) fn add_invalid_choice<M: 'static>(errors: &mut InvalidInput, form: &F
 
 /// The option for a related record: its key, as text, and its `title`. `record` is the record as
 /// JSON and `key` the name of its key column.
-pub fn option_of(record: &Value, key: &str, title: &str) -> SelectOption {
+pub(crate) fn option_of(record: &Value, key: &str, title: &str) -> SelectOption {
     let text = |value: &Value| match value {
         Value::String(text) => text.clone(),
         Value::Null => String::new(),

@@ -12,13 +12,13 @@ use syn::{Attribute, Expr, Fields, GenericArgument, Item, Meta, MetaNameValue, P
 
 /// A `#[model]` struct as its source file declares it.
 #[derive(Debug)]
-pub struct Model {
+pub(super) struct Model {
     pub name: String,
     pub fields: Vec<Field>,
 }
 
 #[derive(Debug)]
-pub struct Field {
+pub(super) struct Field {
     pub name: String,
     pub kind: Kind,
     /// An `Option<_>` column, which takes null.
@@ -39,7 +39,7 @@ pub struct Field {
 /// A relationship field: its attribute, such as `has_many`, the related model, such as `Post` in
 /// `HasMany<Post>`, and the related model's column that holds its key, when the attribute names one.
 #[derive(Debug, PartialEq, Eq)]
-pub struct Relation {
+pub(super) struct Relation {
     pub kind: String,
     pub related: Option<String>,
     pub foreign_key: Option<String>,
@@ -47,7 +47,7 @@ pub struct Relation {
 
 /// What a column holds, as far as a generated field or column cares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
+pub(super) enum Kind {
     Text,
     Boolean,
     Timestamp,
@@ -68,7 +68,7 @@ pub enum Kind {
 
 impl Model {
     /// Parses the struct named `name` out of a model file.
-    pub fn parse(source: &str, name: &str) -> Result<Self, String> {
+    pub(super) fn parse(source: &str, name: &str) -> Result<Self, String> {
         let file = syn::parse_file(source).map_err(|error| format!("can't parse the model file: {error}"))?;
         let mut fields = None;
         for item in &file.items {
@@ -89,7 +89,7 @@ impl Model {
     }
 
     /// The text column that names a record, such as `name` or `title`.
-    pub fn title_column(&self) -> Option<&str> {
+    pub(super) fn title_column(&self) -> Option<&str> {
         let text = || self.fields.iter().filter(|f| f.kind == Kind::Text && !f.hidden);
         ["name", "title", "label", "email", "slug"]
             .into_iter()
@@ -137,7 +137,7 @@ impl Field {
 /// it, relative to the project, and the module that imports it, such as `crate::models` for a model
 /// that `src/models/mod.rs` re-exports.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Declared {
+pub(super) struct Declared {
     pub file: String,
     pub module: String,
     /// Whether the struct is a `#[model]`.
@@ -151,7 +151,7 @@ pub struct Declared {
 impl Declared {
     /// The last segment of the path that the argument `name` names, such as `Post` for
     /// `model = crate::models::Post`.
-    pub fn argument(&self, name: &str) -> Option<&str> {
+    pub(super) fn argument(&self, name: &str) -> Option<&str> {
         let path = self.arguments.get(name)?;
         Some(path.rsplit("::").next().unwrap_or(path))
     }
@@ -159,7 +159,7 @@ impl Declared {
 
 /// An enum of the crate whose variants hold nothing, which a column of its type takes one of.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Enum {
+pub(super) struct Enum {
     pub name: String,
     /// The module that imports it, such as `crate::models`.
     pub module: String,
@@ -171,14 +171,14 @@ pub struct Enum {
 /// The structs, enums, resources and pages of the crate under `base`, by name, found through its
 /// module tree.
 #[derive(Debug, Default)]
-pub struct Crate {
+pub(super) struct Crate {
     structs: BTreeMap<String, Declared>,
     enums: BTreeMap<String, Enum>,
 }
 
 impl Crate {
     /// Walks the module tree from `src/lib.rs`, or `src/main.rs`, through each `mod` declaration.
-    pub fn read(base: &Path) -> Self {
+    pub(super) fn read(base: &Path) -> Self {
         let mut modules = Vec::new();
         let root = ["src/lib.rs", "src/main.rs"]
             .into_iter()
@@ -215,12 +215,12 @@ impl Crate {
     }
 
     /// Where the crate declares `struct name`, or the resource or page `name`.
-    pub fn find(&self, name: &str) -> Option<&Declared> {
+    pub(super) fn find(&self, name: &str) -> Option<&Declared> {
         self.structs.get(name)
     }
 
     /// The names of the crate's models.
-    pub fn models(&self) -> Vec<String> {
+    pub(super) fn models(&self) -> Vec<String> {
         self.structs
             .iter()
             .filter(|(_, declared)| declared.is_model)
@@ -229,12 +229,12 @@ impl Crate {
     }
 
     /// The enum `name` of the crate, whose variants hold nothing.
-    pub fn find_enum(&self, name: &str) -> Option<&Enum> {
+    pub(super) fn find_enum(&self, name: &str) -> Option<&Enum> {
         self.enums.get(name)
     }
 
     /// The resource of the model `name`, whose `#[halogen::resource(model = ..)]` names it.
-    pub fn resource_of(&self, model: &str) -> Option<&Declared> {
+    pub(super) fn resource_of(&self, model: &str) -> Option<&Declared> {
         self.structs
             .values()
             .find(|declared| declared.argument("model") == Some(model))
@@ -244,13 +244,13 @@ impl Crate {
 /// A model, read from its file: found through the crate's module tree, or, with `path`, from that
 /// file, which the generated code imports from its parent module.
 #[derive(Debug)]
-pub struct Found {
+pub(super) struct Found {
     pub model: Model,
     pub module: String,
 }
 
 /// Finds and parses the model `name` of the project at `base`, in `path` when it is given.
-pub fn find(base: &Path, krate: &Crate, name: &str, path: Option<&Path>) -> Result<Found, String> {
+pub(super) fn find(base: &Path, krate: &Crate, name: &str, path: Option<&Path>) -> Result<Found, String> {
     let (file, module) = match path {
         Some(path) => {
             let file = path.to_string_lossy().into_owned();

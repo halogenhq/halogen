@@ -21,7 +21,7 @@
 //! }
 //! ```
 //!
-//! [`Resource::global_search`](crate::Resource::global_search) runs the search as the resource's
+//! [`ResourceGlobalSearch::search`](crate::ResourceGlobalSearch::search) runs the search as the resource's
 //! list would: only for a user whom the policy lets `view_any`, over the records of the resource's
 //! `query` scope, split into terms and matched in the table's search mode. A full-text table's index
 //! covers the table's searchable text columns, which MySQL and MariaDB read only whole, so the search

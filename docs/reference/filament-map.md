@@ -31,7 +31,7 @@ Shared concepts use Filament 6 names with Rust constructors, typed arguments and
 | `canCreate()` and its siblings | The policy's `create` and its siblings, required at compile time |
 | A string `ExportFormat`, a heroicon name | Enums: `ExportFormat::Csv`, `Icon::ShoppingCart` |
 
-Declare `halogen::columns!(Product);` after each model struct used by the builders.
+The typed columns are the constants that Laravel for Rust's `#[model]` declares, such as `Product::name`. Halogen's builders take them for every model, with no other declaration.
 
 ## Commands
 

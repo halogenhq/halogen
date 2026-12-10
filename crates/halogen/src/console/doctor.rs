@@ -283,11 +283,11 @@ async fn checkup<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Report> {
 }
 
 async fn resource_report<U>(resource: &dyn Resource<U>) -> laravel::Result<ResourceReport> {
-    let schema = resource.schema();
-    let (policy, findings) = match resource.doctor() {
+    let schema = resource.schema().declared();
+    let (policy, findings) = match resource.identity().doctor() {
         Some(inspection) => {
             let inspection = inspection.await?;
-            let findings = inspection.findings(&resource.form_fields(), &schema.table);
+            let findings = inspection.findings(&resource.schema().form_fields(), &schema.table);
             (inspection.policy, findings)
         }
         None => (Vec::new(), Vec::new()),
@@ -418,7 +418,7 @@ pub(crate) async fn ready<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) 
 /// ability, and the panel's defaults that are unsafe outside local development. It reports and
 /// fails only with `--strict`.
 #[command("halogen:doctor")]
-pub async fn doctor(
+pub(crate) async fn doctor(
     panels: Inject<Panels>,
     /// Exit with a failure when there is a problem.
     #[arg(long)]

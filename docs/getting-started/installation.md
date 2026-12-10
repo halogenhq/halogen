@@ -40,7 +40,7 @@ cargo add halogen halogen-react
 
 `halogen` provides Rust declarations and the HTTP layer. `halogen-react` draws the schema and embeds browser assets in your binary. Keep both crates on the same release.
 
-Halogen enables Laravel for Rust's `database` feature without selecting a driver. The application's driver completes it, following the framework's [packages guide](https://laravel.com/rust/docs/0.x/packages.md).
+Halogen enables Laravel for Rust's `database` feature and names no driver. The application's driver feature completes it, as the framework's [packages guide](https://laravel.com/rust/docs/0.x/packages.md) describes. Your models need nothing beyond `#[model]`: Halogen's builders take the typed columns of every Laravel for Rust model.
 
 Before 1.0, minor releases may change public APIs. Pin a minor line through Cargo requirements:
 
@@ -72,7 +72,7 @@ pub fn configure() -> ApplicationBuilder {
 # fn main() {}
 ```
 
-Retain existing migrations, authentication, routes and middleware while adding the provider. The panel registers these commands itself after installation, so the separate provider is optional once the panel exists. `halogen:doctor` and `halogen:prune` require a registered panel.
+Keep existing migrations, authentication, routes and middleware while adding the provider. The panel registers these commands itself after installation, so the separate provider is optional once the panel exists. `halogen:doctor` and `halogen:prune` require a registered panel.
 
 ## Install the panel
 
@@ -101,7 +101,7 @@ Choose storage and agent support with these options:
 | `--ai` | Personal access token and OAuth storage models and migrations | [Give AI clients access](../ai-and-apis/access.md) |
 | `--agents` | `.agents/skills/halogen/SKILL.md` | [Building with coding agents](coding-agents.md) |
 
-Storage options print the panel configuration to add. User keys follow `User::id`'s type. Notifications and saved views cascade when their user is deleted. Activity entries and discussion messages retain history with a nullable user key. Collaborative drafts belong to a record field rather than a user.
+Storage options print the panel configuration to add. User keys follow `User::id`'s type. Notifications and saved views cascade when their user is deleted. Activity entries and discussion messages keep history with a nullable user key. Collaborative drafts belong to a record field rather than a user.
 
 ## Choose who may enter
 
@@ -198,17 +198,9 @@ the renderer `react` (React) was built for schema version 2, but this Halogen's 
 
 Set `halogen` and `halogen-react` to the same release and update them together.
 
-### A resource doesn't compile: no `halogen::columns!` line
-
-```text
-`Product` has no `halogen::columns!` line, so Halogen's builders can't reach its columns
-```
-
-Add `halogen::columns!(Product);` beneath the model declaration.
-
 ### A list's search fails on PostgreSQL
 
-“function unaccent(text) does not exist” means the database lacks the search extension. Run the migration described in the table-search guide above.
+“function unaccent(text) does not exist” means the database lacks the search extension. Run the migration from [Search a table](../tables/search.md).
 
 ### A generator can't find a model
 

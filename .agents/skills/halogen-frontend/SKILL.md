@@ -5,7 +5,7 @@ description: Develop Halogen's framework-free core, React renderer, conformance 
 
 # Developing Halogen's frontend
 
-Follow D57 when placing behavior. `packages/core` (`@halogenhq/core`) holds framework-free wire types, rules, stores, registry, custom-element contracts, colours, page cards, UI SDK primitives, tokens and pattern CSS. `packages/react` (`@halogenhq/react`) draws them through pages, layouts, components, hooks and thin bindings. The `halogen-react` crate embeds the committed panel bundle in `crates/halogen-react/dist`. `packages/conformance` supplies the framework-free corpus and element suites that each renderer binds.
+Follow D57 when placing behavior. `packages/core` (`@halogenhq/core`) holds framework-free wire types, rules, stores, registry, custom-element contracts, colours, page cards, UI SDK primitives, tokens and pattern CSS. `packages/react` (`@halogenhq/react`) draws them through pages, layouts, components, hooks and thin bindings. The `halogen-react` crate embeds the panel bundle in `crates/halogen-react/dist`; CI alone commits that output. `packages/conformance` supplies the framework-free corpus and element suites that each renderer binds.
 
 Load `writing-laravel-rust-packages` for Rust renderer contracts, assets, import maps and props, `halogen-components` for components end to end, and `testing-halogen` for verification. Application `resources/js` belongs to `inertia-frontend`. `writing-halogen-docs` governs preview samples and alt text; this skill governs their drawing, the preview frame and its protocol with the website.
 
@@ -16,11 +16,11 @@ Root `prepare` links dependency-owned skills into `.agents/skills` under the ins
 
 ## Work from the checkout's contracts
 
-The private root npm workspace covers `packages/*`, `examples/demo` and `examples/demo/e2e` under one lock file. `.node-version` selects Node 24. Root `npm ci` runs the skill-linking `prepare`; CI requires a matching `skills-lock.json`. The Forge uses workspace packages and path crates. The root pins `lucide-static`, whose icon nodes are the schema's validation source.
+The private root npm workspace covers `packages/*`, `examples/demo` and `examples/demo/e2e` under one lock file. `.node-version` selects Node 24. Root `npm ci` runs the skill-linking `prepare`; CI requires a matching `skills-lock.json`. The Forge uses workspace packages and path crates. The root pins `lucide-static`, whose icon nodes are the schema's validation source. Install cargo-machete with `cargo install cargo-machete --locked`; the root check runs it.
 
-Root `npm run check` runs `neutrality:check`, Knip and workspace checks. `knip.jsonc` checks unused code in the npm packages while excluding The Forge and its E2E. Root `types:check`, `test` and `build` dispatch through `--workspaces --if-present`; scope a command with `--workspace @halogenhq/react` or another package name. Run `npx oxfmt` from the package to select its `.oxfmtrc.json`. The E2E folder has none: use `npx oxfmt -c ../../../packages/react/.oxfmtrc.json` there. Renderer Vite/Vitest resolves core and conformance through `@halogenhq/source` so stale library output cannot hide source changes.
+Root `npm run check` runs `neutrality:check`, Knip, cargo-machete and workspace checks, in that order. `knip.jsonc` checks unused code in the npm packages while excluding The Forge and its E2E. Cargo-machete rejects unused crate dependencies across the Rust workspace and reads root `Cargo.toml`'s `[workspace.metadata.cargo-machete.renamed]` for `laravel-rust`'s library name. Build before `check`: its bundle and tree checks inspect dist. Root `types:check`, `test` and `build` dispatch through `--workspaces --if-present`; scope a command with `--workspace @halogenhq/react` or another package name. Run `npx oxfmt` from the package to select its `.oxfmtrc.json`. The E2E folder has none: use `npx oxfmt -c ../../../packages/react/.oxfmtrc.json` there. Renderer Vite/Vitest resolves core and conformance through `@halogenhq/source` so stale library output cannot hide source changes.
 
-For demo development, set `APP_DEBUG=true` in `examples/demo/.env` and run `npm run watch --workspace @halogenhq/react`. Debug asset delivery reads `halogen_react::React::DIST` when the directory exists; reloading receives the rebuilt files. The demo theme replaces `app.css`. Rebuild it after renderer or demo class changes with `npm --prefix examples/demo run build:theme`.
+For demo development, set `APP_DEBUG=true` in `examples/demo/.env` and run `npm run watch --workspace @halogenhq/react`. Debug asset delivery reads `halogen_react::React::DIST` when the directory exists; reloading receives the rebuilt files. The demo theme at `public/build/halogen/theme.css` replaces `app.css`. Rebuild it after renderer or demo class changes with `npm --prefix examples/demo run build:theme`, and rebuild demo components with `npm --prefix examples/demo run build:halogen`. Keep these local builds through tests and restore them immediately before committing.
 
 Choose APIs from code and applicable primary references. Verify external versions against registries before adding dependencies with `npm install <pkg> --workspace <name>`. Use documented imports, caching and build facilities rather than custom optimization machinery.
 
@@ -39,7 +39,7 @@ The neutral crates (`halogen`, `halogen-schema`, `halogen-macros`) and packages 
 | Drawing, hooks, adapters and framework icons, charts, editors and tables | React renderer |
 | Shared store | Core rules and a thin renderer binding |
 
-Move framework-free behavior with the dependencies it needs. Consumers import directly from core; remove redundant renderer wrappers, aliases and re-exports. Do not re-export another package's names.
+Move framework-free behavior with the dependencies it needs. Consumers import directly from core; remove redundant renderer wrappers, aliases and re-exports. Do not re-export another package's names. Core's main entry joins the shell; framework-free logic used by only one lazy chunk stays beside its renderer component unless a separate core entry fits it.
 
 ## Core modules and exports
 
@@ -48,9 +48,9 @@ Use the responsibilities in `packages/core/src` to locate rules:
 | Modules | Contract |
 |---|---|
 | `schema.gen.ts`, `types.ts`, `paginator.ts` | Generated schema, PageComponent, page props, SharedProps, VERSION and LUCIDE_VERSION; handwritten LayoutProps and Inertia sharedPageProps/flashDataType/layoutProps augmentation; paginator JSON |
-| `components.ts`, `custom.ts`, `elements.ts` | AnyComponent, built-in/layout/presentation checks, grid placement and exhaustive `unreachable`; host props, element interfaces and HALOGEN_CHANGE/HALOGEN_LAYOUT |
+| `components.ts`, `custom.ts`, `elements.ts` | AnyComponent, isBuiltin/isLayout/isPresented, built-in grid placement and the exhaustive `unreachable` end of every renderer switch; host props, element interfaces and HALOGEN_CHANGE/HALOGEN_LAYOUT |
 | `form-store.ts`, `field-text.ts`, `expr.ts`, `mask.ts` | JSON decoding, defaults, repeater values, transforms and upload waits; required marks, code-point counts and blur validation; conditions and masks |
-| `table-layout.ts`, `record.ts` | Persisted order, visibility, pins, widths and density; record keys/URLs, `$title`, `$cells` and breadcrumbs |
+| `table-layout.ts`, `record.ts` | Persisted order, visibility, pins, widths and density; record keys/URLs, recordTitle `$title`, cellState `$cells` and breadcrumbs |
 | `i18n.ts`, `format.ts`, `color-map.ts` | Translator, MessageKey and CLDR; panel-locale dates/numbers; COLOR_CLASSES and colorClass |
 | `writes.ts`, `errors.ts`, `undo.ts` | Request coordination, patches and failures; error descriptions and refusedWriteToasts, including 410; undo URLs and cleanup |
 | `navigation.ts`, `toast.ts`, `user-storage.ts`, `remember.ts` | Navigation placement and active groups; toaster mounting, translation, placement and drawer opening; identity-scoped persistence and drafts |
@@ -62,7 +62,7 @@ The main `.` entry keeps shell needs such as navigation, undo and colours togeth
 - `./upload`, `./image`, `./rich-content`: upload targets, queue and stored names; UI SDK image preparation; mention searches, block forms/previews and attached-image Markdown.
 - `./chart`, `./import`: chart labels, empty/partial buckets, comparisons and CHART_LABELS_HOOK; file headers and mapping.
 - `./sortable`, `./stepper`, `./rows`: Halogen's three primitives. Sortable combines `createReorder` and announcements. Stepper provides one roving wizard-step group with unreachable steps `aria-disabled`. Rows combines `createRovingFocus` and `createFocusRecovery` into one tab stop keyed by record; `ROW_KEYS` feeds the shortcut sheet.
-- `./table`: query, sort, group, search, pagination, selection and saved views, including RECORD_PROPS, namespaced embedded queries, debounce, totals, announcements, group joins, ranges, exclusions and URLs.
+- `./table`: query, sort, group, search, pagination, selection and saved views, including a visit's RECORD_PROPS and parameters, namespaced embedded queries, debounce, totals, the announced page summary, group joins, ranges, exclusions and URLs.
 - `./filters`, `./date-filter`, `./query-builder`: placement, apply behavior, options, summaries, chips and trashed states; range presets/endpoints; encoded rules, Or groups, operators, inverses, limits and value types.
 - `./heading`, `./record-modal`, `./page-cards`: withHeading; RECORD_MODAL, RECORD_MODAL_VISIT and `?create=1`/`?edit=<key>` URLs; standalone cards and grouped intervening components.
 - `./tenant-menu`, `./number-input`: ten-tenant search and filtering; locale parsing/formatting with exact large integers.
@@ -98,9 +98,9 @@ Every renderer implements core's `elements.ts` contract. Assign props as propert
 
 Manifests select React 19, Inertia 3, Vite 8/Rolldown and Tailwind 4 with `@tailwindcss/vite`. `components.json` selects shadcn `ui-sdk-nova`; registry commands use CLI `4.24.1` with the `ui-sdk` base. UI SDK core and React are pinned to `0.1.0-beta.25`, with identical exact core pins in core and the renderer (D54). TanStack React Table is pinned to `9.3.1`. Use manifests and `skills-lock.json` as the checkout's version authority.
 
-The renderer uses schema-matched `lucide-react`, Recharts with shadcn (D18), TipTap 3 and declared extensions, `marked`/`dompurify` for Markdown, and CodeMirror 6 with JSON and Lezer highlighting. Inter and JetBrains Mono are self-hosted. Vitest, jsdom, Testing Library/user-event, axe-core and size-limit provide verification.
+The renderer uses schema-matched `lucide-react`, Recharts with shadcn (D18), TipTap 3 and declared extensions, `marked`/`dompurify` for Markdown, and CodeMirror 6 with JSON and Lezer highlighting. Inter and JetBrains Mono are self-hosted. Vitest, jsdom, Testing Library/user-event, axe-core and size-limit provide verification. Knip checks unused npm code; cargo-machete extends the unused-dependency gate to the Rust crates.
 
-Use UI SDK's primitive base and supplied components or blocks. Do not add another headless base, toast, command or shortcut library or compatibility wrappers. Track missing behavior in its owning phase and prepare an upstream vercel-labs/ui issue for the maintainer. Preserve identical exact UI SDK pins. Do not depend directly on `@tanstack/react-store` or `@tanstack/store`; Table must share its store instance. Keep React Compiler disabled for this integration; read Table issue #6677 and installed guidance before changing the constraint.
+Use UI SDK's primitive base and supplied components or blocks. Do not add another headless base, toast, command or shortcut library or compatibility wrappers. Track missing behavior in its owning phase, correct stale specs during implementation and prepare an upstream vercel-labs/ui issue for the maintainer. Preserve identical exact UI SDK pins. Do not depend directly on `@tanstack/react-store` or `@tanstack/store`; Table must share its store instance. Keep React Compiler disabled for this integration; read Table issue #6677 and installed guidance before changing the constraint.
 
 | Source | Responsibility |
 |---|---|
@@ -113,14 +113,15 @@ Use UI SDK's primitive base and supplied components or blocks. Do not add anothe
 | `src/components/form-*`, `data-table*`, `relation-managers` | Form chunks/fields/layouts; table state/grid/cells, record rows and separate lazy expansion; relation and simple-resource forms |
 | `src/components/patterns`, `ui` | Shared compositions and unedited registry output |
 | Other components | Loading-counted Suspense, renderers, host components/elements/hooks, navigation, toasts/drawer, palette, shortcut sheet, import/export dialogs, record modal and visibility loaders |
-| `src/hooks`, `src/lib` | Renderer hooks and thin core bindings: breakpoints, list queries/scrolling, modal state, row-navigation presence, forms, localization, writes, registry loading, page map, table features, clipboard, passkeys and highlighting |
+| `src/hooks` | Renderer hooks: breakpoints, list queries/scrolling, record-modal state, row-navigation presence, live fields/records, shell sidebar, key bindings and the rest of `use-*` |
+| `src/lib` | Thin core bindings and renderer helpers: forms, i18n, timezone, toast, writes, registry loading, page map, table features, modal width, clipboard, passkeys, realtime and shared code highlighting |
 | `src/types/index.ts` | Core LayoutProps parameterized by framework action nodes |
 | `src/corpus.test.tsx`, `src/previews.test.tsx` | Conformance binding; committed scene rendering, toast sizing/loading and frame rest detection |
 | `preview/scene.tsx`, `preview/main.tsx`, `preview/rest.ts`, `preview/index.html` | Shared scene binding, standalone docs frame, protocol and `atRest` |
 
-`lib/pages.ts` satisfies PageMap, a `Record<PageComponent, ...>`; `pages.test-d.ts` proves missing loaders fail tsc. Add variants with their loaders. Registry pages and elements receive `PageHeaderActions`. Use kebab-case filenames and named exports for components, hooks and lib. Hooks belong in `hooks/use-*` unless cohesive with a component folder; pages and layouts use default exports. Knip checks unused files, exports and dependencies, with registry primitive exports exempted.
+`lib/pages.ts` satisfies PageMap, a `Record<PageComponent, ...>`; `pages.test-d.ts` proves missing loaders fail tsc. Add variants with their loaders. Registry pages and elements receive `PageHeaderActions`. Use kebab-case filenames and named exports for components, hooks and lib. Hooks use `use-*` filenames in `hooks/` unless cohesive with a component folder; pages and layouts use default exports. Knip checks unused files, exports and dependencies, with registry primitive exports exempted.
 
-Split components beyond about six hundred lines into cohesive siblings. Static imports share the importer's loading path. Keep lazy parts in modules that eager code does not import statically; mixing paths defeats splitting and raises Rolldown's `INEFFECTIVE_DYNAMIC_IMPORT` warning. Extracted files that draw lazy content use `Suspense` from `@/components/suspense`.
+Split components beyond about six hundred lines into cohesive siblings. Static imports share the importer's loading path, so a sibling split alone retains the chunk and budget. Keep lazy parts in modules that eager code does not import statically; mixing paths defeats splitting and raises Rolldown's `INEFFECTIVE_DYNAMIC_IMPORT` warning. Extracted files that draw lazy content use `Suspense` from `@/components/suspense`.
 
 Core `MAX_WIDTHS` maps page widths; `lib/modal-width.ts` maps dialog/sheet widths from `sm`. Confirmations and slide-overs default to `md`, while content, field and footer-action dialogs default to `2xl`.
 
@@ -168,7 +169,7 @@ Deferred props use skeletons. Widgets/managers use `WhenShown`: its Intersection
 
 Member error pages retain the panel layout, breadcrumbs, Go back and panel.homeUrl/path; guests receive a standalone login offer. Core `describeError` covers status wording, policy 403 and retained-download 410. Missing host pages supply their own descriptions. The dashboard is home; panels without a dashboard draw navigation cards.
 
-`app-layout.tsx` keeps the sidebar mounted. `use-shell-sidebar` shares breakpoint/openMobile state across sidebar, topbar, navigation and user controls. Dock at `panel.sidebar.breakpoint` (default `lg`); use a sheet below, including for noncollapsible navigation. Core `navigationPlace` selects sidebar, top navigation or withoutNavigation. Persist nav-main groups; collapsed icon groups become menus. Top navigation uses NavigationMenu above the shell breakpoint and an overlay sidebar below. The topbar retains brand/breadcrumbs without navigation.
+`app-layout.tsx` keeps the sidebar mounted. `hooks/use-shell-sidebar.ts` shares breakpoint/openMobile state across sidebar, topbar, navigation and user controls. Dock at `panel.sidebar.breakpoint` (default `lg`); use a sheet below, including for noncollapsible navigation. Registry fixed-`md` behavior cannot implement this. Core `navigationPlace` selects sidebar, top navigation or withoutNavigation. Persist nav-main groups; collapsed icon groups become menus. Top navigation uses NavigationMenu above the shell breakpoint and an overlay sidebar below. The topbar retains brand/breadcrumbs without navigation.
 
 The sidebar header sticks at topbar height. Palette search carries its shortcut hint beside notification/user controls unless their placement puts them in the footer. withoutTopbar moves toggle/breadcrumbs into content and clears the offset; a panel without navigation has no sidebar toggle. Active groups share matches/hasActiveChild with server first paint. Sticky content, including editor toolbars, uses `--sticky-offset`, the shell's sticky height, to keep focus visible (WCAG 2.4.11).
 
@@ -178,7 +179,7 @@ Breadcrumbs truncate, drop a lone duplicate heading and obey withoutBreadcrumbs.
 
 Resource pages use `withHeading` for title, heading, subheading and final crumb. `recordTitle` reads `$title` for Edit/View, recent records and toasts. Breadcrumbs represent the resource, nested parent, list, record and page where applicable. List/Edit/View/record/Related retain SubNavigation; Related uses the manager title once as its heading.
 
-Simple-resource modal state lives in the URL through `recordModalUrl` and RECORD_MODAL_VISIT. Reload recordModal alone, retaining the list; editInModal is offered only on updatable rows. Lazy record-modal then relation-manager-form handle Precognition, conflicts, uploads and Create & create another. Closing replaces the URL and clears the prop. Honor modalAction width/slide-over and isolate its Suspense from list rows.
+Simple-resource modal state lives in the URL through `recordModalUrl` and RECORD_MODAL_VISIT in `hooks/use-record-modal.ts`. Reload recordModal alone, retaining the list; editInModal is offered only on updatable rows. Lazy record-modal then relation-manager-form handle Precognition, conflicts, uploads and Create & create another. Closing replaces the URL and clears the prop. Honor modalAction width/slide-over and isolate its Suspense from list rows.
 
 ## Coordinate requests and realtime
 
@@ -215,9 +216,9 @@ FormRenderer draws text, textarea, checkbox, toggle, light layouts and content e
 
 MFA pages use fixed forms for final-digit/passkey submission, recovery, provider/resend flows, proof per factor change and a once-only recovery-code dialog. uqr emits one SVG path. `lib/passkeys.ts` uses native WebAuthn JSON parsing/toJSON and capability checks. OneTimeCodeInput puts one autocomplete input under UI SDK OTP slots. Keep it outside `ui`, where registry generation would change subsequent client directives if it joined the set.
 
-Date/time controls compose DatePicker/CalendarMonths, TimeControl/TimeInput or stepped selects; native mode uses browser inputs. usePickerParts splits/rejoins instants, wall times and dates in the selected zone. DateRangePicker connects both values/errors through RangeField to one range calendar. Number/money text modes use the spinbutton over core `./number-input` for locale separators/symbols, retained invalid input and exact digit strings for large integers; currency has a separate symbol. Apply the Number Input constraint in [UI SDK, the documented way](#ui-sdk-the-documented-way).
+Date/time controls compose DatePicker/CalendarMonths, TimeControl/TimeInput or stepped selects; native mode uses browser inputs. usePickerParts splits/rejoins instants, wall times and dates in the selected zone. DateRangePicker is a core layout connecting both values/errors through RangeField to one range calendar. Number/money text modes use the spinbutton over core `./number-input` for locale separators/symbols, retained invalid input and exact digit strings for large integers; currency has a separate symbol. Apply the Number Input constraint in [UI SDK, the documented way](#ui-sdk-the-documented-way).
 
-`fields/select.tsx` owns plain/searchable selects, `select-relationship.tsx` relationship search/option forms, and `select-parts.tsx` shared trigger/chip/option parts. Repeaters draw cards, table rows with hidden labels or simple fields. Table-repeater columns without explicit widths retain a minimum for horizontal phone scrolling; handles/actions match input height. `fields/item-list.tsx` supplies nested transforms and Builder's shared ItemList/ListItem/ItemActions. Preserve abilities, edits, aligned add controls and grouped/icon/search/column block choices, with item/block names in paths. `fields/sortable.tsx` binds core sortable through createParts: stable keys, pointer and Space/arrows/Home/End/Escape, localized announcements, retained focus and one commit on drop. Tag handles stop propagation to the combobox; disabling an end move must leave its chip usable.
+`fields/select.tsx` owns plain/searchable selects, `select-relationship.tsx` relationship search/option forms, and `select-parts.tsx` shared trigger/chip/option parts. Repeaters draw cards, table rows with hidden labels or simple fields. Table-repeater columns without explicit widths retain a minimum for horizontal phone scrolling; handles/actions match input height. `fields/item-list.tsx` supplies itemStore nested transforms and Builder's shared ItemList/ListItem/ItemActions. Preserve abilities, edits, aligned add controls and grouped/icon/search/column block choices, with item/block names in paths. `fields/sortable.tsx` binds core sortable through createParts: stable keys, drag/move attributes, pointer and Space/arrows/Home/End/Escape, localized announcements, retained focus and one commit on drop. Tag handles stop propagation to the combobox; disabling an end move must leave its chip usable.
 
 Disabled toggle options use `data-disabled:opacity-50`: UI SDK marks focusable options with data-disabled, where native `:disabled` does not apply. Column-direction choices fill top to bottom as full-width flex blocks.
 
@@ -257,7 +258,7 @@ RecordGroup supplies server order/key/title/start/count. groupRows/groupParam/jo
 
 Selection spans pages with Shift ranges and matching-query all/except within limits. Search/filter changes clear selection; paging retains it. Bulk export sends keys or exclusions. Cards appear below window `sm` unless opted out, or at all widths for columnsLayout, sharing rows, actions, selection and grid. Split/stack/panel support collapsed content. Automatic placement draws title once even if its column is badge/description, followed by badge/description/meta, omitting unplaced fields. Align title columns. Links stay tabbable; cards have no focus stop.
 
-RecordRows sets the table body's rows root; RecordRow keys rows by record. Up/Down/Home/End move one tab stop. Enter on the row follows its link; Space on the row or `x` inside selects through onRowToggle. Focus/click within a row updates the stop. Removing the focused row recovers focus to its replacement or last row. Inputs/open popovers retain their keys. ROW_KEYS feeds shortcuts and useHasRowNavigation reports mounted rows. Core `css/patterns/record-row.css` draws inset `--color-ring` shadows on cells, including pinned cells. recordClick handles page/simple-modal links, selection, expansion or preview while excluding interactive descendants, data-without-click and completed text selections. Row tint/striping includes pinned cells through colour roles.
+RecordRows sets the table body's rows root; RecordRow keys rows by record. Up/Down/Home/End move one tab stop. Enter on the row follows its link; Space on the row or `x` inside selects through onRowToggle. Focus/click within a row updates the stop. Removing the focused row recovers focus to its replacement or last row. Inputs/open popovers retain their keys. ROW_KEYS feeds shortcuts and `hooks/use-row-navigation.ts` supplies useHasRowNavigation to report mounted rows. Core `css/patterns/record-row.css` draws inset `--color-ring` shadows on cells, including pinned cells. recordClick handles page/simple-modal links, selection, expansion or preview while excluding interactive descendants, data-without-click and completed text selections. Row tint/striping includes pinned cells through colour roles.
 
 Editable controls load behind small skeletons, use header names and retain click ownership and commit/cancel behavior. Only authorized CellEdit supplies key, version and update URL; other cells draw values. Shared cellWrite serializes optimistic requests and displays inline alerts.
 
@@ -311,7 +312,7 @@ Use motion duration/easing tokens and reduced-motion fades of at most 100ms with
 
 The exported app.css is React::STYLESHEET, so its source ships. Its first import, `@import '@ui-sdk/core/layer.css'`, places the UI SDK layer before Tailwind and provides initial popup/RTL rules. Tailwind uses source(none), core preset/tokens and relative `@source '..'`. Host themes import app.css and add sources for one ordered Tailwind pass. Panel::theme replaces app.css; appearance uses explicit root/dark overrides. Keep fonts.css separate with hashed vendor URLs because the host CLI does not copy fonts.
 
-Core/renderer changes require rebuilt dist and demo `public/build/halogen/theme.css` through build:theme in the same change, unless the task assigns generated commits elsewhere. Asset CI detects drift. Public hooks: data-halogen-layout/navigation/page-header/table/form/chart-labels (CHART_LABELS_HOOK); data-halogen-shell marks first paint. Demo custom-component tests cover the first five; chart corpus/visuals cover labels. data-halogen-sub-navigation stays internal until documented/tested as public.
+The Forge's `build:theme` compiles renderer `app.css` and demo components into `examples/demo/public/build/halogen/theme.css`. Core, renderer and demo class changes affect it. Follow [Build output and CI](#build-output-and-ci) for verification and restoration. Public hooks: data-halogen-layout/navigation/page-header/table/form/chart-labels (CHART_LABELS_HOOK); data-halogen-shell marks first paint. Demo custom-component tests cover the first five; chart corpus/visuals cover labels. data-halogen-sub-navigation stays internal until documented/tested as public.
 
 Host entries are core, core/registry, react and react/app.css. Core exposes wire/custom/element types, formatters, translator, colours, storage and openDatabaseNotifications; registry includes editor extensions. React exposes AppLayout/LayoutProps, DataTable/FormRenderer/useFormStore, Icon/UnknownComponent/toast, hooks, patterns and selected primitives. Follow `src/index.ts` for exact exports and align their documentation. Keep internal button-group/calendar/chart/command/kbd/navigation/sidebar/slider/toast/standalone-toggle and registry useIsMobile private without a host need. UI SDK needs no tooltip provider, portal or select scroll buttons.
 
@@ -345,9 +346,9 @@ Build the independent frame with:
 npm run build:preview --workspace @halogenhq/react -- --outDir <folder>
 ```
 
-vite.preview.config.ts sets preview root, relative base, no public directory and file-based fonts. Default output preview/dist is outside the panel bundle and published package. The separate halogenhq.dev website builds committed sources/scenes and embeds frames beside preview posters. Check integration there when changing embedding/layout. Lazy import.meta.glob selects only `examples/shop/previews/<section>/<page>/<n>.json`, addressed as `?scene=forms/text-input/3`; unknown names fail. Frames can share scripts/styles/fonts.
+vite.preview.config.ts sets preview root, relative base, no public directory and file-based fonts. Default output preview/dist is outside the panel bundle and published package. The separate halogenhq.dev website repository builds committed sources/scenes without Rust and embeds one frame per marked sample over light/dark PNG posters. Check integration there when changing embedding/layout. Lazy import.meta.glob selects only `examples/shop/previews/<section>/<page>/<n>.json`, addressed as `?scene=forms/text-input/3`; unknown names fail. Frames can share scripts/styles/fonts.
 
-main.tsx imports panel CSS/fonts and initializes createInertiaApp from explicit scenePage props and SceneView independently of production app.tsx. Rendered marks the first committed render through an effect. `?appearance=dark` selects dark theme. Iframes isolate styles and Inertia history. Cancel router visits in before; the http client answers only decoded fields/{field}/options requests from scene.options with case-insensitive search. Missing options/other requests throw HttpNetworkError. Local controls work; prepared list state supplies server sort/group/filter results instead of requests. index.html clears layout min-height and adds 1.5rem scene padding so document height tracks content.
+main.tsx imports panel CSS/fonts and initializes createInertiaApp from explicit scenePage props and SceneView independently of production app.tsx. Rendered marks the first committed render through an effect. `?appearance=dark` selects dark theme. Iframes isolate styles and Inertia history. Cancel router visits in before; http.setClient answers only decoded fields/{field}/options requests from scene.options with case-insensitive search. Missing options/other requests throw HttpNetworkError. Local controls work; prepared list state supplies server sort/group/filter results instead of requests. index.html clears layout min-height and adds 1.5rem scene padding so document height tracks content.
 
 Keep the website handler consistent with the frame protocol:
 
@@ -375,7 +376,7 @@ previews.test.tsx eagerly reads committed JSON, requires scenes, draws through s
 
 The renderer build writes `crates/halogen-react/dist` for `/vendor/halogen-react/`, containing app.js, app.css, fonts.css, manifest.json and hashed assets. Inputs mirror Rust SHARED_MODULES: core/registry/Inertia core and renderer runtime contracts. Strict preserveEntrySignatures shares modules without importing app.js or unversioned runtime entries. CommonJS wrappers list installed React exports; app.js is the shell facade, stylesheets independent inputs. Contract tests check files, manifest/shared entries; E2E checks delivery. Core/conformance build libraries; renderer build:lib externalizes dependencies for hosts.
 
-Use standard import()/React.lazy and documented Rolldown splitting. A dynamic module must avoid static imports from eager consumers or splitting fails with INEFFECTIVE_DYNAMIC_IMPORT. Preserve the concrete boundary between static data-table-row and lazy data-table-expansion. For immediate host render hooks, page resolution awaits shared registry promises/definitions; preserve direct rendering of loaded components and defined non-page elements rather than introducing a lazy suspension after that wait.
+Use standard import()/React.lazy, one module per import and documented Rolldown splitting. A dynamic module must avoid static imports from eager consumers or splitting fails with INEFFECTIVE_DYNAMIC_IMPORT. Preserve the concrete boundary between static data-table-row and lazy data-table-expansion. For immediate host render hooks, page resolution awaits shared registry promises/definitions; preserve direct rendering of loaded components and defined non-page elements rather than introducing a lazy suspension after that wait.
 
 Load modals before forms. Defer import/export, secondary list controls, filters, saved views, selection, tooltips, tabs, groups, cards, expansion, empty states, polling/infinite/client models, top navigation, tenant menu, palette, shortcut sheet, charts, dashboard actions, nonbasic controls/layouts/editors and toaster until needed. Lists should load form controls initially only for a concrete need. Retain sized placeholders and disabled triggers.
 
@@ -393,7 +394,35 @@ Measure gzip before heavy dependencies or budget increases; record measured incr
 
 Whole-load globs cover shell/layout/page and chunks/icons, sometimes matching later chunks too. Inspect the manifest's static import closure when interpreting results. Run `npm run size --workspace @halogenhq/react`. Core's main entry joins the shell; consumer-specific framework-free rules belong in separate core entries and renderer-specific rules with their components. The posts-table browser test measures login JavaScript, including demo asset modules, against 240 KiB and annotates the result, separately from posts size-limit globs.
 
-After core/renderer changes, rebuild full hashed dist and demo theme, reviewing visual baselines for appearance changes. Root check covers neutrality, Knip and workspace checks. Renderer check covers format/lint, strings, dist UI SDK agent attributes, replaced-library names across maintained paths, unsupported data-selected variants, registry output and arbitrary values. `ui:check` uses live registry output and can fail on changes: regenerate with the pinned CLI and review, without hand-editing output or reverting generated fixes. Configured exclusions cover historical roadmap/research, changelogs, fonts and screenshots. E2E lint enforces semantic selectors and its hook allowlist; types:check includes page-map proofs.
+### Build output and CI
+
+CI alone commits two outputs, allowing a clone to build without Node and the crates.io `halogen-react` package to carry its bundle. They are `crates/halogen-react/dist` and `examples/demo/public/build`. The latter holds only `halogen/theme.css` from `build:theme`, and `halogen-extensions.js` plus `halogen/*.js` from `build:halogen`. Pull requests and agent branches contain no output changes.
+
+Build locally for verification, in this order:
+
+```shell
+npm run build
+npm --prefix examples/demo run build:theme
+npm --prefix examples/demo run build:halogen
+npm run check
+```
+
+Rebuild the demo binary to embed fresh dist, or use APP_DEBUG=true for disk reads. Keep the build through tests and E2E. The phase integrator in `.claude/workflows/halogen-phase.js` keeps it for E2E and restores it only afterward, immediately before committing. Restore HEAD's output and remove added hashed chunks at that final step:
+
+```shell
+git restore --source=HEAD --staged --worktree -- crates/halogen-react/dist examples/demo/public/build
+git clean -fdq -- crates/halogen-react/dist examples/demo/public/build
+```
+
+The `frontend` jobs in `.github/workflows/tests.yml` and `.github/workflows/bench.yml` run npm ci and `npm run build`, clear examples/demo/public/build, then run build:theme/build:halogen into the empty directory. Clearing matters because demo Vite preserves outDir and otherwise keeps chunks the sources cease producing. They upload `frontend-build`. The `rust`, `databases`, `skeleton`, `e2e` and `mcp-authorization-server` jobs and bench replace committed output with it.
+
+The `assets` workflow builds, then installs cargo-machete at a pinned version, before `npm run check`, `npm run types:check`, `npm test` and size-limit. No workflow compares committed dist/theme/asset module against sources. The bench is triggered by pull requests changing `crates/**`, `examples/demo/**`, `packages/core/**`, `packages/react/**`, root `package.json`, `package-lock.json`, `.node-version`, `Cargo.lock`, `Cargo.toml` or its workflow.
+
+On pushes to main affecting build sources, `.github/workflows/build.yml` builds main's latest commit into cleared public/build and commits as github-actions[bot]. Watched sources are `packages/core/**`, `packages/react/**`, demo `resources/css/**`, `resources/js/**`, `vite.halogen.config.ts`, `package.json`, and root `package.json`, `package-lock.json`, `.node-version`. Its GITHUB_TOKEN push starts no workflow run, including its own.
+
+### Checks
+
+After core/renderer changes, rebuild full hashed dist and demo theme, reviewing visual baselines for appearance changes. Root check covers neutrality, Knip, cargo-machete and workspace checks. Renderer check covers format/lint, strings, UI SDK agent-attribute absence in binary-marked dist, replaced-library names across maintained paths, unsupported data-selected variants, registry output and arbitrary values. `ui:check` compares files with live shadcn registry output and can fail without local changes when the registry moves: regenerate with the pinned CLI and review, without hand-editing output or reverting generated fixes. Configured exclusions cover historical roadmap/research, changelogs, fonts and screenshots. E2E lint enforces semantic selectors and its hook allowlist; types:check includes page-map proofs.
 
 ### Tests
 
@@ -415,4 +444,4 @@ Read UI SDK release notes since the pin, P58 Gaps and linked issues. Pin identic
 
 Verify the shadcn release, inspect `add --diff`, regenerate untouched wrappers with `--overwrite`, and align ui:check/stack commands. `info --json` must identify ui-sdk. Regenerate/review registry mismatches. Use public APIs to adapt callers and remove workarounds for resolved issues with their Gaps entries, boot refusals and workaround-only tests. Retain behavioral regression tests. Reassess Number Input requirements and other Gaps against the release rather than assuming coverage.
 
-Run root check/types/test/build, budgets and testing-halogen E2E/axe/visual checks. Inspect changed images, rebuild dist/theme/baselines and record measured budget reasons. Rewrite this skill in full under AGENTS.md and describe the upgrade in CHANGELOG.md. For TanStack Table, bump the package, run npm install, include both locks and reread the installed table-state skill.
+Run root build/check/types/test, budgets and testing-halogen E2E/axe/visual checks against the local build. Inspect changed images and update intended baselines. Keep dist/theme/asset output through tests and E2E, then restore it immediately before committing under Build output and CI. Record measured budget reasons. Rewrite this skill in full under AGENTS.md and describe the upgrade in CHANGELOG.md. For TanStack Table, bump the package, run npm install, include both locks and reread the installed table-state skill.

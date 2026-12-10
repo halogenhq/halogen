@@ -24,7 +24,7 @@ use crate::{Notification, Panel, Resource};
 /// It goes back with a toast: the save's, or, on a version conflict, one that tells the record
 /// changed. A policy that denies the write is a `403`, a column that the user's table doesn't edit
 /// is a `404`, and an invalid value is a `422` with the field's error, so that the cell rolls back.
-pub async fn update<U: PanelUser, I: PanelId>(
+pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, column))): Params<Segments<(String, String, String)>>,
@@ -32,10 +32,10 @@ pub async fn update<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
     let schema = editable_column(&**resource, &user, &column).await?;
-    if resource.is_table_read_only(&user).await? {
+    if resource.schema().is_table_read_only(&user).await? {
         return Err(laravel::abort(403));
     }
-    let (_, access) = resource.form_for(&user).await?;
+    let (_, access) = resource.schema().form_for(&user).await?;
     if access.is_locked(&column) {
         return Err(laravel::abort(403));
     }
@@ -56,9 +56,11 @@ pub async fn update<U: PanelUser, I: PanelId>(
     save_alone(vec![column]);
     let related = panel.related_resources(&**resource);
     let updated = resource
+        .writes()
+        .ok_or_else(|| laravel::abort(404))?
         .update(&user, &key, input, &related, panel.database_transactions)
         .await;
-    let label = resource.schema().model_label;
+    let label = resource.schema().declared().model_label;
     let toast = match updated {
         Ok(Update::Saved(saved)) => {
             let message = panel.trans("resources.notifications.saved", &[("label", &label)]);
@@ -85,7 +87,7 @@ async fn editable_column<U: PanelUser>(
     user: &U,
     name: &str,
 ) -> laravel::Result<BuiltinColumn> {
-    let schema = resource.index_schema(Some(user), &[]).await?;
+    let schema = resource.schema().index_schema(Some(user), &[]).await?;
     schema
         .table
         .columns

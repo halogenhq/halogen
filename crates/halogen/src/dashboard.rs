@@ -278,12 +278,13 @@ impl<D: Dashboard> RegisteredDashboard<D> {
             ) else {
                 continue;
             };
-            if !related.can_view_any(Some(user)).await? {
+            if !related.authorization().can_view_any(Some(user)).await? {
                 continue;
             }
             let label = match value {
                 Value::Array(keys) => OptionLabel::Options(
                     related
+                        .reads()
                         .record_options_for(user, options, keys)
                         .await?
                         .into_iter()
@@ -291,6 +292,7 @@ impl<D: Dashboard> RegisteredDashboard<D> {
                         .collect(),
                 ),
                 key => match related
+                    .reads()
                     .record_options_for(user, options, std::slice::from_ref(key))
                     .await?
                     .into_iter()
@@ -370,12 +372,12 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
                 let Some((_, related)) = self.related(panel).into_iter().find(|(name, _)| *name == field) else {
                     return Err(laravel::abort(404));
                 };
-                if !related.can_view_any(Some(user)).await? {
+                if !related.authorization().can_view_any(Some(user)).await? {
                     return Err(laravel::abort(403));
                 }
                 let mut options: RecordOptions = options.clone();
                 options.set_search(search);
-                return related.record_options(user, &options).await;
+                return related.reads().record_options(user, &options).await;
             }
             match self.filters.dependent_options(field, parent).await? {
                 Some(options) => Ok(options),

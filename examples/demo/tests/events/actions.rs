@@ -12,7 +12,7 @@ use halogen::events::RecordCreated;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{ActionDefinition, BulkAction, Notification, Resource, Status};
+use halogen::{ActionDefinition, BulkAction, Notification, ResourceActions, Status};
 use laravel::auth::Access;
 use laravel::db::Json;
 use laravel::event;

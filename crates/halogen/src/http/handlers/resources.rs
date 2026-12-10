@@ -40,7 +40,7 @@ use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage,
 /// A table that is read-only for the user lists its records without their record actions, bulk
 /// actions and versions, so that no row offers an action or a selection. A panel with
 /// [`guest_access`](Panel::guest_access) lists them to guests as well (see [`guest_list`]).
-pub async fn index<U: PanelUser, I: PanelId>(
+pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Params(Segments(slug)): Params<Segments<String>>,
     request: Request,
@@ -68,7 +68,7 @@ async fn list<U: PanelUser>(
     }
     let query_string = request.uri().query().unwrap_or_default();
     let query = applied(TableQuery::parse(query_string), &schema.table).with_defaults(&schema.table, query_string);
-    if !resource.can_view_any(Some(&user)).await? {
+    if !resource.authorization().can_view_any(Some(&user)).await? {
         // Listing the records fails with the policy's denial and its message.
         records(&resource, Some(&user), &query).await?;
     }
@@ -93,7 +93,7 @@ async fn list<U: PanelUser>(
     let expansion = expansion_prop(Some(&user), &resource, query_string);
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Index);
     let saved_views = saved_views::prop(panel, &user, &resource, &schema.table);
-    let simple = resource.is_simple();
+    let simple = resource.identity().is_simple();
     let record_modal = match simple {
         true => record_modal_prop(panel, &user, &resource, query_string),
         false => inertia::null(),
@@ -110,7 +110,7 @@ async fn list<U: PanelUser>(
         true => crate::broadcast::records_listeners(
             &panel.channel_path(),
             crate::tenancy::current_segment().as_deref(),
-            resource.slug(),
+            resource.identity().slug(),
         )?,
         false => Vec::new(),
     };
@@ -155,7 +155,7 @@ async fn list<U: PanelUser>(
                 true => live(tab_counts, &listeners),
                 false => tab_counts,
             },
-            canCreate => inertia::lazy(async move || resource.can_create(&user).await),
+            canCreate => inertia::lazy(async move || resource.authorization().can_create(&user).await),
             headerActions => header_actions,
             actionStates => action_states,
             actionModal => action_modal,
@@ -186,7 +186,7 @@ async fn guest_list<U: PanelUser>(
     resource: Arc<dyn Resource<U>>,
     request: &Request,
 ) -> laravel::Result<Response> {
-    if !resource.can_view_any(None).await? {
+    if !resource.authorization().can_view_any(None).await? {
         return deny_guest(panel, request, laravel::abort(403));
     }
     let (schema, _, schema_prop) = once_schema(
@@ -241,7 +241,7 @@ async fn guest_list<U: PanelUser>(
         savedViews => inertia::null(),
         headerWidgets => Vec::<schema::Widget>::new(),
         footerWidgets => Vec::<schema::Widget>::new(),
-        simple => resource.is_simple(),
+        simple => resource.identity().is_simple(),
     };
     Ok(inertia::render(PageComponent::ResourcesIndex, props)
         .without_ssr()
@@ -254,7 +254,7 @@ async fn guest_list<U: PanelUser>(
 async fn guest_schema<U: PanelUser>(resource: &dyn Resource<U>) -> laravel::Result<schema::Resource> {
     let mut schema = schema::Resource {
         form: schema::Form::default(),
-        ..resource.index_schema(None, &[]).await?
+        ..resource.schema().index_schema(None, &[]).await?
     };
     without_actions(&mut schema.table);
     schema
@@ -348,10 +348,11 @@ fn records<U: PanelUser>(
 ) -> impl Future<Output = laravel::Result<Arc<IndexRecords>>> + Send + 'static {
     let inputs = (Arc::clone(resource), user.cloned(), query.clone());
     memo::once(
-        resource.slug().to_owned(),
+        resource.identity().slug().to_owned(),
         inputs,
         |(resource, user, query)| async move {
             resource
+                .reads()
                 .index(user.as_ref(), query, Narrowing::default())
                 .await
                 .map(Arc::new)
@@ -413,6 +414,7 @@ fn expansion_prop<U: PanelUser>(user: Option<&U>, resource: &Arc<dyn Resource<U>
     inertia::optional(async move || {
         let key = key.ok_or_else(|| laravel::abort(404))?;
         resource
+            .reads()
             .expansion(user.as_ref(), &key)
             .await?
             .ok_or_else(|| laravel::abort(404))
@@ -425,9 +427,9 @@ fn header_props<U: PanelUser>(resource: &Arc<dyn Resource<U>>, user: &U, page: R
     let header = || {
         let inputs = (Arc::clone(resource), user.clone());
         memo::once(
-            (resource.slug().to_owned(), page),
+            (resource.identity().slug().to_owned(), page),
             inputs,
-            move |(resource, user)| async move { resource.page_header_for(&user, page).await.map(Arc::new) },
+            move |(resource, user)| async move { resource.schema().page_header_for(&user, page).await.map(Arc::new) },
         )
     };
     let (actions, states): (_, _) = (header(), header());
@@ -441,7 +443,7 @@ fn header_props<U: PanelUser>(resource: &Arc<dyn Resource<U>>, user: &U, page: R
 /// as the resource's `page_heading` sets it.
 fn heading_prop<U: PanelUser>(user: &U, resource: &Arc<dyn Resource<U>>, page: HeadingPage<'static>) -> Prop {
     let (user, resource) = (user.clone(), Arc::clone(resource));
-    inertia::lazy(async move || resource.page_heading(&user, page).await)
+    inertia::lazy(async move || resource.navigation().page_heading(&user, page).await)
 }
 
 /// The sub-navigation of the cluster that `resource` joins, on its page, when the page shows no
@@ -452,8 +454,8 @@ fn cluster_navigation_prop<U: PanelUser>(
     resource: &Arc<dyn Resource<U>>,
     free: bool,
 ) -> Option<Prop> {
-    let cluster = resource.cluster().filter(|_| free)?;
-    let (panel, user, path) = (panel.clone(), user.clone(), resource.slug().to_owned());
+    let cluster = resource.identity().cluster().filter(|_| free)?;
+    let (panel, user, path) = (panel.clone(), user.clone(), resource.identity().slug().to_owned());
     Some(inertia::lazy(async move || {
         member_sub_navigation(&panel, &user, Some(cluster), &path).await
     }))
@@ -481,10 +483,10 @@ fn record_modal_prop<U: PanelUser>(
     let (panel, user, resource) = (panel.clone(), user.clone(), Arc::clone(resource));
     let modal = async move || {
         let Some(key) = key else {
-            if !resource.can_create(&user).await? {
+            if !resource.authorization().can_create(&user).await? {
                 return Err(laravel::abort(403));
             }
-            let form = resource.create_form_for(&user, Map::new()).await?;
+            let form = resource.schema().create_form_for(&user, Map::new()).await?;
             let (schema, access) = with_form(&*resource, &user, form).await?;
             let labels = default_labels(&panel, &user, &*resource, &schema, &access).await?;
             return Ok(schema::props::RecordModal {
@@ -497,12 +499,12 @@ fn record_modal_prop<U: PanelUser>(
             can_view,
             locked_form,
             ..
-        } = resource.edit_record(&user, &key).await?;
-        hydrate_extra_inputs(&resource.form_fields(), &mut record)?;
+        } = resource.reads().edit_record(&user, &key).await?;
+        hydrate_extra_inputs(&resource.schema().form_fields(), &mut record)?;
         let (schema, access) = visible_schema(&*resource, &user).await?;
         hide_fields(&access, &mut record);
         let labels = option_labels(&panel, &user, &*resource, &schema, &record, Operation::Edit).await?;
-        let urls = file_urls(resource.form_fields(), &record, can_view).await?;
+        let urls = file_urls(resource.schema().form_fields(), &record, can_view).await?;
         Ok(schema::props::RecordModal {
             record: Some(serde_json::from_value(record)?),
             option_labels: serde_json::from_value(Value::Object(labels))?,
@@ -530,15 +532,15 @@ async fn tab_counts<U: PanelUser>(
             filters: BTreeMap::from([(TAB.to_owned(), FilterValue::One(tab.clone()))]),
             ..TableQuery::default()
         };
-        counts.insert(tab, resource.count(user, query).await?);
+        counts.insert(tab, resource.reads().count(user, query).await?);
     }
     Ok(counts)
 }
 
 /// The create page, under the policy's `create`, with its header's actions. Its URL's `fill[..]`
-/// starts fields with values, as `?fill[post_id]=12`, which `Resource::create_form_for` keeps or
+/// starts fields with values, as `?fill[post_id]=12`, which `ResourceSchema::create_form_for` keeps or
 /// leaves out.
-pub async fn create<U: PanelUser, I: PanelId>(
+pub(crate) async fn create<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(slug)): Params<Segments<String>>,
@@ -555,14 +557,14 @@ async fn create_page<U: PanelUser>(
     resource: Arc<dyn Resource<U>>,
     request: &Request,
 ) -> laravel::Result<Page> {
-    if !resource.has_create_page() {
+    if !resource.authorization().has_create_page() {
         return Err(laravel::abort(404));
     }
-    if !resource.can_create(&user).await? {
+    if !resource.authorization().can_create(&user).await? {
         return Err(laravel::abort(403));
     }
     let fill = bracketed(request.uri().query().unwrap_or_default(), "fill");
-    let form = resource.create_form_for(&user, fill).await?;
+    let form = resource.schema().create_form_for(&user, fill).await?;
     let (schema, access, schema_prop) = once_schema(panel, &*resource, with_form(&*resource, &user, form).await?)?;
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Create);
     let form_actions = form_action_runs::states(&*resource, &user, Operation::Create, None).await?;
@@ -587,7 +589,7 @@ async fn create_page<U: PanelUser>(
 /// The query string of a create: `_another=1` returns to a blank create form, as "Create & create
 /// another" asks.
 #[laravel::query]
-pub struct StoreQuery {
+pub(crate) struct StoreQuery {
     #[serde(rename = "_another")]
     #[default]
     another: bool,
@@ -595,7 +597,7 @@ pub struct StoreQuery {
 
 /// Creates a record, or answers a Precognition request, which validates the create's input and
 /// writes nothing (D29).
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(slug)): Params<Segments<String>>,
@@ -615,15 +617,19 @@ async fn store_record<U: PanelUser>(
     query: StoreQuery,
     input: Map<String, Value>,
 ) -> laravel::Result<Response> {
-    let slug = resource.slug();
+    let slug = resource.identity().slug();
     let related = panel.related_resources(resource);
-    let stored = resource.store(user, input, &related, panel.database_transactions).await;
+    let stored = resource
+        .writes()
+        .ok_or_else(|| laravel::abort(404))?
+        .store(user, input, &related, panel.database_transactions)
+        .await;
     if Precognition::current().is_some() {
         return precognition::respond(stored);
     }
     let toast = |saved: &SavedRecord| saved_toast(panel, resource, saved, "resources.notifications.created");
     // A simple resource's modal saved from the list, which it goes back to, or creates another in.
-    if resource.is_simple() {
+    if resource.identity().is_simple() {
         return respond_with(panel, stored, toast, |_| Redirect::back());
     }
     respond_with(panel, stored, toast, |saved| {
@@ -639,7 +645,7 @@ async fn store_record<U: PanelUser>(
 /// its `update` when the resource declares no `view`, with its header's actions, `EditAction` by
 /// default, and its relation managers, read-only. Each lazy section of the infolist loads its entries as the optional
 /// prop `lazyEntries.<key>`.
-pub async fn show<U: PanelUser, I: PanelId>(
+pub(crate) async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Params(Segments((slug, key))): Params<Segments<(String, String)>>,
     request: Request,
@@ -651,6 +657,7 @@ pub async fn show<U: PanelUser, I: PanelId>(
         None => return Err(laravel::abort(401)),
     };
     let record = resource
+        .reads()
         .view_record(Some(&user), &key, &panel.entry_resources(&**resource))
         .await?;
     let page = record_page(&panel, &user, resource, &key, &request, record, Operation::View).await?;
@@ -675,7 +682,7 @@ async fn guest_record_page<U: PanelUser>(
         entry_urls,
         infolist,
         ..
-    } = match resource.view_record(None, key, &related).await {
+    } = match resource.reads().view_record(None, key, &related).await {
         Ok(record) => record,
         Err(denial) => return deny_guest(panel, request, denial),
     };
@@ -693,7 +700,7 @@ async fn guest_record_page<U: PanelUser>(
         let prop = format!("lazyEntries.{section}");
         let entries = inertia::optional(async move || {
             let related = panel.entry_resources(&*resource);
-            resource.lazy_entries(None, &key, &section, &related).await
+            resource.reads().lazy_entries(None, &key, &section, &related).await
         });
         props = props.with(prop, entries);
     }
@@ -714,14 +721,14 @@ async fn guest_record_page<U: PanelUser>(
 
 /// The edit page, under the policy's `update`, with its header's actions, `ViewAction` and
 /// `DeleteAction` by default, and its relation managers.
-pub async fn edit<U: PanelUser, I: PanelId>(
+pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key))): Params<Segments<(String, String)>>,
     request: Request,
 ) -> laravel::Result<Page> {
     let resource = panel.find(&slug)?;
-    let record = resource.edit_record(&user, &key).await?;
+    let record = resource.reads().edit_record(&user, &key).await?;
     record_page(&panel, &user, resource, &key, &request, record, Operation::Edit).await
 }
 
@@ -741,7 +748,7 @@ async fn record_page<U: PanelUser>(
     operation: Operation,
 ) -> laravel::Result<Page> {
     // A simple resource edits its records in its list's modal.
-    if operation == Operation::Edit && resource.is_simple() {
+    if operation == Operation::Edit && resource.identity().is_simple() {
         return Err(laravel::abort(404));
     }
     let FormRecord {
@@ -754,7 +761,7 @@ async fn record_page<U: PanelUser>(
         locked_form,
         infolist,
     } = record;
-    hydrate_extra_inputs(&resource.form_fields(), &mut record)?;
+    hydrate_extra_inputs(&resource.schema().form_fields(), &mut record)?;
     let (mut visible, access) = match locked_form.filter(|_| operation == Operation::Edit) {
         Some(locked) => with_form(&**resource, user, locked).await?,
         None => visible_schema(&**resource, user).await?,
@@ -777,7 +784,10 @@ async fn record_page<U: PanelUser>(
                 );
                 let entries = inertia::optional(async move || {
                     let related = panel.entry_resources(&*resource);
-                    resource.lazy_entries(Some(&user), &key, &section, &related).await
+                    resource
+                        .reads()
+                        .lazy_entries(Some(&user), &key, &section, &related)
+                        .await
                 });
                 props = props.with(prop, entries);
             }
@@ -788,7 +798,8 @@ async fn record_page<U: PanelUser>(
             let labels =
                 inertia::lazy(async move || option_labels(&panel, &user, &*labelled, &schema, &shown, operation).await);
             let (resource, shown) = (Arc::clone(resource), record.clone());
-            let file_urls = inertia::lazy(async move || file_urls(resource.form_fields(), &shown, can_view).await);
+            let file_urls =
+                inertia::lazy(async move || file_urls(resource.schema().form_fields(), &shown, can_view).await);
             props = props.with("optionLabels", labels).with("fileUrls", file_urls);
         }
     }
@@ -809,29 +820,29 @@ async fn record_page<U: PanelUser>(
         RecordPage::Edit => Location::Record(WidgetPage::Edit, key.to_owned()),
     };
     let widgets = resource_props(panel, user, &**resource, location, query_string).await?;
-    if !resource.sub_navigation().is_empty() {
+    if !resource.navigation().sub_navigation().is_empty() {
         let active = match page {
             RecordPage::View => ActivePage::View,
             RecordPage::Edit => ActivePage::Edit,
         };
         let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
         let items = inertia::lazy(async move || {
-            let owner = resource.owner(&user, &key, page).await?;
+            let owner = resource.authorization().owner(&user, &key, page).await?;
             sub_navigation(&panel, &user, &*resource, owner.record(), &key, active).await
         });
         props = props.with("subNavigation", items);
     } else if let Some(items) = cluster_navigation_prop(panel, user, resource, true) {
         props = props.with("subNavigation", items);
     }
-    if resource.has_record_headings() {
+    if resource.navigation().has_record_headings() {
         let (user, resource, key) = (user.clone(), Arc::clone(resource), key.to_owned());
         let heading = inertia::lazy(async move || {
-            let owner = resource.owner(&user, &key, page).await?;
+            let owner = resource.authorization().owner(&user, &key, page).await?;
             let page = match page {
                 RecordPage::View => HeadingPage::View(owner.record()),
                 RecordPage::Edit => HeadingPage::Edit(owner.record()),
             };
-            resource.page_heading(&user, page).await
+            resource.navigation().page_heading(&user, page).await
         });
         props = props.with("heading", heading);
     }
@@ -839,7 +850,8 @@ async fn record_page<U: PanelUser>(
     // who else has the record open.
     let record = match operation {
         Operation::Edit => {
-            let (record, presence) = crate::broadcast::edit_record(panel, resource.slug(), &record_key, record);
+            let (record, presence) =
+                crate::broadcast::edit_record(panel, resource.identity().slug(), &record_key, record);
             if let Some(presence) = presence {
                 props = props.with("presence", presence);
             }
@@ -878,11 +890,11 @@ pub(super) async fn form_schema<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
 ) -> laravel::Result<(schema::Resource, FieldAccess)> {
-    let (form, access) = resource.form_for(user).await?;
-    let actions = resource.table_actions_for(user).await?;
+    let (form, access) = resource.schema().form_for(user).await?;
+    let actions = resource.schema().table_actions_for(user).await?;
     let mut schema = schema::Resource {
         form,
-        ..resource.schema()
+        ..resource.schema().declared()
     };
     schema.table.record_actions = actions.record_actions;
     schema.table.toolbar_actions = actions.toolbar_actions;
@@ -903,7 +915,7 @@ pub(crate) async fn visible_schema<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
 ) -> laravel::Result<(schema::Resource, FieldAccess)> {
-    with_form(resource, user, resource.form_for(user).await?).await
+    with_form(resource, user, resource.schema().form_for(user).await?).await
 }
 
 /// The resource's schema as [`visible_schema`] gives it, with `form` as the user may see it. A
@@ -916,7 +928,7 @@ async fn with_form<U: PanelUser>(
 ) -> laravel::Result<(schema::Resource, FieldAccess)> {
     let mut schema = schema::Resource {
         form,
-        ..resource.index_schema(Some(user), &[]).await?
+        ..resource.schema().index_schema(Some(user), &[]).await?
     };
     if schema.table.read_only {
         without_actions(&mut schema.table);
@@ -957,11 +969,11 @@ pub(super) async fn refuse_read_only<U: PanelUser>(
     action: &str,
     run: Run,
 ) -> laravel::Result<()> {
-    if !resource.is_table_read_only(user).await? {
+    if !resource.schema().is_table_read_only(user).await? {
         return Ok(());
     }
     let first = action.split('.').next().unwrap_or_default();
-    let headers = resource.page_headers();
+    let headers = resource.schema().page_headers();
     let pages = match run {
         Run::Record => vec![&headers.edit, &headers.view],
         Run::NoRecord => vec![&headers.index, &headers.create, &headers.edit, &headers.view],
@@ -998,7 +1010,7 @@ fn once_schema<U: PanelUser>(
     resource: &dyn Resource<U>,
     (mut schema, access): (schema::Resource, FieldAccess),
 ) -> laravel::Result<(schema::Resource, FieldAccess, Prop)> {
-    if let Some(cluster) = resource.cluster() {
+    if let Some(cluster) = resource.identity().cluster() {
         schema.breadcrumbs.insert(0, cluster.breadcrumb(panel));
     }
     schema.table.live = match panel.broadcasting {
@@ -1034,12 +1046,19 @@ fn filters_prop<U: PanelUser>(
     let (panel, user, resource) = (panel.clone(), user.clone(), Arc::clone(resource));
     inertia::lazy(async move || {
         let mut related = Vec::new();
-        for (column, _) in resource.relationships() {
+        for (column, _) in resource.identity().relationships() {
             if let Some(found) = panel.related(&user, &*resource, column).await? {
                 related.push((column, found));
             }
         }
-        Ok::<_, laravel::Error>(resource.index_schema(Some(&user), &related).await?.table.filters)
+        Ok::<_, laravel::Error>(
+            resource
+                .schema()
+                .index_schema(Some(&user), &related)
+                .await?
+                .table
+                .filters,
+        )
     })
 }
 
@@ -1057,7 +1076,7 @@ pub(super) async fn option_labels<U: PanelUser>(
     operation: Operation,
 ) -> laravel::Result<Map<String, Value>> {
     let mut labels = Map::new();
-    for (field, _) in resource.relationships() {
+    for (field, _) in resource.identity().relationships() {
         // A field that the user may not see has no value in the record.
         let Some(value) = record.get(field) else {
             continue;
@@ -1082,6 +1101,7 @@ pub(super) async fn option_labels<U: PanelUser>(
             value => std::slice::from_ref(value),
         };
         let mut options = resource
+            .reads()
             .relationship_options_for(user, field, related, keys)
             .await?
             .into_iter()
@@ -1097,7 +1117,7 @@ pub(super) async fn option_labels<U: PanelUser>(
     }
     let mut chosen: BTreeMap<String, (&RecordOptions, Vec<Value>)> = BTreeMap::new();
     if let Some(record) = record.as_object() {
-        for item in item_fields(resource.form_fields(), record) {
+        for item in item_fields(resource.schema().form_fields(), record) {
             let (Some(options), Some(value)) = (item.field.relationship(), item.values.get(item.field.name())) else {
                 continue;
             };
@@ -1112,10 +1132,11 @@ pub(super) async fn option_labels<U: PanelUser>(
         let Some(related) = related else {
             continue;
         };
-        if values.is_empty() || !related.can_view_any(Some(user)).await? {
+        if values.is_empty() || !related.authorization().can_view_any(Some(user)).await? {
             continue;
         }
         let options = related
+            .reads()
             .record_options_for(user, options, &values)
             .await?
             .into_iter()
@@ -1144,7 +1165,7 @@ pub(super) async fn default_labels<U: PanelUser>(
 /// [`SaveSectionAction`](crate::action::SaveSectionAction) asks, and `_autosave=1` is the save
 /// that the edit page makes on its own when its resource autosaves. Both stay on the edit page.
 #[laravel::query]
-pub struct UpdateQuery {
+pub(crate) struct UpdateQuery {
     #[serde(rename = "_section")]
     #[default]
     section: bool,
@@ -1157,7 +1178,7 @@ pub struct UpdateQuery {
 /// writes nothing (D29). A section's save validates and writes the fields of its input alone, and
 /// leaves the others as they are. An autosave shows no toast, since the form's bar says it saved,
 /// and neither hook nor panel sends it elsewhere.
-pub async fn update<U: PanelUser, I: PanelId>(
+pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key))): Params<Segments<(String, String)>>,
@@ -1178,7 +1199,7 @@ async fn update_record<U: PanelUser>(
     query: UpdateQuery,
     mut input: Map<String, Value>,
 ) -> laravel::Result<Response> {
-    let slug = resource.slug();
+    let slug = resource.identity().slug();
     let related = panel.related_resources(resource);
     if query.section {
         save_alone(input.keys().cloned().collect());
@@ -1187,11 +1208,15 @@ async fn update_record<U: PanelUser>(
         // Validating isn't saving, so a save since the page opened is no conflict yet.
         input.remove("version");
         let updated = resource
+            .writes()
+            .ok_or_else(|| laravel::abort(404))?
             .update(user, key, input, &related, panel.database_transactions)
             .await;
         return precognition::respond(updated);
     }
     let updated = resource
+        .writes()
+        .ok_or_else(|| laravel::abort(404))?
         .update(user, key, input, &related, panel.database_transactions)
         .await;
     // A conflict goes back to the edit page, never as a 409 or a 423: Inertia reads a 409 as a
@@ -1202,7 +1227,7 @@ async fn update_record<U: PanelUser>(
             Ok(saved)
         }
         Ok(Update::Conflict(mut conflict)) => {
-            resource.form_for(user).await?.1.hide_in(&mut conflict.theirs);
+            resource.schema().form_for(user).await?.1.hide_in(&mut conflict.theirs);
             inertia::flash("conflict", conflict)?;
             return Ok(Redirect::back().into_response());
         }
@@ -1212,7 +1237,7 @@ async fn update_record<U: PanelUser>(
         true => None,
         false => saved_toast(panel, resource, saved, "resources.notifications.saved"),
     };
-    if resource.is_simple() {
+    if resource.identity().is_simple() {
         return respond_with(panel, saved, toast, |_| Redirect::back());
     }
     respond_with(panel, saved, toast, |saved| {
@@ -1252,7 +1277,12 @@ pub async fn replicated<U: PanelUser>(resource: &dyn Resource<U>, saved: SavedRe
         Some(toast) => ActionResult::notify(toast),
         None => ActionResult::none(),
     };
-    Ok(result.redirect(saved_url(&panel, resource.slug(), &saved, RedirectPage::Edit)))
+    Ok(result.redirect(saved_url(
+        &panel,
+        resource.identity().slug(),
+        &saved,
+        RedirectPage::Edit,
+    )))
 }
 
 /// The toast of a saved record: the one that the resource's hook gives, or else `message`, which
@@ -1266,7 +1296,7 @@ fn saved_toast<U: PanelUser>(
     if let Some(notification) = &saved.notification {
         return notification.clone();
     }
-    let schema = resource.schema();
+    let schema = resource.schema().declared();
     let label = panel.trans(message, &[("label", &schema.model_label)]).upper_first();
     let mut toast = Notification::new(label).status(Status::Success);
     if let Some(title) = &saved.title {
@@ -1352,7 +1382,7 @@ pub(super) fn respond_with<U: PanelUser, T>(
 /// parent's resource and under its policy's `view`, then binds the nested resource to it, whose
 /// reads and writes reach the parent record's related records alone: a record of another parent is a
 /// `404`, as an unknown one is.
-pub mod nested {
+pub(crate) mod nested {
     use super::*;
     use crate::relation_manager::Owner;
     use crate::resource::ParentRecord;
@@ -1366,16 +1396,16 @@ pub mod nested {
         nested: &Arc<dyn Resource<U>>,
         owner: Owner,
     ) -> laravel::Result<Arc<dyn Resource<U>>> {
-        crate::resource::bind_parent(nested.slug(), key);
-        let path = format!("{}/{}", parent.slug(), key_segment(key));
-        let cluster = parent.cluster().map(|cluster| cluster.breadcrumb(panel));
+        crate::resource::bind_parent(nested.identity().slug(), key);
+        let path = format!("{}/{}", parent.identity().slug(), key_segment(key));
+        let cluster = parent.identity().cluster().map(|cluster| cluster.breadcrumb(panel));
         let breadcrumbs = cluster.into_iter().chain([
             schema::Breadcrumb {
-                title: parent.navigation_label().to_owned(),
-                url: Some(panel.url(&format!("/{}", parent.slug()))),
+                title: parent.navigation().navigation_label().to_owned(),
+                url: Some(panel.url(&format!("/{}", parent.identity().slug()))),
             },
             schema::Breadcrumb {
-                title: parent.record_title(owner.record())?,
+                title: parent.identity().record_title(owner.record())?,
                 url: Some(panel.url(&format!("/{path}"))),
             },
         ]);
@@ -1397,7 +1427,7 @@ pub mod nested {
     ) -> laravel::Result<Arc<dyn Resource<U>>> {
         let parent = panel.find(slug)?;
         let nested = panel.find_nested(&**parent, page).ok_or_else(|| laravel::abort(404))?;
-        let owner = parent.owner(user, key, RecordPage::View).await?;
+        let owner = parent.authorization().owner(user, key, RecordPage::View).await?;
         nest(panel, &**parent, key, nested, owner)
     }
 
@@ -1413,7 +1443,7 @@ pub mod nested {
     }
 
     /// The nested resource's create page, `GET {panel}/{resource}/{key}/{page}/create`.
-    pub async fn create<U: PanelUser, I: PanelId>(
+    pub(crate) async fn create<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,
@@ -1425,7 +1455,7 @@ pub mod nested {
 
     /// Creates a record of the nested resource under its parent record, `POST
     /// {panel}/{resource}/{key}/{page}`, whose relation to the parent the create fills in.
-    pub async fn store<U: PanelUser, I: PanelId>(
+    pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,
@@ -1437,7 +1467,7 @@ pub mod nested {
     }
 
     /// The View page of a record of the nested resource, `GET {panel}/{resource}/{key}/{page}/{record}`.
-    pub async fn show<U: PanelUser, I: PanelId>(
+    pub(crate) async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, page, record))): Params<Segments<(String, String, String, String)>>,
@@ -1445,25 +1475,26 @@ pub mod nested {
     ) -> laravel::Result<Page> {
         let nested = bound(&panel, &user, &slug, &key, &page).await?;
         let shown = nested
+            .reads()
             .view_record(Some(&user), &record, &panel.entry_resources(&*nested))
             .await?;
         record_page(&panel, &user, &nested, &record, &request, shown, Operation::View).await
     }
 
     /// The edit page of a record of the nested resource, `GET {panel}/{resource}/{key}/{page}/{record}/edit`.
-    pub async fn edit<U: PanelUser, I: PanelId>(
+    pub(crate) async fn edit<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, page, record))): Params<Segments<(String, String, String, String)>>,
         request: Request,
     ) -> laravel::Result<Page> {
         let nested = bound(&panel, &user, &slug, &key, &page).await?;
-        let edited = nested.edit_record(&user, &record).await?;
+        let edited = nested.reads().edit_record(&user, &record).await?;
         record_page(&panel, &user, &nested, &record, &request, edited, Operation::Edit).await
     }
 
     /// Updates a record of the nested resource, `PATCH {panel}/{resource}/{key}/{page}/{record}`.
-    pub async fn update<U: PanelUser, I: PanelId>(
+    pub(crate) async fn update<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, page, record))): Params<Segments<(String, String, String, String)>>,
@@ -1477,7 +1508,7 @@ pub mod nested {
     /// Runs a record action on a record of the nested resource,
     /// `POST {panel}/{resource}/{key}/{page}/{record}/actions/{action}`, as
     /// [`action_runs::store`](super::action_runs::store) runs one.
-    pub async fn run_action<U: PanelUser, I: PanelId>(
+    pub(crate) async fn run_action<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, page, record, action))): Params<Segments<FiveSegments>>,

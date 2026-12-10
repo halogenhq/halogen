@@ -274,7 +274,7 @@ async fn resource_channel_access<U: PanelUser, I: PanelId>(
         return Ok(false);
     }
     if let Some(resource) = find(&panel, &resource) {
-        return resource.can_view_any(Some(&user)).await;
+        return resource.authorization().can_view_any(Some(&user)).await;
     }
     match panel.pages.iter().find(|page| segment(page.slug()) == resource) {
         Some(page) if page.has_discussions() => page.can_access(&user).await,
@@ -319,11 +319,11 @@ async fn may_open<U: PanelUser>(panel: &AnyPanel<U>, user: &U, resource: &str, k
     let Some(resource) = find(panel, resource) else {
         return Ok(false);
     };
-    let Some(route_key) = resource.route_key_of(user, key).await? else {
+    let Some(route_key) = resource.identity().route_key_of(user, key).await? else {
         return Ok(false);
     };
     for page in [RecordPage::View, RecordPage::Edit] {
-        if resource.owner(user, &route_key, page).await.is_ok() {
+        if resource.authorization().owner(user, &route_key, page).await.is_ok() {
             return Ok(true);
         }
     }
@@ -344,7 +344,7 @@ fn find<'a, U>(panel: &'a AnyPanel<U>, segment_of: &str) -> Option<&'a Arc<dyn R
     panel
         .resources
         .iter()
-        .find(|resource| segment(resource.slug()) == segment_of)
+        .find(|resource| segment(resource.identity().slug()) == segment_of)
 }
 
 /// How the browser connects to the panel's Reverb server, from the application's default broadcast

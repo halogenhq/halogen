@@ -35,6 +35,10 @@ use crate::resource::{
     Abilities, BoxFuture, FormRecord, IndexRecords, Labels, Narrowing, PageHeaders, RecordOptions, RecordPage,
     SavedRecord, TableActions, TableQuery, Update, edit_attributes, index_attributes, version_token,
 };
+use crate::resource::{
+    ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceIdentity, ResourceNavigation, ResourceReads,
+    ResourceSchema, ResourceTenancy, ResourceWrites,
+};
 use crate::schema::{self, BuiltinActionName, Icon, Version, Width};
 use crate::table::{RecordUrl, Row, SortDirection, SourceQuery, Table, TableSource};
 use crate::trace::Trace;
@@ -639,10 +643,104 @@ impl<R: StoreResource> StoreParts<R> {
 }
 
 impl<R: StoreResource> Resource<R::User> for R {
+    fn identity(&self) -> &dyn ResourceIdentity<R::User> {
+        self
+    }
+
+    fn navigation(&self) -> &dyn ResourceNavigation<R::User> {
+        self
+    }
+
+    fn schema(&self) -> &dyn ResourceSchema<R::User> {
+        self
+    }
+
+    fn reads(&self) -> &dyn ResourceReads<R::User> {
+        self
+    }
+
+    /// A store that neither creates, updates nor deletes records has no writes.
+    fn writes(&self) -> Option<&dyn ResourceWrites<R::User>> {
+        [Capability::Create, Capability::Update, Capability::Delete]
+            .into_iter()
+            .any(StoreParts::<R>::can)
+            .then_some(self)
+    }
+
+    fn authorization(&self) -> &dyn ResourceAuthorization<R::User> {
+        self
+    }
+
+    fn actions(&self) -> &dyn ResourceActions<R::User> {
+        self
+    }
+
+    fn tenancy(&self) -> Option<&dyn ResourceTenancy> {
+        Some(self)
+    }
+
+    fn activity_log(&self) -> Option<&dyn ResourceActivityLog<R::User>> {
+        match self.parts().declaration.activity_log {
+            true => Some(self),
+            false => None,
+        }
+    }
+}
+
+impl<R: StoreResource> ResourceIdentity<R::User> for R {
     fn slug(&self) -> &str {
         &self.parts().labels.slug
     }
 
+    fn labels(&self) -> &Labels {
+        &self.parts().labels
+    }
+
+    fn model(&self) -> TypeId {
+        TypeId::of::<R::Model>()
+    }
+
+    fn problems(&self) -> &[String] {
+        &self.parts().problems
+    }
+
+    fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, crate::macro_support::Inspection>> {
+        None
+    }
+
+    /// The relationship fields of the form, which hold the keys of a model's records.
+    fn relationships(&self) -> Vec<(&'static str, TypeId)> {
+        self.parts()
+            .form()
+            .fields()
+            .filter_map(|field| Some((field.name(), field.relationship()?.model()?)))
+            .collect()
+    }
+
+    fn route_key_of<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, Option<String>> {
+        let _ = (user, key);
+        Box::pin(async { Ok(None) })
+    }
+
+    /// A store has no transaction: the write runs as it is.
+    fn transaction<'a>(&'a self, write: BoxFuture<'a, ()>) -> BoxFuture<'a, ()> {
+        write
+    }
+
+    fn record_title(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<String> {
+        let record = record.downcast_ref::<R::Model>().ok_or_else(|| laravel::abort(500))?;
+        match self.parts().title_of(record)? {
+            Some(title) => Ok(title),
+            None => record_key(record),
+        }
+    }
+
+    fn cluster(&self) -> Option<ClusterInfo> {
+        self.parts().declaration.cluster
+    }
+}
+
+impl<R: StoreResource> ResourceNavigation<R::User> for R {
     fn navigation_label(&self) -> &str {
         &self.parts().labels.navigation_label
     }
@@ -667,8 +765,10 @@ impl<R: StoreResource> Resource<R::User> for R {
         let _ = user;
         None
     }
+}
 
-    fn schema(&self) -> schema::Resource {
+impl<R: StoreResource> ResourceSchema<R::User> for R {
+    fn declared(&self) -> schema::Resource {
         self.parts().schema()
     }
 
@@ -701,35 +801,42 @@ impl<R: StoreResource> Resource<R::User> for R {
         }
     }
 
-    fn model(&self) -> TypeId {
-        TypeId::of::<R::Model>()
+    fn index_schema<'a>(
+        &'a self,
+        user: Option<&'a R::User>,
+        related: &'a [(&'a str, &'a dyn Resource<R::User>)],
+    ) -> BoxFuture<'a, schema::Resource> {
+        let _ = related;
+        Box::pin(async move {
+            let parts = self.parts();
+            let table = parts.table().visible_to(user).await?;
+            let actions = match user {
+                Some(user) => self.table_actions_for(user).await?,
+                None => TableActions::default(),
+            };
+            let mut schema = parts.schema();
+            schema.table = schema::Table {
+                record_actions: actions.record_actions,
+                toolbar_actions: actions.toolbar_actions,
+                ..crate::macro_support::resource_table(&table, parts.declaration.record_title_attribute)
+            };
+            if let Some(infolist) = &parts.declaration.infolist {
+                schema.infolist = Some(infolist.to_schema_for(&infolist.access(user).await?));
+            }
+            Ok(schema)
+        })
     }
 
-    fn problems(&self) -> &[String] {
-        &self.parts().problems
+    fn is_table_read_only<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, bool> {
+        Box::pin(async move { Ok(self.parts().table().visible_to(Some(user)).await?.is_read_only()) })
     }
 
-    fn tenant_ownership(&self) -> crate::tenancy::TenantOwnership {
-        crate::tenancy::TenantOwnership::Store
+    fn relation_managers(&self) -> &[RelationManager<R::User>] {
+        &[]
     }
+}
 
-    fn requires_tenant_subscription(&self) -> Option<bool> {
-        self.parts().declaration.requires_tenant_subscription
-    }
-
-    fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, crate::macro_support::Inspection>> {
-        None
-    }
-
-    /// The relationship fields of the form, which hold the keys of a model's records.
-    fn relationships(&self) -> Vec<(&'static str, TypeId)> {
-        self.parts()
-            .form()
-            .fields()
-            .filter_map(|field| Some((field.name(), field.relationship()?.model()?)))
-            .collect()
-    }
-
+impl<R: StoreResource> ResourceReads<R::User> for R {
     fn relationship_options<'a>(
         &'a self,
         user: &'a R::User,
@@ -799,58 +906,9 @@ impl<R: StoreResource> Resource<R::User> for R {
         Box::pin(async { Ok(false) })
     }
 
-    fn route_key_of<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, Option<String>> {
-        let _ = (user, key);
-        Box::pin(async { Ok(None) })
-    }
-
     fn tree_node<'a>(&'a self, parent: &'a str, key: &'a Value) -> BoxFuture<'a, Option<(String, Value)>> {
         let _ = (parent, key);
         Box::pin(async { Ok(None) })
-    }
-
-    /// A store reads its records for a user, so a guest lists none of them.
-    fn can_view_any<'a>(&'a self, user: Option<&'a R::User>) -> BoxFuture<'a, bool> {
-        Box::pin(async move {
-            match user {
-                Some(user) => Ok(R::check_view_any(user).await?.allowed()),
-                None => Ok(false),
-            }
-        })
-    }
-
-    fn can_create<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, bool> {
-        Box::pin(async move { Ok(self.parts().declaration.pages.create && R::check_create(user).await?.allowed()) })
-    }
-
-    fn has_create_page(&self) -> bool {
-        self.parts().declaration.pages.create
-    }
-
-    fn index_schema<'a>(
-        &'a self,
-        user: Option<&'a R::User>,
-        related: &'a [(&'a str, &'a dyn Resource<R::User>)],
-    ) -> BoxFuture<'a, schema::Resource> {
-        let _ = related;
-        Box::pin(async move {
-            let parts = self.parts();
-            let table = parts.table().visible_to(user).await?;
-            let actions = match user {
-                Some(user) => self.table_actions_for(user).await?,
-                None => TableActions::default(),
-            };
-            let mut schema = parts.schema();
-            schema.table = schema::Table {
-                record_actions: actions.record_actions,
-                toolbar_actions: actions.toolbar_actions,
-                ..crate::macro_support::resource_table(&table, parts.declaration.record_title_attribute)
-            };
-            if let Some(infolist) = &parts.declaration.infolist {
-                schema.infolist = Some(infolist.to_schema_for(&infolist.access(user).await?));
-            }
-            Ok(schema)
-        })
     }
 
     fn index<'a>(
@@ -991,10 +1049,6 @@ impl<R: StoreResource> Resource<R::User> for R {
         })
     }
 
-    fn is_table_read_only<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, bool> {
-        Box::pin(async move { Ok(self.parts().table().visible_to(Some(user)).await?.is_read_only()) })
-    }
-
     fn edit_record<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, FormRecord> {
         Box::pin(async move {
             let parts = self.parts();
@@ -1018,7 +1072,9 @@ impl<R: StoreResource> Resource<R::User> for R {
                 .await
         })
     }
+}
 
+impl<R: StoreResource> ResourceWrites<R::User> for R {
     fn store<'a>(
         &'a self,
         user: &'a R::User,
@@ -1143,9 +1199,79 @@ impl<R: StoreResource> Resource<R::User> for R {
         })
     }
 
-    /// A store has no transaction: the write runs as it is.
-    fn transaction<'a>(&'a self, write: BoxFuture<'a, ()>) -> BoxFuture<'a, ()> {
-        write
+    fn delete_model<'a>(&'a self, user: &'a R::User, record: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            let record = record.downcast_ref::<R::Model>().ok_or_else(|| laravel::abort(500))?;
+            let store = laravel::resolve::<R::Store>().await?;
+            store.delete(&record_key(record)?, user).await
+        })
+    }
+}
+
+impl<R: StoreResource> ResourceAuthorization<R::User> for R {
+    /// A store reads its records for a user, so a guest lists none of them.
+    fn can_view_any<'a>(&'a self, user: Option<&'a R::User>) -> BoxFuture<'a, bool> {
+        Box::pin(async move {
+            match user {
+                Some(user) => Ok(R::check_view_any(user).await?.allowed()),
+                None => Ok(false),
+            }
+        })
+    }
+
+    fn can_create<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, bool> {
+        Box::pin(async move { Ok(self.parts().declaration.pages.create && R::check_create(user).await?.allowed()) })
+    }
+
+    fn has_create_page(&self) -> bool {
+        self.parts().declaration.pages.create
+    }
+
+    fn owner<'a>(&'a self, user: &'a R::User, key: &'a str, page: RecordPage) -> BoxFuture<'a, Owner> {
+        Box::pin(async move {
+            let store = laravel::resolve::<R::Store>().await?;
+            let record = find::<R>(&store, user, key).await?;
+            let ability = match page {
+                RecordPage::Edit => RecordAbility::Update,
+                RecordPage::View => RecordAbility::View,
+            };
+            R::check(user, &record, ability).await?.authorize()?;
+            Ok(Owner::new(record))
+        })
+    }
+
+    /// A store's records have no model query to narrow.
+    fn scope(&self, user: Option<&R::User>, query: ModelQuery) -> ModelQuery {
+        let _ = user;
+        query
+    }
+
+    fn access<'a>(
+        &'a self,
+        user: &'a R::User,
+        record: &'a (dyn Any + Send + Sync),
+        ability: RecordAbility,
+    ) -> BoxFuture<'a, Access> {
+        Box::pin(async move {
+            let record = record.downcast_ref::<R::Model>().ok_or_else(|| laravel::abort(500))?;
+            R::check(user, record, ability).await
+        })
+    }
+}
+
+impl<R: StoreResource> ResourceActions<R::User> for R {
+    fn undo_offer<'a>(
+        &'a self,
+        user: &'a R::User,
+        key: &'a str,
+        undo: &'a str,
+    ) -> BoxFuture<'a, Option<crate::NotificationAction>> {
+        Box::pin(async move {
+            let action = self.parts().record_action(undo)?;
+            let store = laravel::resolve::<R::Store>().await?;
+            let record = find::<R>(&store, user, key).await?;
+            action.undo_offer(user, &record).await
+        })
     }
 
     fn run_action<'a>(
@@ -1353,46 +1479,19 @@ impl<R: StoreResource> Resource<R::User> for R {
             Ok(outcome)
         })
     }
+}
 
-    fn relation_managers(&self) -> &[RelationManager<R::User>] {
-        &[]
+impl<R: StoreResource> ResourceTenancy for R {
+    fn tenant_ownership(&self) -> crate::tenancy::TenantOwnership {
+        crate::tenancy::TenantOwnership::Store
     }
 
-    fn owner<'a>(&'a self, user: &'a R::User, key: &'a str, page: RecordPage) -> BoxFuture<'a, Owner> {
-        Box::pin(async move {
-            let store = laravel::resolve::<R::Store>().await?;
-            let record = find::<R>(&store, user, key).await?;
-            let ability = match page {
-                RecordPage::Edit => RecordAbility::Update,
-                RecordPage::View => RecordAbility::View,
-            };
-            R::check(user, &record, ability).await?.authorize()?;
-            Ok(Owner::new(record))
-        })
+    fn requires_tenant_subscription(&self) -> Option<bool> {
+        self.parts().declaration.requires_tenant_subscription
     }
+}
 
-    /// A store's records have no model query to narrow.
-    fn scope(&self, user: Option<&R::User>, query: ModelQuery) -> ModelQuery {
-        let _ = user;
-        query
-    }
-
-    fn access<'a>(
-        &'a self,
-        user: &'a R::User,
-        record: &'a (dyn Any + Send + Sync),
-        ability: RecordAbility,
-    ) -> BoxFuture<'a, Access> {
-        Box::pin(async move {
-            let record = record.downcast_ref::<R::Model>().ok_or_else(|| laravel::abort(500))?;
-            R::check(user, record, ability).await
-        })
-    }
-
-    fn has_activity_log(&self) -> bool {
-        self.parts().declaration.activity_log
-    }
-
+impl<R: StoreResource> ResourceActivityLog<R::User> for R {
     /// The record's key, when the policy's `view` lets `user` see its timeline.
     fn activity_subject<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, Option<String>> {
         Box::pin(async move {
@@ -1425,40 +1524,6 @@ impl<R: StoreResource> Resource<R::User> for R {
             }
             Ok(reach)
         })
-    }
-
-    fn record_title(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<String> {
-        let record = record.downcast_ref::<R::Model>().ok_or_else(|| laravel::abort(500))?;
-        match self.parts().title_of(record)? {
-            Some(title) => Ok(title),
-            None => record_key(record),
-        }
-    }
-
-    fn undo_offer<'a>(
-        &'a self,
-        user: &'a R::User,
-        key: &'a str,
-        undo: &'a str,
-    ) -> BoxFuture<'a, Option<crate::NotificationAction>> {
-        Box::pin(async move {
-            let action = self.parts().record_action(undo)?;
-            let store = laravel::resolve::<R::Store>().await?;
-            let record = find::<R>(&store, user, key).await?;
-            action.undo_offer(user, &record).await
-        })
-    }
-
-    fn delete_model<'a>(&'a self, user: &'a R::User, record: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, ()> {
-        Box::pin(async move {
-            let record = record.downcast_ref::<R::Model>().ok_or_else(|| laravel::abort(500))?;
-            let store = laravel::resolve::<R::Store>().await?;
-            store.delete(&record_key(record)?, user).await
-        })
-    }
-
-    fn cluster(&self) -> Option<ClusterInfo> {
-        self.parts().declaration.cluster
     }
 }
 

@@ -4,7 +4,8 @@ use crate::Resource;
 use crate::export::ExportJobs;
 
 /// Assertions on the queued exports that laravel-rust's queue fake recorded, which it holds without
-/// running their jobs, and the jobs themselves, for a test to run one at a time:
+/// running their jobs, and the jobs themselves, for a test to run one at a time. The request queues
+/// the job that plans the export, and that job queues the batch:
 ///
 /// ```ignore
 /// use halogen::testing::prelude::*;
@@ -12,6 +13,7 @@ use crate::export::ExportJobs;
 ///
 /// let queue = queue::fake();
 /// app.halogen().export::<SubscriberResource>().acting_as(&ann).await.assert_redirect();
+/// app.job(queue.queued_export_plan::<SubscriberResource, _>()).await.assert_succeeded();
 /// queue.assert_export_queued::<SubscriberResource, _>(1);
 ///
 /// let (jobs, finished) = queue.queued_export::<SubscriberResource, _>();
@@ -22,11 +24,20 @@ use crate::export::ExportJobs;
 /// app.callback(finished).finally().await?;
 /// ```
 ///
-/// Without the fake, the tests' `sync` queue runs a batch's jobs and its callback during the request,
-/// so a test asserts on the file and the notification instead.
+/// Without the fake, the tests' `sync` queue runs the plan, the batch's jobs and its callback during
+/// the request, so a test asserts on the file and the notification instead.
 pub trait BatchAssertions {
-    /// Assert that an export of `R`'s list was queued, in `jobs` jobs: one for each range of at most
-    /// [`RANGE_ROWS`](crate::export::RANGE_ROWS) records of the list's order.
+    /// The job that plans the export of `R`'s list that was queued last, which laravel-rust's
+    /// `app.job(..)` runs, as a worker would: it freezes the keys of the list's records, in its
+    /// order, and queues the batch that writes them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when no export of `R`'s list was queued.
+    fn queued_export_plan<R: Resource<U> + ExportJobs + Default, U>(&self) -> R::Plan;
+
+    /// Assert that the plan of an export of `R`'s list queued its batch, in `jobs` jobs: one for each
+    /// range of at most [`RANGE_ROWS`](crate::export::RANGE_ROWS) records of the list's order.
     ///
     /// # Panics
     ///
@@ -44,6 +55,17 @@ pub trait BatchAssertions {
 }
 
 impl BatchAssertions for QueueFake {
+    #[track_caller]
+    fn queued_export_plan<R: Resource<U> + ExportJobs + Default, U>(&self) -> R::Plan {
+        let plan = self.pushed::<R::Plan>().pop().unwrap_or_else(|| {
+            panic!(
+                "expected an export of `{}` to be queued",
+                R::default().identity().slug()
+            )
+        });
+        R::Plan::clone(plan.job())
+    }
+
     #[track_caller]
     fn assert_export_queued<R: Resource<U> + Default, U>(&self, jobs: usize) -> &Self {
         let name = export_batch::<R, U>();
@@ -84,5 +106,5 @@ impl BatchAssertions for QueueFake {
 }
 
 fn export_batch<R: Resource<U> + Default, U>() -> String {
-    format!("halogen.export.{}", R::default().slug())
+    format!("halogen.export.{}", R::default().identity().slug())
 }

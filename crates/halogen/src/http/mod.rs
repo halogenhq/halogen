@@ -1,6 +1,6 @@
-pub mod handlers;
+pub(crate) mod handlers;
 pub(crate) mod memo;
-pub mod middleware;
+pub(crate) mod middleware;
 pub(crate) mod precognition;
 
 use laravel::auth::Authenticatable;

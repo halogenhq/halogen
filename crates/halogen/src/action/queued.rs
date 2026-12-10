@@ -310,6 +310,7 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
     let outcomes = match &run.kind {
         QueuedKind::Bulk => {
             let mut outcome = resource
+                .actions()
                 .run_bulk_action(
                     user,
                     &run.action,
@@ -332,6 +333,7 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
         QueuedKind::Record { version } => {
             let key = keys.first().cloned().unwrap_or_default();
             let ran = resource
+                .actions()
                 .run_action(
                     user,
                     &key,

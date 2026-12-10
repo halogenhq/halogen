@@ -12,7 +12,7 @@ use crate::{Admin, Panel, PanelId};
 /// on as it is. A JSON or Precognition request keeps the framework's `403` with its
 /// `X-CSRF-Error: token-mismatch` header, and so does every request of a panel
 /// [`without_error_notifications`](Panel::without_error_notifications).
-pub struct PageExpired<U, P: PanelId = Admin>(pub Panel<U, P>);
+pub(crate) struct PageExpired<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for PageExpired<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {

@@ -32,7 +32,7 @@ use crate::{ActionResult, Notification, Panel};
 /// `authorize_submit` denies sees the form read-only, under the denial's message. The widgets that the
 /// user may see load after the page, and its table under the form reads its own query, `table[..]`,
 /// which a partial reload of `table` asks for alone.
-pub async fn show<P: Page, I: PanelId>(
+pub(crate) async fn show<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     request: Request,
@@ -149,7 +149,7 @@ pub async fn show<P: Page, I: PanelId>(
 /// [`email_verification`](Panel::email_verification), the prompt sends a link if it shows next. The
 /// page that registers a tenant leads where its `submit` goes, as the new tenant's home that
 /// [`tenancy::url`](crate::tenancy::url) gives.
-pub async fn update<P: Page, I: PanelId>(
+pub(crate) async fn update<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     session: Session,
@@ -312,6 +312,7 @@ pub(crate) mod record {
         User<P>: PanelUser,
     {
         let record: Model<P> = resource
+            .authorization()
             .owner(user, key, crate::resource::RecordPage::View)
             .await?
             .downcast()?;
@@ -321,12 +322,12 @@ pub(crate) mod record {
         let transaction = panel.database_transactions || sent.is_some();
         let submit = async {
             // A save that came first, such as one that changed who may edit the record, is seen here.
-            let record: Model<P> = resource.locked_owner(user, key).await?.downcast()?;
+            let record: Model<P> = resource.authorization().locked_owner(user, key).await?.downcast()?;
             authorize_submit::<P>(user, &record).await?;
             let data = P::mount(user, &record).await?;
             // Validating isn't saving, so a save since the page opened is no conflict yet.
             if let (Some(sent), Some(current), None) =
-                (sent, resource.record_version(&record)?, Precognition::current())
+                (sent, resource.reads().record_version(&record)?, Precognition::current())
                 && sent != current
             {
                 let access = page.form().schema_for(user).await?.1;

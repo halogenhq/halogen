@@ -15,7 +15,7 @@ use crate::tenancy::Segments;
 /// `404`, and one that the page doesn't offer the user a `403`, as is a toolbar's action of a table
 /// that is read-only for the user; the rest is answered as a schema page's action is (see
 /// `page_action_runs::respond`).
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, action))): Params<Segments<(String, String)>>,
@@ -26,6 +26,9 @@ pub async fn store<U: PanelUser, I: PanelId>(
     let related = panel.related_resources(&**resource);
     respond(
         &*panel,
-        resource.run_record_less_action(&user, &action, input, &related).await,
+        resource
+            .actions()
+            .run_record_less_action(&user, &action, input, &related)
+            .await,
     )
 }

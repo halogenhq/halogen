@@ -504,7 +504,7 @@ impl Importer {
 }
 
 /// An import on its way through its workflow, which the workflow, its jobs and its callback carry:
-/// `#[halogen::resource]` starts it through [`Resource::queue_import`].
+/// `#[halogen::resource]` starts it through [`ResourceImports::queue_import`](crate::ResourceImports::queue_import).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QueuedImport {
     id: String,
@@ -584,8 +584,9 @@ impl QueuedImport {
         }
         let panel = self.origin.authorize(user).await?;
         let resource = &**panel.find(&self.resource)?;
-        let importer = resource.importer().ok_or_else(|| laravel::abort(404))?;
-        if !resource.can(user, ResourceAbility::Import).await? {
+        let imports = resource.imports().ok_or_else(|| laravel::abort(404))?;
+        let importer = imports.importer().ok_or_else(|| laravel::abort(404))?;
+        if !resource.authorization().can(user, ResourceAbility::Import).await? {
             return Err(laravel::abort(403));
         }
         let related = panel.related_resources(resource);
@@ -593,7 +594,7 @@ impl QueuedImport {
         let rows: Vec<Vec<String>> = disk.json(&self.input_path(chunk)).await?;
         let first = chunk * self.chunk_size;
         let lines = first..first + rows.len() as u64;
-        let written = resource.imported_lines(&self.id, lines.clone()).await?;
+        let written = imports.imported_lines(&self.id, lines.clone()).await?;
         let mut failures = Vec::new();
         for (line, row) in lines.zip(rows) {
             if written.contains(&line) {
@@ -635,7 +636,10 @@ impl QueuedImport {
         let mut notification = Notification::new(panel.trans("imports.completed.title", &[]));
         if failed > 0 {
             let resource = panel.find(&self.resource)?;
-            let importer = resource.importer().ok_or_else(|| laravel::abort(404))?;
+            let importer = resource
+                .imports()
+                .and_then(|imports| imports.importer())
+                .ok_or_else(|| laravel::abort(404))?;
             disk.put(&self.failures_file(), self.failures_csv(&panel, importer, failures))
                 .await?;
             body = format!("{body} {}", panel.trans_choice("imports.completed.failed", failed));
@@ -753,9 +757,12 @@ pub(crate) async fn write_row<U: PanelUser>(
                 .iter()
                 .find(|(key, _)| *key == column.name)
                 .ok_or_else(|| laravel::Error::msg(format!("the panel has no resource for `{name}`")))?;
-            let mut found = resource.find_key(user, title, value).await?;
+            let mut found = resource.reads().find_key(user, title, value).await?;
             if let (None, Some(fallback)) = (&found, &column.fallback) {
-                found = resource.find_key(user, title, Value::String(fallback.clone())).await?;
+                found = resource
+                    .reads()
+                    .find_key(user, title, Value::String(fallback.clone()))
+                    .await?;
             }
             value = found.ok_or_else(|| {
                 let header = row.headers.get(*index).map_or(column.name, String::as_str);
@@ -768,6 +775,8 @@ pub(crate) async fn write_row<U: PanelUser>(
         input.insert(name.clone(), value);
     }
     let written = resource
+        .imports()
+        .ok_or_else(|| laravel::abort(404))?
         .import_row(user, input, related, panel.database_transactions, imported)
         .await?;
     if !written {

@@ -10,7 +10,7 @@ use crate::{Admin, Panel, PanelId};
 /// action that [requires it](crate::ActionDefinition::requires_password_confirmation) answered `423`
 /// to the confirm page, which returns to the page the run came from once it passes, as Laravel's
 /// `RequirePassword` does. A request that expects JSON keeps its `423`.
-pub struct RequirePasswordConfirmation<U, P: PanelId = Admin>(pub Panel<U, P>);
+pub(crate) struct RequirePasswordConfirmation<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for RequirePasswordConfirmation<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {

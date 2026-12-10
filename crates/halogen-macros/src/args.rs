@@ -6,7 +6,7 @@ use syn::{Expr, ExprLit, Ident, Lit, LitBool, LitInt, LitStr, Path};
 use crate::columns::RelatedColumn;
 
 /// The arguments of `#[halogen::resource(..)]`.
-pub struct Args {
+pub(crate) struct Args {
     pub model: Path,
     /// The policy, which a relation manager has none of: its related resource's authorizes its records.
     pub policy: Option<Path>,
@@ -75,7 +75,7 @@ pub struct Args {
 /// The tenancy arguments: `tenant` with `tenant_ownership_relationship`, or `without_tenant_scope`,
 /// and `requires_tenant_subscription`.
 #[derive(Default)]
-pub struct TenancyArgs {
+pub(crate) struct TenancyArgs {
     /// The tenants' model, `Publication` in `tenant = Publication`.
     pub tenant: Option<Path>,
     /// What holds a record's tenant: `publication_id` in `tenant_ownership_relationship =
@@ -91,7 +91,7 @@ pub struct TenancyArgs {
 
 /// The global search arguments: `globally_searchable_attributes`, `global_search_results_limit`,
 /// `global_search_sort` and `split_global_search_terms`.
-pub struct GlobalSearchArgs {
+pub(crate) struct GlobalSearchArgs {
     /// The columns a global search looks in, in order.
     pub columns: Vec<GlobalColumn>,
     /// How many records a search returns at most, a `u64`.
@@ -103,7 +103,7 @@ pub struct GlobalSearchArgs {
 }
 
 /// A column that a global search looks in.
-pub enum GlobalColumn {
+pub(crate) enum GlobalColumn {
     /// `Post::title`: a column of the model.
     Model(Ident),
     /// `(Post::user, User::name)`: a column of the record that a `#[belongs_to]` relation relates.
@@ -113,7 +113,7 @@ pub enum GlobalColumn {
 const USAGE: &str = "expected `#[halogen::resource(model = Post, policy = PostPolicy)]`";
 
 impl Args {
-    pub fn parse(tokens: TokenStream) -> syn::Result<Self> {
+    pub(crate) fn parse(tokens: TokenStream) -> syn::Result<Self> {
         let (mut model, mut policy, mut user, mut version, mut input) = (None, None, None, None, None);
         let (mut parent, mut parent_relationship): (Option<Path>, Option<Expr>) = (None, None);
         let (mut simple, mut cluster) = (false, None);
@@ -597,7 +597,7 @@ fn global_search(
 
 impl GlobalColumn {
     /// The column's name as the table names it: `title`, or a related column's `user__name`.
-    pub fn key(&self) -> String {
+    pub(crate) fn key(&self) -> String {
         match self {
             Self::Model(column) => column.to_string(),
             Self::Relation { relation, related } => format!("{relation}__{}", related.column),
@@ -659,13 +659,13 @@ fn parent_column(relation: Expr, model: &Path) -> syn::Result<Ident> {
 
 /// The column of `model` that `record_title_attribute` names, `title` in `Post::title`, which the
 /// expansion reads as `ResourceModel::title`, so that a misspelt column doesn't compile.
-pub fn title_column(column: Expr, model: &Path) -> syn::Result<Ident> {
+pub(crate) fn title_column(column: Expr, model: &Path) -> syn::Result<Ident> {
     model_column(column, model, "record_title_attribute", "title")
 }
 
 /// The column of `model` that the argument `argument` names, `example` in `Post::{example}`, which
 /// the expansion reads as `ResourceModel::{example}`, so that a misspelt column doesn't compile.
-pub fn model_column(column: Expr, model: &Path, argument: &str, example: &str) -> syn::Result<Ident> {
+pub(crate) fn model_column(column: Expr, model: &Path, argument: &str, example: &str) -> syn::Result<Ident> {
     let model = &model.segments.last().expect("a path has a segment").ident;
     let error = |column: &dyn quote::ToTokens| {
         syn::Error::new_spanned(
@@ -684,7 +684,7 @@ pub fn model_column(column: Expr, model: &Path, argument: &str, example: &str) -
 
 /// The `navigation_group` argument, a value of the host's type of groups rather than its label, so
 /// that a misspelt group doesn't compile.
-pub fn navigation_group(group: Expr) -> syn::Result<Expr> {
+pub(crate) fn navigation_group(group: Expr) -> syn::Result<Expr> {
     if let Expr::Lit(ExprLit { lit: Lit::Str(_), .. }) = group {
         return Err(syn::Error::new_spanned(
             group,
@@ -696,7 +696,7 @@ pub fn navigation_group(group: Expr) -> syn::Result<Expr> {
 
 /// The `user = User` argument of a store macro on a host model, `crate::models::User` without it.
 /// `usage` is how the macro takes it, as `#[halogen::access_token(user = User)]`.
-pub fn user(args: TokenStream, usage: &str) -> syn::Result<Path> {
+pub(crate) fn user(args: TokenStream, usage: &str) -> syn::Result<Path> {
     let mut user = None;
     syn::meta::parser(|meta: ParseNestedMeta| {
         if !meta.path.is_ident("user") {
@@ -714,7 +714,7 @@ pub fn user(args: TokenStream, usage: &str) -> syn::Result<Path> {
 
 /// The arguments of `#[halogen::resource(store = MediaStore, ..)]`, a resource over a record store
 /// rather than a model.
-pub struct StoreArgs {
+pub(crate) struct StoreArgs {
     pub store: Path,
     pub policy: Path,
     pub user: Path,
@@ -778,7 +778,7 @@ const MODEL_ARGUMENTS: [(&str, &str); 13] = [
 
 /// Whether `#[halogen::resource(..)]`'s arguments `tokens` name a record store, `store = ..`, which
 /// stands in place of the model.
-pub fn names_store(tokens: &TokenStream) -> bool {
+pub(crate) fn names_store(tokens: &TokenStream) -> bool {
     let mut tokens = tokens.clone().into_iter().peekable();
     let mut at_start = true;
     while let Some(token) = tokens.next() {
@@ -797,7 +797,7 @@ pub fn names_store(tokens: &TokenStream) -> bool {
 }
 
 impl StoreArgs {
-    pub fn parse(tokens: TokenStream) -> syn::Result<Self> {
+    pub(crate) fn parse(tokens: TokenStream) -> syn::Result<Self> {
         let mut paths: [(&str, Option<Path>); 4] =
             [("store", None), ("policy", None), ("user", None), ("cluster", None)];
         let mut exprs: [(&str, Option<Expr>); 5] = [

@@ -43,7 +43,7 @@ pub(crate) fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
 #[laravel::input]
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase")]
-pub struct StoreAccessToken {
+pub(crate) struct StoreAccessToken {
     /// What the token is for, such as the client that uses it.
     #[validate(required, max_length(255))]
     name: String,
@@ -62,7 +62,7 @@ pub struct StoreAccessToken {
 /// token as the list shows it and the panel's MCP URL. A scope, a resource or a lifetime that New
 /// token doesn't offer the user is a `422`, and a user who hasn't confirmed it's them recently gets
 /// a `423` (see the module).
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     mut request: Request,
@@ -99,7 +99,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
 
 /// Revokes one of the user's own tokens, `DELETE {panel}/access-tokens/{id}`, which stops it at its
 /// next request, then goes back with a toast. Another user's token is a `404`.
-pub async fn destroy<U: PanelUser, I: PanelId>(
+pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(id)): Params<Segments<String>>,
@@ -110,7 +110,7 @@ pub async fn destroy<U: PanelUser, I: PanelId>(
 }
 
 /// An admin's Revoke on a user's View page.
-pub mod records {
+pub(crate) mod records {
     use laravel::prelude::*;
 
     use super::revoked;
@@ -122,7 +122,7 @@ pub mod records {
     /// Revokes a token of the user whom the record is, `DELETE {panel}/{resource}/{key}/access-tokens/{id}`,
     /// on behalf of the logged-in admin, under the record's View page's policy and the policy's
     /// `revoke_ai_access`, then goes back with a toast.
-    pub async fn destroy<U: PanelUser, I: PanelId>(
+    pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, id))): Params<Segments<(String, String, String)>>,

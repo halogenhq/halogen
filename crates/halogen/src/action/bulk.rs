@@ -61,7 +61,7 @@ impl Selection {
         user: &U,
         query: TableQuery,
     ) -> laravel::Result<Option<Vec<String>>> {
-        let max = resource.schema().table.max_selectable_records;
+        let max = resource.schema().declared().table.max_selectable_records;
         self.resolve_up_to(resource, user, query, max).await
     }
 
@@ -79,6 +79,7 @@ impl Selection {
             Self::Keys(keys) => distinct(keys),
             Self::All { except } => {
                 resource
+                    .reads()
                     .matching_keys(user, query, distinct(except), max.saturating_add(1))
                     .await?
             }

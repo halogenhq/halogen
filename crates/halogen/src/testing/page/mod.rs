@@ -99,7 +99,7 @@ impl<R> AssertableHalogenPage<R> {
     where
         S: Resource<S::User> + ModelResource + Default,
     {
-        let slug = S::default().slug().to_owned();
+        let slug = S::default().identity().slug().to_owned();
         let actual = self.expect("resource.slug").as_str();
         self.check(actual == Some(slug.as_str()), || {
             format!(

@@ -24,7 +24,7 @@ pub(super) enum Save {
 /// page, the field that changed, and the form's state, by field, as the browser holds it.
 #[derive(Deserialize, Validate)]
 #[validate(anyone)]
-pub struct FormStateUpdate {
+pub(crate) struct FormStateUpdate {
     action: Save,
     #[serde(default)]
     key: Option<String>,
@@ -43,7 +43,7 @@ pub struct FormStateUpdate {
 ///
 /// The route shares Precognition's throttle: a form's live changes and its live validation count
 /// against one budget a user, whatever headers the request sends.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(slug)): Params<Segments<String>>,
@@ -52,9 +52,9 @@ pub async fn store<U: PanelUser, I: PanelId>(
     let resource = panel.find(&slug)?;
     let (update, _) = input.into_parts();
     let (operation, _) = authorize_save(&**resource, &user, update.action, update.key.as_deref()).await?;
-    let (_, access) = resource.form_for(&user).await?;
+    let (_, access) = resource.schema().form_for(&user).await?;
     let patch = update_state(
-        &resource.form_fields(),
+        &resource.schema().form_fields(),
         &access,
         operation,
         &update.field,
@@ -77,13 +77,13 @@ pub(super) async fn authorize_save<U: PanelUser>(
 ) -> laravel::Result<(Operation, Option<Owner>)> {
     match (save, key) {
         (Save::Create, _) => {
-            if !resource.can_create(user).await? {
+            if !resource.authorization().can_create(user).await? {
                 return Err(laravel::abort(403));
             }
             Ok((Operation::Create, None))
         }
         (Save::Update, Some(key)) => {
-            let owner = resource.owner(user, key, RecordPage::Edit).await?;
+            let owner = resource.authorization().owner(user, key, RecordPage::Edit).await?;
             Ok((Operation::Edit, Some(owner)))
         }
         (Save::Update, None) => Err(laravel::abort(404)),

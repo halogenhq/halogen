@@ -89,7 +89,7 @@ use self::transactions::Transactions;
 use self::version::Version;
 use self::writes::write_helpers;
 
-pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let block: ItemImpl = syn::parse2(item)?;
     if crate::args::names_store(&args) {
         return crate::store::expand(args, block);
@@ -99,7 +99,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
 }
 
 /// The name of the type that an `impl` block under `attribute` implements, such as `PostResource`.
-pub fn self_type<'a>(block: &'a ItemImpl, attribute: &str, example: &str) -> syn::Result<&'a Ident> {
+pub(crate) fn self_type<'a>(block: &'a ItemImpl, attribute: &str, example: &str) -> syn::Result<&'a Ident> {
     if let Some((_, trait_, _)) = &block.trait_ {
         return Err(syn::Error::new_spanned(
             trait_,
@@ -125,7 +125,7 @@ pub fn self_type<'a>(block: &'a ItemImpl, attribute: &str, example: &str) -> syn
 }
 
 /// The `impl` block of a resource or a relation manager, which each feature's emitter reads.
-pub struct Declaration<'a> {
+pub(crate) struct Declaration<'a> {
     pub args: &'a Args,
     pub resource: &'a Ident,
     pub model: &'a syn::Path,
@@ -142,7 +142,7 @@ pub struct Declaration<'a> {
 
 impl<'a> Declaration<'a> {
     /// The `impl`'s function `name`, such as the hook `before_create`.
-    pub fn function(&self, name: &str) -> Option<&'a ImplItemFn> {
+    pub(crate) fn function(&self, name: &str) -> Option<&'a ImplItemFn> {
         self.items.iter().find_map(|item| match item {
             ImplItem::Fn(function) if function.sig.ident == name => Some(function),
             _ => None,
@@ -166,7 +166,7 @@ impl<'a> Declaration<'a> {
 
 /// Expands a resource, or with `manager`, a relation manager: a resource of the records related to an
 /// owner record, which `#[halogen::relation_manager]` declares.
-pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> syn::Result<TokenStream> {
+pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> syn::Result<TokenStream> {
     let attribute = match manager {
         Some(_) => "#[halogen::relation_manager]",
         None => "#[halogen::resource]",
@@ -333,18 +333,12 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         None => quote!(#resource),
         Some(_) => quote!(Bound<'_>),
     };
-    let mut resource_impls = resource_impl(
-        &parts,
-        &mode.impl_header,
-        &mode.slug,
-        &mode.schema,
-        &mode.resource_methods,
-    );
+    let mut resource_impls = resource_impl(&parts, &mode.target, &mode.slug, &mode.schema, &mode.resource_methods);
     let mut write_impls = write_impl(&write_target, &writes);
     if let Some(nested) = &mode.nested {
         resource_impls.extend(resource_impl(
             &parts,
-            &nested.impl_header,
+            &nested.target,
             &nested.slug,
             &nested.schema,
             &nested.methods,
@@ -537,7 +531,7 @@ fn expansion(
 }
 
 /// What the expansion of a resource and of a relation manager share, which their own parts take.
-pub struct Context<'a> {
+pub(crate) struct Context<'a> {
     pub resource: &'a Ident,
     pub model: &'a syn::Path,
     pub user: &'a syn::Path,

@@ -3,7 +3,7 @@ use quote::quote;
 use syn::DeriveInput;
 
 /// `#[derive(halogen::Action)]`: the action's wire name, its type's name in kebab case.
-pub fn expand(item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let ident = &input.ident;
     let name = kebab(&ident.to_string());

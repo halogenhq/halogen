@@ -32,7 +32,8 @@ const REPO = '/Users/ngoquocdat/Workspaces/halogen'
 const SEED = `${REPO}/.claude/target-seed`
 const SETUP = `export DATABASE_URL=\${HALOGEN_DATABASE_URL:-postgres://ngoquocdat@127.0.0.1/halogen_demo} && { [ -d target ] || cp -c -R ${SEED} target 2>/dev/null || true; }`
 const CODEX = '~/.claude/plugins/marketplaces/openai-codex/plugins/codex/scripts/codex-companion.mjs'
-const FULL_CHECKS = 'cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace; cargo check -p halogen --features laravel-rust/database-postgres; RUSTDOCFLAGS=\'-D warnings\' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros -p halogen-react --features laravel-rust/database-postgres; npm run check; npm run types:check; npm test; npm run build && npm --prefix examples/demo run build:theme && git diff --exit-code crates/halogen-react/dist examples/demo'
+const FULL_CHECKS = 'npm run build && npm --prefix examples/demo run build:theme && npm --prefix examples/demo run build:halogen; cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace; cargo check -p halogen --features laravel-rust/database-postgres; RUSTDOCFLAGS=\'-D warnings\' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros -p halogen-react --features laravel-rust/database-postgres; npm run check; npm run types:check; npm test'
+const OUTPUT = 'crates/halogen-react/dist examples/demo/public/build'
 const RULES = `
 Follow AGENTS.md. In particular:
 - Repository: ${REPO}. In your worktree root, before any cargo or npm command, run: ${SETUP}
@@ -42,7 +43,7 @@ Follow AGENTS.md. In particular:
 - When the demo needs something Halogen (or laravel-rust) can't do yet, never fake it or work around it: leave that row unplaced and report it in gaps, with the place in the demo that needs it.
 - Standard over custom (AGENTS.md): use documented framework and library APIs and established tooling; no hand-rolled build plugins, generated maps, homegrown scripts or other custom machinery, even to save bytes. Optimize only through standard mechanisms.
 - When a change touches a user docs page or a skill (AGENTS.md, User docs and skills), rewrite that whole page as one coherent text for the current state, in the same change: plan it afresh and write the whole file with the Write tool. Never append or patch; a handful of edited lines is not a rewrite and will be redone. This holds for review fixes and merge conflicts on such pages too.
-- If packages/core or packages/react changes, run npm ci at the root when node_modules is missing, npm run build and the demo's build:theme, and commit crates/halogen-react/dist and the theme.
+- If packages/core or packages/react changes, run npm ci at the root when node_modules is missing, then npm run build and the demo's build:theme and build:halogen to test the change (rebuild the demo, or run it with APP_DEBUG=true, which reads the renderer's dist from disk). Never commit the build output: before each commit, restore it with \`git restore --source=HEAD --staged --worktree -- ${OUTPUT} && git clean -fdq -- ${OUTPUT}\`. CI builds and commits it after the merge to main.
 - Finish with \`git switch --detach\` so your branch is free for the next agent, then delete your worktree's \`target/\` (\`rm -rf target\`): a lane's build grows to 30-50 GB and finished worktrees otherwise fill the disk.${args && args.notes ? `\n- ${args.notes}` : ''}`
 
 const LANE_PLAN = {
@@ -64,10 +65,11 @@ const PLAN = {
     specPaths: { type: 'array', items: { type: 'string' } },
     waves: { type: 'array', items: { type: 'array', items: LANE_PLAN } },
     acceptance: { type: 'string' },
+    baseSha: { type: 'string', description: "The phase branch's commit before any lane of this run merges" },
     skipped: { type: 'array', items: { type: 'string' } },
     blockers: { type: 'array', items: { type: 'string' } },
   },
-  required: ['specPaths', 'waves', 'acceptance', 'skipped', 'blockers'],
+  required: ['specPaths', 'waves', 'acceptance', 'baseSha', 'skipped', 'blockers'],
 }
 const LANE_RESULT = {
   type: 'object',
@@ -134,7 +136,7 @@ const plan = await agent(
 ${RULES}
 1. Read AGENTS.md, roadmap/README.md and each spec: ${ids.map((id) => `${REPO}/roadmap/phases/${id.toLowerCase()}-*.md`).join(', ')}.
 2. Check each phase's dependencies are done (README status column). If not, list blockers and stop.
-3. If ${branch} is missing, create it from ${base} without checking it out (git branch ${branch} ${base}).
+3. If ${branch} is missing, create it from ${base} without checking it out (git branch ${branch} ${base}). Return its commit, git -C ${REPO} rev-parse ${branch}, as baseSha.
 4. Collect every task not marked done${only ? ` whose id is in ${JSON.stringify(only)}` : ''}.
 5. Order the tasks into as few waves as possible. Waves run one after another, so each extra wave adds its slowest lane to the phase's time:
    - when a task depends on another task's result, put both in one lane, in order, rather than in two waves;
@@ -202,9 +204,10 @@ ${RULES}${isFast(w) ? FAST : ''}
 You are in a fresh git worktree. Run: git switch ${branch}
 Merge the lane branches with --no-ff. Merge a lane with commits even if done=false; skip only lanes without commits. Resolve conflicts keeping every lane's intent:
 ${finished.map((r) => `- ${r.branch} (done=${r.done}; outside owned: ${r.outsideOwned.join('; ') || 'none'}): ${r.notes}`).join('\n')}
-Rebuild crates/halogen-react/dist and the demo's theme if packages/core or packages/react changed, then run the full checks once: ${FULL_CHECKS}
+Run the full checks once, which build crates/halogen-react/dist and the demo's theme and asset module to test them: ${FULL_CHECKS}
+Keep that build in place while you test: the E2E below runs against it.
 ${isFast(w) ? 'Report e2e as skipped (fast mode): the E2E runs in the batched verify.' : lastWave ? 'If the phase changed packages/core, packages/react or crates/halogen/src/http, run the full E2E (the scenario and visual projects of every renderer) from the testing-halogen skill on a free port >= 8001 once, regenerate the screenshot baselines only for intended visual changes after viewing each changed image, and stop your server; otherwise report e2e as skipped.' : 'Report e2e as skipped (not the last wave): the E2E runs only at the last integration.'}
-Fix integration breakage only. Commit on ${branch}.`,
+Fix integration breakage only. Once the checks and the E2E are done, and immediately before you commit, restore the build output (git restore --source=HEAD --staged --worktree -- ${OUTPUT} && git clean -fdq -- ${OUTPUT}) and never commit it: CI builds and commits it after the merge to main. Commit on ${branch}.`,
     { label: `integrate:${P}:w${w + 1}`, phase: 'Integrate', schema: INTEGRATION, isolation: 'worktree' },
   )
   integrations.push(integration)
@@ -254,13 +257,16 @@ Set checksPassed when nothing fails but failures in files that these later lanes
 phase('Review')
 // Codex reviews through codex-plugin-cc so the review doesn't use Claude; the runner only shells out and parses.
 const specs = plan.specPaths.map((s) => s.replace(`${REPO}/`, '')).join(', ')
+// A run based on its own phase branch diffs against the branch's commit from before the lanes merged: the branch's
+// name would review an empty diff.
+const reviewBase = base === branch ? plan.baseSha : base
 const focus = `Halogen phase(s) ${P}. Read AGENTS.md, ${specs} and roadmap/decisions.md. Challenge: correctness and edge cases; security (authorization on every write, input whitelisting, CSRF, mass assignment); data loss; weak or missing tests; AGENTS.md conventions; framework internals; dead, redundant, superseded or incorrect code, aliases or docs left behind (D36); unmet acceptance criteria: ${plan.acceptance}`
 const review = await agent(
   `Run two Codex reviews of Halogen phase(s) ${P} and return their findings. Do not review the code yourself.
 1. git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/codex-review-${p} ${branch}; cd into it.
 2. Write the focus text below to a temp file outside the repo. Start both reviews in ONE Bash call with run_in_background: true; each command appends an exit marker:
-   (node ${CODEX} review --wait --base ${base} > <out-a> 2>&1; echo "exit-a $?" >> <out-a>) &
-   (node ${CODEX} adversarial-review --wait --base ${base} "$(cat <focus-file>)" > <out-b> 2>&1; echo "exit-b $?" >> <out-b>) &
+   (node ${CODEX} review --wait --base ${reviewBase} > <out-a> 2>&1; echo "exit-a $?" >> <out-a>) &
+   (node ${CODEX} adversarial-review --wait --base ${reviewBase} "$(cat <focus-file>)" > <out-b> 2>&1; echo "exit-b $?" >> <out-b>) &
    wait
    Focus text: ${focus}
    A review takes 20 to 60 minutes. You can't wait for a notification: ending your turn makes you return at once, and returning kills the reviews. So wait in the FOREGROUND: run Bash with timeout 600000 and the command

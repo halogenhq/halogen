@@ -34,7 +34,7 @@ pub(crate) fn routes<P: Registration, I: PanelId>(route: &mut Router, slugs: &Au
 
 #[laravel::input]
 #[validate(anyone)]
-pub struct NewPassword {
+pub(crate) struct NewPassword {
     #[validate(required, password, confirmed)]
     password: Password,
 }
@@ -42,7 +42,7 @@ pub struct NewPassword {
 /// The sign-up page, `GET {panel}/register`, with its form and a link to the login: the panel's, or
 /// with [`without_login`](Panel::without_login) its own path, where the application's login page
 /// takes a returning user.
-pub async fn create<P: Registration, I: PanelId>(panel: Inject<Panel<P::User, I>>) -> Page {
+pub(crate) async fn create<P: Registration, I: PanelId>(panel: Inject<Panel<P::User, I>>) -> Page {
     inertia::render(
         PageComponent::AuthRegister,
         props! {
@@ -60,7 +60,7 @@ pub async fn create<P: Registration, I: PanelId>(panel: Inject<Panel<P::User, I>
 /// the prompt follows and sends the new address a link, and the panel stays closed until it is
 /// opened, after which the link's page returns the user to the panel's home. Over the limit of the
 /// address or of the login, the login field names the seconds to wait.
-pub async fn store<P: Registration, I: PanelId>(
+pub(crate) async fn store<P: Registration, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     auth: Auth<P::User>,
     mut request: Request,

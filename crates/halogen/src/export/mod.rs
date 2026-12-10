@@ -35,7 +35,7 @@ use serde_json::Value;
 pub use bulk::ExportBulkAction;
 pub use column::{ExportColumn, IntoExportColumns, SEPARATOR, Sheet};
 pub(crate) use queued::{DIRECTORY, file_path, origin_owner, owner, work_directory};
-pub use queued::{ExportJobs, QueuedExport, RANGE_ROWS};
+pub use queued::{ExportJobs, PLAN_TIMEOUT, QueuedExport, RANGE_ROWS};
 
 use crate::http::PanelUser;
 use crate::model_column::RelationKey;
@@ -378,7 +378,7 @@ impl<M: Send + Sync + 'static> Default for ExportAction<M> {
     }
 }
 
-/// An export ready to stream or to queue, which [`Resource::export`](crate::Resource::export)
+/// An export ready to stream or to queue, which [`ResourceExports::export`](crate::ResourceExports::export)
 /// prepares once the user may export the records.
 pub struct Export {
     rows: u64,

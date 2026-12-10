@@ -246,7 +246,7 @@ impl DiscussionBroadcastAssertions for BroadcastFake {
     #[track_caller]
     fn assert_discussion_broadcast<R: Resource<U> + Default, U>(&self, key: impl Serialize) -> &Self {
         let key = serde_json::to_value(key).expect("the key serializes to JSON");
-        let suffix = format!(".{}.{}", segment(R::default().slug()), key_text(&key));
+        let suffix = format!(".{}.{}", segment(R::default().identity().slug()), key_text(&key));
         let is_record = |broadcast: &Broadcasted| {
             broadcast
                 .channels
@@ -261,7 +261,7 @@ impl DiscussionBroadcastAssertions for BroadcastFake {
         assert!(
             recorded.iter().any(is_record),
             "expected a `DiscussionChanged` on the channel of the `{}` record {}; recorded: {:#?}",
-            R::default().slug(),
+            R::default().identity().slug(),
             key_text(&key),
             recorded
                 .iter()

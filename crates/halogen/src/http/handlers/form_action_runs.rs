@@ -19,7 +19,7 @@ use crate::tenancy::Segments;
 /// page, and the form's state, by field, as the browser holds it.
 #[derive(Deserialize, Validate)]
 #[validate(anyone)]
-pub struct FormActionRun {
+pub(crate) struct FormActionRun {
     action: Save,
     #[serde(default)]
     key: Option<String>,
@@ -34,7 +34,7 @@ pub struct FormActionRun {
 /// key is `key` within the resource's query scope, then as the page shows the action. A key outside the
 /// scope is a `404`, as is an action that the page doesn't show, and a hidden, disabled or denied
 /// action a `403`.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, action))): Params<Segments<(String, String)>>,
@@ -43,13 +43,13 @@ pub async fn store<U: PanelUser, I: PanelId>(
     let resource = panel.find(&slug)?;
     let (run, _) = input.into_parts();
     let (operation, owner) = authorize_save(&**resource, &user, run.action, run.key.as_deref()).await?;
-    let (_, access) = resource.form_for(&user).await?;
-    let fields = resource.form_fields();
+    let (_, access) = resource.schema().form_for(&user).await?;
+    let fields = resource.schema().form_fields();
     let scope = match &run.key {
         Some(key) => format!("{slug}|{key}"),
         None => slug.clone(),
     };
-    let result = FormActions::new(resource.form_actions(), &fields, &access, operation)
+    let result = FormActions::new(resource.schema().form_actions(), &fields, &access, operation)
         .run(&user, owner.as_ref().map(Owner::record), &action, &scope, run.state)
         .await?;
     Ok(Json(result))
@@ -64,22 +64,22 @@ pub(super) async fn states<U: PanelUser>(
     operation: Operation,
     key: Option<&str>,
 ) -> laravel::Result<BTreeMap<String, RecordActionState>> {
-    let actions = resource.form_actions();
+    let actions = resource.schema().form_actions();
     if !actions.iter().any(|action| action.runs_on_server()) {
         return Ok(BTreeMap::new());
     }
     let owner = match key {
-        Some(key) => Some(resource.owner(user, key, RecordPage::Edit).await?),
+        Some(key) => Some(resource.authorization().owner(user, key, RecordPage::Edit).await?),
         None => None,
     };
-    let (_, access) = resource.form_for(user).await?;
-    let fields = resource.form_fields();
+    let (_, access) = resource.schema().form_for(user).await?;
+    let fields = resource.schema().form_fields();
     FormActions::new(actions, &fields, &access, operation)
         .states(user, owner.as_ref().map(Owner::record))
         .await
 }
 
-pub mod pages {
+pub(crate) mod pages {
     use crate::PanelId;
     use crate::tenancy::Segments;
     use std::collections::BTreeMap;
@@ -99,7 +99,7 @@ pub mod pages {
     /// sends.
     #[derive(Deserialize, Validate)]
     #[validate(anyone)]
-    pub struct PageFormActionRun {
+    pub(crate) struct PageFormActionRun {
         #[serde(default)]
         state: Map<String, Value>,
     }
@@ -108,7 +108,7 @@ pub mod pages {
     /// the page's policy and its `authorize_submit`, whose denial is a `403` with its message, and answers
     /// as a resource's form does (see [`store`](super::store)). A page that doesn't submit shows its form
     /// read-only, which runs no form action.
-    pub async fn store<P: Page, I: PanelId>(
+    pub(crate) async fn store<P: Page, I: PanelId>(
         panel: Inject<Panel<P::User, I>>,
         Authenticated(user): Authenticated<P::User>,
         Params(Segments(action)): Params<Segments<String>>,

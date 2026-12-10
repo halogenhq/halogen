@@ -1319,13 +1319,13 @@ The slug collides with a route of the parent record. Give it another, such as `s
 
 ## Common compile errors
 
-### A model without `halogen::columns!`
+### A resource over a struct that isn't a model
 
 ```text
-error[E0277]: `Product` has no `halogen::columns!` line, so Halogen's builders can't reach its columns
+error[E0277]: the trait bound `Draft: Model` is not satisfied
 ```
 
-The model has no typed columns. Add `halogen::columns!(Product);` after its struct; without it, the compiler may also report "isn't a column of `_`".
+The type that `model = ..` names lacks Laravel for Rust's `#[model]` attribute, so it has no table, key or typed columns. Add `#[model]` to the struct, or name the model the resource manages, such as `model = Product`. Halogen's builders take the columns of every `#[model]` struct with no other declaration.
 
 ### A component that doesn't fit the column
 

@@ -18,7 +18,7 @@ use crate::args::Args;
 /// their records (`Scope`, `scoped`), whose policy decides what a user may do (`allows`), their
 /// actions, and the bodies of the `Resource` methods that depend on them. Each statement of a
 /// `Resource` method runs with `scope`, the `Scope` of `self`, in hand.
-pub struct Mode {
+pub(crate) struct Mode {
     /// The items of the expansion's `const` block that only this kind has.
     pub items: TokenStream,
     /// The methods of `impl Resource` that only this kind has, such as a resource's `url`.
@@ -35,8 +35,8 @@ pub struct Mode {
     /// Whether the policy lets `user` view `record`, in `abilities`, where `update` holds whether it
     /// lets them update it.
     pub can_view: TokenStream,
-    /// `impl Resource<User> for ..`.
-    pub impl_header: TokenStream,
+    /// The type that implements the capabilities.
+    pub target: TokenStream,
     pub slug: TokenStream,
     pub schema: TokenStream,
     pub table_actions_for: TokenStream,
@@ -129,7 +129,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         (update_ability.clone(), quote!(update))
     };
     let share_views_items = crate::saved_view::share_views_items(policy, user, &view_any);
-    let activity_items = crate::activity_log::resource_items(policy, user);
+    let activity_items = (!args.without_activity_log).then(|| crate::activity_log::resource_items(policy, user));
     let revoke_ai_access_items = crate::access_token::revoke_ai_access_items(policy, user);
     let discussion_items = args
         .discussions
@@ -507,7 +507,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             })
         },
         can_view,
-        impl_header: quote!(impl ::halogen::Resource<#user> for #resource),
+        target: quote!(#resource),
         slug: quote!(&self.labels.slug),
         schema: quote!(resource_schema(self)),
         table_actions_for: quote! {
@@ -538,7 +538,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 .or_else(|_| self.edit_actions.find(action))
                 .or_else(|_| self.view_actions.find(action))
                 .or_else(|_| self.hidden_actions.find(action))?;
-            let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action.name());
+            let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), action.name());
             let record = trace.query(find(user, key, scope)).await?;
             trace.authorize(action.authorize(user, &record)).await?;
             action.throttle(user, &self.labels.slug, key).await?;

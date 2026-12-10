@@ -14,7 +14,7 @@ The running panel has no tenant configured. The tenancy guides declare panels us
 
 ## Models and columns
 
-The inventory lists stored fields and their Rust types, with source paths relative to `examples/shop`. Model sources also define relations, policies and factories where applicable. `halogen::columns!` exposes typed columns on the catalog, sales, user and tenancy models. Storage macros supply the notification, activity, discussion and collaboration contracts. `AccessToken` stores scoped personal tokens; `OAuthClient` implements `#[halogen::oauth_store]`, with the companion models holding grants, tokens and identity-provider links.
+The inventory lists stored fields and their Rust types, with source paths relative to `examples/shop`. Model sources also define relations, policies and factories where applicable. Every model is a plain `#[model]` struct: Halogen implements its column traits for every Laravel for Rust model, so `Product::name` or `Order::customer` binds to a builder with no line beside the struct. Storage macros supply the notification, activity, discussion and collaboration contracts. `AccessToken` stores scoped personal tokens; `OAuthClient` implements `#[halogen::oauth_store]`, with the companion models holding grants, tokens and identity-provider links.
 
 ### `AccessToken`
 
@@ -424,22 +424,22 @@ The deterministic seed creates Olivia Martin (`admin@example.com`, Admin) and Sa
 
 ## Extending Shop
 
-Add what a page needs in its lane and change. First decide whether the sample can declare its own resource, action, widget or page over existing Shop models: each sample is a separate crate, so those declarations do not require extending the running app. Extend Shop for missing data, such as a model, column or enum. Add a resource, page or widget to the app when the tutorial reaches it or a preview or screenshot uses it.
+Add what a page needs in its lane and change. First decide whether the sample can declare its own resource, action, widget or page over existing Shop models: each sample is a separate crate, so those declarations don't require extending the running app. Extend Shop for missing data, such as a model, column or enum. Add a resource, page or widget to the app when the tutorial reaches it or a preview or screenshot uses it.
 
-Keep additions within a small online store: reviews, coupons, suppliers, shipments, refunds and tags. Do not introduce The Forge's domain or a model whose only purpose is demonstrating a feature. Documentation affected by the addition, including this inventory and Shop's README, follows [SKILL.md](SKILL.md)'s whole-file rewrite workflow. Reviewers report findings for the writer to fold in.
+Keep additions within a small online store: reviews, coupons, suppliers, shipments, refunds and tags. Don't introduce The Forge's domain or a model whose only purpose is demonstrating a feature. Documentation affected by the addition, including this inventory and Shop's README, follows [SKILL.md](SKILL.md)'s whole-file rewrite workflow. Reviewers report findings for the writer to fold in.
 
 ### Adding a model
 
 Use the existing models as the pattern:
 
-1. Create `src/models/<model>.rs` with the model, `halogen::columns!`, its enums, policy and factory as needed.
+1. Create `src/models/<model>.rs` with the `#[model]` struct, its enums, policy and factory as needed. The struct needs nothing else for Halogen's builders to take its columns and relations.
 2. Create `database/migrations/2026_12_10_<NNNNNN>_create_<table>_table.rs` within the lane's timestamp range.
 3. Declare the module and its public exports in `src/models/mod.rs`.
 4. If the panel displays it, create `src/admin/resources/<plural>.rs`, export it from the resources module, register it in `src/admin/mod.rs` and add its smoke coverage in `tests/smoke.rs`.
 
 ### Adding a column
 
-Create an altering migration in the lane's range, using the schema API, such as `tx.schema().alter("products", |table| …)`. Put the model field after the other stored columns and before relations. Make it nullable or give it a default so factories and seeders remain valid.
+Create an altering migration in the lane's range, using the schema API, such as `tx.schema().alter("products", |table| …)`. Put the model field after the other stored columns and before relations. Make it nullable or give it a default so factories and seeders stay valid.
 
 ### Migration ranges
 
@@ -449,4 +449,4 @@ Lane L*n* uses `2026_12_10_<n×1000 … n×1000+999>`, padded to six digits. L1 
 
 - Keep `cargo run -- migrate:fresh --seed` working. A table need not be seeded; if it needs data, use its own deterministic file in `database/seeders/` and call it from `database()`.
 - Run `cargo test -p halogen-shop` and `cargo clippy -p halogen-shop --all-targets -- -D warnings`; the panel must boot and smoke tests must pass.
-- In a multi-lane docs effort, report additions for the integrating writer, who rewrites Shop's README and this inventory whole with the combined facts. Do not make lane-specific README patches. In work without that integration handoff, rewrite the affected documentation in the same change.
+- In a multi-lane docs effort, report additions for the integrating writer, who rewrites Shop's README and this inventory whole with the combined facts. Don't make lane-specific README patches. In work without that integration handoff, rewrite the affected documentation in the same change.

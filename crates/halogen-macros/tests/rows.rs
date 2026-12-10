@@ -7,7 +7,7 @@ mod models {
     pub use super::support::User;
 }
 
-use halogen::Resource;
+use halogen::ResourceIdentity;
 use halogen::entries::TextEntry;
 use halogen::form::{Form, Select, TextInput, Textarea};
 use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};

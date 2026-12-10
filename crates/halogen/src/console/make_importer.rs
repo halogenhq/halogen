@@ -13,7 +13,7 @@ use super::stub::{self, ImportedColumn, MANAGED};
 /// Let a model's resource import records from a CSV file, written through its form over a queue
 /// batch.
 #[command("make:halogen-importer")]
-pub async fn make_importer(
+pub(super) async fn make_importer(
     /// The model whose resource imports, such as `Post`.
     #[arg(value_name = "MODEL")]
     name: Option<String>,

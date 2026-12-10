@@ -91,7 +91,8 @@ impl Decision {
 ///    an operation that the panel checks per record asks `view_any`, as the list that leads to those
 ///    records does, and the record's own check comes once the record is known. An action's record
 ///    asks `view`, since a client reaches a record only by reading it, and the action's own
-///    `authorize` runs where the panel runs the action, in [`Resource::run_action`].
+///    `authorize` runs where the panel runs the action, in
+///    [`ResourceActions::run_action`](crate::ResourceActions::run_action).
 ///
 /// # Errors
 ///
@@ -105,19 +106,19 @@ pub async fn can<U: Send + Sync + 'static>(
     operation: Operation<'_>,
     record: Option<&(dyn Any + Send + Sync)>,
 ) -> laravel::Result<Decision> {
-    if let Some(decision) = scoped(grant, resource.slug(), access, &operation) {
+    if let Some(decision) = scoped(grant, resource.identity().slug(), access, &operation) {
         return Ok(decision);
     }
     let ability = match operation {
         Operation::Describe | Operation::List | Operation::Search => None,
-        Operation::Create => return Ok(policy(resource.can_create(user).await?.into())),
+        Operation::Create => return Ok(policy(resource.authorization().can_create(user).await?.into())),
         Operation::Read | Operation::Action(_) | Operation::BulkAction(_) => Some(RecordAbility::View),
         Operation::Update => Some(RecordAbility::Update),
         Operation::Delete => Some(RecordAbility::Delete),
     };
     match ability.zip(record) {
-        Some((ability, record)) => Ok(policy(resource.access(user, record, ability).await?)),
-        None => Ok(policy(resource.can_view_any(Some(user)).await?.into())),
+        Some((ability, record)) => Ok(policy(resource.authorization().access(user, record, ability).await?)),
+        None => Ok(policy(resource.authorization().can_view_any(Some(user)).await?.into())),
     }
 }
 

@@ -113,23 +113,42 @@ Reverb broadcasts staff writes to the lists, forms and toasts in other open pane
 
 ## Building the theme
 
-The panel serves `public/build/halogen/theme.css` as its stylesheet. Its source, `resources/css/halogen/theme.css`, follows the renderer's entry from `make:halogen-theme`:
+The panel serves `public/build/halogen/theme.css` as its stylesheet, in place of the renderer's `app.css`. Its source, `resources/css/halogen/theme.css`, follows the renderer's entry from `make:halogen-theme`:
 
 - its first rule imports the React renderer's stylesheet, `@halogenhq/react/app.css`, which brings in `@halogenhq/core`'s design tokens and every class of the renderer's components;
 - it declares UI SDK's `ui-sdk` cascade layer ahead of all the others, so the renderer's classes and The Forge's own win over the components' CSS;
 - its `@source` names the components' sources in `resources/js/halogen/`, and the Tailwind CLI compiles everything in one pass.
 
-`resources/js/halogen-extensions.ts` registers the app's components. `vite.halogen.config.ts`, generated from the renderer's template by `make:halogen-component`, builds that module into `public/build/halogen-extensions.js` and `public/build/halogen/`. After changes to these components, `packages/core` or `packages/react`, rebuild the module and theme with Node 24 or later and commit the output:
+`resources/js/halogen-extensions.ts` registers the app's components. `vite.halogen.config.ts`, generated from the renderer's template by `make:halogen-component`, builds that module into `public/build/halogen-extensions.js` and `public/build/halogen/*.js`. These files and `public/build/halogen/theme.css` are all that `public/build/` holds.
+
+CI alone commits the repository's two build outputs: `crates/halogen-react/dist`, which `halogen-react` embeds and ships on crates.io, and `examples/demo/public/build`. A checkout therefore serves without Node. Agent branches and pull requests carry the sources without changes to the build output.
+
+After changes to the app's components, `packages/core` or `packages/react`, use Node 24 or later to build the renderer, then the demo's theme and asset module. Run `npm run check` after the build, since its renderer bundle and tree checks read `dist`:
 
 ```sh
-npm ci                                       # at Halogen's root, which installs every workspace
-npm --prefix examples/demo run build:halogen
+npm ci                                       # at Halogen's root, which installs every workspace from the root lock
+npm run build                                # builds the renderer bundle served by the app
 npm --prefix examples/demo run build:theme
+npm --prefix examples/demo run build:halogen
+npm run check
 ```
 
-The workspace in the root `package.json` resolves `@halogenhq/react` and `@halogenhq/core` to this checkout's `packages/react` and `packages/core`. The `assets` workflow in `.github/workflows/assets.yml` rebuilds the module and theme and fails if `git status` reports output drift. Its `extension` job also builds these sources in a separate project against packed packages, matching an application's npm installation.
+Rebuild the demo binary to embed that `dist`, or set `APP_DEBUG=true` to read it from disk. Keep the local build throughout the feature tests and E2E. The integrator in `.claude/workflows/halogen-phase.js` follows the same sequence and restores the output after E2E, immediately before its commit. At that final step, restore the output from `HEAD` and remove added hashed chunks:
+
+```sh
+git restore --source=HEAD --staged --worktree -- crates/halogen-react/dist examples/demo/public/build
+git clean -fdq -- crates/halogen-react/dist examples/demo/public/build
+```
+
+The workspace in the root `package.json` resolves `@halogenhq/react` and `@halogenhq/core` to this checkout's `packages/react` and `packages/core`. The `frontend` jobs in `.github/workflows/tests.yml` and `.github/workflows/bench.yml` run `npm ci` and `npm run build`, clear `examples/demo/public/build`, then run `build:theme` and `build:halogen` into that empty directory. The demo's Vite config preserves `outDir`, so clearing it removes chunks that the sources don't produce. Both jobs upload `frontend-build`. The `rust`, `databases`, `skeleton`, `e2e` and `mcp-authorization-server` jobs, and the benchmark jobs, replace the committed output with that artifact.
+
+The `assets` workflow in `.github/workflows/assets.yml` builds before running `npm run check`, `types:check`, `npm test` and size-limit. It doesn't compare the committed output with the sources. Its `extension` job builds these sources in a separate project against packed packages, matching an application's npm installation.
+
+After a push to `main` that changes the sources, `.github/workflows/build.yml` builds `main`'s latest commit into a cleared `public/build` and commits the output as `github-actions[bot]`. Its source paths are `packages/core/**`, `packages/react/**`, the demo's `resources/css/**`, `resources/js/**`, `vite.halogen.config.ts` and `package.json`, and the root's `package.json`, `package-lock.json` and `.node-version`. Its `GITHUB_TOKEN` push starts no workflow run.
 
 ## Layout
+
+Rust declares the panels and behavior; the asset module supplies the app's components. Paths below are relative to `examples/demo`:
 
 - `src/models/`: the models with their enums, factories and policies, among them `SavedView`, in which the staff keep their views of the lists, and `ActivityEntry`, the newsroom's activity log. `Publication` is a title of the publisher, which a `User` switches between as `HasTenants<Publication>` says. `AdminPolicy`, in `src/policies/admin.rs`, decides who may enter the panel, who reads Analytics, the style guide and the activity log, and who sees and changes the settings. Beside it, `MediaPolicy` decides who keeps the articles' images, `PortalPolicy` who enters the contributors' portal, and `PublicationPolicy` who launches a title and edits its profile.
 - `src/stores/`: the records that no table holds, which Halogen reads and writes through record stores: `MediaStore`, the images of the rich editor's folder.
@@ -187,6 +206,10 @@ DATABASE_URL=sqlite::memory: cargo test -p halogen-demo --no-default-features --
 
 SQLite tests use separate in-memory databases. File copies from `refresh_database` would lock each other during parallel tests (upstream ask U31). MySQL and MariaDB skip the posts' full-text tests: InnoDB indexes committed rows, while the tests run inside transactions (upstream ask U49).
 
+In `tests/posts/export.rs` and `tests/audience/export.rs`, the queue fake keeps the export request's planning job. Run `app.job(queue.queued_export_plan::<R, _>())` before `assert_export_queued` or `queued_export` inspects its batch. Without the fake, the sync queue runs the plan, range jobs and callback during the request.
+
+The audience tests move a moderator to the editors' desk before planning. The plan is refused, queues no batch and writes no keys. The permanent-failure coverage checks that the moderator receives **Export failed** and the frozen keys are deleted.
+
 ## Running the E2E scenarios
 
 The [Playwright](https://playwright.dev) package in `e2e/` drives the served app. A comment at the start of each `*.spec.ts` states its coverage and mutations. Shared support in `support.ts` provides:
@@ -207,7 +230,7 @@ One `migrate:fresh --seed` prepares a sequential scenario run; no SQL file suppl
 
 Prepare the app before running Playwright; Playwright doesn't build it:
 
-1. Build the app with its engine's feature.
+1. Build the app with its engine's feature. For frontend changes, keep the local build from [Building the theme](#building-the-theme) and use a rebuilt demo binary or `APP_DEBUG=true`.
 2. Give the app an `.env` with an `APP_KEY`, as [Serving the app](#serving-the-app) shows.
 3. Set `DATABASE_URL` in the environment to a database that the run is allowed to empty. Without it the config refuses to start the app, so a run can never empty the database that `.env` names.
 4. Start Docker. `visual.spec.ts` takes its screenshots in the same browser on every machine: the config starts Playwright's Linux image, at the release that `e2e/` installs, as one more web server on port `E2E_PORT` + 1000, and each renderer's `visual.spec.ts` project drives the browser inside it. The baselines in `__screenshots__/react/` come from the image's arm64 build, which runs natively on an Apple silicon Mac and on CI's arm64 runner.
@@ -232,11 +255,15 @@ npx playwright test --project=react visual --update-snapshots   # the React base
 
 To test an app already serving, set `BASE_URL`. Prepare it with a fresh seed and direct its stderr to `SERVER_LOG`.
 
-Screenshot scenarios wait for deferred props and scroll loading content, such as charts, into view before capturing it. The seed's dates follow the run's day, so `e2e/visual.css` stabilizes the changing content. Every `<time>` has a fixed width and is masked, along with monthly audience growth and this month's writer fees. Date-field text is transparent, preserving the field's box.
+Visual scenarios run before mutations, wait for deferred props and scroll loading content, such as charts, into view before capturing it. They use UTC, US English and reduced motion in the configured Playwright Linux Docker image. `e2e/visual.css` bypasses the Content Security Policy; `csp.spec.ts` tests the enforced policy.
 
-Chart-axis dates use `visibility: hidden` through the renderer contract's `data-halogen-chart-labels` hook. Masking them would expose the date through the mask's width; hiding them preserves their space. Comments are grouped by arrival day, so the same stylesheet hides group-title text while retaining the rows. It uses the React renderer's `data-group-row` attribute because the renderer contract supplies no group-row hook.
+The seed's dates follow the run's day, so `e2e/visual.spec.ts` and `e2e/visual.css` hide or mask content that depends on the calendar or clock without changing its geometry. Every `<time>` has a fixed width and is masked, along with monthly audience growth and this month's writer fees. Date-field text is transparent, preserving the field's box. Stats that compare periods hide both the figure and the comparison and keep them one line tall: their windows count back from the request's moment across the seed's days, so both depend on the hour.
 
-Whole-page screenshots use a window as tall as the document. This keeps the sticky top bar and form action bar in place without stitching scrolled captures. Separate captures show each bar over a scrolling page. Overlays—modals, sheets, the command palette and toasts—are captured individually without their background pages. Compact captures set density on the shell's root as `Panel::density(Density::Compact)` does; The Forge's panel uses comfortable density.
+The posts list's **Published per week** drawing is hidden: its Monday-based buckets make its bars depend on the weekday. Hiding it preserves its space and the edge behind a phone's bottom sheet. Daily charts count back from the run's day and stay visible. Chart-axis dates use `visibility: hidden` through the renderer contract's `data-halogen-chart-labels` hook. Masking them would expose the date through the mask's width; hiding them preserves their space. Comments are grouped by arrival day, so the same stylesheet hides group-title text while retaining the rows. It uses the React renderer's `data-group-row` attribute because the renderer contract supplies no group-row hook.
+
+Whole-page screenshots use a window as tall as the document. This keeps the sticky top bar and form action bar in place without stitching scrolled captures. Separate captures show each bar over a scrolling page. Overlays—modals, sheets, the command palette and toasts—are captured individually without their background pages. Compact captures set density on the shell's root as `Panel::density(Density::Compact)` does; The Forge's staff panel uses comfortable density.
+
+Baselines belong to each renderer's project. For an intended change of appearance, run `npx playwright test --project=react visual --update-snapshots` in `examples/demo/e2e`. The config captures the React baselines in its Playwright Linux Docker image. Inspect every changed image against the committed version.
 
 For each Halogen change, the `e2e` job in `.github/workflows/tests.yml` runs every scenario against PostgreSQL on `ubuntu-24.04-arm` and retains failing traces. The workflow's `databases` job runs feature tests and an E2E smoke against each engine's oldest and newest supported releases. The smoke comprises `posts-table`, `relation-managers`, `conflict-merge` and `dashboard`.
 
@@ -349,6 +376,8 @@ DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 cargo b
 ```
 
 Select the engine's Cargo feature as for tests. `benches/panel/main.rs` documents the remaining variables: samples per case, report path and a baseline report for regression checks. The `bench` workflow in `.github/workflows/bench.yml` runs every engine at 10,000 and 1,000,000 rows. It fails pull requests that regress against main's latest report. [Performance](../../docs/core-concepts/performance.md) publishes the results.
+
+The pull-request triggers cover `crates/**`, `examples/demo/**`, `packages/core/**`, `packages/react/**`, the root's `package.json`, `package-lock.json`, `.node-version`, `Cargo.lock` and `Cargo.toml`, and the benchmark workflow itself. Its `frontend` job builds and uploads `frontend-build`, and the benchmark jobs replace the committed frontend output with that artifact.
 
 ## Coverage map
 
@@ -653,7 +682,7 @@ Resources provide list, create and edit pages unless configured otherwise. These
 | `Wizard`, `Step::description`, `Step::icon`, `skippable_on(Operation::Edit)` | The Issue form: Compose, Sections, Schedule | A campaign comes together step by step, and Precognition validates each step; an issue that exists has been through them all. | [Fields](../../docs/forms/wizard.md) |
 | `prime::UnorderedList` | The Issue's Schedule step | The checks before an issue goes out, which can't be taken back. | [Fields](../../docs/forms/content.md) |
 | `Fieldset`, `columns` | The venue's "Address" | | [Fields](../../docs/forms/layout.md) |
-| `FusedGroup`, `columns(3)` with the city's `column_span(2)` | The venue's postal code and city, one control on one row at every width with one focus ring, stacked on a narrow column; `e2e/joined-controls.spec.ts` | An envelope reads them together, as one line. | [Fields](../../docs/forms/fused-group.md) |
+| `FusedGroup`, `columns(3)` with the city's `column_span(2)` | The venue's postal code and city, one control on one row at every width with one focus ring; `e2e/joined-controls.spec.ts` | An envelope reads them together, as one line. | [Fields](../../docs/forms/fused-group.md) |
 | `visible_to` on a layout | The Staff form's "API access" section, in its Security tab | Only an admin hands out or rotates a token, so nobody else receives the section or its field. | [Fields](../../docs/forms/layout.md) |
 | `Fieldset::without_border` | The meetup's "Discovery" (`topics`, `keywords`) | | [Fields](../../docs/forms/layout.md) |
 | `Group`, `columns`, `visible_when` | The meetup's times, in two columns; its online group | | [Fields](../../docs/forms/conditions.md) |
@@ -818,6 +847,8 @@ Resources provide list, create and edit pages unless configured otherwise. These
 
 ### Exports and imports
 
+Exports follow the list's scope, order and choices. A queued export starts with a plan job, which checks the panel's access, the tenant's membership and the policy's `view_any` followed by `export` again. It freezes the record keys on the files disk in list order, in ranges of at most 10,000 (`halogen::export::RANGE_ROWS`), then queues `queue::batch` with one job per range and its callback. The plan runs for at most `halogen::export::PLAN_TIMEOUT`, 30 minutes. A permanent denial, timeout or storage failure invokes the plan's `failed` hook, which sends the initiator **Export failed** and deletes the frozen ranges. A failed batch sends the same database notification.
+
 | Feature | Place | Why there | Docs |
 |---|---|---|---|
 | `fn export`, `ExportAction`, a streamed CSV with the default row cap (50,000) and timeout, read in the list's order by keyset | Posts | Editors plan the week in a spreadsheet and send syndication partners the list as its search, filters and sort leave it, with no worker involved; drafts, and posts of the same day that sort alike, each appear once. | [Resources](../../docs/resources/exports.md) |
@@ -825,8 +856,8 @@ Resources provide list, create and edit pages unless configured otherwise. These
 | The export's dialog: the columns as checkboxes, checked as the table shows them, the formats, the row count, a pending state and a toast | Posts: a partner picks the title, the author, the tags and the comment count; "Reading time", which the list hides until shown, starts unchecked; `tests/posts/export.rs`, `ExportChoice` | Each partner wants a different sheet of the same list, without asking an editor to cut columns by hand. | [Resources](../../docs/resources/exports.md) |
 | `ExportBulkAction`, the selection's keys through the same scoped export | Subscribers: the readers selected for a sponsor's report, in its toolbar; `tests/audience/export.rs` | A sponsor gets the readers who opted into its edition, never the whole list. | [Resources](../../docs/resources/exports.md) |
 | `ResourceAbility::Export` and `::Import`: the policy's optional `export` and `import`, with their `view_any` and `create` defaults, checked on the trigger, on every request and in every job | `SubscriberPolicy::export` for admins and moderators; Posts' import, which a viewer's `create` refuses; `tests/audience/export.rs`, `tests/posts/import.rs`, `tests/posts/page_actions.rs` | Editors help with the readers but the mailing list leaves the panel only through the community team, and a viewer, who writes no post, files none from a feed. | [Security](../../docs/production/security.md) |
-| A queued export over `queue::batch` above the row cap, with the download notification for its initiator alone | Posts, above 50,000 rows | A partner's audit of the whole archive is too large to stream in one request. | [Resources](../../docs/resources/exports.md) |
-| Queued exports, runs and imports, and discussion deliveries, under the panel and the tenant of the request that queued them, which each job checks the user still belongs to; their files kept to that tenant | Subscribers: a workbook, and a queued Unsubscribe over every match, which a moderator who left The Forge reaches no more; `tests/audience/export.rs`, `tests/audience/subscribers.rs` | A title's readers leave with no member who left it, and a job finishes under the title it was asked for. | [Resources](../../docs/resources/exports.md) |
+| A queued export above the row cap, planned by a job before its `queue::batch`, with the download notification for its initiator alone | Posts, above 50,000 rows; `tests/posts/export.rs` runs the recorded plan before checking its six range jobs | A partner's archive audit is too large to stream or plan during a request. | [Resources](../../docs/resources/exports.md) |
+| Queued exports, runs and imports, and discussion deliveries, under the panel and the tenant of the request that queued them, which each job checks the user still belongs to; their files kept to that tenant | Subscribers: a workbook and a queued Unsubscribe over every match, which a moderator who left The Forge cannot reach; `tests/audience/export.rs` also refuses a moderator moved to the editors' desk before planning, with no batch or key written, and checks a permanently failed plan's "Export failed" notification and frozen-key cleanup; `tests/audience/subscribers.rs` | A title's readers leave with no member who left it, and a job finishes under the title it was asked for. | [Resources](../../docs/resources/exports.md) |
 | `ExportAction::formats([ExportFormat::Xlsx, ExportFormat::Csv])`, a workbook always queued, which needs `database_notifications` to boot | Subscribers | The newsletter's mailing service and the sponsors' reports want a workbook, and a quick count wants a CSV file. | [Resources](../../docs/resources/exports.md) |
 | `fn import`, `ImportAction`, `ImportColumn::new`, `label`, `required_mapping`, `ImportColumn::relationship`, `resolve_record`, the failed rows' CSV | Posts: the title, "Original URL", the excerpt and the Category by name, resolved by `canonical_url` | Partners' feeds are syndicated, and importing the same feed again updates its posts instead of filing them twice. | [Resources](../../docs/resources/exports.md) |
 | `resolve_record` as an upsert, `fill_on_create`, the default `max_rows` (10,000) and `chunk_size` (100) | Subscribers: the email, names, editions and language, resolved by email, with `source = import` | Sign-up sheets from the meetups and partner newsletters' lists come in, and a reader already on the list is updated by their address. | [Resources](../../docs/resources/exports.md) |
@@ -1037,7 +1068,7 @@ Comments are the magazine's only resource with a trash. A reader's request or a 
 | Dashboard filters (a typed `Input`), a `DateRangePicker` and a relationship `Select` among them, whose options the dashboard's own route serves, remembered with `SHOULD_PERSIST_FILTERS` | The dashboard: "Days", From and To on one calendar, and the Section beside them for those who may list the sections, within which the subscribers' daily chart and the posts by section count; `tests/pages/dashboard.rs` | The editor-in-chief picks a stretch of days at once, which can't end before it starts, and a section to look into, and finds both again the next morning. A contributor, whose posts an editor files, has no Section. | [Panel](../../docs/dashboards-and-widgets/dashboards.md) |
 | A second dashboard: `PanelPage` at a slug, `TITLE`, its sidebar item in a desk, `authorize`, `HAS_FILTERS_IN_MODAL`, `header_actions` with a `PageAction`, and a widget's `visible_from(ContainerSize::Lg)` | Audience → Overview: the community team's recent subscribers and pending comments, its days behind the header's Filters, and "Remove bounced readers"; `tests/pages/dashboard.rs` | Readers' addresses are private, so only those who manage the audience open it. The moderators work the queue from their phones, where the daily chart needs more room than they have, and they clear the addresses that reject mail. | [Panel](../../docs/dashboards-and-widgets/index.md) |
 | `CustomWidget` | The dashboard: the next meetup, with its venue's map | It reuses the map component. | [Panel](../../docs/dashboards-and-widgets/index.md) |
-| `header_widgets` placed with `on(WidgetPage::Index)`, a bar chart that loads as it scrolls into view, `Trend::per(Interval::Week)`, `stacked()`, the axis's `data-halogen-chart-labels` | The Posts list alone: the posts that each section published in each of the last eight weeks, this week marked as partial; a post's edit and View pages neither show nor compute it (`tests/posts/widgets.rs`); `e2e/visual.css` hides the axis's dates through the hook | The desk sees which sections carry the magazine, and a post's own pages are about the post. The weeks start on Monday on every database, and their dates follow the day of the run, so the screenshots hide them. | [Panel](../../docs/dashboards-and-widgets/stats.md) |
+| `header_widgets` placed with `on(WidgetPage::Index)`, a bar chart that loads as it scrolls into view, `Trend::per(Interval::Week)`, `stacked()`, the axis's `data-halogen-chart-labels` | The Posts list alone: the posts that each section published in each of the last eight weeks, this week marked as partial; a post's edit and View pages neither show nor compute it (`tests/posts/widgets.rs`); `e2e/visual.css` hides the axis's dates through the hook and the chart's drawing while preserving its space | The desk sees which sections carry the magazine, and a post's own pages are about the post. Weeks start on Monday on every database. Their dates follow the run day and their bars vary with its weekday, so screenshots hide the dates and drawing. | [Panel](../../docs/dashboards-and-widgets/stats.md) |
 | `header_widgets` with an area chart and its typed filter (`chart_filter`, `filter`), and a pie chart | The Subscribers list: the audience's growth over the last 12 months or by year, and the subscribers by status | The audience desk looks at this year's months and at the years behind them. | [Panel](../../docs/dashboards-and-widgets/charts.md) |
 | `footer_widgets` placed with `on(WidgetPage::View)`, aware of the record, and an `EmptyState` with an action | The venue's View page alone: "Meetups held" and the seats reserved, or until it has held one, "Plan a meetup" for those who may; neither the list nor the edit page shows it (`tests/events/venues.rs`) | An organiser reading about a venue sees what it has hosted, and a venue that has hosted nothing yet invites its first meetup. | [Panel](../../docs/dashboards-and-widgets/stats.md) |
 
@@ -1125,7 +1156,7 @@ Each domain area's tests use the helpers for the features it owns. The inventory
 | `global_search`, `assert_global_search`, `assert_global_search_group`, `assert_global_search_group_missing`, `assert_global_search_result`, `assert_global_search_result_missing`, `assert_global_search_result_url` | `tests/panel/global_search.rs` (each role's groups and results, their URLs, an empty search and the throttle) | [Testing](../../docs/testing/resources.md) |
 | `assert_database_notification_sent` | `tests/posts` (the reviewer chosen, and an import's report), `tests/audience` (the workbook and the import), `tests/panel` (a notification in its reader's language) | [Testing](../../docs/testing/events-and-notifications.md) |
 | `assert_action_queued`, `assert_bulk_batch`, `queued_run` | `tests/audience/subscribers.rs` (Unsubscribe over a whole list, and its cancel) and `tests/audience/issues.rs` (the issue's Send) | [Testing](../../docs/testing/actions.md) |
-| `export`, `export_with`, `ExportChoice`, `import`, `ImportMapping`, `assert_export_queued` | `tests/posts`, `tests/audience` | [Testing](../../docs/testing/exports-and-imports.md) |
+| `export`, `export_with`, `ExportChoice`, `import`, `ImportMapping`, `queued_export_plan`, `assert_export_queued`, `queued_export` | `tests/posts`, `tests/audience` | [Testing](../../docs/testing/exports-and-imports.md) |
 | `run_import_workflow`, and the workflow fake's `assert_started_times::<<SubscriberResource as DurableImport>::Workflow>` | `tests/audience/import.rs` (a subscribers import whose chunk runs again after its worker stopped, and skips the rows it wrote) | [Testing](../../docs/testing/exports-and-imports.md) |
 | `import_row`, `export_rows`, `export_rows_with` | `tests/posts` (a partner's syndicated row, and the export's order, filters and columns), `tests/audience` (a sign-up sheet's row, and a sponsor's selection) | [Testing](../../docs/testing/exports-and-imports.md) |
 | `save_view`, `update_view`, `delete_view`, `SavedViewChoice`, `SavedViewChanges`, `saved_views`, `saved_view`, `assert_saved_view_missing` | `tests/posts` (an editor's shared view, applied and copied by another editor, and a view whose filter the table dropped), `tests/comments` (the moderator's private and default views), `tests/audience` (no view of the subscribers) | [Testing](../../docs/testing/tables.md) |

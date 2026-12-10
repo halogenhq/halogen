@@ -8,7 +8,7 @@ use app::admin::resources::CategoryResource;
 use app::models::{Category, Post, Role, User};
 use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::testing::prelude::*;
-use halogen::{Resource, Status};
+use halogen::{ResourceIdentity, Status};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 

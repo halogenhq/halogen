@@ -271,9 +271,11 @@ pub(crate) fn panel_problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
         .resources
         .iter()
         .map(|resource| PanelResource {
-            slug: resource.slug(),
-            model: resource.model(),
-            ownership: resource.tenant_ownership(),
+            slug: resource.identity().slug(),
+            model: resource.identity().model(),
+            ownership: resource
+                .tenancy()
+                .map_or(TenantOwnership::Undeclared, |tenancy| tenancy.tenant_ownership()),
         })
         .collect();
     problems(panel.tenancy.model(), &resources)

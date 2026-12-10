@@ -17,7 +17,7 @@ const COLUMNS: [&str; 9] = [
 ];
 
 /// `#[halogen::collaboration_draft]` on the model of the collaborative drafts' table.
-pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     if !args.is_empty() {
         return Err(syn::Error::new_spanned(
             args,

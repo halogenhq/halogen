@@ -11,7 +11,7 @@ prerequisites:
   - panels/tenancy
 ---
 
-Check that tenant members can reach their own records and cannot read or change records owned by another tenant.
+Check that tenant members can reach their own records and can't read or change records owned by another tenant.
 
 Before you start: [Set up tests](set-up.md) and configure [tenancy](../panels/tenancy.md). Shop's panel has no tenant configured; these checks apply to applications that give stores separate tenant contexts.
 
@@ -21,7 +21,7 @@ Call `tenant(&store)` after `app.halogen()` or `panel::<P>()`. Requests use the 
 
 Create membership and ownership fixtures explicitly. Reuse the tenant through a factory relationship state or `recycle(&store)` so related records belong to the selected store.
 
-Unknown tenants and non-members receive `404`. The panel's outer path redirects a member to their default tenant. Login, multi-factor challenge, password confirmation and impersonation stop routes remain outside the tenant. Page props identify the selected tenant in `panel.tenant` and its base path in `panel.path`. Selecting a tenant on a panel without tenancy panics.
+Unknown tenants and non-members receive `404`. The panel's outer path redirects a member to their default tenant. Login, multi-factor challenge, password confirmation and impersonation stop routes stay outside the tenant. Page props identify the selected tenant in `panel.tenant` and its base path in `panel.path`. Selecting a tenant on a panel without tenancy panics.
 
 ## Check reads and writes across tenants
 
@@ -45,13 +45,13 @@ pub async fn assert_orders_stay_in_their_store<T: Tenant>(
 `assert_tenant_isolation::<R, _>(&app, &user, &own, &foreign_record)` selects the panel registering `R`. Supply a member of `own` and a record owned by another tenant. The helper passes the user's multi-factor challenge and checks that:
 
 - ordinary and searched lists omit the record;
-- View, edit, update, Precognition update, deletion and relation-manager creates cannot reach it;
+- View, edit, update, Precognition update, deletion and relation-manager creates can't reach it;
 - bulk deletion writes nothing;
 - relationship fields and filters omit it, with and without search;
-- uploads cannot target it;
+- uploads can't target it;
 - exporting its key produces no row, and global search exposes no link.
 
-The helper reads storage outside query scopes through the model's `halogen::columns!` support. It verifies that both the record and record count remain unchanged. Failures name the request that crossed the boundary. Run it for every tenant-owned resource; test shared access explicitly for resources using `without_tenant_scope`.
+The helper reads the model's table directly, past every query scope and tenant condition, on the model's connection. It verifies that both the record and the table's record count stay unchanged. Failures name the request that crossed the boundary. Run it for every tenant-owned resource; test shared access explicitly for resources using `without_tenant_scope`.
 
 ## Check ownership on create
 
@@ -59,7 +59,7 @@ The helper reads storage outside query scopes through the model's `halogen::colu
 
 The `forged` input names another tenant in the ownership column. Creation must store the record under `own`, and an unfiltered list must count it on at least one tab. The `foreign` iterable supplies relationship values from other tenants; each input must fail validation without creating a record.
 
-Fill all other required fields so each rejection tests the relationship boundary. Storage assertions bypass query scopes, so a hidden misplaced record cannot make the check pass.
+Fill all other required fields so each rejection tests the relationship boundary. Storage assertions bypass query scopes, so a hidden misplaced record can't make the check pass.
 
 ## Run your own code under a tenant
 
@@ -71,9 +71,9 @@ Select the tenant on a `TestPanel` and call `scope(async || ..)` to enter its pa
 
 ## Run queued work under the tenant
 
-Queued actions, exports, import workflows and discussion notifications retain the originating panel and tenant. Jobs, callbacks and workflow steps enter that context before reading records.
+Queued actions, exports, import workflows and discussion notifications keep the originating panel and tenant. Jobs, callbacks and workflow steps enter that context before reading records.
 
-Hold work with framework fakes and execute it through `app.job(..)`, `app.callback(..)` or `app.run_import_workflow::<R>(..)`. Check affected ownership and notification links. Store a test-created `QueuedImport` inside `scope` so it retains context.
+Hold work with framework fakes and execute it through `app.job(..)`, `app.callback(..)` or `app.run_import_workflow::<R>(..)`. Check affected ownership and notification links. Store a test-created `QueuedImport` inside `scope` so it keeps its context.
 
 Jobs dispatched from panel hooks also inherit dispatch context. Application code that queries outside a panel must apply its own tenant scope through `halogen::tenancy::key` or the resource's `scoped_query`.
 

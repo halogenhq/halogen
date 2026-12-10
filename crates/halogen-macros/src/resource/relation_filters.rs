@@ -51,8 +51,7 @@ pub(super) fn relation_filters(
                     && table.loads_relationship_options(key)
                     && let ::core::option::Option::Some((_, resource)) = related.iter().find(|(name, _)| *name == key)
                 {
-                    options = ::halogen::Resource::<#user>::record_options(
-                        *resource,
+                    options = ::halogen::Resource::<#user>::reads(*resource).record_options(
                         user,
                         &::halogen::macro_support::RecordOptions::new(
                             ::laravel::model::Column::name(&#related::#title),

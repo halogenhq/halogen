@@ -435,7 +435,10 @@ async fn a_list_above_the_row_cap_is_exported_over_a_queue_batch(app: Applicatio
         .component("Halogen/Resources/Index")
         .flash("toasts.0.title", "Export started")
         .flash("toasts.0.status", "info");
-    // A job for each 10,000 posts of the list's order.
+    // A worker plans the export, away from the request, and queues a job for each 10,000 posts of the list's order.
+    app.job(queue.queued_export_plan::<PostResource, _>())
+        .await
+        .assert_succeeded();
     queue.assert_export_queued::<PostResource, _>(6);
     Ok(())
 }
@@ -458,6 +461,9 @@ async fn posts_drafted_while_the_workers_write_the_file_push_no_other_post_out_o
         .acting_as_staff(&editor)
         .await
         .assert_redirect_to("/admin/forge/posts?sort=-id");
+    app.job(queue.queued_export_plan::<PostResource, _>())
+        .await
+        .assert_succeeded();
     let (jobs, finished) = queue.queued_export::<PostResource, _>();
     let mut jobs = jobs.into_iter();
     app.job(jobs.next().expect("the newest posts' job"))
@@ -505,6 +511,9 @@ async fn posts_retitled_while_the_workers_write_the_file_are_in_it_once(app: App
         .acting_as_staff(&editor)
         .await
         .assert_redirect_to("/admin/forge/posts?sort=title");
+    app.job(queue.queued_export_plan::<PostResource, _>())
+        .await
+        .assert_succeeded();
     let (jobs, finished) = queue.queued_export::<PostResource, _>();
     assert_eq!(jobs.len(), 6, "a job for each 10,000 posts");
     let mut jobs = jobs.into_iter();

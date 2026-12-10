@@ -189,7 +189,7 @@ impl Args {
 
 /// Expands `#[halogen::page]`: declares the page's unit struct and implements `halogen::Page` for it
 /// with the block's `components`, and its `mount` and `submit` when it has them.
-pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let args = Args::parse(args)?;
     let block: ItemImpl = syn::parse2(item)?;
     let page = self_type(&block, "#[halogen::page]", "SettingsPage")?;

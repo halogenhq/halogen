@@ -237,14 +237,14 @@ pub(crate) struct PruneDiscussions {
     resources: Vec<(String, Arc<dyn ExistingKeys>)>,
 }
 
-/// A resource's [`Resource::existing_keys`](crate::Resource::existing_keys), for any panel's user.
+/// A resource's [`ResourceReads::existing_keys`](crate::ResourceReads::existing_keys), for any panel's user.
 trait ExistingKeys: Send + Sync {
     fn existing<'a>(&'a self, keys: &'a [String]) -> crate::resource::BoxFuture<'a, Vec<String>>;
 }
 
 impl<U: 'static> ExistingKeys for Arc<dyn crate::Resource<U>> {
     fn existing<'a>(&'a self, keys: &'a [String]) -> crate::resource::BoxFuture<'a, Vec<String>> {
-        self.existing_keys(keys)
+        self.reads().existing_keys(keys)
     }
 }
 
@@ -259,10 +259,10 @@ impl PruneDiscussions {
         let resources = panel
             .resources
             .iter()
-            .filter(|resource| resource.has_discussions())
+            .filter(|resource| resource.discussions().is_some())
             .map(|resource| {
                 let keys: Arc<dyn ExistingKeys> = Arc::new(Arc::clone(resource));
-                (resource.slug().to_owned(), keys)
+                (resource.identity().slug().to_owned(), keys)
             })
             .collect();
         Some(Self {

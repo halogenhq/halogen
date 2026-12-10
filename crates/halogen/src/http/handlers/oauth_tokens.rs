@@ -25,7 +25,7 @@ const CLIENT_LIMIT: Limit = Limit::per_minute(60);
 
 /// The token request, `POST {panel}/oauth/token`, for `authorization_code`, `refresh_token` or,
 /// with an identity provider configured, `urn:ietf:params:oauth:grant-type:jwt-bearer`.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     request: Request,
 ) -> laravel::Result<Response> {
@@ -134,7 +134,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
 
 /// The revocation request, `POST {panel}/oauth/revoke` (RFC 7009): it revokes the client's access or
 /// refresh token, and answers `200` for a token that is unknown or another client's too.
-pub async fn destroy<U: PanelUser, I: PanelId>(
+pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     request: Request,
 ) -> laravel::Result<Response> {

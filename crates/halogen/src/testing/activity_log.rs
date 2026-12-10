@@ -168,7 +168,7 @@ async fn logged<U: PanelUser, R: Resource<U> + Default>(
         .activity_log
         .as_ref()
         .unwrap_or_else(|| panic!("the panel keeps no activity log: call `Panel::activity_log::<S>()`"));
-    let slug = R::default().slug().to_owned();
+    let slug = R::default().identity().slug().to_owned();
     let key = serde_json::to_value(key).unwrap_or_else(|error| panic!("the record's key doesn't serialize: {error}"));
     let record = format!("the record `{}` of `{slug}`", key_text(&key));
     let mut query = ActivityQuery {

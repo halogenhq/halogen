@@ -60,7 +60,7 @@ fn parse_args(args: TokenStream) -> syn::Result<Args> {
 }
 
 /// `#[halogen::oauth_store(user = User)]` on the model of the OAuth clients' table.
-pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let Args {
         user,
         consents,

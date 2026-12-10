@@ -16,14 +16,14 @@ use crate::{Notification, Panel, Status};
 
 #[laravel::input]
 #[validate(authenticated)]
-pub struct EmailCode {
+pub(crate) struct EmailCode {
     #[validate(required)]
     code: String,
 }
 
 /// Turns email authentication on, `POST {panel}/multi-factor-authentication/email`, with the code
 /// mailed last.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(mut user): Authenticated<U>,
     mut request: Request,
@@ -47,7 +47,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
 
 /// Turns email authentication off, `DELETE {panel}/multi-factor-authentication/email`, with the code
 /// mailed last.
-pub async fn destroy<U: PanelUser, I: PanelId>(
+pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(mut user): Authenticated<U>,
     mut request: Request,

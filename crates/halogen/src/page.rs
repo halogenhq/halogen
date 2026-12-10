@@ -1424,11 +1424,15 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
     key: &str,
     active: ActivePage<'_>,
 ) -> laravel::Result<Vec<schema::SubNavigationItem>> {
-    let base = panel.url(&format!("/{}/{}", resource.slug(), key_segment(key)));
+    let base = panel.url(&format!("/{}/{}", resource.identity().slug(), key_segment(key)));
     let mut items = Vec::new();
     // Every page of the record but its edit page shows the record, which the user must be able to view.
-    let can_view = resource.access(user, record, RecordAbility::View).await?.allowed();
-    for page in resource.sub_navigation() {
+    let can_view = resource
+        .authorization()
+        .access(user, record, RecordAbility::View)
+        .await?
+        .allowed();
+    for page in resource.navigation().sub_navigation() {
         let (label, icon, url, allowed, is_active) = match &page.kind {
             SubPage::View => (
                 panel.trans("resources.pages.view.breadcrumb", &[]),
@@ -1441,7 +1445,11 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
                 panel.trans("resources.pages.edit.breadcrumb", &[]),
                 Some(Icon::Pencil),
                 format!("{base}/edit"),
-                resource.access(user, record, RecordAbility::Update).await?.allowed(),
+                resource
+                    .authorization()
+                    .access(user, record, RecordAbility::Update)
+                    .await?
+                    .allowed(),
                 active == ActivePage::Edit,
             ),
             SubPage::Page(page) => (
@@ -1455,7 +1463,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
                 let manager = manager.manager();
                 let allowed = can_view
                     && match panel.resource_of(manager.related_model()) {
-                        Some(related) => related.can_view_any(Some(user)).await?,
+                        Some(related) => related.authorization().can_view_any(Some(user)).await?,
                         None => false,
                     };
                 (
@@ -1471,11 +1479,11 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
                     continue;
                 };
                 (
-                    nested.navigation_label().to_owned(),
-                    nested.navigation_icon(),
-                    format!("{base}/{}", nested.slug()),
-                    can_view && nested.can_view_any(Some(user)).await?,
-                    active == ActivePage::Slug(nested.slug()),
+                    nested.navigation().navigation_label().to_owned(),
+                    nested.navigation().navigation_icon(),
+                    format!("{base}/{}", nested.identity().slug()),
+                    can_view && nested.authorization().can_view_any(Some(user)).await?,
+                    active == ActivePage::Slug(nested.identity().slug()),
                 )
             }
         };
@@ -1500,9 +1508,10 @@ pub(crate) fn record_breadcrumbs<U: PanelUser>(
     key: &str,
     page: String,
 ) -> laravel::Result<Vec<schema::Breadcrumb>> {
-    let schema = resource.schema();
+    let schema = resource.schema().declared();
     let list = panel.url(&format!("/{}", schema.slug));
     let mut breadcrumbs: Vec<_> = resource
+        .identity()
         .cluster()
         .map(|cluster| cluster.breadcrumb(panel))
         .into_iter()
@@ -1513,7 +1522,7 @@ pub(crate) fn record_breadcrumbs<U: PanelUser>(
         url: Some(list.clone()),
     });
     breadcrumbs.push(schema::Breadcrumb {
-        title: resource.record_title(record)?,
+        title: resource.identity().record_title(record)?,
         url: Some(format!("{list}/{}", key_segment(key))),
     });
     breadcrumbs.push(schema::Breadcrumb { title: page, url: None });

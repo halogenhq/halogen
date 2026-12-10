@@ -5,7 +5,7 @@ use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, Edit
 use halogen::form::{Form, Rule, Rules, TextInput};
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
-use halogen::{Resource, ResourcePage};
+use halogen::{ResourceAuthorization, ResourceIdentity, ResourcePage};
 use laravel::auth::policy;
 use serde::Serialize;
 use support::User;
@@ -117,8 +117,8 @@ impl MediaResource {
 
 fn main() {
     let resource = MediaResource::default();
-    assert_eq!(Resource::<User>::slug(&resource), "media");
-    assert!(Resource::<User>::problems(&resource).is_empty(), "{:?}", Resource::<User>::problems(&resource));
-    assert!(!Resource::<User>::has_create_page(&resource));
+    assert_eq!(ResourceIdentity::<User>::slug(&resource), "media");
+    assert!(ResourceIdentity::<User>::problems(&resource).is_empty(), "{:?}", ResourceIdentity::<User>::problems(&resource));
+    assert!(!ResourceAuthorization::<User>::has_create_page(&resource));
     let _: fn(ResourcePage<'_, str>) -> laravel::Result<String> = MediaResource::url;
 }

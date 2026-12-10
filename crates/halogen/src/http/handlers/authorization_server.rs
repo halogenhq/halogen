@@ -14,7 +14,7 @@ use crate::{Panel, PanelId};
 /// the panel, the authorization code with `S256` PKCE, public clients known by their metadata
 /// documents, the RFC 9207 `iss`, and with each turned on, dynamic registration and an identity
 /// provider's grant.
-pub async fn show<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -> laravel::Result<Response> {
+pub(crate) async fn show<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -> laravel::Result<Response> {
     let (mcp, _) = server(&panel)?;
     let enterprise = laravel::config()
         .get::<EnterpriseAuthorization>()

@@ -48,8 +48,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// the application's startup:
     ///
     /// ```ignore
-    /// panel.boot_using(|panel| Box::pin(async move {
-    ///     tracing::info!(path = %panel.path(), "The panel is up");
+    /// panel.boot_using(|_panel| Box::pin(async {
+    ///     tracing::info!("The admin panel is up");
     ///     Ok(())
     /// }))
     /// ```

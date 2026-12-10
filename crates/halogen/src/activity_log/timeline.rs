@@ -78,16 +78,16 @@ pub(crate) async fn record_props<U: PanelUser>(
     route_key: &str,
     props: Props,
 ) -> laravel::Result<Props> {
-    let Some(log) = panel.activity_log.as_ref().filter(|_| resource.has_activity_log()) else {
+    let (Some(log), Some(timeline)) = (panel.activity_log.as_ref(), resource.activity_log()) else {
         return Ok(props);
     };
-    let Some(key) = resource.activity_subject(user, route_key).await? else {
+    let Some(key) = timeline.activity_subject(user, route_key).await? else {
         return Ok(props);
     };
     let url = match &log.page {
         Some(ability) if ability.check(user).await?.allowed() => Some(panel.url(&format!(
             "/activity?filter[resource][]={}&search={}",
-            crate::resource::key_segment(resource.slug()),
+            crate::resource::key_segment(resource.identity().slug()),
             crate::resource::key_segment(&key),
         ))),
         _ => None,
@@ -101,7 +101,7 @@ pub(crate) async fn record_props<U: PanelUser>(
     let activity = inertia::scroll_with(async move || {
         let record = ActivityRecord {
             panel: &panel.path,
-            resource: resource.slug(),
+            resource: resource.identity().slug(),
             key: &key,
         };
         let page = store.timeline(record, PER_PAGE, CURSOR).await?;
@@ -143,12 +143,12 @@ struct Shown {
 impl Narrowing {
     /// What `user` may see of `resource`'s entries now.
     pub(crate) async fn of<U: PanelUser>(resource: &dyn Resource<U>, user: &U) -> laravel::Result<Self> {
-        let (form, access) = resource.form_for(user).await?;
+        let (form, access) = resource.schema().form_for(user).await?;
         let mut fields = Vec::new();
         for component in &form.components {
             shown_fields(component, &mut fields);
         }
-        let schema = resource.schema();
+        let schema = resource.schema().declared();
         let actions = [
             &schema.table.record_actions,
             &schema.table.toolbar_actions,

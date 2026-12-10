@@ -95,7 +95,7 @@ impl Args {
 
 /// Expands `#[halogen::cluster]` on a unit struct: implements `halogen::Cluster` for it, with its
 /// slug and title derived from the type's name without `Cluster` unless given.
-pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let args = Args::parse(args)?;
     let item: ItemStruct = syn::parse2(item).map_err(|_| {
         syn::Error::new(

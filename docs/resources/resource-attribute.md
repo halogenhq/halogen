@@ -106,7 +106,7 @@ Flags take no value: write `simple`, rather than `simple = true`. A duplicate ar
 
 ### `model`
 
-Select the model whose typed columns bind the form and the table. Declare its columns through `halogen::columns!`. The model's route key builds the record URLs, and a key that doesn't parse answers `404`.
+Select the Laravel for Rust `#[model]` struct whose typed columns bind the form and the table, such as `Order::number`. The model needs no other declaration. Its route key builds the record URLs, and a key that doesn't parse answers `404`.
 
 The boot refuses a form that can leave out a column a create requires, unless a [replacement create](replacing-writes.md) writes the record itself.
 
@@ -383,6 +383,16 @@ missing `model`: expected `#[halogen::resource(model = Post, policy = PostPolicy
 Supply the model and policy types.
 
 `#[halogen::resource(model = Order, policy = OrderPolicy)]`
+
+### A `model` that isn't a model
+
+```text
+error[E0277]: the trait bound `Draft: Model` is not satisfied
+```
+
+The type named by `model` lacks Laravel for Rust's `#[model]` attribute. Add `#[model]` to its struct, or name the model the resource manages.
+
+`model = Order`
 
 ### A string for an icon
 

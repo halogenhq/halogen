@@ -5,7 +5,7 @@ use syn::{Data, DeriveInput, Fields};
 
 /// `#[derive(halogen::Input)]`: a typed key per field, which the fields of an action's modal or of a
 /// repeater's items take as their column, and the decoding of their values.
-pub fn expand(item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let ident = &input.ident;
     if !input.generics.params.is_empty() {

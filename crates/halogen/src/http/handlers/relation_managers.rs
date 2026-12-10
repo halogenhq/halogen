@@ -59,6 +59,7 @@ async fn bind_on<'a, U: PanelUser>(
 ) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>> {
     let resource = panel.find(slug)?;
     let registered = resource
+        .schema()
         .relation_managers()
         .iter()
         .find(|registered| registered.manager().relationship() == relation)
@@ -69,7 +70,7 @@ async fn bind_on<'a, U: PanelUser>(
         false => page,
     };
     let related = related_resource(panel, user, manager.related_model()).await?;
-    let owner = resource.owner(user, key, page).await?;
+    let owner = resource.authorization().owner(user, key, page).await?;
     let bound = manager.bind(owner, related)?;
     if !bound.is_visible() {
         return Err(laravel::abort(404));
@@ -84,7 +85,7 @@ pub(super) async fn related_resource<'a, U: PanelUser>(
     model: std::any::TypeId,
 ) -> laravel::Result<&'a dyn Resource<U>> {
     let related = panel.resource_of(model).ok_or_else(|| laravel::abort(404))?;
-    if !related.can_view_any(Some(user)).await? {
+    if !related.authorization().can_view_any(Some(user)).await? {
         return Err(laravel::abort(403));
     }
     Ok(&**related)
@@ -117,6 +118,7 @@ pub(super) async fn manager_props<U: PanelUser>(
     let mut badged = Vec::new();
     let mut combined = false;
     for registered in resource
+        .schema()
         .relation_managers()
         .iter()
         .filter(|registered| !registered.is_page())
@@ -125,11 +127,11 @@ pub(super) async fn manager_props<U: PanelUser>(
         let Some(related) = panel.resource_of(manager.related_model()) else {
             continue;
         };
-        if !related.can_view_any(Some(user)).await? {
+        if !related.authorization().can_view_any(Some(user)).await? {
             continue;
         }
         if manager.has_visibility() {
-            let owner = resource.owner(user, key, page).await?;
+            let owner = resource.authorization().owner(user, key, page).await?;
             if !manager.bind(owner, &**related)?.is_visible() {
                 continue;
             }
@@ -150,7 +152,7 @@ pub(super) async fn manager_props<U: PanelUser>(
         let table = inertia::lazy(async move || {
             let manager = registered.manager();
             let related = related_resource(&panel, &user, manager.related_model()).await?;
-            let owner = resource.owner(&user, &key, page).await?;
+            let owner = resource.authorization().owner(&user, &key, page).await?;
             let bound = manager.bind(owner, related)?;
             manager_page(&panel, &user, &*bound, &scoped_query(&query_string, name), page).await
         });
@@ -187,7 +189,7 @@ async fn badges<U: PanelUser>(
     for registered in managers {
         let manager = registered.manager();
         let related = related_resource(panel, user, manager.related_model()).await?;
-        let owner = resource.owner(user, key, page).await?;
+        let owner = resource.authorization().owner(user, key, page).await?;
         if let Some(badge) = manager.bind(owner, related)?.badge().await? {
             badges.insert(manager.relationship().to_owned(), badge.into_schema());
         }
@@ -219,7 +221,12 @@ pub(super) fn modal_prop<U: PanelUser>(
         *slot = Some(value.into_owned());
     }
     let relation = relation?;
-    let (panel, user, slug, key) = (panel.clone(), user.clone(), resource.slug().to_owned(), key.to_owned());
+    let (panel, user, slug, key) = (
+        panel.clone(),
+        user.clone(),
+        resource.identity().slug().to_owned(),
+        key.to_owned(),
+    );
     Some(inertia::optional(async move || {
         let (Some(action), Some(record)) = (action, record) else {
             return Err(laravel::abort(404));
@@ -230,7 +237,10 @@ pub(super) fn modal_prop<U: PanelUser>(
             .map_err(|_| laravel::abort(400))?;
         let manager = bind(&panel, &user, &slug, &key, &relation).await?;
         let related = panel.related_resources(&*manager);
-        manager.action_modal(&user, &record, &action, input, &related).await
+        manager
+            .actions()
+            .action_modal(&user, &record, &action, input, &related)
+            .await
     }))
 }
 
@@ -265,15 +275,15 @@ pub(super) async fn manager_page<U: PanelUser>(
     page: RecordPage,
 ) -> laravel::Result<ManagerPage> {
     let mut related = Vec::new();
-    for (column, _) in manager.relationships() {
+    for (column, _) in manager.identity().relationships() {
         if let Some(resource) = panel.related(user, manager, column).await? {
             related.push((column, resource));
         }
     }
-    let (form, access) = manager.form_for(user).await?;
+    let (form, access) = manager.schema().form_for(user).await?;
     let mut schema = schema::Resource {
         form,
-        ..manager.index_schema(Some(user), &related).await?
+        ..manager.schema().index_schema(Some(user), &related).await?
     };
     let read_only = page == RecordPage::View;
     let option_labels = match read_only {
@@ -293,7 +303,10 @@ pub(super) async fn manager_page<U: PanelUser>(
         record_versions,
         groups,
         ..
-    } = manager.index(Some(user), query.clone(), Narrowing::default()).await?;
+    } = manager
+        .reads()
+        .index(Some(user), query.clone(), Narrowing::default())
+        .await?;
     if read_only {
         schema.table.record_actions = schema
             .table
@@ -337,7 +350,7 @@ pub(super) async fn manager_page<U: PanelUser>(
 /// Creates a related record from the manager's create modal, `POST .../relations/{relation}`, with the
 /// owner's key filled in, then goes back to the page. A Precognition request, such as a wizard step's,
 /// validates the input and writes nothing (D29).
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, relation))): Params<Segments<(String, String, String)>>,
@@ -348,7 +361,11 @@ pub async fn store<U: PanelUser, I: PanelId>(
         return Err(laravel::abort(403));
     }
     let related = panel.related_resources(&*manager);
-    let stored = manager.store(&user, input, &related, panel.database_transactions).await;
+    let stored = manager
+        .writes()
+        .ok_or_else(|| laravel::abort(404))?
+        .store(&user, input, &related, panel.database_transactions)
+        .await;
     if Precognition::current().is_some() {
         return precognition::respond(stored);
     }
@@ -381,7 +398,7 @@ fn offers(actions: &[schema::ActionItem], name: &str) -> bool {
 /// from the View page too, so it binds the manager as that page does. A record whose form the
 /// manager's `form_locked` locks comes with its `lockedForm`: every field read-only, under the
 /// reason, which the modal shows in place of the manager's form.
-pub async fn edit<U: PanelUser, I: PanelId>(
+pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, relation, related_key))): Params<Segments<(String, String, String, String)>>,
@@ -397,19 +414,26 @@ pub async fn edit<U: PanelUser, I: PanelId>(
         true => BuiltinActionName::View,
         false => BuiltinActionName::Edit,
     };
-    if !offers(&manager.table_actions_for(&user).await?.record_actions, action.as_str()) {
+    if !offers(
+        &manager.schema().table_actions_for(&user).await?.record_actions,
+        action.as_str(),
+    ) {
         return Err(laravel::abort(403));
     }
     let (mut record, operation, locked) = match viewing {
         true => (
-            manager.view_record(Some(&user), &related_key, &[]).await?.record,
+            manager
+                .reads()
+                .view_record(Some(&user), &related_key, &[])
+                .await?
+                .record,
             Operation::View,
             None,
         ),
         false => {
             let FormRecord {
                 record, locked_form, ..
-            } = manager.edit_record(&user, &related_key).await?;
+            } = manager.reads().edit_record(&user, &related_key).await?;
             (record, Operation::Edit, locked_form)
         }
     };
@@ -426,7 +450,7 @@ pub async fn edit<U: PanelUser, I: PanelId>(
 /// Updates a related record from the manager's edit modal, `PATCH .../relations/{relation}/{related}`,
 /// then goes back to the page. A save that another overtook goes back with the `conflict` to merge,
 /// as the edit page's does (D24). A Precognition request validates the input and writes nothing.
-pub async fn update<U: PanelUser, I: PanelId>(
+pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, relation, related_key))): Params<Segments<(String, String, String, String)>>,
@@ -434,7 +458,7 @@ pub async fn update<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let manager = bind(&panel, &user, &slug, &key, &relation).await?;
     if !offers(
-        &manager.table_actions_for(&user).await?.record_actions,
+        &manager.schema().table_actions_for(&user).await?.record_actions,
         BuiltinActionName::Edit.as_str(),
     ) {
         return Err(laravel::abort(403));
@@ -444,17 +468,21 @@ pub async fn update<U: PanelUser, I: PanelId>(
         // Validating isn't saving, so a save since the modal opened is no conflict yet.
         input.remove("version");
         let updated = manager
+            .writes()
+            .ok_or_else(|| laravel::abort(404))?
             .update(&user, &related_key, input, &related, panel.database_transactions)
             .await;
         return precognition::respond(updated);
     }
     let updated = manager
+        .writes()
+        .ok_or_else(|| laravel::abort(404))?
         .update(&user, &related_key, input, &related, panel.database_transactions)
         .await;
     let saved = match updated {
         Ok(Update::Saved(saved)) => Ok(saved),
         Ok(Update::Conflict(mut conflict)) => {
-            manager.form_for(&user).await?.1.hide_in(&mut conflict.theirs);
+            manager.schema().form_for(&user).await?.1.hide_in(&mut conflict.theirs);
             inertia::flash("conflict", conflict)?;
             return Ok(Redirect::back().into_response());
         }
@@ -465,7 +493,7 @@ pub async fn update<U: PanelUser, I: PanelId>(
 }
 
 /// The actions of a manager's rows, which run on one related record.
-pub mod actions {
+pub(crate) mod actions {
     use super::*;
 
     /// Runs a row's action on a related record, `POST .../relations/{relation}/{related}/actions/{action}`,
@@ -475,7 +503,7 @@ pub mod actions {
     /// action that the manager's rows don't have is a `404`. A Precognition request, such as a
     /// wizard step's, validates the input and runs nothing (D29). An error of the action's own
     /// `handle` shows its message as a danger toast, as a resource's action's does.
-    pub async fn store<U: PanelUser, I: PanelId>(
+    pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, relation, related_key, action))): Params<Segments<FiveSegments>>,
@@ -486,6 +514,7 @@ pub mod actions {
         let related = panel.related_resources(&*manager);
         let version = sent_version(&request);
         let ran = manager
+            .actions()
             .run_action(
                 &user,
                 &related_key,
@@ -534,7 +563,7 @@ fn shows_as_toast(error: &laravel::Error) -> bool {
 }
 
 /// The actions of a manager's toolbar, which run on its selected records.
-pub mod bulk_actions {
+pub(crate) mod bulk_actions {
     use super::*;
 
     /// Runs a toolbar action on the selected related records, `POST .../relations/{relation}/bulk-actions/{action}`,
@@ -544,7 +573,7 @@ pub mod bulk_actions {
     /// Each record is one of the owner's related records in the related resource's scope, and the
     /// action's own `authorize` and, for one that changes it, the related policy's `update` must
     /// allow it; the others are rejected.
-    pub async fn store<U: PanelUser, I: PanelId>(
+    pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, relation, action))): Params<Segments<(String, String, String, String)>>,
@@ -555,6 +584,7 @@ pub mod bulk_actions {
         let (run, request) = input.into_parts();
         if Precognition::current().is_some() {
             let validated = manager
+                .actions()
                 .run_bulk_action(
                     &user,
                     &action,
@@ -567,7 +597,7 @@ pub mod bulk_actions {
                 .await;
             return precognition::respond(validated);
         }
-        let actions = manager.table_actions_for(&user).await?.toolbar_actions;
+        let actions = manager.schema().table_actions_for(&user).await?.toolbar_actions;
         let Some(definition) = actions
             .iter()
             .flat_map(schema::ActionItem::actions)
@@ -585,6 +615,7 @@ pub mod bulk_actions {
         };
         let versions = run.versions();
         let outcome = manager
+            .actions()
             .run_bulk_action(
                 &user,
                 &action,
@@ -607,14 +638,14 @@ pub mod bulk_actions {
 }
 
 /// The header actions that link existing records to the owner: `attach` and `associate`.
-pub mod links {
+pub(crate) mod links {
     use super::*;
 
     /// The options of a header action's modal's select of the records to link,
     /// `GET .../relations/{relation}/actions/{action}/fields/records/options?search=..`, as
     /// `[{ "value", "label" }]`: the records of the related resource's scope that the owner isn't
     /// related to yet, whose title contains the search. Any other field is a `404`.
-    pub async fn index<U: PanelUser, I: PanelId>(
+    pub(crate) async fn index<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, relation, action, field))): Params<Segments<FiveSegments>>,
@@ -631,7 +662,7 @@ pub mod links {
     /// Runs a header action that links the records that its modal chose, `{ "records": [key, ..] }`,
     /// to the owner, `POST .../relations/{relation}/actions/{action}`, then goes back to the page. No
     /// record, or one that the action may not link, is a `422`.
-    pub async fn store<U: PanelUser, I: PanelId>(
+    pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, relation, action))): Params<Segments<(String, String, String, String)>>,
@@ -665,22 +696,28 @@ fn query_value(request: &Request, name: &str) -> Option<String> {
 /// `GET .../relations/{relation}/fields/{field}/options`, as a resource's form's are (see
 /// `field_options::index`): a relationship select's for its `?search=..`, and those of a select whose
 /// options depend on other fields' for their `?parent=..` or `?parent[]=..`.
-pub mod field_options {
+pub(crate) mod field_options {
     use super::*;
 
-    pub async fn index<U: PanelUser, I: PanelId>(
+    pub(crate) async fn index<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, relation, field))): Params<Segments<(String, String, String, String)>>,
         request: Request,
     ) -> laravel::Result<Json<Vec<schema::SelectOption>>> {
         let manager = bind(&panel, &user, &slug, &key, &relation).await?;
-        let (_, access) = manager.form_for(&user).await?;
+        let (_, access) = manager.schema().form_for(&user).await?;
         if access.is_hidden(&field) {
             return Err(laravel::abort(403));
         }
-        if !manager.relationships().iter().any(|(name, _)| *name == field) {
+        if !manager
+            .identity()
+            .relationships()
+            .iter()
+            .any(|(name, _)| *name == field)
+        {
             return match manager
+                .reads()
                 .dependent_options(&field, crate::http::handlers::field_options::parent(&request))
                 .await?
             {
@@ -698,6 +735,7 @@ pub mod field_options {
         let (search, record) = (query_value(&request, "search"), query_value(&request, "record"));
         Ok(Json(
             manager
+                .reads()
                 .relationship_options(&user, &field, related, search.as_deref(), record.as_deref())
                 .await?,
         ))

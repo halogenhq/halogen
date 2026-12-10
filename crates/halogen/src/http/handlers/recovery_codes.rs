@@ -12,7 +12,7 @@ use crate::{Notification, Panel, Status};
 /// Replaces the user's recovery codes with new ones, once a current code or a recovery code confirms
 /// it, and flashes them once as `recoveryCodes`. A `403` when the panel keeps users from replacing
 /// them (`without_recovery_code_regeneration`).
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(mut user): Authenticated<U>,
     mut request: Request,

@@ -26,7 +26,7 @@ const QUOTA_LOCK_SECONDS: i64 = 30;
 /// `speakers.headshot` or a builder block's `sections.sponsor.logo`, of a resource's form, of a schema
 /// page's form, or of the modal of one of their actions.
 #[laravel::input]
-pub struct UploadFor {
+pub(crate) struct UploadFor {
     /// The resource's slug, for a resource's form or one of its actions.
     resource: Option<String>,
     /// The page's slug, for a schema page's form or one of its header actions.
@@ -41,7 +41,7 @@ pub struct UploadFor {
 
 /// The uploaded file, which the field's rules validate.
 #[laravel::input]
-pub struct StoreUpload {
+pub(crate) struct StoreUpload {
     #[validate(required, file)]
     file: UploadedFile,
 }
@@ -65,7 +65,7 @@ impl ValidatesRequest for StoreUpload {
 
 /// The token of an upload, which the form submits in the file's place.
 #[derive(Serialize)]
-pub struct UploadToken {
+pub(crate) struct UploadToken {
     token: String,
 }
 
@@ -93,7 +93,7 @@ pub struct UploadToken {
 /// minute, and with [`Panel::max_pending_upload_bytes`], holds at most that many bytes in uploads
 /// that no save has taken yet: the user's uploads then count and store their files one at a time,
 /// through a lock of the application's cache.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     mut request: Request,
@@ -109,13 +109,16 @@ pub async fn store<U: PanelUser, I: PanelId>(
             let rules = match &upload.action {
                 Some(action) => {
                     let key = upload.record.as_deref();
-                    resource.action_upload(&user, key, action, &upload.field).await?
+                    resource
+                        .actions()
+                        .action_upload(&user, key, action, &upload.field)
+                        .await?
                 }
                 None => {
-                    let fields = resource.form_fields();
+                    let fields = resource.schema().form_fields();
                     let operation = match &upload.record {
                         Some(key) => {
-                            resource.owner(&user, key, RecordPage::Edit).await?;
+                            resource.authorization().owner(&user, key, RecordPage::Edit).await?;
                             let shared = fields.iter().any(|field| {
                                 field.name() == upload.field && collaboration::sync::is_collaborative(field)
                             });
@@ -126,10 +129,10 @@ pub async fn store<U: PanelUser, I: PanelId>(
                             }
                             Operation::Edit
                         }
-                        None if resource.can_create(&user).await? => Operation::Create,
+                        None if resource.authorization().can_create(&user).await? => Operation::Create,
                         None => return Err(laravel::abort(403)),
                     };
-                    let (_, access) = resource.form_for(&user).await?;
+                    let (_, access) = resource.schema().form_for(&user).await?;
                     upload_rules(&fields, &access, &upload.field, operation)?
                 }
             };

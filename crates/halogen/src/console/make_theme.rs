@@ -20,7 +20,7 @@ const PANEL: &str = "src/admin/mod.rs";
 /// Create the panel's theme: the Tailwind entry that compiles the renderer's stylesheet with your
 /// components' utilities, which the panel loads in place of its own with `Panel::theme`.
 #[command("make:halogen-theme")]
-pub async fn make_theme(
+pub(super) async fn make_theme(
     renderer: Inject<PanelRenderer>,
     #[command(flatten)] flags: Flags,
     console: &mut Console,

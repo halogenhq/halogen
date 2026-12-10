@@ -16,7 +16,7 @@ use crate::tenancy::Segments;
 /// page says so. With a [tenant domain](Panel::tenant_domain), the tenant's home is on another
 /// host, which an Inertia visit, such as the login's, reaches through a full page load
 /// (`inertia::location`).
-pub async fn show<U: PanelUser, I: PanelId>(
+pub(crate) async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     request: Request,
@@ -48,7 +48,7 @@ pub async fn show<U: PanelUser, I: PanelId>(
 
 /// A tenant's home page, `GET {panel}/{tenant}` in a panel with [`tenant`](Panel::tenant)s: the home
 /// page of the panel under that tenant.
-pub async fn home<U: PanelUser, I: PanelId>(
+pub(crate) async fn home<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     request: Request,
@@ -83,7 +83,7 @@ async fn home_page<U: PanelUser, I: PanelId>(
 
 /// A dashboard at a slug of its own, `GET {panel}/{slug}`, under its policy, as the home page shows
 /// its own.
-pub async fn page<D: Dashboard, I: PanelId>(
+pub(crate) async fn page<D: Dashboard, I: PanelId>(
     panel: Inject<Panel<D::User, I>>,
     Authenticated(user): Authenticated<D::User>,
     request: Request,
@@ -106,7 +106,7 @@ pub async fn page<D: Dashboard, I: PanelId>(
 ///
 /// A filter hidden from the user, or one they may not change, is a `403`, and any other field a
 /// `404`.
-pub async fn options<D: Dashboard, I: PanelId>(
+pub(crate) async fn options<D: Dashboard, I: PanelId>(
     panel: Inject<Panel<D::User, I>>,
     Authenticated(user): Authenticated<D::User>,
     Params(Segments(field)): Params<Segments<String>>,

@@ -13,7 +13,7 @@ use crate::renderer::namespace;
 /// hash, and the chunks import each other by those names, so they are immutable at any URL. The
 /// entry, the stylesheets and the shared modules' entries keep their names, and are immutable at
 /// their `?id=` only.
-pub async fn show<R: Renderer>(Params(path): Params<String>, request: Request) -> laravel::Result<Response> {
+pub(crate) async fn show<R: Renderer>(Params(path): Params<String>, request: Request) -> laravel::Result<Response> {
     let contents = read::<R>(&path).ok_or_else(|| laravel::abort(404))?;
     let versioned = path.starts_with("assets/") || {
         let url = laravel::url::vendor_asset(&namespace(R::ID), &path);

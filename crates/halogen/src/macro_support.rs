@@ -29,9 +29,7 @@ pub use crate::resource::{
 pub use crate::resource_url::current_url;
 pub use crate::table::columns::image_column::resolve_image_urls;
 pub use crate::table::filters::select_filter::option_text;
-pub use crate::table::search::{
-    contains_pattern, fts_table, fts5_query, mysql_full_text_query, postgres_full_text_query, quote_identifier,
-};
+pub use crate::table::search::{fts_table, fts5_query, mysql_full_text_query, postgres_full_text_query};
 pub use crate::tenancy::ownership::{ModelOwner, owner_of, register_owner, tenant_problems};
 pub use crate::trace::Trace;
 
@@ -183,7 +181,7 @@ async fn grant_option_forms<M: 'static, U: PanelUser>(
         let Some(related) = panel.related(user, resource, field).await? else {
             continue;
         };
-        let create = options.has_create_option_form() && related.can_create(user).await?;
+        let create = options.has_create_option_form() && related.authorization().can_create(user).await?;
         let edit = options.has_edit_option_form();
         access.grant_option_form(field, OptionFormGrant { create, edit });
     }

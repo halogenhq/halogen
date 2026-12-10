@@ -1,6 +1,6 @@
 ---
 title: Contributing
-description: Set up the repository, check a change, and follow the code and documentation conventions.
+description: Set up the repository, check a change, follow the code and documentation conventions, and release from main.
 type: how-to
 related:
   - project/security-policy
@@ -9,7 +9,7 @@ related:
   - getting-started/example-apps
 ---
 
-Prepare a Halogen contribution with the repository’s checks, generated assets and documentation in the same change.
+Prepare a Halogen contribution with the repository’s checks, its generated files and its documentation in the same change, and leave the frontend’s build output to CI.
 
 Before you start: send vulnerability reports through [Reporting a vulnerability](security-policy.md), using the private reporting channel.
 
@@ -22,7 +22,7 @@ Before you start: send vulnerability reports through [Reporting a vulnerability]
 | `crates/halogen` | Builders, handlers, middleware, commands and the `Renderer` trait |
 | `crates/halogen-schema` | Schema and page-props types, including TypeScript generation |
 | `crates/halogen-macros` | Resource and component macros |
-| `crates/halogen-react` | The `React` renderer type, templates in `stubs/` and committed bundle in `dist/` |
+| `crates/halogen-react` | The `React` renderer type, templates in `stubs/` and the bundle in `dist/`, which CI builds and commits |
 | `packages/core` | Framework-free types, logic, registry, custom-element contracts and styles |
 | `packages/react` | Renderer components, pages, layouts and hooks |
 | `packages/conformance` | Renderer suites, schema corpus and custom-element fixtures |
@@ -35,7 +35,7 @@ Keep framework names and dependencies inside their renderer, including in commen
 
 ## Run the Rust checks
 
-Use a PostgreSQL database dedicated to your checkout. Tests use `DATABASE_URL` and create separate databases through `refresh_database()`:
+Use a PostgreSQL database dedicated to your checkout. Tests read `DATABASE_URL` and create databases of their own through `refresh_database()`:
 
 ```shell
 createdb -h 127.0.0.1 halogen_contributor
@@ -47,66 +47,82 @@ RUSTDOCFLAGS='-D warnings' cargo doc --no-deps -p halogen -p halogen-schema \
     -p halogen-macros --features laravel-rust/database-postgres
 ```
 
-Adapt the connection credentials to your server. After the run, use `dropdb -h 127.0.0.1 halogen_contributor` and remove test copies left by interrupted runs.
+Adapt the connection’s credentials to your server. After the run, drop the database with `dropdb -h 127.0.0.1 halogen_contributor`, along with the test copies that an interrupted run leaves.
 
-A check of `halogen` alone needs a driver, such as `--features laravel-rust/database-postgres`. The crate enables the framework’s `database` feature; applications supply the driver. CI checks this boundary and checks that `halogen` has no renderer dependency. Package tests use a fixture renderer; `cargo test -p halogen-react` checks the embedded bundle and templates.
+A check of `halogen` alone needs a driver, such as `--features laravel-rust/database-postgres`: the crate enables the framework’s `database` feature, and the application supplies the driver. CI checks that boundary, and that `halogen` depends on no renderer. Package tests use a fixture renderer; `cargo test -p halogen-react` checks the embedded bundle and the templates.
 
-Run compile-fail tests with `cargo test -p halogen -p halogen-macros --test ui`. Review diagnostics before accepting snapshots with `TRYBUILD=overwrite`. Use the committed lock file and CI’s pinned toolchain for those snapshots.
+Run the compile-fail tests with `cargo test -p halogen -p halogen-macros --test ui`. Review the diagnostics before you accept their snapshots with `TRYBUILD=overwrite`, on the committed lock file and CI’s pinned toolchain.
 
-CI checks the minimum Rust version and tests the minimum compatible Laravel for Rust release, its latest compatible release and its `0.x` branch. The Forge’s [test instructions](https://github.com/halogenhq/halogen/blob/main/examples/demo/README.md#running-the-tests) cover MySQL, MariaDB and SQLite alongside PostgreSQL.
+CI checks the minimum Rust version and tests the oldest compatible Laravel for Rust release, its latest compatible release and its `0.x` branch. The Forge’s [test instructions](https://github.com/halogenhq/halogen/blob/main/examples/demo/README.md#running-the-tests) cover MySQL, MariaDB and SQLite beside PostgreSQL.
 
 ## Run the frontend checks
 
-Use `.node-version` and install all workspaces from the root lock file:
+Use `.node-version`, install cargo-machete once, and install every workspace from the root lock file:
 
 ```shell
+cargo install cargo-machete --locked
 npm ci
+npm run build
 npm run check
 npm run types:check
 npm test
-npm run build
 ```
 
-The check command runs the neutrality gate, formatting and linting. Renderer checks also cover catalog strings, bundle contents, dependency remnants, registry primitives and arbitrary CSS values. Browser tests use Playwright’s locator rules.
+The build comes first, since the renderer’s checks read what it writes. The check command runs the neutrality gate, then Knip, which refuses an npm package’s unused files, exports and dependencies, and cargo-machete, which refuses a crate’s unused dependencies, then each workspace’s formatting and linting. The renderer’s checks also cover catalog strings, the bundle’s contents, dependency remnants, registry primitives and arbitrary CSS values, and the browser tests’ lint holds them to Playwright’s locator rules.
 
-Vitest runs core’s logic tests without a UI framework. Renderer conformance tests mount the schema corpus and custom-element fixtures and check console output and accessibility.
+Vitest runs core’s logic tests without a UI framework. The renderer’s conformance tests mount the schema corpus and the custom-element fixtures, and check the console and accessibility.
 
-For bundle development, `npm --prefix packages/react run watch` rebuilds on file changes. With `APP_DEBUG` enabled, The Forge reads that bundle from `dist/` without recompiling Rust. Check gzip budgets with `npm --prefix packages/react run size`.
+For bundle work, `npm --prefix packages/react run watch` rebuilds as files change, and The Forge with `APP_DEBUG` on reads that bundle from `dist/` without compiling Rust again. Check the gzip budgets with `npm --prefix packages/react run size`.
+
+## Leave the build output to CI
+
+The repository keeps the frontend’s build output, so that a clone builds with no Node and the `halogen-react` crate carries its bundle:
+
+| Command | Output |
+|---|---|
+| `npm run build` | `crates/halogen-react/dist`, and the libraries of core and conformance, which git ignores |
+| `npm --prefix examples/demo run build:theme` | The Forge’s theme, `examples/demo/public/build/halogen/theme.css` |
+| `npm --prefix examples/demo run build:halogen` | The Forge’s asset module under `examples/demo/public/build` |
+
+Run them to try a change to core, the renderer or The Forge’s frontend, then put their output back before you commit:
+
+```shell
+git restore --source=HEAD --staged --worktree -- crates/halogen-react/dist examples/demo/public/build
+git clean -fdq -- crates/halogen-react/dist examples/demo/public/build
+```
+
+A pull request holds sources alone. Its CI builds the frontend from them once, and runs the Rust, database and browser jobs against that build. After the merge, the `build` workflow builds the output on `main` and commits it as `github-actions[bot]`, with the message “Build the renderer’s dist and the demo’s theme”.
 
 ## Review generated files
 
-Keep generated output with the source that determines it:
+Commit the files that tests generate with the source that determines them:
 
 | Command or test | Output to review |
 |---|---|
 | `cargo test -p halogen-schema` | `packages/core/src/schema.gen.ts` |
 | `cargo test -p halogen --test corpus` | `packages/conformance/corpus` |
 | The demo’s `assert_schema_snapshot` tests | `examples/demo/tests/snapshots` |
-| `npm run build` | Frontend libraries and `crates/halogen-react/dist` |
-| `npm --prefix examples/demo run build:theme` | `examples/demo/public/build/halogen/theme.css` |
-| `npm --prefix examples/demo run build:halogen` | The demo asset module under `examples/demo/public/build` |
+| `npx playwright test --project=react visual --update-snapshots` in `examples/demo/e2e` | The screenshot baselines |
 
-Generation tests can write stale output and fail for review. Frozen corpus files are immutable; put additional cases in separate files with their checksums. [The schema contract](versions.md#the-schema) describes that boundary.
-
-Changes to core or the renderer require a rebuilt renderer bundle and demo theme. Changes to the demo asset module’s inputs require rebuilding that module. CI rejects output that differs from its build.
+A generation test writes stale output again and fails, for you to review. Frozen corpus files never change; put further cases in files of their own, with their checksums. [The schema contract](versions.md#the-schema) describes that boundary. Look at every screenshot that a run writes again, beside its committed version, before you commit it.
 
 ## Exercise the feature in The Forge
 
-Place the feature where the magazine needs it, and describe that placement in its [coverage map](https://github.com/halogenhq/halogen/blob/main/examples/demo/README.md). Update the map when a feature’s placement changes. Record a missing capability in its owning phase or, without an owning phase, in the backlog.
+Place the feature where the magazine needs it, and describe that placement in its [coverage map](https://github.com/halogenhq/halogen/blob/main/examples/demo/README.md). Update the map when a feature’s placement changes. Record a missing capability in the phase that owns it or, without one, in the backlog.
 
-Keep framework code, demo usage and tests together. Put HTTP feature tests in the demo’s relevant domain area and unit tests beside pure logic. An async feature also needs a fake-based assertion in `halogen::testing`.
+Keep framework code, its use in the demo and its tests together. Put HTTP feature tests in the demo’s domain area that the feature belongs to, and unit tests beside pure logic. An async feature also needs a fake-based assertion in `halogen::testing`.
 
 Run `migrate:fresh --seed` on your dedicated database and serve the demo on a free port from 8001 upward. Its deterministic seed supplies the browser scenarios. [Test in a browser](../testing/browser-tests.md) describes those tests and their screenshot baselines.
 
-For performance work, run `cargo bench -p halogen-demo --bench panel`; `BENCH_ROWS` selects the dataset sizes. CI rejects extra queries and growth over 5% in payload or bundle size. Heap growth must exceed both 25% and 256 KiB to fail; median latency growth must exceed both 30% and 5 ms. The `accept-bench-regression` label accepts an intentional cost. See [Performance](../core-concepts/performance.md).
+For performance work, run `cargo bench -p halogen-demo --bench panel`; `BENCH_ROWS` chooses the dataset sizes. CI rejects extra queries and growth over 5% in payload or bundle size. Heap growth must exceed both 25% and 256 KiB to fail, and median latency growth both 30% and 5 ms. The `accept-bench-regression` label accepts a cost that a change means to add. See [Performance](../core-concepts/performance.md).
 
 ## Write the docs
 
-Read `.agents/skills/writing-halogen-docs/SKILL.md`, its outline and its Shop catalog. Rewrite each affected page from start to finish as one text describing the current code. Keep history in the changelog and upgrade guides.
+Read `.agents/skills/writing-halogen-docs/SKILL.md`, its outline and its Shop catalog. Rewrite each affected page from start to finish as one text that describes the current code, and keep history in the changelog and the upgrade guides.
 
-Samples use Shop’s store domain. Extend Shop when a sample needs missing data, the tutorial requires the feature, or a preview needs a running implementation. Each sample can declare its own resource, page or action over existing Shop models.
+Samples use Shop’s store domain. Extend Shop when a sample needs data it lacks, the tutorial requires the feature, or a preview needs a running implementation. A sample may declare its own resource, page or action over Shop’s models.
 
-Attach each page through `examples/shop/src/docs/<section>.rs`. Choose the fence for the kind of sample:
+Attach each page through `examples/shop/src/docs/<section>.rs`, and choose the fence for the kind of sample:
 
 | Sample | Rust fence |
 |---|---|
@@ -115,9 +131,9 @@ Attach each page through `examples/shop/src/docs/<section>.rs`. Choose the fence
 | Code the compiler rejects | `rust,compile_fail,standalone_crate` |
 | An API specified by an unfinished phase | `rust,ignore`, with the phase in `roadmap` front matter |
 
-Application samples referring to Shop through `crate::` start with hidden `# use app::*;`. Samples declaring only items end with hidden `# fn main() {}`. Show the reader’s required imports and put file titles in braces: `rust,standalone_crate {title="src/admin/resources/products.rs"}`.
+Application samples that refer to Shop through `crate::` start with a hidden `# use app::*;`, and samples that declare only items end with a hidden `# fn main() {}`. Show the imports a reader needs, and put file titles in braces: `rust,standalone_crate {title="src/admin/resources/products.rs"}`.
 
-Run the relevant section or page’s doctests, then the structure check:
+Run the doctests of the section or the page, then the structure check:
 
 ```shell
 cargo test -p halogen-shop --doc forms::
@@ -125,15 +141,31 @@ cargo test -p halogen-shop --doc forms::TextInput
 cargo test -p halogen --test docs
 ```
 
-The structure check validates navigation, front matter, links, anchors, fence attributes, page attachments and rejected words. Ignored samples need an unfinished phase in `roadmap/README.md`.
+The structure check validates navigation, front matter, links, anchors, fence attributes, page attachments and rejected words. An ignored sample needs an unfinished phase in `roadmap/README.md`.
 
 ## Follow the conventions
 
-Use Filament 6 names in Rust form: constructors are `new`, columns are typed, and actions are types. Predicates start with `is_`, `has_`, `can_` or `should_`; opt-outs start with `without_`.
+Use Filament 6 names in Rust form: constructors are `new`, columns are typed, and actions are types. Predicates start with `is_`, `has_`, `can_` or `should_`, and opt-outs with `without_`.
 
-Schema and page props use camelCase. Record attributes keep column names; query strings use snake_case. Format Rust at 120 columns and documentation samples at 90. Comments explain non-obvious reasons. Delete superseded code and dependencies; before 1.0, renames have no compatibility aliases.
+Schema and page props use camelCase. Record attributes keep their column names, and query strings use snake_case. Format Rust at 120 columns and documentation samples at 90. Comments explain reasons that the code doesn’t show. Delete superseded code and dependencies; before 1.0, a rename keeps no compatibility alias.
 
-Use documented framework APIs. Keep each commit to one logical change and use an imperative subject. [`AGENTS.md`](https://github.com/halogenhq/halogen/blob/main/AGENTS.md) and the [design decisions](https://github.com/halogenhq/halogen/blob/main/roadmap/decisions.md) hold the full conventions.
+Use documented framework APIs. Keep each commit to one logical change, with an imperative subject. [`AGENTS.md`](https://github.com/halogenhq/halogen/blob/main/AGENTS.md) and the [design decisions](https://github.com/halogenhq/halogen/blob/main/roadmap/decisions.md) hold the full conventions.
+
+## Release from main
+
+Maintainers publish the crates and the npm packages by hand, from a commit of `main` whose build output was built from its own sources. Choose a commit after the `build` workflow’s last run on `main` finished, and check that its sources build its output:
+
+```shell
+gh run list --workflow build.yml --branch main --limit 1
+git switch --detach <commit>
+npm ci
+npm run build
+npm --prefix examples/demo run build:theme
+npm --prefix examples/demo run build:halogen
+git status --porcelain -- crates/halogen-react/dist examples/demo/public/build
+```
+
+The last command prints nothing for a commit that is ready. Tag and publish that commit, with the version and the [changelog](changelog.md) entry that the release describes; [Version support](versions.md) lists what each release supports.
 
 ## See also
 
