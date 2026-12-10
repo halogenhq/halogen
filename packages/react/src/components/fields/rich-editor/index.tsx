@@ -23,6 +23,7 @@ import TextAlign from '@tiptap/extension-text-align';
 import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import { createFileInputController, FileInput } from '@ui-sdk/react/file-input';
 import { TriggerMenu } from '@ui-sdk/react/trigger-menu';
 import { cn } from 'cn';
 import { lazy, use, useEffect, useMemo, useRef, useState } from 'react';
@@ -62,6 +63,9 @@ type Props = FieldProps<RichEditor> & {
     /** The URL of the resource whose form holds the editor, under which it searches mentions and previews blocks. */
     resourceUrl?: string;
 };
+
+/** The attachments' File Input holds no file: each goes to the upload as it is chosen. */
+const NO_FILES: File[] = [];
 
 /** The previews of the images this page attached, by token, which outlive the editor, as a tab that hides it unmounts it. */
 const previews = new Map<string, string>();
@@ -107,8 +111,9 @@ const NO_PLUGINS: AnyExtension[] = [];
  * A rich text editor on TipTap, whose value is HTML, or with `json`, TipTap's JSON document, or `null` when it is empty
  * and the column takes it. The server sanitizes whatever it receives. The toolbar holds `toolbarButtons` in their
  * groups and dropdowns, as one tab stop whose items the arrow keys move between, and stays in view as the page scrolls
- * unless `withoutStickyToolbar`. A floating toolbar shows beside the cursor in its node. Attaching an image uploads it
- * to `{panel}/uploads` as a file upload's file, then inserts it with its token in `data-id`; the form doesn't save
+ * unless `withoutStickyToolbar`. A floating toolbar shows beside the cursor in its node. The attach tool opens UI SDK's
+ * File Input's picker, which refuses a file of another type; each image it takes uploads to `{panel}/uploads` as a file
+ * upload's file, then goes in with its token in `data-id`; the form doesn't save
  * while it uploads. An image the record holds shows from its URL in `urls`, and an upload from this page's preview. The
  * editor suspends until the extensions of its `plugins` load. A `collaborative` editor of a record's live form edits
  * one document with the others there: it syncs with the record's draft of the field, shows their carets, and writes
@@ -148,7 +153,7 @@ function EditorField({
     const written = useRef(value);
     const [uploading, setUploading] = useState(0);
     const [failure, setFailure] = useState<string>();
-    const picker = useRef<HTMLInputElement>(null);
+    const [picker] = useState(createFileInputController);
     const box = useRef<HTMLDivElement>(null);
     const [blockEdit, setBlockEdit] = useState<BlockEdit | null>(null);
     // Whether the Trigger Menu is open, which its keys' extension reads for the editor's life.
@@ -270,10 +275,10 @@ function EditorField({
     // edit and leave a form that the user never touched unsaved.
     useEffect(() => editor?.setEditable(!locked && !waiting, false), [editor, locked, waiting]);
 
-    const attach = async (files: FileList | null) => {
+    const attach = async (files: File[]) => {
         if (!editor || !target) return;
         setFailure(undefined);
-        for (const file of Array.from(files ?? [])) {
+        for (const file of files) {
             const maxSize = component.fileAttachmentsMaxSize;
             if (maxSize != null && file.size > maxSize * 1024) {
                 setFailure(t('forms.fields.file_upload.too_large', { size: maxSize }));
@@ -333,7 +338,7 @@ function EditorField({
                             editor={editor}
                             tools={tools}
                             colors={component.textColors ?? []}
-                            onAttach={() => picker.current?.click()}
+                            onAttach={() => picker.open()}
                             blocks={component.customBlocks ?? []}
                             onInsertBlock={(block) => setBlockEdit({ block })}
                             mergeTags={component.mergeTags ?? []}
@@ -393,17 +398,21 @@ function EditorField({
                     />
                 </Suspense>
             )}
-            <input
-                ref={picker}
-                type="file"
-                hidden
-                tabIndex={-1}
+            <FileInput
+                controller={picker}
+                value={NO_FILES}
                 multiple
                 accept={component.fileAttachmentsAcceptedFileTypes.join(',') || 'image/*'}
-                onChange={(event) => {
-                    void attach(event.target.files);
-                    event.target.value = '';
-                }}
+                onValueChange={(_, details) => void attach(details.added)}
+                onReject={(rejected) =>
+                    setFailure(
+                        rejected.length > 0
+                            ? t('forms.fields.file_upload.wrong_type', { label: rejected[0].file.name })
+                            : undefined,
+                    )
+                }
+                announcement={() => null}
+                className="hidden"
             />
             {uploading > 0 && (
                 <p role="status" className="text-sm text-muted-foreground">
