@@ -246,7 +246,7 @@ impl ActionResult {
     /// ```ignore
     /// async fn handle(post: &mut Post, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
     ///     post.update().archived_at(laravel::now()).await?;
-    ///     Ok(ActionResult::success("Archived.").super::undo::<Unarchive>())
+    ///     Ok(ActionResult::success("Archived.").undo::<Unarchive>())
     /// }
     /// ```
     ///
