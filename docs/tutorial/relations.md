@@ -12,17 +12,17 @@ prerequisites:
   - tutorial/roles
 ---
 
-Connect the catalog to customers and their orders. Categories gain a parent selector and modal forms. The orders list shows customer names, item counts and status tabs, while the sidebar groups the sales resources above the catalog.
+Connect the catalog to customers and their orders. Categories gain a parent select and modal forms. The orders list shows customer names, item counts and status tabs, and the sidebar groups the sales resources above the catalog.
 
 ![Orders grouped by status tabs, with customer names, item counts and totals](../../art/orders-light.webp)
 
 ## Before you start
 
-Finish [Decide who does what](roles.md), ending with a catalog that staff can read and admins can change.
+Finish [Decide who does what](roles.md), which ends with a catalog that staff can read and admins can change.
 
-## Categories have a parent selector and modal forms
+## Categories have a parent select and modal forms
 
-Use the category model and table from [Manage products](products.md). Replace its resource with this simple resource:
+Keep the category model and table from [Manage products](products.md), and replace its resource with this simple resource:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -78,11 +78,11 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-Open **Categories** and choose **New category**. The form opens over the list at `/admin/categories?create=1`. Each row shows its parent, or “Top level”, and its product count. In an edit modal, **Parent** excludes the current category and its descendants; the server also refuses a cyclic parent choice. [Manage records in modals](../resources/simple-resources.md) covers these URLs and saves.
+Open **Categories** and choose **New category**. The form opens over the list at `/admin/categories?create=1`. Each row shows its parent, or “Top level”, and its product count. In an edit modal, **Parent** leaves out the current category and its descendants, and the server refuses a parent that would make a cycle. [Manage records in modals](../resources/simple-resources.md) covers these URLs and saves.
 
-## Customers have a model and resource
+## Customers have a model and a resource
 
-Add `Sales` before `Catalog` in the existing `Department` enum in `src/admin/mod.rs`. Create the customers migration, then its model and resource:
+Add `Sales` before `Catalog` in the `Department` enum of `src/admin/mod.rs`. Create the customers migration, then its model and resource:
 
 ```rust,standalone_crate {title="database/migrations/0001_01_01_000003_create_customers_table.rs"}
 use laravel::db::Transaction;
@@ -217,11 +217,11 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-Declare `mod customer;` in `src/models/mod.rs` and export `Customer`, `CustomerFactory` and `CustomerPolicy`. The customer model refers to `Order`, which you add in the next step. After registering the resources below, open **Customers**: the list shows each customer's email, country and order count.
+Declare `mod customer;` in `src/models/mod.rs` and export `Customer`, `CustomerFactory` and `CustomerPolicy`. The customer model refers to `Order`, which the next step adds. Once the resources below are registered, open **Customers**: the list shows each customer's email, country and order count.
 
 ## Orders connect customers to products
 
-Create the orders and order-items migrations in that order:
+Create the orders and order-items migrations, in that order:
 
 ```rust,standalone_crate {title="database/migrations/0001_01_01_000006_create_orders_table.rs"}
 use laravel::db::Transaction;
@@ -411,7 +411,7 @@ impl OrderFactory {
 # fn main() {}
 ```
 
-Keep the product's enum, policy and factory. Replace its model declaration with this one, adding the `HasMany` and `OrderItem` imports:
+Keep the product's enum, policy and factory. Replace its model declaration with this one, which adds the `HasMany` and `OrderItem` imports:
 
 ```rust,standalone_crate {title="src/models/product.rs"}
 # use app::*;
@@ -458,11 +458,11 @@ pub struct Product {
 # fn main() {}
 ```
 
-Declare `mod order;` in `src/models/mod.rs` and export `Order`, `OrderFactory`, `OrderItem`, `OrderPolicy` and `OrderStatus`. Run `cargo check`. The customer, order, item and product relations compile together, and each relation, such as `Order::customer` or `Order::items`, is ready for the resources' selects and columns.
+Declare `mod order;` in `src/models/mod.rs` and export `Order`, `OrderFactory`, `OrderItem`, `OrderPolicy` and `OrderStatus`. Run `cargo check`: the customer, order, item and product relations compile together, and each relation, such as `Order::customer` or `Order::items`, is ready for the resources' selects and columns.
 
 ## The database contains customers and sales
 
-Copy [`database/seeders/sales.rs`](https://github.com/halogenhq/halogen/blob/main/examples/shop/database/seeders/sales.rs) into your application. Declare `mod sales;` and `pub use sales::sales;` in the seeders module, then add its call and time helper:
+Copy Shop's sales seeder, [`database/seeders/sales.rs`](https://github.com/halogenhq/halogen/blob/main/rust/examples/shop/database/seeders/sales.rs), into your application. Declare `mod sales;` and `pub use sales::sales;` in the seeders module, then add its call and the time helper it uses:
 
 ```rust,standalone_crate {title="database/seeders/mod.rs"}
 # use app::seeders::{catalog, sales, team};
@@ -486,10 +486,10 @@ fn ago(minutes: i64) -> Timestamp {
 ```
 
 :::warning
-`laravel migrate:fresh --seed` drops every table. Use the development database; the seed replaces any records you added during earlier chapters.
+`laravel migrate:fresh --seed` drops every table. Use the development database; the seed replaces any records you added in earlier chapters.
 :::
 
-Run `laravel migrate:fresh --seed`. The sales seeder creates sixty customers and 320 orders dated across six months, with order items referring to the catalog's products.
+Run `laravel migrate:fresh --seed`. The sales seeder creates sixty customers and 320 orders dated across six months, with order items that refer to the catalog's products.
 
 ## The orders list separates work by status
 
@@ -652,13 +652,13 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Reload `/admin` and open **Orders**. The newest orders appear first. **Pending** and **Processing** display counts; choosing a tab puts its identifier in the URL, such as `?tab=pending`. Click **Customer** to sort by customer name, then search for `martin` to find matching customers' orders.
+Reload `/admin` and open **Orders**. The newest orders come first. **Pending** and **Processing** show counts, and choosing a tab puts its identifier in the URL, such as `?tab=pending`. Click **Customer** to sort by customer name, then search for `martin` to find the orders of matching customers.
 
-Open an order's edit form. The customer selector searches customer names and accepts only a customer that the registered resource permits. The status buttons sit beside the form on a wide container. The list's customer names and item counts load through related queries without a query for each row.
+Open an order's edit form. The customer select searches customer names and accepts only a customer that the registered resource permits. On a wide container, the status buttons sit beside the form. The list's customer names and item counts load through related queries, with no query per row.
 
 ## What you built
 
-- Category forms in modals with a parent selector that prevents cycles.
+- Category forms in modals, with a parent select that prevents cycles.
 - A customer resource with order counts.
 - Order and item models connected to customers and products.
 - Seed data for the sales workflow.
