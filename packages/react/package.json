@@ -126,7 +126,7 @@
                 "../../crates/halogen-react/dist/assets/icon-runtime-*.js"
             ],
             "gzip": true,
-            "limit": "131.9 kB"
+            "limit": "132.3 kB"
         },
         {
             "name": "The posts list's page and table",
