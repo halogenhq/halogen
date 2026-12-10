@@ -310,6 +310,8 @@ describe('FormRenderer layout', () => {
         // Each heading is a row one label line high at least, which the mark, the hint and its icons never grow.
         for (const label of ['Title', 'Slug', 'Published at']) expect(heading(label).className).toContain('min-h-5');
         expect(screen.getByText('In the URL').parentElement!.className).toContain('h-5');
+        // A row too narrow for the label and the hint, as an inline label's column, wraps the hint under the label.
+        expect(heading('Slug').className).toContain('flex-wrap');
         expect(heading('Slug').querySelector('[aria-hidden="true"]')!.className).toContain('leading-none');
         // A date's input is as high as a text input and an affixed one.
         const date = await screen.findByLabelText('Published at');

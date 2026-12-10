@@ -12,12 +12,13 @@
 // The browser is Playwright's Linux image (playwright.config.ts), in UTC and US English, with reduced motion so that
 // the charts draw at once. The Forge has one panel, in the comfortable density; the compact shots set the density on
 // the shell's root, as `Panel::density(Density::Compact)` has the shell do. The seed dates its records from the day of
-// the run, so whatever shows a date or follows the calendar is masked or hidden: every `<time>`, which `visual.css`
-// holds at one width, a date field's text, which it hides, the audience's monthly growth and this month's writer fees,
-// which are masked, and a chart's dates, which it hides; the daily and weekly charts count back from the day of the run
-// and stay. The screenshots come first in the run, on the seed as it is, and change nothing. Each renderer has its own
-// baselines, under its project's name, and `npx playwright test --project=react visual --update-snapshots` writes
-// React's again.
+// the run, so whatever shows a date or follows the calendar or the clock is masked or hidden: every `<time>`, which
+// `visual.css` holds at one width, a date field's text, which it hides, the audience's monthly growth and this month's
+// writer fees, which are masked, a stat compared with its previous period, whose window counts back from the moment of
+// the request across the seed's days, the posts' weekly chart, whose weeks start on Mondays, and a chart's dates, which
+// `visual.css` hides; the daily charts count back from the day of the run and stay. The screenshots come first in the
+// run, on the seed as it is, and change nothing. Each renderer has its own baselines, under its project's name, and
+// `npx playwright test --project=react visual --update-snapshots` writes React's again.
 import { fileURLToPath } from 'node:url';
 
 import type { Locator, Page } from '@playwright/test';
@@ -46,7 +47,7 @@ const VARIANTS = WIDTHS.flatMap((viewport) =>
 /** The widget headed `heading` in `root`. */
 const widget = (root: Page | Locator, heading: string) => root.getByRole('region', { name: heading, exact: true });
 
-/** What shows the day of the run, or follows the calendar, in `root`. */
+/** What shows the day of the run, or follows the calendar or the clock, in `root`. */
 const dated = (root: Page | Locator): Locator[] => [
     root.getByRole('time', { includeHidden: true }),
     widget(root, 'Audience growth').getByRole('img', { includeHidden: true }),

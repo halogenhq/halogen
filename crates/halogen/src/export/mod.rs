@@ -35,7 +35,7 @@ use serde_json::Value;
 pub use bulk::ExportBulkAction;
 pub use column::{ExportColumn, IntoExportColumns, SEPARATOR, Sheet};
 pub(crate) use queued::{DIRECTORY, file_path, origin_owner, owner, work_directory};
-pub use queued::{ExportJobs, QueuedExport, RANGE_ROWS};
+pub use queued::{ExportJobs, PLAN_TIMEOUT, QueuedExport, RANGE_ROWS};
 
 use crate::http::PanelUser;
 use crate::model_column::RelationKey;

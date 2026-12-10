@@ -12,9 +12,9 @@ prerequisites:
   - core-concepts/writes
 ---
 
-Run workers and scheduled maintenance so queued panel work completes and temporary files don't accumulate.
+Run workers and the scheduled maintenance, so that the panel's queued work finishes and temporary files don't pile up.
 
-Before you start: deploy the application as described in [Deploy a panel](deployment.md). The framework's [queues guide](https://laravel.com/rust/docs/0.x/queues.md) and [scheduling guide](https://laravel.com/rust/docs/0.x/scheduling.md) cover process configuration.
+Before you start: deploy the application as [Deploy a panel](deployment.md) describes. The framework's [queues guide](https://laravel.com/rust/docs/0.x/queues.md) and [scheduling guide](https://laravel.com/rust/docs/0.x/scheduling.md) cover how to run and configure the processes.
 
 ## Run a queue worker
 
@@ -22,28 +22,28 @@ Before you start: deploy the application as described in [Deploy a panel](deploy
 ./halogen-shop queue:work
 ```
 
-Select a worker-backed connection, such as `QUEUE_CONNECTION=database`, and keep at least one worker running under your process manager. Restart workers with each release to load its code.
+Choose a connection that workers read, such as `QUEUE_CONNECTION=database`, and keep at least one worker running under your process manager. Restart the workers with each release so that they load its code.
 
 | Panel work | What the worker runs |
 |---|---|
 | Account mail | Password-reset and verification emails, email-change messages and email authentication codes. |
-| [Queued actions](../actions/queued-actions.md) | Jobs of 100 records, followed by a database notification summarizing the run. |
-| [Queued and Excel exports](../resources/exports.md) | A queue batch with a job for each range of 10,000 records, then file assembly and notification. |
-| [Imports](../resources/imports.md) | Durable workflows coordinating batches of row-processing jobs. |
-| Broadcasting | Delivery of events after committed writes. |
+| [Queued actions](../actions/queued-actions.md) | Jobs of 100 records, then a database notification that sums up the run. |
+| [Queued and Excel exports](../resources/exports.md) | A job that plans the export by freezing the keys of its records, then a queue batch with a job for each range of 10,000 records, then the file's assembly and its notification. |
+| [Imports](../resources/imports.md) | Durable workflows that coordinate batches of row-processing jobs. |
+| Broadcasting | The delivery of events after committed writes. |
 | [Discussions](../realtime-and-collaboration/discussions.md) | Queued discussion notifications. |
 
-Your application's own queued notifications need workers too. With a `sync` default connection, queued work executes inside the request. The doctor reports that setting outside `local` and `testing`.
+Your application's own queued notifications need workers too. On a `sync` default connection, queued work runs inside the request, and the doctor reports that setting outside `local` and `testing`.
 
 ## Check access when jobs run
 
-Jobs restore the originating panel and tenant. Queued actions, exports and imports check that their user can still enter the panel and access the tenant before proceeding. A queued action also authorizes each record and skips records the user can't act on.
+Each job enters the panel and the tenant of the request that queued it. Queued actions, exports and imports check that their user may still enter the panel and still belongs to the tenant before they go on, and a queued action also authorizes each record and skips the ones the user can't act on.
 
-Exports freeze their selected keys into ranges on the files disk so concurrent writes don't move records between export parts. Excel assembly uses the system temporary directory, `TMPDIR` or `/tmp`, before storing the workbook on the files disk. Give workers enough temporary space for the largest allowed workbook.
+An export's plan runs on a worker rather than in the request, since it reads the key of every record that the list holds. It freezes those keys, in the list's order, in ranges on the files disk, so that writes made while the jobs run move no record from one part of the file to another. Excel assembly works in the system's temporary directory, `TMPDIR` or `/tmp`, before it stores the workbook on the files disk; give workers enough temporary space for the largest workbook you allow.
 
 ## Give imports their tables
 
-Create the workflow tables and the row-receipt table:
+Create the workflow tables and the table of imported rows:
 
 ```rust,standalone_crate {title="database/migrations/2026_12_10_019001_create_workflow_tables.rs"}
 laravel::workflow::tables!();
@@ -66,9 +66,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-An imported row's write and its receipt share a transaction. A retried chunk skips rows with receipts, which prevents the same run from writing a row twice after a worker failure.
+An imported row's write and its receipt share a transaction. A retried chunk skips the rows that have a receipt, so a run never writes a row twice after a worker fails.
 
-Each resource's workflow is named `halogen.import.{Resource}`. Inspect or control a run through the framework commands:
+Each resource's workflow is named `halogen.import.{Resource}`. Inspect or control a run through the framework's commands:
 
 ```shell
 ./halogen-shop workflow:list --name=halogen.import.ProductResource
@@ -76,11 +76,11 @@ Each resource's workflow is named `halogen.import.{Resource}`. Inspect or contro
 ./halogen-shop workflow:retry 01K7XRWX0E4CMFRGZ8F5T0XFJN
 ```
 
-A failed run retains its input and receipts. Retrying resumes at the failed step. Cancellation prevents later steps and is checked before each chunk; a chunk already executing can finish.
+A failed run keeps its input and its receipts, and a retry resumes it at the step that failed. Cancelling stops the steps after it and is checked before each chunk; a chunk that is already running may finish.
 
 ## Schedule `halogen:prune`
 
-Invoke `schedule:run` every minute and register the maintenance tasks:
+Call `schedule:run` every minute and register the maintenance tasks:
 
 ```rust,standalone_crate {title="src/console/mod.rs"}
 use laravel::schedule::{self, Schedule};
@@ -94,23 +94,23 @@ fn schedule(schedule: &mut Schedule) {
 # fn main() {}
 ```
 
-`workflow:recover` requeues runs whose wake-ups were lost. `workflow:prune` removes finished workflow records. On Laravel Cloud, enable the environment's scheduler. If several servers run the scheduler, add `.on_one_runner()` to each task and configure a shared cache.
+`workflow:recover` queues again the runs whose wake-ups were lost, and `workflow:prune` removes the records of finished workflows. On Laravel Cloud, turn on the environment's scheduler. When several servers run the scheduler, add `.on_one_runner()` to each task and configure a shared cache.
 
-`halogen:prune` visits every panel and applies these rules:
+`halogen:prune` visits every panel and removes:
 
 | Data | Removal rule |
 |---|---|
 | Unclaimed uploads | Older than one day. |
-| Export and import files, including abandoned work files | Older than [`exports_retention`](files.md#keep-export-files-for-as-long-as-you-need), seven days by default. Old imports' row receipts are removed too. |
-| [Activity log entries](../realtime-and-collaboration/activity-log.md) | Older than `activity_log_retention`, when configured; otherwise retained. |
+| Export and import files, abandoned work files included | Older than [`exports_retention`](files.md#keep-export-files-for-as-long-as-you-need), seven days by default. Old imports' row receipts go with them. |
+| [Activity log entries](../realtime-and-collaboration/activity-log.md) | Older than `activity_log_retention`, when it is set; otherwise they stay. |
 | Discussion messages | Their record has been deleted. |
 | [Collaborative drafts](../realtime-and-collaboration/collaborative-editing.md) | Idle beyond `collaboration_draft_retention`, 30 days by default. |
 | [Personal access tokens](../ai-and-apis/access.md) | Expired or revoked more than one day ago. |
 | OAuth codes and tokens | Expired or revoked more than one day ago, when the OAuth store is configured. |
 
-The command prints file counts and counts for the enabled record stores. Listing or deletion failures go to error reporting. Other cleanup continues, but the command exits with `1`; the next scheduled run retries the remaining data. Cleanup failures don't fail a user's request.
+The command prints how many files it removed and how many records of each store that is turned on. A failure to list or delete goes to error reporting: the rest of the cleanup goes on, the command exits with `1`, and the next scheduled run tries the remaining data again. A failed cleanup never fails a user's request.
 
-Conversation retention is described in the [assistant guide](../ai-and-apis/assistant.md).
+The [assistant guide](../ai-and-apis/assistant.md) describes how long conversations are kept.
 
 ## See also
 

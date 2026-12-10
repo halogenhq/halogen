@@ -3,10 +3,6 @@
 [advisories]
 # A yanked release fails like an advisory: `cargo update -p <crate>` moves off it.
 yanked = "deny"
-ignore = [
-    # Unmaintained, with no vulnerability and no patched release; yrs 0.28.2, the latest, still depends on it.
-    { id = "RUSTSEC-2026-0215", reason = "smallstr is unmaintained; yrs, the collaborative editor's CRDT, has no release without it" },
-]
 
 [licenses]
 # What Halogen's MIT crates and the demo may depend on. A crate offered under several licenses needs only one of them.
