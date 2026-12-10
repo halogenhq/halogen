@@ -23,6 +23,9 @@ use crate::resource::{BoxFuture, DeleteUsing, ModelResource, SaveUsing};
 use crate::{NotificationAction, schema};
 
 /// An action that [`Actions::add`] or [`Actions::add_url`] registered, with its type erased.
+///
+/// [`Actions::add`]: super::Actions::add
+/// [`Actions::add_url`]: super::Actions::add_url
 pub struct RecordAction<R: ModelResource> {
     pub(super) schema: schema::Action,
     /// The trigger's label, which each request words in its locale.
@@ -458,6 +461,8 @@ impl<R: ModelResource> RecordAction<R> {
 
     /// The update that [`EditAction::using`] puts in place of the model's, which the resource's
     /// write path calls when the action edits in a modal.
+    ///
+    /// [`EditAction::using`]: super::EditAction::using
     pub fn save_using(&self) -> Option<&SaveUsing<R::Model, R::User>> {
         match &self.write {
             Some(super::builtin::ReplacedWrite::Save(using)) => Some(using),
@@ -467,6 +472,8 @@ impl<R: ModelResource> RecordAction<R> {
 
     /// The delete that [`DeleteAction::using`] puts in place of the model's, which the resource's
     /// write path calls rather than [`run`](Self::run).
+    ///
+    /// [`DeleteAction::using`]: super::DeleteAction::using
     pub fn delete_using(&self) -> Option<&DeleteUsing<R::Model, R::User>> {
         match &self.write {
             Some(super::builtin::ReplacedWrite::Delete(using)) => Some(using),

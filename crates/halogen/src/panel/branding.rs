@@ -64,6 +64,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// [`asset_module`](Self::asset_module)'s does. The panel fails to boot when `url` isn't a path of
     /// the public directory, or its file isn't there. Rebuild the theme whenever Halogen is updated, so
     /// that it holds the classes of Halogen's components.
+    ///
+    /// [`Renderer::STYLESHEET`]: crate::Renderer::STYLESHEET
     pub fn theme(mut self, url: impl Into<Cow<'static, str>>) -> Self {
         let theme = HostTheme::new(url.into());
         if let Some(problem) = theme.problem() {

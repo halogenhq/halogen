@@ -120,7 +120,7 @@ impl<M: 'static> Table<M> {
 
     /// The searches of the columns searched on their own that `query` asks for, each with the
     /// model columns it looks in: only the shown columns that are
-    /// [`searchable_individually`](TextColumn::searchable_individually).
+    /// [`searchable_individually`](super::TextColumn::searchable_individually).
     pub fn individual_searches<'q>(&self, query: &'q TableQuery) -> Vec<(Vec<&'static str>, &'q str)> {
         query
             .search_columns
@@ -140,7 +140,7 @@ impl<M: 'static> Table<M> {
     }
 
     /// Whether the search ignores case and accents in the searchable column `name`, as it does
-    /// unless the column is [`without_search_folding`](TextColumn::without_search_folding).
+    /// unless the column is [`without_search_folding`](super::TextColumn::without_search_folding).
     pub fn is_search_folded(&self, name: &str) -> bool {
         self.iter_columns()
             .find(|column| column.name() == name)
@@ -254,6 +254,8 @@ impl<M: 'static> Table<M> {
 
     /// Whether the table has a [`TrashedFilter`], which only a resource that soft-deletes its records
     /// can apply.
+    ///
+    /// [`TrashedFilter`]: super::TrashedFilter
     pub fn has_trashed_filter(&self) -> bool {
         self.filters
             .iter()
@@ -283,12 +285,12 @@ impl<M: 'static> Table<M> {
     }
 
     /// Where a sort by `sort` puts the records without a value: the column's
-    /// [`sort_nulls`](TextColumn::sort_nulls), or last.
+    /// [`sort_nulls`](super::TextColumn::sort_nulls), or last.
     pub fn sort_nulls(&self, sort: &str) -> Nulls {
         self.sorted_column(sort).map_or(Nulls::Last, Column::nulls)
     }
 
-    /// How a sort by `sort` orders text: the column's [`sort_collation`](TextColumn::sort_collation),
+    /// How a sort by `sort` orders text: the column's [`sort_collation`](super::TextColumn::sort_collation),
     /// or alphabetically, upper and lower case together.
     pub fn sort_collation(&self, sort: &str) -> Collation {
         self.sorted_column(sort)
@@ -328,7 +330,7 @@ impl<M: 'static> Table<M> {
     }
 
     /// Renders the values of `records`, the list's paginator, as the columns show them: the text of
-    /// a [`markdown`](TextColumn::markdown) or [`html`](TextColumn::html) column becomes HTML that
+    /// a [`markdown`](super::TextColumn::markdown) or [`html`](super::TextColumn::html) column becomes HTML that
     /// the rich editor's allow-list sanitized, so that no page receives the text as written.
     pub fn render_values(&self, records: &mut Value) {
         let Some(rows) = records.get_mut("data").and_then(Value::as_array_mut) else {
@@ -386,6 +388,8 @@ impl<M: 'static> Table<M> {
 
     /// The names of the table's [`QueryFilter`]s, each of which the resource's `#[filter(name)]`
     /// method applies.
+    ///
+    /// [`QueryFilter`]: super::QueryFilter
     pub fn query_filters(&self) -> Vec<&'static str> {
         self.filters
             .iter()
@@ -396,6 +400,8 @@ impl<M: 'static> Table<M> {
 
     /// The resource's `#[ternary(name)]` methods that the table's [`TernaryFilter::query`] filters
     /// run.
+    ///
+    /// [`TernaryFilter::query`]: super::TernaryFilter::query
     pub fn ternary_methods(&self) -> Vec<&'static str> {
         self.filters
             .iter()
@@ -443,7 +449,7 @@ impl<M: 'static> Table<M> {
     }
 
     /// Whether a relationship filter of the relation `relation` loads its options with the page: one
-    /// that isn't searchable, or that [`preload`](SelectFilter::preload)s them. A searchable one that
+    /// that isn't searchable, or that [`preload`](super::SelectFilter::preload)s them. A searchable one that
     /// doesn't searches them as the user types, so the page reads none.
     pub fn loads_relationship_options(&self, relation: &str) -> bool {
         self.shown_filters().any(|filter| {

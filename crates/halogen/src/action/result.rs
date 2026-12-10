@@ -201,7 +201,7 @@ impl ActionResult {
 
     /// Answers with `download`, a file that the browser saves while the page stays, such as a
     /// statement that `laravel::http::Download::stream` writes as it sends it. Only a record action
-    /// whose definition [`downloads`](ActionDefinition::downloads) may answer with one: the panel
+    /// whose definition [`downloads`](super::ActionDefinition::downloads) may answer with one: the panel
     /// fails the run of any other with a `500`. A download shows no toast.
     pub fn download(download: Download) -> Self {
         Self {
@@ -252,7 +252,10 @@ impl ActionResult {
     ///
     /// The toast offers `A` like any other record action, so `A` authorizes and runs on its own. To
     /// put back what a run changed on several records, declare the action
-    /// [`undoable`](ActionDefinition::undoable) instead.
+    /// [`undoable`](super::ActionDefinition::undoable) instead.
+    ///
+    /// [`DeleteAction`]: super::DeleteAction
+    /// [`RestoreAction`]: super::RestoreAction
     pub fn undo<A: ActionName>(mut self) -> Self {
         self.undo = Some(A::NAME);
         self

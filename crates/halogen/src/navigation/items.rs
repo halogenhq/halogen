@@ -113,6 +113,8 @@ impl<U: PanelUser> NavigationItem<U> {
     /// The item of the resource `R`, which leads to its list: with its navigation label, icon,
     /// group, sort and badge unless the item sets its own, and shown only to the users whom its
     /// policy's `view_any` allows. The panel registers `R` with [`Panel::resource`].
+    ///
+    /// [`Panel::resource`]: crate::Panel::resource
     pub fn resource<R: Resource<U> + 'static>() -> Self {
         Self {
             target: Target::Registered(Registered::of::<R>()),
@@ -169,6 +171,8 @@ impl<U: PanelUser> NavigationItem<U> {
 
     /// The [`NavigationGroup`] that the item is in. Without one, the item is in the first group,
     /// which has no label, or in its resource's or page's group.
+    ///
+    /// [`NavigationGroup`]: super::NavigationGroup
     pub fn group(mut self, group: impl HasLabel) -> Self {
         self.group = Some(group.label());
         self

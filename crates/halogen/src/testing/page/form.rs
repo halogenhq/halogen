@@ -109,7 +109,7 @@ impl<R> AssertableHalogenPage<R> {
 impl<R: ModelResource> AssertableHalogenPage<R> {
     /// Assert that the page shows validation errors on the form's fields of `columns`, columns of the
     /// resource's model, as `[Post::title]`, or a tuple to mix their types, as it does after a write
-    /// that [`submitted_from`](super::SubmitsHalogenForms::submitted_from) a page redirects back to it.
+    /// that [`submitted_from`](crate::testing::SubmitsHalogenForms::submitted_from) a page redirects back to it.
     #[track_caller]
     pub fn assert_has_form_errors(&self, columns: impl IntoModelColumns<R::Model>) -> &Self {
         let errors = self.form_errors();

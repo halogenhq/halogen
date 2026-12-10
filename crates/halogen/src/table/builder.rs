@@ -89,6 +89,10 @@ impl<M: 'static> Table<M> {
     /// # Panics
     ///
     /// When a relation column's relation has no name, as [`columns`](Self::columns) does.
+    ///
+    /// [`Split`]: super::Split
+    /// [`Stack`]: super::Stack
+    /// [`Panel`]: super::Panel
     #[track_caller]
     pub fn columns_layout(mut self, layout: impl IntoLayoutComponents<M>) -> Self {
         for part in layout.into_parts() {
@@ -293,6 +297,8 @@ impl<M: 'static> Table<M> {
     /// as in `filters_form_columns(Responsive::new(1).at(ContainerSize::Sm, 2).at(ContainerSize::Lg, 4))`.
     /// Without it, they take as many of four columns as their container holds: four above a wide
     /// table, and one in a popover, a sheet or a sidebar.
+    ///
+    /// [`Responsive`]: super::Responsive
     pub fn filters_form_columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
         self.filters_form_columns = Some(columns.into().into_responsive());
         self
@@ -342,6 +348,9 @@ impl<M: 'static> Table<M> {
     /// [`FiltersGrid`]s and [`FiltersSection`]s. The filters that no part names follow them, in the
     /// form's columns. The panel fails to boot when a part names a filter that the table hasn't, or
     /// one that another part names.
+    ///
+    /// [`FiltersGrid`]: super::FiltersGrid
+    /// [`FiltersSection`]: super::FiltersSection
     pub fn filters_form_schema(mut self, parts: impl IntoFiltersFormParts) -> Self {
         self.filters_form.parts = parts.into_parts();
         self

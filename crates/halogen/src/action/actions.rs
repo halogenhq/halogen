@@ -247,6 +247,8 @@ impl<R: ModelResource> Actions<R> {
     /// [`FooterAction::fill`] reads of `input`, the parent's input, which is validated first: an
     /// invalid one is the `422` that a run would get. Each action on the way must be one that the
     /// record offers the user, or the modal is the `403` that a run would get.
+    ///
+    /// [`FooterAction::fill`]: super::FooterAction::fill
     pub async fn modal(
         &self,
         user: &R::User,
@@ -328,6 +330,8 @@ impl<R: ModelResource> Actions<R> {
 
     /// Whether an action of the place runs on the record as the user saw it (see
     /// [`ActionDefinition::requires_version`]), so that its state carries the record's version.
+    ///
+    /// [`ActionDefinition::requires_version`]: super::ActionDefinition::requires_version
     pub fn requires_version(&self) -> bool {
         self.actions().any(RecordAction::requires_version)
     }

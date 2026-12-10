@@ -35,6 +35,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// The panel fails to boot when the module's file isn't in the public directory or the bundle,
     /// and when the host's module is written for another renderer than the panel's. A plugin's module
     /// for another renderer is left out.
+    ///
+    /// [`Plugin`]: crate::Plugin
     pub fn asset_module(mut self, mut module: AssetModule) -> Self {
         self.checks.asset_module(&mut module);
         for problem in module.problems() {

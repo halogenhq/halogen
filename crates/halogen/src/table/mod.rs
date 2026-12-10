@@ -65,6 +65,8 @@ pub use crate::schema::{
 /// The query-string key that names a list's open [`Tab`], as in `?tab=published`. A
 /// [`TableQuery`] holds it among its filters, so that a table's constraints read it as they read
 /// the filters' values.
+///
+/// [`TableQuery`]: crate::resource::TableQuery
 pub const TAB: &str = "tab";
 
 /// The columns that a table's filters take unless it sets them: as many of four as keep 14rem each in
