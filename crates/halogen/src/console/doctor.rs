@@ -283,11 +283,11 @@ async fn checkup<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Report> {
 }
 
 async fn resource_report<U>(resource: &dyn Resource<U>) -> laravel::Result<ResourceReport> {
-    let schema = resource.schema();
-    let (policy, findings) = match resource.doctor() {
+    let schema = resource.schema().declared();
+    let (policy, findings) = match resource.identity().doctor() {
         Some(inspection) => {
             let inspection = inspection.await?;
-            let findings = inspection.findings(&resource.form_fields(), &schema.table);
+            let findings = inspection.findings(&resource.schema().form_fields(), &schema.table);
             (inspection.policy, findings)
         }
         None => (Vec::new(), Vec::new()),

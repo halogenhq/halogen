@@ -288,7 +288,10 @@ impl<W: Widget + ?Sized> Context<'_, W> {
     /// may list. A model without a resource keeps its query.
     pub fn scope<M: HasQuery>(&self, query: M::Query) -> M::Query {
         match self.panel.resource_of(TypeId::of::<M>()) {
-            Some(resource) => resource.scope(Some(self.user), ModelQuery::new(query)).downcast(),
+            Some(resource) => resource
+                .authorization()
+                .scope(Some(self.user), ModelQuery::new(query))
+                .downcast(),
             None => query,
         }
     }
@@ -604,7 +607,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
         }
         match self.model {
             Some(model) => match panel.resource_of(model) {
-                Some(resource) => resource.can_view_any(Some(user)).await,
+                Some(resource) => resource.authorization().can_view_any(Some(user)).await,
                 None => Ok(false),
             },
             None => Ok(true),
@@ -621,12 +624,12 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
         }
         for model in self.model.iter().chain(&self.options.live) {
             if let Some(resource) = panel.resource_of(*model)
-                && resource.can_view_any(Some(user)).await?
+                && resource.authorization().can_view_any(Some(user)).await?
             {
                 listeners.extend(crate::broadcast::records_listeners(
                     &panel.channel_path(),
                     crate::tenancy::current_segment().as_deref(),
-                    resource.slug(),
+                    resource.identity().slug(),
                 )?);
             }
         }
@@ -807,7 +810,7 @@ pub(crate) async fn resource_props<U: PanelUser>(
     query_string: &str,
 ) -> laravel::Result<Props> {
     let filters = Arc::new(());
-    let header = resource.header_widgets();
+    let header = resource.schema().header_widgets();
     let (header, header_data) = props(
         panel,
         user,
@@ -817,7 +820,15 @@ pub(crate) async fn resource_props<U: PanelUser>(
         query_string,
     )
     .await?;
-    let (footer, footer_data) = props(panel, user, resource.footer_widgets(), filters, location, query_string).await?;
+    let (footer, footer_data) = props(
+        panel,
+        user,
+        resource.schema().footer_widgets(),
+        filters,
+        location,
+        query_string,
+    )
+    .await?;
     Ok(header_data
         .into_iter()
         .chain(footer_data)

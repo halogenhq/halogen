@@ -87,8 +87,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         // The first registration of a type stands for it, as `NavigationItem::resource::<R>()` names it.
         self.resource_slugs
             .entry(TypeId::of::<R>())
-            .or_insert_with(|| resource.slug().to_owned());
-        if let Some(cluster) = resource.cluster() {
+            .or_insert_with(|| resource.identity().slug().to_owned());
+        if let Some(cluster) = resource.identity().cluster() {
             self.join_cluster(cluster);
         }
         self.resources.push(Arc::new(resource));

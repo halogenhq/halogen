@@ -668,16 +668,17 @@ impl FormInput {
             let allowed = match value {
                 Value::Array(_) => match attached(value, stored) {
                     Some(keys) if keys.is_empty() => true,
-                    Some(keys) if resource.can_view_any(Some(user)).await? => {
-                        resource.can_choose(user, &options, &keys).await?
+                    Some(keys) if resource.authorization().can_view_any(Some(user)).await? => {
+                        resource.reads().can_choose(user, &options, &keys).await?
                     }
                     _ => false,
                 },
                 value => {
                     let current = stored.and_then(option_text);
                     current.is_some_and(|current| option_text(value) == Some(current))
-                        || (resource.can_view_any(Some(user)).await?
+                        || (resource.authorization().can_view_any(Some(user)).await?
                             && resource
+                                .reads()
                                 .record_options_for(user, &options, std::slice::from_ref(value))
                                 .await?
                                 .iter()
@@ -711,11 +712,12 @@ impl FormInput {
             let resource = related
                 .iter()
                 .map(|(_, resource)| *resource)
-                .find(|resource| options.model() == Some(resource.model()));
+                .find(|resource| options.model() == Some(resource.identity().model()));
             let allowed = match resource {
                 Some(resource) => {
-                    resource.can_view_any(Some(user)).await?
+                    resource.authorization().can_view_any(Some(user)).await?
                         && resource
+                            .reads()
                             .record_options_for(user, options, std::slice::from_ref(value))
                             .await?
                             .iter()

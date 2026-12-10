@@ -43,13 +43,13 @@ pub async fn store<U: PanelUser, I: PanelId>(
     let resource = panel.find(&slug)?;
     let (run, _) = input.into_parts();
     let (operation, owner) = authorize_save(&**resource, &user, run.action, run.key.as_deref()).await?;
-    let (_, access) = resource.form_for(&user).await?;
-    let fields = resource.form_fields();
+    let (_, access) = resource.schema().form_for(&user).await?;
+    let fields = resource.schema().form_fields();
     let scope = match &run.key {
         Some(key) => format!("{slug}|{key}"),
         None => slug.clone(),
     };
-    let result = FormActions::new(resource.form_actions(), &fields, &access, operation)
+    let result = FormActions::new(resource.schema().form_actions(), &fields, &access, operation)
         .run(&user, owner.as_ref().map(Owner::record), &action, &scope, run.state)
         .await?;
     Ok(Json(result))
@@ -64,16 +64,16 @@ pub(super) async fn states<U: PanelUser>(
     operation: Operation,
     key: Option<&str>,
 ) -> laravel::Result<BTreeMap<String, RecordActionState>> {
-    let actions = resource.form_actions();
+    let actions = resource.schema().form_actions();
     if !actions.iter().any(|action| action.runs_on_server()) {
         return Ok(BTreeMap::new());
     }
     let owner = match key {
-        Some(key) => Some(resource.owner(user, key, RecordPage::Edit).await?),
+        Some(key) => Some(resource.authorization().owner(user, key, RecordPage::Edit).await?),
         None => None,
     };
-    let (_, access) = resource.form_for(user).await?;
-    let fields = resource.form_fields();
+    let (_, access) = resource.schema().form_for(user).await?;
+    let fields = resource.schema().form_fields();
     FormActions::new(actions, &fields, &access, operation)
         .states(user, owner.as_ref().map(Owner::record))
         .await

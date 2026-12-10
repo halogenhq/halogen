@@ -285,18 +285,20 @@ impl Other {
         R::Model: Serialize + StoredRecords,
     {
         let json = serde_json::to_value(record)?;
-        let name = resource.schema().record_route_key_name;
+        let name = resource.schema().declared().record_route_key_name;
         let key = text(json.get(&name)).ok_or_else(|| {
             laravel::Error::msg(format!(
                 "a `{}` record serializes no route key `{name}`",
-                resource.slug()
+                resource.identity().slug()
             ))
         })?;
-        let primary = json
-            .get(<R::Model as HasKey>::KEY_COLUMN)
-            .cloned()
-            .ok_or_else(|| laravel::Error::msg(format!("a `{}` record serializes no primary key", resource.slug())))?;
-        let title = resource.record_title(record).unwrap_or_else(|_| key.clone());
+        let primary = json.get(<R::Model as HasKey>::KEY_COLUMN).cloned().ok_or_else(|| {
+            laravel::Error::msg(format!(
+                "a `{}` record serializes no primary key",
+                resource.identity().slug()
+            ))
+        })?;
+        let title = resource.identity().record_title(record).unwrap_or_else(|_| key.clone());
         let mut forged = json;
         if let Some(values) = forged.as_object_mut() {
             for value in values.values_mut() {
@@ -355,7 +357,7 @@ where
     }
 
     fn slug(&self) -> &str {
-        self.resource.slug()
+        self.resource.identity().slug()
     }
 
     /// The requests of the panel registering `R`, under the user's own tenant.
@@ -512,17 +514,18 @@ where
             .any
             .resources
             .iter()
-            .filter(|resource| resource.parent_model().is_none())
+            .filter(|resource| resource.identity().parent_model().is_none())
         {
             for (name, _) in resource
+                .identity()
                 .relationships()
                 .into_iter()
                 .filter(|(_, related)| *related == model)
             {
                 for kind in ["fields", "filters"] {
                     for query in ["", search.as_str()] {
-                        let path = format!("/{}/{kind}/{name}/options?{query}", resource.slug());
-                        let step = format!("options of `{}`'s {kind} `{name}`", resource.slug());
+                        let path = format!("/{}/{kind}/{name}/options?{query}", resource.identity().slug());
+                        let step = format!("options of `{}`'s {kind} `{name}`", resource.identity().slug());
                         let response = self.send(self.app.get(self.url(&path))).await;
                         if response.status() != StatusCode::OK {
                             continue;
@@ -546,7 +549,7 @@ where
     /// A create of each of `R`'s relation managers under it is a `404`.
     async fn relation_managers(&self, other: &Other) {
         let panel = self.panel();
-        for manager in self.resource.relation_managers() {
+        for manager in self.resource.schema().relation_managers() {
             let relation = manager.manager().relationship();
             let url = panel.record_url::<R>(&other.key, &format!("/relations/{relation}"));
             let step = format!("relation manager `{relation}`'s create");
@@ -558,6 +561,7 @@ where
     async fn upload(&self, other: &Other) {
         let Some(field) = self
             .resource
+            .schema()
             .form_fields()
             .into_iter()
             .find(|field| field.upload().is_some())

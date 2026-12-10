@@ -258,12 +258,12 @@ async fn resources<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Resu
     for resource in panel
         .resources
         .iter()
-        .filter(|resource| resource.parent_model().is_none())
+        .filter(|resource| resource.identity().parent_model().is_none())
     {
-        if resource.can_view_any(Some(user)).await? {
+        if resource.authorization().can_view_any(Some(user)).await? {
             resources.push(ConsentResource {
-                slug: resource.slug().to_owned(),
-                label: resource.navigation_label().to_owned(),
+                slug: resource.identity().slug().to_owned(),
+                label: resource.navigation().navigation_label().to_owned(),
             });
         }
     }

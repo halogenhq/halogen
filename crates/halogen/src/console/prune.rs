@@ -60,14 +60,18 @@ impl<U: 'static> PruneAccessTokens for OAuth<U> {
     }
 }
 
-/// A resource's [`Resource::prune_imported_rows`], for any panel's user.
+/// A resource's [`ResourceImports::prune_imported_rows`](crate::ResourceImports::prune_imported_rows),
+/// for any panel's user.
 trait PruneImportedRows: Send + Sync {
     fn prune<'a>(&'a self, before: &'a str) -> BoxFuture<'a, ()>;
 }
 
 impl<U: 'static> PruneImportedRows for Arc<dyn Resource<U>> {
     fn prune<'a>(&'a self, before: &'a str) -> BoxFuture<'a, ()> {
-        self.prune_imported_rows(before)
+        match self.imports() {
+            Some(imports) => imports.prune_imported_rows(before),
+            None => Box::pin(async { Ok(()) }),
+        }
     }
 }
 
@@ -76,8 +80,11 @@ impl PanelFiles {
         let mut files = vec![panel.files_disk.clone()];
         for resource in &panel.resources {
             let named = [
-                resource.export_file_disk(),
-                resource.importer().and_then(|importer| importer.file_disk()),
+                resource.exports().and_then(|exports| exports.export_file_disk()),
+                resource
+                    .imports()
+                    .and_then(|imports| imports.importer())
+                    .and_then(|importer| importer.file_disk()),
             ];
             for disk in named.into_iter().flatten().map(|disk| Some(disk.to_owned())) {
                 if !files.contains(&disk) {
@@ -92,7 +99,7 @@ impl PanelFiles {
         let imports = panel
             .resources
             .iter()
-            .filter(|resource| resource.importer().is_some())
+            .filter(|resource| resource.imports().and_then(|imports| imports.importer()).is_some())
             .map(|resource| Arc::new(Arc::clone(resource)) as Arc<dyn PruneImportedRows>)
             .collect();
         let collaboration_drafts = panel

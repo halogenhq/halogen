@@ -64,9 +64,12 @@ impl<U: PanelUser, P: PanelId> Middleware for RequireTenantSubscription<U, P> {
             };
             let requires = panel.tenancy.requires_subscription;
             let required = reached(panel, param).map_or(requires, |reached| {
-                reached
-                    .iter()
-                    .any(|resource| resource.requires_tenant_subscription().unwrap_or(requires))
+                reached.iter().any(|resource| {
+                    resource
+                        .tenancy()
+                        .and_then(|tenancy| tenancy.requires_tenant_subscription())
+                        .unwrap_or(requires)
+                })
             });
             if !required {
                 return Ok(next.run(request).await);
@@ -98,6 +101,7 @@ fn reached<U: PanelUser>(panel: &AnyPanel<U>, param: impl Fn(&str) -> Option<Str
     let mut reached = vec![&**resource];
     let related = |relationship: &str| {
         resource
+            .schema()
             .relation_managers()
             .iter()
             .find(|registered| registered.manager().relationship() == relationship)
@@ -105,6 +109,7 @@ fn reached<U: PanelUser>(panel: &AnyPanel<U>, param: impl Fn(&str) -> Option<Str
     };
     if let Some(page) = param("page") {
         let relation = resource
+            .navigation()
             .sub_navigation()
             .iter()
             .find_map(|sub_page| match sub_page.kind() {

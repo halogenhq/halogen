@@ -138,7 +138,7 @@ pub(crate) async fn nests_under<U>(
     let mut key = key.clone();
     let mut seen = HashSet::new();
     while !key.is_null() && seen.insert(key.to_string()) && seen.len() as u64 <= TREE_OPTIONS_LIMIT {
-        let Some((route_key, above)) = resource.tree_node(parent, &key).await? else {
+        let Some((route_key, above)) = resource.reads().tree_node(parent, &key).await? else {
             return Ok(false);
         };
         if route_key == record {

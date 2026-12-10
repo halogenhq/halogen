@@ -27,7 +27,7 @@ pub(super) struct Nesting {
 
 /// The `impl Resource` of a nested resource bound to its parent record, `Nested`.
 pub struct NestedImpl {
-    pub impl_header: TokenStream,
+    pub target: TokenStream,
     pub slug: TokenStream,
     pub schema: TokenStream,
     pub write_target: TokenStream,
@@ -299,7 +299,7 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
             ));
         },
         bound: Some(NestedImpl {
-            impl_header: quote!(impl ::halogen::Resource<#user> for Nested),
+            target: quote!(Nested),
             slug: quote!(&self.slug),
             schema: quote!({
                 let mut schema = resource_schema(self);

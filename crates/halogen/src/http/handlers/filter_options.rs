@@ -30,10 +30,10 @@ pub async fn index<U: PanelUser, I: PanelId>(
     request: Request,
 ) -> laravel::Result<Json<Vec<SelectOption>>> {
     let resource = panel.find(&slug)?;
-    if !resource.can_view_any(Some(&user)).await? {
+    if !resource.authorization().can_view_any(Some(&user)).await? {
         return Err(laravel::abort(403));
     }
-    let schema = resource.index_schema(Some(&user), &[]).await?;
+    let schema = resource.schema().index_schema(Some(&user), &[]).await?;
     let relationship = schema
         .table
         .filters
@@ -63,10 +63,10 @@ pub async fn index<U: PanelUser, I: PanelId>(
     let mut options = RecordOptions::new(title, OPTIONS_LIMIT);
     if values.is_empty() {
         options.set_search(search.as_deref());
-        return Ok(Json(related.record_options(&user, &options).await?));
+        return Ok(Json(related.reads().record_options(&user, &options).await?));
     }
     let keys: Vec<Value> = values.into_iter().map(Value::String).collect();
-    let labels = related.record_options_for(&user, &options, &keys).await?;
+    let labels = related.reads().record_options_for(&user, &options, &keys).await?;
     Ok(Json(labels.into_iter().flatten().collect()))
 }
 

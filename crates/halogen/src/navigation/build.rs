@@ -72,7 +72,7 @@ pub(super) fn find<U: 'static>(panel: &AnyPanel<U>, id: TypeId) -> Option<Found<
         return panel
             .resources
             .iter()
-            .find(|resource| resource.slug() == slug)
+            .find(|resource| resource.identity().slug() == slug)
             .map(|resource| Found::Resource(&**resource));
     }
     panel
@@ -96,7 +96,7 @@ pub(super) fn resource_type<U>(panel: &AnyPanel<U>, resource: &dyn Resource<U>) 
     panel
         .resource_slugs
         .iter()
-        .find(|(_, slug)| *slug == resource.slug())
+        .find(|(_, slug)| *slug == resource.identity().slug())
         .map(|(id, _)| *id)
 }
 
@@ -108,20 +108,20 @@ async fn resource_entry<U: PanelUser>(
     resource: &dyn Resource<U>,
     id: Option<TypeId>,
 ) -> laravel::Result<Option<Entry>> {
-    if !resource.can_view_any(user).await? {
+    if !resource.authorization().can_view_any(user).await? {
         return Ok(None);
     }
     let url = resource_url(panel, resource);
     Ok(Some(Entry {
-        group: resource.navigation_group(),
+        group: resource.navigation().navigation_group(),
         target: id,
         parent: None,
         item: schema::NavigationItem {
-            label: resource.navigation_label().into(),
+            label: resource.navigation().navigation_label().into(),
             active_pattern: format!("{url}*"),
             url,
-            icon: resource.navigation_icon(),
-            sort: resource.navigation_sort(),
+            icon: resource.navigation().navigation_icon(),
+            sort: resource.navigation().navigation_sort(),
             ..schema::NavigationItem::default()
         },
     }))
@@ -251,11 +251,17 @@ pub(crate) async fn navigation<U: PanelUser>(
     }
     let mut entries = Vec::new();
     // The members of a cluster show in its sub-navigation rather than here.
-    for resource in panel.resources.iter().filter(|resource| resource.cluster().is_none()) {
+    for resource in panel
+        .resources
+        .iter()
+        .filter(|resource| resource.identity().cluster().is_none())
+    {
         let id = resource_type(panel, &**resource);
         let entry = match id.and_then(|id| own_item(panel, id)) {
             Some(item) => item_entry(panel, user, item).await?,
-            None if resource.should_register_navigation() => resource_entry(panel, user, &**resource, id).await?,
+            None if resource.navigation().should_register_navigation() => {
+                resource_entry(panel, user, &**resource, id).await?
+            }
             None => None,
         };
         entries.extend(entry);
@@ -418,13 +424,13 @@ fn group_of<U: 'static>(panel: &AnyPanel<U>, item: Option<&NavigationItem<U>>) -
 /// The group that a resource or a page puts its own item in.
 fn found_group<U: 'static>(found: &Found<'_, U>) -> Option<String> {
     match found {
-        Found::Resource(resource) => resource.navigation_group(),
+        Found::Resource(resource) => resource.navigation().navigation_group(),
         Found::Page(page) => page.navigation()?.group.map(HasLabel::label),
     }
 }
 
 pub(super) fn resource_url<U: PanelUser>(panel: &AnyPanel<U>, resource: &dyn Resource<U>) -> String {
-    format!("{}/{}", panel.base_path(), resource.slug())
+    format!("{}/{}", panel.base_path(), resource.identity().slug())
 }
 
 pub(super) fn page_url<U: PanelUser>(panel: &AnyPanel<U>, page: &dyn AnyPage<U>) -> String {

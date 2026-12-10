@@ -148,7 +148,7 @@ pub(super) fn global_search(
     let title = call(
         "global_search_result_title",
         quote!(record),
-        quote!(::halogen::Resource::<#user>::record_title(self, record)?),
+        quote!(::halogen::ResourceIdentity::<#user>::record_title(self, record)?),
     );
     let details = call(
         "global_search_result_details",
@@ -311,24 +311,20 @@ pub(super) fn global_search(
         }
     };
     let methods = quote! {
-        fn is_globally_searchable(&self) -> bool {
-            true
-        }
-
         fn global_search_sort(&self) -> ::core::option::Option<i32> {
             #resource::global_search_of().sort_order()
         }
 
-        fn global_search<'a>(
+        fn search<'a>(
             &'a self,
             user: &'a #user,
             search: &'a str,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::schema::GlobalSearchResultGroup>> {
             ::std::boxed::Box::pin(async move {
                 let global = #resource::global_search_of();
-                let slug = ::halogen::Resource::<#user>::slug(self);
+                let slug = ::halogen::ResourceIdentity::<#user>::slug(self);
                 let trace = ::halogen::macro_support::Trace::new(slug, "global_search");
-                if !::halogen::Resource::<#user>::can_view_any(self, ::core::option::Option::Some(user)).await? {
+                if !::halogen::ResourceAuthorization::<#user>::can_view_any(self, ::core::option::Option::Some(user)).await? {
                     return ::core::result::Result::Ok(::core::option::Option::None);
                 }
                 let table = global.table(self.table.visible_to(::core::option::Option::Some(user)).await?);

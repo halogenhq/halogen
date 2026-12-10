@@ -50,7 +50,7 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
                         .into_iter()
                         .find(|actions| actions.find(first).is_ok())
                         .ok_or_else(|| ::laravel::abort(404))?;
-                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), first);
+                    let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), first);
                     let record = trace.query(find(user, key, scope)).await?;
                     let relationships = ::halogen::action::Relationships::new(self, related);
                     actions.modal(user, &record, &to_json(&record)?, action, input, &relationships).await
@@ -80,7 +80,7 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
                         .into_iter()
                         .find(|actions| actions.find(first).is_ok())
                         .ok_or_else(|| ::laravel::abort(404))?;
-                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), first);
+                    let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), first);
                     let record = trace.query(find(user, key, scope)).await?;
                     actions.upload(user, &record, action, path).await
                 })
@@ -106,7 +106,7 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
                         (::halogen::ResourceAbility::Export, ::halogen::schema::BuiltinActionName::Export),
                         (::halogen::ResourceAbility::Import, ::halogen::schema::BuiltinActionName::Import),
                     ] {
-                        if states.contains_key(name.as_str()) && !::halogen::Resource::<#user>::can(self, user, ability).await? {
+                        if states.contains_key(name.as_str()) && !::halogen::ResourceAuthorization::<#user>::can(self, user, ability).await? {
                             states.remove(name.as_str());
                         }
                     }
@@ -139,7 +139,7 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
                         ::core::option::Option::Some(action) => action,
                         ::core::option::Option::None => self.toolbar_actions.find_record_less(action)?,
                     };
-                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action.name());
+                    let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), action.name());
                     trace.authorize(action.authorize(user)).await?;
                     action.throttle(user, &self.labels.slug).await?;
                     let relationships = ::halogen::action::Relationships::new(self, related).for_action(action.name());
@@ -162,7 +162,7 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
                 ::std::boxed::Box::pin(async move {
                     let scope = self.current_scope();
                     let first = action.split('.').next().unwrap_or_default();
-                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), first);
+                    let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), first);
                     let record = trace.query(find(user, key, scope)).await?;
                     if ::halogen::relation_manager::needs_update(first) {
                         allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;

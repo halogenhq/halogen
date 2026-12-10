@@ -144,9 +144,12 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
         self.scope(async move || {
             let panel = crate::panel::current::<U>().await?;
             panel.access.check(user).await?.authorize()?;
-            let resource = &**panel.find(R::default().slug())?;
-            let importer = resource.importer().ok_or_else(|| laravel::abort(404))?;
-            if !resource.can(user, ResourceAbility::Import).await? {
+            let resource = &**panel.find(R::default().identity().slug())?;
+            let importer = resource
+                .imports()
+                .and_then(|imports| imports.importer())
+                .ok_or_else(|| laravel::abort(404))?;
+            if !resource.authorization().can(user, ResourceAbility::Import).await? {
                 return Err(laravel::abort(403));
             }
             let (headers, cells): (Vec<String>, Vec<String>) = cells
@@ -157,7 +160,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
                 .into_pairs()
                 .map(|(column, header)| (column.to_owned(), Value::String(header)))
                 .collect();
-            let schema = resource.schema().table.importer.unwrap_or_default();
+            let schema = resource.schema().declared().table.importer.unwrap_or_default();
             let mapping = importer.map(&headers, &mapping, &schema).map_err(|missing| {
                 let mut errors = InvalidInput::new();
                 for name in missing {
@@ -234,19 +237,21 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
         self.scope(async move || {
             let panel = crate::panel::current::<U>().await?;
             panel.access.check(user).await?.authorize()?;
-            let resource = panel.find(R::default().slug())?;
-            if !resource.can(user, ResourceAbility::Export).await? {
+            let resource = panel.find(R::default().identity().slug())?;
+            if !resource.authorization().can(user, ResourceAbility::Export).await? {
                 return Err(laravel::abort(403));
             }
             let query_string = self.query_string();
             let request = ExportRequest {
-                query: TableQuery::parse(query_string).with_defaults(&resource.schema().table, query_string),
+                query: TableQuery::parse(query_string).with_defaults(&resource.schema().declared().table, query_string),
                 columns: choice.columns,
                 format: Some(ExportFormat::Csv),
                 keys: choice.keys,
                 ..ExportRequest::default()
             };
             let export = resource
+                .exports()
+                .ok_or_else(|| laravel::abort(404))?
                 .export(user, request)
                 .await?
                 .ok_or_else(|| laravel::abort(404))?;

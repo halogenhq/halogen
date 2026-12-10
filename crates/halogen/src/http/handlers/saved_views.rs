@@ -75,7 +75,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
     Valid(input): Valid<StoreSavedView>,
 ) -> laravel::Result<Redirect> {
     let (store, resource, table) = list(&panel, &user, &slug).await?;
-    if input.shared && !resource.can_share_views(&user).await? {
+    if input.shared && !resource.authorization().can_share_views(&user).await? {
         return Err(laravel::abort(403));
     }
     let state = whitelisted(&panel, input.query.unwrap_or_default(), input.layout, &table)?;
@@ -101,7 +101,7 @@ pub async fn update<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Redirect> {
     let (store, resource, table) = list(&panel, &user, &slug).await?;
     let shared = input.shared.present().copied();
-    if shared == Some(true) && !resource.can_share_views(&user).await? {
+    if shared == Some(true) && !resource.authorization().can_share_views(&user).await? {
         return Err(laravel::abort(403));
     }
     let state = match input.query.present() {
@@ -148,10 +148,10 @@ pub(crate) fn prop<U: PanelUser>(
     };
     let (scope, user, resource, table) = (scope(panel), user.clone(), Arc::clone(resource), table.clone());
     inertia::lazy(async move || -> laravel::Result<SavedViews> {
-        let views = store.views(&user, &scope, resource.slug()).await?;
+        let views = store.views(&user, &scope, resource.identity().slug()).await?;
         Ok(SavedViews {
             views: views.into_iter().map(|view| applied_view(view, &table)).collect(),
-            can_share: resource.can_share_views(&user).await?,
+            can_share: resource.authorization().can_share_views(&user).await?,
         })
     })
 }
@@ -173,11 +173,15 @@ pub(crate) async fn default_view<U: PanelUser>(
     if request.uri().query().is_some_and(|query| !query.is_empty()) || request.header(PARTIAL_COMPONENT).is_some() {
         return Ok(None);
     }
-    let Some(view) = store.default_view(user, &scope(panel), resource.slug()).await? else {
+    let Some(view) = store
+        .default_view(user, &scope(panel), resource.identity().slug())
+        .await?
+    else {
         return Ok(None);
     };
     let query = applied_view(view, table).state.query;
-    Ok((!query.is_empty()).then(|| Redirect::to(format!("{}/{}?{query}", panel.base_path(), resource.slug()))))
+    Ok((!query.is_empty())
+        .then(|| Redirect::to(format!("{}/{}?{query}", panel.base_path(), resource.identity().slug()))))
 }
 
 /// The lists whose views the store keeps together: the panel's, by its path, and in a panel with
@@ -200,10 +204,10 @@ async fn list<'a, U: PanelUser>(
 ) -> laravel::Result<(&'a dyn UserSavedViews<U>, &'a Arc<dyn Resource<U>>, schema::Table)> {
     let store = panel.saved_views.as_deref().ok_or_else(|| laravel::abort(404))?;
     let resource = panel.find(slug)?;
-    if !resource.can_view_any(Some(user)).await? {
+    if !resource.authorization().can_view_any(Some(user)).await? {
         return Err(laravel::abort(403));
     }
-    let table = resource.index_schema(Some(user), &[]).await?.table;
+    let table = resource.schema().index_schema(Some(user), &[]).await?.table;
     if table.without_saved_views {
         return Err(laravel::abort(404));
     }

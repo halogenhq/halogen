@@ -81,18 +81,18 @@ impl Offer {
         for resource in panel
             .resources
             .iter()
-            .filter(|resource| resource.parent_model().is_none())
+            .filter(|resource| resource.identity().parent_model().is_none())
         {
-            if !resource.can_view_any(Some(user)).await? {
+            if !resource.authorization().can_view_any(Some(user)).await? {
                 continue;
             }
             scopes.insert(Scope::Read);
-            if resource.can_create(user).await? {
+            if resource.authorization().can_create(user).await? {
                 scopes.extend([Scope::Write, Scope::Delete, Scope::Actions]);
             }
             resources.push(AiResourceOption {
-                value: resource.slug().to_owned(),
-                label: resource.navigation_label().to_owned(),
+                value: resource.identity().slug().to_owned(),
+                label: resource.navigation().navigation_label().to_owned(),
             });
         }
         Ok(Self {
@@ -261,8 +261,8 @@ fn summary<U: PanelUser>(panel: &AnyPanel<U>, grant: &Grant) -> AiGrantSummary {
         let mut labels: Vec<String> = panel
             .resources
             .iter()
-            .filter(|resource| slugs.remove(resource.slug()))
-            .map(|resource| resource.navigation_label().to_owned())
+            .filter(|resource| slugs.remove(resource.identity().slug()))
+            .map(|resource| resource.navigation().navigation_label().to_owned())
             .collect();
         labels.extend(slugs.into_iter().map(str::to_owned));
         labels
@@ -291,20 +291,25 @@ pub(crate) fn record_props<U: PanelUser>(
     key: &str,
     props: Props,
 ) -> Props {
-    if resource.model() != TypeId::of::<U>() || (panel.access_tokens.is_none() && oauth(panel).is_none()) {
+    if resource.identity().model() != TypeId::of::<U>() || (panel.access_tokens.is_none() && oauth(panel).is_none()) {
         return props;
     }
     let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
     props.with(
         "aiAccess",
         inertia::lazy(async move || {
-            let owner = resource.owner(&user, &key, RecordPage::View).await?;
-            if !resource.revoke_ai_access(&user, owner.record()).await?.allowed() {
+            let owner = resource.authorization().owner(&user, &key, RecordPage::View).await?;
+            if !resource
+                .authorization()
+                .revoke_ai_access(&user, owner.record())
+                .await?
+                .allowed()
+            {
                 return Ok(None);
             }
             let member = owner.downcast::<U>()?;
             let place = Place::Record {
-                resource: resource.slug(),
+                resource: resource.identity().slug(),
                 key: &key,
             };
             state(&panel, &member, place).await
@@ -320,11 +325,15 @@ pub(crate) fn record_props<U: PanelUser>(
 ///
 /// Fails as the record's View page does, or when the policy denies it.
 pub(crate) async fn member<U: PanelUser>(resource: &dyn Resource<U>, user: &U, key: &str) -> laravel::Result<U> {
-    if resource.model() != TypeId::of::<U>() {
+    if resource.identity().model() != TypeId::of::<U>() {
         return Err(laravel::abort(404));
     }
-    let owner = resource.owner(user, key, RecordPage::View).await?;
-    resource.revoke_ai_access(user, owner.record()).await?.authorize()?;
+    let owner = resource.authorization().owner(user, key, RecordPage::View).await?;
+    resource
+        .authorization()
+        .revoke_ai_access(user, owner.record())
+        .await?
+        .authorize()?;
     owner.downcast()
 }
 

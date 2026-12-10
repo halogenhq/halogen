@@ -5,11 +5,11 @@
 use crate::support::{ActingAsStaff, forge};
 use app::admin::resources::{PostResource, StaffResource};
 use app::models::{Comment, Post, PostPolicy, Tag, User};
-use halogen::Resource;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, Section, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
+use halogen::{Resource, ResourceReads};
 use laravel::db::Builder;
 use laravel::model::create;
 use laravel::testing::prelude::*;

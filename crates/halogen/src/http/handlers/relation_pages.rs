@@ -32,11 +32,11 @@ pub async fn show<U: PanelUser, I: PanelId>(
     request: Request,
 ) -> laravel::Result<Response> {
     let resource = Arc::clone(panel.find(&slug)?);
-    for sub_page in resource.sub_navigation() {
+    for sub_page in resource.navigation().sub_navigation() {
         match sub_page.kind() {
             SubPage::Page(record_page) if record_page.slug() == page => {
-                let owner = resource.owner(&user, &key, RecordPage::View).await?;
-                let version = resource.record_version(owner.record())?;
+                let owner = resource.authorization().owner(&user, &key, RecordPage::View).await?;
+                let version = resource.reads().record_version(owner.record())?;
                 let title = record_page.label().to_owned();
                 let frame = RecordFrame {
                     slug: format!("{slug}/{}/{page}", key_segment(&key)),
@@ -62,7 +62,7 @@ pub async fn show<U: PanelUser, I: PanelId>(
     let nested = panel
         .find_nested(&*resource, &page)
         .ok_or_else(|| laravel::abort(404))?;
-    let owner = resource.owner(&user, &key, RecordPage::View).await?;
+    let owner = resource.authorization().owner(&user, &key, RecordPage::View).await?;
     let items = sub_navigation(&panel, &user, &*resource, owner.record(), &key, ActivePage::Slug(&page)).await?;
     let nested = resources::nested::nest(&panel, &*resource, &key, nested, owner)?;
     resources::nested::index(&panel, user, nested, &request, items).await
@@ -79,6 +79,7 @@ pub async fn update<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let resource = Arc::clone(panel.find(&slug)?);
     let record_page = resource
+        .navigation()
         .sub_navigation()
         .iter()
         .find_map(|sub_page| match sub_page.kind() {
@@ -106,7 +107,7 @@ async fn relation_page<U: PanelUser>(
     let manager = registered.manager();
     let name = manager.relationship();
     related_resource(panel, user, manager.related_model()).await?;
-    let owner = resource.owner(user, key, RecordPage::View).await?;
+    let owner = resource.authorization().owner(user, key, RecordPage::View).await?;
     let title = manager.label().to_owned();
     let breadcrumbs = record_breadcrumbs(panel, &**resource, owner.record(), key, title.clone())?;
     let slug = relation_slug(name);
@@ -115,7 +116,10 @@ async fn relation_page<U: PanelUser>(
     let mut record = Map::new();
     record.insert(schema.record_route_key_name.clone(), Value::String(key.to_owned()));
     if let Some(attribute) = &schema.record_title_attribute {
-        record.insert(attribute.clone(), Value::String(resource.record_title(owner.record())?));
+        record.insert(
+            attribute.clone(),
+            Value::String(resource.identity().record_title(owner.record())?),
+        );
     }
     let query_string = request.uri().query().unwrap_or_default().to_owned();
     let (table_panel, table_user, table_resource, registered_manager) =
@@ -124,7 +128,10 @@ async fn relation_page<U: PanelUser>(
     let table = inertia::lazy(async move || {
         let manager = registered_manager.manager();
         let related = related_resource(&table_panel, &table_user, manager.related_model()).await?;
-        let owner = table_resource.owner(&table_user, &table_key, RecordPage::View).await?;
+        let owner = table_resource
+            .authorization()
+            .owner(&table_user, &table_key, RecordPage::View)
+            .await?;
         let bound = manager.bind(owner, related)?;
         manager_page(
             &table_panel,

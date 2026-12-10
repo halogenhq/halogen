@@ -17,14 +17,15 @@ use crate::tenancy::Segments;
 /// `view_any` nor to `create` its records, and a `404` without such an editor.
 async fn editor<U: PanelUser>(panel: &AnyPanel<U>, user: &U, slug: &str, field: &str) -> laravel::Result<Content> {
     let resource = panel.find(slug)?;
-    let (_, access) = resource.form_for(user).await?;
+    let (_, access) = resource.schema().form_for(user).await?;
     if access.is_hidden(field) {
         return Err(laravel::abort(403));
     }
-    if !resource.can_view_any(Some(user)).await? && !resource.can_create(user).await? {
+    if !resource.authorization().can_view_any(Some(user)).await? && !resource.authorization().can_create(user).await? {
         return Err(laravel::abort(403));
     }
     resource
+        .schema()
         .form_fields()
         .into_iter()
         .find(|candidate| candidate.name() == field)
@@ -45,7 +46,7 @@ pub(crate) async fn mentions<U: PanelUser, I: PanelId>(
     let content = editor(&panel, &user, &slug, &field).await?;
     let search = content.mention_search().ok_or_else(|| laravel::abort(404))?;
     let related = panel.resource_of(search.model).ok_or_else(|| laravel::abort(403))?;
-    if !related.can_view_any(Some(&user)).await? {
+    if !related.authorization().can_view_any(Some(&user)).await? {
         return Err(laravel::abort(403));
     }
     let term = form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
@@ -54,7 +55,7 @@ pub(crate) async fn mentions<U: PanelUser, I: PanelId>(
         .filter(|value| !value.is_empty());
     let mut options = search.options.clone();
     options.set_search(term.as_deref());
-    Ok(Json(related.record_options(&user, &options).await?))
+    Ok(Json(related.reads().record_options(&user, &options).await?))
 }
 
 /// The form of a rich editor's custom block: `GET {panel}/{resource}/fields/{field}/blocks/{block}`

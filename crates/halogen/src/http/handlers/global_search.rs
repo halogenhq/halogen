@@ -35,8 +35,8 @@ pub(crate) fn throttle() -> Throttle {
 /// The records that `?search=` finds across the panel's searchable resources, as JSON groups, one per
 /// resource with results, under its plural model label (see [`crate::global_search`]).
 ///
-/// Each resource searches as its [`Resource::global_search`] does: only for a user whom its policy
-/// lets `view_any`, otherwise without a query. The groups follow the resources'
+/// Each resource searches as its [`ResourceGlobalSearch::search`](crate::ResourceGlobalSearch::search)
+/// does: only for a user whom its policy lets `view_any`, otherwise without a query. The groups follow the resources'
 /// `global_search_sort`, a resource without one at 0, and then the order the panel registered them
 /// in. The search is trimmed and cut to 1,000 characters, as the list's is, and an empty one answers
 /// `[]` without a query. The resources search concurrently within a budget of two seconds, and one
@@ -76,12 +76,15 @@ async fn groups<U: PanelUser>(
 ) -> laravel::Result<Vec<GlobalSearchResultGroup>> {
     let deadline = Instant::now() + BUDGET;
     let found = task::map(searched(panel), CONCURRENCY, async |resource: &Arc<dyn Resource<U>>| {
+        let Some(searchable) = resource.global_search() else {
+            return Ok(None);
+        };
         let left = deadline.saturating_duration_since(Instant::now());
-        match task::timeout(left, resource.global_search(user, search)).await {
+        match task::timeout(left, searchable.search(user, search)).await {
             Ok(group) => group,
             Err(_) => {
                 tracing::warn!(
-                    resource = resource.slug(),
+                    resource = resource.identity().slug(),
                     "the global search left out a resource whose query ran over its budget"
                 );
                 Ok(None)
@@ -102,9 +105,14 @@ fn searched<U>(panel: &AnyPanel<U>) -> Vec<&Arc<dyn Resource<U>>> {
     let mut resources: Vec<_> = panel
         .resources
         .iter()
-        .filter(|resource| resource.is_globally_searchable())
+        .filter(|resource| resource.global_search().is_some())
         .collect();
-    resources.sort_by_key(|resource| resource.global_search_sort().unwrap_or(0));
+    resources.sort_by_key(|resource| {
+        resource
+            .global_search()
+            .and_then(|search| search.global_search_sort())
+            .unwrap_or(0)
+    });
     resources
 }
 

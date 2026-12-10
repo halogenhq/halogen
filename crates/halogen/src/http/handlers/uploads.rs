@@ -104,13 +104,16 @@ pub async fn store<U: PanelUser, I: PanelId>(
             let rules = match &upload.action {
                 Some(action) => {
                     let key = upload.record.as_deref();
-                    resource.action_upload(&user, key, action, &upload.field).await?
+                    resource
+                        .actions()
+                        .action_upload(&user, key, action, &upload.field)
+                        .await?
                 }
                 None => {
-                    let fields = resource.form_fields();
+                    let fields = resource.schema().form_fields();
                     let operation = match &upload.record {
                         Some(key) => {
-                            resource.owner(&user, key, RecordPage::Edit).await?;
+                            resource.authorization().owner(&user, key, RecordPage::Edit).await?;
                             let shared = fields.iter().any(|field| {
                                 field.name() == upload.field && collaboration::sync::is_collaborative(field)
                             });
@@ -121,10 +124,10 @@ pub async fn store<U: PanelUser, I: PanelId>(
                             }
                             Operation::Edit
                         }
-                        None if resource.can_create(&user).await? => Operation::Create,
+                        None if resource.authorization().can_create(&user).await? => Operation::Create,
                         None => return Err(laravel::abort(403)),
                     };
-                    let (_, access) = resource.form_for(&user).await?;
+                    let (_, access) = resource.schema().form_for(&user).await?;
                     upload_rules(&fields, &access, &upload.field, operation)?
                 }
             };

@@ -66,7 +66,7 @@ impl<U: PanelUser, T> TestAccessToken<'_, U, T> {
     /// Narrows the token to the resource `R`, beside any other that `only` names: every resource of
     /// the panel unless one does.
     pub fn only<R: Resource<U> + Default>(mut self) -> Self {
-        self.resources.push(R::default().slug().to_owned());
+        self.resources.push(R::default().identity().slug().to_owned());
         self
     }
 

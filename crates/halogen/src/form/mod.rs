@@ -386,7 +386,7 @@ impl<M: 'static> Form<M> {
     }
 
     /// The form as `user` may see it, and what they may do with its fields, which
-    /// [`Resource::form_for`](crate::Resource::form_for) returns.
+    /// [`ResourceSchema::form_for`](crate::ResourceSchema::form_for) returns.
     pub async fn schema_for<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<(schema::Form, FieldAccess)> {
         let access = self.access(user).await?;
         Ok((self.to_schema_for(&access), access))

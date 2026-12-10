@@ -46,12 +46,12 @@ pub async fn index<U: PanelUser, I: PanelId>(
             .map(|(_, value)| value.trim().to_owned())
             .filter(|value| !value.is_empty())
     };
-    let (_, access) = resource.form_for(&user).await?;
+    let (_, access) = resource.schema().form_for(&user).await?;
     if access.is_hidden(&field) {
         return Err(laravel::abort(403));
     }
     if field.contains('.') {
-        let fields = resource.form_fields();
+        let fields = resource.schema().form_fields();
         let (item, locked) = located(fields, &access, &field).ok_or_else(|| laravel::abort(404))?;
         if item.relationship().is_none() && item.options_from().is_none() {
             return Err(laravel::abort(404));
@@ -64,16 +64,21 @@ pub async fn index<U: PanelUser, I: PanelId>(
             let Some(related) = related else {
                 return Err(laravel::abort(403));
             };
-            if !related.can_view_any(Some(&user)).await? {
+            if !related.authorization().can_view_any(Some(&user)).await? {
                 return Err(laravel::abort(403));
             }
             let mut options = options.clone();
             options.set_search(query("search").as_deref());
             options.set_except(query("record").as_deref());
-            return Ok(Json(related.record_options(&user, &options).await?));
+            return Ok(Json(related.reads().record_options(&user, &options).await?));
         }
     }
-    if resource.relationships().iter().any(|(name, _)| *name == field) {
+    if resource
+        .identity()
+        .relationships()
+        .iter()
+        .any(|(name, _)| *name == field)
+    {
         // A read-only select shows its choice from the page's option labels and never searches.
         if access.is_read_only(&field) {
             return Err(laravel::abort(403));
@@ -82,6 +87,7 @@ pub async fn index<U: PanelUser, I: PanelId>(
             return Err(laravel::abort(403));
         };
         let options = resource
+            .reads()
             .relationship_options(
                 &user,
                 &field,
@@ -92,10 +98,11 @@ pub async fn index<U: PanelUser, I: PanelId>(
             .await?;
         return Ok(Json(options));
     }
-    if !resource.can_view_any(Some(&user)).await? && !resource.can_create(&user).await? {
+    if !resource.authorization().can_view_any(Some(&user)).await? && !resource.authorization().can_create(&user).await?
+    {
         return Err(laravel::abort(403));
     }
-    match resource.dependent_options(&field, parent(&request)).await? {
+    match resource.reads().dependent_options(&field, parent(&request)).await? {
         Some(options) => Ok(Json(options)),
         None => Err(laravel::abort(404)),
     }
@@ -112,8 +119,8 @@ pub async fn create<U: PanelUser, I: PanelId>(
     Params(Segments((slug, field))): Params<Segments<(String, String)>>,
 ) -> laravel::Result<Json<OptionForm>> {
     let related = option_form(&panel, &user, &slug, &field, |grant| grant.create).await?;
-    let (form, _) = related.create_form_for(&user, Map::new()).await?;
-    let schema = related.schema();
+    let (form, _) = related.schema().create_form_for(&user, Map::new()).await?;
+    let schema = related.schema().declared();
     Ok(Json(OptionForm {
         heading: panel
             .trans("resources.pages.create.title", &[("label", &schema.model_label)])
@@ -137,6 +144,8 @@ pub async fn store<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let related = option_form(&panel, &user, &slug, &field, |grant| grant.create).await?;
     let saved = related
+        .writes()
+        .ok_or_else(|| laravel::abort(404))?
         .store(
             &user,
             input,
@@ -178,18 +187,18 @@ pub async fn edit<U: PanelUser, I: PanelId>(
         can_view,
         locked_form,
         ..
-    } = related.edit_record(&user, &key).await?;
+    } = related.reads().edit_record(&user, &key).await?;
     let (form, access) = match locked_form {
         Some(locked) => locked,
-        None => related.form_for(&user).await?,
+        None => related.schema().form_for(&user).await?,
     };
     hide_fields(&access, &mut record);
     let schema = schema::Resource {
         form,
-        ..related.schema()
+        ..related.schema().declared()
     };
     let labels = option_labels(&panel, &user, related, &schema, &record, Operation::Edit).await?;
-    let urls = file_urls(related.form_fields(), &record, can_view).await?;
+    let urls = file_urls(related.schema().form_fields(), &record, can_view).await?;
     Ok(Json(OptionForm {
         heading: panel
             .trans("resources.pages.edit.title", &[("title", &schema.model_label)])
@@ -217,6 +226,8 @@ pub async fn update<U: PanelUser, I: PanelId>(
     let related = option_form(&panel, &user, &slug, &field, |grant| grant.edit).await?;
     let key = route_key(related, &user, &key).await?;
     let updated = related
+        .writes()
+        .ok_or_else(|| laravel::abort(404))?
         .update(
             &user,
             &key,
@@ -252,7 +263,7 @@ async fn option_form<'p, U: PanelUser>(
     granted: impl Fn(OptionFormGrant) -> bool,
 ) -> laravel::Result<&'p dyn Resource<U>> {
     let resource = panel.find(slug)?;
-    let (_, access) = resource.form_for(user).await?;
+    let (_, access) = resource.schema().form_for(user).await?;
     if !granted(access.option_form(field)) {
         return Err(laravel::abort(403));
     }
@@ -266,6 +277,7 @@ async fn option_form<'p, U: PanelUser>(
 /// resource finds its records by. A key that no record of the user's scope has is a `404`.
 async fn route_key<U: PanelUser>(related: &dyn Resource<U>, user: &U, key: &str) -> laravel::Result<String> {
     related
+        .identity()
         .route_key_of(user, key)
         .await?
         .ok_or_else(|| laravel::abort(404))
@@ -284,6 +296,7 @@ async fn saved_option<U: PanelUser>(
     let resource = panel.find(slug)?;
     let keys = [saved.model_key];
     let option = resource
+        .reads()
         .relationship_options_for(user, field, related, &keys)
         .await?
         .pop()

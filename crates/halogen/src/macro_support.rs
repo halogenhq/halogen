@@ -183,7 +183,7 @@ async fn grant_option_forms<M: 'static, U: PanelUser>(
         let Some(related) = panel.related(user, resource, field).await? else {
             continue;
         };
-        let create = options.has_create_option_form() && related.can_create(user).await?;
+        let create = options.has_create_option_form() && related.authorization().can_create(user).await?;
         let edit = options.has_edit_option_form();
         access.grant_option_form(field, OptionFormGrant { create, edit });
     }

@@ -96,13 +96,13 @@ pub(crate) async fn record<U: PanelUser>(
     resource: &Arc<dyn Resource<U>>,
     key: DiscussionKey<'_>,
 ) -> laravel::Result<Option<Context>> {
-    if panel.discussions.is_none() || !resource.has_discussions() {
-        return Ok(None);
-    }
-    let Some(record) = resource.discussion(user, key).await? else {
+    let (Some(_), Some(discussions)) = (&panel.discussions, resource.discussions()) else {
         return Ok(None);
     };
-    let slug = resource.slug();
+    let Some(record) = discussions.discussion(user, key).await? else {
+        return Ok(None);
+    };
+    let slug = resource.identity().slug();
     let route_key = key_segment(&record.route_key);
     let tenant = crate::tenancy::current_key();
     Ok(Some(Context {
@@ -178,7 +178,11 @@ pub(crate) async fn stored<U: PanelUser>(
     context_type: &str,
     key: &str,
 ) -> laravel::Result<Option<Context>> {
-    if let Some(resource) = panel.resources.iter().find(|resource| resource.slug() == context_type) {
+    if let Some(resource) = panel
+        .resources
+        .iter()
+        .find(|resource| resource.identity().slug() == context_type)
+    {
         return record(panel, user, resource, DiscussionKey::Primary(key)).await;
     }
     match panel.pages.iter().find(|page| page.slug() == context_type) {

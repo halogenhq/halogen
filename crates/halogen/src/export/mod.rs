@@ -378,7 +378,7 @@ impl<M: Send + Sync + 'static> Default for ExportAction<M> {
     }
 }
 
-/// An export ready to stream or to queue, which [`Resource::export`](crate::Resource::export)
+/// An export ready to stream or to queue, which [`ResourceExports::export`](crate::ResourceExports::export)
 /// prepares once the user may export the records.
 pub struct Export {
     rows: u64,

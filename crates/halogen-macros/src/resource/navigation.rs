@@ -9,13 +9,17 @@ use syn::{Expr, LitInt};
 use super::Declaration;
 use crate::args::Args;
 
-/// `is_simple` and `cluster`, for a resource that is simple or in a cluster. A nested resource is
-/// neither, which `Args::parse` refuses.
+/// `is_simple` and `cluster`, for a resource that is simple or in a cluster, and the create page that
+/// a simple resource hasn't. A nested resource is neither, which `Args::parse` refuses.
 pub(super) fn simple_and_cluster(args: &Args) -> TokenStream {
     let is_simple = args.simple.then(|| {
         quote! {
             fn is_simple(&self) -> bool {
                 true
+            }
+
+            fn has_create_page(&self) -> bool {
+                false
             }
         }
     });

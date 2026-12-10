@@ -310,6 +310,7 @@ pub(crate) mod record {
         User<P>: PanelUser,
     {
         let record: Model<P> = resource
+            .authorization()
             .owner(user, key, crate::resource::RecordPage::View)
             .await?
             .downcast()?;
@@ -319,12 +320,12 @@ pub(crate) mod record {
         let transaction = panel.database_transactions || sent.is_some();
         let submit = async {
             // A save that came first, such as one that changed who may edit the record, is seen here.
-            let record: Model<P> = resource.locked_owner(user, key).await?.downcast()?;
+            let record: Model<P> = resource.authorization().locked_owner(user, key).await?.downcast()?;
             authorize_submit::<P>(user, &record).await?;
             let data = P::mount(user, &record).await?;
             // Validating isn't saving, so a save since the page opened is no conflict yet.
             if let (Some(sent), Some(current), None) =
-                (sent, resource.record_version(&record)?, Precognition::current())
+                (sent, resource.reads().record_version(&record)?, Precognition::current())
                 && sent != current
             {
                 let access = page.form().schema_for(user).await?.1;

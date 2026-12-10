@@ -24,10 +24,11 @@ pub async fn store<U: PanelUser, I: PanelId>(
     Params(Segments((slug, id))): Params<Segments<(String, String)>>,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
-    let pending = undo::take(&user, resource.slug(), &id).await?;
+    let pending = undo::take(&user, resource.identity().slug(), &id).await?;
     let related = panel.related_resources(&**resource);
     let mut undone = Undone::default();
     resource
+        .identity()
         .transaction(Box::pin(undo::restore(
             &**resource,
             &user,
@@ -36,7 +37,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
             &mut undone,
         )))
         .await?;
-    undone.toast(&panel, &resource.schema()).send()?;
+    undone.toast(&panel, &resource.schema().declared()).send()?;
     Ok(Redirect::back().into_response())
 }
 
@@ -48,6 +49,6 @@ pub async fn destroy<U: PanelUser, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, id))): Params<Segments<(String, String)>>,
 ) -> laravel::Result<Response> {
-    undo::take(&user, panel.find(&slug)?.slug(), &id).await?;
+    undo::take(&user, panel.find(&slug)?.identity().slug(), &id).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }

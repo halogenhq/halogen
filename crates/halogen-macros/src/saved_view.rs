@@ -207,7 +207,7 @@ pub fn share_views_items(policy: &Path, user: &Path, view_any: &TokenStream) -> 
     }
 }
 
-/// `Resource::can_share_views`, which [`share_views_items`] answers.
+/// `ResourceAuthorization::can_share_views`, which [`share_views_items`] answers.
 pub fn share_views_method(user: &Path) -> TokenStream {
     quote! {
         fn can_share_views<'a>(&'a self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, bool> {

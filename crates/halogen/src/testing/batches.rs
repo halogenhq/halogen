@@ -84,5 +84,5 @@ impl BatchAssertions for QueueFake {
 }
 
 fn export_batch<R: Resource<U> + Default, U>() -> String {
-    format!("halogen.export.{}", R::default().slug())
+    format!("halogen.export.{}", R::default().identity().slug())
 }

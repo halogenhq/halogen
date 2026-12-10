@@ -26,6 +26,9 @@ pub async fn store<U: PanelUser, I: PanelId>(
     let related = panel.related_resources(&**resource);
     respond(
         &*panel,
-        resource.run_record_less_action(&user, &action, input, &related).await,
+        resource
+            .actions()
+            .run_record_less_action(&user, &action, input, &related)
+            .await,
     )
 }
