@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** about 14 d (estimate), after the maintainer's choice
-- **Source:** `docs/research/v1-audit-2026-12-04.md` (section 4.3, DS-01–DS-13)
+- **Source:** `roadmap/research/v1-audit-2026-12-04.md` (section 4.3, DS-01–DS-13)
 
 - **Milestone:** M5 (T44.1–T44.2), M6 (T44.3–T44.6)
 - **Depends on:** nothing for T44.1–T44.2; T44.3–T44.6 on the maintainer's choice in T44.2, P23 (T23.4–T23.7) and P35

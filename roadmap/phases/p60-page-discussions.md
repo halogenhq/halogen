@@ -2,7 +2,7 @@
 
 - **Status:** review
 - **Effort:** about 8 d (estimate)
-- **Source:** `docs/research/filament-spec-2026-12-05.md` (section 3.8, S-CA-09 and S-CA-10); Filament's `specification/collaboration-and-agents.md` at `bc124d5` (§ Page discussions); D55
+- **Source:** `roadmap/research/filament-spec-2026-12-05.md` (section 3.8, S-CA-09 and S-CA-10); Filament's `specification/collaboration-and-agents.md` at `bc124d5` (§ Page discussions); D55
 
 - **Milestone:** M6
 - **Depends on:** P13 (database notifications), P38 (T38.1's broadcasts and channel authorization), P22 (policies and record pages), P34 (custom pages), P53 (the host-generated store pattern), P31 (the sanitizing Markdown renderer)

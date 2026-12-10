@@ -2,11 +2,11 @@
 
 - **Milestone:** M3; the v1 audit additions (T8.7–T8.12) in M6
 - **Status:** in progress
-- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T8.7–T8.12, and the earlier tasks stay done.
+- **Reopened:** on 2026-12-04 by the v1 audit (`roadmap/research/v1-audit-2026-12-04.md`); its additions are T8.7–T8.12, and the earlier tasks stay done.
 - **Depends on:** P7, R2, P22 (write events and typed URLs)
 - **Effort:** about 10 d (+14 d for the v1 audit additions)
 
-Builders target the R2 schema keys `record_actions`, `toolbar_actions` and `header_actions`, which use the Filament 6.x names (D10). The full source list is in `docs/research/filament-parity-2026-12-02.md`, section 5, and the typed shape in `docs/research/rust-first-differentiators-2026-12-02.md`, section 3.5.
+Builders target the R2 schema keys `record_actions`, `toolbar_actions` and `header_actions`, which use the Filament 6.x names (D10). The full source list is in `roadmap/research/filament-parity-2026-12-02.md`, section 5, and the typed shape in `roadmap/research/rust-first-differentiators-2026-12-02.md`, section 3.5.
 
 **Why not Filament's shape (D23, D26):** Filament identifies actions by string in code and tests (`F5/packages/actions/src/Testing/TestsActions.php:84`). Halogen's action ID becomes part of the wire contract at P18, so it is derived from a type, and a renamed action or a mistyped input fails `cargo check`.
 
@@ -108,7 +108,7 @@ Nothing that reaches the server is identified by a string: handlers are types, a
 
 **D55 additions (Filament's specification)**
 
-On 2026-12-05 D55 made Filament's cross-language specification v1's parity contract (`docs/research/filament-spec-2026-12-05.md`), and T8.14 closes its action gaps, about 2.5 d.
+On 2026-12-05 D55 made Filament's cross-language specification v1's parity contract (`roadmap/research/filament-spec-2026-12-05.md`), and T8.14 closes its action gaps, about 2.5 d.
 
 **T8.14 notes**
 - **Per-record outcomes:** a bulk run's `BulkOutcome` holds one `RecordOutcome` per selected route key: `Succeeded`, `Rejected(reason)` (its `authorize`, its definition's `visible` or `disabled`, or a `Skip`), `Failed(reason)` (a `Fail` or an error from `handle`, rolled back) or `NotAttempted(reason)` (the rest of an `.atomic()` run that rolled back, or of a run that stopped at its time limit, P39 T39.1). The counts and grouped reasons of today's toast derive from them, and the toast's body names the records by title, up to a cap. P55 T55.8 and P59 T59.4 return the whole list.

@@ -2,7 +2,7 @@
 
 - **Status:** done
 - **Effort:** about 21.5 d (estimate): T63.1 3 d, T63.2 1 d, T63.3 2.5 d, T63.4 3 d, T63.5 1.5 d, T63.6 3.5 d, T63.7 1.5 d, T63.8 3 d, T63.9 0.5 d, T63.10 2 d
-- **Source:** `docs/research/renderer-neutral-2026-12-06.md`; D57, D1, D2, D13, D14, D15, D31, D32, D36; Filament's `specification/` at `bc124d5`: `schemas-and-components.md` (§ Shared frontend boundary); Filament 5.x and 6.x's `JsField` (`F6/packages/forms/docs/22-custom-fields.md`, § Rendering fields with JavaScript frameworks)
+- **Source:** `roadmap/research/renderer-neutral-2026-12-06.md`; D57, D1, D2, D13, D14, D15, D31, D32, D36; Filament's `specification/` at `bc124d5`: `schemas-and-components.md` (§ Shared frontend boundary); Filament 5.x and 6.x's `JsField` (`F6/packages/forms/docs/22-custom-fields.md`, § Rendering fields with JavaScript frameworks)
 
 - **Milestone:** M6
 - **Depends on:** P58 merged (wave J2: the UI SDK base, T58.4's decision on sharing `@ui-sdk/core` with host modules, and T58.8's clean-tree check, which this phase's gate extends), P8 (typed page actions), P18 T18.1–T18.3 (the plugin API and the corpus), P34 (custom components and pages), P41 T41.3 (the panel's asset route), P44 T44.5 (the frozen `data-halogen-*` hooks), P46 (the CSP). It runs alone, as wave J3, after wave J2 and before wave K.

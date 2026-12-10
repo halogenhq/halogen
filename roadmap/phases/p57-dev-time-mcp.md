@@ -2,7 +2,7 @@
 
 - **Status:** todo
 - **Effort:** about 7 d (estimate): about 5.5 d for T57.1–T57.4, and 1.5 d for T57.5 once its asks land
-- **Source:** `docs/research/ai-and-mcp-2026-12-05.md` (section 8); D46, D52
+- **Source:** `roadmap/research/ai-and-mcp-2026-12-05.md` (section 8); D46, D52
 
 - **Milestone:** after 1.0 (D53, D60)
 - **Depends on:** P41 (T41.1's `halogen:doctor` report and T41.4's schema snapshots, done in wave H), P19 (T19.2's bundled docs and agent skill, done), P18 (T18.1's plugin registry, which the inventory reads, done). P55 T55.2–T55.3 add each resource's AI access and the JSON Schemas of its inputs to the tools once P55 has landed.

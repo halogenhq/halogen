@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** about 8 d (estimate) (+1 d for the v1 audit additions)
-- **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P15); `F6/docs/07-users/02-multi-factor-authentication.md`; `F6/packages/panels/src/Auth/MultiFactor/**`; `F6/packages/panels/src/Auth/Pages/Login.php:72-200`; `LR/docs/{authentication,encryption,hashing,rate-limiting,cache}.md`
+- **Source:** `roadmap/research/filament-parity-2026-12-02.md` (section 5, P15); `F6/docs/07-users/02-multi-factor-authentication.md`; `F6/packages/panels/src/Auth/MultiFactor/**`; `F6/packages/panels/src/Auth/Pages/Login.php:72-200`; `LR/docs/{authentication,encryption,hashing,rate-limiting,cache}.md`
 
 - **Milestone:** M6
 - **Depends on:** P14 (profile page, the auth pages' layout and throttling toasts), P34 (schema pages), P27 (virtual fields), P35 (catalog), P58 (UI SDK's OTP input for T15.7). U16 would let Halogen delegate TOTP and recovery codes to the framework.

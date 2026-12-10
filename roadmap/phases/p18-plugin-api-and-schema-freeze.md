@@ -1,9 +1,9 @@
 # P18: Plugin API and schema v1 freeze
 
 - **Status:** in progress
-- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T18.4–T18.6, and the earlier tasks stay done.
+- **Reopened:** on 2026-12-04 by the v1 audit (`roadmap/research/v1-audit-2026-12-04.md`); its additions are T18.4–T18.6, and the earlier tasks stay done.
 - **Effort:** about 7 d (estimate) (+6 d for the v1 audit additions)
-- **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P18); `docs/research/rust-first-differentiators-2026-12-02.md` (typed plugins, corpus, frozen contract)
+- **Source:** `roadmap/research/filament-parity-2026-12-02.md` (section 5, P18); `roadmap/research/rust-first-differentiators-2026-12-02.md` (typed plugins, corpus, frozen contract)
 
 - **Milestone:** M4; T18.4–T18.5 in M6, and T18.6 in M7 at the gate
 - **Depends on:** P34, P35, P36

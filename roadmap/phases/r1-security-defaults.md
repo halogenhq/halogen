@@ -2,7 +2,7 @@
 
 - **Status:** done
 - **Effort:** 4 d
-- **Source:** `docs/research/filament-parity-2026-12-02.md`
+- **Source:** `roadmap/research/filament-parity-2026-12-02.md`
 
 - **Milestone:** M2 (redo)
 - **Depends on:** R0

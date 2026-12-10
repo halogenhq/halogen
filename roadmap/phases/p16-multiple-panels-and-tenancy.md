@@ -2,7 +2,7 @@
 
 - **Status:** review
 - **Effort:** about 11 d (estimate) (+1 d for the v1 audit additions, +2 d for the billing hooks of the maintainer's decision of 2026-12-04, +1.5 d for reuse between panels, D55)
-- **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P16); `F6/docs/05-panel-configuration.md:9-60`; `F6/docs/07-users/03-tenancy.md`; `F6/packages/panels/src/Panel/Concerns/HasTenancy.php`; `F6/packages/panels/src/Http/Middleware/IdentifyTenant.php`; `LR/docs/{context,routing}.md`
+- **Source:** `roadmap/research/filament-parity-2026-12-02.md` (section 5, P16); `F6/docs/05-panel-configuration.md:9-60`; `F6/docs/07-users/03-tenancy.md`; `F6/packages/panels/src/Panel/Concerns/HasTenancy.php`; `F6/packages/panels/src/Http/Middleware/IdentifyTenant.php`; `LR/docs/{context,routing}.md`
 
 - **Milestone:** M6
 - **Depends on:** P22 (query scope, relationship write checks), P23 (user menu, sidebar), P34 (schema pages), P27 (`unique_where`), P11 (widget cache keys), P14 (profile page). Runs after P12, P15 and P51, whose routes it moves under the tenant (see the README's order).

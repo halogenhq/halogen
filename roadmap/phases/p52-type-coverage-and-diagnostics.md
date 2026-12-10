@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** about 10 d (estimate)
-- **Source:** `docs/research/v1-audit-2026-12-04.md` (section 5, DX-01, DX-02, DX-11–DX-28)
+- **Source:** `roadmap/research/v1-audit-2026-12-04.md` (section 5, DX-01, DX-02, DX-11–DX-28)
 
 - **Milestone:** M5
 - **Depends on:** P2, P22, P10 (trybuild fixtures)

@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** about 6 d (estimate) (+3 d for the v1 audit additions)
-- **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P19); `docs/research/rust-first-differentiators-2026-12-02.md` (agent skill, version-matched docs)
+- **Source:** `roadmap/research/filament-parity-2026-12-02.md` (section 5, P19); `roadmap/research/rust-first-differentiators-2026-12-02.md` (agent skill, version-matched docs)
 
 - **Milestone:** M7, after every feature phase
 - **Depends on:** P18

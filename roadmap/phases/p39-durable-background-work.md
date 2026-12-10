@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** 6.5 d (+2 d for the v1 audit additions)
-- **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
+- **Source:** `roadmap/research/rust-first-differentiators-2026-12-02.md`
 
 - **Milestone:** M6
 - **Depends on:** P8 (typed actions), P13, P17. P38 T38.1 is optional: it pushes progress over a live prop, and `usePoll` is the fallback.

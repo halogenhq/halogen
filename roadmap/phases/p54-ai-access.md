@@ -2,7 +2,7 @@
 
 - **Status:** review
 - **Effort:** about 19 d (estimate), with about 2 d for building T54.5's server in Halogen, and about 3 d for T54.7
-- **Source:** `docs/research/ai-and-mcp-2026-12-05.md` (sections 2, 4 and 5); D46, D48, D49
+- **Source:** `roadmap/research/ai-and-mcp-2026-12-05.md` (sections 2, 4 and 5); D46, D48, D49
 
 - **Milestone:** after 1.0 (D53, D60); built in wave S
 - **Depends on:** P14 (T14.3's profile page holds the user's AI access), P51 (T51.3's step-up confirmation), P46 (T46.2's throttles, T46.4's security events), P53 (the origin in the activity log), P16 (the panel's routes under the tenant)

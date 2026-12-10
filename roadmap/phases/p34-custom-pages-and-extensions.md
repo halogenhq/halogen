@@ -1,9 +1,9 @@
 # P34: Custom pages and host React extensions
 
 - **Status:** in progress
-- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T34.4–T34.5, and the earlier tasks stay done.
+- **Reopened:** on 2026-12-04 by the v1 audit (`roadmap/research/v1-audit-2026-12-04.md`); its additions are T34.4–T34.5, and the earlier tasks stay done.
 - **Effort:** 7 d (+7 d for the v1 audit additions)
-- **Source:** `docs/research/filament-parity-2026-12-02.md`
+- **Source:** `roadmap/research/filament-parity-2026-12-02.md`
 
 - **Milestone:** M3; the v1 audit additions (T34.4–T34.5) in M6
 - **Depends on:** R2, P23

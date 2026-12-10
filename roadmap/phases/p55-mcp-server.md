@@ -2,7 +2,7 @@
 
 - **Status:** todo
 - **Effort:** about 18 d (estimate) (+4 d for T55.8, D55)
-- **Source:** `docs/research/ai-and-mcp-2026-12-05.md` (sections 2, 3 and 5); D46, D47, D49
+- **Source:** `roadmap/research/ai-and-mcp-2026-12-05.md` (sections 2, 3 and 5); D46, D47, D49
 
 - **Milestone:** after 1.0 (D53, D60)
 - **Depends on:** P54 (credentials, scopes and the access check), P8 (typed actions, T8.7's resource actions, T8.11's deep links, T8.14's outcomes and read identifiers), P16 (tenancy), P49 (groups and selection), P50 (nested resources), P26 (summaries), P22 (transactions, write events, stale-write protection), P27 (field authorization), P33 (the View page's projection), P12 (global search), P39 (queued actions), P53 (the activity log), P46 (throttles and security events), P41 (T41.2's spans)

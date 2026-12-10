@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** 4 d (+1 d for the v1 audit additions, +3 d for undoing updates, the maintainer's decision of 2026-12-04)
-- **Source:** `docs/research/filament-parity-2026-12-02.md`
+- **Source:** `roadmap/research/filament-parity-2026-12-02.md`
 
 - **Milestone:** M6
 - **Depends on:** P8, P22

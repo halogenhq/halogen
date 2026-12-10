@@ -3,7 +3,7 @@
 - **Status:** in progress
 - **Reopened:** on 2026-12-09 for the 0.2 release and 1.0's hardening (D8, D60); its additions are T36.5–T36.9, and the earlier tasks stay done.
 - **Effort:** 7.5 d
-- **Source:** `docs/research/filament-parity-2026-12-02.md`; `docs/research/rust-first-differentiators-2026-12-02.md` (strict CSP, T36.4)
+- **Source:** `roadmap/research/filament-parity-2026-12-02.md`; `roadmap/research/rust-first-differentiators-2026-12-02.md` (strict CSP, T36.4)
 
 - **Milestone:** M4
 - **Depends on:** P35, P23 (the cookie theme, so no inline theme script needs a nonce)

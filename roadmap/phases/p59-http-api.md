@@ -2,7 +2,7 @@
 
 - **Status:** todo
 - **Effort:** about 12 d (estimate)
-- **Source:** `docs/research/filament-spec-2026-12-05.md` (sections 3.1, 3.2, 3.5 and 3.6); Filament's `specification/` at `bc124d5`: `panels-and-resources.md` (§ Panels, § Authentication and panel access, § Tenancy, § Nested resources) and `actions.md` (§ Errors and input mapping, § Results and response mapping, § Ongoing work, § Boundaries to preserve); D55
+- **Source:** `roadmap/research/filament-spec-2026-12-05.md` (sections 3.1, 3.2, 3.5 and 3.6); Filament's `specification/` at `bc124d5`: `panels-and-resources.md` (§ Panels, § Authentication and panel access, § Tenancy, § Nested resources) and `actions.md` (§ Errors and input mapping, § Results and response mapping, § Ongoing work, § Boundaries to preserve); D55
 
 - **Milestone:** after 1.0 (D60)
 - **Depends on:** P54 (credentials and scopes), P55 (the JSON Schemas, the access check and T55.8's reads, which the API shares), P8 (T8.14's outcomes, data and read identifiers), P16 (tenancy), P49 (groups and selection), P50 (nested resources), P26 (summaries), P12 (search), P39 (queued actions and their batches), P46 (throttles and security events)
@@ -45,7 +45,7 @@
 
 **T59.5 notes**
 - **One source.** `GET {panel}/api/openapi.json` serves an OpenAPI 3.1 document of what the panel exposes, built at boot from the same JSON Schemas 2020-12 that P55 T55.3 generates from the typed builders, so the API and MCP describe one shape. `halogen:openapi` writes it to a file for CI and client generators.
-- **The library, decided when the task starts.** utoipa 6.0.0 targets OpenAPI 3.1 and oas3 0.22.0 models it; the task keeps the one that carries schemars' schemas without a second derive, and records why (`docs/research/filament-spec-2026-12-05.md`, section 7).
+- **The library, decided when the task starts.** utoipa 6.0.0 targets OpenAPI 3.1 and oas3 0.22.0 models it; the task keeps the one that carries schemars' schemas without a second derive, and records why (`roadmap/research/filament-spec-2026-12-05.md`, section 7).
 
 **T59.7 notes**
 - **Test kit:** `app.halogen().api(&user).scopes([Scope::Read, Scope::Write])` returns a client over the panel's API with `.get::<PostResource>(..)`, `.patch(..)`, `.action::<Approve>(..)`, and `assert_problem(422, "/title")`, `assert_precondition_failed()` and `assert_accepted()`.

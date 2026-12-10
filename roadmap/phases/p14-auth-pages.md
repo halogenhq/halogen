@@ -1,9 +1,9 @@
 # P14: Auth pages: password reset, email verification, profile
 
 - **Status:** in progress
-- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T14.6–T14.8, and the earlier tasks stay done.
+- **Reopened:** on 2026-12-04 by the v1 audit (`roadmap/research/v1-audit-2026-12-04.md`); its additions are T14.6–T14.8, and the earlier tasks stay done.
 - **Effort:** about 7.5 d (estimate) (+4 d for the v1 audit additions)
-- **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P14); `F6/packages/panels/src/Panel/Concerns/HasAuth.php:110-275`; `LR/docs/{passwords,verification,authentication}.md`
+- **Source:** `roadmap/research/filament-parity-2026-12-02.md` (section 5, P14); `F6/packages/panels/src/Panel/Concerns/HasAuth.php:110-275`; `LR/docs/{passwords,verification,authentication}.md`
 
 - **Milestone:** M4; the v1 audit additions (T14.6–T14.8) in M6
 - **Depends on:** P34 (schema pages, for the profile), P23 (user menu, the `429` toast), P27 (virtual fields), P35 (catalog). U4 isn't needed: the panel's own `Authenticate` and login page cover its guests.

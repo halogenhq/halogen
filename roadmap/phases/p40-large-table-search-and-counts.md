@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** 6 d (+3 d for the v1 audit additions, +2 d for FTS5 on SQLite, the maintainer's decision of 2026-12-04)
-- **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
+- **Source:** `roadmap/research/rust-first-differentiators-2026-12-02.md`
 
 - **Milestone:** M6
 - **Depends on:** P24, P25, P22 (query hook); T40.4 on P49 T49.3 (`search_using`). T40.2 also feeds P12.

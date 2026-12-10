@@ -2,7 +2,7 @@
 
 - **Status:** review; T46.8 todo
 - **Effort:** about 9 d (estimate)
-- **Source:** `docs/research/v1-audit-2026-12-04.md` (sections 6.3 and 6.4, SEC-01–SEC-11, REL-01)
+- **Source:** `roadmap/research/v1-audit-2026-12-04.md` (sections 6.3 and 6.4, SEC-01–SEC-11, REL-01)
 
 - **Milestone:** M5
 - **Depends on:** P17, P30, P14, P36, P18
