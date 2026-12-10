@@ -9,7 +9,7 @@ use halogen::form::{
     FormData, Grid, Group, Hidden, ImageDimensions, Operation, Radio, RichEditor, RichEditorNode, RichEditorTool,
     Section, Select, Slot, Text, TextInput, Textarea, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, field,
 };
-use halogen::i18n::Label;
+use halogen::i18n::{Catalog, Label};
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::rich_content::Mentions;
 use halogen::table::{
@@ -35,6 +35,7 @@ use crate::admin::actions::{
 };
 use crate::admin::blocks::MeetupCard;
 use crate::admin::navigation::Desk;
+use crate::admin::newsroom::Newsroom;
 use crate::admin::pages::SeoPreviewPage;
 use crate::admin::relation_managers::{CommentsRelationManager, TagsRelationManager};
 use crate::admin::widgets::PostsPerWeek;
@@ -89,8 +90,11 @@ impl PostResource {
         let category = post
             .category
             .as_ref()
-            .map_or("Uncategorized", |category| category.name.as_str());
-        vec![("Author".into(), post.user.name.clone()), ("Category".into(), category.to_owned())]
+            .map_or_else(|| Newsroom::Uncategorized.message(), |category| category.name.clone());
+        vec![
+            (Newsroom::Author.into(), post.user.name.clone()),
+            (Newsroom::Category.into(), category),
+        ]
     }
 
     /// The "My posts" toggle: the posts the user writes.

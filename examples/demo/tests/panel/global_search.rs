@@ -94,6 +94,34 @@ async fn a_writer_finds_only_their_own_posts(app: Application) -> laravel::Resul
 }
 
 #[laravel::test]
+async fn a_vietnamese_editor_reads_the_details_in_vietnamese(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let minh = create!(User::factory().has(User::publications, &forge).editor() { locale: "vi" }).await?;
+    create!(Post::factory() { user: &minh, title: "Release notes in Vietnamese" })
+        .recycle(&forge)
+        .await?;
+
+    let search = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .global_search("release notes")
+        .acting_as_staff(&minh)
+        .await
+        .assert_global_search();
+    let group = search.groups().iter().find(|group| group.resource == "posts").unwrap();
+    let details: Vec<(&str, &str)> = group.results[0]
+        .details
+        .iter()
+        .map(|detail| (detail.label.as_str(), detail.value.as_str()))
+        .collect();
+    assert_eq!(
+        details,
+        [("Tác giả", minh.name.as_str()), ("Chuyên mục", "Chưa phân loại")]
+    );
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_contributor_s_post_opens_to_edit_as_their_policy_denies_its_view(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let cam = staff(Role::Contributor).await?;
