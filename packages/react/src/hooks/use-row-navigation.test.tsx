@@ -147,6 +147,11 @@ describe('RecordRows', () => {
         expect(onRowToggle).not.toHaveBeenCalled();
     });
 
+    it("draws the focused row's ring through core's record-row pattern, on its cells above pinned ones", () => {
+        render(<Rows />);
+        expect([...row('One').classList]).toContain('record-row');
+    });
+
     it('tells the shortcut sheet whether the page shows rows that the keyboard moves along', () => {
         const { rerender } = render(
             <>

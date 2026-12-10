@@ -25,9 +25,20 @@ export function RecordRows(props: RowsOptions & PartProps<'tbody'>) {
     return <parts.Root render={<TableBody />} {...props} />;
 }
 
-/** A record's row in `RecordRows`, keyed by the record's `value`, at `index` among the rows the table shows. */
-export function RecordRow(props: { value: string; index: number } & PartProps<'tr'>) {
-    return <parts.Row render={<TableRow />} {...props} />;
+/**
+ * A record's row in `RecordRows`, keyed by the record's `value`, at `index` among the rows the table shows, whose
+ * focus ring core's `record-row` pattern draws on its cells, above the pinned ones (UX-008).
+ */
+export function RecordRow({ value, index, className, ...props }: { value: string; index: number } & PartProps<'tr'>) {
+    return (
+        <parts.Row
+            render={<TableRow />}
+            {...props}
+            value={value}
+            index={index}
+            className={cn('record-row', typeof className === 'string' ? className : undefined)}
+        />
+    );
 }
 
 type ExpansionProps = {

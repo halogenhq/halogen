@@ -365,7 +365,7 @@ export function DataTableGrid({
                                                         onClick={click}
                                                         // At least the density's row height.
                                                         className={cn(
-                                                            'group/row h-row outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring has-[[data-row-link]]:cursor-pointer',
+                                                            'group/row h-row has-[[data-row-link]]:cursor-pointer',
                                                             ROW_STATES,
                                                             tint,
                                                             rowsContext.clicks(row.original, row.getCanSelect()) &&
