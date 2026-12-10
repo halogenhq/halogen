@@ -1350,7 +1350,7 @@ describe('TimePickerField', () => {
     it('steps each part of the designed input with the arrow keys', () => {
         const component = { ...base, withoutSeconds: true };
         const { onChange } = controlled('18:30:00', (props) => <TimePickerField component={component} {...props} />);
-        const time = screen.getByRole('button', { name: 'Draft' }).parentElement!;
+        const time = screen.getByRole('group', { name: 'Title' });
         expect(time.id).toBe('title');
         fireEvent.keyDown(screen.getByRole('spinbutton', { name: /minute/i }), { key: 'ArrowUp' });
         expect(onChange).toHaveBeenLastCalledWith('18:31');
