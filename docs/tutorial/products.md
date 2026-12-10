@@ -97,7 +97,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-The extension migration does nothing on other engines. MySQL and MariaDB use their accent-insensitive collations; SQLite's default search retains accents. Save all three files before adding the models. Their tables are created when you seed the catalog below.
+The extension migration does nothing on other engines. MySQL and MariaDB use their accent-insensitive collations; SQLite's default search keeps accents. Save all three files before adding the models. Their tables are created when you seed the catalog below.
 
 ## Products and categories have models
 
@@ -177,8 +177,6 @@ pub struct Product {
     pub category: BelongsTo<Category>,
 }
 
-halogen::columns!(Product);
-
 /// Every member of the team keeps the catalog, until the next chapter narrows it.
 pub struct ProductPolicy;
 
@@ -249,8 +247,6 @@ pub struct Category {
     pub products: HasMany<Product>,
 }
 
-halogen::columns!(Category);
-
 /// Every member of the team keeps the catalog, until the next chapter narrows it.
 pub struct CategoryPolicy;
 
@@ -290,7 +286,7 @@ impl CategoryFactory {
 
 Declare `mod category;` and `mod product;` in `src/models/mod.rs`. Export `Category`, `CategoryFactory` and `CategoryPolicy` from `category`, and `Product`, `ProductFactory`, `ProductPolicy` and `ProductStatus` from `product`.
 
-Run `cargo check` to check both models. Each calls `halogen::columns!` so the resource can use its typed columns. The [Laravel for Rust policy](https://laravel.com/rust/docs/0.x/authorization.md) declarations allow every team member to manage the catalog at this stage.
+Run `cargo check` to check both models. `#[model]` gives each one typed columns and relations, such as `Product::price` and `Category::products`, which the resources below bind to as they are. The [Laravel for Rust policy](https://laravel.com/rust/docs/0.x/authorization.md) declarations allow every team member to manage the catalog at this stage.
 
 ## The development catalog contains products
 

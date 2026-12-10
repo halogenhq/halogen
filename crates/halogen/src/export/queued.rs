@@ -21,13 +21,13 @@
 //! deleted.
 //!
 //! A `Queueable` can't be generic, so `#[halogen::resource]` generates the plan, the batch's job
-//! and its callback for each resource in the host crate, which keeps `halogen` free of a database
-//! driver. The plan and each job check the panel's access rule and the policy's `export` ability
-//! again before they read a record. The file sits in a directory of its user's own for the panel,
-//! the tenant and the resource it came from, which only their download through that resource, in
-//! that panel and under that tenant, reaches: the notification that links to it is theirs alone, a
-//! user who may no longer list the resource's records can't reach it through another resource's
-//! URL, and one who left the tenant can't reach it under another that they still belong to.
+//! and its callback for each resource in the host crate. The plan and each job check the panel's
+//! access rule and the policy's `export` ability again before they read a record. The file sits in
+//! a directory of its user's own for the panel, the tenant and the resource it came from, which only
+//! their download through that resource, in that panel and under that tenant, reaches: the
+//! notification that links to it is theirs alone, a user who may no longer list the resource's
+//! records can't reach it through another resource's URL, and one who left the tenant can't reach it
+//! under another that they still belong to.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -85,7 +85,8 @@ pub(crate) struct QueuedColumn {
 }
 
 /// An export on its way through a queue batch, which its jobs and its callback carry:
-/// `#[halogen::resource]` dispatches it through [`Resource::queue_export`](crate::Resource::queue_export).
+/// `#[halogen::resource]` dispatches it through
+/// [`ResourceExports::queue_export`](crate::ResourceExports::queue_export).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QueuedExport {
     id: String,

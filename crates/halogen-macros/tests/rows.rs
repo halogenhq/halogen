@@ -7,7 +7,7 @@ mod models {
     pub use super::support::User;
 }
 
-use halogen::Resource;
+use halogen::ResourceIdentity;
 use halogen::entries::TextEntry;
 use halogen::form::{Form, Select, TextInput, Textarea};
 use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
@@ -217,8 +217,6 @@ pub struct Reply {
     pub votes: i32,
     pub rating: Option<f64>,
 }
-
-halogen::columns!(Article, Reply);
 
 pub struct ArticlePolicy;
 

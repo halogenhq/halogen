@@ -63,7 +63,7 @@ where
 
 /// The prompt to verify the user's email address, `GET {panel}/verify-email`. A verified user goes on
 /// to the page they asked for. After a save of the profile, it sends a link first.
-pub async fn notice<U, I: PanelId>(
+pub(crate) async fn notice<U, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     verification: EmailVerification<U>,
@@ -91,7 +91,7 @@ where
 
 /// Sends the user a new link, `POST {panel}/verify-email`, twice a minute at most. A verified user
 /// goes on to the page they asked for.
-pub async fn resend<U, I: PanelId>(
+pub(crate) async fn resend<U, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     verification: EmailVerification<U>,

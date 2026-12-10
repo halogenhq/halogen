@@ -27,8 +27,6 @@ pub struct Pitch {
     pub title: String,
 }
 
-halogen::columns!(Publication, Pitch);
-
 pub struct PitchPolicy;
 
 #[policy]

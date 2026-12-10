@@ -15,7 +15,7 @@ Halogen checks declarations at compilation, checks their combinations at boot, a
 
 ## Columns are typed
 
-A model calls `halogen::columns!(Product);` beside its definition. The generated `Product::name` column carries both its model and its value type, `String`. Builders use those types to restrict their inputs and options:
+Laravel for Rust's `#[model]` attribute gives `Product` a column constant for each field. `Product::name` carries both its model and its value type, `String`. Halogen's builders take those columns as they are, for every model, and use their types to restrict their inputs and options:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -33,7 +33,7 @@ fn form(form: Form<Product>) -> Form<Product> {
 # fn main() {}
 ```
 
-Here `stock` is an integer column, so `min_value(0)` sets an integer bound. `featured` is a boolean column accepted by `Toggle`. A form's components must also belong to its model.
+Here `stock` is an integer column, so `min_value(0)` sets an integer bound. `featured` is a boolean column, which `Toggle` accepts. A form's components must also belong to its model.
 
 ## What the compiler catches
 
@@ -64,9 +64,9 @@ error[E0277]: a number modifier or constraint can't apply to a column of type `S
   = note: `min_value`, `max_value`, `step` and `NumberConstraint::new` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `numeric()` and `integer()` check that text reads as a number
 ```
 
-Column names resolve as Rust items. A misspelled `Product::nmae` fails at that name; placing a field over `Customer::name` in `Form<Order>` fails the form's model bound. Actions have resource types too, so Shop's `MarkAsShipped` cannot be called as a product action.
+Column names resolve as Rust items. A misspelled `Product::nmae` fails at that name; a field over `Customer::name` in `Form<Order>` fails the form's model bound. Actions have resource types too, so Shop's `MarkAsShipped` can't be called as a product action.
 
-The resource macro recognizes its hook names. A misspelling cannot silently become an unused hook:
+The resource macro recognizes its hook names. A misspelling can't silently become an unused hook:
 
 ```rust,compile_fail,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -102,20 +102,20 @@ Its diagnostic identifies the intended hook:
 error: `before_safe` isn't a function that the resource reads: did you mean `before_save`?
 ```
 
-A policy missing a required method also fails to build. The diagnostic names the required abilities: `view_any`, `create`, `update` and `delete`, with `view` when enabled and `restore` and `force_delete` for soft deletes. The macro's diagnostics aim at the declaration that needs fixing rather than each generated call site.
+A policy missing a required method also fails to build. The diagnostic names the required abilities: `view_any`, `create`, `update` and `delete`, with `view` when enabled and `restore` and `force_delete` for soft deletes. The macro's diagnostics point at the declaration that needs fixing rather than at each generated call site.
 
 ## What the boot check catches
 
 Well-typed declarations can still make an invalid panel. Two resources can choose the same slug, a relationship can lack the resource that scopes its choices, or a form can omit a value that a create must supply. Boot gathers these problems and refuses to serve the panel.
 
-For example, declaring an SKU field without requiring it can leave a non-nullable column without a value:
+For example, an SKU field that isn't required can leave a non-nullable column without a value:
 
 ```text
 the panel at `/admin` can't boot:
 - ProductResource: a create could leave out `sku`, whose column the model requires: show the field on create, with no condition that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or `#[default]`
 ```
 
-The check also covers empty labels, reserved paths, fields the resource cannot save, invalid regular expressions, cyclic field conditions, renderer compatibility, tenant ownership and feature dependencies such as database notifications for imports. [Boot checks and errors](../reference/boot-errors.md) gives the messages and fixes.
+The check also covers empty labels, reserved paths, fields the resource can't save, invalid regular expressions, cyclic field conditions, renderer compatibility, tenant ownership and feature dependencies such as database notifications for imports. [Boot checks and errors](../reference/boot-errors.md) gives the messages and fixes.
 
 The generated boot test runs those checks without starting a server:
 
@@ -142,15 +142,17 @@ A compiled, bootable panel must still handle input and permissions that change w
 | Evaluate field conditions and field authorization | Hidden or unauthorized input is ignored |
 | Bound list and selection input | At most 100 records per page, 1,000 per selection and 1,000 search characters |
 
-These caps bound particular operations; they do not replace indexes, query design or rate limits. [Authorization](authorization.md) explains the access checks, and [Validate input](../forms/validation.md) covers request rules.
+These caps bound particular operations; they don't replace indexes, query design or rate limits. [Authorization](authorization.md) explains the access checks, and [Validate input](../forms/validation.md) covers request rules.
 
 ## Why it works this way
 
-A typed column makes its model and value type available where the builder is used. Renaming a model column exposes its callers at compile time; a numeric constraint cannot accidentally target a text column. Filament's string-based column declarations defer those checks until the application runs.
+A typed column makes its model and value type available where the builder is used. Renaming a model column exposes its callers at compile time, and a numeric constraint can't target a text column by accident. Filament's string-based column declarations defer those checks until the application runs.
 
-Boot handles combinations the type system does not describe, while requests handle the database state, user and submitted values. Keeping those layers distinct avoids asking a compile-time check to predict runtime access.
+The columns are the framework's own. Halogen reads them through traits that it implements for every Laravel for Rust model, so a model declares nothing for the panel beyond its `#[model]` struct.
 
-The trade-off is more work during a Rust build and a `halogen::columns!` declaration for each model. Component tuples support up to 32 entries; longer forms and tables can call `.components(..)` or `.columns(..)` again.
+Boot handles combinations the type system doesn't describe, while requests handle the database state, user and submitted values. Keeping those layers distinct avoids asking a compile-time check to predict runtime access.
+
+The trade-off is more work during a Rust build. Component tuples hold up to 32 entries; longer forms and tables call `.components(..)` or `.columns(..)` again.
 
 ## See also
 

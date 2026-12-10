@@ -39,8 +39,6 @@ pub struct Comment {
     pub post: BelongsTo<Post>,
 }
 
-halogen::columns!(Comment);
-
 /// Moderators, editors and admins run the queue; the others read it.
 pub struct CommentPolicy;
 

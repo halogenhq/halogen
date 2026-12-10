@@ -1,0 +1,823 @@
+//! The tests of the table's builder, its schema and the list queries it answers.
+
+use std::collections::BTreeMap;
+
+use serde_json::{Map, json};
+
+use super::*;
+use crate::action::ActionName;
+use crate::form::OPTIONS_LIMIT;
+use crate::model_column::fixtures::{Post, User};
+use crate::resource::{PageHeaders, TableQuery};
+
+fn table() -> Table<Post> {
+    Table::new()
+        .columns((
+            TextColumn::new(Post::ID).label("ID").sortable(),
+            TextColumn::new(Post::TITLE).sortable().searchable(),
+            TextColumn::new(Post::BODY).badge().searchable().toggleable(),
+            IconColumn::new(Post::PUBLISHED).boolean(),
+            TextColumn::new(Post::CREATED_AT).date_time().sortable().toggleable(),
+        ))
+        .filters((
+            TernaryFilter::new(Post::PUBLISHED_AT).name("scheduled"),
+            TernaryFilter::new(Post::PUBLISHED),
+            SelectFilter::new(Post::TITLE).label("Exact title"),
+        ))
+}
+
+/// The `filter[..]` values of a query string, one per filter.
+fn on<const N: usize>(values: [(&'static str, &'static str); N]) -> BTreeMap<&'static str, FilterValue> {
+    values.into_iter().map(|(name, value)| (name, value.into())).collect()
+}
+
+#[test]
+fn query_filters_are_shown_and_constrain_through_their_method() {
+    let table = Table::<Post>::new()
+        .columns((TextColumn::new(Post::RATING).hidden(),))
+        .filters((
+            QueryFilter::new("rating").toggle(),
+            SelectFilter::new(Post::TITLE).options([("a", "A"), ("b", "B")]),
+        ));
+    assert_eq!(table.query_filters(), ["rating"]);
+    assert_eq!(names(&table.to_schema().filters), [json!("rating"), json!("title")]);
+    let values = BTreeMap::from([("rating", FilterValue::from("1")), ("title", ["a", "b"].into())]);
+    assert_eq!(
+        table.constraints(&values),
+        [
+            Constraint::Query("rating", "1".into()),
+            Constraint::In("title", vec![json!("a"), json!("b")]),
+        ]
+    );
+}
+
+#[test]
+fn a_filters_popover_is_as_wide_as_the_columns_it_sets_need() {
+    let width = |table: Table<Post>| table.to_schema().filters_form_width;
+    assert_eq!(width(Table::new()), Some(Width::Small));
+    assert_eq!(width(Table::new().filters_form_columns(2)), Some(Width::Large));
+    assert_eq!(width(Table::new().filters_form_columns(4)), Some(Width::FiveExtraLarge));
+    assert_eq!(
+        width(
+            Table::new()
+                .filters_form_columns(2)
+                .filters_layout(FiltersLayout::Modal)
+        ),
+        Some(Width::Large)
+    );
+    assert_eq!(
+        width(Table::new().filters_form_columns(4).filters_form_width(Width::Medium)),
+        Some(Width::Medium)
+    );
+}
+
+#[test]
+fn a_card_takes_the_record_title_unless_the_columns_take_their_places() {
+    let cards = |table: schema::Table| -> Vec<_> { table.columns.iter().map(|column| column.card).collect() };
+    assert_eq!(
+        cards(table().to_titled_schema(Some("title"))),
+        [
+            None,
+            Some(CardRole::Title),
+            Some(CardRole::Badge),
+            Some(CardRole::Meta),
+            Some(CardRole::Meta)
+        ]
+    );
+    let placed = Table::<Post>::new().columns((
+        TextColumn::new(Post::TITLE).card_title(),
+        TextColumn::new(Post::BODY).card_description(),
+        TextColumn::new(Post::RATING).badge().card_badge(),
+        TextColumn::new(Post::CREATED_AT).date_time().card_meta(),
+        TextColumn::new(Post::ID),
+    ));
+    assert_eq!(
+        cards(placed.to_titled_schema(Some("title"))),
+        [
+            Some(CardRole::Title),
+            Some(CardRole::Description),
+            Some(CardRole::Badge),
+            Some(CardRole::Meta),
+            None
+        ]
+    );
+}
+
+#[test]
+fn columns_and_filters_serialize() {
+    let schema = serde_json::to_value(table().to_schema()).unwrap();
+    assert_eq!(
+        schema["columns"][0],
+        json!({
+            "component": "TextColumn",
+            "name": "id",
+            "label": "ID",
+            "sortable": true,
+            "searchable": false,
+            "toggleable": false,
+            "card": "title",
+        })
+    );
+    assert_eq!(schema["columns"][2]["component"], json!("TextColumn"));
+    assert_eq!(schema["columns"][2]["badge"], json!(true));
+    assert_eq!(schema["columns"][3]["component"], json!("IconColumn"));
+    assert_eq!(schema["columns"][4]["format"], json!("dateTime"));
+    assert_eq!(schema["columns"][4]["label"], json!("Created at"));
+    assert_eq!(
+        schema["filters"][0],
+        json!({ "component": "TernaryFilter", "name": "scheduled", "label": "Scheduled" })
+    );
+    assert_eq!(schema["filters"][2]["label"], json!("Exact title"));
+    assert_eq!(schema["recordActions"], json!([]));
+}
+
+#[test]
+fn sorting_and_searching_are_whitelisted() {
+    let table = table();
+    assert_eq!(table.sortable_columns(), ["id", "title", "created_at"]);
+    assert_eq!(table.searchable_columns(), ["title", "body"]);
+    assert_eq!(
+        table
+            .filters
+            .iter()
+            .filter_map(|filter| filter.filter().column())
+            .collect::<Vec<_>>(),
+        ["published_at", "published", "title"]
+    );
+}
+
+#[test]
+fn the_table_searches_its_searchable_columns_and_those_it_adds() {
+    let table = table().searchable((Post::ID, Post::TITLE)).searchable([Post::VIEWS]);
+    assert_eq!(table.searchable_columns(), ["title", "body", "id", "views"]);
+    assert!(table.to_schema().searchable);
+
+    let unsearchable = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),));
+    assert!(unsearchable.searchable_columns().is_empty());
+    let schema = serde_json::to_value(unsearchable.to_schema()).unwrap();
+    assert!(schema.get("searchable").is_none(), "no search box: {schema}");
+}
+
+#[test]
+fn the_search_names_its_labels_only_where_the_columns_cant() {
+    assert_eq!(table().to_schema().search_labels, None);
+    let added = table().searchable((Post::ID, Post::VIEWS));
+    assert_eq!(
+        added.to_schema().search_labels,
+        Some(vec!["Title".into(), "Body".into(), "Views".into()])
+    );
+    assert_eq!(
+        table().search_using("full_text").to_schema().search_labels,
+        Some(Vec::new())
+    );
+}
+
+#[test]
+fn an_added_search_column_that_the_table_withholds_isnt_searched() {
+    let table = rated().searchable((Post::RATING, Post::ID));
+    assert_eq!(table.searchable_columns(), ["title", "id"]);
+    let admin = ready(table.visible_to(Some(&Viewer { is_admin: true }))).unwrap();
+    assert_eq!(admin.searchable_columns(), ["title", "rating", "id"]);
+}
+
+#[test]
+fn a_search_splits_into_words_unless_told_not_to() {
+    let table = table();
+    assert_eq!(table.search_terms("  rust   release\t"), ["rust", "release"]);
+    assert_eq!(table.search_terms(r#""rust release" notes"#), ["rust release", "notes"]);
+    assert_eq!(table.search_terms(r#""" "#), Vec::<String>::new());
+    assert_eq!(table.search_terms("   "), Vec::<String>::new());
+    let many = vec!["w"; MAX_SEARCH_TERMS + 1].join(" ");
+    assert_eq!(table.search_terms(&many), std::slice::from_ref(&many));
+    let long = "x".repeat(MAX_SEARCH_LENGTH + 10);
+    assert_eq!(table.search_terms(&long)[0].len(), MAX_SEARCH_LENGTH);
+
+    let whole = table.split_search_terms(false);
+    assert_eq!(whole.search_terms(" rust  release "), ["rust  release"]);
+    assert_eq!(whole.search_terms(" "), Vec::<String>::new());
+}
+
+#[test]
+fn filter_values_become_constraints() {
+    let values = on([
+        ("scheduled", "0"),
+        ("published", "true"),
+        ("title", "Hello"),
+        ("unknown", "1"),
+    ]);
+    assert_eq!(
+        table().constraints(values),
+        [
+            Constraint::Equals("published", json!(true)),
+            Constraint::IsNull("published_at"),
+            Constraint::Equals("title", json!("Hello")),
+        ]
+    );
+    assert_eq!(
+        table().constraints(on([("scheduled", "1")])),
+        [Constraint::IsNotNull("published_at")]
+    );
+    assert!(table().constraints(on([("scheduled", "maybe")])).is_empty());
+}
+
+#[test]
+fn relationship_filters_get_their_options() {
+    let table = Table::<Post>::new().filters((
+        SelectFilter::relationship(Post::user, User::NAME).name("author"),
+        SelectFilter::new(Post::ID).options([(1, "One")]),
+        TernaryFilter::new(Post::PUBLISHED),
+    ));
+    assert!(table.loads_relationship_options("user"));
+    assert!(!table.loads_relationship_options("category"));
+    let mut schema = table.to_schema();
+    table.fill_relationship_options(&mut schema, "user", vec![option("7", "Ann")]);
+    let schema = serde_json::to_value(schema).unwrap();
+    assert_eq!(schema["filters"][0]["options"], json!({ "7": "Ann" }));
+    assert!(schema["filters"][0].get("searchable").is_none());
+    assert_eq!(schema["filters"][1]["options"], json!({ "1": "One" }));
+    assert!(schema["filters"][2].get("options").is_none());
+}
+
+fn option(value: &str, label: &str) -> schema::SelectOption {
+    schema::SelectOption::new(value, label)
+}
+
+#[test]
+fn a_relationship_filter_of_more_records_than_it_loads_searches_them() {
+    let table = Table::<Post>::new().filters((SelectFilter::relationship(Post::user, User::NAME),));
+    let mut schema = table.to_schema();
+    let options = (0..=OPTIONS_LIMIT).map(|key| option(&key.to_string(), "Ann")).collect();
+    table.fill_relationship_options(&mut schema, "user", options);
+    let filter = &schema.filters[0].props;
+    assert_eq!(
+        filter["options"].as_object().map(Map::len),
+        Some(OPTIONS_LIMIT as usize)
+    );
+    assert_eq!(filter["searchable"], json!(true));
+}
+
+#[test]
+fn a_default_sort_sorts_a_query_that_asks_for_none() {
+    let scheduled = table().default_sort(Post::PUBLISHED_AT, SortDirection::Desc);
+    assert_eq!(
+        scheduled.sortable_columns(),
+        ["id", "title", "created_at", "published_at"]
+    );
+    let schema = scheduled.to_schema();
+    assert_eq!(
+        serde_json::to_value(&schema).unwrap()["defaultSort"],
+        json!({ "column": "published_at", "descending": true })
+    );
+
+    let query = TableQuery::parse("search=x").with_defaults(&schema, "search=x");
+    assert_eq!(sort_param(&query.sort), "-published_at");
+    let query = TableQuery::parse("sort=title").with_defaults(&schema, "sort=title");
+    assert_eq!(sort_param(&query.sort), "title");
+
+    let sorted = table().default_sort(Post::TITLE, SortDirection::Asc);
+    assert_eq!(sorted.sortable_columns(), ["id", "title", "created_at"]);
+    let query = TableQuery::parse("").with_defaults(&sorted.to_schema(), "");
+    assert_eq!(sort_param(&query.sort), "title");
+    assert!(
+        TableQuery::parse("")
+            .with_defaults(&table().to_schema(), "")
+            .sort
+            .is_empty()
+    );
+}
+
+#[test]
+fn rows_link_to_their_page_unless_the_table_says_otherwise() {
+    assert_eq!(table().record_url_of(&Post), RecordUrl::Page);
+    assert_eq!(table().without_record_url().record_url_of(&Post), RecordUrl::Disabled);
+    assert_eq!(
+        table().record_url(|_| "/blog/hello".to_owned()).record_url_of(&Post),
+        RecordUrl::Url("/blog/hello".into())
+    );
+    assert_eq!(table().record_url(|_| None).record_url_of(&Post), RecordUrl::Disabled);
+}
+
+#[test]
+fn a_record_url_links_only_when_it_is_safe() {
+    for url in ["/blog/1", "https://example.com", "mailto:a@b.c"] {
+        let table = table().record_url(move |_| url.to_owned());
+        assert_eq!(table.record_url_of(&Post), RecordUrl::Url(url.to_owned()), "{url}");
+    }
+    for url in ["javascript:alert(1)", " JavaScript:alert(1)", "data:text/html,x"] {
+        let table = table().record_url(move |_| url.to_owned());
+        assert_eq!(table.record_url_of(&Post), RecordUrl::Disabled, "{url}");
+    }
+}
+
+#[test]
+fn create_another_is_on_unless_turned_off() {
+    assert!(table().to_schema().create_another);
+    assert!(!table().without_create_another().to_schema().create_another);
+}
+
+#[test]
+fn a_nullable_bool_is_filtered_on_its_value() {
+    let table = Table::<Post>::new().filters([TernaryFilter::new(Post::FEATURED)]);
+    assert_eq!(
+        table.constraints(on([("featured", "1")])),
+        [Constraint::Equals("featured", json!(true))]
+    );
+    assert_eq!(
+        table.constraints(on([("featured", "0")])),
+        [Constraint::Equals("featured", json!(false))]
+    );
+}
+
+/// The output of a future that is ready at once, as a sync policy method's check is.
+fn ready<T>(future: impl Future<Output = T>) -> T {
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    match std::pin::pin!(future).poll(&mut context) {
+        std::task::Poll::Ready(output) => output,
+        std::task::Poll::Pending => panic!("the future isn't ready"),
+    }
+}
+
+struct Viewer {
+    is_admin: bool,
+}
+
+fn view_rating(viewer: &Viewer) -> bool {
+    viewer.is_admin
+}
+
+fn names(schema: &[impl serde::Serialize]) -> Vec<Value> {
+    schema
+        .iter()
+        .map(|item| serde_json::to_value(item).unwrap()["name"].clone())
+        .collect()
+}
+
+fn rated() -> Table<Post> {
+    Table::new()
+        .columns((
+            TextColumn::new(Post::TITLE).sortable().searchable(),
+            TextColumn::new(Post::RATING)
+                .money("EUR")
+                .sortable()
+                .visible_when(view_rating),
+            TextColumn::new(Post::BODY).searchable().sortable().hidden(),
+        ))
+        .filters((
+            TernaryFilter::new(Post::RATING).name("rated"),
+            TernaryFilter::new(Post::BODY).name("has_body"),
+            TernaryFilter::new(Post::FEATURED),
+        ))
+        .default_sort(Post::RATING, SortDirection::Desc)
+}
+
+fn view_title(_viewer: Option<&Viewer>) -> bool {
+    true
+}
+
+#[test]
+fn a_guest_sees_the_columns_whose_ability_takes_one_and_writes_nothing() {
+    let table = rated().columns((TextColumn::new(Post::BODY).visible_when(view_title),));
+    let guest = ready(table.visible_to(None::<&Viewer>)).unwrap();
+    assert!(
+        guest.is_withheld("rating"),
+        "an ability that takes `&Viewer` denies a guest"
+    );
+    assert!(
+        !guest.is_withheld("body"),
+        "one that takes `Option<&Viewer>` runs for a guest"
+    );
+    assert!(guest.is_read_only() && guest.to_schema().read_only);
+    let admin = ready(table.visible_to(Some(&Viewer { is_admin: true }))).unwrap();
+    assert!(!admin.is_read_only());
+}
+
+#[test]
+fn a_column_shows_only_to_the_users_its_ability_allows() {
+    let values = on([("rated", "1"), ("has_body", "1"), ("featured", "1")]);
+    for table in [
+        rated(),
+        ready(rated().visible_to(Some(&Viewer { is_admin: false }))).unwrap(),
+    ] {
+        let schema = table.to_schema();
+        assert_eq!(names(&schema.columns), [json!("title")]);
+        assert_eq!(names(&schema.filters), [json!("featured")]);
+        assert_eq!(schema.default_sort, None);
+        assert_eq!(table.sortable_columns(), ["title"]);
+        assert_eq!(table.searchable_columns(), ["title"]);
+        assert_eq!(table.sort_columns("rating"), None);
+        assert_eq!(
+            table.constraints(&values),
+            [Constraint::Equals("featured", json!(true))]
+        );
+        assert!(table.is_withheld("rating") && table.is_withheld("body") && !table.is_withheld("title"));
+    }
+
+    let table = ready(rated().visible_to(Some(&Viewer { is_admin: true }))).unwrap();
+    let schema = table.to_schema();
+    assert_eq!(names(&schema.columns), [json!("title"), json!("rating")]);
+    assert_eq!(schema.columns[1].props["numeric"], json!({ "currency": "EUR" }));
+    assert_eq!(names(&schema.filters), [json!("rated"), json!("featured")]);
+    assert_eq!(schema.default_sort.unwrap().column, "rating");
+    assert_eq!(table.sortable_columns(), ["title", "rating"]);
+    assert_eq!(table.searchable_columns(), ["title"]);
+    assert_eq!(table.sort_columns("rating"), Some(vec!["rating"]));
+    assert_eq!(table.constraints(&values).len(), 2);
+    assert!(!table.is_withheld("rating") && table.is_withheld("body"));
+}
+
+#[test]
+fn a_column_that_another_column_shows_isnt_withheld() {
+    let table = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::BODY).searchable().hidden(),
+            TextColumn::new(Post::BODY).limit(20),
+        ))
+        .filters([TernaryFilter::new(Post::BODY)]);
+    assert!(!table.is_withheld("body"));
+    assert_eq!(names(&table.to_schema().columns), [json!("body")]);
+    assert!(table.searchable_columns().is_empty());
+    assert_eq!(table.constraints(on([("body", "1")])), [Constraint::IsNotNull("body")]);
+}
+
+#[test]
+fn computed_columns_compute_their_states_and_sort_by_their_columns() {
+    let table = Table::<Post>::new().columns((
+        TextColumn::new(Post::TITLE),
+        TextColumn::computed("headline", |_: &Post| "Hello")
+            .sortable_by([Post::TITLE])
+            .sortable_by([Post::BODY]),
+        TextColumn::computed("score", |_: &Post| 3).visible_when(view_rating),
+    ));
+    assert_eq!(
+        table.computed_states(&Post),
+        Map::from_iter([("headline".to_owned(), json!("Hello"))])
+    );
+    assert_eq!(table.sortable_columns(), ["headline"]);
+    assert_eq!(table.sort_columns("headline"), Some(vec!["title", "body"]));
+    assert_eq!(table.sort_columns("title"), None);
+    let admin = ready(table.visible_to(Some(&Viewer { is_admin: true }))).unwrap();
+    assert_eq!(admin.computed_states(&Post)["score"], json!(3));
+}
+
+#[test]
+fn rows_carry_their_cells_states_and_rendered_values() {
+    let table = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::TITLE).tooltip_using(|_: &Post| Some("Pinned".to_owned())),
+            TextColumn::new(Post::BODY).markdown(),
+            IconColumn::new(Post::PUBLISHED).boolean().color_using(|_: &Post| None),
+        ))
+        .record_actions_position(RecordActionsPosition::BeforeCells);
+    assert_eq!(
+        table.computed_states(&Post),
+        Map::from_iter([(
+            schema::CELL_STATES.to_owned(),
+            json!({ "title": { "tooltip": "Pinned" } })
+        )])
+    );
+    assert_eq!(
+        serde_json::to_value(table.to_schema()).unwrap()["recordActionsPosition"],
+        json!("beforeCells")
+    );
+
+    let mut records = json!({ "data": [{ "title": "*Hi*", "body": "*Hi*" }], "total": 1 });
+    table.render_values(&mut records);
+    assert_eq!(records["data"][0], json!({ "title": "*Hi*", "body": "<em>Hi</em>" }));
+}
+
+#[test]
+#[should_panic(expected = "checks another user")]
+fn visibility_is_checked_for_the_panels_user_type() {
+    let _ = ready(rated().visible_to(Some(&"guest")));
+}
+
+fn tabbed() -> Table<Post> {
+    table().tabs([
+        Tab::new("all"),
+        Tab::new("published").filter(Post::PUBLISHED, true).badge_count(),
+    ])
+}
+
+#[test]
+fn the_open_tab_constrains_the_list_and_the_first_is_open_without_one() {
+    let table = tabbed();
+    let published = || Constraint::Equals("published", json!(true));
+    assert_eq!(table.constraints(on([("tab", "published")])), [published()]);
+    assert!(table.constraints(on([("tab", "all")])).is_empty());
+    assert!(table.constraints(on([("tab", "unknown")])).is_empty());
+    assert_eq!(
+        table.constraints(on([("tab", "published"), ("title", "Hello")])),
+        [Constraint::Equals("title", json!("Hello")), published()]
+    );
+    let first = Table::<Post>::new().tabs([
+        Tab::new("published").filter(Post::PUBLISHED, true),
+        Tab::new("drafts").filter(Post::PUBLISHED, false),
+    ]);
+    assert_eq!(first.constraints(on([])), [published()]);
+}
+
+#[test]
+fn tabs_parse_from_the_query_string_and_open_the_first_by_default() {
+    let schema = tabbed().to_schema();
+    assert_eq!(
+        serde_json::to_value(&schema).unwrap()["tabs"],
+        json!([{ "name": "all", "label": "All" }, { "name": "published", "label": "Published", "badgeCount": true }])
+    );
+    let query = TableQuery::parse("tab=published").with_defaults(&schema, "tab=published");
+    assert_eq!(query.filters[TAB], "published".into());
+    for raw in ["", "tab=other"] {
+        let query = TableQuery::parse(raw).with_defaults(&schema, raw);
+        assert_eq!(query.filters[TAB], "all".into(), "{raw:?}");
+    }
+    assert!(
+        !TableQuery::parse("")
+            .with_defaults(&table().to_schema(), "")
+            .filters
+            .contains_key(TAB)
+    );
+}
+
+#[test]
+#[should_panic(expected = "can't be named `tab`")]
+fn no_filter_takes_the_tabs_key() {
+    let _ = Table::<Post>::new().filters([TernaryFilter::new(Post::PUBLISHED).name("tab")]);
+}
+
+#[test]
+fn defaults_filter_a_list_whose_query_string_sets_no_filter() {
+    let schema = Table::<Post>::new()
+        .filters((
+            SelectFilter::new(Post::ID).multiple().default([1, 2]),
+            TernaryFilter::new(Post::PUBLISHED).default(true),
+            QueryFilter::new("mine").default(),
+            TernaryFilter::new(Post::FEATURED),
+        ))
+        .to_schema();
+    let defaults = BTreeMap::from([
+        ("id".to_owned(), FilterValue::from(["1", "2"])),
+        ("mine".to_owned(), "1".into()),
+        ("published".to_owned(), "1".into()),
+    ]);
+    for raw in ["", "search=x&page=2", "tab=all", "filter[tab]=all"] {
+        let mut filters = TableQuery::parse(raw).with_defaults(&schema, raw).filters;
+        filters.remove(TAB);
+        assert_eq!(filters, defaults, "{raw:?}");
+    }
+    let featured = TableQuery::parse("filter[featured]=1").with_defaults(&schema, "filter[featured]=1");
+    assert_eq!(featured.filters, BTreeMap::from([("featured".to_owned(), "1".into())]));
+    for cleared in ["filter[]=", "filter%5B%5D="] {
+        assert!(
+            TableQuery::parse(cleared)
+                .with_defaults(&schema, cleared)
+                .filters
+                .is_empty()
+        );
+    }
+}
+
+#[test]
+fn layout_empty_state_and_polling_are_in_the_schema() {
+    let schema = table()
+        .filters_layout(FiltersLayout::AboveContent)
+        .empty_state_heading("No posts yet")
+        .empty_state_description("Write the first one.")
+        .empty_state_icon(Icon::Newspaper)
+        .poll(Duration::from_secs(10))
+        .to_schema();
+    let schema = serde_json::to_value(schema).unwrap();
+    assert_eq!(
+        [
+            &schema["filtersLayout"],
+            &schema["emptyStateHeading"],
+            &schema["emptyStateDescription"],
+            &schema["emptyStateIcon"],
+            &schema["pollingInterval"],
+        ],
+        [
+            &json!("aboveContent"),
+            &json!("No posts yet"),
+            &json!("Write the first one."),
+            &json!("newspaper"),
+            &json!(10_000),
+        ]
+    );
+    let plain = serde_json::to_value(table().to_schema()).unwrap();
+    assert_eq!(
+        [
+            &plain["filtersLayout"],
+            &plain["filtersFormColumns"],
+            &plain["filtersFormWidth"]
+        ],
+        [
+            &json!("dropdown"),
+            &json!({ "default": 1, "md": 2, "2xl": 3, "4xl": 4 }),
+            &json!("sm")
+        ]
+    );
+    for key in ["tabs", "emptyStateHeading", "pollingInterval", "pollingToggle"] {
+        assert!(plain.get(key).is_none(), "{key}");
+    }
+}
+
+#[test]
+fn a_polling_toggle_needs_a_poll() {
+    let toggled = table().poll(Duration::from_secs(30)).with_polling_toggle();
+    assert_eq!(
+        serde_json::to_value(toggled.to_schema()).unwrap()["pollingToggle"],
+        json!(true)
+    );
+    assert!(toggled.list_problems("Comments").is_empty());
+    assert_eq!(
+        table().with_polling_toggle().list_problems("Comments"),
+        ["Comments's `with_polling_toggle()` toggles nothing: add `poll(..)` to the table"]
+    );
+}
+
+#[test]
+fn selection_persistence_density_and_column_manager_are_in_the_schema_and_survive_a_user_check() {
+    let plain = serde_json::to_value(table().to_schema()).unwrap();
+    for key in [
+        "selectable",
+        "withoutQueryPersistence",
+        "density",
+        "columnManagerLayout",
+        "columnManagerColumns",
+    ] {
+        assert!(plain.get(key).is_none(), "{key}");
+    }
+    let table = table()
+        .selectable()
+        .without_query_persistence()
+        .density(TableDensity::Comfortable)
+        .column_manager_layout(ColumnManagerLayout::Modal)
+        .column_manager_columns(2);
+    let checked = ready(table.visible_to(Some(&Viewer { is_admin: false }))).unwrap();
+    let schema = serde_json::to_value(checked.to_schema()).unwrap();
+    assert_eq!(schema["selectable"], json!(true));
+    assert_eq!(schema["withoutQueryPersistence"], json!(true));
+    assert_eq!(schema["density"], json!("comfortable"));
+    assert_eq!(schema["columnManagerLayout"], json!("modal"));
+    assert_eq!(schema["columnManagerColumns"], json!(2));
+}
+
+#[test]
+fn a_searchable_relationship_filter_loads_its_options_only_when_it_preloads_them() {
+    let table = Table::<Post>::new().filters((
+        SelectFilter::relationship(Post::user, User::NAME)
+            .name("searched")
+            .searchable(),
+        SelectFilter::relationship(Post::user, User::NAME)
+            .name("preloaded")
+            .searchable()
+            .preload(),
+    ));
+    assert!(!table.loads_relationship_options("other"));
+    let mut schema = table.to_schema();
+    table.fill_relationship_options(&mut schema, "user", vec![option("7", "Ann")]);
+    assert!(!schema.filters[0].props.contains_key("options"));
+    assert_eq!(schema.filters[1].props["options"], json!({ "7": "Ann" }));
+}
+
+#[test]
+fn a_columns_layout_adds_its_columns_and_lays_the_cards_out() {
+    let table = Table::<Post>::new()
+        .columns_layout((
+            Split::new((
+                Stack::new((TextColumn::new(Post::TITLE), TextColumn::new(Post::BODY))).alignment(Alignment::End),
+                TextColumn::new(Post::VIEWS).grow(),
+            ))
+            .from(ContainerSize::Md),
+            Panel::new((TextColumn::new(Post::CREATED_AT).date_time(),)).collapsed(),
+        ))
+        .content_grid(Responsive::default().at(ContainerSize::Md, 2));
+    let schema = serde_json::to_value(table.to_schema()).unwrap();
+    assert_eq!(
+        names(&table.to_schema().columns),
+        [json!("title"), json!("body"), json!("views"), json!("created_at")]
+    );
+    assert_eq!(schema["columns"][2]["grow"], json!(true));
+    assert_eq!(
+        schema["columnsLayout"],
+        json!([
+            {
+                "type": "split",
+                "from": "md",
+                "components": [
+                    {
+                        "type": "stack",
+                        "alignment": "end",
+                        "components": [{ "type": "column", "name": "title" }, { "type": "column", "name": "body" }],
+                    },
+                    { "type": "column", "name": "views" },
+                ],
+            },
+            {
+                "type": "panel",
+                "collapsible": true,
+                "collapsed": true,
+                "components": [{ "type": "column", "name": "created_at" }],
+            },
+        ])
+    );
+    assert_eq!(schema["contentGrid"], json!({ "md": 2 }));
+}
+
+#[test]
+fn a_layout_and_a_group_keep_only_the_columns_that_the_user_sees() {
+    let table = Table::<Post>::new()
+        .columns_layout((
+            Stack::new((TextColumn::new(Post::TITLE),)),
+            Panel::new((TextColumn::new(Post::RATING).visible_when(view_rating),)),
+        ))
+        .column_group(
+            ColumnGroup::new("Scores", (TextColumn::new(Post::VIEWS).visible_when(view_rating),))
+                .alignment(Alignment::Start)
+                .wrap_header(),
+        );
+    let editor = ready(table.visible_to(Some(&Viewer { is_admin: true })))
+        .unwrap()
+        .to_schema();
+    assert_eq!(editor.columns_layout.len(), 2);
+    assert_eq!(
+        serde_json::to_value(&editor.column_groups).unwrap(),
+        json!([{ "label": "Scores", "columns": ["views"], "alignment": "start", "wrapHeader": true }])
+    );
+    let reader = ready(table.visible_to(Some(&Viewer { is_admin: false })))
+        .unwrap()
+        .to_schema();
+    assert_eq!(
+        reader.columns_layout,
+        [ColumnLayout::Stack {
+            components: vec![ColumnLayout::Column { name: "title".into() }],
+            alignment: None,
+        }]
+    );
+    assert!(reader.column_groups.is_empty());
+}
+
+#[test]
+fn a_table_is_read_only_for_the_users_its_ability_allows() {
+    let table = Table::<Post>::new()
+        .columns((TextColumn::new(Post::TITLE),))
+        .read_only_when(|viewer: &Viewer| !viewer.is_admin);
+    assert!(table.is_read_only(), "unchecked, a table that may be read-only is");
+    let reader = ready(table.visible_to(Some(&Viewer { is_admin: false }))).unwrap();
+    assert!(reader.is_read_only());
+    assert!(reader.to_schema().read_only);
+    let admin = ready(table.visible_to(Some(&Viewer { is_admin: true }))).unwrap();
+    assert!(!admin.is_read_only());
+    assert!(!Table::<Post>::new().is_read_only());
+}
+
+#[test]
+fn rows_that_do_something_else_on_a_click_lead_nowhere_and_carry_their_color() {
+    let table = Table::<Post>::new()
+        .columns((TextColumn::new(Post::TITLE),))
+        .record_click(RecordClick::Select)
+        .record_color(|_: &Post| Some(Color::Danger))
+        .open_record_url_in_new_tab()
+        .striped()
+        .column_borders()
+        .heading("Posts")
+        .description("Every post")
+        .without_stacked_on_mobile();
+    assert_eq!(table.record_url_of(&Post), RecordUrl::Disabled);
+    assert_eq!(table.computed_states(&Post)[schema::RECORD_COLOR], json!("danger"));
+    let schema = serde_json::to_value(table.to_schema()).unwrap();
+    for (key, value) in [
+        ("recordClick", json!("select")),
+        ("openRecordUrlInNewTab", json!(true)),
+        ("striped", json!(true)),
+        ("columnBorders", json!(true)),
+        ("heading", json!("Posts")),
+        ("description", json!("Every post")),
+        ("withoutStackedOnMobile", json!(true)),
+    ] {
+        assert_eq!(schema[key], value, "{key}");
+    }
+    let page = Table::<Post>::new().record_click(RecordClick::Page);
+    assert_eq!(page.record_url_of(&Post), RecordUrl::Page);
+}
+
+#[test]
+fn a_column_action_and_an_empty_state_action_must_be_the_resources_own() {
+    let table = Table::<Post>::new()
+        .columns((TextColumn::new(Post::TITLE).action::<Publish>(),))
+        .empty_state_action::<Publish>()
+        .to_schema();
+    assert_eq!(table.columns[0].props["action"], json!("publish"));
+    let problems = action_problems("PostResource", &table, &PageHeaders::default());
+    assert_eq!(
+        problems,
+        [
+            "PostResource's `title` column runs `publish` on a click, which isn't among its `record_actions`",
+            "PostResource's table offers `publish` in its empty state, which isn't among its `index_header_actions`",
+        ]
+    );
+}
+
+struct Publish;
+
+impl ActionName for Publish {
+    const NAME: &'static str = "publish";
+}

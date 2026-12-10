@@ -11,8 +11,9 @@ Choose tests by the behavior's owner and the magazine record that uses it. `AGEN
 
 | Layer | Sources and purpose | Command |
 |---|---|---|
-| Pure logic | Crate `#[cfg(test)]` modules | `cargo test -p <crate> --lib <name>` |
+| Pure logic | Crate `#[cfg(test)]` modules; a module split into a directory keeps its tests in its `tests.rs` | `cargo test -p <crate> --lib <name>` |
 | Rejected programs | halogen/halogen-macros trybuild fixtures under tests/ui | `cargo test -p halogen -p halogen-macros --test ui` |
+| Macro output | Each resource-macro emitter under `crates/halogen-macros/src/resource/`, with unit tests of the tokens it emits | `cargo test -p halogen-macros --lib resource::` |
 | Renderer contract | halogen tests/renderer, custom_page_actions under custom-components, dashboards and support fixture; real bundle in halogen-react | `cargo test -p halogen --test renderer`; `cargo test -p halogen-react --test conforms` |
 | Package fixtures | Panel/tenant rules and features with no honest Forge placement, including guest_access, accounts, schema_pages/TableSource and store_resources | `cargo test -p halogen --test <file>` |
 | Generated wire types | halogen-schema/src/typescript.rs writes core schema.gen.ts and page props | `cargo test -p halogen-schema` |
@@ -24,10 +25,10 @@ Choose tests by the behavior's owner and the magazine record that uses it. `AGEN
 | Domain features | examples/demo/tests/<area> | `cargo test -p halogen-demo`, or an area with `--test posts` |
 | Engine behavior | PostgreSQL/MySQL/MariaDB/SQLite, CI oldest/latest supported releases and E2E smoke | Demo default Postgres, or `--no-default-features --features mysql` / `sqlite` with explicit DATABASE_URL |
 | Frontend | Core Node Vitest, renderer jsdom Vitest, workspace tsc including page-map proofs | Root `npm test`; `npm run types:check` |
-| Static gates | Neutrality and workspace checks | Root `npm run check` |
+| Static gates | Neutrality, Knip over the npm packages, cargo-machete over the crates, and workspace checks | Root `npm run check` |
 | Browser | Demo Playwright, accessibility, delivery and Linux-image visuals | Run from examples/demo/e2e as below |
 
-Use root `npm ci` to install every workspace from the single lock file. Root `check` starts with neutrality, followed by workspace formatting/lint, strings, agent/replaced-library absence, registry/value checks and E2E selector lint. Its renderer bundle and tree checks inspect `crates/halogen-react/dist`, so run `npm run build` before `npm run check`. Root `types:check`, `test` and `build` invoke workspace scripts; `--workspace <name>` scopes targeted verification.
+Use root `npm ci` to install every workspace from the single lock file, and `cargo install cargo-machete --locked` once for the check's unused-dependency gate. Root `check` starts with neutrality, Knip and cargo-machete, followed by workspace formatting/lint, strings, agent/replaced-library absence, registry/value checks and E2E selector lint. cargo-machete reads `[workspace.metadata.cargo-machete.renamed]` in the root `Cargo.toml`, which names `laravel-rust`'s library `laravel`. Its renderer bundle and tree checks inspect `crates/halogen-react/dist`, so run `npm run build` before `npm run check`. Root `types:check`, `test` and `build` invoke workspace scripts; `--workspace <name>` scopes targeted verification.
 
 ### Review generated output
 
@@ -35,7 +36,7 @@ Wire types, corpus cases, role snapshots (`examples/demo/tests/snapshots/<slug>.
 
 Keep released corpus checksums intact. A mismatch can signal a broken released contract. Extend a frozen version with separate case files and appended checksum entries. The v1 additions include chart-widgets, file-upload-handling, filter-forms/layouts, list-items/modes, saved-views and table-pagination/query.
 
-Bless trybuild stderr with `TRYBUILD=overwrite` only on the minimum CI leg's toolchain in `.github/workflows/tests.yml`, using committed Cargo.lock. Preserve compiler and framework wording. The other legs set HALOGEN_SKIP_COMPILE_FAIL=1.
+Bless trybuild stderr with `TRYBUILD=overwrite` only on the minimum CI leg's toolchain in `.github/workflows/tests.yml`, using committed Cargo.lock. Preserve compiler and framework wording. The other legs set HALOGEN_SKIP_COMPILE_FAIL=1. A snapshot whose only change is a moved source path, after a module becomes a directory, is re-recorded on that toolchain with its message unchanged.
 
 ### Build output
 
@@ -50,7 +51,7 @@ npm --prefix examples/demo run build:halogen
 npm run check
 ```
 
-Rebuild the demo binary to embed the fresh dist, or use `APP_DEBUG=true` to read dist from disk. Keep the build throughout feature tests and E2E. The integrator in `.claude/workflows/halogen-phase.js` follows the same order: it retains the local output for E2E and restores it immediately before committing, after E2E finishes.
+Rebuild the demo binary to embed the fresh dist, or use `APP_DEBUG=true` to read dist from disk. Keep the build throughout feature tests and E2E. The integrator in `.claude/workflows/halogen-phase.js` follows the same order: it keeps the local output for E2E and restores it immediately before committing, after E2E finishes.
 
 After every test that needs the build, restore the output to HEAD immediately before committing. Cleaning also removes added hashed chunks:
 
@@ -61,7 +62,7 @@ git clean -fdq -- crates/halogen-react/dist examples/demo/public/build
 
 The `frontend` jobs in `.github/workflows/tests.yml` and `.github/workflows/bench.yml` run `npm ci` and `npm run build`. They clear `examples/demo/public/build`, run `build:theme` and `build:halogen` into that empty directory, then upload `frontend-build`. The demo's Vite config keeps its outDir; without clearing, a chunk absent from the sources could survive. The `rust`, `databases`, `skeleton`, `e2e` and `mcp-authorization-server` jobs, and the bench, replace committed output with the artifact.
 
-The assets workflow runs `npm run build` before `npm run check`, `types:check`, `npm test` and size-limit. It does not compare committed output with sources. The bench runs for pull requests touching `crates/**`, `examples/demo/**`, `packages/core/**`, `packages/react/**`, root `package.json`, `package-lock.json`, `.node-version`, `Cargo.lock`, `Cargo.toml` or its own workflow.
+The assets workflow runs `npm run build` and installs cargo-machete, pinned the way cargo-deny is, before `npm run check`, `types:check`, `npm test` and size-limit. It doesn't compare committed output with sources. The bench runs for pull requests touching `crates/**`, `examples/demo/**`, `packages/core/**`, `packages/react/**`, root `package.json`, `package-lock.json`, `.node-version`, `Cargo.lock`, `Cargo.toml` or its own workflow.
 
 After a push to `main` affecting output sources, `.github/workflows/build.yml` builds from main's latest commit, clears public/build before the demo builds and commits as `github-actions[bot]`. Its source paths are `packages/core/**`, `packages/react/**`, the demo's `resources/css/**`, `resources/js/**`, `vite.halogen.config.ts` and `package.json`, and root `package.json`, `package-lock.json` and `.node-version`. The bot pushes with `GITHUB_TOKEN`, which starts no workflow run.
 
@@ -71,15 +72,15 @@ Core's tokens.test measures D45 variables in Node across both themes, both densi
 
 ## Shop samples and docs previews
 
-Shop (`examples/shop`, library `app`) compiles guide and README samples. The Forge supplies feature tests and has no library docs harness. Load `writing-halogen-docs` and its Shop reference for domain data, sample conventions and whole-page writing. Application fences use `rust,standalone_crate` with hidden `# use app::*;` and an item-only hidden main. Test fences use `rust,no_run,test_harness` with app imports. An unbuilt API uses `rust,ignore` backed by an unfinished roadmap phase.
+Shop (`examples/shop`, library `app`) compiles guide and README samples. The Forge supplies feature tests and has no library docs harness. Load `writing-halogen-docs` and its Shop reference for domain data, sample conventions and whole-page writing. Application fences use `rust,standalone_crate` with hidden `# use app::*;` and an item-only hidden main. Test fences use `rust,no_run,test_harness` with app imports. An unbuilt API uses `rust,ignore` backed by an unfinished roadmap phase. A sample's model is a plain `#[model]` struct: Halogen's builders take every model's columns, so a sample declares no line beside it.
 
 Use the structural test for allowed/required front matter, nonempty pages, navigation, links, anchors, rejected prose/title/description/preview-alt words, fence languages/attributes, coverage links and Shop attachments. Use Shop doctests for compilation. `-- --list` confirms rustdoc collected a sample at its source line.
 
-A fence requests a preview with `{preview="<alt>"}`; `title` can share those braces after the language. Each key occurs once, and no other key is accepted. Values contain neither double quotes nor backslashes, including escapes: embedded quotes can cause rustdoc to omit a sample silently. Require nonempty alt text, a compiled `rust,standalone_crate` sample and a committed scene. `compile_fail` cannot have a preview. Supported sections are forms, tables, infolists, actions, dashboards-and-widgets, resources and notifications. Front matter has no page-level preview key.
+A fence requests a preview with `{preview="<alt>"}`; `title` can share those braces after the language. Each key occurs once, and no other key is accepted. Values contain neither double quotes nor backslashes, including escapes: embedded quotes can cause rustdoc to omit a sample silently. Require nonempty alt text, a compiled `rust,standalone_crate` sample and a committed scene. `compile_fail` can't have a preview. Supported sections are forms, tables, infolists, actions, dashboards-and-widgets, resources and notifications. Front matter has no page-level preview key.
 
 ### Extraction and scene generation
 
-`examples/shop/build.rs` parses pages with pulldown-cmark, numbering every fenced block from 1. Scene names are `<section>/<page>/<n>`: the text-input page's third fence is `forms/text-input/3`, irrespective of earlier previews. Extraction restores hidden rustdoc lines (`# `, lone `#`, escaped `##`). syn reads the builder into OUT_DIR modules, which `examples/shop/tests/docs_previews.rs` includes and compiles. Scene functions invoke the sample's builder.
+`examples/shop/build.rs` parses pages with pulldown-cmark, numbering every fenced block from 1. Scene names are `<section>/<page>/<n>`: the text-input page's third fence is `forms/text-input/3`, irrespective of earlier previews. Removing or adding a fence before a marked sample renumbers its scene, so a rewrite keeps the page's fences in place or regenerates its scenes. Extraction restores hidden rustdoc lines (`# `, lone `#`, escaped `##`). syn reads the builder into OUT_DIR modules, which `examples/shop/tests/docs_previews.rs` includes and compiles. Scene functions invoke the sample's builder.
 
 Each section's Kind determines extraction and record state:
 
@@ -99,7 +100,7 @@ cargo test -p halogen-shop --test docs_previews
 
 Scene comparison is semantic JSON comparison. The test writes missing/changed scenes under examples/shop/previews, removes obsolete files and fails on drift. Its `missing` check walks named fields, columns and entries through layouts against top-level record keys, using the Edit/View record or first list record. Named containers own nested values: inspect their items and later list rows yourself. Empty lists/Create forms, action inputs, widgets and notification toasts skip this value check. Add missing values to the model's Sample; don't alter the docs builder to conceal them.
 
-Review generated and deleted scenes, correct sample data and rerun cleanly. Commit scenes with their pages. Serialization cannot prove appearance, callbacks or server interaction. Record-dependent state/default_with/icon_using callbacks don't execute. An Edit default cannot illustrate Create behavior, and conditions need their referenced fields in the form. Omit a preview marker when its option cannot appear. A different illustrative sample requires a complete page rewrite.
+Review generated and deleted scenes, correct sample data and rerun cleanly. Commit scenes with their pages. Serialization can't prove appearance, callbacks or server interaction. Record-dependent state/default_with/icon_using callbacks don't execute. An Edit default can't illustrate Create behavior, and conditions need their referenced fields in the form. Omit a preview marker when its option can't appear. A different illustrative sample requires a complete page rewrite.
 
 ### Renderer checks and screenshots
 
@@ -119,7 +120,7 @@ Wait for `{ halogenPreview: { ready: true } }` before capture. When opened alone
 
 Treat a post-ready height change without input as a scene defect: the website has reserved the resting height. Investigate with `vite preview --config vite.preview.config.ts --outDir <folder>` on a free port. Use Playwright `page.route` to delay chunks/fonts such as `notification-actions-*.js` and `*.woff2`, and record protocol messages. At `ready`, the scene must be drawn and send no later height message without input.
 
-Check alt text against rendered labels, values, icons, colours, disabled states, density and nesting. Toast previews persist at the default bottom-end placement and cannot show expiry. An option requiring a 48rem/56rem container or the `md` viewport appears at best in the widest docs columns, never the 286/433/661px posters; give it no preview marker. The docs skill owns authoring; the frontend skill owns frame protocol.
+Check alt text against rendered labels, values, icons, colours, disabled states, density and nesting. Toast previews persist at the default bottom-end placement and can't show expiry. An option requiring a 48rem/56rem container or the `md` viewport appears at best in the widest docs columns, never the 286/433/661px posters; give it no preview marker. The docs skill owns authoring; the frontend skill owns frame protocol.
 
 ## Renderer contracts and conformance
 
@@ -127,13 +128,13 @@ The test-only fixture at halogen/tests/support/renderer covers neutral panel roo
 
 Framework-free runCorpus/runElements accept renderer mount bindings. React's corpus.test.tsx uses scenePage/SceneView for real forms, infolists, lists/relation tables, widgets, render hooks and custom-page actions. Testing Library DOM events drive the suites, which reject console errors and WCAG 2.2 A/AA axe violations.
 
-Select elements by role, label and text. Use a data-halogen hook with whole-text assertions only when the hook is itself the contract, such as chart labels. Corpus checks reject other query kinds. runCorpus retains supported versions and N-1 behavior and compares lucide with LUCIDE_VERSION. runElements covers naming, properties, change/blur/live state, column/entry values, widget/hook props and page layout/header actions. Shell, tenant and navigation props need renderer/browser coverage outside the content corpus.
+Select elements by role, label and text. Use a data-halogen hook with whole-text assertions only when the hook is itself the contract, such as chart labels. Corpus checks reject other query kinds. runCorpus keeps supported versions and N-1 behavior and compares lucide with LUCIDE_VERSION. runElements covers naming, properties, change/blur/live state, column/entry values, widget/hook props and page layout/header actions. Shell, tenant and navigation props need renderer/browser coverage outside the content corpus.
 
-Wait for lazy controls, layouts, actions, entries and table parts before synchronous queries, in both cold and warm runs. Put renderer-specific behavior in Vitest. Neutral crates/packages cannot name react/tsx/jsx/vue/svelte in tests, messages or manifests, or depend on their adapters. Keep fixture names neutral and root neutrality gates intact.
+Wait for lazy controls, layouts, actions, entries and table parts before synchronous queries, in both cold and warm runs. Put renderer-specific behavior in Vitest. Neutral crates/packages can't name react/tsx/jsx/vue/svelte in tests, messages or manifests, or depend on their adapters. Keep fixture names neutral and root neutrality gates intact.
 
 ## Package fixtures for panels and tenancy
 
-Fixture users implement Authenticatable and a UserProvider returning nobody; acting_as authenticates requests. Constant FORGE/ANVIL tenants implement RouteModel/RouteParam/HasKey/Tenant. Store-resource fixtures use in-memory container stores and the resource macro, leaving halogen independent of database drivers.
+Fixture users implement Authenticatable and a UserProvider returning nobody; acting_as authenticates requests. Constant FORGE/ANVIL tenants implement RouteModel/RouteParam/HasKey/Tenant. Store-resource fixtures use in-memory container stores and the resource macro. `halogen` names no database driver: its tests build with the driver feature that its dev-dependencies enable, as a host's driver feature completes it.
 
 | Fixture | Rule |
 |---|---|
@@ -145,7 +146,7 @@ Fixture users implement Authenticatable and a UserProvider returning nobody; act
 | discussions_in_panels/activity_log_tenants | Tenant-keyed storage/delivery/access and activity context |
 | tenant_isolation | Isolation/ownership helpers on scoped stores and should_panic for omitted tenancy::key |
 
-Read persistence through StoredRecords. columns! implements it for models; fixture rows implement it manually. Select tenancy with app.halogen().tenant(&FORGE) or an explicit URL. Inertia visits send x-inertia and page().version to avoid 409. Page-returning writes use submitted_from; JSON requests accept application/json. Before assert_notified, follow redirect-flashed toasts with cookies to a Halogen page.
+StoredRecords reads what is stored past every scope. Halogen implements it, with HasKey, for every `laravel::model::Model`, reading the model's table on its connection; the fixtures' constant tenants and store rows, which are no models, implement both by hand. Select tenancy with app.halogen().tenant(&FORGE) or an explicit URL. Inertia visits send x-inertia and page().version to avoid 409. Page-returning writes use submitted_from; JSON requests accept application/json. Before assert_notified, follow redirect-flashed toasts with cookies to a Halogen page.
 
 ## Domain tests in The Forge
 
@@ -178,7 +179,7 @@ Staff requests use tenant(&forge) at /admin/forge. Nonadmin Anvil users require 
 
 Enter `app.halogen::<User>().tenant(&forge).scope(async || ..)` for direct resource methods, resource/page/action URLs and QueuedImport::store outside requests. export_rows/export_rows_with/import_row enter TestPanel context themselves. Origin restores panel/tenant for jobs, callbacks and workflow steps; app.job/app.callback/run_import_workflow/deliver_discussion_notification require no extra scope. Host jobs inherit hidden context. Admin smoke uses the default tenant with recycled records and panics if that default is absent.
 
-Give every owned resource assert_tenant_isolation against a foreign row and assert_tenant_owns against forged ownership/related IDs. Ownership helpers clear filters and cover a tab, including default-hidden rows. Explain shared without_tenant_scope omissions in the coverage map: staff, meetups, venues, agenda items and redirects. Portal tests use panel::<Write>().tenant(&forge), Vietnamese and acting_as without MFA. Run shared actions in both panels, test denial outside registration, and preserve tenant-specific saved views/widget caches.
+Give every owned resource assert_tenant_isolation against a foreign row and assert_tenant_owns against forged ownership/related IDs. Ownership helpers clear filters and cover a tab, including default-hidden rows. Explain shared without_tenant_scope omissions in the coverage map: staff, meetups, venues, agenda items and redirects. Portal tests use panel::<Write>().tenant(&forge), Vietnamese and acting_as without MFA. Run shared actions in both panels, test denial outside registration, and keep saved views/widget caches tenant-specific.
 
 Set DATABASE_URL explicitly for PostgreSQL, mysql:// or mariadb:// with mysql, or sqlite::memory: with sqlite. refresh_database creates suffixed databases without altering the named database. SQLite uses independent in-memory databases (U31). Check NULL-last ordering, MySQL/MariaDB accent/case folding and SQLite ASCII case folding (D41). Cover SQL date buckets/grouping, cursors and views on every engine. Explicit searched email values prevent accidental factory matches.
 
@@ -194,7 +195,7 @@ save_view takes SavedViewChoice with name/default/shared/layout; update_view tak
 
 Send staff multipart uploads to /admin/forge/uploads with JSON accepted, resource+field and optional record/action or page. Fake images and local/public storage, carry cookies, then save returned tokens, including nested paths. Pending files reside in halogen-tmp. Export helpers choose columns/format/keys; import helpers take text, bytes or workbooks and mappings. Row helpers test transforms without queues/files. submitted_from gives redirect error bags; other errors are 422 JSON. Denials derive from roles, membership and records, never emails.
 
-assert_halogen decodes known PageComponent props into Rust types and rejects unknown fields; custom payloads stay unchecked. Prefer resource-typed assertions, action visibility/disabled/label/halt checks, widget visibility/data and saved_views/saved_view/missing. Use equals/has_count/missing for unsupported custom/shared/query/group/filter/scroll props. Role snapshots pin forms/tables. Diagnose status, message, component and URL before props: a 404 often means nonmembership or a foreign-title row.
+assert_halogen decodes known PageComponent props into Rust types and rejects unknown fields; custom payloads stay unchecked. Its assertions live in `crates/halogen/src/testing/page/`, a file for each part of a page they read: tables, forms, entries, actions, toasts and widgets, with the shared ones in its `mod.rs`. Prefer resource-typed assertions, action visibility/disabled/label/halt checks, widget visibility/data and saved_views/saved_view/missing. Use equals/has_count/missing for unsupported custom/shared/query/group/filter/scroll props. Role snapshots pin forms/tables. Diagnose status, message, component and URL before props: a 404 often means nonmembership or a foreign-title row.
 
 ### Asynchronous work
 
@@ -222,22 +223,22 @@ Capture untouched seed data before mutations in both themes: touch widths 390/76
 
 Full-page viewports must be tall enough to stabilize sticky topbar/actions, with separate shots of those parts. Set compact density as the panel does. settle awaits deferred props, scrolls remaining skeletons into view and returns to the top. Docs previews instead use the document-sized frame procedure above.
 
-Dates are relative to the run day. Hide or mask calendar-, clock- and weekday-dependent content while preserving geometry:
+Dates are relative to the run day. Hide or mask calendar-, clock- and weekday-dependent content while keeping geometry:
 
-- `dated()` masks every `<time>`, monthly audience growth and this month's writer fees. visual.css fixes `<time>` width and makes date-input text transparent while retaining its box.
+- `dated()` masks every `<time>`, monthly audience growth and this month's writer fees. visual.css fixes `<time>` width and makes date-input text transparent while keeping its box.
 - A `compare_previous` stat hides both figure and comparison with `dl:has(> dt + dd + dd) > dd` and keeps each one line tall. Their windows count back from the request moment across seed days, so hourly changes affect both.
-- The posts list's **Published per week** uses Monday-based calendar buckets, making its bars weekday-dependent. Hide the drawing; masking leaves its edge visible behind a phone bottom sheet. Daily charts count back from the run day and remain visible.
+- The posts list's **Published per week** uses Monday-based calendar buckets, making its bars weekday-dependent. Hide the drawing; masking leaves its edge visible behind a phone bottom sheet. Daily charts count back from the run day and stay visible.
 - Apply visibility:hidden to category-axis text through data-halogen-chart-labels. Hide comment date titles through internal data-group-row because no public group hook exists.
 
 Capture overlays without background pages. Use UTC/en-US/reduced motion and bypass CSP for visual.css; csp.spec tests the enforced policy.
 
-Keep baselines per renderer project. For intended appearance changes, run `npx playwright test --project=react visual --update-snapshots` from examples/demo/e2e in the configured Playwright Linux Docker image. It writes React's baselines. Inspect each changed image against its committed counterpart. Refactors retain baselines.
+Keep baselines per renderer project. For intended appearance changes, run `npx playwright test --project=react visual --update-snapshots` from examples/demo/e2e in the configured Playwright Linux Docker image. It writes React's baselines. Inspect each changed image against its committed counterpart. Refactors leave baselines intact and pass them with no diff.
 
 ### Isolation and diagnostics
 
 Scenarios share a deterministic seed and run sequentially. Read seeded data, mutate with run-unique names, count observed rows and restore seeded records. Put required domain data in the seed. Begin scenarios with their coverage/mutations comment. Staff logIn reaches /admin/forge; tenancy scenarios switch to Anvil. Portal scenarios use /login and /write/forge/drafts in Vietnamese, with labels from halogen/vi.json or portal catalogs.
 
-Support exports test/expect/logIn/finders/audit and errors/run/renderer fixtures. errors rejects console exceptions/Vite requests except explicit deliberate-failure regexes. audit rejects serious/critical WCAG 2.2 A/AA violations including target size. Create pages through browser.newContext because axe opens another page. Scroll lazy charts/managers/View entries into view before waiting. accessibility.spec covers non-text contrast absent from axe and 24px mouse/44px coarse targets. Diagnose retained traces with playwright show-trace and expected/actual/diff images in test-results beside fixture output.
+Support exports test/expect/logIn/finders/audit and errors/run/renderer fixtures. errors rejects console exceptions/Vite requests except explicit deliberate-failure regexes. audit rejects serious/critical WCAG 2.2 A/AA violations including target size. Create pages through browser.newContext because axe opens another page. Scroll lazy charts/managers/View entries into view before waiting. accessibility.spec covers non-text contrast absent from axe and 24px mouse/44px coarse targets. Diagnose kept traces with playwright show-trace and expected/actual/diff images in test-results beside fixture output.
 
 ## Finish the authorized lane
 

@@ -6,8 +6,8 @@
 //! The document syncs as a draft that never touches the record: the server merges each update into
 //! the draft with `yrs`, relays it to the other browsers on the document's channel, and the draft is
 //! the field's value in each open form, which reaches the record only through a save. The drafts
-//! live in the host's table, so that `halogen` builds without a database driver:
-//! `halogen:install --collaboration` writes the model, whose `#[halogen::collaboration_draft]`
+//! live in a table of the host's, with its migration and its model, which
+//! `halogen:install --collaboration` writes and whose `#[halogen::collaboration_draft]`
 //! implements [`CollaborationDraftStore`] for it, and `halogen:prune` deletes the drafts left idle
 //! past the panel's retention.
 //!

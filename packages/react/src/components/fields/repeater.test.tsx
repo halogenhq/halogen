@@ -2,7 +2,7 @@
 import type { AnyComponent, FormStore, ResourceRecord, Translator } from '@halogenhq/core';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { itemStore } from '@/components/fields/repeater';
+import { itemStore } from '@/components/fields/item-list';
 import { FormRenderer } from '@/components/form-renderer';
 import { useFormStore } from '@/lib/form-store';
 

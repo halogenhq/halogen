@@ -21,7 +21,7 @@ help: the following other types implement trait `RichContent`
   | impl RichContent for Option<serde_json::Value> {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<serde_json::value::Value>`
 note: required by a bound in `halogen::form::RichEditor::<M, V>::new`
- --> src/form/fields/rich_editor.rs
+ --> src/form/fields/rich_editor/mod.rs
   |
   | impl<M, V> RichEditor<M, V> {
 ...

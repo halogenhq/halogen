@@ -128,7 +128,12 @@ impl QueuedImport {
     /// Deletes the import's files and the record of its rows.
     pub(super) async fn forget<U: PanelUser>(&self, panel: &AnyPanel<U>) -> laravel::Result<()> {
         self.disk()?.delete_directory(&self.work_directory()).await?;
-        panel.find(&self.resource)?.forget_imported_rows(&self.id).await
+        panel
+            .find(&self.resource)?
+            .imports()
+            .ok_or_else(|| laravel::abort(404))?
+            .forget_imported_rows(&self.id)
+            .await
     }
 }
 

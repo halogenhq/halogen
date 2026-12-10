@@ -6,14 +6,16 @@ error[E0277]: `laravel::model::Column<Post, std::string::String>` isn't a column
   |                                           |
   |                                           required by a bound introduced by this call
   |
-  = help: the trait `ModelColumn<support::User>` is not implemented for `laravel::model::Column<Post, std::string::String>`
-  = note: a model's columns reach Halogen's builders through one `halogen::columns!(Post);` line next to the model
   = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
-help: the trait `ModelColumn<support::User>` is implemented for `laravel::model::Column<support::User, T>`
- --> tests/ui/support/mod.rs
+help: the trait `ModelColumn<support::User>` is not implemented for `laravel::model::Column<Post, std::string::String>`
+      but trait `ModelColumn<Post>` is implemented for it
+ --> $WORKSPACE/crates/halogen/src/model_column.rs
   |
-  | halogen::columns!(User, Post, Category);
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  | impl<M: Model, T: 'static> ModelColumn<M> for Column<M, T> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: for that trait implementation, expected `Post`, found `support::User`
+  = note: there are multiple different versions of crate `laravel` in the dependency graph
+  = help: you can use `cargo tree` to explore your dependency tree
 note: required by a bound in `SelectFilter::<M>::relationship`
  --> $WORKSPACE/crates/halogen/src/table/filters/select_filter.rs
   |
@@ -23,4 +25,3 @@ note: required by a bound in `SelectFilter::<M>::relationship`
 ...
   |         T: ModelColumn<<M as HasRelation<R>>::Related>,
   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `SelectFilter::<M>::relationship`
-  = note: this error originates in the macro `halogen::columns` (in Nightly builds, run with -Z macro-backtrace for more info)

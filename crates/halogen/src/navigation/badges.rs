@@ -1,0 +1,176 @@
+//! The navigation's badges, which a page loads once it shows, and which reload live in a panel that
+//! broadcasts.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use laravel::inertia;
+
+use super::NavigationBuilder;
+use super::build::{Found, find, is_visible, own_item, page_url, resource_type, resource_url};
+use super::items::{Badge, NavigationItem};
+use crate::http::PanelUser;
+use crate::panel::AnyPanel;
+use crate::schema;
+
+/// The badge of `item` for `user`, by the item's URL: its own, or else that of the resource or the
+/// page that it stands for. An item hidden from the user has none.
+async fn item_badge<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    item: &NavigationItem<U>,
+) -> laravel::Result<Option<(String, schema::NavigationBadge)>> {
+    if !is_visible(item.visible.as_ref(), Some(user)).await? {
+        return Ok(None);
+    }
+    let badge = match (
+        &item.badge,
+        item.registered().and_then(|registered| find(panel, registered.id)),
+    ) {
+        (Some(badge), _) => badge(user.clone()).await?,
+        (None, Some(Found::Resource(resource))) => {
+            let Some(badge) = resource.navigation().navigation_badge(user) else {
+                return Ok(None);
+            };
+            if !resource.authorization().can_view_any(Some(user)).await? {
+                return Ok(None);
+            }
+            badge.await?
+        }
+        (None, Some(Found::Page(page))) => {
+            let Some(badge) = page.navigation_badge(user) else {
+                return Ok(None);
+            };
+            if !page.can_access(user).await? {
+                return Ok(None);
+            }
+            badge.await?
+        }
+        (None, None) => None,
+    };
+    match badge {
+        Some(Badge(badge)) => Ok(Some((item.url_for(panel, Some(user))?, badge))),
+        None => Ok(None),
+    }
+}
+
+/// The badges of the items that `user` may see, by the items' URLs: the resources', the pages' and
+/// the panel's own, or those of the items that [`navigation_using`](Panel::navigation_using) builds.
+pub(crate) async fn badges<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+) -> laravel::Result<BTreeMap<String, schema::NavigationBadge>> {
+    let mut badges = BTreeMap::new();
+    if panel.shell.without_navigation {
+        return Ok(badges);
+    }
+    if let Some(build) = &panel.navigation_using {
+        let builder = build(NavigationBuilder::new(), user);
+        for (_, item) in &builder.items {
+            badges.extend(item_badge(panel, user, item).await?);
+        }
+        return Ok(badges);
+    }
+    for resource in &panel.resources {
+        if !resource.navigation().should_register_navigation()
+            || resource.identity().cluster().is_some()
+            || resource_type(panel, &**resource).is_some_and(|id| own_item(panel, id).is_some())
+        {
+            continue;
+        }
+        let Some(badge) = resource.navigation().navigation_badge(user) else {
+            continue;
+        };
+        if resource.authorization().can_view_any(Some(user)).await?
+            && let Some(Badge(badge)) = badge.await?
+        {
+            badges.insert(resource_url(panel, &**resource), badge);
+        }
+    }
+    for page in &panel.pages {
+        if page.navigation().is_none()
+            || page.cluster().is_some()
+            || panel.is_profile(page.page_type())
+            || own_item(panel, page.page_type()).is_some()
+        {
+            continue;
+        }
+        let Some(badge) = page.navigation_badge(user) else {
+            continue;
+        };
+        if page.can_access(user).await?
+            && let Some(Badge(badge)) = badge.await?
+        {
+            badges.insert(page_url(panel, &**page), badge);
+        }
+    }
+    for item in &panel.navigation_items {
+        badges.extend(item_badge(panel, user, item).await?);
+    }
+    Ok(badges)
+}
+
+/// The `navigationBadges` prop of `user`, a user who may be shown a badge: the badges load once the
+/// page shows and asks for them, and in a panel that broadcasts, a write of a record of a resource
+/// whose badge the user may see reloads them, throttled, in place of the next page's reload. The page's
+/// channels are those of the tenant whose segment is `tenant`, which the route names before
+/// `IdentifyTenant` runs.
+pub(crate) async fn badges_prop<U: PanelUser>(
+    panel: Arc<AnyPanel<U>>,
+    user: U,
+    tenant: Option<&str>,
+) -> laravel::Result<inertia::Prop> {
+    let mut listeners = Vec::new();
+    if crate::broadcast::is_connected(&panel) {
+        for resource in &panel.resources {
+            if resource.navigation().should_register_navigation()
+                && resource.navigation().navigation_badge(&user).is_some()
+                && resource.authorization().can_view_any(Some(&user)).await?
+            {
+                listeners.extend(crate::broadcast::records_listeners(
+                    &panel.channel_path(),
+                    tenant,
+                    resource.identity().slug(),
+                )?);
+            }
+        }
+    }
+    let prop = inertia::optional(async move || badges(&panel, &user).await);
+    Ok(match listeners.is_empty() {
+        true => prop,
+        false => crate::broadcast::live(prop, &listeners),
+    })
+}
+
+/// Whether an item that `user` may be shown has a badge, which the pages then load: none in a panel
+/// with tenants on a page outside any tenant, `in_tenant` false, whose navigation is empty.
+pub(crate) fn has_badges<U: PanelUser>(panel: &AnyPanel<U>, user: &U, in_tenant: bool) -> bool {
+    if panel.shell.without_navigation || (panel.tenancy.is_enabled() && !in_tenant) {
+        return false;
+    }
+    let has_badge = |item: &NavigationItem<U>| {
+        item.badge.is_some()
+            || match item.registered().and_then(|registered| find(panel, registered.id)) {
+                Some(Found::Resource(resource)) => resource.navigation().navigation_badge(user).is_some(),
+                Some(Found::Page(page)) => page.navigation_badge(user).is_some(),
+                None => false,
+            }
+    };
+    if let Some(build) = &panel.navigation_using {
+        return build(NavigationBuilder::new(), user)
+            .items
+            .iter()
+            .any(|(_, item)| has_badge(item));
+    }
+    panel.resources.iter().any(|resource| {
+        resource.navigation().should_register_navigation()
+            && resource.identity().cluster().is_none()
+            && resource.navigation().navigation_badge(user).is_some()
+    }) || panel.pages.iter().any(|page| {
+        page.navigation().is_some()
+            && page.cluster().is_none()
+            && !panel.is_profile(page.page_type())
+            && !panel.tenancy.is_tenant_page(page.page_type())
+            && page.navigation_badge(user).is_some()
+    }) || panel.navigation_items.iter().any(has_badge)
+}

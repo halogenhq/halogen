@@ -67,8 +67,6 @@ pub struct Category {
     pub products: HasMany<Product>,
 }
 
-halogen::columns!(Category);
-
 /// The catalog is the admins'; the rest of the team reads it.
 pub struct CategoryPolicy;
 

@@ -1,6 +1,7 @@
 import { breadcrumbItems, recordKey, translator, type SharedProps, type ResourcesIndexProps } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
+import { RECORD_PROPS } from '@halogenhq/core/table';
 import { Link, usePage } from '@inertiajs/react';
 import { PlusIcon } from 'lucide-react';
 import { lazy, useMemo } from 'react';
@@ -9,7 +10,7 @@ import { actionsOf } from '@/components/actions/action-group-menu';
 import { builtinName } from '@/components/actions/builtin-actions';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { CreateLink } from '@/components/create-link';
-import { DataTable, RECORD_PROPS } from '@/components/data-table';
+import { DataTable } from '@/components/data-table';
 import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets, widgetProp } from '@/components/widgets/widget';

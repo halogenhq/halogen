@@ -23,8 +23,6 @@ pub struct Tag {
     pub posts: BelongsToMany<Post>,
 }
 
-halogen::columns!(Tag);
-
 /// Editors curate the tags; writers tag their posts with the ones that exist. Contributors list
 /// none.
 pub struct TagPolicy;

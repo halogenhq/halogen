@@ -35,7 +35,7 @@ pub(crate) fn routes<P: Login, I: PanelId>(route: &mut Router, slugs: &AuthSlugs
 
 #[laravel::input]
 #[validate(anyone)]
-pub struct Credentials {
+pub(crate) struct Credentials {
     password: Password,
     #[serde(default)]
     remember: bool,
@@ -45,7 +45,7 @@ pub struct Credentials {
 /// [`password_reset`](Panel::password_reset), a "Sign up" link when it has a
 /// [`registration`](Panel::registration), and a button for each provider of its
 /// [`social_login`](Panel::social_login) whose client the application configured.
-pub async fn show_login<P: Login, I: PanelId>(panel: Inject<Panel<P::User, I>>) -> Page {
+pub(crate) async fn show_login<P: Login, I: PanelId>(panel: Inject<Panel<P::User, I>>) -> Page {
     let social_providers: Vec<_> = panel
         .social_login
         .iter()
@@ -74,7 +74,7 @@ pub async fn show_login<P: Login, I: PanelId>(panel: Inject<Panel<P::User, I>>) 
 /// login's and the address's limits, and a throttled attempt is invalid input on the login field that
 /// names the seconds to wait, so the form stays. A user who turned a second factor on isn't logged in
 /// yet: the session keeps their challenge, which the login leads to.
-pub async fn login<P: Login, I: PanelId>(
+pub(crate) async fn login<P: Login, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     auth: Auth<P::User>,
     mut request: Request,
@@ -152,7 +152,7 @@ pub async fn login<P: Login, I: PanelId>(
 /// Logs the user out, `POST {panel}/logout`, and under a tenant `POST {panel}/{tenant}/logout`, and
 /// takes them to the panel's login page, on the panel's own host: from a tenant's host under a tenant
 /// domain, through a full page load.
-pub async fn logout<U: PanelUser, I: PanelId>(
+pub(crate) async fn logout<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     auth: Auth<U>,
     Authenticated(user): Authenticated<U>,

@@ -1,0 +1,487 @@
+//! The tests of the page assertions.
+
+use serde_json::json;
+
+use super::form::number_value;
+use super::*;
+use crate::schema::{Color, Status};
+
+fn page(props: Value) -> AssertableHalogenPage {
+    page_of("Halogen/Resources/Index", props)
+}
+
+fn resource(key: &str) -> Value {
+    json!({
+        "slug": "categories",
+        "recordRouteKeyName": key,
+        "form": { "components": [
+            { "component": "TextInput", "name": "name" },
+            { "component": "Section", "children": [{ "component": "TextInput", "name": "slug" }] },
+        ] },
+        "table": {
+            "columns": [{ "component": "TextColumn", "name": "name" }],
+            "filters": [{ "component": "TernaryFilter", "name": "verified" }],
+        },
+    })
+}
+
+#[test]
+fn table_records_are_found_by_their_route_key() {
+    page(json!({ "resource": resource("slug"), "records": { "data": [{ "id": 1, "slug": "news" }, { "id": 2, "slug": "tips" }] } }))
+        .component("Halogen/Resources/Index")
+        .assert_can_see_table_records(["news", "tips"])
+        .assert_can_not_see_table_records([1, 2]);
+}
+
+#[test]
+fn table_records_are_counted_by_the_total_or_else_on_the_page() {
+    page(json!({ "resource": resource("id"), "records": { "data": [{ "id": 1 }], "total": 3 } }))
+        .assert_count_table_records(3);
+    page(json!({ "resource": resource("id"), "records": { "data": [{ "id": 1 }], "next_cursor": null } }))
+        .assert_count_table_records(1);
+}
+
+#[test]
+fn filters_and_fields_are_found_by_name() {
+    let page = page(json!({ "resource": resource("id") }));
+    page.assert_form_field_exists("name")
+        .assert_form_field_exists("slug")
+        .assert_table_filter_exists("verified");
+    assert_eq!(page.form_field("slug")["component"], "TextInput");
+}
+
+#[test]
+#[should_panic(expected = "expected the form to have the field `title`, but it has [\"name\", \"slug\"]")]
+fn a_missing_field_names_the_fields_there_are() {
+    page(json!({ "resource": resource("id") })).assert_form_field_exists("title");
+}
+
+#[test]
+#[should_panic(expected = "expected the table to have the filter `published`, but it has [\"verified\"]")]
+fn a_missing_filter_names_the_filters_there_are() {
+    page(json!({ "resource": resource("id") })).assert_table_filter_exists("published");
+}
+
+#[test]
+#[should_panic(expected = "expected the table to show the record `2`, but it shows [\"1\"]")]
+fn a_missing_record_names_the_records_there_are() {
+    page(json!({ "resource": resource("id"), "records": { "data": [{ "id": 1 }] } }))
+        .assert_can_see_table_records([1, 2]);
+}
+
+#[test]
+#[should_panic(expected = "expected the table to have 2 records, but it has 3")]
+fn a_wrong_count_names_the_total() {
+    page(json!({ "resource": resource("id"), "records": { "data": [], "total": 3 } })).assert_count_table_records(2);
+}
+
+#[test]
+#[should_panic(expected = "expected the Halogen page `Halogen/Resources/Edit`")]
+fn the_component_is_compared_without_a_page_file() {
+    page(json!({})).component("Halogen/Resources/Edit");
+}
+
+fn page_of(component: &str, props: Value) -> AssertableHalogenPage {
+    let body = json!({ "component": component, "props": props, "url": "/admin/posts", "version": "1" });
+    AssertableHalogenPage::unchecked(AssertablePage::from_body(&body.to_string()), StatusCode::OK)
+}
+
+fn form(components: Value) -> Value {
+    json!({ "slug": "posts", "recordRouteKeyName": "id", "form": { "components": components } })
+}
+
+fn post_form() -> Value {
+    form(json!([
+        { "component": "TextInput", "name": "title" },
+        { "component": "Select", "name": "user_id", "hiddenOn": ["edit"] },
+        { "component": "Section", "hiddenOn": ["create"], "children": [
+            { "component": "TextInput", "name": "canonical_url", "disabled": true },
+            { "component": "TextEntry", "name": "created_at" },
+        ] },
+        { "component": "Toggle", "name": "published", "default": false, "disabledOn": ["edit"] },
+        { "component": "DateTimePicker", "name": "published_at", "visibleWhen": { "op": "isTrue", "field": "published" } },
+        { "component": "Radio", "name": "audience", "default": "everyone" },
+        { "component": "TextInput", "name": "team", "disabledWhen": { "op": "eq", "field": "audience", "value": "everyone" } },
+        { "component": "Select", "name": "reviewer_id", "readOnly": true },
+    ]))
+}
+
+#[test]
+fn fields_are_hidden_by_operation_and_by_conditions_over_the_defaults() {
+    let create = page_of("Halogen/Resources/Create", json!({ "resource": post_form() }));
+    create
+        .assert_form_field_hidden("canonical_url")
+        .assert_form_field_hidden("created_at")
+        .assert_form_field_hidden("published_at")
+        .assert_form_field_disabled("team")
+        .assert_form_field_disabled("canonical_url")
+        .assert_form_field_read_only("reviewer_id")
+        .assert_form_field_does_not_exist("featured")
+        .assert_form_field_visible("title")
+        .assert_form_field_visible("user_id")
+        .assert_form_field_visible("team")
+        .assert_form_field_enabled("published")
+        .assert_form_field_enabled("reviewer_id");
+}
+
+#[test]
+fn an_edit_page_starts_from_the_record() {
+    let record = json!({ "id": 1, "published": true, "audience": "team", "canonical_url": "https://a.test" });
+    let edit = page_of(
+        "Halogen/Resources/Edit",
+        json!({ "resource": post_form(), "record": record }),
+    );
+    edit.assert_form_field_hidden("user_id")
+        .assert_form_field_disabled("published")
+        .assert_form_field_disabled("canonical_url")
+        .assert_form_field_visible("created_at")
+        .assert_form_field_visible("canonical_url")
+        .assert_form_field_enabled("team")
+        // A disabled switch submits nothing, so the picker it shows is hidden.
+        .assert_form_field_hidden("published_at");
+}
+
+#[test]
+fn values_start_as_the_browsers_form_store_gives_them() {
+    let form = form(json!([
+        { "component": "TextInput", "name": "title" },
+        { "component": "TextInput", "name": "subtitle", "nullable": true },
+        { "component": "TextInput", "name": "views", "type": "number" },
+        { "component": "TagsInput", "name": "tags" },
+        { "component": "TextInput", "name": "slug", "hiddenWhen": { "op": "eq", "field": "title", "value": "" } },
+        { "component": "TextInput", "name": "lede", "hiddenWhen": { "op": "eq", "field": "subtitle", "value": "" } },
+        { "component": "TextInput", "name": "rank", "visibleWhen": { "op": "eq", "field": "views", "value": 3 } },
+        { "component": "TextInput", "name": "topic", "hiddenWhen": { "op": "filled", "field": "tags" } },
+    ]));
+    page_of("Halogen/Resources/Create", json!({ "resource": form }))
+        .assert_form_field_hidden("slug")
+        .assert_form_field_visible("lede")
+        .assert_form_field_hidden("rank")
+        .assert_form_field_visible("topic");
+    let record = json!({ "id": 1, "title": "Hi", "subtitle": "", "views": "3", "tags": null });
+    page_of("Halogen/Resources/Edit", json!({ "resource": form, "record": record }))
+        .assert_form_field_visible("slug")
+        .assert_form_field_visible("lede")
+        .assert_form_field_visible("rank");
+}
+
+#[test]
+fn a_number_inputs_text_reads_as_the_browser_reads_it() {
+    assert_eq!(number_value(" 42 "), json!(42));
+    assert_eq!(number_value("1.5"), json!(1.5));
+    assert_eq!(number_value(""), Value::Null);
+    assert_eq!(number_value("abc"), json!("abc"));
+    assert_eq!(number_value("9007199254740993"), json!("9007199254740993"));
+}
+
+#[test]
+#[should_panic(expected = "expected the form to hide the field `title` on the create page, but it shows it")]
+fn a_shown_field_is_not_hidden() {
+    page_of("Halogen/Resources/Create", json!({ "resource": post_form() })).assert_form_field_hidden("title");
+}
+
+#[test]
+#[should_panic(expected = "expected the form to have the field `featured`")]
+fn a_hidden_field_must_be_in_the_form() {
+    page_of("Halogen/Resources/Create", json!({ "resource": post_form() })).assert_form_field_hidden("featured");
+}
+
+/// The cases that every resolver of the conditions shares (`FieldStates::resolve` and `resolveFields`).
+#[test]
+fn conditions_settle_as_the_shared_cases_do() {
+    #[derive(serde::Deserialize)]
+    struct Case {
+        name: String,
+        fields: Vec<Value>,
+        values: Map<String, Value>,
+        excluded: Option<Vec<String>>,
+        unsettled: Option<Vec<String>>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Fixture {
+        cases: Vec<Case>,
+    }
+    let fixture: Fixture = serde_json::from_str(include_str!(
+        "../../../../halogen-schema/fixtures/field-state-cases.json"
+    ))
+    .unwrap();
+    for case in fixture.cases {
+        let components = Value::Array(case.fields);
+        let form = FormState::new(&components, Operation::Create, Some(&case.values));
+        let names = |filter: &dyn Fn(&str) -> bool| -> Vec<String> {
+            form.fields
+                .iter()
+                .filter_map(|field| field["name"].as_str())
+                .filter(|name| filter(name))
+                .map(str::to_owned)
+                .collect()
+        };
+        match case.unsettled {
+            Some(unsettled) => assert_eq!(names(&|name| form.unsettled.contains(name)), unsettled, "{}", case.name),
+            None => {
+                assert!(form.unsettled.is_empty(), "{}", case.name);
+                let excluded = names(&|name| form.is_hidden(name) || form.is_disabled(name));
+                assert_eq!(Some(excluded), case.excluded, "{}", case.name);
+            }
+        }
+    }
+}
+
+#[test]
+fn no_form_errors_are_read_from_the_errors_prop() {
+    page(json!({ "errors": {} })).assert_has_no_form_errors();
+}
+
+#[test]
+#[should_panic(expected = "expected the form to have no errors, but it has errors on [\"title\"]")]
+fn an_error_fails_the_assertion_of_none() {
+    page(json!({ "errors": { "title": "Required." } })).assert_has_no_form_errors();
+}
+
+#[test]
+fn record_abilities_come_from_the_list() {
+    page(json!({ "can": { "1": ["view", "update"], "2": [] } }))
+        .assert_record_allowed(RecordAbility::Update, 1)
+        .assert_record_forbidden(RecordAbility::Delete, 1)
+        .assert_record_forbidden(RecordAbility::View, 2);
+}
+
+#[test]
+#[should_panic(
+    expected = "expected the user to be forbidden to update the record `1`, but they may [\"view\", \"update\"]"
+)]
+fn an_allowed_ability_is_not_forbidden() {
+    page(json!({ "can": { "1": ["view", "update"] } })).assert_record_forbidden(RecordAbility::Update, 1);
+}
+
+struct Publish;
+
+impl ActionName for Publish {
+    const NAME: &'static str = "publish";
+}
+
+struct Archive;
+
+impl ActionName for Archive {
+    const NAME: &'static str = "archive";
+}
+
+#[test]
+fn record_actions_are_found_on_the_list_and_on_the_record_page() {
+    page(json!({ "recordActions": { "1": { "publish": { "disabled": true } }, "2": {} } }))
+        .assert_record_action_visible::<Publish>(1)
+        .assert_record_action_hidden::<Archive>(1)
+        .assert_record_action_hidden::<Publish>(2);
+    page_of(
+        "Halogen/Resources/Edit",
+        json!({ "resource": form(json!([])), "record": { "id": 1 }, "actionStates": { "archive": {} } }),
+    )
+    .assert_record_action_visible::<Archive>(1)
+    .assert_record_action_hidden::<Publish>(1);
+}
+
+#[test]
+#[should_panic(expected = "expected the page of the record `2`, but it's of `1`")]
+fn a_record_page_shows_the_actions_of_its_record_only() {
+    page_of(
+        "Halogen/Resources/Edit",
+        json!({ "resource": form(json!([])), "record": { "id": 1 }, "actionStates": {} }),
+    )
+    .assert_record_action_hidden::<Publish>(2);
+}
+
+#[test]
+#[should_panic(expected = "expected the record `1` to show the action `archive`, but it shows [\"publish\"]")]
+fn a_hidden_action_names_the_shown_ones() {
+    page(json!({ "recordActions": { "1": { "publish": {} } } })).assert_record_action_visible::<Archive>(1);
+}
+
+#[test]
+fn a_failure_tells_the_status_message_component_and_url_first_without_the_shared_props() {
+    let body = json!({
+        "component": "Halogen/Error",
+        "props": {
+            "error": { "status": 403, "message": "Only editors change the settings." },
+            "translations": { "actions.delete": "Delete" },
+            "panel": { "path": "/admin" },
+            "head": ["<title>Forbidden</title>"],
+            "auth": { "user": null },
+        },
+        "url": "/admin/settings",
+        "version": "1",
+    });
+    let page = AssertableHalogenPage::unchecked(AssertablePage::from_body(&body.to_string()), StatusCode::FORBIDDEN);
+    let failure = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        page.component("Halogen/Pages/Show");
+    }))
+    .expect_err("the component differs");
+    let message = failure.downcast_ref::<String>().expect("a formatted message");
+    let mut lines = message.lines();
+    assert_eq!(lines.next(), Some("403 Forbidden: Only editors change the settings."));
+    assert_eq!(lines.next(), Some("`Halogen/Error` at /admin/settings"));
+    assert_eq!(
+        lines.nth(1),
+        Some("expected the Halogen page `Halogen/Pages/Show`, but it's `Halogen/Error`")
+    );
+    assert!(message.contains("\"auth\""), "{message}");
+    for shared in ["actions.delete", "/admin\"", "<title>"] {
+        assert!(!message.contains(shared), "{message}");
+    }
+}
+
+fn read(component: &str, props: Value) -> AssertableHalogenPage {
+    let body = json!({ "component": component, "props": props, "url": "/admin", "version": "1" });
+    AssertableHalogenPage::new(AssertablePage::from_body(&body.to_string()), StatusCode::OK)
+}
+
+#[test]
+fn a_page_reads_as_its_props_type_beside_the_frameworks_props() {
+    read(
+        "Halogen/Auth/Login",
+        json!({ "url": "/admin/login", "auth": { "user": null }, "errors": {}, "head": ["<title>Log in</title>"] }),
+    );
+    read(
+        "Halogen/Resources/Index",
+        json!({ "widget:posts-overview": { "total": 3 } }),
+    );
+    read("Reports/Show", json!({ "anything": true }));
+}
+
+#[test]
+#[should_panic(
+    expected = "expected the page's props as `AuthLoginProps` names them, but unknown field `requestPasswordResetUri`"
+)]
+fn a_renamed_prop_fails_the_page() {
+    read(
+        "Halogen/Auth/Login",
+        json!({ "requestPasswordResetUri": "/admin/forgot-password" }),
+    );
+}
+
+#[test]
+#[should_panic(
+    expected = "expected the page's props as `ResourcesIndexProps` names them, but unknown field `relationManager:posts`"
+)]
+fn a_prop_that_the_page_has_not_fails_it() {
+    read("Halogen/Resources/Index", json!({ "relationManager:posts": {} }));
+}
+
+#[test]
+#[should_panic(expected = "expected the page's props as `ResourcesEditProps` names them, but invalid type")]
+fn a_prop_of_another_type_fails_the_page() {
+    read("Halogen/Resources/Edit", json!({ "canView": "yes" }));
+}
+
+#[test]
+fn a_toast_is_asserted_by_its_status_and_title_among_the_others_or_its_absence() {
+    let body = |flash: Value| json!({ "component": "Halogen/Resources/Index", "props": {}, "url": "/admin/posts", "version": "1", "flash": flash });
+    let page =
+        |flash| AssertableHalogenPage::unchecked(AssertablePage::from_body(&body(flash).to_string()), StatusCode::OK);
+    page(json!({ "toasts": [{ "title": "Sent.", "status": "info" }, { "title": "Saved.", "status": "success" }] }))
+        .assert_notified(Status::Info, "Sent.")
+        .assert_notified(Status::Success, "Saved.");
+    page(json!({ "toasts": [{ "title": "Gone.", "status": "danger" }] })).assert_action_halted();
+    page(json!({})).assert_not_notified();
+}
+
+#[test]
+#[should_panic(expected = "expected the action to halt with a danger toast, but the page shows")]
+fn a_success_is_not_a_halt() {
+    let body = json!({
+        "component": "Halogen/Resources/Index", "props": {}, "url": "/admin/posts", "version": "1",
+        "flash": { "toasts": [{ "title": "Saved.", "status": "success" }] },
+    });
+    AssertableHalogenPage::unchecked(AssertablePage::from_body(&body.to_string()), StatusCode::OK)
+        .assert_action_halted();
+}
+
+#[test]
+fn a_record_action_is_disabled_with_its_tooltip() {
+    page(json!({ "recordActions": { "1": { "publish": { "disabled": true, "tooltip": "Not yours." }, "archive": {} } } }))
+        .assert_record_action_disabled::<Publish>(1, Some("Not yours."))
+        .assert_record_action_enabled::<Archive>(1);
+}
+
+#[test]
+#[should_panic(
+    expected = "expected the action `publish` of the record `1` to have the tooltip None, but it has Some(\"Not yours.\")"
+)]
+fn a_disabled_actions_tooltip_is_compared() {
+    page(json!({ "recordActions": { "1": { "publish": { "disabled": true, "tooltip": "Not yours." } } } }))
+        .assert_record_action_disabled::<Publish>(1, None);
+}
+
+#[test]
+fn actions_are_found_in_groups_with_their_label_and_color() {
+    let toolbar = json!([{ "group": [{ "name": "publish", "label": "Publish", "color": "success" }] }]);
+    page(json!({
+        "resource": { "table": { "toolbarActions": toolbar } },
+        "bulkActions": { "1": ["publish"], "2": [] },
+    }))
+    .assert_bulk_action_visible::<Publish>()
+    .assert_bulk_action_hidden::<Archive>()
+    .assert_action_has_label::<Publish>("Publish")
+    .assert_action_has_color::<Publish>(Color::Success);
+    page(json!({ "resource": { "table": { "toolbarActions": toolbar } }, "bulkActions": {} }))
+        .assert_bulk_action_hidden::<Publish>();
+}
+
+#[test]
+fn header_and_page_actions_are_shown_by_their_states() {
+    page_of(
+        "Halogen/Resources/Edit",
+        json!({ "headerActions": [{ "name": "publish" }, { "name": "archive" }], "actionStates": { "publish": {} } }),
+    )
+    .assert_header_action_visible::<Publish>()
+    .assert_header_action_hidden::<Archive>();
+    page_of(
+        "Halogen/Pages/Show",
+        json!({ "page": { "headerActions": [{ "name": "archive" }] } }),
+    )
+    .assert_page_action_visible::<Archive>()
+    .assert_page_action_hidden::<Publish>();
+}
+
+#[test]
+fn entries_are_found_in_the_view_pages_infolist_with_their_states() {
+    let infolist = json!({ "components": [
+        { "component": "TextEntry", "name": "title" },
+        { "component": "TextEntry", "name": "created_at", "hiddenOn": ["view"] },
+        { "component": "Section", "lazy": "activity", "children": [{ "component": "TextEntry", "name": "word_count" }] },
+    ] });
+    let view = page_of(
+        "Halogen/Resources/View",
+        json!({
+            "resource": { "infolist": infolist, "form": { "components": [] } },
+            "record": { "title": "Hello" },
+        }),
+    );
+    view.assert_infolist_entry_exists("word_count")
+        .assert_infolist_entry_hidden("created_at")
+        .assert_infolist_entry_state("title", "Hello");
+}
+
+#[test]
+#[should_panic(
+    expected = "whose lazy section loads once it shows: assert on `lazyEntries.activity.values.word_count` of `reload_only(&[\"lazyEntries.activity\"])`"
+)]
+fn a_lazy_entrys_state_waits_for_its_section() {
+    let infolist = json!({ "components": [
+        { "component": "Section", "lazy": "activity", "children": [{ "component": "TextEntry", "name": "word_count" }] },
+    ] });
+    page_of(
+        "Halogen/Resources/View",
+        json!({ "resource": { "infolist": infolist }, "record": {} }),
+    )
+    .assert_infolist_entry_state("word_count", 3);
+}
+
+#[test]
+#[should_panic(expected = "expected the page to have the entry `views`, but it has [\"title\"]")]
+fn a_missing_entry_names_the_entries_there_are() {
+    let form = json!({ "components": [
+        { "component": "TextInput", "name": "slug" },
+        { "component": "TextEntry", "name": "title" },
+    ] });
+    page_of("Halogen/Resources/Edit", json!({ "resource": { "form": form } })).assert_infolist_entry_exists("views");
+}

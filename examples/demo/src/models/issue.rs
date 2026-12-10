@@ -86,8 +86,6 @@ pub struct Issue {
     pub publication: BelongsTo<Publication>,
 }
 
-halogen::columns!(Issue);
-
 /// The editors compose and send the newsletter; everyone else reads it.
 pub struct IssuePolicy;
 

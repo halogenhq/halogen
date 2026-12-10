@@ -59,7 +59,7 @@ struct StoreExport {
 /// long enough for it to change.
 ///
 /// [`ExportBulkAction`]: crate::export::ExportBulkAction
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(slug)): Params<Segments<String>>,
@@ -67,10 +67,11 @@ pub async fn store<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
     // A cluster's resource answers under the cluster's prefix, and its links carry its whole slug.
-    let slug = resource.slug().to_owned();
-    if !resource.can(&user, ResourceAbility::Export).await? {
+    let slug = resource.identity().slug().to_owned();
+    if !resource.authorization().can(&user, ResourceAbility::Export).await? {
         return Err(laravel::abort(403));
     }
+    let exports = resource.exports().ok_or_else(|| laravel::abort(404))?;
     super::resources::refuse_read_only(&**resource, &user, "export", super::resources::Run::NoRecord).await?;
     request.load_input().await?;
     let input: Map<String, Value> = request.parse()?;
@@ -79,13 +80,13 @@ pub async fn store<U: PanelUser, I: PanelId>(
     throttle(&panel, &format!("halogen.exports:{}", owner(&user)), START_LIMIT).await?;
     let query_string = input.query.unwrap_or_default();
     let export_request = ExportRequest {
-        query: TableQuery::parse(&query_string).with_defaults(&resource.schema().table, &query_string),
+        query: TableQuery::parse(&query_string).with_defaults(&resource.schema().declared().table, &query_string),
         columns: input.columns,
         format: input.format,
         keys: input.keys,
         except: input.except,
     };
-    let export = resource
+    let export = exports
         .export(&user, export_request.clone())
         .await?
         .ok_or_else(|| laravel::abort(404))?;
@@ -120,7 +121,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
     }
     panel.access.check(&user).await?.authorize()?;
     let queued = export.into_queued(&slug, &user, panel.files_disk.as_deref());
-    resource.queue_export(&user, queued).await?;
+    exports.queue_export(&user, queued).await?;
     Notification::new(panel.trans("exports.queued.title", &[]))
         .body(panel.trans("exports.queued.body", &[]))
         .status(Status::Info)
@@ -133,7 +134,7 @@ fn stream_key(token: &str) -> String {
     format!("halogen.exports.stream:{token}")
 }
 
-pub mod streams {
+pub(crate) mod streams {
     use crate::PanelId;
     use crate::tenancy::Segments;
     use laravel::cache;
@@ -150,7 +151,7 @@ pub mod streams {
     /// for the user who started the export: a second visit, another user's or one through another
     /// resource's URL is a `404`. The records are read again, in the user's scope, under the policy's
     /// export ability, and the panel's access rule is checked before the first byte.
-    pub async fn show<U: PanelUser, I: PanelId>(
+    pub(crate) async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, token))): Params<Segments<(String, String)>>,
@@ -167,6 +168,8 @@ pub mod streams {
         }
         let resource = panel.find(&slug)?;
         let export = resource
+            .exports()
+            .ok_or_else(|| laravel::abort(404))?
             .export(&user, pending.request)
             .await?
             .ok_or_else(|| laravel::abort(404))?;
@@ -183,7 +186,7 @@ pub mod streams {
     }
 }
 
-pub mod files {
+pub(crate) mod files {
     use crate::PanelId;
     use crate::panel::AnyPanel;
     use crate::tenancy::Segments;
@@ -206,7 +209,7 @@ pub mod files {
     /// of the notification that the export sent. The file sits in the user's own directory for the
     /// resource, so that another user's file is a `404`, as is one of a resource whose records the user
     /// may no longer export, even through the URL of a resource whose records they may.
-    pub async fn show<U: PanelUser, I: PanelId>(
+    pub(crate) async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, file))): Params<Segments<(String, String)>>,
@@ -218,15 +221,22 @@ pub mod files {
             Some((id, "xlsx")) if is_id(id) => ExportFormat::Xlsx,
             _ => return Err(laravel::abort(404)),
         };
-        if !resource.can(&user, ResourceAbility::Export).await? {
+        if !resource.authorization().can(&user, ResourceAbility::Export).await? {
             return Err(laravel::abort(404));
         }
-        let path = file_path(&origin_owner(&owner(&user), &Origin::current()), resource.slug(), &file);
+        let path = file_path(
+            &origin_owner(&owner(&user), &Origin::current()),
+            resource.identity().slug(),
+            &file,
+        );
         if let Some(expired) = expired(&panel, &path) {
             return Ok(expired);
         }
         let download = download(
-            resource.export_file_disk().or(panel.files_disk.as_deref()),
+            resource
+                .exports()
+                .and_then(|exports| exports.export_file_disk())
+                .or(panel.files_disk.as_deref()),
             &path,
             format!("{slug}.{}", format.extension()),
         )

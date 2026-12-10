@@ -57,7 +57,7 @@ impl OrderResource {
 
 The macro declares `pub struct OrderResource` and implements `halogen::Resource`. Register it with `.resource::<OrderResource>()`. Registration builds its schema and collects configuration problems for the panel's boot report.
 
-`form` and `table` are required. Other recognized methods configure resource behavior; ordinary methods remain available as application helpers. A near miss on a recognized name is a compile error:
+`form` and `table` are required. Other recognized methods configure resource behavior; ordinary methods stay available as application helpers. A near miss on a recognized name is a compile error:
 
 ```text
 `rule` isn't a function that the resource reads: did you mean `rules`?
@@ -106,7 +106,7 @@ Flags take no value: write `simple`, rather than `simple = true`. Duplicate argu
 
 ### `model`
 
-Select the model whose typed columns bind the form and table. Declare columns through `halogen::columns!`. The model's route key determines record URLs, and an unparseable key answers `404`.
+Select the Laravel for Rust `#[model]` struct whose typed columns bind the form and table, such as `Order::number`. The model needs no other declaration. Its route key determines record URLs, and an unparseable key answers `404`.
 
 Boot rejects forms that can omit required create columns unless a [replacement create](replacing-writes.md) supplies the record itself.
 
@@ -307,7 +307,7 @@ Each header function takes and returns `Actions<Self>`. [Place actions on pages]
 | `global_search_result_url(record: &M) -> Option<String>` | The View page the policy allows, else the edit page |
 | `global_search_result_actions() -> Vec<UrlAction<M>>` | None |
 
-These functions require global search attributes and remain synchronous.
+These functions require global search attributes and stay synchronous.
 
 ### Other views, titles and access
 
@@ -383,6 +383,16 @@ missing `model`: expected `#[halogen::resource(model = Post, policy = PostPolicy
 Supply the model and policy types.
 
 `#[halogen::resource(model = Order, policy = OrderPolicy)]`
+
+### A `model` that isn't a model
+
+```text
+error[E0277]: the trait bound `Draft: Model` is not satisfied
+```
+
+The type named by `model` lacks Laravel for Rust's `#[model]` attribute. Add `#[model]` to its struct, or name the model the resource manages.
+
+`model = Order`
 
 ### A string for an icon
 

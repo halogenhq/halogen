@@ -164,7 +164,7 @@ where
         .from(&create_url)
         .await;
     smoke.saved(&created, "a create of the deleted record's values", |to| {
-        match smoke.resource.is_simple() {
+        match smoke.resource.identity().is_simple() {
             true => to == create_url,
             false => (to == index_url || to.starts_with(&format!("{index_url}/"))) && to != create_url,
         }
@@ -217,7 +217,7 @@ where
     R::Model: Serialize,
 {
     fn slug(&self) -> &str {
-        self.resource.slug()
+        self.resource.identity().slug()
     }
 
     fn panel(&self) -> TestPanel<'a, R::User> {
@@ -227,7 +227,7 @@ where
     /// The component of the resource's page `name`, `Create` or `Edit`, or of its list, whose modal
     /// creates and edits a simple resource's records.
     fn page(&self, name: &str) -> &'static str {
-        match (self.resource.is_simple(), name) {
+        match (self.resource.identity().is_simple(), name) {
             (true, _) => "Halogen/Resources/Index",
             (false, "Create") => "Halogen/Resources/Create",
             (false, _) => "Halogen/Resources/Edit",
@@ -237,10 +237,10 @@ where
     /// The abilities that the policy denies `user`, on `record` for those of a record.
     async fn denied_abilities(&self, user: &R::User, record: &R::Model) -> laravel::Result<Vec<&'static str>> {
         let mut denied = Vec::new();
-        if !self.resource.can_view_any(Some(user)).await? {
+        if !self.resource.authorization().can_view_any(Some(user)).await? {
             denied.push("view_any");
         }
-        if !self.resource.can_create(user).await? {
+        if !self.resource.authorization().can_create(user).await? {
             denied.push("create");
         }
         for (ability, name) in [(RecordAbility::Update, "update"), (RecordAbility::Delete, "delete")] {
@@ -253,7 +253,7 @@ where
 
     /// The route key of `record`, as its URLs spell it.
     fn route_key(&self, record: &R::Model) -> laravel::Result<String> {
-        let name = self.resource.schema().record_route_key_name;
+        let name = self.resource.schema().declared().record_route_key_name;
         let key = match serde_json::to_value(record)?.get(&name) {
             Some(Value::String(key)) => key.clone(),
             Some(Value::Number(key)) => key.to_string(),

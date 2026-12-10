@@ -417,7 +417,7 @@ impl<A: PageAction<P>, P: PanelPage> Runner<P::User> for Typed<A, P> {
     }
 
     fn modal_for<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Option<Vec<schema::Component>>> {
-        Box::pin(super::modal_for(self.form.as_ref(), user))
+        Box::pin(super::run::modal_for(self.form.as_ref(), user))
     }
 
     fn run<'a>(
@@ -427,12 +427,13 @@ impl<A: PageAction<P>, P: PanelPage> Runner<P::User> for Typed<A, P> {
         relationships: &'a Relationships<'a, P::User>,
     ) -> BoxFuture<'a, ActionResult> {
         Box::pin(async move {
-            let (input, files) = super::validate_with_files(self.form.as_ref(), user, input, relationships).await?;
+            let (input, files) =
+                super::run::validate_with_files(self.form.as_ref(), user, input, relationships).await?;
             files.settle(A::handle(user, input).await).await
         })
     }
 
     fn upload_rules<'a>(&'a self, user: &'a P::User, path: &'a str) -> BoxFuture<'a, FileRules> {
-        Box::pin(super::modal_upload_rules(self.form.as_ref(), user, path))
+        Box::pin(super::run::modal_upload_rules(self.form.as_ref(), user, path))
     }
 }

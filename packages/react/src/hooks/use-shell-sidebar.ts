@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react';
-import { useIsBelow } from '@/components/patterns/use-breakpoint';
 import { useSidebar } from '@/components/ui/sidebar';
+import { useIsBelow } from '@/hooks/use-breakpoint';
 
 /**
  * How the panel's sidebar shows at the window's width. Below the panel's `sidebar.breakpoint`, `lg` unless set (D45),

@@ -38,7 +38,7 @@ const PENDING_ID_LENGTH: usize = 40;
 
 /// The user's answer on the consent page.
 #[laravel::input]
-pub struct ConsentAnswer {
+pub(crate) struct ConsentAnswer {
     /// The pending request's ID.
     request: String,
     /// Whether the user allowed the client.
@@ -56,7 +56,7 @@ pub struct ConsentAnswer {
 /// The consent page, `GET {panel}/oauth/authorize`. A request whose client or redirect URI can't be
 /// trusted shows an error and goes nowhere; any other wrong request goes back to the client with its
 /// error. A request within what the user granted the client before goes back with a code at once.
-pub async fn create<U: PanelUser, I: PanelId>(
+pub(crate) async fn create<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     request: Request,
@@ -136,7 +136,7 @@ pub async fn create<U: PanelUser, I: PanelId>(
 /// The user's answer, `POST {panel}/oauth/authorize`, which takes the pending request once. Deny, or
 /// Allow with no scope left ticked, sends `access_denied` back; Allow keeps the consent and sends a
 /// code for the scopes the user left, narrowed to the resources they chose.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     mut request: Request,
@@ -258,12 +258,12 @@ async fn resources<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Resu
     for resource in panel
         .resources
         .iter()
-        .filter(|resource| resource.parent_model().is_none())
+        .filter(|resource| resource.identity().parent_model().is_none())
     {
-        if resource.can_view_any(Some(user)).await? {
+        if resource.authorization().can_view_any(Some(user)).await? {
             resources.push(ConsentResource {
-                slug: resource.slug().to_owned(),
-                label: resource.navigation_label().to_owned(),
+                slug: resource.identity().slug().to_owned(),
+                label: resource.navigation().navigation_label().to_owned(),
             });
         }
     }

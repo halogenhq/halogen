@@ -6,7 +6,7 @@
 // (`MessageKey`), so a key counts as looked up wherever a literal spells it. Validation messages wait for
 // laravel-rust's translations (U7), so that a form never mixes languages, and the console speaks to the developer.
 import { readFileSync, readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
@@ -21,7 +21,7 @@ const sources = {
 // builders' defaults.
 const panelModules = ['auth', 'http', 'i18n', 'form', 'table', 'entries', 'export', 'import'];
 // Modules whose messages are the host's, such as an action's label, but which look up the panel's too.
-const lookupModules = ['action', 'activity_log', 'navigation.rs'];
+const lookupModules = ['action', 'activity_log', 'navigation'];
 
 const namingAttributes = new Set([
     'aria-label',
@@ -102,7 +102,8 @@ function lintReact(file) {
 }
 
 function lintRust(file, checkProse = true) {
-    // Unit tests assert on the catalog's English, so they are left out.
+    // Unit tests assert on the catalog's English, so they are left out, whether inline or in a module's `tests.rs`.
+    if (basename(file) === 'tests.rs') return;
     const code = readFileSync(file, 'utf8').split('#[cfg(test)]')[0];
     // An attribute that spans lines, such as a compiler diagnostic for the developer.
     let attribute = false;

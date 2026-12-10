@@ -18,7 +18,7 @@ help: the following other types implement trait `halogen::Text`
   | impl Text for PasswordHash {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::hash::PasswordHash`
 note: required by a bound in `halogen::form::TextInput::<M, V, S>::max_length`
- --> src/form/rules.rs
+ --> src/form/rules/modifiers.rs
   |
   |         impl<M $($(, $p)+)?> $ty<M $($(, $p)+)?> {
   |             /// Allows at most `max` characters.

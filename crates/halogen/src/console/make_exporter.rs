@@ -11,7 +11,7 @@ use super::stub;
 /// Let a model's resource export its list: a CSV file of the records that its search, filters and
 /// sort select, or an Excel workbook.
 #[command("make:halogen-exporter")]
-pub async fn make_exporter(
+pub(super) async fn make_exporter(
     /// The model whose resource exports, such as `Post`.
     #[arg(value_name = "MODEL")]
     name: Option<String>,
@@ -172,7 +172,7 @@ pub(super) mod tests {
                 "#[model]\npub struct Post {\n    pub id: i64,\n    pub category_id: Option<i64>,\n    pub title: \
                  String,\n    pub excerpt: Option<String>,\n    #[default]\n    pub published: bool,\n    \
                  #[serde(skip)]\n    pub secret: String,\n    pub created_at: Timestamp,\n\n    #[belongs_to]\n    \
-                 pub category: BelongsTo<Category>,\n}\n\nhalogen::columns!(Post);\n",
+                 pub category: BelongsTo<Category>,\n}\n",
             );
             scratch.write(
                 "src/admin/resources/posts.rs",

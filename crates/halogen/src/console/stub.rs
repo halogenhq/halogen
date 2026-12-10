@@ -11,7 +11,7 @@ use crate::model_column::label_for;
 /// A `#[belongs_to]` relation of a model, as `user` with its key in `user_id`, which a
 /// relationship select writes and a relationship filter constrains.
 #[derive(Debug)]
-pub struct Relation {
+pub(super) struct Relation {
     /// The relation, such as `user`.
     pub name: String,
     /// The model's column that holds the related record's key, such as `user_id`.
@@ -24,7 +24,7 @@ pub struct Relation {
 }
 
 /// What the resource is generated from.
-pub struct Resource<'a> {
+pub(super) struct Resource<'a> {
     pub model: &'a Model,
     /// The module that imports the model, such as `crate::models`.
     pub module: &'a str,
@@ -44,11 +44,11 @@ pub struct Resource<'a> {
 }
 
 /// The columns that the model fills in itself, which a form never writes.
-pub const MANAGED: [&str; 4] = ["id", "created_at", "updated_at", "deleted_at"];
+pub(super) const MANAGED: [&str; 4] = ["id", "created_at", "updated_at", "deleted_at"];
 
 impl Resource<'_> {
     /// The resource, from `stub`, the template `resource.rs.stub`.
-    pub fn render(&self, stub: &str) -> String {
+    pub(super) fn render(&self, stub: &str) -> String {
         let model = &self.model.name;
         let policy = format!("{model}Policy");
         let mut body = Body::new(self.model, self.module, self.relations, self.generate, &[]);
@@ -95,7 +95,7 @@ impl Resource<'_> {
 
 /// What a relation manager is generated from: the owner model's relation, such as `User::posts`, and
 /// its related model.
-pub struct RelationManager<'a> {
+pub(super) struct RelationManager<'a> {
     pub owner: &'a str,
     /// The modules that import the owner and the related model, such as `crate::models`.
     pub owner_module: &'a str,
@@ -114,12 +114,12 @@ pub struct RelationManager<'a> {
 
 impl RelationManager<'_> {
     /// The manager's type: `PostsRelationManager` for `posts`.
-    pub fn name(relation: &str) -> String {
+    pub(super) fn name(relation: &str) -> String {
         format!("{}RelationManager", relation.studly())
     }
 
     /// The relation manager, from `stub`, the template `relation-manager.rs.stub`.
-    pub fn render(&self, stub: &str) -> String {
+    pub(super) fn render(&self, stub: &str) -> String {
         let related = &self.related.name;
         let skip: Vec<&str> = self.foreign_key.into_iter().collect();
         let mut body = Body::new(self.related, self.related_module, self.relations, self.generate, &skip);
@@ -431,7 +431,7 @@ impl Body {
 
 /// A resource's `fn export` over `model`: the table's columns, and the model's `columns` that the
 /// table doesn't show, as a CSV file, or with `xlsx`, an Excel workbook.
-pub fn export_method(model: &str, columns: &[&str], xlsx: bool) -> String {
+pub(super) fn export_method(model: &str, columns: &[&str], xlsx: bool) -> String {
     let (file, delivery) = match xlsx {
         true => (
             "an Excel workbook",
@@ -463,14 +463,14 @@ pub fn export_method(model: &str, columns: &[&str], xlsx: bool) -> String {
 /// A column that an import writes through the form: its name, the related model's column that
 /// looks a relationship's record up, as `Category::name`, and whether a file must map it.
 #[derive(Debug, PartialEq, Eq)]
-pub struct ImportedColumn {
+pub(super) struct ImportedColumn {
     pub name: String,
     pub related: Option<String>,
     pub required: bool,
 }
 
 /// A resource's `fn import` over `model`, of `columns`.
-pub fn import_method(model: &str, columns: &[ImportedColumn]) -> String {
+pub(super) fn import_method(model: &str, columns: &[ImportedColumn]) -> String {
     let mut out =
         "    /// Rows of a CSV file, each written through the form as the create page writes it.\n".to_owned();
     out += &format!(
@@ -489,7 +489,7 @@ pub fn import_method(model: &str, columns: &[ImportedColumn]) -> String {
 }
 
 /// A policy that lets every panel user manage the model's records, and with `view`, view them.
-pub fn policy(stub: &str, model: &str, model_module: &str, user_module: &str, view: bool) -> String {
+pub(super) fn policy(stub: &str, model: &str, model_module: &str, user_module: &str, view: bool) -> String {
     let mut crate_uses: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     crate_uses.entry(model_module).or_default().insert(model);
     crate_uses.entry(user_module).or_default().insert("User");
@@ -514,7 +514,7 @@ pub fn policy(stub: &str, model: &str, model_module: &str, user_module: &str, vi
 }
 
 /// The policy method that authorizes a resource's View page with `view = true`.
-pub fn view_method(model: &str) -> String {
+pub(super) fn view_method(model: &str) -> String {
     format!("    pub fn view(_user: &User, _record: &{model}) -> bool {{\n        true\n    }}\n")
 }
 

@@ -32,7 +32,7 @@ const EXCERPT: usize = 140;
 /// The query string of a page of the discussion: the cursor of an older page, and the message that
 /// the reader saw last, which the unread count starts after.
 #[laravel::query]
-pub struct ThreadQuery {
+pub(crate) struct ThreadQuery {
     #[validate(max_length(26))]
     before: Option<String>,
     #[validate(max_length(26))]
@@ -41,7 +41,7 @@ pub struct ThreadQuery {
 
 /// The mention picker's search.
 #[laravel::query]
-pub struct MentionQuery {
+pub(crate) struct MentionQuery {
     #[default]
     #[validate(max_length(100))]
     search: String,
@@ -50,7 +50,7 @@ pub struct MentionQuery {
 #[laravel::input]
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase")]
-pub struct StoreMessage {
+pub(crate) struct StoreMessage {
     /// The message, as Markdown.
     #[validate(required, max_length(10000))]
     body: String,
@@ -65,7 +65,7 @@ pub struct StoreMessage {
 #[laravel::input]
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase")]
-pub struct UpdateMessage {
+pub(crate) struct UpdateMessage {
     /// The message's new text, as Markdown.
     #[validate(required, max_length(10000))]
     body: String,
@@ -75,7 +75,7 @@ pub struct UpdateMessage {
 }
 
 /// A page of a record's discussion: its newest messages, or those before `?before=`.
-pub async fn index<U: PanelUser, I: PanelId>(
+pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key))): Params<Segments<(String, String)>>,
@@ -86,7 +86,7 @@ pub async fn index<U: PanelUser, I: PanelId>(
 }
 
 /// Posts a message, or a reply, in a record's discussion.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key))): Params<Segments<(String, String)>>,
@@ -97,7 +97,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
 }
 
 /// The users whom a record's discussion may mention.
-pub async fn mentions<U: PanelUser, I: PanelId>(
+pub(crate) async fn mentions<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key))): Params<Segments<(String, String)>>,
@@ -108,7 +108,7 @@ pub async fn mentions<U: PanelUser, I: PanelId>(
 }
 
 /// Edits a message of a record's discussion.
-pub async fn update<U: PanelUser, I: PanelId>(
+pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, id))): Params<Segments<(String, String, String)>>,
@@ -119,7 +119,7 @@ pub async fn update<U: PanelUser, I: PanelId>(
 }
 
 /// Deletes a message of a record's discussion.
-pub async fn destroy<U: PanelUser, I: PanelId>(
+pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, id))): Params<Segments<(String, String, String)>>,
@@ -138,7 +138,7 @@ pub(crate) fn page_routes<P: Page, I: PanelId>(route: &mut Router, path: &str) {
 }
 
 /// A page of the page `P`'s discussion.
-pub async fn page_index<P: Page, I: PanelId>(
+pub(crate) async fn page_index<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     Query(query): Query<ThreadQuery>,
@@ -148,7 +148,7 @@ pub async fn page_index<P: Page, I: PanelId>(
 }
 
 /// Posts a message, or a reply, in the page `P`'s discussion.
-pub async fn page_store<P: Page, I: PanelId>(
+pub(crate) async fn page_store<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     Valid(input): Valid<StoreMessage>,
@@ -158,7 +158,7 @@ pub async fn page_store<P: Page, I: PanelId>(
 }
 
 /// The users whom the page `P`'s discussion may mention.
-pub async fn page_mentions<P: Page, I: PanelId>(
+pub(crate) async fn page_mentions<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     Query(query): Query<MentionQuery>,
@@ -168,7 +168,7 @@ pub async fn page_mentions<P: Page, I: PanelId>(
 }
 
 /// Edits a message of the page `P`'s discussion.
-pub async fn page_update<P: Page, I: PanelId>(
+pub(crate) async fn page_update<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     Params(Segments(id)): Params<Segments<String>>,
@@ -179,7 +179,7 @@ pub async fn page_update<P: Page, I: PanelId>(
 }
 
 /// Deletes a message of the page `P`'s discussion.
-pub async fn page_destroy<P: Page, I: PanelId>(
+pub(crate) async fn page_destroy<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     Params(Segments(id)): Params<Segments<String>>,

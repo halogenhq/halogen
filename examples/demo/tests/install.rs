@@ -197,7 +197,6 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
     assert!(resource.contains("use crate::policies::UserPolicy;"), "{resource}");
     let panel = skeleton.read("src/admin/mod.rs");
     assert!(panel.contains(".resource::<resources::UserResource>()"), "{panel}");
-    assert!(skeleton.read("src/models/user.rs").contains("halogen::columns!(User);"));
 
     let installed = skeleton.read("src/app.rs");
     app.command("halogen:install")
@@ -727,6 +726,6 @@ async fn make_halogen_exporter_and_importer_add_to_a_resource() {
     let _ = fs::remove_dir_all(&base);
     assert_eq!(resource, include_str!("fixtures/resources/users.rs"));
     let users = users::UserResource::new();
-    let importer = halogen::Resource::<User>::importer(&users).expect("the import");
+    let importer = halogen::ResourceImports::<User>::importer(&users).expect("the import");
     assert_eq!(importer.names(), ["name", "email", "email_verified_at"]);
 }

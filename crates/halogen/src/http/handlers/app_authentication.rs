@@ -40,7 +40,7 @@ struct PendingSecret {
 
 #[laravel::input]
 #[validate(authenticated)]
-pub struct ConfirmSecret {
+pub(crate) struct ConfirmSecret {
     #[validate(required)]
     code: String,
 }
@@ -48,14 +48,14 @@ pub struct ConfirmSecret {
 /// A current code from the app, or one of the user's recovery codes, which confirms a change.
 #[laravel::input]
 #[validate(authenticated)]
-pub struct Confirmation {
+pub(crate) struct Confirmation {
     code: Option<String>,
     recovery_code: Option<String>,
 }
 
 /// A new secret, `GET {panel}/multi-factor-authentication/app/create`, as JSON `{ secret, url }` that
 /// no cache keeps: the session keeps it, encrypted, for 10 minutes, until a code confirms it.
-pub async fn create<U: PanelUser, I: PanelId>(
+pub(crate) async fn create<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     session: Session,
@@ -83,7 +83,7 @@ pub async fn create<U: PanelUser, I: PanelId>(
 /// Turns app authentication on, `POST {panel}/multi-factor-authentication/app`, with a code of the
 /// secret that [`create`] made. With recovery codes, it flashes them once as `recoveryCodes`, which
 /// no page shows again.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(mut user): Authenticated<U>,
     mut request: Request,
@@ -121,7 +121,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
 
 /// Turns app authentication off, `DELETE {panel}/multi-factor-authentication/app`, with its recovery
 /// codes, once a current code or a recovery code confirms it.
-pub async fn destroy<U: PanelUser, I: PanelId>(
+pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(mut user): Authenticated<U>,
     mut request: Request,

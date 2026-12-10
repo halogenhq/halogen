@@ -1,20 +1,25 @@
-//! The bridge between builders and typed model columns and relations.
+//! Typed model columns and relations, as Halogen's builders take them.
 //!
-//! `halogen` builds without a database driver, so it can't name `laravel::model::Column` or
-//! `laravel::model::Relation`. The host implements [`ModelColumn`] for its models' columns and
-//! [`HasRelation`] for their relations with one [`columns!`](crate::columns) line per model. Fields
-//! such as `TextInput::new(Post::title)` bound the column's value type, and relation columns such as
-//! `TextColumn::count(Post::comments)` reach the related model through [`HasRelation`].
+//! A [`ModelColumn`] is a column of a model, such as `Post::title`, whose value type bounds the
+//! fields and columns that take it, as `TextInput::new(Post::title)` does, and [`HasRelation`] gives
+//! the related model of a relation, such as `Post::comments` in `TextColumn::count(Post::comments)`.
+//! Every `laravel::model::Model` has them, with the key, the query and the rules that the builders
+//! name, through the impls of this module: `halogen` enables laravel-rust's `database` feature and
+//! names no driver, which the host's driver feature completes. The unit tests implement the traits
+//! for stand-in models.
 
 use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use laravel::db::Json;
+use laravel::db::{Json, col};
 use laravel::hash::PasswordHash;
+use laravel::model::{Column, Model, Relation};
 use laravel::numeric::Decimal;
 use laravel::time::{Timestamp, civil};
-use laravel::validation::Rule;
+use laravel::validation::{DatabaseRules, Exists, Rule, Unique};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::resource::BoxFuture;
@@ -23,7 +28,6 @@ use crate::resource::BoxFuture;
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a column of `{M}`",
     label = "expected a column of `{M}`",
-    note = "a model's columns reach Halogen's builders through one `halogen::columns!(Post);` line next to the model",
     note = "a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`"
 )]
 pub trait ModelColumn<M> {
@@ -39,6 +43,14 @@ pub trait ModelColumn<M> {
     /// the input's keys such columns of the resource's model.
     fn is_extra_input(&self) -> bool {
         false
+    }
+}
+
+impl<M: Model, T: 'static> ModelColumn<M> for Column<M, T> {
+    type Value = T;
+
+    fn name(&self) -> &'static str {
+        Column::name(self)
     }
 }
 
@@ -82,338 +94,8 @@ macro_rules! tuple_columns {
 
 crate::form::tuples!(tuple_columns);
 
-/// Binds the typed columns and the relations of one or more models to Halogen's builders. Write it
-/// next to the model:
-///
-/// ```ignore
-/// #[model]
-/// pub struct Post { /* .. */ }
-///
-/// halogen::columns!(Post);
-/// ```
-#[macro_export]
-macro_rules! columns {
-    ($($model:ty),+ $(,)?) => {
-        $(
-            impl<T: 'static> $crate::ModelColumn<$model> for ::laravel::model::Column<$model, T> {
-                type Value = T;
-
-                fn name(&self) -> &'static str {
-                    ::laravel::model::Column::name(self)
-                }
-            }
-
-            impl<R: ::laravel::model::Relation<$model>> $crate::HasRelation<R> for $model {
-                type Related = <R as ::laravel::model::Relation<$model>>::Related;
-            }
-
-            impl $crate::macro_support::HasUniqueRule for $model {
-                type Unique = ::laravel::validation::Unique;
-            }
-
-            impl<T> $crate::macro_support::HasExistsRule<$model> for ::laravel::model::Column<$model, T>
-            where
-                T: $crate::json::DeserializeOwned + ::core::convert::Into<::laravel::db::Value<'static>> + 'static,
-            {
-                type Exists = ::laravel::validation::Exists;
-
-                fn exists_rule(self) -> ::laravel::validation::Exists {
-                    <::laravel::validation::Rule as ::laravel::validation::DatabaseRules>::exists(self)
-                }
-            }
-
-            impl $crate::macro_support::HasQuery for $model {
-                type Query = ::laravel::db::Builder<$model>;
-            }
-
-            impl $crate::macro_support::HasKey for $model {
-                type Key = <$model as ::laravel::model::Model>::Key;
-
-                const KEY_COLUMN: &'static str = ::laravel::model::Column::name(&<$model as ::laravel::model::Model>::META.key);
-            }
-
-            impl $crate::macro_support::StoredRecords for $model {
-                fn stored(
-                    key: $crate::json::Value,
-                ) -> $crate::macro_support::BoxFuture<'static, ::core::option::Option<$crate::json::Value>> {
-                    ::std::boxed::Box::pin(async move {
-                        let key: <$model as ::laravel::model::Model>::Key = $crate::json::from_value(key)?;
-                        let record = <$model>::query().find(key).await?;
-                        ::core::result::Result::Ok(record.map($crate::json::to_value).transpose()?)
-                    })
-                }
-
-                fn stored_count() -> $crate::macro_support::BoxFuture<'static, u64> {
-                    ::std::boxed::Box::pin(async move { <$model>::query().count().await })
-                }
-            }
-
-            impl $crate::widgets::Aggregates for $model {
-                fn model_name() -> &'static str {
-                    <$model as ::laravel::model::Model>::META.name
-                }
-
-                fn table() -> &'static str {
-                    <$model as ::laravel::model::Model>::META.table
-                }
-
-                fn key() -> &'static str {
-                    ::laravel::model::Column::name(&<$model as ::laravel::model::Model>::META.key)
-                }
-
-                fn query() -> ::laravel::db::Builder<$model> {
-                    <$model>::query()
-                }
-
-                fn within(
-                    query: ::laravel::db::Builder<$model>,
-                    date: &'static str,
-                    from: ::laravel::time::Timestamp,
-                    to: ::laravel::time::Timestamp,
-                ) -> ::laravel::db::Builder<$model> {
-                    let table = <$model as ::laravel::model::Model>::META.table;
-                    let date = ::laravel::db::col(::std::format!("{table}.{date}"));
-                    query.filter(date.clone().ge(from)).filter(date.lt(to))
-                }
-
-                fn aggregate(
-                    query: ::laravel::db::Builder<$model>,
-                    aggregate: $crate::widgets::Aggregate,
-                ) -> $crate::macro_support::BoxFuture<'static, $crate::json::Value> {
-                    use ::laravel::numeric::Decimal;
-                    use $crate::widgets::{Function, Number};
-                    let table = <$model as ::laravel::model::Model>::META.table;
-                    let column = ::laravel::db::col(::std::format!("{table}.{}", aggregate.column));
-                    // Whole numbers and decimals read as a `Decimal`, which holds the sum of `u64`s
-                    // and the digits of a `DECIMAL` exactly on every driver.
-                    ::std::boxed::Box::pin(async move {
-                        let number = aggregate.number;
-                        let value = match (aggregate.function, number) {
-                            (Function::Count, _) => $crate::json::to_value(query.count().await?)?,
-                            (Function::Avg, _) => $crate::json::to_value(query.avg(column).await?)?,
-                            (Function::Sum, Number::Float) => $crate::json::to_value(query.sum::<f64>(column).await?)?,
-                            (Function::Min, Number::Float) => $crate::json::to_value(query.min::<f64>(column).await?)?,
-                            (Function::Max, Number::Float) => $crate::json::to_value(query.max::<f64>(column).await?)?,
-                            (Function::Sum, _) => number.to_json(query.sum::<Decimal>(column).await?),
-                            (Function::Min, _) => number.to_json(query.min::<Decimal>(column).await?),
-                            (Function::Max, _) => number.to_json(query.max::<Decimal>(column).await?),
-                        };
-                        ::core::result::Result::Ok(value)
-                    })
-                }
-
-                fn trend(
-                    query: ::laravel::db::Builder<$model>,
-                    aggregate: $crate::widgets::Aggregate,
-                    date: &'static str,
-                    interval: $crate::widgets::Interval,
-                    from: ::laravel::time::Timestamp,
-                    to: ::laravel::time::Timestamp,
-                ) -> $crate::macro_support::BoxFuture<'static, ::std::vec::Vec<$crate::widgets::TrendRow>> {
-                    use ::laravel::db::{Builder, Decode, Driver, Expr, col};
-                    use ::laravel::numeric::Decimal;
-                    use ::laravel::time::civil::Date;
-                    use $crate::widgets::{Function, Interval, Number, TrendRow};
-
-                    // The hour or the minute of `date`, the column `column` of `table`, as an
-                    // integer: `Expr` reads a date's calendar parts alone, so the driver's own
-                    // function reads a time's.
-                    fn part(driver: Driver, table: &str, column: &str, part: &str) -> Expr {
-                        use ::laravel::db::AssertSqlSafe;
-                        let sql = match driver {
-                            Driver::Postgres => ::std::format!("extract({part} from \"{table}\".\"{column}\")::integer"),
-                            Driver::MySql | Driver::MariaDb => ::std::format!("{part}(`{table}`.`{column}`)"),
-                            Driver::Sqlite => {
-                                let format = if part == "hour" { "%H" } else { "%M" };
-                                ::std::format!("cast(strftime('{format}', \"{table}\".\"{column}\") as integer)")
-                            }
-                        };
-                        ::laravel::db::expr(::laravel::db::raw!(AssertSqlSafe(sql)))
-                    }
-
-                    // Each bucket by its first moment: the calendar date, its hour and minute, or its
-                    // year and month, which `Expr::date`, `year` and `month` read alike on every
-                    // driver.
-                    async fn buckets<T: Decode + ::core::marker::Send + 'static>(
-                        query: Builder,
-                        interval: Interval,
-                        time: [Expr; 2],
-                        date: Expr,
-                        value: Expr,
-                        count: Expr,
-                        number: fn(T) -> f64,
-                    ) -> ::laravel::Result<::std::vec::Vec<TrendRow>> {
-                        type Rows<K, T> = ::std::vec::Vec<(K, ::core::option::Option<T>, ::core::option::Option<i64>)>;
-                        let (value, count) = (value.alias("aggregate"), count.alias("rows"));
-                        let [hour, minute] = time;
-                        let rows: ::std::vec::Vec<(::laravel::time::civil::DateTime, ::core::option::Option<T>, ::core::option::Option<i64>)> = match interval {
-                            Interval::Minute => {
-                                let day = date.date();
-                                let rows: ::std::vec::Vec<(Date, i64, i64, ::core::option::Option<T>, ::core::option::Option<i64>)> = query
-                                    .select((day.clone().alias("bucket"), hour.clone().alias("hour"), minute.clone().alias("minute"), value, count))
-                                    .group_by([day, hour, minute])
-                                    .get()
-                                    .await?;
-                                rows.into_iter()
-                                    .map(|(day, hour, minute, value, count)| {
-                                        ::core::result::Result::Ok((day.at(hour.try_into()?, minute.try_into()?, 0, 0), value, count))
-                                    })
-                                    .collect::<::laravel::Result<::std::vec::Vec<_>>>()?
-                            }
-                            Interval::Hour => {
-                                let day = date.date();
-                                let rows: ::std::vec::Vec<(Date, i64, ::core::option::Option<T>, ::core::option::Option<i64>)> = query
-                                    .select((day.clone().alias("bucket"), hour.clone().alias("hour"), value, count))
-                                    .group_by([day, hour])
-                                    .get()
-                                    .await?;
-                                rows.into_iter()
-                                    .map(|(day, hour, value, count)| ::core::result::Result::Ok((day.at(hour.try_into()?, 0, 0, 0), value, count)))
-                                    .collect::<::laravel::Result<::std::vec::Vec<_>>>()?
-                            }
-                            Interval::Day | Interval::Week => {
-                                let day = date.date();
-                                let rows: Rows<Date, T> =
-                                    query.select((day.clone().alias("bucket"), value, count)).group_by([day]).get().await?;
-                                rows.into_iter().map(|(day, value, count)| (day.at(0, 0, 0, 0), value, count)).collect()
-                            }
-                            Interval::Month => {
-                                let (year, month) = (date.clone().year(), date.month());
-                                let rows: ::std::vec::Vec<(i64, i64, ::core::option::Option<T>, ::core::option::Option<i64>)> = query
-                                    .select((year.clone().alias("year"), month.clone().alias("month"), value, count))
-                                    .group_by([year, month])
-                                    .get()
-                                    .await?;
-                                rows.into_iter()
-                                    .map(|(year, month, value, count)| {
-                                        let day = Date::new(year.try_into()?, month.try_into()?, 1)?;
-                                        ::core::result::Result::Ok((day.at(0, 0, 0, 0), value, count))
-                                    })
-                                    .collect::<::laravel::Result<::std::vec::Vec<_>>>()?
-                            }
-                            Interval::Year => {
-                                let year = date.year();
-                                let rows: Rows<i64, T> =
-                                    query.select((year.clone().alias("year"), value, count)).group_by([year]).get().await?;
-                                rows.into_iter()
-                                    .map(|(year, value, count)| {
-                                        ::core::result::Result::Ok((Date::new(year.try_into()?, 1, 1)?.at(0, 0, 0, 0), value, count))
-                                    })
-                                    .collect::<::laravel::Result<::std::vec::Vec<_>>>()?
-                            }
-                        };
-                        ::core::result::Result::Ok(
-                            rows.into_iter()
-                                .map(|(start, value, count)| TrendRow {
-                                    start,
-                                    value: value.map_or(0.0, number),
-                                    count: count.unwrap_or_default() as f64,
-                                })
-                                .collect(),
-                        )
-                    }
-
-                    let meta = <$model as ::laravel::model::Model>::META;
-                    let (table, connection) = (meta.table, meta.connection);
-                    let date_column = date;
-                    let date = col(::std::format!("{table}.{date}"));
-                    let column = col(::std::format!("{table}.{}", aggregate.column));
-                    let (value, count) = match aggregate.function {
-                        Function::Count => (col("*").count(), col("*").count()),
-                        Function::Sum => (column.clone().sum(), column.count()),
-                        Function::Avg => (column.clone().avg(), column.count()),
-                        Function::Min => (column.clone().min(), column.count()),
-                        Function::Max => (column.clone().max(), column.count()),
-                    };
-                    ::std::boxed::Box::pin(async move {
-                        let driver = match connection {
-                            ::core::option::Option::Some(name) => ::laravel::db::connection(name)?,
-                            ::core::option::Option::None => ::laravel::db::default_connection()?,
-                        }
-                        .driver();
-                        let time = [part(driver, table, date_column, "hour"), part(driver, table, date_column, "minute")];
-                        // From the first bucket's start up to, and without, the end of the last, in UTC
-                        // as Laravel stores times and its connections compare them, so that an index on
-                        // the column finds the rows: the functions read only the buckets.
-                        let query = query
-                            .unordered()
-                            .filter(date.clone().ge(from))
-                            .filter(date.clone().lt(to))
-                            .select_column(date.clone());
-                        match aggregate.number {
-                            Number::Float => buckets::<f64>(query, interval, time, date, value, count, |value| value).await,
-                            Number::Integer | Number::Decimal => {
-                                let number = |value: Decimal| value.to_f64().unwrap_or_default();
-                                buckets::<Decimal>(query, interval, time, date, value, count, number).await
-                            }
-                        }
-                    })
-                }
-
-                fn partition(
-                    query: ::laravel::db::Builder<$model>,
-                    aggregate: $crate::widgets::Aggregate,
-                    column: &'static str,
-                    labels: $crate::widgets::PartitionLabels,
-                ) -> $crate::macro_support::BoxFuture<'static, ::std::vec::Vec<(::std::string::String, f64)>> {
-                    use ::laravel::db::{Builder, Decode, Expr, col};
-                    use ::laravel::numeric::Decimal;
-                    use $crate::widgets::{Function, Number};
-
-                    async fn groups<T: Decode + ::core::marker::Send + 'static>(
-                        query: Builder,
-                        label: Expr,
-                        value: Expr,
-                        number: fn(T) -> f64,
-                    ) -> ::laravel::Result<::std::vec::Vec<(::std::string::String, f64)>> {
-                        let rows: ::std::vec::Vec<(::core::option::Option<::std::string::String>, ::core::option::Option<T>)> =
-                            query.select((label.alias("label"), value.alias("aggregate"))).get().await?;
-                        ::core::result::Result::Ok(
-                            rows.into_iter()
-                                .map(|(label, value)| (label.unwrap_or_default(), value.map_or(0.0, number)))
-                                .collect(),
-                        )
-                    }
-
-                    let table = <$model as ::laravel::model::Model>::META.table;
-                    let key = col(::std::format!("{table}.{column}"));
-                    let label = col(::std::format!("{}.{}", labels.table, labels.column));
-                    let related = col(::std::format!("{}.{}", labels.table, labels.key));
-                    let target = col(::std::format!("{table}.{}", aggregate.column));
-                    let value = match aggregate.function {
-                        Function::Count => col("*").count(),
-                        Function::Sum => target.sum(),
-                        Function::Avg => target.avg(),
-                        Function::Min => target.min(),
-                        Function::Max => target.max(),
-                    };
-                    ::std::boxed::Box::pin(async move {
-                        let query = query
-                            .unordered()
-                            .select_column(key.clone())
-                            .join(labels.table, related.eq(key.clone()))
-                            .group_by([key, label.clone()])
-                            .order_by(label.clone().asc());
-                        match aggregate.number {
-                            Number::Float => groups::<f64>(query, label, value, |value| value).await,
-                            Number::Integer | Number::Decimal => {
-                                let number = |value: Decimal| value.to_f64().unwrap_or_default();
-                                groups::<Decimal>(query, label, value, number).await
-                            }
-                        }
-                    })
-                }
-            }
-        )+
-    };
-}
-
 /// A relation of the model `Self`, such as `Post::comments` for `Post`, where `R` is the type of the
-/// relation method. [`columns!`](crate::columns) implements it for every relation of the model.
-///
-/// The bridge is on the model rather than on the relation: the orphan rule rejects
-/// `impl<R: Relation<Post>> HasRelation<Post> for R` in the host (E0210), because the uncovered `R`
-/// would come before the local `Post`.
+/// relation method.
 ///
 /// Builders also bound `R: Fn(&M) -> Q`. `Table::columns` takes an `impl IntoColumns<M>`, so the
 /// table's `M` is still unknown when a column's constructor is checked. The `Fn` bound infers `M`
@@ -424,21 +106,26 @@ pub trait HasRelation<R> {
     type Related: 'static;
 }
 
+impl<M: Model, R: Relation<M>> HasRelation<R> for M {
+    type Related = R::Related;
+}
+
 /// A model whose columns' `unique` rule is laravel-rust's `Unique` builder, which a field's
-/// `unique_where` takes. `halogen` can't name it, as it builds without a database driver, so
-/// [`columns!`](crate::columns) names it for each model.
+/// `unique_where` takes.
 pub trait HasUniqueRule {
     /// `laravel::validation::Unique`.
     type Unique: 'static;
 }
 
+impl<M: Model> HasUniqueRule for M {
+    type Unique = Unique;
+}
+
 /// A column of the model `M` whose `exists` rule is laravel-rust's `Exists` builder, which a field's
-/// `exists_in` and `exists_in_where` take. `halogen` can't name it, as it builds without a database driver, so
-/// [`columns!`](crate::columns) names it for each model's columns.
+/// `exists_in` and `exists_in_where` take.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a column that Halogen's `exists_in` can look a value up in",
-    label = "a column of a model with a `halogen::columns!` line, such as `Category::id`",
-    note = "a model's columns reach Halogen's builders through one `halogen::columns!(Category);` line next to the model"
+    label = "a column of a model, such as `Category::id`"
 )]
 pub trait HasExistsRule<M> {
     /// `laravel::validation::Exists`.
@@ -448,15 +135,23 @@ pub trait HasExistsRule<M> {
     fn exists_rule(self) -> Self::Exists;
 }
 
+impl<M: Model, T> HasExistsRule<M> for Column<M, T>
+where
+    T: DeserializeOwned + Into<laravel::db::Value<'static>> + 'static,
+{
+    type Exists = Exists;
+
+    fn exists_rule(self) -> Exists {
+        Rule::exists(self)
+    }
+}
+
 /// A model whose records' key is a `Key`, such as `i64`, which a relationship select's foreign key
-/// holds. `halogen` can't name `laravel::model::Model::Key`, as it builds without a database driver,
-/// so [`columns!`](crate::columns) names it for each model, and only it: a resource checks that
-/// its model has the line with this trait.
+/// holds.
 #[diagnostic::on_unimplemented(
-    message = "`{Self}` has no `halogen::columns!` line, so Halogen's builders can't reach its columns",
-    label = "this model needs `halogen::columns!({Self});`",
-    note = "a model's columns and relations reach Halogen's builders through one `halogen::columns!(Post);` line next \
-            to the model"
+    message = "`{Self}` isn't a model, so Halogen's builders can't reach its columns",
+    label = "expected a `#[model]` struct",
+    note = "a resource's model is a struct with laravel-rust's `#[model]` attribute"
 )]
 pub trait HasKey: 'static {
     /// `<Self as laravel::model::Model>::Key`.
@@ -466,16 +161,46 @@ pub trait HasKey: 'static {
     const KEY_COLUMN: &'static str;
 }
 
+impl<M: Model> HasKey for M {
+    type Key = M::Key;
+
+    const KEY_COLUMN: &'static str = M::META.key.name();
+}
+
 /// A model whose records a test reads as they are stored, past every query scope and tenant:
 /// [`assert_tenant_isolation`](crate::testing::assert_tenant_isolation) checks with it that the
-/// requests under another tenant wrote nothing. [`columns!`](crate::columns) implements it for each
-/// model.
+/// requests under another tenant wrote nothing.
 pub trait StoredRecords: HasKey {
     /// The record whose primary key is `key`, as it serializes, or none when no record has it.
     fn stored(key: Value) -> BoxFuture<'static, Option<Value>>;
 
     /// How many records the model's table holds.
     fn stored_count() -> BoxFuture<'static, u64>;
+}
+
+impl<M: Model + Serialize> StoredRecords for M {
+    fn stored(key: Value) -> BoxFuture<'static, Option<Value>> {
+        Box::pin(async move {
+            let key: M::Key = serde_json::from_value(key)?;
+            let record: Option<M> = table_rows::<M>().filter(col(Self::KEY_COLUMN).eq(key)).first().await?;
+            Ok(record.map(serde_json::to_value).transpose()?)
+        })
+    }
+
+    fn stored_count() -> BoxFuture<'static, u64> {
+        let count = table_rows::<M>().count();
+        Box::pin(count)
+    }
+}
+
+/// The rows of the model's table on its connection, as a table query, which no scope of the model
+/// narrows.
+pub(crate) fn table_rows<M: Model>() -> laravel::db::Builder {
+    let rows = laravel::db::table(M::META.table);
+    match M::META.connection {
+        Some(connection) => rows.connection(connection),
+        None => rows,
+    }
 }
 
 /// A column's value that holds a key of type `K`, or with an `Option`, may hold none: the foreign key
@@ -492,11 +217,14 @@ impl<K> KeyOf<K> for K {}
 impl<K> KeyOf<K> for Option<K> {}
 
 /// A model whose queries are laravel-rust's `Builder<Self>`, which a relationship select's
-/// [`modify_query`](crate::form::Select::modify_query) takes. `halogen` can't name it, as it builds
-/// without a database driver, so [`columns!`](crate::columns) names it for each model.
+/// [`modify_query`](crate::form::Select::modify_query) takes.
 pub trait HasQuery: 'static {
     /// `laravel::db::Builder<Self>`.
     type Query: Send + 'static;
+}
+
+impl<M: Model> HasQuery for M {
+    type Query = laravel::db::Builder<M>;
 }
 
 /// What a relation column shows of the records that its relation relates.
@@ -1040,8 +768,8 @@ pub(crate) fn label_for(name: &str) -> String {
     }
 }
 
-/// Stand-in models for unit tests, since `halogen` can't use `#[model]`: a `Post` with its `user`
-/// and its `comments`.
+/// Stand-in models for unit tests, whose rules and queries the tests read without a database: a
+/// `Post` with its `user` and its `comments`.
 #[cfg(test)]
 pub(crate) mod fixtures {
     use std::collections::BTreeMap;

@@ -16,8 +16,6 @@ pub struct Coupon {
     pub store: BelongsTo<Store>,
 }
 
-halogen::columns!(Coupon);
-
 #[factory(Coupon)]
 pub struct CouponFactory;
 

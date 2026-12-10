@@ -4,7 +4,7 @@ mod support;
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::tenancy::{OwnedBy, TenantOwnership};
-use halogen::{Resource, Tenant};
+use halogen::{ResourceIdentity, ResourceTenancy, Tenant};
 use laravel::auth::policy;
 use laravel::model::{BelongsTo, BelongsToMany, model};
 use support::User;
@@ -65,8 +65,6 @@ pub struct Sponsor {
     pub id: i64,
     pub name: String,
 }
-
-halogen::columns!(Publication, Issue, Letter, Venue, Sponsor);
 
 /// A policy that lets every user do everything to the records of `$model`.
 macro_rules! open_policy {
@@ -167,22 +165,22 @@ impl SponsorResource {
 
 fn main() {
     let issues = IssueResource::new();
-    assert!(Resource::<User>::problems(&issues).is_empty(), "{:?}", Resource::<User>::problems(&issues));
-    assert_eq!(Resource::<User>::requires_tenant_subscription(&issues), Some(true));
+    assert!(ResourceIdentity::<User>::problems(&issues).is_empty(), "{:?}", ResourceIdentity::<User>::problems(&issues));
+    assert_eq!(ResourceTenancy::requires_tenant_subscription(&issues), Some(true));
     assert!(matches!(
-        Resource::<User>::tenant_ownership(&issues),
+        ResourceTenancy::tenant_ownership(&issues),
         TenantOwnership::Owned { by: OwnedBy::Column("publication_id"), .. }
     ));
     assert!(matches!(
-        Resource::<User>::tenant_ownership(&LetterResource::new()),
+        ResourceTenancy::tenant_ownership(&LetterResource::new()),
         TenantOwnership::Owned { by: OwnedBy::Parent { relation: "issue", .. }, .. }
     ));
     assert!(matches!(
-        Resource::<User>::tenant_ownership(&VenueResource::new()),
+        ResourceTenancy::tenant_ownership(&VenueResource::new()),
         TenantOwnership::Owned { by: OwnedBy::Pivot("publications"), .. }
     ));
     let sponsors = SponsorResource::new();
-    assert_eq!(Resource::<User>::tenant_ownership(&sponsors), TenantOwnership::Shared);
-    assert_eq!(Resource::<User>::requires_tenant_subscription(&sponsors), Some(false));
+    assert_eq!(ResourceTenancy::tenant_ownership(&sponsors), TenantOwnership::Shared);
+    assert_eq!(ResourceTenancy::requires_tenant_subscription(&sponsors), Some(false));
     let _ = IssueResource::scoped_query;
 }

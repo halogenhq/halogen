@@ -16,10 +16,10 @@ help: the trait `halogen::table::TableColumn<Post>` is not implemented for `Imag
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = help: for that trait implementation, expected `Described`, found `Undescribed`
    = note: required for `(halogen::table::ImageColumn<Post, Option<String>>,)` to implement `IntoColumns<Post>`
-note: required by a bound in `halogen::table::Table::<M>::columns`
-  --> src/table/mod.rs
+note: required by a bound in `table::builder::<impl halogen::table::Table<M>>::columns`
+  --> src/table/builder.rs
    |
    | impl<M: 'static> Table<M> {
 ...
    |     pub fn columns(mut self, columns: impl IntoColumns<M>) -> Self {
-   |                                            ^^^^^^^^^^^^^^ required by this bound in `Table::<M>::columns`
+   |                                            ^^^^^^^^^^^^^^ required by this bound in `table::builder::<impl Table<M>>::columns`

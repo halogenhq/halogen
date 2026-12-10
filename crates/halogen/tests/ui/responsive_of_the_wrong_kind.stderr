@@ -70,7 +70,7 @@ help: the trait `From<ColumnSpan>` is not implemented for `Responsive<u8>`
    = help: for that trait implementation, expected `halogen::form::Columns`, found `ColumnSpan`
    = note: required for `ColumnSpan` to implement `Into<Responsive<u8>>`
 note: required by a bound in `halogen::form::TextInput::<M, V, S>::column_start`
-  --> src/form/field.rs
+  --> src/form/field/macros.rs
    |
    |         impl<M $($(, $v)+)?> $ty<M $($(, $v)+)?> {
 ...

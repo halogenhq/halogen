@@ -362,7 +362,7 @@ The tutorial starts with a fresh Laravel for Rust app and builds Shop: admins an
 | Page | Title | Type | Purpose | Source |
 |---|---|---|---|---|
 | `reference/index` | Reference | C·overview | What's in this section and where the rest of the reference lives (component pages in each area, the Rust API on docs.rs). | new |
-| `reference/rust-api` | Rust API (docs.rs) | R | The crates (`halogen`, `halogen-react`, `halogen-schema`, `halogen-macros`), their module map, and how to read them on docs.rs. | `lib.rs` crate docs |
+| `reference/rust-api` | Rust API (docs.rs) | R | The crates (`halogen`, `halogen-react`, `halogen-schema`, `halogen-macros`), their module map, the root's exports with a resource's capability traits, and how to read them on docs.rs. | `lib.rs` crate docs, P67 |
 | `reference/commands` | Console commands | R | Every `make:halogen-*` and `halogen:*` command with flags. | `installation.md#generators` |
 | `reference/configuration` | Configuration and environment | R | Config sections and environment variables. | spread |
 | `reference/cargo-features` | Cargo features | R | Features of each crate, default ones marked. | `installation.md#cargo-features` |
@@ -378,10 +378,13 @@ The tutorial starts with a fresh Laravel for Rust app and builds Shop: admins an
 
 ## 19. Project (`project/`)
 
+The upgrade guides sit in `project/upgrade/`, one page per minor version, newest first after the opening page. Each lists the version's breaking changes by impact, with estimated time, the error that reveals each change and its fix, and its `meta.json`, the opening page's table and the Shop attachments in `examples/shop/src/docs/project.rs` gain the page together.
+
 | Page | Title | Type | Purpose | Source |
 |---|---|---|---|---|
 | `project/upgrade/index` | Upgrade guide | H·overview | The list of per-version guides; how to upgrade in general. | `upgrade.md` |
-| `project/upgrade/0-2` | Upgrading to 0.2 from 0.1 | H | One page per minor version: impact levels, estimated time, every change with the error that reveals it and the fix. 0.2 is the first. | `upgrade.md` |
+| `project/upgrade/0-3` | Upgrading to 0.3 from 0.2 | H | The `columns!` lines deleted and a resource's capability traits. | P67 |
+| `project/upgrade/0-2` | Upgrading to 0.2 from 0.1 | H | Laravel for Rust 0.3, container sizes, custom pages' queries, durable imports, the list's toolbar and the other changes of 0.2. | `upgrade.md` |
 | `project/versions` | Version support | R | Which versions get fixes, one version for crates and npm packages, the schema's promise, supported Rust, laravel-rust and databases. | `version-support.md` |
 | `project/changelog` | Changelog | R | `CHANGELOG.md`, rendered. | `CHANGELOG.md` |
 | `project/alternatives` | Halogen and its alternatives | C | Against Filament 6 and other Rust admin crates, with sources, including where Filament leads. | `positioning.md` |

@@ -1,6 +1,6 @@
 //! What the code that Halogen's macros generate names: `#[halogen::resource]`,
-//! `#[halogen::relation_manager]`, `#[halogen::page]`, `#[halogen::database_notification]`,
-//! `halogen::columns!` and the derives.
+//! `#[halogen::relation_manager]`, `#[halogen::page]`, `#[halogen::database_notification]` and the
+//! derives.
 //!
 //! An application never names these items: it reaches them through what the macros generate, and
 //! the builders, traits and test helpers of the other modules are its API. They are public because
@@ -19,6 +19,7 @@ pub use crate::form::input::{FormInput, to_wire};
 pub use crate::form::state::live_fields_problem;
 pub use crate::http::handlers::resources::replicated;
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueRule, KeyOf, StoredRecords};
+pub use crate::model_database::{connection, is_null, quote_column, settle, text_matches, transaction};
 pub use crate::page::nested_problems;
 pub use crate::resource::{
     Abilities, BoxFuture, FormRecord, IndexRecords, Labels, Narrowing, PageHeader, PageHeaders, RecordLessPage,
@@ -28,9 +29,7 @@ pub use crate::resource::{
 pub use crate::resource_url::current_url;
 pub use crate::table::columns::image_column::resolve_image_urls;
 pub use crate::table::filters::select_filter::option_text;
-pub use crate::table::search::{
-    contains_pattern, fts_table, fts5_query, mysql_full_text_query, postgres_full_text_query, quote_identifier,
-};
+pub use crate::table::search::{fts_table, fts5_query, mysql_full_text_query, postgres_full_text_query};
 pub use crate::tenancy::ownership::{ModelOwner, owner_of, register_owner, tenant_problems};
 pub use crate::trace::Trace;
 
@@ -182,7 +181,7 @@ async fn grant_option_forms<M: 'static, U: PanelUser>(
         let Some(related) = panel.related(user, resource, field).await? else {
             continue;
         };
-        let create = options.has_create_option_form() && related.can_create(user).await?;
+        let create = options.has_create_option_form() && related.authorization().can_create(user).await?;
         let edit = options.has_edit_option_form();
         access.grant_option_form(field, OptionFormGrant { create, edit });
     }

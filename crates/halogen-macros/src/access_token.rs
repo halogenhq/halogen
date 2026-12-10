@@ -18,7 +18,7 @@ const COLUMNS: [&str; 9] = [
 ];
 
 /// `#[halogen::access_token(user = User)]` on the model of the personal access tokens' table.
-pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let user = args::user(args, "#[halogen::access_token(user = User)]")?;
     let model: ItemStruct = syn::parse2(item)?;
     let user_key = user_key_type(&model)?;
@@ -134,7 +134,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
 /// whether a user may see and revoke another user's AI access: denied without the method. A method
 /// of the policy's own comes first, and without one, the path names the constant of
 /// `RevokeAiAccessDefault`, which stands for the denial, as `share_views` is picked.
-pub fn revoke_ai_access_items(policy: &Path, user: &Path) -> TokenStream {
+pub(crate) fn revoke_ai_access_items(policy: &Path, user: &Path) -> TokenStream {
     quote! {
         mod revoke_ai_access_policy {
             #[derive(Clone, Copy)]
@@ -194,8 +194,8 @@ pub fn revoke_ai_access_items(policy: &Path, user: &Path) -> TokenStream {
     }
 }
 
-/// `Resource::revoke_ai_access`, which [`revoke_ai_access_items`] answers.
-pub fn revoke_ai_access_method(user: &Path) -> TokenStream {
+/// `ResourceAuthorization::revoke_ai_access`, which [`revoke_ai_access_items`] answers.
+pub(crate) fn revoke_ai_access_method(user: &Path) -> TokenStream {
     quote! {
         fn revoke_ai_access<'a>(
             &'a self,

@@ -123,7 +123,7 @@ impl CollaborationAssertions for BroadcastFake {
     where
         R: Resource<U> + ModelResource + Default,
     {
-        let (slug, key, field) = (R::default().slug().to_owned(), key_of(key), field.name());
+        let (slug, key, field) = (R::default().identity().slug().to_owned(), key_of(key), field.name());
         let relayed = relayed(self, &slug, &key, field);
         assert!(
             !relayed.is_empty(),
@@ -144,7 +144,7 @@ impl CollaborationAssertions for BroadcastFake {
     where
         R: Resource<U> + ModelResource + Default,
     {
-        let (slug, key, field) = (R::default().slug().to_owned(), key_of(key), field.name());
+        let (slug, key, field) = (R::default().identity().slug().to_owned(), key_of(key), field.name());
         let relayed = relayed(self, &slug, &key, field);
         assert!(
             relayed.is_empty(),
@@ -159,7 +159,7 @@ impl CollaborationAssertions for BroadcastFake {
     where
         R: Resource<U> + ModelResource + Default,
     {
-        let (slug, key, field) = (R::default().slug().to_owned(), key_of(key), field.name());
+        let (slug, key, field) = (R::default().identity().slug().to_owned(), key_of(key), field.name());
         assert!(
             !written(self, &slug, &key).is_empty(),
             "expected a save of the `{slug}` record {key}, which settles the attachments of `{field}`; recorded: {:#?}",

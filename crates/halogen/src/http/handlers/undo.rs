@@ -18,16 +18,17 @@ use crate::tenancy::Segments;
 /// left it, and dispatches [`RecordUpdated`](crate::events::RecordUpdated). A record that changed
 /// since the run keeps its values, as does one that the user may no longer write, and the toast
 /// counts them.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, id))): Params<Segments<(String, String)>>,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
-    let pending = undo::take(&user, resource.slug(), &id).await?;
+    let pending = undo::take(&user, resource.identity().slug(), &id).await?;
     let related = panel.related_resources(&**resource);
     let mut undone = Undone::default();
     resource
+        .identity()
         .transaction(Box::pin(undo::restore(
             &**resource,
             &user,
@@ -36,18 +37,18 @@ pub async fn store<U: PanelUser, I: PanelId>(
             &mut undone,
         )))
         .await?;
-    undone.toast(&panel, &resource.schema()).send()?;
+    undone.toast(&panel, &resource.schema().declared()).send()?;
     Ok(Redirect::back().into_response())
 }
 
 /// Forgets the undo of a run, `DELETE {panel}/{resource}/undo/{id}`, once its toast closed without the
 /// user picking "Undo", so that nothing undoes the run that no toast offers to undo any more. It
 /// answers `204`, or `404` as [`store`] does for an undo that it wouldn't run.
-pub async fn destroy<U: PanelUser, I: PanelId>(
+pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, id))): Params<Segments<(String, String)>>,
 ) -> laravel::Result<Response> {
-    undo::take(&user, panel.find(&slug)?.slug(), &id).await?;
+    undo::take(&user, panel.find(&slug)?.identity().slug(), &id).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }

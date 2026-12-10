@@ -1,0 +1,252 @@
+//! What the panel serves: its resources and how they write, its pages, profile, custom pages and
+//! dashboard, and where a member lands.
+
+use std::any::TypeId;
+use std::borrow::Cow;
+use std::sync::Arc;
+
+use laravel::auth::Authenticatable;
+use serde::Serialize;
+
+use super::{HomeUrl, Panel, Profile};
+use crate::boot::short_name;
+use crate::cluster::{ClusterInfo, RegisteredCluster};
+#[cfg(feature = "custom-components")]
+use crate::custom::{CustomPage, RegisteredPage};
+use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
+use crate::page::{Page, PageOptions, Registered};
+use crate::panel_id::PanelId;
+use crate::resource::Resource;
+use crate::resource_url::RedirectPage;
+use crate::schema::Icon;
+
+impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+    /// Wraps each write in a database transaction on the model's connection: the policy check,
+    /// the validation, the resource's `before_*` and `after_*` hooks, and the write with the
+    /// model's hooks, so that an error in any of them, such as a failing `after_save`, rolls the
+    /// write back. A resource overrides it with `#[halogen::resource(.., database_transactions = false)]`.
+    ///
+    /// A model event's listeners still run after the commit, unless marked `#[listener(at_dispatch)]`.
+    ///
+    /// An update that carries the edit page's version runs in a transaction either way, since the
+    /// version check locks the row until the write ends.
+    pub fn database_transactions(mut self) -> Self {
+        self.database_transactions = true;
+        self
+    }
+
+    /// Where every resource's create page goes once it creates a record: its edit page unless set,
+    /// as in `resource_create_page_redirect(RedirectPage::Index)`. A page that the user may not open
+    /// falls back to the edit page, then the View page, then the list. A resource's own
+    /// `create_page_redirect` hook overrides it, and "Create & create another" returns to the create
+    /// page.
+    pub fn resource_create_page_redirect(mut self, page: RedirectPage) -> Self {
+        self.create_page_redirect = page;
+        self
+    }
+
+    /// Where every resource's edit page goes once it saves, as
+    /// [`resource_create_page_redirect`](Self::resource_create_page_redirect) sets the create page's.
+    /// A resource's own `edit_page_redirect` hook overrides it.
+    pub fn resource_edit_page_redirect(mut self, page: RedirectPage) -> Self {
+        self.edit_page_redirect = page;
+        self
+    }
+}
+
+impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+    /// Adds the resource `R`, which `#[halogen::resource]` declares, as the panel adds its pages,
+    /// dashboard and plugins: `.resource::<PostResource>()`.
+    ///
+    /// The panel fails to boot, with a report of every problem, when one of the resource's labels is
+    /// empty: its navigation label, or the label of a form field or entry, a column, a filter or an
+    /// action. Assistive technology names a control by its label, so a control without one can't be
+    /// told apart. And when a relationship select of an action's modal has none of the same column
+    /// and title in the form, whose records it chooses among; when its slug is another resource's or
+    /// a page's, or one of the panel's own paths, such as `login` or `verify-email`, whose routes
+    /// would shadow it; and when building it found a problem, such as a form field it can't save.
+    ///
+    /// A resource that joins a [`Cluster`](crate::Cluster) brings the cluster along: its item in the
+    /// navigation, its page at its path, which leads to its first member that the user may open, and
+    /// its sub-navigation on its members' pages. The panel fails to boot when two clusters share a
+    /// slug, and when a nested resource joins one.
+    pub fn resource<R: Resource<U> + Default + 'static>(self) -> Self {
+        self.configured_resource(R::default())
+    }
+
+    /// Adds `resource`, a resource built with a configuration value, as
+    /// `.configured_resource(PostResource::with(Shelf::Archived))` adds the posts again, under the slug,
+    /// labels and query scope that the configuration gives them, beside those that
+    /// [`resource`](Self::resource) adds. Each registration has its own pages, navigation item and
+    /// URLs, which the resource's `url_for(config, page)` links to.
+    ///
+    /// The panel fails to boot as with [`resource`](Self::resource), and when the configuration's
+    /// slug is another registration's.
+    pub fn configured_resource<R: Resource<U> + 'static>(mut self, resource: R) -> Self {
+        self.checks.resource(short_name::<R>(), &resource);
+        // The first registration of a type stands for it, as `NavigationItem::resource::<R>()` names it.
+        self.resource_slugs
+            .entry(TypeId::of::<R>())
+            .or_insert_with(|| resource.identity().slug().to_owned());
+        if let Some(cluster) = resource.identity().cluster() {
+            self.join_cluster(cluster);
+        }
+        self.resources.push(Arc::new(resource));
+        self
+    }
+
+    /// Adds the page of `cluster`, which a resource or a page joins, unless the panel has it.
+    fn join_cluster(&mut self, cluster: ClusterInfo) {
+        let known = self
+            .pages
+            .iter()
+            .any(|page| page.as_cluster().is_some_and(|known| known.slug == cluster.slug));
+        if !known {
+            self.checks.cluster(&cluster);
+            self.bind(format!("the cluster `{}`", cluster.slug));
+            self.pages.push(Arc::new(RegisteredCluster::<U>::new::<I>(cluster)));
+        }
+    }
+
+    /// Adds the schema page `P`, which `#[halogen::page]` declares, at its slug under the panel, with
+    /// an item in the sidebar unless it opts out.
+    ///
+    /// The panel fails to boot when its title or the label of a field or entry of its form, or of a
+    /// header action or its modal's fields, is empty, when its form can't be submitted (see
+    /// [`Page`]), and when its slug is a resource's or another page's, or one of the panel's own
+    /// paths, such as `login` or `verify-email`.
+    pub fn page<P: Page<User = U>>(self) -> Self {
+        self.page_with::<P>(|page| page)
+    }
+
+    /// Adds the schema page `P` as [`page`](Self::page) does, shown as `configure` sets for this
+    /// panel: its slug, and its sidebar item's label, group, sort and badge (see [`PageOptions`]).
+    /// One page type registers in several panels this way, each with its own slug and item, and its
+    /// form, actions and access check the same in each; [`Page::url_in`] links to it in each panel.
+    ///
+    /// ```ignore
+    /// Panel::new(PortalPolicy::view_portal)
+    ///     .id::<Write>()
+    ///     .page_with::<SettingsPage>(|page| page.slug("preferences").navigation_label("Preferences"))
+    /// ```
+    pub fn page_with<P: Page<User = U>>(mut self, configure: impl FnOnce(PageOptions<U>) -> PageOptions<U>) -> Self {
+        let page = Registered::<P>::new::<I>(configure(PageOptions::new()));
+        self.checks.page(&page);
+        if let Some(cluster) = P::CLUSTER {
+            self.join_cluster(cluster);
+        }
+        self.bind(format!("the page `{}`", short_name::<P>()));
+        self.pages.push(Arc::new(page));
+        self
+    }
+
+    /// Adds the schema page `P` as the user's profile, such as the one that
+    /// `make:halogen-page EditProfile --profile` writes: at its slug under the panel, as
+    /// [`page`](Self::page) adds it, but first in the user menu instead of in the sidebar, with its
+    /// navigation label and icon, or [`Icon::CircleUser`]. Below its form, the page offers to change
+    /// the user's password, which asks for the current one and logs the user out of their other
+    /// sessions.
+    ///
+    /// With [`email_verification`](Self::email_verification), a save that leaves the user's email
+    /// unverified, such as a new address, sends the address a link at once and leads to the prompt.
+    ///
+    /// The panel fails to boot as with [`page`](Self::page).
+    pub fn profile<P: Page<User = U>>(mut self) -> Self {
+        self = self.page::<P>();
+        self.profile = Some(Profile {
+            page: TypeId::of::<P>(),
+            label: P::NAVIGATION_LABEL,
+            icon: P::NAVIGATION_ICON.unwrap_or(Icon::CircleUser),
+        });
+        self
+    }
+
+    /// Adds the custom page `P`, which a page component of an [`asset_module`](Self::asset_module)
+    /// renders, at its slug under the panel, with an item in the sidebar unless it opts out.
+    ///
+    /// The panel fails to boot when its title or component is empty, when its component is in
+    /// Halogen's own `Halogen/` namespace, when the label of a header action or its modal's fields is
+    /// empty, and when its slug is a resource's or another page's, or one of the panel's own paths,
+    /// such as `login` or `verify-email`.
+    #[cfg(feature = "custom-components")]
+    pub fn custom_page<P: CustomPage<User = U>>(self) -> Self {
+        self.custom_page_with::<P>(|page| page)
+    }
+
+    /// Adds the custom page `P` as [`custom_page`](Self::custom_page) does, shown as `configure`
+    /// sets for this panel: its slug, and its sidebar item's label, group, sort and badge (see
+    /// [`PageOptions`]). One page type registers in several panels this way, each with its own slug
+    /// and item, its props, actions and access check the same in each;
+    /// [`CustomPage::url_in`](crate::custom::CustomPage::url_in) links to it in each panel.
+    ///
+    /// ```ignore
+    /// Panel::new(PortalPolicy::view_portal)
+    ///     .id::<Write>()
+    ///     .custom_page_with::<CalendarPage>(|page| page.navigation_label("Meetups").navigation_sort(1))
+    /// ```
+    #[cfg(feature = "custom-components")]
+    pub fn custom_page_with<P: CustomPage<User = U>>(
+        mut self,
+        configure: impl FnOnce(PageOptions<U>) -> PageOptions<U>,
+    ) -> Self {
+        let page = RegisteredPage::<P>::new::<I>(configure(PageOptions::new()));
+        self.checks.custom_page(&page);
+        self.bind(format!("the page `{}`", short_name::<P>()));
+        self.pages.push(Arc::new(page));
+        self
+    }
+
+    /// Adds the dashboard `D`, its widgets, filters and header actions: at the panel's own path, its
+    /// home page, when its slug is empty, or else at its slug under the panel, with an item in the
+    /// sidebar unless it opts out. A panel has as many dashboards as it needs.
+    ///
+    /// The panel fails to boot when two dashboards are its home page, when a dashboard's slug is a
+    /// resource's or a page's, or one of the panel's own paths, when a dashboard at a slug of its own
+    /// has no title, when a widget of its is placed with `on`, which only a resource's widget is, when
+    /// the label of a field of its filters or of a header action is empty, when its filters' form
+    /// can't be validated, and when a relationship select among its filters relates to a model that
+    /// the panel has no resource for (see [`Dashboard`]).
+    ///
+    /// # Panics
+    ///
+    /// When it lists a widget twice.
+    pub fn dashboard<D: Dashboard<User = U>>(mut self) -> Self {
+        let dashboard = Arc::new(RegisteredDashboard::<D>::new::<I>());
+        self.checks.dashboard(&*dashboard);
+        self.bind(format!("the dashboard `{}`", short_name::<D>()));
+        if RegisteredDashboard::<D>::is_home() && self.dashboard.is_none() {
+            self.dashboard = Some(Arc::clone(&dashboard) as Arc<dyn AnyDashboard<U>>);
+        }
+        self.pages.push(dashboard);
+        self
+    }
+
+    /// Sends the user who opens the panel's own path to `url`, such as another site's address, and
+    /// makes the panel's logo lead there, as Filament's `homeUrl`, for a panel without a home
+    /// dashboard: the sidebar has no Dashboard item then. A page of the panel's own is a typed URL,
+    /// which [`home_url_using`](Self::home_url_using) takes. The panel fails to boot when a dashboard
+    /// is its home page.
+    pub fn home_url(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.home_url = Some(HomeUrl::Url(url.into()));
+        self
+    }
+
+    /// Sends the user who opens the panel's own path, or its tenant's home in a panel with
+    /// [`tenant`](Self::tenant)s, to the URL that `url` gives for them, and makes the panel's logo lead
+    /// there, as [`home_url`](Self::home_url) does. The URL is typed, such as a resource's list, and
+    /// follows the request's tenant:
+    ///
+    /// ```ignore
+    /// Panel::new(PortalPolicy::view_portal)
+    ///     .id::<Write>()
+    ///     .tenant::<Publication>()
+    ///     .home_url_using(|_user: &User| DraftResource::url_in::<Write>(ResourcePage::Index))
+    /// ```
+    pub fn home_url_using<F>(mut self, url: F) -> Self
+    where
+        F: Fn(&U) -> laravel::Result<String> + Send + Sync + 'static,
+    {
+        self.home_url = Some(HomeUrl::Using(Arc::new(url)));
+        self
+    }
+}

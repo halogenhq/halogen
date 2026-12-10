@@ -10,7 +10,7 @@ use super::stubs::render;
 /// Create a cluster, which resources and pages join with `cluster = ..` to share one navigation item,
 /// a path, a breadcrumb and a sub-navigation.
 #[command("make:halogen-cluster")]
-pub async fn make_cluster(
+pub(super) async fn make_cluster(
     /// The cluster, such as `Website` or `WebsiteCluster`.
     name: String,
     #[command(flatten)] flags: Flags,

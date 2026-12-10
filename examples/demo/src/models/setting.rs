@@ -18,8 +18,6 @@ pub struct Setting {
     pub updated_at: Timestamp,
 }
 
-halogen::columns!(Setting);
-
 impl Setting {
     /// The publication's settings: the table's only row.
     pub async fn current() -> laravel::Result<Setting> {

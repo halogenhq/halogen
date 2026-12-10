@@ -21,7 +21,7 @@ const CURRENT_PASSWORD_LIMIT: Limit = Limit::per_minute(5);
 
 #[laravel::input]
 #[validate(authenticated)]
-pub struct UpdatePassword {
+pub(crate) struct UpdatePassword {
     #[validate(required, current_password)]
     current_password: Password,
     #[validate(required, password, confirmed)]
@@ -30,7 +30,7 @@ pub struct UpdatePassword {
 
 /// Changes the user's password, `PUT {panel}/password`, after checking their current one. This
 /// device stays signed in, and the user's other sessions end.
-pub async fn update<U: PanelUser, I: PanelId>(
+pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     auth: Auth<U>,
     Authenticated(user): Authenticated<U>,

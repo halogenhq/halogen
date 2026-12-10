@@ -81,8 +81,6 @@ pub struct Product {
     pub updated_at: Timestamp,
 }
 
-halogen::columns!(Product);
-
 /// Everyone in the panel keeps the catalog, and a product leaves it once it's sold out.
 pub struct ProductPolicy;
 
@@ -125,7 +123,7 @@ impl ProductFactory {
 
 Declare `mod product;` in `src/models/mod.rs` and export `Product`, `ProductFactory` and `ProductPolicy` with `pub use product::{Product, ProductFactory, ProductPolicy};`.
 
-Run `cargo check`. The model and policy compile, with typed columns available to the resource. [Authorization](../core-concepts/authorization.md) explains how those policy methods govern requests.
+Run `cargo check`. The model and policy compile. `#[model]` gives `Product` a typed column for each field, such as `Product::price`, and the resource binds its fields and columns to them. [Authorization](../core-concepts/authorization.md) explains how those policy methods govern requests.
 
 ## The resource shows names, prices and stock
 

@@ -1,7 +1,6 @@
 //! The derives of the second factors' user traits: `HasAppAuthentication`,
 //! `HasAppAuthenticationRecovery`, `HasEmailAuthentication` and `HasPasskeys`. Each implements its
-//! `halogen::auth` trait on a `#[model]` user, with typed queries of the model, so that the
-//! `halogen` crate stays without a database driver.
+//! `halogen::auth` trait on a `#[model]` user, with typed queries of the model and its columns.
 
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -193,7 +192,7 @@ const PASSKEYS: Column = Column {
 };
 
 /// `#[derive(halogen::auth::HasAppAuthentication)]`.
-pub fn expand_app(input: DeriveInput) -> syn::Result<TokenStream> {
+pub(crate) fn expand_app(input: DeriveInput) -> syn::Result<TokenStream> {
     let user = User::of(&input, "HasAppAuthentication")?;
     user.require(&APP_SECRET)?;
     user.require(&APP_LAST_STEP)?;
@@ -254,7 +253,7 @@ pub fn expand_app(input: DeriveInput) -> syn::Result<TokenStream> {
 }
 
 /// `#[derive(halogen::auth::HasAppAuthenticationRecovery)]`.
-pub fn expand_recovery(input: DeriveInput) -> syn::Result<TokenStream> {
+pub(crate) fn expand_recovery(input: DeriveInput) -> syn::Result<TokenStream> {
     let user = User::of(&input, "HasAppAuthenticationRecovery")?;
     user.require(&RECOVERY_CODES)?;
     let ident = &input.ident;
@@ -307,7 +306,7 @@ pub fn expand_recovery(input: DeriveInput) -> syn::Result<TokenStream> {
 }
 
 /// `#[derive(halogen::auth::HasEmailAuthentication)]`.
-pub fn expand_email(input: DeriveInput) -> syn::Result<TokenStream> {
+pub(crate) fn expand_email(input: DeriveInput) -> syn::Result<TokenStream> {
     let user = User::of(&input, "HasEmailAuthentication")?;
     user.require(&EMAIL_AUTHENTICATION)?;
     let ident = &input.ident;
@@ -336,7 +335,7 @@ pub fn expand_email(input: DeriveInput) -> syn::Result<TokenStream> {
 }
 
 /// `#[derive(halogen::auth::HasPasskeys)]`.
-pub fn expand_passkeys(input: DeriveInput) -> syn::Result<TokenStream> {
+pub(crate) fn expand_passkeys(input: DeriveInput) -> syn::Result<TokenStream> {
     let user = User::of(&input, "HasPasskeys")?;
     user.require(&PASSKEYS)?;
     let email = user.email("the passkey in the authenticator")?;

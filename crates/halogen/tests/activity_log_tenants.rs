@@ -3,8 +3,9 @@
 //! under, to which the Activity page keeps the entries of a record that is gone, and the test kit
 //! reads the log of the panel that a test's requests go to.
 //!
-//! Until the panel identifies its tenant itself, a middleware of the fixture's names the tenant from
-//! a header, in the hidden context value that the tenant middleware fills.
+//! A panel's tenants are models, which this fixture without a database has none of, so a middleware
+//! of the fixture's names the tenant from a header, in the hidden context value that the panel's
+//! tenant middleware fills.
 
 use std::sync::Mutex;
 

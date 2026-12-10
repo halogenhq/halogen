@@ -2,7 +2,7 @@ import type { PageComponent } from '@halogenhq/core';
 import type { ComponentType } from 'react';
 
 /** Loads one of Halogen's pages, whose props are its `PageComponent`'s props type. */
-export type PageLoader = () => Promise<{ default: ComponentType<never> }>;
+type PageLoader = () => Promise<{ default: ComponentType<never> }>;
 
 /** A loader for every page that the server renders: a page that `PageComponent` names and the map lacks fails `tsc`. */
 export type PageMap = Record<PageComponent, PageLoader>;

@@ -1,5 +1,5 @@
-//! A stand-in for `#[model]` and `halogen::columns!`: `halogen` builds without a database driver,
-//! so its tests can't declare real models. The column constants have the same shape as
+//! Stand-in models, which implement the column traits that a `#[model]` struct has, so that the
+//! compile-fail tests check the builders' bounds alone. The column constants have the same shape as
 //! `laravel::model::Column<M, T>`.
 
 use std::marker::PhantomData;

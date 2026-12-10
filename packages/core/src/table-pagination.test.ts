@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { CursorPaginator, Paginator, SimplePaginator } from './paginator';
+import type { Translator } from './i18n';
 import type { ResourceRecord } from './schema.gen';
 import {
     cappedTotal,
     extremePages,
     leavesPagesOut,
     pageTurn,
+    paginationSummary,
     recordsTotal,
     shownRecords,
     typedPage,
@@ -132,5 +134,18 @@ describe('table pagination', () => {
             prev_page_url: null,
         };
         expect(shownRecords(simple, [])).toMatchObject({ data: [], from: null, to: null });
+    });
+
+    it('sums up the page as the paginator knows it, and a capped total as that many and more', () => {
+        const t: Translator = (key, replacements) => `${key} ${JSON.stringify(replacements ?? {})}`;
+        expect(paginationSummary(numbered(2, 9), t)).toBe('table.pagination.range {"from":1,"to":10,"count":90}');
+        expect(paginationSummary(numbered(2, 9), t, 50)).toBe(
+            'table.pagination.capped_range {"from":1,"to":10,"count":50}',
+        );
+        expect(paginationSummary({ ...numbered(1, 0), total: 0 }, t)).toBe('table.pagination.empty {}');
+        const cursor = { data: [{}, {}], next_cursor: null } as unknown as CursorPaginator<ResourceRecord>;
+        expect(paginationSummary(cursor, t)).toBe('table.pagination.results {"count":2}');
+        const simple = { data: [], from: 11, to: null } as unknown as SimplePaginator<ResourceRecord>;
+        expect(paginationSummary(simple, t)).toBe('table.pagination.simple_range {"from":11,"to":11}');
     });
 });

@@ -10,7 +10,7 @@ error[E0277]: `halogen::form::TextInput<Comment, String>` isn't a component of a
    = note: a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`
 help: the trait `FormComponent<Post>` is not implemented for `halogen::form::TextInput<Comment, String>`
       but trait `FormComponent<Comment>` is implemented for it
-  --> src/form/field.rs
+  --> src/form/field/macros.rs
    |
    |         impl<M: 'static $($(, $v: 'static)+)?> $crate::form::FormComponent<M> for $ty<M $($(, $v)+)?> {
    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -48,10 +48,10 @@ help: the trait `TableColumn<Post>` is not implemented for `halogen::table::Text
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = help: for that trait implementation, expected `Comment`, found `Post`
    = note: required for `(halogen::table::TextColumn<Post, String>, halogen::table::TextColumn<Comment, String>)` to implement `IntoColumns<Post>`
-note: required by a bound in `halogen::table::Table::<M>::columns`
-  --> src/table/mod.rs
+note: required by a bound in `table::builder::<impl halogen::table::Table<M>>::columns`
+  --> src/table/builder.rs
    |
    | impl<M: 'static> Table<M> {
 ...
    |     pub fn columns(mut self, columns: impl IntoColumns<M>) -> Self {
-   |                                            ^^^^^^^^^^^^^^ required by this bound in `Table::<M>::columns`
+   |                                            ^^^^^^^^^^^^^^ required by this bound in `table::builder::<impl Table<M>>::columns`

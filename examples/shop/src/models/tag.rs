@@ -20,8 +20,6 @@ pub struct Tag {
     pub products: BelongsToMany<Product>,
 }
 
-halogen::columns!(Tag);
-
 /// The tags are the catalog's, so the admins keep them; the rest of the team reads them.
 pub struct TagPolicy;
 

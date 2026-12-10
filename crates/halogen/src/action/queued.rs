@@ -12,8 +12,8 @@
 //! Each job keeps its records' outcomes in the cache, and the batch's `finally` callback sums them up
 //! in a database notification to the user who ran the action, as the toast of a run during the
 //! request would. A `Queueable` can't be generic, so `#[halogen::resource]` generates the job and the
-//! callback for each resource in the host crate, which keeps `halogen` free of a database driver,
-//! and [`QueuedActions`] names them for `halogen::testing`.
+//! callback for each resource in the host crate, and [`QueuedActions`] names them for
+//! `halogen::testing`.
 //!
 //! The panel's pages show the user's runs that go on in the shared `queuedRuns` prop, from
 //! `find_batch`, live on the user's channel in a panel that broadcasts, as each job tells it there,
@@ -310,6 +310,7 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
     let outcomes = match &run.kind {
         QueuedKind::Bulk => {
             let mut outcome = resource
+                .actions()
                 .run_bulk_action(
                     user,
                     &run.action,
@@ -332,6 +333,7 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
         QueuedKind::Record { version } => {
             let key = keys.first().cloned().unwrap_or_default();
             let ran = resource
+                .actions()
                 .run_action(
                     user,
                     &key,

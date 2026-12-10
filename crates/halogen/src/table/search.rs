@@ -1,8 +1,9 @@
 //! What a table's search sends the database (D41), in each [`SearchMode`].
 //!
 //! A search ignores case and accents by default, so that "pho" and "PHỞ" both find "Phở", and a
-//! `without_search_folding()` column matches the exact text. `halogen` builds without a database
-//! driver, so `#[halogen::resource]` compiles each match for the driver of the model's connection.
+//! `without_search_folding()` column matches the exact text. `halogen` names no database driver, and
+//! the host's driver feature completes it, so `#[halogen::resource]` compiles each match for the
+//! driver of the model's connection.
 //!
 //! In [`SearchMode::Contains`], each word is contained in a text column:
 //!
@@ -129,7 +130,7 @@ impl<M: 'static> Table<M> {
 /// The `like` pattern that matches the text containing `term`, with `\` escaping the `%`, `_` and
 /// `\` of the term, which then match only themselves. Postgres, MySQL and MariaDB escape with `\`
 /// unless told otherwise.
-pub fn contains_pattern(term: &str) -> String {
+pub(crate) fn contains_pattern(term: &str) -> String {
     let mut pattern = String::with_capacity(term.len() + 2);
     pattern.push('%');
     for character in term.chars() {
@@ -145,7 +146,7 @@ pub fn contains_pattern(term: &str) -> String {
 /// `column`, as `name` or `table.name`, quoted as SQL identifiers with `mark`: the backtick of MySQL
 /// and MariaDB, or the double quote of Postgres and SQLite, for the SQL that the query builder can't
 /// write, such as a collation. A mark inside a name is doubled.
-pub fn quote_identifier(column: &str, mark: char) -> String {
+pub(crate) fn quote_identifier(column: &str, mark: char) -> String {
     let mut quoted = String::with_capacity(column.len() + 4);
     for (index, part) in column.split('.').enumerate() {
         if index > 0 {

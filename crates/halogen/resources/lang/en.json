@@ -29,11 +29,8 @@
     "network.retry": "Retry",
 
     "controls.pending": "Loading",
-    "controls.loading": "Loading results",
-    "controls.no_results": "No results",
     "controls.results.one": ":count result",
     "controls.results.other": ":count results",
-    "controls.removed": ":label removed",
 
     "shortcuts.title": "Keyboard shortcuts",
     "shortcuts.description": "A shortcut without Ctrl, ⌘ or Alt doesn't run while you type in a field.",

@@ -45,8 +45,8 @@ where
     for resource in &panel.resources {
         reads_back::<schema::Resource>(
             P::ID,
-            &format!("the `{}` resource", resource.slug()),
-            &resource.schema(),
+            &format!("the `{}` resource", resource.identity().slug()),
+            &resource.schema().declared(),
         );
     }
     for hook in &panel.render_hooks {

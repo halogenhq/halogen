@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import type { Filter, Table, TableQuery } from './schema.gen';
+import { listParams, namespaced, querySearches, sameSearches, searchParams, withoutNamespace } from './table-query';
+
+const table = { columns: [], filters: [], recordActions: [] } as unknown as Table;
+
+const query: TableQuery = {
+    search: null,
+    searchColumns: {},
+    sort: [],
+    group: null,
+    page: null,
+    cursor: null,
+    perPage: null,
+    filters: {},
+};
+
+describe('table query', () => {
+    it("holds the list's search under no name, beside each column's", () => {
+        expect(querySearches({ ...query, search: 'rust', searchColumns: { email: 'a@' } })).toEqual({
+            email: 'a@',
+            '': 'rust',
+        });
+    });
+
+    it('counts a blank search as none', () => {
+        expect(sameSearches({ '': '' }, {})).toBe(true);
+        expect(sameSearches({ '': 'rust', email: '' }, { '': 'rust' })).toBe(true);
+        expect(sameSearches({ '': 'rust' }, { '': 'go' })).toBe(false);
+    });
+
+    it("writes the list's search and each column's, a blank one sending none", () => {
+        expect(searchParams({ '': 'rust', email: '' })).toEqual({
+            search: 'rust',
+            'search_columns[email]': undefined,
+        });
+    });
+
+    it('writes the query with its changes, leaving out what is unset', () => {
+        const current = { ...query, search: 'rust', sort: [{ name: 'title', descending: true }], page: 3 };
+        expect(listParams(table, current, undefined, { status: 'draft' }, { page: undefined })).toEqual({
+            search: 'rust',
+            sort: '-title',
+            'filter[status]': 'draft',
+        });
+    });
+
+    it('sends the open tab of a table with tabs alone', () => {
+        expect(listParams(table, query, 'drafts', {}, {})).toEqual({});
+        const tabbed = { ...table, tabs: [{ name: 'drafts' }] } as unknown as Table;
+        expect(listParams(tabbed, query, 'drafts', {}, {})).toEqual({ tab: 'drafts' });
+    });
+
+    it('sends an empty filter when the user clears filters that have defaults, and none to restore them', () => {
+        const filtered = { ...table, filters: [{ name: 'status', default: 'live' } as unknown as Filter] };
+        expect(listParams(filtered, query, undefined, {}, {})).toEqual({ 'filter[]': '' });
+        expect(listParams(filtered, query, undefined, {}, {}, true)).toEqual({});
+    });
+
+    it("keeps an embedded table's keys under its namespace", () => {
+        expect(namespaced('posts', { page: 2, 'filter[status]': 'draft' })).toEqual({
+            'posts[page]': 2,
+            'posts[filter][status]': 'draft',
+        });
+        expect(withoutNamespace('https://example.com/admin/users/1/edit?posts[page]=2&tab=x', 'posts')).toBe(
+            '/admin/users/1/edit?tab=x',
+        );
+        expect(withoutNamespace('https://example.com/admin/users/1/edit?posts[page]=2', 'posts')).toBe(
+            '/admin/users/1/edit',
+        );
+    });
+});

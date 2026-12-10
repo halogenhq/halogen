@@ -23,7 +23,7 @@ use crate::{Admin, Notification, Panel, PanelId, Resource};
 /// request that expects JSON gets a `402`. The panel puts it on every route under a tenant but the
 /// billing page, the logout, the user's account and profile, the tenant's profile and the tenant
 /// menu's actions.
-pub struct RequireTenantSubscription<U, P: PanelId = Admin> {
+pub(crate) struct RequireTenantSubscription<U, P: PanelId = Admin> {
     panel: Panel<U, P>,
     /// Whether the route is a resource's, whose own requirement the middleware reads from the route's
     /// `{resource}`.
@@ -64,9 +64,12 @@ impl<U: PanelUser, P: PanelId> Middleware for RequireTenantSubscription<U, P> {
             };
             let requires = panel.tenancy.requires_subscription;
             let required = reached(panel, param).map_or(requires, |reached| {
-                reached
-                    .iter()
-                    .any(|resource| resource.requires_tenant_subscription().unwrap_or(requires))
+                reached.iter().any(|resource| {
+                    resource
+                        .tenancy()
+                        .and_then(|tenancy| tenancy.requires_tenant_subscription())
+                        .unwrap_or(requires)
+                })
             });
             if !required {
                 return Ok(next.run(request).await);
@@ -98,6 +101,7 @@ fn reached<U: PanelUser>(panel: &AnyPanel<U>, param: impl Fn(&str) -> Option<Str
     let mut reached = vec![&**resource];
     let related = |relationship: &str| {
         resource
+            .schema()
             .relation_managers()
             .iter()
             .find(|registered| registered.manager().relationship() == relationship)
@@ -105,6 +109,7 @@ fn reached<U: PanelUser>(panel: &AnyPanel<U>, param: impl Fn(&str) -> Option<Str
     };
     if let Some(page) = param("page") {
         let relation = resource
+            .navigation()
             .sub_navigation()
             .iter()
             .find_map(|sub_page| match sub_page.kind() {

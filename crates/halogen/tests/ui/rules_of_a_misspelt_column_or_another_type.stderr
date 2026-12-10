@@ -37,9 +37,9 @@ error[E0277]: the trait bound `i64: From<&str>` is not satisfied
              From<zerocopy::byteorder::I64<O>>
    = note: required for `&str` to implement `Into<i64>`
 note: required by a bound in `Rule::<V>::one_of`
-  --> src/form/rules.rs
+  --> src/form/rules/resource.rs
    |
-   |     impl<V> Rule<V> {
-   |         /// Requires one of `values`, as they serialize: an `Option` column's `None` is never one.
-   |         pub fn one_of(values: impl IntoIterator<Item = impl Into<V>>) -> Self
-   |                                                             ^^^^^^^ required by this bound in `Rule::<V>::one_of`
+   | impl<V> Rule<V> {
+   |     /// Requires one of `values`, as they serialize: an `Option` column's `None` is never one.
+   |     pub fn one_of(values: impl IntoIterator<Item = impl Into<V>>) -> Self
+   |                                                         ^^^^^^^ required by this bound in `Rule::<V>::one_of`

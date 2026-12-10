@@ -37,14 +37,14 @@ use crate::{Panel, Renderer, csp};
 
 /// The renderer `R`'s bundle, compressed, at `/vendor/halogen-{id}/*`. A route answers before the
 /// framework's asset route, which serves a package's files only when no route matches.
-pub fn assets<R: Renderer>(route: &mut Router) {
+pub(crate) fn assets<R: Renderer>(route: &mut Router) {
     route
         .get(&format!("/vendor/{}/{{*path}}", namespace(R::ID)), assets::show::<R>)
         .middleware(compression());
 }
 
 /// The routes of the panel `I`, on its domain when it has one.
-pub fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
+pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     match &panel.domain {
         Some(domain) => route.domain(domain).group(|route| mount(route, panel)),
         None => mount(route, panel),
@@ -99,7 +99,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let mut clusters: Vec<&'static str> = panel
         .resources
         .iter()
-        .filter_map(|resource| Some(resource.cluster()?.slug))
+        .filter_map(|resource| Some(resource.identity().cluster()?.slug))
         .collect();
     clusters.sort_unstable();
     clusters.dedup();
@@ -153,7 +153,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let largest_import = panel
         .resources
         .iter()
-        .filter_map(|resource| resource.importer())
+        .filter_map(|resource| resource.imports().and_then(|imports| imports.importer()))
         .map(Importer::max_bytes);
     let import_uploads = largest_import.max().unwrap_or(MAX_BYTES).saturating_add(1 << 20);
     let import_uploads = LimitUploads::bytes(usize::try_from(import_uploads).unwrap_or(usize::MAX));

@@ -14,7 +14,7 @@ use crate::schema::PageComponent;
 
 /// The page, with the profile's multi-factor section alone. Once the user has a provider on, it
 /// offers to continue to the page they asked for, or else the panel's home.
-pub async fn show<U: PanelUser, I: PanelId>(
+pub(crate) async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     session: Session,

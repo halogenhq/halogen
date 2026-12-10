@@ -57,10 +57,12 @@ pub trait BatchAssertions {
 impl BatchAssertions for QueueFake {
     #[track_caller]
     fn queued_export_plan<R: Resource<U> + ExportJobs + Default, U>(&self) -> R::Plan {
-        let plan = self
-            .pushed::<R::Plan>()
-            .pop()
-            .unwrap_or_else(|| panic!("expected an export of `{}` to be queued", R::default().slug()));
+        let plan = self.pushed::<R::Plan>().pop().unwrap_or_else(|| {
+            panic!(
+                "expected an export of `{}` to be queued",
+                R::default().identity().slug()
+            )
+        });
         R::Plan::clone(plan.job())
     }
 
@@ -104,5 +106,5 @@ impl BatchAssertions for QueueFake {
 }
 
 fn export_batch<R: Resource<U> + Default, U>() -> String {
-    format!("halogen.export.{}", R::default().slug())
+    format!("halogen.export.{}", R::default().identity().slug())
 }

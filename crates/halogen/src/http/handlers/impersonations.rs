@@ -37,7 +37,7 @@ pub(crate) fn stop_routes<U: HasImpersonation, I: PanelId>(route: &mut Router) {
 /// the action run again: the impersonator may impersonate, isn't impersonating already, and the user
 /// may be impersonated and opens the panel. The session keeps the impersonator's key, the guard logs
 /// the user in, and [`ImpersonationStarted`] is dispatched; the panel's home follows.
-pub async fn store<U: HasImpersonation, I: PanelId>(
+pub(crate) async fn store<U: HasImpersonation, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     auth: Auth<U>,
     Authenticated(impersonator): Authenticated<U>,
@@ -83,7 +83,7 @@ pub async fn store<U: HasImpersonation, I: PanelId>(
 /// Stops acting as another user, `DELETE {panel}/impersonation`: the impersonator is logged back in,
 /// the session forgets their key, and [`ImpersonationStopped`] is dispatched. A session that
 /// impersonates nobody, or whose impersonator is gone, is a `404`.
-pub async fn destroy<U: HasImpersonation, I: PanelId>(
+pub(crate) async fn destroy<U: HasImpersonation, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     auth: Auth<U>,
     Authenticated(user): Authenticated<U>,

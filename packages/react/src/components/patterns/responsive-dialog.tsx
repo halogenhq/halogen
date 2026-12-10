@@ -3,7 +3,7 @@ import { XIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog';
-import { useIsBelow } from '@/components/patterns/use-breakpoint';
+import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useTranslator } from '@/lib/i18n';
 
 /** A dialog centred in the window from `sm` up, and a bottom sheet below it, decided each time it opens. */

@@ -2,7 +2,7 @@ mod support;
 
 use halogen::json::Value;
 use halogen::macro_support::BoxFuture;
-use halogen::widgets::{Aggregate, Aggregates, Interval, PartitionLabels, Stat, TrendRow};
+use halogen::widgets::{Aggregate, Aggregates, Interval, PartitionLabels, Stat, TrendRow, Within};
 use laravel::time::Timestamp;
 
 support::model!(Post { title: String, views: i32 });
@@ -20,15 +20,7 @@ impl Aggregates for Post {
         "id"
     }
 
-    fn query() -> Vec<&'static str> {
-        Vec::new()
-    }
-
-    fn within(query: Vec<&'static str>, _: &'static str, _: Timestamp, _: Timestamp) -> Vec<&'static str> {
-        query
-    }
-
-    fn aggregate(_: Vec<&'static str>, _: Aggregate) -> BoxFuture<'static, Value> {
+    fn aggregate(_: Option<Vec<&'static str>>, _: Aggregate, _: Option<Within>) -> BoxFuture<'static, Value> {
         unimplemented!()
     }
 

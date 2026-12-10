@@ -15,7 +15,7 @@ use crate::{Admin, Panel, PanelId};
 /// logged in elsewhere in the application, such as through the host's own login page or a remember
 /// cookie. A `GET` that isn't a prefetch is kept as the page to return to, and a request that expects
 /// JSON gets a `403`.
-pub struct RequireMultiFactorChallenge<U, P: PanelId = Admin>(pub Panel<U, P>);
+pub(crate) struct RequireMultiFactorChallenge<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for RequireMultiFactorChallenge<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {

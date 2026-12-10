@@ -1,6 +1,6 @@
-import type { Column, SortLevel, TableGroup } from '@halogenhq/core';
+import { defaultLayout, type Column, type SortLevel, type Table } from '@halogenhq/core';
 import { defersFilters } from '@halogenhq/core/filters';
-import { levelParam, sortChoices } from '@halogenhq/core/table';
+import { defaultLevels, levelParam, sortChoices } from '@halogenhq/core/table';
 import { useId, type ComponentProps } from 'react';
 import { ColumnManager } from '@/components/column-manager';
 import { FiltersForm, type FiltersProps } from '@/components/filters/table-filters';
@@ -13,19 +13,19 @@ import { Separator } from '@/components/ui/separator';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
+    /** The list's table, whose default sort, groups and columns the view offers. */
+    table: Table;
     /** The columns that the viewer shows, of which the sortable ones sort the list. */
     columns: Column[];
-    /** The levels that the list is sorted by, in turn, and those of the table's default sort. */
+    /** The levels that the list is sorted by, in turn. */
     sort: SortLevel[];
-    defaultSort: SortLevel[];
     /** Sorts by `sort`, as the query string writes it (`-name` descending), or by default. */
     onSort: (sort: string | undefined) => void;
-    groups: TableGroup[];
     /** The group that the list's records are grouped by, if any, and its direction. */
     group: SortLevel | null;
     onGroup: (group: SortLevel | null) => void;
-    /** The column manager, when the table has a column to show or hide. */
-    columnManager?: ComponentProps<typeof ColumnManager>;
+    /** The viewer's layout, which the column manager changes, when the table has a column to show or hide. */
+    columnManager?: Pick<ComponentProps<typeof ColumnManager>, 'layout' | 'measure' | 'onApply'>;
     /** The saved views' menu, when the panel keeps saved views. */
     savedViews?: ComponentProps<typeof SavedViewsMenu>;
     /** The filters of a narrow list, which shows them here rather than behind a button of their own. */
@@ -39,16 +39,25 @@ type Props = {
  */
 export function DataTableView(props: Props) {
     const t = useTranslator();
+    const { table } = props;
     const sortable = props.columns.some((column) => column.sortable);
     return (
         <div className="flex flex-col gap-4">
             <PopoverTitle className="text-section-title">{t('table.view')}</PopoverTitle>
             {props.filters && <ViewFilters {...props.filters} />}
             {sortable && <SortSelect {...props} />}
-            {props.groups.length > 0 && <GroupSelect {...props} />}
+            {!!table.groups?.length && <GroupSelect {...props} />}
             {(props.columnManager || props.savedViews) && (
                 <div className="flex flex-wrap gap-2 *:flex-1">
-                    {props.columnManager && <ColumnManager {...props.columnManager} />}
+                    {props.columnManager && (
+                        <ColumnManager
+                            {...props.columnManager}
+                            columns={table.columns}
+                            defaultLayout={defaultLayout(table.columns, table.density ?? undefined)}
+                            managerLayout={table.columnManagerLayout ?? undefined}
+                            managerColumns={table.columnManagerColumns ?? undefined}
+                        />
+                    )}
                     {props.savedViews && <SavedViewsMenu {...props.savedViews} />}
                 </div>
             )}
@@ -114,9 +123,9 @@ function LabelledSelect({
  * The list's sort, the same for rows and cards: the default order, or a sortable column either way. A sort of several
  * levels that the headers made shows as a choice of its own.
  */
-function SortSelect({ columns, sort, defaultSort, onSort }: Props) {
+function SortSelect({ table, columns, sort, onSort }: Props) {
     const t = useTranslator();
-    const { choices, value } = sortChoices(columns, sort, defaultSort, t);
+    const { choices, value } = sortChoices(columns, sort, defaultLevels(table), t);
     return (
         <LabelledSelect
             label={t('table.sort.label')}
@@ -128,9 +137,9 @@ function SortSelect({ columns, sort, defaultSort, onSort }: Props) {
 }
 
 /** The list's group: none, or each of the table's groups, ascending or descending. */
-function GroupSelect({ groups, group, onGroup }: Props) {
+function GroupSelect({ table, group, onGroup }: Props) {
     const t = useTranslator();
-    const levels = groups.flatMap((spec) =>
+    const levels = (table.groups ?? []).flatMap((spec) =>
         [false, true].map((descending) => ({
             level: { name: spec.name, descending },
             label: t(descending ? 'table.sort.descending' : 'table.sort.ascending', {

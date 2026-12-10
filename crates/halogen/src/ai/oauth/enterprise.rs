@@ -314,7 +314,7 @@ impl fmt::Display for Refusal {
 }
 
 /// The links between the identity provider's users and the panel's, which T54.5's host-generated
-/// OAuth store keeps, so that Halogen names no database driver.
+/// OAuth store keeps in the host's table.
 pub trait EnterpriseIdentityStore<U>: Send + Sync + 'static {
     /// The user whom `identity` is linked to.
     fn find(identity: &EnterpriseIdentity) -> impl Future<Output = laravel::Result<Option<U>>> + Send;

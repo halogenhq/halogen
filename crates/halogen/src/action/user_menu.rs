@@ -7,10 +7,8 @@ use laravel::auth::Access;
 use serde_json::{Map, Value};
 
 use super::definition::{self, RecordFn};
-use super::{
-    ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_no_uploads, assert_not_builtin,
-    check_modal,
-};
+use super::run::{assert_no_uploads, check_modal};
+use super::{ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_not_builtin};
 use crate::form::Form;
 use crate::http::PanelUser;
 use crate::i18n::Label;
@@ -153,7 +151,7 @@ impl<U: PanelUser> MenuAction<U> {
         }
         self.runner.authorize(user).await?.authorize()?;
         crate::auth::confirmation::require::<U>(&self.schema, None).await?;
-        super::throttle(self.rate_limit.as_ref(), user, &format!("user-menu|{}", self.name())).await?;
+        super::run::throttle(self.rate_limit.as_ref(), user, &format!("user-menu|{}", self.name())).await?;
         self.runner.run(user, input).await
     }
 
@@ -182,12 +180,13 @@ impl<A: UserMenuAction<U>, U: PanelUser> Runner<U> for Typed<A, U> {
     }
 
     fn modal_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Option<Vec<schema::Component>>> {
-        Box::pin(super::modal_for(self.form.as_ref(), user))
+        Box::pin(super::run::modal_for(self.form.as_ref(), user))
     }
 
     fn run<'a>(&'a self, user: &'a U, input: Map<String, Value>) -> BoxFuture<'a, ActionResult> {
         Box::pin(async move {
-            let input = super::validate::<A::Input, _>(self.form.as_ref(), user, input, &Relationships::none()).await?;
+            let input =
+                super::run::validate::<A::Input, _>(self.form.as_ref(), user, input, &Relationships::none()).await?;
             A::handle(user, input).await
         })
     }

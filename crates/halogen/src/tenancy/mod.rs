@@ -36,7 +36,7 @@ pub(crate) use self::billing::{ROUTE_SLUG as BILLING_ROUTE_SLUG, TenantBilling, 
 pub use self::ownership::{OwnedBy, TenantOwnership, TenantType};
 
 /// A tenant of a panel, such as a publication, which [`Panel::tenant`](crate::Panel::tenant) names:
-/// a model with a `halogen::columns!` line, found by its route key or the
+/// a model, found by its route key or the
 /// [`tenant_slug_attribute`](crate::Panel::tenant_slug_attribute), which the tenant menu shows by
 /// its name, its avatar and its label, as Filament's `HasName`, `HasAvatar` and
 /// `HasCurrentTenantLabel`.
@@ -76,11 +76,11 @@ pub trait Tenant:
 /// ```ignore
 /// impl HasTenants<Publication> for User {
 ///     async fn tenants(&self) -> laravel::Result<Vec<Publication>> {
-///         self.publications().get().await
+///         self.publications().query().get().await
 ///     }
 ///
 ///     async fn can_access_tenant(&self, publication: &Publication) -> laravel::Result<bool> {
-///         self.publications().where_key(publication.id).exists().await
+///         self.publications().query().filter(Publication::id.eq(publication.id)).exists().await
 ///     }
 /// }
 /// ```

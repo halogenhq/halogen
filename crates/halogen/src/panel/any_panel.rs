@@ -1,0 +1,461 @@
+//! [`AnyPanel`]: what the handlers, middleware and jobs read of a booted panel, its ID type erased.
+
+use std::any::TypeId;
+use std::borrow::Cow;
+use std::fmt::Display;
+use std::sync::Arc;
+
+use laravel::auth::Authenticatable;
+use laravel::http::Request;
+use serde::Serialize;
+
+use super::mounted::current_name;
+use super::{AnyPanel, HomeUrl};
+use crate::action::PageActions;
+use crate::ai::Mcp;
+use crate::form::item_form_fields;
+use crate::page::{AnyPage, Page, PanelPage, Registered};
+use crate::plugin::{AssetModule, Stylesheet};
+use crate::resource::Resource;
+use crate::{i18n, schema, tenancy};
+
+impl<U> AnyPanel<U> {
+    /// The panel's name in the context: its ID type's and its user type's paths, as
+    /// `halogen::Admin@app::models::User`, since panels of two user types may share an ID, and two
+    /// panels on two hosts a path.
+    pub(crate) fn name(&self) -> String {
+        format!("{}@{}", self.id.name, std::any::type_name::<U>())
+    }
+
+    /// The panel's path after its domain when it has one, as `write.example.com/admin`, which its
+    /// channels' names hold, so that two panels on two hosts that share a path broadcast apart.
+    pub(crate) fn channel_path(&self) -> String {
+        match &self.domain {
+            Some(domain) => format!("{}{}", domain.to_ascii_lowercase(), self.path),
+            None => self.path.to_string(),
+        }
+    }
+
+    /// The settings of the panel's AI access: those that [`mcp`](Panel::mcp) set, or the defaults.
+    pub(crate) fn mcp_settings(&self) -> Cow<'_, Mcp> {
+        self.mcp
+            .as_ref()
+            .map_or_else(|| Cow::Owned(Mcp::default()), Cow::Borrowed)
+    }
+}
+
+impl<U: Authenticatable + Serialize> AnyPanel<U> {
+    /// The message of `key` in the request's locale, with its `:name` placeholders replaced.
+    pub(crate) fn trans(&self, key: &str, replacements: &[(&str, &dyn Display)]) -> String {
+        i18n::replace(self.translator.message(&i18n::locale(), key), replacements)
+    }
+
+    /// The form of the plural message `key` for `count` in the request's locale, with `count` for its
+    /// `:count`.
+    pub(crate) fn trans_choice(&self, key: &str, count: usize) -> String {
+        let message = self.translator.plural_message(&i18n::locale(), key, count);
+        i18n::replace(message, &[("count", &count)])
+    }
+
+    /// The locale of `request`: the one that [`locale_using`](Self::locale_using) picks, when it has
+    /// messages, or else the panel's.
+    pub(crate) async fn resolve_locale(&self, request: &Request) -> laravel::Result<&str> {
+        if let Some(resolve) = &self.locale_resolver {
+            let user = request.user::<U>().await?;
+            if let Some(locale) = resolve(request, user.as_ref()).and_then(|locale| self.translator.negotiate(&locale))
+            {
+                return Ok(locale);
+            }
+        }
+        Ok(self.translator.negotiate(&self.locale).unwrap_or(i18n::FALLBACK))
+    }
+
+    /// The time zone of `request`: the one that [`timezone_using`](Self::timezone_using) picks for
+    /// its user, when it is a zone, or else the panel's.
+    pub(crate) async fn resolve_timezone(&self, request: &Request) -> laravel::Result<String> {
+        if let Some(resolve) = &self.timezone_resolver
+            && let Some(user) = request.user::<U>().await?
+            && let Some(zone) = resolve(&user).filter(|zone| i18n::zone_problem(zone).is_none())
+        {
+            return Ok(zone);
+        }
+        Ok(self.timezone.to_string())
+    }
+
+    /// The formatting locale of `request`, whose catalog's locale is `locale`: the one that
+    /// [`formatting_locale_using`](Self::formatting_locale_using) picks, when it is a language tag,
+    /// or else the panel's, or else `locale`.
+    pub(crate) async fn resolve_formatting_locale(&self, request: &Request, locale: &str) -> laravel::Result<String> {
+        if let Some(resolve) = &self.formatting_locale_resolver {
+            let user = request.user::<U>().await?;
+            if let Some(tag) = resolve(request, user.as_ref()).filter(|tag| i18n::tag_problem(tag).is_none()) {
+                return Ok(tag);
+            }
+        }
+        Ok(self.formatting_locale.as_deref().unwrap_or(locale).to_owned())
+    }
+
+    /// The panel's name, which its registration gives it.
+    /// The asset modules that the page loads: those of the panel's renderer, and the custom-element
+    /// modules. A plugin's module for another renderer is left out, and so is a host's, which fails
+    /// the boot.
+    pub(crate) fn loaded_modules(&self) -> impl Iterator<Item = &AssetModule> {
+        self.asset_modules.iter().filter(|module| {
+            self.renderer
+                .is_some_and(|renderer| module.target.is_loaded_by(renderer.id()))
+        })
+    }
+
+    /// The stylesheets that the page links after Halogen's own: the loaded asset modules', and then
+    /// the panel's, so that the host's rules win over its plugins'.
+    pub(crate) fn stylesheets(&self) -> Vec<Stylesheet> {
+        self.loaded_modules()
+            .flat_map(AssetModule::stylesheet_files)
+            .chain(self.stylesheets.iter().cloned())
+            .collect()
+    }
+
+    /// The palette's search as the pages share it: none when the panel turned it off or none of its
+    /// resources is searchable, so that the endpoint has no route and the palette searches no records.
+    pub(crate) fn global_search_schema(&self) -> Option<schema::GlobalSearch> {
+        let search = self.global_search.as_ref()?;
+        self.resources
+            .iter()
+            .any(|resource| resource.global_search().is_some())
+            .then(|| schema::GlobalSearch {
+                debounce: u64::try_from(search.debounce.as_millis()).unwrap_or(u64::MAX),
+                key_bindings: search.key_bindings.clone(),
+            })
+    }
+
+    pub(crate) fn brand(&self) -> &str {
+        self.brand_name.as_deref().unwrap_or_default()
+    }
+
+    /// The absolute URL of `path` under the request's tenant in a panel with
+    /// [`tenant`](Panel::tenant)s, `{panel}/{tenant}{path}` or on the tenant's host, or else under
+    /// the panel's own path, on its [`domain`](Panel::domain) when it has one: the URL of a page, a
+    /// resource or a write.
+    pub(crate) fn url(&self, path: &str) -> String {
+        let tenant = self
+            .tenant_path()
+            .and_then(|_| tenancy::current())
+            .and_then(|current| self.tenant_url(&current.segment, path));
+        tenant.unwrap_or_else(|| self.root_url(path))
+    }
+
+    /// The absolute URL of `path` under the tenant whose segment is `segment`, or none for a segment
+    /// that can't be a label of the panel's tenant domain.
+    pub(crate) fn tenant_url(&self, segment: &str, path: &str) -> Option<String> {
+        tenancy::tenant_url(
+            &self.root_url(""),
+            &self.path,
+            self.tenancy.route_prefix.as_deref(),
+            self.tenancy.domain.as_deref(),
+            segment,
+            path,
+        )
+    }
+
+    /// The absolute URL of `path` under the panel's own path, whatever the request's tenant: the URL
+    /// of a login page, or of the user's account. It is on the panel's [`domain`](Panel::domain) when
+    /// it has one, and with a [tenant domain](Panel::tenant_domain) on `APP_URL`'s host, since a
+    /// tenant's host answers the tenant's pages alone.
+    pub(crate) fn root_url(&self, path: &str) -> String {
+        match (&self.domain, &self.tenancy.domain) {
+            (Some(_), _) => match (self.root)() {
+                Ok(root) => format!("{}{path}", root.trim_end_matches('/')),
+                Err(_) => laravel::url::to(&format!("{}{path}", self.path)),
+            },
+            (None, Some(_)) => format!("{}{}{path}", laravel::config().app.url.trim_end_matches('/'), self.path),
+            (None, None) => laravel::url::to(&format!("{}{path}", self.path)),
+        }
+    }
+
+    /// The path that the request's pages and resources answer under: `{panel}/{tenant}` under a
+    /// tenant, or else the panel's own path.
+    pub(crate) fn base_path(&self) -> String {
+        format!("{}{}", self.path, self.tenant_path().unwrap_or_default())
+    }
+
+    /// The request's tenant's path under the panel's, `/{tenant}` or `/{prefix}/{tenant}`, or none
+    /// past the panel's with a [tenant domain](Panel::tenant_domain), when the request is this
+    /// panel's and [`IdentifyTenant`](crate::http::middleware::IdentifyTenant) found its tenant.
+    fn tenant_path(&self) -> Option<String> {
+        if !self.tenancy.is_enabled() || !self.is_current() {
+            return None;
+        }
+        let current = tenancy::current()?;
+        Some(match self.tenancy.domain {
+            Some(_) => String::new(),
+            None => tenancy::tenant_path(self.tenancy.route_prefix.as_deref(), &current.segment),
+        })
+    }
+
+    /// Whether the panel serves the current request, or served the request that dispatched the job.
+    pub(crate) fn is_current(&self) -> bool {
+        current_name().is_some_and(|current| current == self.name())
+    }
+
+    /// Whether the panel has tenants and the request identified none, as on the page that registers a
+    /// tenant: its navigation, which leads into a tenant, is then empty.
+    pub(crate) fn is_outside_tenant(&self) -> bool {
+        self.tenancy.is_enabled() && self.tenant_path().is_none()
+    }
+
+    /// Where the panel's own path and its logo lead `user` in place of a home dashboard: none without a
+    /// [`home_url`](Panel::home_url), for a guest when the URL is the user's, and outside a tenant in a
+    /// panel with tenants, whose home is a tenant's.
+    pub(crate) fn home_url_for(&self, user: Option<&U>) -> laravel::Result<Option<String>> {
+        match (&self.home_url, user) {
+            (None, _) | (Some(HomeUrl::Using(_)), None) => Ok(None),
+            (Some(_), _) if self.is_outside_tenant() => Ok(None),
+            (Some(HomeUrl::Url(url)), _) => Ok(Some(url.to_string())),
+            (Some(HomeUrl::Using(url)), Some(user)) => url(user).map(Some),
+        }
+    }
+
+    /// The page where users log in: the panel's, or else the panel's own path, where the application's
+    /// login page, marked `#[laravel::auth::page(login)]`, takes a guest and returns them once they log
+    /// in.
+    pub(crate) fn login_url(&self) -> String {
+        match self.login {
+            Some(_) => self.root_url(&format!("/{}", self.auth_slugs.login)),
+            None => self.root_url(""),
+        }
+    }
+
+    /// A redirect with `status` to `url`, one of the panel's own pages, which stay on the panel's host.
+    /// With a [tenant domain](Self::tenant_domain), the request may come from a tenant's host, from
+    /// which an Inertia visit can't follow a redirect to another origin, so the panel sends any
+    /// request there through a full page load (`inertia::location`).
+    ///
+    /// # Errors
+    ///
+    /// Fails on a route without Inertia's middleware.
+    pub(crate) fn redirect_to_own_page(
+        &self,
+        url: String,
+        status: laravel::http::StatusCode,
+    ) -> laravel::Result<laravel::http::Response> {
+        use laravel::http::IntoResponse;
+        match self.tenancy.domain {
+            Some(_) => Ok(laravel::inertia::location(url)?.into_response()),
+            None => Ok(laravel::http::Redirect::to(url).status(status).into_response()),
+        }
+    }
+
+    /// What keeps the panel's multi-factor authentication from working: a panel without a
+    /// [`profile`](Self::profile) has nowhere to turn a provider on.
+    pub(crate) fn multi_factor_authentication_problem(&self) -> Option<String> {
+        (self.multi_factor_authentication.is_some() && self.profile.is_none()).then(|| {
+            "it has multi-factor authentication but no profile, where users turn it on and off: add one with \
+             `.profile::<EditProfile>()`"
+                .to_owned()
+        })
+    }
+
+    /// Whether `page` is the user's [`profile`](Self::profile).
+    pub(crate) fn is_profile(&self, page: TypeId) -> bool {
+        self.profile.is_some_and(|profile| profile.page == page)
+    }
+
+    /// The registered page `P`, which only its own routes reach.
+    pub(crate) fn find_page<P: Page<User = U>>(&self) -> laravel::Result<&Registered<P>> {
+        self.pages
+            .iter()
+            .find(|page| page.page_type() == TypeId::of::<P>())
+            .and_then(|page| page.as_any().downcast_ref())
+            .ok_or_else(|| laravel::abort(404))
+    }
+
+    /// The registered page `P`, schema or custom, with the actions in its header.
+    pub(crate) fn find_page_actions<P: PanelPage<User = U>>(
+        &self,
+    ) -> laravel::Result<(&dyn AnyPage<U>, &PageActions<P>)> {
+        self.pages
+            .iter()
+            .find(|page| page.page_type() == TypeId::of::<P>())
+            .and_then(|page| Some((&**page, page.header_actions().downcast_ref()?)))
+            .ok_or_else(|| laravel::abort(404))
+    }
+
+    /// The resource at `slug`, other than a nested resource, whose pages live under a parent record
+    /// alone. Under a cluster's prefix, `slug` is the resource's own under the cluster's: a resource of
+    /// a cluster is found under the cluster's prefix alone, and any other outside every prefix.
+    pub(crate) fn find(&self, slug: &str) -> laravel::Result<&Arc<dyn Resource<U>>> {
+        let path = match crate::cluster::current() {
+            Some(cluster) => format!("{cluster}/{slug}"),
+            None => slug.to_owned(),
+        };
+        self.resources
+            .iter()
+            .find(|r| r.identity().slug() == path && r.identity().parent_model().is_none())
+            .ok_or_else(|| laravel::abort(404))
+    }
+
+    /// The resource at `slug` nested under `parent`'s records.
+    pub(crate) fn find_nested(&self, parent: &dyn Resource<U>, slug: &str) -> Option<&Arc<dyn Resource<U>>> {
+        self.resources
+            .iter()
+            .find(|r| r.identity().slug() == slug && r.identity().parent_model() == Some(parent.identity().model()))
+    }
+
+    /// The resource of the model whose `TypeId` is `model` nested under `parent`'s records.
+    pub(crate) fn nested_resource_of(&self, parent: &dyn Resource<U>, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {
+        self.resources
+            .iter()
+            .find(|r| r.identity().model() == model && r.identity().parent_model() == Some(parent.identity().model()))
+    }
+
+    /// The panel's resource of the model whose `TypeId` is `model`.
+    pub(crate) fn resource_of(&self, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {
+        self.resources
+            .iter()
+            .find(|resource| resource.identity().model() == model)
+    }
+
+    /// The resources of the related models of `resource`'s relationships that the panel has, by
+    /// foreign key column, whatever the user may see of them: their query scopes bound the records
+    /// a write may choose. Those of the relationship selects in its lists' items follow, by the
+    /// select's name in its item.
+    pub(crate) fn related_resources(&self, resource: &dyn Resource<U>) -> Vec<(&'static str, &dyn Resource<U>)> {
+        let items: Vec<(&'static str, TypeId)> = item_form_fields(resource.schema().form_fields())
+            .into_iter()
+            .filter_map(|(_, field)| Some((field.name(), field.relationship()?.model()?)))
+            .collect();
+        resource
+            .identity()
+            .relationships()
+            .into_iter()
+            .chain(items)
+            .filter_map(|(field, model)| {
+                let related = self.resources.iter().find(|r| r.identity().model() == model)?;
+                Some((field, &**related))
+            })
+            .collect()
+    }
+
+    /// The resources of the related models of `resource`'s entry relations that the panel has, by
+    /// relation, whose query scopes and policies bound the related records that the View page shows.
+    pub(crate) fn entry_resources(&self, resource: &dyn Resource<U>) -> Vec<(&'static str, &dyn Resource<U>)> {
+        resource
+            .identity()
+            .entry_relations()
+            .into_iter()
+            .filter_map(|(relation, model)| {
+                let related = self.resources.iter().find(|r| r.identity().model() == model)?;
+                Some((relation, &**related))
+            })
+            .collect()
+    }
+
+    /// The resource of the related model of `resource`'s relationship on `field`, when the panel
+    /// has one whose policy allows `user` to `view_any`. None otherwise, and when `field` isn't a
+    /// relationship of `resource`.
+    pub(crate) async fn related(
+        &self,
+        user: &U,
+        resource: &dyn Resource<U>,
+        field: &str,
+    ) -> laravel::Result<Option<&dyn Resource<U>>> {
+        let related = self
+            .related_resources(resource)
+            .into_iter()
+            .find(|(name, _)| *name == field);
+        match related {
+            Some((_, related)) if related.authorization().can_view_any(Some(user)).await? => Ok(Some(related)),
+            _ => Ok(None),
+        }
+    }
+}
+
+impl<U> Clone for AnyPanel<U> {
+    fn clone(&self) -> Self {
+        Self {
+            id: self.id,
+            root: self.root,
+            bound: self.bound.clone(),
+            domain: self.domain.clone(),
+            path: self.path.clone(),
+            brand_name: self.brand_name.clone(),
+            branding: self.branding.clone(),
+            renderer: self.renderer,
+            login: self.login,
+            password_reset: self.password_reset,
+            registration: self.registration,
+            guest_access: self.guest_access,
+            email_change: self.email_change,
+            social_login: self.social_login.clone(),
+            impersonation: self.impersonation,
+            password_confirmation_timeout: self.password_confirmation_timeout,
+            auth_slugs: self.auth_slugs.clone(),
+            revealable_passwords: self.revealable_passwords,
+            verification: self.verification,
+            profile: self.profile,
+            multi_factor_authentication: self.multi_factor_authentication.clone(),
+            encrypt_history: self.encrypt_history,
+            database_transactions: self.database_transactions,
+            create_page_redirect: self.create_page_redirect,
+            edit_page_redirect: self.edit_page_redirect,
+            access: self.access.clone(),
+            admits_any_user: self.admits_any_user,
+            resources: self.resources.clone(),
+            resource_slugs: self.resource_slugs.clone(),
+            pages: self.pages.clone(),
+            dashboard: self.dashboard.clone(),
+            home_url: self.home_url.clone(),
+            asset_modules: self.asset_modules.clone(),
+            render_hooks: self.render_hooks.clone(),
+            stylesheets: self.stylesheets.clone(),
+            broadcasting: self.broadcasting,
+            routes: self.routes.clone(),
+            authenticated_routes: self.authenticated_routes.clone(),
+            icons: self.icons.clone(),
+            navigation_groups: self.navigation_groups.clone(),
+            navigation_items: self.navigation_items.clone(),
+            navigation_using: self.navigation_using.clone(),
+            user_menu_groups: self.user_menu_groups.clone(),
+            user_name: self.user_name.clone(),
+            user_avatar: self.user_avatar.clone(),
+            unsaved_changes_alerts: self.unsaved_changes_alerts,
+            density: self.density,
+            form_defaults: self.form_defaults,
+            shell: self.shell.clone(),
+            max_content_width: self.max_content_width,
+            simple_page_max_content_width: self.simple_page_max_content_width,
+            error_notifications: self.error_notifications.clone(),
+            database_notifications: self.database_notifications.clone(),
+            database_notifications_polling_interval: self.database_notifications_polling_interval,
+            database_notifications_position: self.database_notifications_position,
+            activity_log: self.activity_log.clone(),
+            discussions: self.discussions.clone(),
+            global_search: self.global_search.clone(),
+            notifications_position: self.notifications_position,
+            saved_views: self.saved_views.clone(),
+            collaboration_drafts: self.collaboration_drafts.clone(),
+            access_tokens: self.access_tokens.clone(),
+            mcp: self.mcp.clone(),
+            oauth: self.oauth.clone(),
+            middleware: self.middleware.clone(),
+            auth_middleware: self.auth_middleware.clone(),
+            content_security_policy: Arc::clone(&self.content_security_policy),
+            locale: self.locale.clone(),
+            locale_resolver: self.locale_resolver.clone(),
+            translator: Arc::clone(&self.translator),
+            catalogs: self.catalogs.clone(),
+            timezone: self.timezone.clone(),
+            timezone_resolver: self.timezone_resolver.clone(),
+            formatting_locale: self.formatting_locale.clone(),
+            formatting_locale_resolver: self.formatting_locale_resolver.clone(),
+            checks: self.checks.clone(),
+            login_rate_limit: self.login_rate_limit,
+            max_pending_upload_bytes: self.max_pending_upload_bytes,
+            files_disk: self.files_disk.clone(),
+            exports_retention: self.exports_retention,
+            allows_public_files_disk: self.allows_public_files_disk,
+            has_readiness_route: self.has_readiness_route,
+            tenancy: self.tenancy.clone(),
+        }
+    }
+}

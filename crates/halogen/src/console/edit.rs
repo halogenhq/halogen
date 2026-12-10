@@ -2,26 +2,13 @@
 //! laid out as expected, so that the command prints the line to add instead of guessing.
 
 /// Whether `source` declares `struct name`.
-pub fn declares_struct(source: &str, name: &str) -> bool {
+pub(super) fn declares_struct(source: &str, name: &str) -> bool {
     struct_start(source, name).is_some()
-}
-
-/// Inserts `item` on its own line after the declaration of `struct name`.
-pub fn insert_after_struct(source: &str, name: &str, item: &str) -> Option<String> {
-    let start = struct_start(source, name)?;
-    let open = start + source[start..].find(['{', ';'])?;
-    if source.as_bytes()[open] != b'{' {
-        return None;
-    }
-    let end = closing_brace(source, open)?;
-    let (head, tail) = source.split_at(end + 1);
-    let tail = if tail.is_empty() { "\n" } else { tail };
-    Some(format!("{head}\n\n{item}{tail}"))
 }
 
 /// Declares `mod module;` and exports `pub use module::item;`, each in order among the others,
 /// unless the file has them already.
-pub fn add_module(source: &str, module: &str, item: &str) -> String {
+pub(super) fn add_module(source: &str, module: &str, item: &str) -> String {
     let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
     let declared = lines.iter().any(|line| module_name(line) == Some(module));
     let exported = exports(&lines, module, item);
@@ -93,7 +80,7 @@ fn exports(lines: &[String], module: &str, item: &str) -> bool {
 }
 
 /// The first line of the item at `at`, above the attributes and doc comments attached to it.
-pub fn attached_start(lines: &[String], at: usize) -> usize {
+pub(super) fn attached_start(lines: &[String], at: usize) -> usize {
     (0..at)
         .rev()
         .take_while(|&i| {
@@ -106,7 +93,7 @@ pub fn attached_start(lines: &[String], at: usize) -> usize {
 
 /// Adds `.resource::<resources::Resource>()` to the panel: after its last `.resource::<..>()`, or
 /// else after `Panel::new(..)`.
-pub fn add_resource(source: &str, resource: &str) -> Option<String> {
+pub(super) fn add_resource(source: &str, resource: &str) -> Option<String> {
     if source.contains(&format!("resources::{resource}")) {
         return Some(source.to_owned());
     }
@@ -141,7 +128,7 @@ pub fn add_resource(source: &str, resource: &str) -> Option<String> {
 /// `.profile::<..>()` or `.plugin::<..>()`, or else after `Panel::new(..)` and the `.id::<..>()` that
 /// names another panel, whose handlers the call's pages then route with. The source as it is when the
 /// panel has the call already, and none when there is no panel to add it to.
-pub fn add_to_panel(source: &str, call: &str) -> Option<String> {
+pub(super) fn add_to_panel(source: &str, call: &str) -> Option<String> {
     if source.contains(call) {
         return Some(source.to_owned());
     }
@@ -185,7 +172,7 @@ pub fn add_to_panel(source: &str, call: &str) -> Option<String> {
 }
 
 /// Declares `pub mod name;` unless the file declares it already.
-pub fn add_public_module(source: &str, name: &str) -> String {
+pub(super) fn add_public_module(source: &str, name: &str) -> String {
     let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
     if lines.iter().any(|line| module_name(line) == Some(name)) {
         return source.to_owned();
@@ -236,7 +223,7 @@ fn struct_start(source: &str, name: &str) -> Option<usize> {
 }
 
 /// The body of the function `name` in `source`, between its braces.
-pub fn function_body<'a>(source: &'a str, name: &str) -> Option<&'a str> {
+pub(super) fn function_body<'a>(source: &'a str, name: &str) -> Option<&'a str> {
     let at = function_start(source, name)?;
     let open = at + source[at..].find('{')?;
     Some(&source[open + 1..closing_brace(source, open)?])
@@ -244,7 +231,7 @@ pub fn function_body<'a>(source: &'a str, name: &str) -> Option<&'a str> {
 
 /// Removes the method `name` of `source`, with its doc comments and attributes. None when the file
 /// has no such method.
-pub fn remove_method(source: &str, name: &str) -> Option<String> {
+pub(super) fn remove_method(source: &str, name: &str) -> Option<String> {
     let at = function_start(source, name)?;
     let open = at + source[at..].find('{')?;
     let close = closing_brace(source, open)?;
@@ -267,7 +254,7 @@ pub fn remove_method(source: &str, name: &str) -> Option<String> {
 
 /// Adds `method`, indented as an item of the `impl`, at the end of the `impl` of `resource`. None
 /// when the file has no such `impl`.
-pub fn add_method(source: &str, resource: &str, method: &str) -> Option<String> {
+pub(super) fn add_method(source: &str, resource: &str, method: &str) -> Option<String> {
     let start = source.find(&format!("impl {resource} {{"))?;
     let open = start + source[start..].find('{')?;
     let close = closing_brace(source, open)?;
@@ -278,7 +265,7 @@ pub fn add_method(source: &str, resource: &str, method: &str) -> Option<String> 
 
 /// Imports the `items` of `module` that no `use` of `source` names yet, after its last
 /// `use {crate}::` line, where `crate` is `module`'s first segment, or else after its last `use`.
-pub fn add_uses(source: &str, module: &str, items: &[&str]) -> String {
+pub(super) fn add_uses(source: &str, module: &str, items: &[&str]) -> String {
     let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
     let uses: Vec<String> = (0..lines.len())
         .filter(|&i| lines[i].starts_with("use "))
@@ -330,7 +317,7 @@ fn function_start(source: &str, name: &str) -> Option<usize> {
 }
 
 /// The offset of the brace that closes the one at `open`, past comments and string literals.
-pub fn closing_brace(source: &str, open: usize) -> Option<usize> {
+pub(super) fn closing_brace(source: &str, open: usize) -> Option<usize> {
     let bytes = source.as_bytes();
     let (mut depth, mut i) = (0usize, open);
     while i < bytes.len() {
@@ -364,21 +351,6 @@ pub fn closing_brace(source: &str, open: usize) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn inserts_the_columns_line_after_the_model() {
-        let source =
-            "#[model]\npub struct Tag {\n    /// Shown as `{name}`.\n    pub name: String, // }\n}\n\nimpl Tag {}\n";
-        let edited = insert_after_struct(source, "Tag", "halogen::columns!(Tag);").unwrap();
-        assert_eq!(
-            edited,
-            "#[model]\npub struct Tag {\n    /// Shown as `{name}`.\n    pub name: String, // }\n}\n\nhalogen::columns!(Tag);\n\nimpl Tag {}\n"
-        );
-        let last = insert_after_struct("pub struct Tag {\n}", "Tag", "halogen::columns!(Tag);").unwrap();
-        assert_eq!(last, "pub struct Tag {\n}\n\nhalogen::columns!(Tag);\n");
-        assert!(insert_after_struct("pub struct TagPolicy;\n", "Tag", "x").is_none());
-        assert!(insert_after_struct("pub struct Tag;\n", "Tag", "x").is_none());
-    }
 
     const RESOURCE: &str = "use halogen::form::Form;\nuse halogen::table::Table;\n\nuse crate::models::Post;\n\nimpl PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        form\n    }\n\n    /// Exports.\n    fn export(action: ExportAction<Post>) -> ExportAction<Post> {\n        action\n    }\n}\n";
 

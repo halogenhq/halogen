@@ -45,7 +45,7 @@ where
 
 /// What a link names: the user, the address it makes theirs, and the one that it replaces.
 #[laravel::query]
-pub struct EmailChangeLink {
+pub(crate) struct EmailChangeLink {
     user: String,
     email: String,
     from: String,
@@ -55,7 +55,7 @@ pub struct EmailChangeLink {
 /// opens: for the user it was sent to, logged in, while their address is still the one it replaces
 /// and the old address's link hasn't blocked it. It dispatches [`EmailChanged`]. A link that no
 /// longer works leads home with a toast that says so, and a link for another user is a `403`.
-pub async fn verify<U, I: PanelId>(
+pub(crate) async fn verify<U, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(mut user): Authenticated<U>,
     Query(link): Query<EmailChangeLink>,
@@ -90,7 +90,7 @@ where
 /// whoever is logged in: it puts the address back when the change went through, and blocks the new
 /// address's link otherwise. It dispatches [`EmailChangeReverted`]. A link whose change was replaced
 /// by another leads to the login page with a toast that says it no longer works.
-pub async fn revert<U, I: PanelId>(
+pub(crate) async fn revert<U, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Query(link): Query<EmailChangeLink>,
     request: Request,

@@ -74,7 +74,7 @@ use crate::models::{Customer, Order, OrderStatus};
 
 Open `/admin/orders/10263`. The infolist shows the customer, dollar total, shipping country, placement time and notes beside a status badge and shipment time. A pending order reads “Not shipped”. Only the entries' projected values reach the page; it doesn't receive the complete model.
 
-The orders resource uses `update` to authorize this page, so both team roles can open it. [Add a View page](../resources/view-page.md) covers a separate `view` policy for readers who cannot edit.
+The orders resource uses `update` to authorize this page, so both team roles can open it. [Add a View page](../resources/view-page.md) covers a separate `view` policy for readers who can't edit.
 
 ## The row menu opens the View page
 
@@ -141,7 +141,7 @@ Open **Orders**, choose a row's menu and press **View**. The heading identifies 
 
 ## Order items have their own resource
 
-In `src/models/order.rs`, retain the order declarations. Keep the existing item model and add its policy and factory as shown below:
+In `src/models/order.rs`, keep the order declarations and the existing item model, and add the item's policy and factory as shown below:
 
 ```rust,standalone_crate {title="src/models/order.rs"}
 # use app::*;
@@ -170,8 +170,6 @@ pub struct OrderItem {
     #[belongs_to]
     pub product: BelongsTo<Product>,
 }
-
-halogen::columns!(OrderItem);
 
 /// The whole team keeps an order's lines, as it keeps the order. // [!code ++]
 pub struct OrderItemPolicy; // [!code ++]

@@ -30,7 +30,7 @@ use crate::{Notification, Panel, Status};
 pub(crate) const PATH: &str = "/multi-factor-authentication/challenge";
 
 #[laravel::query]
-pub struct ChallengeQuery {
+pub(crate) struct ChallengeQuery {
     /// The provider that the user chose, or else the first that they turned on.
     provider: Option<String>,
 }
@@ -39,7 +39,7 @@ pub struct ChallengeQuery {
 /// user's recovery codes.
 #[laravel::input]
 #[validate(anyone)]
-pub struct ChallengeAnswer {
+pub(crate) struct ChallengeAnswer {
     provider: Option<String>,
     code: Option<String>,
     recovery_code: Option<String>,
@@ -47,7 +47,7 @@ pub struct ChallengeAnswer {
 
 #[laravel::input]
 #[validate(anyone)]
-pub struct ResendCode {
+pub(crate) struct ResendCode {
     #[validate(required)]
     provider: String,
 }
@@ -71,7 +71,7 @@ impl<U> Challenged<U> {
 /// The challenge's page, `GET {panel}/multi-factor-authentication/challenge`, which asks for the
 /// chosen provider's answer. As it opens on a provider, it gets the provider ready once: the email
 /// provider mails a code, and a passkey's ceremony starts on every visit, since each takes its own.
-pub async fn show<U: PanelUser, I: PanelId>(
+pub(crate) async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Query(query): Query<ChallengeQuery>,
     request: Request,
@@ -155,7 +155,7 @@ pub async fn show<U: PanelUser, I: PanelId>(
 /// password step read; then the provider, which the user must still have on, checks the answer. A
 /// wrong one is a `422` on the field that held it. A right one logs the user in, with `remember` as
 /// the login asked, and marks the session as having passed the challenge.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     auth: Auth<U>,
     mut request: Request,
@@ -217,10 +217,10 @@ pub async fn store<U: PanelUser, I: PanelId>(
 
 /// Sends a new code, `POST {panel}/multi-factor-authentication/challenge/codes`, for a provider that
 /// sends its codes, as email authentication does, which limits how often.
-pub mod codes {
+pub(crate) mod codes {
     use super::*;
 
-    pub async fn store<U: PanelUser, I: PanelId>(
+    pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         mut request: Request,
     ) -> laravel::Result<Response> {

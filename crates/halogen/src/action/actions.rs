@@ -1,0 +1,457 @@
+//! [`Actions`]: the actions of a resource in one place, such as its rows or a page's header, and
+//! which of them show in the panel that serves the request.
+
+use std::collections::BTreeMap;
+
+use serde_json::{Map, Value};
+
+use super::group::ActionGroup;
+use super::record::{Kind, RecordAction};
+use super::record_less::{RecordLessAction, ResourceAction};
+use super::relationships::Relationships;
+use super::url::UrlAction;
+use super::{Action, Definition};
+use crate::form::FileRules;
+use crate::panel_id::PanelKey;
+use crate::resource::ModelResource;
+use crate::schema::BuiltinActionName;
+use crate::{PanelId, schema};
+
+/// The actions of the resource `R` in one place, such as its rows or a page's header, in the order
+/// they show: record actions, groups of them in a dropdown menu, and actions that run on no record.
+/// Those that [`in_panel`](Self::in_panel) adds show in one panel only.
+pub struct Actions<R: ModelResource> {
+    entries: Vec<(Option<PanelKey>, Entry<R>)>,
+}
+
+pub(super) enum Entry<R: ModelResource> {
+    Action(Box<RecordAction<R>>),
+    Group(ActionGroup<R>),
+    RecordLess(Box<RecordLessAction<R::User>>),
+}
+
+impl<R: ModelResource> Entry<R> {
+    /// The entry's actions that run on a record: itself, or every action of the group, in its
+    /// sections or not.
+    pub(super) fn actions(&self) -> Vec<&RecordAction<R>> {
+        match self {
+            Self::Action(action) => vec![action],
+            Self::Group(group) => group.actions(),
+            Self::RecordLess(_) => Vec::new(),
+        }
+    }
+
+    /// The name of each of the entry's actions.
+    fn names(&self) -> Vec<&str> {
+        match self {
+            Self::RecordLess(action) => vec![action.name()],
+            entry => entry.actions().into_iter().map(RecordAction::name).collect(),
+        }
+    }
+
+    pub(super) fn to_schema(&self) -> schema::ActionItem {
+        match self {
+            Self::Action(action) => action.localized_schema().into(),
+            Self::Group(group) => schema::ActionItem::Group(group.to_schema()),
+            Self::RecordLess(action) => action.localized_schema().into(),
+        }
+    }
+}
+
+impl<R: ModelResource> Actions<R> {
+    /// No actions.
+    pub fn new() -> Self {
+        Self { entries: Vec::new() }
+    }
+
+    /// Adds the action `A`.
+    ///
+    /// # Panics
+    ///
+    /// When the resource has an action of the same name, when `A` takes the name of a built-in action
+    /// that it isn't, or when the action's modal can't be submitted: its fields' conditions read one
+    /// another in a cycle, or a field is `unique`, which an action's input has no table to check
+    /// against.
+    pub fn add<A: Action<R>>(self) -> Self {
+        self.add_with::<A>(|definition| definition)
+    }
+
+    /// Adds the action `A`, with its definition as `configure` changes it, such as a built-in
+    /// action's: `actions.add_with::<ViewAction>(|definition| definition.in_modal())`.
+    ///
+    /// # Panics
+    ///
+    /// As [`add`](Self::add) does, and when the definition opens a page in a modal for an action
+    /// other than `ViewAction`.
+    pub fn add_with<A: Action<R>>(mut self, configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self {
+        assert_new(self.names_in(None), A::NAME);
+        self.entries
+            .push((None, Entry::Action(Box::new(RecordAction::new::<A>(configure)))));
+        self
+    }
+
+    /// Adds the URL action `action`, which opens a page rather than running on the server.
+    ///
+    /// # Panics
+    ///
+    /// When the resource has an action of the same name, or when `action` has no URL.
+    pub fn add_url(mut self, action: UrlAction<R::Model>) -> Self {
+        assert_new(self.names_in(None), &action.name);
+        self.entries
+            .push((None, Entry::Action(Box::new(RecordAction::from_url(action)))));
+        self
+    }
+
+    /// Adds `group`, whose actions show in one dropdown menu.
+    ///
+    /// # Panics
+    ///
+    /// When the resource has an action of the same name as one of the group's.
+    pub fn group(mut self, group: ActionGroup<R>) -> Self {
+        for action in group.actions() {
+            assert_new(self.names_in(None), action.name());
+        }
+        self.entries.push((None, Entry::Group(group)));
+        self
+    }
+
+    /// Adds the actions that `actions` adds, to show and run in the panel `P` alone, for a resource
+    /// that several panels share and that each shows its own way:
+    ///
+    /// ```ignore
+    /// actions
+    ///     .in_panel::<Admin>(|actions| actions.add::<SubmitForReview>())
+    ///     .in_panel::<Write>(|actions| {
+    ///         actions.add_with::<SubmitForReview>(|action| action.label(Portal::SubmitForReview).button())
+    ///     })
+    /// ```
+    ///
+    /// Another panel neither shows them nor runs them: a run posted there is a `404`, as for an action
+    /// that the place doesn't have. So one action may be added once for each panel, with a label, an
+    /// icon, a color or a visibility of its own in each.
+    ///
+    /// # Panics
+    ///
+    /// As [`add`](Self::add) does, when an action of the same name shows in `P` already, and when
+    /// `actions` adds an action for another panel with a nested `in_panel`.
+    pub fn in_panel<P: PanelId>(mut self, actions: impl FnOnce(Self) -> Self) -> Self {
+        let panel = PanelKey::of::<P>();
+        for (inner, entry) in actions(Self::new()).entries {
+            assert_same_panel(inner, panel);
+            for name in entry.names() {
+                assert_new(self.names_in(Some(panel)), name);
+            }
+            self.entries.push((Some(panel), entry));
+        }
+        self
+    }
+
+    /// The names of the actions that show in `panel` too, or of every action without one.
+    fn names_in(&self, panel: Option<PanelKey>) -> impl Iterator<Item = &str> {
+        self.entries
+            .iter()
+            .filter(move |(other, _)| overlaps(*other, panel))
+            .flat_map(|(_, entry)| entry.names())
+    }
+
+    /// The entries that the panel serving the request shows, or every entry outside a panel's request.
+    fn shown(&self) -> impl Iterator<Item = &Entry<R>> {
+        self.entries
+            .iter()
+            .filter(|(panel, _)| shows_in(*panel))
+            .map(|(_, entry)| entry)
+    }
+
+    /// Adds the resource action `A`, which runs on no record.
+    ///
+    /// # Panics
+    ///
+    /// As [`add`](Self::add) does.
+    pub fn add_resource_action<A: ResourceAction<R>>(self) -> Self {
+        self.add_record_less(RecordLessAction::resource::<A, R>())
+    }
+
+    /// Adds the export that the resource's `fn export` configures, which downloads the records that
+    /// the list's search, filters, tab and sort select. Only the list's header and the table's
+    /// toolbar may show it: the panel fails to boot when another place does, or when the resource
+    /// has no `fn export`.
+    ///
+    /// # Panics
+    ///
+    /// When the place shows the export already.
+    pub fn add_export(self) -> Self {
+        self.add_record_less(RecordLessAction::builtin(BuiltinActionName::Export))
+    }
+
+    /// Adds the import that the resource's `fn import` configures, whose dialog writes records from a
+    /// CSV file. Only the list's header and the table's toolbar may show it, as
+    /// [`add_export`](Self::add_export) says of the export.
+    ///
+    /// # Panics
+    ///
+    /// When the place shows the import already.
+    pub fn add_import(self) -> Self {
+        self.add_record_less(RecordLessAction::builtin(BuiltinActionName::Import))
+    }
+
+    fn add_record_less(mut self, action: RecordLessAction<R::User>) -> Self {
+        assert_new(self.names_in(None), action.name());
+        self.entries.push((None, Entry::RecordLess(Box::new(action))));
+        self
+    }
+
+    /// The actions as the place shows them, such as the table's `recordActions`, with every field of
+    /// their modals.
+    pub fn to_schema(&self) -> Vec<schema::ActionItem> {
+        self.shown().map(Entry::to_schema).collect()
+    }
+
+    /// The actions as `user` sees them, which the pages receive: their modals without the fields that
+    /// `visible_to` hides from the user, and with those that `editable_by` keeps them from changing
+    /// read-only.
+    pub async fn to_schema_for(&self, user: &R::User) -> laravel::Result<Vec<schema::ActionItem>> {
+        let mut items = Vec::with_capacity(self.entries.len());
+        for entry in self.shown() {
+            if let Entry::RecordLess(action) = entry {
+                items.push(action.schema_for(user).await?.into());
+                continue;
+            }
+            let mut item = entry.to_schema();
+            for (action, schema) in entry.actions().into_iter().zip(item.actions_mut()) {
+                *schema = action.schema_for(user).await?;
+            }
+            items.push(item);
+        }
+        Ok(items)
+    }
+
+    /// The action named `name`, which runs on a record on the server, or the footer action that its modal
+    /// offers, named after it as `publish.schedule-post`. A name that no such action has, such as a
+    /// URL action's, is a `404`.
+    pub fn find(&self, name: &str) -> laravel::Result<&RecordAction<R>> {
+        let mut path = name.split('.');
+        let first = path.next().unwrap_or_default();
+        let action = self
+            .actions()
+            .find(|action| action.name() == first && matches!(action.kind, Kind::Run(..)))
+            .ok_or_else(|| laravel::abort(404))?;
+        path.try_fold(action, |action, footer| action.footer(footer))
+    }
+
+    /// What the modal of the action named `name` shows of `record` to `user`, which the page loads
+    /// as the `actionModal` prop when it opens: the input its fields start from, with the labels of
+    /// the records that its relationship selects choose, its heading and description, and its
+    /// content's entries. `attributes` is the record as its model serializes it.
+    ///
+    /// A footer action, named after its parent as `publish.schedule-post`, starts from what its
+    /// [`FooterAction::fill`] reads of `input`, the parent's input, which is validated first: an
+    /// invalid one is the `422` that a run would get. Each action on the way must be one that the
+    /// record offers the user, or the modal is the `403` that a run would get.
+    ///
+    /// [`FooterAction::fill`]: super::FooterAction::fill
+    pub async fn modal(
+        &self,
+        user: &R::User,
+        record: &R::Model,
+        attributes: &Value,
+        name: &str,
+        input: Option<Map<String, Value>>,
+        relationships: &Relationships<'_, R::User>,
+    ) -> laravel::Result<schema::ActionModal> {
+        let (parent, footer) = match name.rsplit_once('.') {
+            Some((parent, footer)) => (Some(parent), footer),
+            None => (None, name),
+        };
+        let attributes = attributes.as_object().cloned().unwrap_or_default();
+        let Some(parent) = parent else {
+            let action = self.find(name)?;
+            action.authorize(user, record).await?;
+            return action.modal(user, record, &attributes, None, relationships).await;
+        };
+        let mut path = String::new();
+        for segment in parent.split('.') {
+            path = if path.is_empty() {
+                segment.to_owned()
+            } else {
+                format!("{path}.{segment}")
+            };
+            self.find(&path)?.authorize(user, record).await?;
+        }
+        let (parent, action) = (self.find(parent)?, self.find(name)?);
+        action.authorize(user, record).await?;
+        let fill = parent
+            .footer_fill(footer, user, record, input.unwrap_or_default(), relationships)
+            .await?;
+        action.modal(user, record, &attributes, Some(fill), relationships).await
+    }
+
+    /// The rules of the file field at `path` of the modal of the action named `name`, for which `user`
+    /// uploads a file on `record`. The action, and each action on the way to a footer action such as
+    /// `publish.schedule-post`, must be one that the record offers the user, as for its
+    /// [`modal`](Self::modal): a `403` otherwise, and a `404` for a path that names no file field.
+    pub async fn upload(
+        &self,
+        user: &R::User,
+        record: &R::Model,
+        name: &str,
+        path: &str,
+    ) -> laravel::Result<FileRules> {
+        let mut prefix = String::new();
+        for segment in name.split('.') {
+            prefix = if prefix.is_empty() {
+                segment.to_owned()
+            } else {
+                format!("{prefix}.{segment}")
+            };
+            self.find(&prefix)?.authorize(user, record).await?;
+        }
+        let Kind::Run(runner, _) = &self.find(name)?.kind else {
+            return Err(laravel::abort(404));
+        };
+        runner.upload_rules(user, path).await
+    }
+
+    /// What each action is on `record` for `user`, by name, as the page receives it beside the
+    /// record: the actions that the record hides are left out, and so are the actions that run on no
+    /// record and that the user may not run.
+    pub async fn states(
+        &self,
+        user: &R::User,
+        record: &R::Model,
+    ) -> laravel::Result<BTreeMap<String, schema::RecordActionState>> {
+        let mut states = self.record_less_states(user).await?;
+        for action in self.actions() {
+            if let Some(state) = action.record_state(user, record).await? {
+                states.insert(action.name().to_owned(), state);
+            }
+        }
+        Ok(states)
+    }
+
+    /// Whether an action of the place runs on the record as the user saw it (see
+    /// [`ActionDefinition::requires_version`]), so that its state carries the record's version.
+    ///
+    /// [`ActionDefinition::requires_version`]: super::ActionDefinition::requires_version
+    pub fn requires_version(&self) -> bool {
+        self.actions().any(RecordAction::requires_version)
+    }
+
+    /// Adds `version`, the record's version as the page shows it, to the `states` of the actions
+    /// that require it, which [`states`](Self::states) gave, so that their runs send it back.
+    pub fn with_version(&self, states: &mut BTreeMap<String, schema::RecordActionState>, version: &Value) {
+        for action in self.actions().filter(|action| action.requires_version) {
+            if let Some(state) = states.get_mut(action.name()) {
+                state.version = Some(version.clone());
+            }
+        }
+    }
+
+    /// What each action that runs on no record is for `user`, by name, as a page without a record,
+    /// such as the list, receives it: those that the user may not run are left out.
+    pub async fn record_less_states(
+        &self,
+        user: &R::User,
+    ) -> laravel::Result<BTreeMap<String, schema::RecordActionState>> {
+        record_less_states(self.record_less(), user).await
+    }
+
+    /// The action named `name` that runs on no record and on the server. Any other name, such as a
+    /// record action's or the export's, is a `404`.
+    pub fn find_record_less(&self, name: &str) -> laravel::Result<&RecordLessAction<R::User>> {
+        find_record_less(self.record_less(), name)
+    }
+
+    /// The names of the actions that run on a record, which a page without one, such as the list,
+    /// can't show.
+    pub fn record_action_names(&self) -> Vec<&str> {
+        self.actions().map(RecordAction::name).collect()
+    }
+
+    /// The names of the actions that run on no record, which a row can't show.
+    pub fn record_less_names(&self) -> Vec<&str> {
+        self.record_less().map(RecordLessAction::name).collect()
+    }
+
+    /// Whether the place shows the built-in action `name`, such as the export.
+    pub fn has_builtin(&self, name: BuiltinActionName) -> bool {
+        self.shown()
+            .flat_map(Entry::names)
+            .any(|action| action == name.as_str())
+    }
+
+    /// Every action that runs on a record, in groups or not.
+    fn actions(&self) -> impl Iterator<Item = &RecordAction<R>> {
+        self.shown().flat_map(Entry::actions)
+    }
+
+    /// Every action that runs on no record.
+    fn record_less(&self) -> impl Iterator<Item = &RecordLessAction<R::User>> {
+        self.shown().filter_map(|entry| match entry {
+            Entry::RecordLess(action) => Some(&**action),
+            _ => None,
+        })
+    }
+}
+
+/// Asserts that no action of `names` is named `name`, so that each name finds one action.
+pub(super) fn assert_new<'a>(mut names: impl Iterator<Item = &'a str>, name: &str) {
+    assert!(names.all(|other| other != name), "the action `{name}` is added twice");
+}
+
+/// Whether an entry of a place that shows in `panel`, or in every panel without one, shows in the
+/// panel that serves the request, or served the request that dispatched the current job. Outside a
+/// panel's request every entry shows, as the panel's boot checks each.
+pub(crate) fn shows_in(panel: Option<PanelKey>) -> bool {
+    let Some(panel) = panel else {
+        return true;
+    };
+    crate::panel::current_id().is_none_or(|current| current == panel.name)
+}
+
+/// Whether two entries of a place, each shown in one panel or in every panel, show in one panel
+/// together, where their names must differ.
+pub(crate) fn overlaps(first: Option<PanelKey>, second: Option<PanelKey>) -> bool {
+    first.is_none() || second.is_none() || first == second
+}
+
+/// Asserts that an entry that `in_panel::<P>` adds, which a nested `in_panel` may have given the
+/// panel `inner`, shows in `panel`.
+pub(crate) fn assert_same_panel(inner: Option<PanelKey>, panel: PanelKey) {
+    if let Some(inner) = inner.filter(|inner| *inner != panel) {
+        panic!(
+            "`in_panel::<{}>` adds an action that `in_panel::<{}>` shows in another panel",
+            panel.name, inner.name
+        );
+    }
+}
+
+/// The states of `actions`, which run on no record, for `user`, by name: those that the user may not
+/// run are left out.
+pub(super) async fn record_less_states<'a, U: Send + Sync + 'static>(
+    actions: impl Iterator<Item = &'a RecordLessAction<U>>,
+    user: &U,
+) -> laravel::Result<BTreeMap<String, schema::RecordActionState>> {
+    let mut states = BTreeMap::new();
+    for action in actions {
+        if let Some(state) = action.page_state(user).await? {
+            states.insert(action.name().to_owned(), state);
+        }
+    }
+    Ok(states)
+}
+
+/// The action of `actions` named `name` that runs on the server, or a `404`.
+pub(super) fn find_record_less<'a, U: Send + Sync + 'static>(
+    mut actions: impl Iterator<Item = &'a RecordLessAction<U>>,
+    name: &str,
+) -> laravel::Result<&'a RecordLessAction<U>> {
+    actions
+        .find(|action| action.name() == name && !action.is_builtin())
+        .ok_or_else(|| laravel::abort(404))
+}
+
+impl<R: ModelResource> Default for Actions<R> {
+    fn default() -> Self {
+        Self::new()
+    }
+}

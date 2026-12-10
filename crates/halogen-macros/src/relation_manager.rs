@@ -7,11 +7,12 @@ use syn::visit::{self, Visit};
 use syn::{Expr, ExprLit, GenericArgument, Ident, ImplItem, ItemImpl, Lit, LitBool, LitStr, Path, PathArguments, Type};
 
 use crate::args::Args;
-use crate::resource::{self, Context, Mode};
+use crate::resource::mode::Mode;
+use crate::resource::{self, Context};
 
 /// What a relation manager adds to a resource of its related model: the relation it manages, and
 /// the built-in actions whose code depends on the relation's kind.
-pub struct Manager {
+pub(crate) struct Manager {
     /// The model that owns the related records: `User` in `User::posts`.
     pub owner: Path,
     /// The relation: `posts`.
@@ -30,7 +31,7 @@ pub struct Manager {
 }
 
 #[derive(Default)]
-pub struct Uses {
+pub(crate) struct Uses {
     pub attach: Option<Span>,
     pub detach: Option<Span>,
     pub associate: Option<Span>,
@@ -39,7 +40,7 @@ pub struct Uses {
 
 const USAGE: &str = "expected `#[halogen::relation_manager(relationship = User::posts)]`";
 
-pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let block: ItemImpl = syn::parse2(item)?;
     let manager = resource::self_type(&block, "#[halogen::relation_manager]", "PostsRelationManager")?;
     let model = table_model(&block, manager)?;
@@ -342,25 +343,9 @@ fn uses(block: &ItemImpl) -> Uses {
     finder.0
 }
 
-/// The labels of a relation manager: the related model's, with its tab's label as the navigation
-/// label.
-pub fn labels(args: &Args, model: &str) -> TokenStream {
-    let overrides = [
-        ("model_label", &args.model_label),
-        ("plural_model_label", &args.plural_model_label),
-        ("navigation_label", &args.navigation_label),
-    ]
-    .into_iter()
-    .filter_map(|(method, value)| {
-        let method = quote::format_ident!("{method}");
-        value.as_ref().map(|value| quote!(.#method(#value)))
-    });
-    quote!(::halogen::macro_support::Labels::new(#model) #(#overrides)*)
-}
-
 /// A relation manager reaches the owner's related records that its related resource gives the user,
 /// under that resource's policy, which the panel finds by the related model.
-pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mode> {
+pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mode> {
     let Context {
         resource,
         model,
@@ -459,6 +444,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 let key = ::std::format!("{}.{}", meta.table, meta.key.name());
                 let mut related: ::laravel::db::Builder<ResourceModel> = scope
                     .related
+                    .authorization()
                     .scope(::core::option::Option::Some(user), ::halogen::relation_manager::ModelQuery::new(ResourceModel::query()))
                     .downcast();
                 if !action.allows_duplicates() {
@@ -533,7 +519,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 let scope = self.current_scope();
                 let entry = #find_link.ok_or_else(|| ::laravel::abort(404))?;
                 let action = entry.action();
-                if !scope.related.can_view_any(::core::option::Option::Some(user)).await? {
+                if !scope.related.authorization().can_view_any(::core::option::Option::Some(user)).await? {
                     return ::core::result::Result::Err(::laravel::abort(403));
                 }
                 let options = entry.record_options(#title, ::core::option::Option::None);
@@ -578,7 +564,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
                 let entry = #find_link.ok_or_else(|| ::laravel::abort(404))?;
-                if !scope.related.can_view_any(::core::option::Option::Some(user)).await? {
+                if !scope.related.authorization().can_view_any(::core::option::Option::Some(user)).await? {
                     return ::core::result::Result::Err(::laravel::abort(403));
                 }
                 let options = entry.record_options(#title, search);
@@ -633,7 +619,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         (!::halogen::relation_manager::needs_update(run.name())
             || allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.allowed())
     };
-    let bulk_items = resource::bulk_items(
+    let bulk_items = resource::bulk::bulk_items(
         context,
         bulk_allows.clone(),
         quote! {
@@ -678,11 +664,11 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 record: &ResourceModel,
                 ability: ::halogen::RecordAbility,
             ) -> ::laravel::Result<::laravel::auth::Access> {
-                related_resource().await?.access(user, record, ability).await
+                related_resource().await?.authorization().access(user, record, ability).await
             }
 
             async fn check_create(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
-                ::core::result::Result::Ok(::laravel::auth::Access::from(related_resource().await?.can_create(user).await?))
+                ::core::result::Result::Ok(::laravel::auth::Access::from(related_resource().await?.authorization().can_create(user).await?))
             }
 
             /// A manager's records open in its modals rather than on pages of their own.
@@ -699,7 +685,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
 
             async fn delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
                 let related = related_resource().await?;
-                delete_record(related.slug(), user, ::core::clone::Clone::clone(record), ::core::option::Option::None).await
+                delete_record(related.identity().slug(), user, ::core::clone::Clone::clone(record), ::core::option::Option::None).await
             }
         }
 
@@ -822,6 +808,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         ) -> ::laravel::db::Builder<ResourceModel> {
             scope
                 .related
+                .authorization()
                 .scope(user.into(), ::halogen::relation_manager::ModelQuery::new(related_query(scope.owner)))
                 .downcast()
         }
@@ -835,7 +822,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
             ability: ::halogen::RecordAbility,
         ) -> ::laravel::Result<::laravel::auth::Access> {
             match user.into() {
-                ::core::option::Option::Some(user) => scope.related.access(user, record, ability).await,
+                ::core::option::Option::Some(user) => scope.related.authorization().access(user, record, ability).await,
                 ::core::option::Option::None => ::core::result::Result::Ok(::laravel::auth::Access::from(false)),
             }
         }
@@ -858,7 +845,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
             let (panel, actor) = ::halogen::macro_support::origin(user)?;
             ::laravel::event::dispatch(::halogen::events::ActionRan {
                 panel,
-                resource: ::std::string::String::from(scope.related.slug()),
+                resource: ::std::string::String::from(scope.related.identity().slug()),
                 key: key_value(record)?,
                 actor,
                 action: ::std::string::String::from(action),
@@ -906,8 +893,8 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                     let mut items = ::std::vec::Vec::new();
                     for entry in self.header_actions.iter() {
                         let allowed = match entry.action() {
-                            ::halogen::relation_manager::ManagerAction::Create => self.related.can_create(user).await?,
-                            _ => self.related.can_view_any(::core::option::Option::Some(user)).await?,
+                            ::halogen::relation_manager::ManagerAction::Create => self.related.authorization().can_create(user).await?,
+                            _ => self.related.authorization().can_view_any(::core::option::Option::Some(user)).await?,
                         };
                         if allowed {
                             items.push(::halogen::schema::ActionItem::from(
@@ -988,11 +975,11 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 .await?
                 .allowed()
         ),
-        impl_header: quote!(impl ::halogen::Resource<#user> for Bound<'_>),
-        slug: quote!(self.related.slug()),
+        target: quote!(Bound<'_>),
+        slug: quote!(self.related.identity().slug()),
         schema: quote!({
             let mut schema = resource_schema(self);
-            schema.slug = ::std::string::String::from(self.related.slug());
+            schema.slug = ::std::string::String::from(self.related.identity().slug());
             schema
         }),
         table_actions_for: quote! {
@@ -1003,26 +990,32 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 })
             })
         },
-        can_view_any: quote!(scope.related.can_view_any(::core::convert::Into::into(user)).await),
-        can_create: quote!(scope.related.can_create(user).await),
+        can_view_any: quote!(
+            scope
+                .related
+                .authorization()
+                .can_view_any(::core::convert::Into::into(user))
+                .await
+        ),
+        can_create: quote!(scope.related.authorization().can_create(user).await),
         authorize_view_any: quote! {
-            if !trace.authorize(scope.related.can_view_any(::core::convert::Into::into(user))).await? {
+            if !trace.authorize(scope.related.authorization().can_view_any(::core::convert::Into::into(user))).await? {
                 return ::core::result::Result::Err(::laravel::abort(403));
             }
         },
         authorize_create: quote! {
-            if !trace.authorize(scope.related.can_create(user)).await? {
+            if !trace.authorize(scope.related.authorization().can_create(user)).await? {
                 return ::core::result::Result::Err(::laravel::abort(403));
             }
         },
-        run_bulk_action: resource::bulk_run(database_transactions, user, &bulk_allows),
+        run_bulk_action: resource::bulk::bulk_run(database_transactions, user, &bulk_allows),
         // Edit and View open the manager's modals; Delete and the actions that unlink a record run on
         // the record read again and locked inside the run's transaction, under their own abilities;
         // the host's actions also need the related policy's `update`.
         run_action: quote! {
             let action = self.record_actions.find(action)?;
             let name = action.name();
-            let trace = ::halogen::macro_support::Trace::new(scope.related.slug(), name);
+            let trace = ::halogen::macro_support::Trace::new(scope.related.identity().slug(), name);
             let builtin = |builtin: ::halogen::schema::BuiltinActionName| name == builtin.as_str();
             if builtin(::halogen::schema::BuiltinActionName::Edit) || builtin(::halogen::schema::BuiltinActionName::View) {
                 return ::core::result::Result::Err(::laravel::abort(404));
@@ -1042,7 +1035,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                     let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
                     trace.authorize(action.authorize(user, &record)).await?;
                     if builtin(::halogen::schema::BuiltinActionName::Delete) {
-                        delete_record(scope.related.slug(), user, record, action.delete_using()).await?;
+                        delete_record(scope.related.identity().slug(), user, record, action.delete_using()).await?;
                         return ::core::result::Result::Ok(::halogen::ActionResult::none());
                     }
                     let before = ::core::clone::Clone::clone(&record);
@@ -1062,7 +1055,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
             let record = trace.query(find(user, key, scope)).await?;
             trace.authorize(action.authorize(user, &record)).await?;
             allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
-            action.throttle(user, scope.related.slug(), key).await?;
+            action.throttle(user, scope.related.identity().slug(), key).await?;
             let relationships = ::halogen::action::Relationships::new(self, related);
             let mut input = input;
             // The selected records' keys reach the action only for the records in the scope.
@@ -1104,7 +1097,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 query.filter(::laravel::db::col(&key).is_in(scoped(user, scope).select_column(key))),
             )
         },
-        access: quote!(scope.related.access(user, record, ability).await),
+        access: quote!(scope.related.authorization().access(user, record, ability).await),
         boot_checks: quote! {
             #dissociate_check
             problems.extend(::halogen::macro_support::live_fields_problem(

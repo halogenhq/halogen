@@ -27,7 +27,7 @@ pub(crate) fn routes<U: HasSocialLogin, I: PanelId>(route: &mut Router) {
 
 /// Sends the guest to the provider, `GET {panel}/auth/{provider}/redirect`, with the provider's
 /// scopes. A provider that the panel doesn't offer, or whose client isn't configured, is a `404`.
-pub async fn redirect<U: HasSocialLogin, I: PanelId>(
+pub(crate) async fn redirect<U: HasSocialLogin, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Params(provider): Params<String>,
 ) -> laravel::Result<Redirect> {
@@ -43,7 +43,7 @@ pub async fn redirect<U: HasSocialLogin, I: PanelId>(
 /// cancelled login, a profile that no user links to and a user whom the panel denies go back to the
 /// login page with a toast; each refusal counts against the provider's account and the address, as a
 /// failed password does.
-pub async fn callback<U: HasSocialLogin, I: PanelId>(
+pub(crate) async fn callback<U: HasSocialLogin, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     auth: Auth<U>,
     Params(provider): Params<String>,

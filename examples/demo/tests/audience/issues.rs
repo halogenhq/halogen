@@ -12,7 +12,7 @@ use app::models::{
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Notification, Resource, Status};
+use halogen::{Notification, ResourceWrites, Status};
 use laravel::db::Json;
 use laravel::http::client::Attachment;
 use laravel::mail::{self, Message};

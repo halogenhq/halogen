@@ -25,7 +25,7 @@ export { SelectionBar } from '@/components/patterns/selection-bar';
 export { StatusBadge } from '@/components/patterns/status-badge';
 export { StickyActionBar } from '@/components/patterns/sticky-action-bar';
 export { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
-export { useIsBelow } from '@/components/patterns/use-breakpoint';
+export { useIsBelow } from '@/hooks/use-breakpoint';
 export { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 export {
     AlertDialog,

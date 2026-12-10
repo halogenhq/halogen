@@ -1,12 +1,13 @@
 import { translator, type AuthConfirmPasswordProps, type MessageKey, type SharedProps } from '@halogenhq/core';
 import { Form, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
-import { CodeField, getPasskey, isPasskeySupported } from '@/components/multi-factor-authentication';
+import { CodeField } from '@/components/multi-factor-authentication';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel, FieldSeparator } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useTranslator } from '@/lib/i18n';
+import { getPasskey, isPasskeySupported } from '@/lib/passkeys';
 import { toast } from '@/lib/toast';
 import type { LayoutProps } from '@/types';
 

@@ -14,7 +14,7 @@ pub(crate) const SET_UP_PATH: &str = "/multi-factor-authentication/set-up";
 ///
 /// A `GET` that isn't a prefetch is kept as the page to return to once a factor is on, and a request
 /// that expects JSON gets a `403`.
-pub struct EnsureMultiFactorAuthenticationIsEnabled<U, P: PanelId = Admin>(pub Panel<U, P>);
+pub(crate) struct EnsureMultiFactorAuthenticationIsEnabled<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for EnsureMultiFactorAuthenticationIsEnabled<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {

@@ -15,21 +15,21 @@ mod require_tenant_subscription;
 mod require_verified_email;
 mod set_locale;
 
-pub use authenticate::{AllowGuests, Authenticate};
+pub(crate) use authenticate::{AllowGuests, Authenticate};
 pub(crate) use authenticate::{deny_guest, note_denial, panel_access};
-pub use ensure_multi_factor_authentication_is_enabled::EnsureMultiFactorAuthenticationIsEnabled;
+pub(crate) use ensure_multi_factor_authentication_is_enabled::EnsureMultiFactorAuthenticationIsEnabled;
 pub(crate) use ensure_multi_factor_authentication_is_enabled::SET_UP_PATH;
-pub use handle_appearance::{COOKIE, HandleAppearance, SCHEME_COOKIE, appearance, is_dark};
-pub use handle_inertia_requests::HandleInertiaRequests;
+pub(crate) use handle_appearance::{COOKIE, HandleAppearance, SCHEME_COOKIE, appearance, is_dark};
+pub(crate) use handle_inertia_requests::HandleInertiaRequests;
 pub(crate) use handle_inertia_requests::panel_user;
-pub use identify_tenant::IdentifyTenant;
-pub use page_expired::PageExpired;
-pub use redirect_if_authenticated::RedirectIfAuthenticated;
-pub use require_multi_factor_challenge::RequireMultiFactorChallenge;
-pub use require_password_confirmation::RequirePasswordConfirmation;
-pub use require_tenant_subscription::RequireTenantSubscription;
-pub use require_verified_email::RequireVerifiedEmail;
-pub use set_locale::SetLocale;
+pub(crate) use identify_tenant::IdentifyTenant;
+pub(crate) use page_expired::PageExpired;
+pub(crate) use redirect_if_authenticated::RedirectIfAuthenticated;
+pub(crate) use require_multi_factor_challenge::RequireMultiFactorChallenge;
+pub(crate) use require_password_confirmation::RequirePasswordConfirmation;
+pub(crate) use require_tenant_subscription::RequireTenantSubscription;
+pub(crate) use require_verified_email::RequireVerifiedEmail;
+pub(crate) use set_locale::SetLocale;
 
 /// Compresses a response with Brotli or gzip, as the request accepts, through tower-http's
 /// `CompressionLayer` (laravel-rust's middleware guide, "Tower layers"). Its default predicate

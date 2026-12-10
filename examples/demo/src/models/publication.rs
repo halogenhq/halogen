@@ -24,8 +24,6 @@ pub struct Publication {
     pub users: BelongsToMany<User>,
 }
 
-halogen::columns!(Publication);
-
 impl Publication {
     /// The URL of the title's logo, which the `public` disk serves under `/storage`.
     pub fn logo_url(&self) -> Option<String> {

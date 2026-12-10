@@ -46,10 +46,10 @@ impl BroadcastAssertions for BroadcastFake {
             let panel = broadcast.payload["panel"].as_str().unwrap_or_default();
             let tenant = broadcast.payload["tenant"].as_str();
             // A record without a channel of its own is told on its resource's alone.
-            let channel = record_channel(panel, tenant, resource.slug(), &key)
-                .unwrap_or_else(|| resource_channel(panel, tenant, resource.slug()));
+            let channel = record_channel(panel, tenant, resource.identity().slug(), &key)
+                .unwrap_or_else(|| resource_channel(panel, tenant, resource.identity().slug()));
             let channel = format!("private-{channel}");
-            broadcast.payload["resource"] == resource.slug()
+            broadcast.payload["resource"] == resource.identity().slug()
                 && key_text(&broadcast.payload["key"]) == key_text(&key)
                 && broadcast.channels.contains(&channel)
         };
@@ -57,7 +57,7 @@ impl BroadcastAssertions for BroadcastFake {
         assert!(
             recorded.iter().any(is_record),
             "expected a `RecordsChanged` of the `{}` record {key}; recorded: {:#?}",
-            resource.slug(),
+            resource.identity().slug(),
             recorded.iter().map(|broadcast| &broadcast.payload).collect::<Vec<_>>(),
         );
         self

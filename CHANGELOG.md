@@ -4,9 +4,17 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+The [upgrade guide](docs/project/upgrade/0-3.md) walks through its breaking changes.
+
 ### Changed
 
+- **A resource's methods belong to its capabilities.** `Resource<U>` hands the panel one object per capability, each a trait of its own that `#[halogen::resource]` implements on the resource's type: `ResourceIdentity`, the public, model-agnostic view of its slug, labels and model, `ResourceNavigation`, `ResourceSchema`, `ResourceReads`, `ResourceAuthorization` and `ResourceActions`, and, when the resource has them, `ResourceWrites`, `ResourceExports`, `ResourceImports`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceActivityLog` and `ResourceDiscussions`, whose accessors return an `Option`. Code that calls a resource's method directly imports its capability, as `use halogen::ResourceImports;` for `importer()`. `schema()` for the declared schema is `ResourceSchema::declared()`, `global_search(user, search)` is `ResourceGlobalSearch::search`, and `is_globally_searchable()`, `has_activity_log()` and `has_discussions()` are `global_search()`, `activity_log()` and `discussions()` on `Resource`, which are `None` without the capability. A record store that neither creates, updates nor deletes registers no writes.
+- **`widgets::Aggregates` runs its own queries:** `aggregate(query, aggregate, within)` takes an optional query and an optional `Within`, the dates that the rows fall within, in place of `query()` and `within(..)`.
 - **Exports:** a queued export's request queues a job that plans it, which reads the keys of the list's records and queues the batch that writes them, rather than reading every key during the request, whose time limit a list of a million records on MariaDB went past. The plan checks the panel's access rule, the tenant and the policy's `export` ability again, runs for at most `halogen::export::PLAN_TIMEOUT`, 30 minutes, and when it fails sends its user the notification of a failed export and deletes the keys it froze. A test of a queued export under the queue fake runs the plan, which `BatchAssertions::queued_export_plan::<R, _>()` returns, with `app.job(..)` before `assert_export_queued` or `queued_export` find its batch.
+
+### Removed
+
+- `halogen::columns!(Model)`: `halogen` implements `ModelColumn`, `HasRelation`, `HasUniqueRule`, `HasExistsRule`, `HasQuery`, `HasKey`, `StoredRecords` and `Aggregates` for every `laravel::model::Model`, so a host deletes its `columns!` lines and `make:halogen-resource` writes none.
 
 ### Fixed
 
