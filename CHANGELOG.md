@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
-- **Exports:** a queued export's request queues a job that plans it, which reads the keys of the list's records and queues the batch that writes them, rather than reading every key during the request, whose time limit a list of a million records on MariaDB went past. A test of a queued export under the queue fake runs the plan, which `BatchAssertions::queued_export_plan::<R, _>()` returns, with `app.job(..)` before `assert_export_queued` or `queued_export` find its batch.
+- **Exports:** a queued export's request queues a job that plans it, which reads the keys of the list's records and queues the batch that writes them, rather than reading every key during the request, whose time limit a list of a million records on MariaDB went past. The plan checks the panel's access rule, the tenant and the policy's `export` ability again, runs for at most `halogen::export::PLAN_TIMEOUT`, 30 minutes, and when it fails sends its user the notification of a failed export and deletes the keys it froze. A test of a queued export under the queue fake runs the plan, which `BatchAssertions::queued_export_plan::<R, _>()` returns, with `app.job(..)` before `assert_export_queued` or `queued_export` find its batch.
 
 ### Fixed
 
