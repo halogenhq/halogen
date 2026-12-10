@@ -458,6 +458,10 @@ pub struct Page {
     /// Whether the page submits its form. A page that doesn't shows its form read-only.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub has_submit: bool,
+    /// The label of the form's submit button, which says what submitting does: "Save changes" when
+    /// the page sets none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub submit_label: Option<String>,
     /// Why the user may not submit the page's form, which shows above the form, read-only and without
     /// its submit button, when the page submits but its `authorize_submit` denies the user.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -68,6 +68,7 @@ pub async fn show<P: Page, I: PanelId>(
         subheading: P::subheading(&user, mounted.as_ref()),
         form,
         has_submit: P::HAS_SUBMIT && submit_denial.is_none(),
+        submit_label: P::submit_label(&user, mounted.as_ref()),
         submit_denial,
         header_actions: page.actions().to_schema_for(&user).await?,
         ..page.schema()
@@ -265,6 +266,7 @@ pub(crate) mod record {
             subheading: None,
             form,
             has_submit,
+            submit_label: None,
             submit_denial,
             header_actions: Vec::new(),
             max_content_width: P::MAX_CONTENT_WIDTH,

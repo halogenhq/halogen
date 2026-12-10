@@ -327,6 +327,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             "navigation_badge",
             "header_actions",
             "subheading",
+            "submit_label",
             "header_widgets",
             "footer_widgets",
             "table",
@@ -451,6 +452,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     };
     let title_fn = heading("title", quote!(::std::string::String));
     let subheading = heading("subheading", quote!(::core::option::Option<::std::string::String>));
+    let submit_label = heading("submit_label", quote!(::core::option::Option<::std::string::String>));
     let widgets = ["header_widgets", "footer_widgets"].map(|name| {
         function(name).map(|function| {
             let ident = &function.sig.ident;
@@ -542,6 +544,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             #discussions
             #title_fn
             #subheading
+            #submit_label
             #(#widgets)*
             #table
         }

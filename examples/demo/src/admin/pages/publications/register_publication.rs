@@ -35,6 +35,10 @@ impl RegisterPublicationPage {
         ))
     }
 
+    fn submit_label(_user: &User, _data: Option<&NewPublication>) -> Option<String> {
+        Some("Register publication".to_owned())
+    }
+
     async fn submit(user: &User, data: NewPublication) -> laravel::Result<ActionResult> {
         // A slug that is one of the panel's own paths, such as `new` or `logout`, would be shadowed by its route.
         if halogen::tenancy::is_reserved_slug(&data.slug) {

@@ -2678,7 +2678,7 @@ export type GlobalSearchResultGroup = {
  */
 resource: string,
 /**
- * The resource's plural model label, as "blog posts".
+ * The resource's navigation label, as its sidebar item names it, as "Blog Posts".
  */
 label: string,
 /**
@@ -2837,6 +2837,11 @@ form: Form,
  * Whether the page submits its form. A page that doesn't shows its form read-only.
  */
 hasSubmit?: boolean,
+/**
+ * The label of the form's submit button, which says what submitting does: "Save changes" when
+ * the page sets none.
+ */
+submitLabel?: string | null,
 /**
  * Why the user may not submit the page's form, which shows above the form, read-only and without
  * its submit button, when the page submits but its `authorize_submit` denies the user.
