@@ -15,8 +15,6 @@ pub struct Supplier {
     pub stores: BelongsToMany<Store>,
 }
 
-halogen::columns!(Supplier);
-
 #[factory(Supplier)]
 pub struct SupplierFactory;
 

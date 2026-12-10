@@ -97,8 +97,6 @@ pub struct Product {
     pub tags: BelongsToMany<Tag>,
 }
 
-halogen::columns!(Product);
-
 /// The catalog is the admins'; the rest of the team reads it.
 pub struct ProductPolicy;
 

@@ -28,8 +28,6 @@ pub struct Category {
     pub posts: HasMany<Post>,
 }
 
-halogen::columns!(Category);
-
 /// The taxonomy is the editors'. Contributors list no categories; everyone else reads them.
 pub struct CategoryPolicy;
 

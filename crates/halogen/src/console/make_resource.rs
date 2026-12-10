@@ -151,7 +151,6 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
     }
 
     let mut notes = Vec::new();
-    project.ensure_columns(&found, &mut notes)?;
     let (relations, managers) = match generate {
         true => (
             project.relations(&krate, parsed, &mut notes)?,
@@ -203,28 +202,6 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
 }
 
 impl Project<'_> {
-    /// Adds `halogen::columns!(Model);` after the model, which the typed columns of the resource need.
-    pub(super) fn ensure_columns(&self, found: &Found, notes: &mut Vec<Note>) -> Result<(), String> {
-        let Found {
-            model, file, source, ..
-        } = found;
-        if model.has_columns {
-            return Ok(());
-        }
-        let line = format!("halogen::columns!({});", model.name);
-        match edit::insert_after_struct(source, &model.name, &line) {
-            Some(edited) => {
-                self.write(file, &edited)?;
-                notes.push(Note::Done(format!("Added `{line}` to {file}.")));
-            }
-            None => notes.push(Note::Snippet(
-                format!("Add this line after `{}` in {file}", model.name),
-                line,
-            )),
-        }
-        Ok(())
-    }
-
     /// The model's `#[belongs_to]` relations to models of the crate with a text column that labels
     /// their records, whose key a relationship select writes.
     pub(super) fn relations(
@@ -257,9 +234,6 @@ impl Project<'_> {
                 continue;
             };
             let title = title.to_owned();
-            if related.model.name != model.name {
-                self.ensure_columns(&related, notes)?;
-            }
             relations.push(Relation {
                 name: field.name.clone(),
                 column,
@@ -540,16 +514,7 @@ mod tests {
         assert!(resource.contains("use crate::policies::TagPolicy;"));
         assert!(resource.contains("Select::relationship(Tag::user_id, User::name)"));
         assert!(resource.contains("TextInput::new(Tag::name).required()"));
-        assert!(
-            project
-                .read("src/models/tag.rs")
-                .contains("}\n\nhalogen::columns!(Tag);\n")
-        );
-        assert!(
-            project
-                .read("src/models/user.rs")
-                .ends_with("}\n\nhalogen::columns!(User);\n")
-        );
+        assert_eq!(project.read("src/models/tag.rs"), TAG);
         assert!(project.read("src/policies/tag.rs").contains("impl TagPolicy {"));
         assert_eq!(
             project.read("src/policies/mod.rs"),
@@ -600,7 +565,7 @@ mod tests {
         let project = Scratch::new("force");
         project.write(
             "src/models/tag.rs",
-            "#[model]\npub struct Tag {\n    pub id: i64,\n}\n\nhalogen::columns!(Tag);\n\npub struct TagPolicy;\n",
+            "#[model]\npub struct Tag {\n    pub id: i64,\n}\n\npub struct TagPolicy;\n",
         );
         project.write("src/models/mod.rs", "mod tag;\n\npub use tag::{Tag, TagPolicy};\n");
         project.write("src/admin/resources/tags.rs", "// mine\n");
@@ -708,7 +673,6 @@ mod tests {
                 .read("src/policies/tag.rs")
                 .contains("use crate::domain::Tag;\nuse crate::models::User;")
         );
-        assert!(project.read("src/domain/tag.rs").contains("halogen::columns!(Tag);"));
     }
 
     #[test]

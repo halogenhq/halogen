@@ -34,6 +34,7 @@ pub mod import;
 pub mod macro_support;
 pub mod mail;
 mod model_column;
+mod model_database;
 mod navigation;
 mod notification;
 mod options;

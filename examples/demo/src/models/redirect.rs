@@ -53,8 +53,6 @@ pub struct Redirect {
     pub post: BelongsTo<Option<Post>>,
 }
 
-halogen::columns!(Redirect);
-
 /// Editors and admins keep the website's links; viewers read them, and writers and moderators have
 /// no need of them.
 pub struct RedirectPolicy;

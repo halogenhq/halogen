@@ -116,8 +116,6 @@ pub struct Order {
     pub user: BelongsTo<Option<User>>,
 }
 
-halogen::columns!(Order);
-
 /// A line of an order: a product, how many of it, and the price the customer paid for each.
 #[model]
 pub struct OrderItem {
@@ -134,8 +132,6 @@ pub struct OrderItem {
     #[belongs_to]
     pub product: BelongsTo<Product>,
 }
-
-halogen::columns!(OrderItem);
 
 /// The whole team takes and ships orders, and only an admin deletes one.
 pub struct OrderPolicy;

@@ -15,8 +15,6 @@ use syn::{Attribute, Expr, Fields, GenericArgument, Item, Meta, MetaNameValue, P
 pub struct Model {
     pub name: String,
     pub fields: Vec<Field>,
-    /// Whether the file has a `halogen::columns!(Model)` line.
-    pub has_columns: bool,
 }
 
 #[derive(Debug)]
@@ -72,25 +70,21 @@ impl Model {
     /// Parses the struct named `name` out of a model file.
     pub fn parse(source: &str, name: &str) -> Result<Self, String> {
         let file = syn::parse_file(source).map_err(|error| format!("can't parse the model file: {error}"))?;
-        let mut has_columns = false;
         let mut fields = None;
         for item in &file.items {
-            match item {
-                Item::Struct(item) if item.ident == name => {
-                    let Fields::Named(named) = &item.fields else {
-                        return Err(format!("`{name}` has no named fields"));
-                    };
-                    fields = Some(named.named.iter().filter_map(Field::parse).collect());
-                }
-                Item::Macro(item) if is_columns_line(&item.mac, name) => has_columns = true,
-                _ => {}
+            if let Item::Struct(item) = item
+                && item.ident == name
+            {
+                let Fields::Named(named) = &item.fields else {
+                    return Err(format!("`{name}` has no named fields"));
+                };
+                fields = Some(named.named.iter().filter_map(Field::parse).collect());
             }
         }
         let fields = fields.ok_or_else(|| format!("the model file has no `struct {name}`"))?;
         Ok(Self {
             name: name.to_owned(),
             fields,
-            has_columns,
         })
     }
 
@@ -252,8 +246,6 @@ impl Crate {
 #[derive(Debug)]
 pub struct Found {
     pub model: Model,
-    pub file: String,
-    pub source: String,
     pub module: String,
 }
 
@@ -280,12 +272,7 @@ pub fn find(base: &Path, krate: &Crate, name: &str, path: Option<&Path>) -> Resu
     for field in model.fields.iter_mut().filter(|field| field.kind == Kind::Other) {
         field.enumeration = krate.find_enum(&field.type_name).cloned();
     }
-    Ok(Found {
-        model,
-        file,
-        source,
-        module,
-    })
+    Ok(Found { model, module })
 }
 
 /// A module of the crate: its path, such as `crate::models`, the file that holds it, its structs,
@@ -625,15 +612,6 @@ fn relation(attr: &Attribute, ty: &Type) -> Option<Relation> {
     })
 }
 
-/// `halogen::columns!(Post)` or `columns!(Post, Comment)`.
-fn is_columns_line(mac: &syn::Macro, model: &str) -> bool {
-    mac.path
-        .segments
-        .last()
-        .is_some_and(|segment| segment.ident == "columns")
-        && mac.tokens.clone().into_iter().any(|token| token.to_string() == model)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -664,8 +642,6 @@ mod tests {
             #[belongs_to(foreign_key = "mentor_id")]
             pub mentor: BelongsTo<Option<User>>,
         }
-
-        halogen::columns!(User);
     "#;
 
     fn field<'a>(model: &'a Model, name: &str) -> &'a Field {
@@ -675,7 +651,6 @@ mod tests {
     #[test]
     fn fields_keep_their_rust_types() {
         let user = Model::parse(USER, "User").unwrap();
-        assert!(user.has_columns);
         assert_eq!(field(&user, "id").kind, Kind::Integer);
         assert_eq!(field(&user, "name").kind, Kind::Text);
         let verified = field(&user, "email_verified_at");
@@ -730,9 +705,7 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_columns_line_or_struct_is_reported() {
-        let tag = Model::parse("struct Tag { id: i64 }\ncolumns!(Other);", "Tag").unwrap();
-        assert!(!tag.has_columns);
+    fn a_missing_struct_is_reported() {
         assert!(Model::parse("struct Other { id: i64 }", "Tag").is_err());
     }
 

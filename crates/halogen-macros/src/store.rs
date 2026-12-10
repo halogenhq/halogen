@@ -12,7 +12,9 @@ use syn::spanned::Spanned;
 use syn::{ImplItem, ItemImpl};
 
 use crate::args::StoreArgs;
-use crate::resource::{HOOKS, edit_distance, self_type};
+use crate::resource::hooks::{HOOKS, edit_distance};
+use crate::resource::labels::Names;
+use crate::resource::{navigation, self_type};
 
 /// The functions of the `impl` that a store-backed resource reads by name.
 const STORE_HOOKS: [&str; 8] = [
@@ -84,36 +86,22 @@ pub fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStream> {
     };
 
     let name = resource.to_string();
-    let navigation_icon = match &args.navigation_icon {
-        Some(icon) => quote_spanned!(icon.span()=> ::core::option::Option::Some::<::halogen::Icon>(#icon)),
-        None => quote!(::core::option::Option::None),
-    };
+    let navigation_icon = navigation::icon(args.navigation_icon.as_ref());
     let navigation_group = match &args.navigation_group {
         Some(group) => {
             quote_spanned!(group.span()=> ::core::option::Option::Some(|| ::halogen::HasLabel::label(&#group)))
         }
         None => quote!(::core::option::Option::None),
     };
-    let navigation_sort = match &args.navigation_sort {
-        Some(sort) => quote!(::core::option::Option::Some(#sort)),
-        None => quote!(::core::option::Option::None),
-    };
+    let navigation_sort = navigation::sort(args.navigation_sort.as_ref());
     let record_title_attribute = match &args.record_title_attribute {
         Some(field) => {
             quote_spanned!(field.span()=> ::core::option::Option::Some(field_name::<ResourceModel, _>(#field)))
         }
         None => quote!(::core::option::Option::None),
     };
-    let max_content_width = match &args.max_content_width {
-        Some(width) => quote_spanned!(width.span()=> ::core::option::Option::Some::<::halogen::Width>(#width)),
-        None => quote!(::core::option::Option::None),
-    };
-    let autosave = match &args.autosave {
-        Some(delay) => {
-            quote_spanned!(delay.span()=> ::core::option::Option::Some(::halogen::macro_support::milliseconds(#delay)))
-        }
-        None => quote!(::core::option::Option::None),
-    };
+    let max_content_width = navigation::max_content_width(args.max_content_width.as_ref());
+    let autosave = navigation::autosave(args.autosave.as_ref());
     let cluster = match &args.cluster {
         Some(cluster) => {
             quote_spanned!(cluster.span()=> ::core::option::Option::Some(::halogen::cluster::ClusterInfo::of::<#cluster>()))
@@ -405,24 +393,12 @@ fn check_functions(block: &ItemImpl) -> syn::Result<()> {
 /// The resource's names: derived from the record's type unless given, under its cluster's slug when
 /// it joins one.
 fn labels(args: &StoreArgs) -> TokenStream {
-    let overrides = [
-        ("model_label", &args.model_label),
-        ("plural_model_label", &args.plural_model_label),
-        ("navigation_label", &args.navigation_label),
-        ("slug", &args.slug),
-    ]
-    .into_iter()
-    .filter_map(|(method, value)| {
-        let method = format_ident!("{method}");
-        value.as_ref().map(|value| quote!(.#method(#value)))
-    });
-    let labels = quote!(::halogen::store::row_labels::<ResourceModel>() #(#overrides)*);
-    match &args.cluster {
-        Some(cluster) => quote_spanned!(cluster.span()=> {
-            let labels = #labels;
-            let slug = ::std::format!("{}/{}", <#cluster as ::halogen::Cluster>::SLUG, labels.slug);
-            labels.slug(&slug)
-        }),
-        None => labels,
-    }
+    let names = Names {
+        model_label: &args.model_label,
+        plural_model_label: &args.plural_model_label,
+        navigation_label: &args.navigation_label,
+        slug: Some(&args.slug),
+    };
+    let base = quote!(::halogen::store::row_labels::<ResourceModel>());
+    crate::resource::labels::labels(base, names, args.cluster.as_ref())
 }

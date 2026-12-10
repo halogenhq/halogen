@@ -119,8 +119,6 @@ pub struct User {
     pub publications: BelongsToMany<Publication>,
 }
 
-halogen::columns!(User);
-
 /// Where password reset and verification emails go.
 impl From<&User> for Address {
     fn from(user: &User) -> Self {

@@ -123,8 +123,8 @@ impl<U> fmt::Debug for TokenCredential<U> {
 }
 
 /// The table of the users' personal access tokens, `halogen_access_tokens`, which the host's model
-/// implements with `#[halogen::access_token(user = User)]` and `halogen:install --ai` writes, so
-/// that Halogen names no database driver.
+/// implements with `#[halogen::access_token(user = User)]` and `halogen:install --ai` writes with
+/// its migration.
 ///
 /// Each query of a user's tokens filters by the user's key, so that one of another user's tokens is
 /// a `404`. When the framework ships personal access tokens, the panel moves to them, with the

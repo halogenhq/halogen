@@ -46,8 +46,6 @@ pub struct Category {
     pub updated_at: Timestamp,
 }
 
-halogen::columns!(User, Post, Category);
-
 pub struct PostPolicy;
 
 #[policy]

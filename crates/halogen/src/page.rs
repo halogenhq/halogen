@@ -264,10 +264,9 @@ pub trait PanelPage: Send + Sync + 'static {
     /// Runs `write`, the page's submit or one of its actions, in a database transaction on the
     /// default connection when `enabled`, which the panel's
     /// [`database_transactions`](crate::Panel::database_transactions) sets, so that an error rolls
-    /// back every query that it ran. `#[halogen::page]` implements it. Halogen has no database driver
-    /// of its own, so a custom page that writes implements it as
-    /// `laravel::db::transaction(async move |_| write.await)` when `enabled`. It runs `write` alone by
-    /// default.
+    /// back every query that it ran. `#[halogen::page]` implements it, and a custom page that writes
+    /// implements it as `laravel::db::transaction(async move |_| write.await)` when `enabled`. It runs
+    /// `write` alone by default.
     fn transaction<'a, T: Send + 'a>(enabled: bool, write: BoxFuture<'a, T>) -> BoxFuture<'a, T> {
         let _ = enabled;
         write

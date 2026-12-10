@@ -132,7 +132,6 @@ pub(crate) fn make(base: &Path, name: &str, options: &Options<'_>) -> Result<Vec
         ),
         (Kind::Stats | Kind::Chart, Some(model)) => {
             let found = model::find(base, &Crate::read(base), &model.studly(), options.path.as_deref())?;
-            project.ensure_columns(&found, &mut notes)?;
             of_model(&project, &found, options.kind, &widget, &label)?
         }
         (Kind::Table(resource), _) => render(
@@ -358,12 +357,9 @@ mod tests {
             ..Options::of(kind)
         };
 
-        let notes = make(&project.0, "PostsOverview", &of(Kind::Stats)).unwrap();
+        make(&project.0, "PostsOverview", &of(Kind::Stats)).unwrap();
         make(&project.0, "NewPosts", &of(Kind::Chart)).unwrap();
 
-        assert!(notes.contains(&Note::Done(
-            "Added `halogen::columns!(Post);` to src/models/post.rs.".into()
-        )));
         let stats = project.read("src/admin/widgets/posts_overview.rs");
         assert!(stats.contains("use crate::models::{Post, User};"), "{stats}");
         assert!(

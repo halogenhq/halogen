@@ -2,7 +2,7 @@
 //!
 //! [`Panel::activity_log`](crate::Panel::activity_log) turns it on over the host's table, whose
 //! model `#[halogen::activity_log(user = User)]` implements [`ActivityLogStore`] for, as
-//! `halogen:install --activity-log` writes it, so that `halogen` keeps no database driver:
+//! `halogen:install --activity-log` writes it with its migration:
 //!
 //! ```ignore
 //! #[model(table = "activity_log")]

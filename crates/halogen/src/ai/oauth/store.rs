@@ -187,8 +187,8 @@ impl<U> fmt::Debug for OAuthCredential<U> {
 
 /// The tables of the panel's OAuth 2.1 authorization server: its clients, the users' consents, the
 /// authorization codes and the tokens, which `#[halogen::oauth_store(user = User)]` implements on a
-/// host type and `halogen:install --ai` writes, so that Halogen names no database driver. Every
-/// secret is stored as its SHA-256 alone.
+/// host type and `halogen:install --ai` writes with their migration. Every secret is stored as its
+/// SHA-256 alone.
 ///
 /// Each query of a user's consents filters by the user's key. When the framework ships an
 /// authorization server, the panel moves to it, and this store goes.

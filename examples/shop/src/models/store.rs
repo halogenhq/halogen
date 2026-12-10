@@ -20,8 +20,6 @@ pub struct Store {
     pub users: BelongsToMany<User>,
 }
 
-halogen::columns!(Store);
-
 impl Tenant for Store {
     fn name(&self) -> String {
         self.name.clone()

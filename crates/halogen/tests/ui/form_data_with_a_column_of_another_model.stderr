@@ -15,7 +15,6 @@ help: the trait `ModelColumn<Post>` is not implemented for `support::Column<Comm
   |
   | pub struct Column<M, T>(pub &'static str, PhantomData<fn() -> (M, T)>);
   | ^^^^^^^^^^^^^^^^^^^^^^^
-  = note: a model's columns reach Halogen's builders through one `halogen::columns!(Post);` line next to the model
   = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
 help: the trait `ModelColumn<Post>` is implemented for `support::Column<Post, T>`
  --> tests/ui/support/mod.rs
@@ -52,7 +51,6 @@ help: the trait `ModelColumn<Post>` is not implemented for `support::Column<Comm
   |
   | pub struct Column<M, T>(pub &'static str, PhantomData<fn() -> (M, T)>);
   | ^^^^^^^^^^^^^^^^^^^^^^^
-  = note: a model's columns reach Halogen's builders through one `halogen::columns!(Post);` line next to the model
   = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
 help: the trait `ModelColumn<Post>` is implemented for `support::Column<Post, T>`
  --> tests/ui/support/mod.rs

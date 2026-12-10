@@ -66,8 +66,6 @@ pub struct Sponsor {
     pub name: String,
 }
 
-halogen::columns!(Publication, Issue, Letter, Venue, Sponsor);
-
 /// A policy that lets every user do everything to the records of `$model`.
 macro_rules! open_policy {
     ($policy:ident, $model:ident) => {

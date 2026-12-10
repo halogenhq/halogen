@@ -218,8 +218,6 @@ pub struct Reply {
     pub rating: Option<f64>,
 }
 
-halogen::columns!(Article, Reply);
-
 pub struct ArticlePolicy;
 
 #[policy]

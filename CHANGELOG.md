@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Removed
+
+- `halogen::columns!(Model)`: `halogen` implements `ModelColumn`, `HasRelation`, `HasUniqueRule`, `HasExistsRule`, `HasQuery`, `HasKey`, `StoredRecords` and `Aggregates` for every `laravel::model::Model`, so a host deletes its `columns!` lines and `make:halogen-resource` writes none.
+
 ## [0.2.0] - 2026-12-10
 
 The second preview, on Laravel for Rust 0.3. The [upgrade guide](docs/project/upgrade/0-2.md) walks through its breaking changes.

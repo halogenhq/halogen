@@ -21,7 +21,7 @@ mod widget;
 
 pub use aggregate::{
     Aggregate, Aggregates, Function, Number, Partition, PartitionLabels, PartitionValue, StatAggregate, Summable,
-    Trend, TrendRow, TrendValue,
+    Trend, TrendRow, TrendValue, Within,
 };
 pub use chart::{ChartFilter, ChartWidget, Dataset};
 pub use stats::{EmptyState, ListUrl, Stat, StatsOverviewWidget};

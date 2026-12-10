@@ -65,8 +65,6 @@ pub struct Subscriber {
     pub publication: BelongsTo<Publication>,
 }
 
-halogen::columns!(Subscriber);
-
 impl Subscriber {
     /// What `tag` reads for this reader.
     pub fn merge_tag(&self, tag: SubscriberTag) -> &str {

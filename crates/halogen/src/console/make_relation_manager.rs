@@ -64,7 +64,6 @@ pub(crate) fn make(base: &Path, model: &str, relation: &str, flags: &Flags) -> R
     let related = model::find(base, &krate, &related_name, None)?;
 
     let mut notes = Vec::new();
-    project.ensure_columns(&related, &mut notes)?;
     let relations = match flags.generate {
         true => project.relations(&krate, &related.model, &mut notes)?,
         false => Vec::new(),
@@ -192,7 +191,7 @@ mod tests {
             scratch.write(
                 "src/models/user.rs",
                 "#[model]\npub struct User {\n    pub id: i64,\n    pub name: String,\n\n    #[has_many]\n    pub posts: \
-                 HasMany<Post>,\n}\n\nhalogen::columns!(User);\n",
+                 HasMany<Post>,\n}\n",
             );
             scratch.write(
                 "src/models/post.rs",
@@ -251,7 +250,6 @@ mod tests {
             "the relation fills the owner's key in: {manager}"
         );
         assert!(!manager.contains("AttachAction"));
-        assert!(project.read("src/models/post.rs").contains("halogen::columns!(Post);"));
         assert_eq!(
             project.read("src/admin/relation_managers/mod.rs"),
             "mod posts;\n\npub use posts::PostsRelationManager;\n"

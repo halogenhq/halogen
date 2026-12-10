@@ -16,8 +16,6 @@ pub struct Subscription {
     pub store: BelongsTo<Store>,
 }
 
-halogen::columns!(Subscription);
-
 #[factory(Subscription)]
 pub struct SubscriptionFactory;
 

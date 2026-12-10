@@ -210,26 +210,6 @@ note: `PolicyFallback` defines an item `update`, perhaps you need to implement i
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0599]: no associated function or constant named `query` found for type `_` in the current scope
-  --> tests/ui/model_that_is_not_a_model.rs:11:1
-   |
-11 | #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `_`
-   |
-   = help: items from traits can only be used if the trait is in scope
-   = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
-help: the following traits which provide `query` are implemented but not in scope; perhaps you want to import one of them
-   |
- 1 + use halogen::widgets::Aggregates;
-   |
- 1 + use laravel::model::AnyRelation;
-   |
- 1 + use laravel::model::MorphRelation;
-   |
- 1 + use laravel::model::Relation;
-   |
-   = and 1 other candidate
-
 error[E0034]: multiple applicable items in scope
   --> tests/ui/model_that_is_not_a_model.rs:11:1
    |
@@ -279,30 +259,21 @@ note: required by a bound in `is_model`
    |                             ^^^^^ required by this bound in `is_model`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: `Draft` has no `halogen::columns!` line, so Halogen's builders can't reach its columns
-  --> tests/ui/model_that_is_not_a_model.rs:11:29
+error[E0599]: no associated function or constant named `query` found for type `_` in the current scope
+  --> tests/ui/model_that_is_not_a_model.rs:11:1
    |
 11 | #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
-   |                             ^^^^^ this model needs `halogen::columns!(Draft);`
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `_`
    |
-help: the trait `HasKey` is not implemented for `Draft`
-  --> tests/ui/model_that_is_not_a_model.rs:7:1
+   = help: items from traits can only be used if the trait is in scope
+   = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: the following traits which provide `query` are implemented but not in scope; perhaps you want to import one of them
    |
- 7 | pub struct Draft {
-   | ^^^^^^^^^^^^^^^^
-   = note: a model's columns and relations reach Halogen's builders through one `halogen::columns!(Post);` line next to the model
-help: the following other types implement trait `HasKey`
-  --> tests/ui/support/mod.rs
+ 1 + use laravel::model::AnyRelation;
    |
-   | halogen::columns!(User, Post, Category);
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-   | |
-   | `Post`
-   | `support::Category`
-   | `support::User`
-note: required by a bound in `has_columns`
-  --> tests/ui/model_that_is_not_a_model.rs:11:29
+ 1 + use laravel::model::MorphRelation;
    |
-11 | #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
-   |                             ^^^^^ required by this bound in `has_columns`
-   = note: this error originates in the macro `halogen::columns` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 1 + use laravel::model::Relation;
+   |
+ 1 + use tokio_postgres::generic_client::GenericClient;
+   |

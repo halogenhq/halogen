@@ -1,6 +1,6 @@
 //! What the code that Halogen's macros generate names: `#[halogen::resource]`,
-//! `#[halogen::relation_manager]`, `#[halogen::page]`, `#[halogen::database_notification]`,
-//! `halogen::columns!` and the derives.
+//! `#[halogen::relation_manager]`, `#[halogen::page]`, `#[halogen::database_notification]` and the
+//! derives.
 //!
 //! An application never names these items: it reaches them through what the macros generate, and
 //! the builders, traits and test helpers of the other modules are its API. They are public because
@@ -19,6 +19,7 @@ pub use crate::form::input::{FormInput, to_wire};
 pub use crate::form::state::live_fields_problem;
 pub use crate::http::handlers::resources::replicated;
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueRule, KeyOf, StoredRecords};
+pub use crate::model_database::{connection, is_null, quote_column, settle, text_matches, transaction};
 pub use crate::page::nested_problems;
 pub use crate::resource::{
     Abilities, BoxFuture, FormRecord, IndexRecords, Labels, Narrowing, PageHeader, PageHeaders, RecordLessPage,
