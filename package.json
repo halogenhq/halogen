@@ -3,13 +3,13 @@
     "private": true,
     "workspaces": [
         "packages/*",
-        "examples/demo",
-        "examples/demo/e2e"
+        "rust/examples/demo",
+        "rust/examples/demo/e2e"
     ],
     "scripts": {
         "prepare": "skills sync -r -a universal --include @ui-sdk/core @tanstack/react-table#table-state -y",
-        "check": "npm run neutrality:check && knip && cargo machete && npm run check --workspaces --if-present",
-        "neutrality:check": "git grep -n -I -w -i -E 'react|tsx|jsx|vue|svelte' -- crates/halogen/src crates/halogen/tests crates/halogen/resources/views crates/halogen/resources/lang crates/halogen/Cargo.toml crates/halogen-schema crates/halogen-macros packages/core packages/conformance ':!packages/*/.oxlintrc.json'; test $? -eq 1 && test -z \"$(npm ls react react-dom vue svelte --workspace @halogenhq/core --workspace @halogenhq/conformance --parseable)\"",
+        "check": "npm run neutrality:check && knip && npm run check --workspaces --if-present",
+        "neutrality:check": "git grep -n -I -w -i -E 'react|tsx|jsx|vue|svelte' -- rust/halogen/src rust/halogen/tests rust/halogen/resources/views rust/halogen/resources/lang rust/halogen/Cargo.toml rust/halogen-schema rust/halogen-macros packages/core packages/conformance ':!packages/*/.oxlintrc.json'; test $? -eq 1 && test -z \"$(npm ls react react-dom vue svelte --workspace @halogenhq/core --workspace @halogenhq/conformance --parseable)\"",
         "types:check": "npm run types:check --workspaces --if-present",
         "test": "npm run test --workspaces --if-present",
         "build": "npm run build --workspaces --if-present"

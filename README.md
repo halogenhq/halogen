@@ -68,7 +68,7 @@ For what Halogen doesn't draw, such as a map or a calendar, you write a componen
 
 ## Documentation
 
-Read the documentation at [halogenhq.dev](https://halogenhq.dev/docs/getting-started/index), or its Markdown source in [`docs/`](docs/getting-started/index.md). The pages are versioned with the code. Every Rust sample of a shipped API compiles as a doctest of [Shop](examples/shop/README.md), the store that the tutorial builds. Samples of APIs specified by the roadmap carry their phase IDs in front matter and are ignored by rustdoc. Coding agents read the same pages through [llms.txt](https://halogenhq.dev/llms.txt) and per-page Markdown.
+Read the documentation at [halogenhq.dev](https://halogenhq.dev/docs/getting-started/index), or its Markdown source in [`docs/`](docs/getting-started/index.md). The pages are versioned with the code. Every Rust sample of a shipped API compiles as a doctest of [Shop](rust/examples/shop/README.md), the store that the tutorial builds. Samples of APIs specified by the roadmap carry their phase IDs in front matter and are ignored by rustdoc. Coding agents read the same pages through [llms.txt](https://halogenhq.dev/llms.txt) and per-page Markdown.
 
 - [Installation](docs/getting-started/installation.md), [Resources](docs/resources/index.md) and [Panel configuration](docs/panels/index.md)
 - [Fields](docs/forms/index.md), [Columns](docs/tables/index.md), [Filters](docs/tables/filters.md), [Actions](docs/actions/index.md), [Entries](docs/infolists/index.md), [Plugins](docs/extending/build-a-plugin.md) and [Renderers](docs/extending/renderers.md)
@@ -76,7 +76,11 @@ Read the documentation at [halogenhq.dev](https://halogenhq.dev/docs/getting-sta
 - [Upgrade guide](docs/project/upgrade/0-2.md) and [Version support](docs/project/versions.md)
 - [Contributing](docs/project/contributing.md) and [Halogen and its alternatives](docs/project/alternatives.md)
 
-The reference app is [The Forge](examples/demo/README.md), in `examples/demo`: a software magazine whose newsroom, events and audience use every feature where the magazine needs it. Its coverage map links each feature to the page that documents it, and [demo.halogenhq.dev](https://demo.halogenhq.dev) runs it with a test account filled in.
+The reference app is [The Forge](rust/examples/demo/README.md), in `rust/examples/demo`: a software magazine whose newsroom, events and audience use every feature where the magazine needs it. Its coverage map links each feature to the page that documents it, and [demo.halogenhq.dev](https://demo.halogenhq.dev) runs it with a test account filled in.
+
+## Repository
+
+The Rust crates and apps live in the Cargo workspace under [`rust/`](rust/Cargo.toml): `halogen`, `halogen-schema`, `halogen-macros` and `halogen-react`, with The Forge and Shop in `rust/examples`. The npm packages (`@halogenhq/core`, `@halogenhq/react` and `@halogenhq/conformance`) live in [`packages/`](packages), the documentation in [`docs/`](docs) and the roadmap in [`roadmap/`](roadmap/README.md). Cargo runs in `rust/` and npm at the repository's root, as the [contributing guide](docs/project/contributing.md) describes.
 
 ## Requirements
 

@@ -1,4 +1,4 @@
-import type catalog from '../../../crates/halogen/resources/lang/en.json';
+import type catalog from '../../../rust/halogen/resources/lang/en.json';
 import type { SharedProps } from './schema.gen';
 
 type PluralCategory = Exclude<Intl.LDMLPluralRule, 'other'>;

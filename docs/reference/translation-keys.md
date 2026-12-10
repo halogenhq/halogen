@@ -9,13 +9,13 @@ related:
   - reference/boot-errors
 ---
 
-Halogen's message catalog supplies the labels, toasts, errors and announcements used by the server and renderer.
+Halogen's message catalog supplies the labels, toasts, errors and announcements that the server and the renderer show.
 
 ## The format
 
-`crates/halogen/resources/lang/en.json` is a flat object of message keys and strings:
+Halogen embeds its English catalog from [`rust/halogen/resources/lang/en.json`](https://github.com/halogenhq/halogen/blob/main/rust/halogen/resources/lang/en.json), a flat object of message keys and strings:
 
-```json {title="crates/halogen/resources/lang/en.json"}
+```json {title="rust/halogen/resources/lang/en.json"}
 {
     "resources.created": "Created.",
     "resources.saved": "Saved.",
@@ -25,13 +25,13 @@ Halogen's message catalog supplies the labels, toasts, errors and announcements 
 }
 ```
 
-Keys use dot-separated groups and snake-case names. A placeholder such as `:title` receives a value when the message is rendered. Counted messages use suffixes for CLDR plural categories, such as `.one` and `.other`; the renderer chooses with `Intl.PluralRules`. Server-side counted messages select `one` for 1 and `other` for other counts.
+Keys use dot-separated groups and snake-case names. A placeholder such as `:title` receives a value when the message is rendered. Counted messages carry a suffix for each CLDR plural category, such as `.one` and `.other`, and the renderer chooses between them with `Intl.PluralRules`. Counted messages on the server select `one` for 1 and `other` for every other count.
 
-`layout.direction` sets the document's direction to `ltr` or `rtl`. Application labels belong to your code or [your own catalog](../panels/languages.md).
+`layout.direction` sets the document's direction to `ltr` or `rtl`. Application labels belong to your code or to [your own catalog](../panels/languages.md).
 
 ## Translate or reword
 
-Register messages with `Panel::translations(locale, json)`. The `en` locale replaces English wording; another locale supplies translations. Missing keys fall back to English. `Panel::locale` chooses the panel's message locale:
+Register messages with `Panel::translations(locale, json)`. The `en` locale replaces English wording, and any other locale supplies translations, with missing keys falling back to English. `Panel::locale` chooses the panel's message locale:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -48,7 +48,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The [boot check](boot-errors.md) rejects keys outside Halogen's catalog and a panel locale without matching messages. Invalid JSON or values other than strings also fail the check. [Boot checks and errors](boot-errors.md#languages-and-time-zones) lists the diagnostics.
+The [boot check](boot-errors.md) rejects a key outside Halogen's catalog and a panel locale with no matching messages. Invalid JSON and values other than strings fail the check too. [Boot checks and errors](boot-errors.md#languages-and-time-zones) lists the diagnostics.
 
 ## The groups
 
@@ -60,11 +60,11 @@ The [boot check](boot-errors.md) rejects keys outside Halogen's catalog and a pa
 | `auth` | 146 | The login, password reset, registration, verification, email change, impersonation, password confirmation and multi-factor pages, and their throttles |
 | `bulk_actions` | 14 | A bulk run's outcome: "Deleted :deleted, skipped :skipped." |
 | `command_palette` | 9 | The command palette: its placeholder, sections and empty state |
-| `controls` | 6 | What controls announce: "Loading", ":count results", ":label removed" |
+| `controls` | 3 | What controls announce: "Loading", ":count results" |
 | `discussions` | 38 | Discussions on records and pages |
 | `errors` | 26 | Error pages and the toasts of failed requests: "Forbidden", "Not found", "Expired" |
 | `exports` | 22 | The export dialog and its notifications |
-| `forms` | 203 | Fields, layouts, uploads, editors, repeaters and builders: their buttons, hints and announcements |
+| `forms` | 217 | Fields, layouts, uploads, editors, repeaters and builders: their buttons, hints and announcements |
 | `global_search` | 4 | The global search's states |
 | `imports` | 34 | The import dialog and its notifications |
 | `infolists` | 1 | An entry that loads after the page |
@@ -84,7 +84,7 @@ The [boot check](boot-errors.md) rejects keys outside Halogen's catalog and a pa
 | `values` | 3 | "Yes", "No" and "Empty", as a boolean or a missing value reads |
 | `widgets` | 19 | Widgets' loading, empty and failed states, and charts' data tables |
 
-Counts include each plural form. Search the English catalog by message text to find its exact key.
+The counts include each plural form. Search the English catalog for a message's text to find its exact key.
 
 ## Keys in your frontend code
 
@@ -100,6 +100,6 @@ export function OutOfStock() {
 }
 ```
 
-`t('table.pagination.results', { count: 3 })` produces "Showing 3 results" in English. The `count` selects a plural form and fills its placeholder. Outside a component, use `translator({ panel, translations })` from core.
+`t('table.pagination.results', { count: 3 })` gives "Showing 3 results" in English: the `count` selects a plural form and fills its placeholder. Outside a component, use `translator({ panel, translations })` from core.
 
-[Translate a panel](../panels/languages.md) covers application catalogs and locale selection. The [JavaScript reference](javascript.md) lists frontend imports, and [Accessibility](../panels/accessibility.md) covers translated announcements.
+[Translate a panel](../panels/languages.md) covers application catalogs and locale selection. The [JavaScript reference](javascript.md) lists the frontend imports, and [Accessibility](../panels/accessibility.md) covers translated announcements.

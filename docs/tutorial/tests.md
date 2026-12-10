@@ -12,15 +12,15 @@ prerequisites:
   - tutorial/dashboard
 ---
 
-Complete Shop's supporting features and check the application with boot, smoke, shipping and schema tests. The tests use isolated databases and send requests through the panel. At the end, you have the finished Shop configuration and checks to run in CI.
+Complete Shop's supporting features, then check the application with boot, smoke, shipping and schema tests. The tests send requests through the panel, each against its own database. By the end of the chapter, you have the finished Shop configuration and a test run to use in CI.
 
 ## Before you start
 
-Finish [Build the shop's dashboard](dashboard.md), ending with the three registered widgets; keep `refresh_database()` in `src/testing.rs` and a working `DATABASE_URL`.
+Finish [Build the shop's dashboard](dashboard.md), which ends with three registered widgets. Keep `refresh_database()` in `src/testing.rs` and a working `DATABASE_URL`.
 
 ## The application includes Shop's companion features
 
-Use the [complete Shop files](https://github.com/halogenhq/halogen/tree/main/examples/shop) from the same release or development commit as these docs. Copy whole files from the paths below into the matching application paths. Preserve your package name, database feature and environment.
+Take [Shop's complete source](https://github.com/halogenhq/halogen/tree/main/rust/examples/shop) from the same release or development commit as these docs. Copy whole files from the paths below into the matching paths of your application, and keep your package name, database feature and environment.
 
 | Part of the application | Files to copy | Feature guide |
 |---|---|---|
@@ -31,11 +31,11 @@ Use the [complete Shop files](https://github.com/halogenhq/halogen/tree/main/exa
 | Notification bell | `src/models/database_notification.rs` and its migration | [Database notifications](../notifications/database.md) |
 | Admin low-stock notice and CSV download | `src/admin/plugins/`, including `stock_alerts/dist/` | [Build a plugin](../extending/build-a-plugin.md) |
 
-Copy the full [models directory](https://github.com/halogenhq/halogen/tree/main/examples/shop/src/models) and the remaining [migrations](https://github.com/halogenhq/halogen/tree/main/examples/shop/database/migrations). They include token and OAuth storage, customer preferences, delivery fields and the supporting models used by other documentation samples. Keep migrations already written under their existing names; don't copy a second migration that creates the same table. Leave the index migration `2026_12_10_001000_index_the_lists_and_relations.rs` for [Ship it](ship.md#the-indexes-it-asks-for).
+Copy Shop's whole [models directory](https://github.com/halogenhq/halogen/tree/main/rust/examples/shop/src/models) and its remaining [migrations](https://github.com/halogenhq/halogen/tree/main/rust/examples/shop/database/migrations). They include token and OAuth storage, customer preferences, delivery fields and the supporting models that other documentation samples use. Keep the migrations you already wrote under their names, and don't copy a second migration that creates the same table. Leave the index migration `2026_12_10_001000_index_the_lists_and_relations.rs` for [Ship it](ship.md#the-indexes-it-asks-for).
 
-Copy the companion's `src/admin/` directory for its resource, page, action and plugin declarations. Its dashboard and widgets match those you wrote. Keep your policy files and the existing module declarations in `src/lib.rs`. The supporting models include tenancy, activity, discussion and collaboration data, but the running panel doesn't enable those features.
+Copy Shop's `src/admin/` directory for its resource, page, action and plugin declarations. Its dashboard and widgets match the ones you wrote. Keep your policy files and the module declarations in `src/lib.rs`. The supporting models include tenancy, activity, discussion and collaboration data, which the running panel doesn't enable.
 
-Use this final panel registration in `src/admin/mod.rs`, retaining its `pub mod` declarations:
+Use this final panel registration in `src/admin/mod.rs`, keeping its `pub mod` declarations:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -99,20 +99,20 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The token and OAuth stores support the profile's AI-access controls. The panel registers an OAuth-enabled MCP endpoint; authenticated MCP calls return `501`. Copy the companion's public logos and favicon and its `tests/customer_view.rs`, `tests/product_view.rs` and `tests/stock_alerts_plugin.rs`. The plugin embeds its committed asset module from `src/admin/plugins/stock_alerts/dist/`.
+The token and OAuth stores back the profile's AI-access controls. The panel registers an OAuth-enabled MCP endpoint, and authenticated MCP calls return `501`. Copy Shop's public logos and favicon, and its `tests/customer_view.rs`, `tests/product_view.rs` and `tests/stock_alerts_plugin.rs`. The plugin embeds its committed asset module from `src/admin/plugins/stock_alerts/dist/`.
 
-Apply migrations and check the application:
+Apply the migrations and check the application:
 
 ```shell
 laravel migrate
 cargo check
 ```
 
-As Olivia, open a product's View page and check its cost. As Sam, open the same page: the cost is absent. Olivia also sees the low-stock notice. The user menu opens **Profile**, and the bell opens the signed-in user's notifications.
+As Olivia, open a product's View page and check its cost. As Sam, open the same page: the cost isn't there. Olivia also sees the low-stock notice. The user menu opens **Profile**, and the bell opens the signed-in user's notifications.
 
 ## The panel passes its boot check
 
-Use this test in `tests/panel_boots.rs`, generated during [Set up the shop](set-up.md):
+Use this test in `tests/panel_boots.rs`, which [Set up the shop](set-up.md) generated:
 
 ```rust,no_run,test_harness {title="tests/panel_boots.rs"}
 //! The panel's resources, pages and widgets fit together, as its boot checks with the
@@ -142,7 +142,7 @@ test panel_boots ... ok
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 ```
 
-To check its failure, remove `.resource::<resources::CategoryResource>()` from the panel and run it again. The product resource requires that registration for its category field and column:
+To see it fail, remove `.resource::<resources::CategoryResource>()` from the panel and run it again. The product resource needs that registration for its category field and column:
 
 ```text
 the panel at `/admin` can't boot:
@@ -150,7 +150,7 @@ the panel at `/admin` can't boot:
 - the `products` resource's `category` relates to a model that the panel has no resource for: add that model's resource, whose query scope and policy bound the records it offers and writes
 ```
 
-Restore the registration and rerun the test. `assert_panel_boots` reports configuration problems together, before any resource requests run.
+Restore the registration and run the test again. `assert_panel_boots` reports every configuration problem together, before any resource request runs.
 
 ## Each resource passes its workflow checks
 
@@ -251,9 +251,9 @@ Run the resource tests:
 cargo test --test smoke
 ```
 
-All six should pass. For the admin, `assert_resource_smoke` visits lists under tabs, filters and sorts, opens forms, updates a record, deletes it and creates a replacement. For each denied user, it checks the operations that the policy denies. The item policy denies no team member, so its test supplies an empty denied-user list.
+All six pass. For the admin, `assert_resource_smoke` visits the list under its tabs, filters and sorts, opens the forms, updates a record, deletes it and creates a replacement. For each denied user, it checks the operations that the policy refuses. The item policy refuses no member of the team, so its test passes an empty list of denied users.
 
-These checks compare requests with the policy's answers. They don't establish that the policy expresses your intended business rule. Test the shipping rule directly in the next step.
+These checks compare requests with the policy's answers. They don't establish that the policy states your business rule; the next step tests the shipping rule directly.
 
 ## Shipping tests check both the response and stored order
 
@@ -332,19 +332,19 @@ async fn a_selection_ships_its_open_orders(app: Application) -> laravel::Result<
 }
 ```
 
-The first ships a pending order as staff, checks the success toast and reads back its status and shipment time. The second calls the action on a delivered order and expects `403`. The third selects a pending and delivered order, then checks the warning toast and the pending order's saved status.
+The first test ships a pending order as staff, checks the success toast and reads back its status and shipment time. The second calls the action on a delivered order and expects `403`. The third selects a pending and a delivered order, then checks the warning toast and the pending order's saved status.
 
 ```shell
 cargo test --test mark_as_shipped
 ```
 
-All three should pass. To inspect an assertion failure, change the third test's expected toast to “Mark as shipped: 1 done.” and rerun it:
+All three pass. To see an assertion fail, change the third test's expected toast to “Mark as shipped: 1 done.” and run it again:
 
 ```text
 expected the Warning toast "Mark as shipped: 1 done.", but the page shows [{"title":"Mark as shipped: done for 1, skipped 1.", ...
 ```
 
-Restore the expected toast and rerun the file. `assert_halogen()` checks page props against the schema types before the page assertions inspect them.
+Restore the expected toast and run the file again. `assert_halogen()` checks the page props against the schema types before the page assertions read them.
 
 ## Schema snapshots record each role's view
 
@@ -379,9 +379,9 @@ Run them:
 cargo test --test schema_snapshots
 ```
 
-A missing or different snapshot is written to `tests/snapshots/`, and its test fails so you can review the file. Inspect `orders.admin.json` and `orders.staff.json`, then run the command again. With the reviewed files in place, both tests should pass. Commit them with the application when you commit your work.
+A missing or different snapshot is written to `tests/snapshots/`, and its test fails so you can review the file. Read `orders.admin.json` and `orders.staff.json`, then run the command again: with the reviewed files in place, both tests pass. Commit the snapshots with the rest of your work.
 
-The snapshots normalize application URLs and time-dependent values. Shop's order schemas match across roles; its record abilities still differ. A field restricted to one role would produce a schema difference.
+The snapshots normalize application URLs and time-dependent values. Shop's order schemas match across roles, while its record abilities differ. A field that only one role sees would show as a difference between the two files.
 
 ## The application passes the combined test run
 
@@ -389,14 +389,14 @@ The snapshots normalize application URLs and time-dependent values. Shop's order
 cargo test
 ```
 
-Check that the boot, six smoke, three shipping and two snapshot tests pass together with the companion tests. Each database test uses an isolated database; on PostgreSQL and MySQL the connection's user must be allowed to create databases. Use this command in CI. [Testing](../testing/index.md) covers the helpers for other panel workflows.
+The boot test, the six smoke tests, the three shipping tests and the two snapshot tests pass together with the companion tests. Each database test runs against a database of its own, so on PostgreSQL and MySQL the connection's user needs the right to create databases. Use this command in CI. [Testing](../testing/index.md) covers the helpers for other panel workflows.
 
 ## What you built
 
-- The companion catalog and account features, notification bell and low-stock plugin.
+- The companion catalog and account features, the notification bell and the low-stock plugin.
 - A test of the panel's boot configuration.
-- Smoke checks for all six resources and the staff's denied operations.
-- Shipping tests for successful, denied and mixed-selection runs.
+- Smoke checks for all six resources and the operations staff are refused.
+- Shipping tests for successful, refused and mixed-selection runs.
 - Reviewed schema snapshots for both team roles.
 
 ## Next

@@ -4,7 +4,7 @@ import { HttpResponseError } from '@inertiajs/core';
 import { http, router } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '../../../../crates/halogen/resources/lang/en.json';
+import translations from '../../../../rust/halogen/resources/lang/en.json';
 import { AiAccess } from '@/components/ai-access';
 
 const page = vi.hoisted(() => ({ url: '/admin/forge/profile' }));

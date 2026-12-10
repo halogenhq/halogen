@@ -12,7 +12,7 @@ prerequisites:
   - resources/index
 ---
 
-This chapter gives Shop its catalog: products and categories, a seeded set of both, and the pages that manage them. The product form holds a description, a price, the stock and photos, and its list searches, sorts and filters. Both resources sit under **Catalog** in the sidebar.
+This chapter gives Shop its catalog: products and categories, a seeded set of both, and the pages that manage them. The product form holds a description, a price, the stock and photos, and the product list searches, sorts and filters. Both resources sit under **Catalog** in the sidebar.
 
 ![The product edit form with Details, Pricing & inventory and Media beside Status and Organization](../../art/product-light.webp)
 
@@ -80,7 +80,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-PostgreSQL's search ignores accents with the `unaccent` extension. Generate its migration with `laravel make:migration create_unaccent_extension` and write it as:
+PostgreSQL's search ignores accents through the `unaccent` extension. Generate its migration with `laravel make:migration create_unaccent_extension` and write it as:
 
 ```rust,standalone_crate {title="database/migrations/0001_01_01_000002_create_unaccent_extension.rs"}
 use laravel::db::{Driver, Transaction};
@@ -286,11 +286,11 @@ impl CategoryFactory {
 
 Declare `mod category;` and `mod product;` in `src/models/mod.rs`. Export `Category`, `CategoryFactory` and `CategoryPolicy` from `category`, and `Product`, `ProductFactory`, `ProductPolicy` and `ProductStatus` from `product`.
 
-Run `cargo check` to compile both models. `#[model]` gives each one typed columns and relations, such as `Product::name`, `Product::price` and `Category::products`, which the resources below bind to without another declaration. At this stage, the [Laravel for Rust policies](https://laravel.com/rust/docs/0.x/authorization) let every member of the team manage the catalog.
+Run `cargo check` to compile both models. `#[model]` gives each one typed columns and relations, such as `Product::name`, `Product::price` and `Category::products`, which the resources below bind to with no other declaration. At this stage, the [Laravel for Rust policies](https://laravel.com/rust/docs/0.x/authorization) let every member of the team manage the catalog.
 
 ## The development catalog contains products
 
-Copy Shop's [`database/seeders/catalog.rs`](https://github.com/halogenhq/halogen/blob/main/examples/shop/database/seeders/catalog.rs) to the same path in your application. Declare `mod catalog;` and `pub use catalog::catalog;` in the seeders' module, then call it after `team`:
+Copy Shop's catalog seeder, [`database/seeders/catalog.rs`](https://github.com/halogenhq/halogen/blob/main/rust/examples/shop/database/seeders/catalog.rs), to the same path in your application. Declare `mod catalog;` and `pub use catalog::catalog;` in the seeders' module, then call it after `team`:
 
 ```rust,standalone_crate {title="database/seeders/mod.rs"}
 # use app::seeders::{catalog, team};
@@ -450,11 +450,11 @@ impl ProductResource {
 
 The slug follows the name as the user types it, and its pattern accepts what that derivation writes, accented letters included. The category select needs a registered categories resource, which the next step adds before you start the panel. [Forms](../forms/index.md) and [Tables](../tables/index.md) cover the builders used here.
 
-Once both are registered, open **Products** and choose **New product**. On a wide container, the form shows the details, the pricing and the media beside the status and the category; on a narrower one, the groups stack. Type a name to fill its slug, then submit without a price: the price shows its error, and no product is created.
+Once both resources are registered, open **Products** and choose **New product**. On a wide container, the form shows the details, the pricing and the media beside the status and the category; on a narrower one, the groups stack. Type a name to fill its slug, then submit without a price: the price shows its error, and no product is created.
 
 ## The sidebar opens the catalog
 
-Write the categories' resource, which gives the product its category choices:
+Write the categories' resource, which gives a product its category choices:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -534,7 +534,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Reload `/admin` and open **Products** under **Catalog**. Search for `head`, sort by **Price**, and filter the status to **Active**. Open a product's edit page, such as `/admin/products/aria-wireless-headphones/edit`, change its stock and press **Save changes**: a toast confirms the save.
+Reload `/admin` and open **Products** under **Catalog**. Search for `head`, sort by **Price** and filter the status to **Active**. Open a product's edit page, such as `/admin/products/aria-wireless-headphones/edit`, change its stock and press **Save changes**: a toast confirms the save.
 
 Open **Categories** to see how many products each category holds. [Add categories, customers and orders](relations.md) gives this resource its parent select and its modal forms.
 

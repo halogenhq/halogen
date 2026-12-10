@@ -3,7 +3,7 @@ import type { QueuedRun } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import translations from '../../../../crates/halogen/resources/lang/en.json';
+import translations from '../../../../rust/halogen/resources/lang/en.json';
 import { ActionProgress } from '@/components/action-progress';
 
 const page = vi.hoisted(() => ({ props: {} as Record<string, unknown> }));

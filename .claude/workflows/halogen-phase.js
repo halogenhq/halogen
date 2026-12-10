@@ -27,24 +27,25 @@ const FAST = `
 - Fast mode: never run Playwright (no scenario, no visual project) and never regenerate screenshot baselines, and never run the demo's tests on MySQL, MariaDB or SQLite; this overrides any note that asks for them. They run later in one batched verify across several phases. Still write the E2E specs and tests a task asks for, so the batched run has them, and list in notes every one you wrote but did not run. Finish the code of every task first: completeness and speed come before polishing tests.`
 
 const REPO = '/Users/ngoquocdat/Workspaces/halogen'
-// Worktrees keep private target dirs (trybuild deadlocks on a shared one) but start from an APFS
+// Worktrees keep private target dirs under rust/ (trybuild deadlocks on a shared one) but start from an APFS
 // copy-on-write clone of a warm seed, so nothing compiles the dependency tree from scratch.
 const SEED = `${REPO}/.claude/target-seed`
-const SETUP = `export DATABASE_URL=\${HALOGEN_DATABASE_URL:-postgres://ngoquocdat@127.0.0.1/halogen_demo} && { [ -d target ] || cp -c -R ${SEED} target 2>/dev/null || true; }`
+const SETUP = `export DATABASE_URL=\${HALOGEN_DATABASE_URL:-postgres://ngoquocdat@127.0.0.1/halogen_demo} && { [ -d rust/target ] || cp -c -R ${SEED} rust/target 2>/dev/null || true; }`
 const CODEX = '~/.claude/plugins/marketplaces/openai-codex/plugins/codex/scripts/codex-companion.mjs'
-const FULL_CHECKS = 'npm run build && npm --prefix examples/demo run build:theme && npm --prefix examples/demo run build:halogen; cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace; cargo check -p halogen --features laravel-rust/database-postgres; RUSTDOCFLAGS=\'-D warnings\' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros -p halogen-react --features laravel-rust/database-postgres; npm run check; npm run types:check; npm test'
-const OUTPUT = 'crates/halogen-react/dist examples/demo/public/build'
+// Cargo runs in rust/, the workspace's root, and npm at the repository's root.
+const FULL_CHECKS = 'npm run build && npm --prefix rust/examples/demo run build:theme && npm --prefix rust/examples/demo run build:halogen; (cd rust && cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace; cargo machete; cargo check -p halogen --features laravel-rust/database-postgres; RUSTDOCFLAGS=\'-D warnings\' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros -p halogen-react --features laravel-rust/database-postgres); npm run check; npm run types:check; npm test'
+const OUTPUT = 'rust/halogen-react/dist rust/examples/demo/public/build'
 const RULES = `
 Follow AGENTS.md. In particular:
 - Repository: ${REPO}. In your worktree root, before any cargo or npm command, run: ${SETUP}
 - Never commit to main, push or publish. Never modify ~/Workspaces/laravel-rust, use port 8000 or the 'laravel' database; E2E servers use a free port >= 8001.
 - Verify external APIs from primary sources (.claude/references, the laravel-rust docs, registries), never from memory.
-- examples/demo is the reference app (AGENTS.md): put a feature where it belongs in the demo's domain, update the coverage map, and never add a resource, column or field that exists only to exercise it.
+- rust/examples/demo is the reference app (AGENTS.md): put a feature where it belongs in the demo's domain, update the coverage map, and never add a resource, column or field that exists only to exercise it.
 - When the demo needs something Halogen (or laravel-rust) can't do yet, never fake it or work around it: leave that row unplaced and report it in gaps, with the place in the demo that needs it.
 - Standard over custom (AGENTS.md): use documented framework and library APIs and established tooling; no hand-rolled build plugins, generated maps, homegrown scripts or other custom machinery, even to save bytes. Optimize only through standard mechanisms.
 - When a change touches a user docs page or a skill (AGENTS.md, User docs and skills), rewrite that whole page as one coherent text for the current state, in the same change: plan it afresh and write the whole file with the Write tool. Never append or patch; a handful of edited lines is not a rewrite and will be redone. This holds for review fixes and merge conflicts on such pages too.
 - If packages/core or packages/react changes, run npm ci at the root when node_modules is missing, then npm run build and the demo's build:theme and build:halogen to test the change (rebuild the demo, or run it with APP_DEBUG=true, which reads the renderer's dist from disk). Never commit the build output: before each commit, restore it with \`git restore --source=HEAD --staged --worktree -- ${OUTPUT} && git clean -fdq -- ${OUTPUT}\`. CI builds and commits it after the merge to main.
-- Finish with \`git switch --detach\` so your branch is free for the next agent, then delete your worktree's \`target/\` (\`rm -rf target\`): a lane's build grows to 30-50 GB and finished worktrees otherwise fill the disk.${args && args.notes ? `\n- ${args.notes}` : ''}`
+- Finish with \`git switch --detach\` so your branch is free for the next agent, then delete your worktree's \`rust/target/\` (\`rm -rf rust/target\`): a lane's build grows to 30-50 GB and finished worktrees otherwise fill the disk.${args && args.notes ? `\n- ${args.notes}` : ''}`
 
 const LANE_PLAN = {
   type: 'object',
@@ -150,7 +151,7 @@ ${RULES}
    A wave lasts as long as its heaviest lane, so balance them: estimate each lane's hours from its tasks (code, tests, docs pages to rewrite) and move or split tasks until no lane is more than about 1.5 times the lightest lane of its wave, unless one large task alone sets the floor.
    Don't let one heavy task run alone while it could run in parallel: when a task is far heavier than the rest of its wave, or a wave would hold a single lane of more than about a day, split that task across lanes by the files it owns. Until those lanes merge, type checks and tests may fail in files another lane owns; each lane fixes only its own files and lists the rest in its notes.
    Lanes in a wave must not own the same files. Copy each task's text verbatim into the lane's instructions.
-6. Warm the build seed (incremental): git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/seed-${p} ${base}; in it run CARGO_TARGET_DIR=${SEED} cargo test --workspace --no-run and CARGO_TARGET_DIR=${SEED} cargo clippy --workspace --all-targets; then remove the worktree. A failure here is not a blocker.
+6. Warm the build seed (incremental): git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/seed-${p} ${base}; in its rust/ directory run CARGO_TARGET_DIR=${SEED} cargo test --workspace --no-run and CARGO_TARGET_DIR=${SEED} cargo clippy --workspace --all-targets; then remove the worktree. A failure here is not a blocker.
 Return the plan, with every phase's acceptance criteria in "acceptance". Implement nothing.`,
   { label: `plan:${P}`, phase: 'Plan', schema: PLAN, effort: 'medium' },
 )
@@ -182,10 +183,10 @@ Tasks:
 ${lane.instructions}
 
 Run only the checks that cover your change, once your work is done (not after every edit), and fix failures:
-- cargo fmt --all;
+- in rust/, the Cargo workspace's root: cargo fmt --all;
 - cargo clippy -p <crates you touched> --all-targets -- -D warnings;
 - the Rust tests you added or that exercise your files, filtered by crate, test binary and name (\`cargo test -p <crate> --test <binary> <name>\` or \`cargo test -p <crate> --lib <name>\`, never the whole workspace), plus \`cargo test -p <crate> --doc\` only if you changed doc samples;
-- trybuild only if you touched crates/*/tests/ui;
+- trybuild only if you touched rust/*/tests/ui;
 - npm run check and types:check at the root, the Vitest files that cover your components, and npm run build if packages/core or packages/react changed.
 Never run Playwright (neither a scenario nor a visual project) and never regenerate screenshot baselines in a lane: the E2E runs once on the merged phase at the last integration and again before the pull request, and a lane's run would test code that is not yet merged. Never run the whole workspace's tests in a lane: the integrator runs them once per wave.
 Delete whatever your change supersedes: dead code, aliases, stale tests, docs and dependencies (D36).
@@ -204,9 +205,9 @@ ${RULES}${isFast(w) ? FAST : ''}
 You are in a fresh git worktree. Run: git switch ${branch}
 Merge the lane branches with --no-ff. Merge a lane with commits even if done=false; skip only lanes without commits. Resolve conflicts keeping every lane's intent:
 ${finished.map((r) => `- ${r.branch} (done=${r.done}; outside owned: ${r.outsideOwned.join('; ') || 'none'}): ${r.notes}`).join('\n')}
-Run the full checks once, which build crates/halogen-react/dist and the demo's theme and asset module to test them: ${FULL_CHECKS}
+Run the full checks once, which build rust/halogen-react/dist and the demo's theme and asset module to test them: ${FULL_CHECKS}
 Keep that build in place while you test: the E2E below runs against it.
-${isFast(w) ? 'Report e2e as skipped (fast mode): the E2E runs in the batched verify.' : lastWave ? 'If the phase changed packages/core, packages/react or crates/halogen/src/http, run the full E2E (the scenario and visual projects of every renderer) from the testing-halogen skill on a free port >= 8001 once, regenerate the screenshot baselines only for intended visual changes after viewing each changed image, and stop your server; otherwise report e2e as skipped.' : 'Report e2e as skipped (not the last wave): the E2E runs only at the last integration.'}
+${isFast(w) ? 'Report e2e as skipped (fast mode): the E2E runs in the batched verify.' : lastWave ? 'If the phase changed packages/core, packages/react or rust/halogen/src/http, run the full E2E (the scenario and visual projects of every renderer) from the testing-halogen skill on a free port >= 8001 once, regenerate the screenshot baselines only for intended visual changes after viewing each changed image, and stop your server; otherwise report e2e as skipped.' : 'Report e2e as skipped (not the last wave): the E2E runs only at the last integration.'}
 Fix integration breakage only. Once the checks and the E2E are done, and immediately before you commit, restore the build output (git restore --source=HEAD --staged --worktree -- ${OUTPUT} && git clean -fdq -- ${OUTPUT}) and never commit it: CI builds and commits it after the merge to main. Commit on ${branch}.`,
     { label: `integrate:${P}:w${w + 1}`, phase: 'Integrate', schema: INTEGRATION, isolation: 'worktree' },
   )
@@ -301,7 +302,7 @@ ${review.findings.length ? JSON.stringify(review.findings, null, 2) : 'none'}
 ${gaps}
 3. Gaps the lanes found. Fix a Halogen bug here when it is small and in scope. Record every other gap, with its place in the demo, as AGENTS.md says: a task in the spec of the phase that owns the area, or a row under Backlog in roadmap/README.md when no phase owns it, plus a row in the Upstream table when laravel-rust is what's missing. Never record the same gap twice:
 ${demoGaps}
-4. Run the full checks once, after all fixes: ${FULL_CHECKS}. Before that, run only the tests that cover each fix (filtered cargo test, the Vitest files).${fast ? '' : ' If your fixes touched packages/core, packages/react or crates/halogen/src/http, run only the E2E specs that cover them on a free port >= 8001; the orchestrator runs the full E2E before the pull request.'}
+4. Run the full checks once, after all fixes: ${FULL_CHECKS}. Before that, run only the tests that cover each fix (filtered cargo test, the Vitest files).${fast ? '' : ' If your fixes touched packages/core, packages/react or rust/halogen/src/http, run only the E2E specs that cover them on a free port >= 8001; the orchestrator runs the full E2E before the pull request.'}
 5. Record the status:
    - in each spec (${specs}), mark a task done when it is merged and the checks pass (lanes reported ${JSON.stringify(doneTasks)}), otherwise blocked with a one-line reason;
    - set each phase's status, in its spec header and in roadmap/README.md, to review when all its tasks are done, otherwise in progress.

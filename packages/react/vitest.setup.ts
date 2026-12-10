@@ -1,5 +1,5 @@
 import { afterEach, inject, vi } from 'vitest';
-import translations from '../../crates/halogen/resources/lang/en.json';
+import translations from '../../rust/halogen/resources/lang/en.json';
 
 declare global {
     var __UI_SDK_STRICT__: boolean | undefined;

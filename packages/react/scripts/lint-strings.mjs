@@ -11,11 +11,11 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const root = fileURLToPath(new URL('../../..', import.meta.url));
-const catalogPath = join(root, 'crates/halogen/resources/lang/en.json');
+const catalogPath = join(root, 'rust/halogen/resources/lang/en.json');
 const catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
 const sources = {
     typescript: [join(root, 'packages/react/src'), join(root, 'packages/core/src')],
-    rust: join(root, 'crates/halogen/src'),
+    rust: join(root, 'rust/halogen/src'),
 };
 // The parts of the crate whose text reaches the panel's pages: its login pages, its HTTP layer, its messages and its
 // builders' defaults.

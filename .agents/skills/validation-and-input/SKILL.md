@@ -5,7 +5,7 @@ description: Validates request bodies, query strings, forms, uploads, and custom
 
 # Validation & Typed Request Input
 
-> Vendored from the Laravel for Rust skeleton (MIT, Laravel Holdings Inc.). In this repo the application these skills describe is the demo host app in `examples/demo`. For package code in `crates/halogen`, also load `writing-laravel-rust-packages`.
+> Vendored from the Laravel for Rust skeleton (MIT, Laravel Holdings Inc.). In this repo the application these skills describe is the demo host app in `rust/examples/demo`, a member of the Cargo workspace in `rust/`, so `docs-path.mjs`, which reads `cargo metadata`, runs there: `node ../.agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`. For package code in `rust/halogen`, also load `writing-laravel-rust-packages`.
 
 Consult `<docs>/validation.md` and `<docs>/requests.md` (locate via `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`) for the full rule catalog, nested/list validation, custom messages, and custom rule APIs.
 

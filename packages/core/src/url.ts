@@ -1,5 +1,5 @@
 /**
- * The schemes that the panel links to, as `crates/halogen/src/url.rs` allows them for URL actions, record URLs, entries
+ * The schemes that the panel links to, as `rust/halogen/src/url.rs` allows them for URL actions, record URLs, entries
  * and notifications' actions: any other, such as `javascript:`, could run script in the panel.
  */
 const SCHEMES = ['http:', 'https:', 'mailto:', 'tel:'];

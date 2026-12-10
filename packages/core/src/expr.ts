@@ -17,7 +17,7 @@ export type FieldState = { hidden: boolean; required: boolean; disabled: boolean
 
 /**
  * Whether `expr` holds over `values`. It agrees with the server's evaluator on every case of
- * `crates/halogen-schema/fixtures/expr-cases.json`, so keep the two in step.
+ * `rust/halogen-schema/fixtures/expr-cases.json`, so keep the two in step.
  */
 export function evaluate(expr: Expr, values: FormValues): boolean {
     switch (expr.op) {
