@@ -1,0 +1,53 @@
+# One product version for the npm packages, the crates and, once Go parity lands, the Go module (D8). The release
+# workflow (.github/workflows/release.yml) runs `craft prepare` and `craft publish`; Craft's docs are at
+# https://craft.sentry.dev.
+minVersion: '3.17.0'
+github:
+  owner: halogenhq
+  repo: halogen
+
+# The changelog is written by hand: `craft prepare` checks that CHANGELOG.md has the version's section, and the GitHub
+# release takes its notes from it.
+changelog:
+  policy: simple
+versioning:
+  policy: manual
+
+# Writes the version into the three npm packages, the internal dependencies on them and the lock file, then into the
+# Cargo workspace's `workspace.package.version`, the crates' requirements on each other and Cargo.lock (cargo-edit's
+# `cargo set-version`). Craft's own bump writes only the repository root's manifests, and the Cargo workspace is rust/.
+preReleaseCommand: >-
+  bash -c 'set -eu
+  && npm version "$CRAFT_NEW_VERSION" --no-git-tag-version --no-workspaces-update
+  --workspace @halogenhq/core --workspace @halogenhq/react --workspace @halogenhq/conformance
+  && npm pkg set "dependencies.@halogenhq/core=$CRAFT_NEW_VERSION"
+  --workspace @halogenhq/react --workspace @halogenhq/conformance
+  && npm pkg set "devDependencies.@halogenhq/conformance=$CRAFT_NEW_VERSION" --workspace @halogenhq/react
+  && npm pkg set "devDependencies.@halogenhq/react=$CRAFT_NEW_VERSION" --workspace halogen-demo
+  && npm install --package-lock-only --ignore-scripts
+  && cargo set-version --manifest-path rust/Cargo.toml --workspace --exclude halogen-demo --exclude halogen-shop
+  "$CRAFT_NEW_VERSION"'
+
+# `craft publish` waits for every check on the release branch's commit, CI's tests among them.
+statusProvider:
+  name: github
+
+# The npm tarballs that the release workflow packs on the release branch.
+artifactProvider:
+  name: github
+  config:
+    artifacts:
+      release:
+        - npm-packages
+
+targets:
+  - name: npm
+    access: public
+    workspaces: true
+    includeWorkspaces: /^@halogenhq\//
+  - name: github
+    id: product
+    tagPrefix: v
+  # The release that completes Go parity adds a second github target, with `id: go`, `tagPrefix: go/v` and
+  # `tagOnly: true`: Go requires a module in a subdirectory to prefix its tags with the directory, so that release
+  # and every one after it tags go/vX.Y.Z on the same commit as vX.Y.Z.

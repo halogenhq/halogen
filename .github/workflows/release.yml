@@ -1,0 +1,134 @@
+name: release
+
+# One release of every package at one version, with Craft (.craft.yml, D8). The maintainer runs this workflow twice:
+#
+# 1. `prepare` with the version, once CHANGELOG.md's section for it is on main: `craft prepare` checks that section,
+#    writes the version into the npm packages and the crates, commits it on release/X.Y.Z and pushes the branch, whose
+#    push runs CI's tests and the `pack` job below.
+# 2. `publish` with the same version, once that CI is green: `craft publish` waits for every check on the branch's
+#    commit, publishes the npm packages, Cargo publishes the crates, and Craft tags the commit, writes the GitHub
+#    release from the changelog and merges the branch into main.
+#
+# The branch is pushed and merged with a GitHub App's token, since a push made with the GITHUB_TOKEN starts no
+# workflow, and CI must run on the release branch and the build workflow on main. npm and crates.io take the job's
+# OIDC token through trusted publishing, which each package names this workflow and its `release` environment for.
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: prepare cuts release/X.Y.Z; publish releases it once its CI is green
+        required: true
+        type: choice
+        options: [prepare, publish]
+      version:
+        description: The version, such as 0.3.0
+        required: true
+        type: string
+  push:
+    branches: ['release/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+env:
+  CRAFT: '@sentry/craft@3.17.0'
+  CARGO_EDIT: '0.13.14'
+
+jobs:
+  prepare:
+    if: github.event_name == 'workflow_dispatch' && inputs.stage == 'prepare'
+    runs-on: ubuntu-latest
+    steps:
+      - id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      # The pre-release command's `cargo set-version`.
+      - run: cargo install cargo-edit --version "$CARGO_EDIT" --locked --no-default-features --features set-version
+      - name: Prepare the release branch
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          npm exec --yes -- "$CRAFT" prepare "$VERSION"
+
+  # The npm packages' tarballs, built from the release branch's commit, which `craft publish` downloads from this run.
+  pack:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace @halogenhq/core --workspace @halogenhq/react
+      - run: npm pack --workspace @halogenhq/core --workspace @halogenhq/react
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-packages
+          path: '*.tgz'
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.stage == 'publish'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: release/${{ inputs.version }}
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          registry-url: https://registry.npmjs.org
+      - name: Publish the npm packages
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          VERSION: ${{ inputs.version }}
+        run: npm exec --yes -- "$CRAFT" publish "$VERSION" --target npm
+      # Craft's crates target reads a Cargo workspace at the repository's root only, and Halogen's is rust/: Cargo
+      # publishes the workspace itself, in its dependency order. The renderer's dist that halogen-react embeds is the
+      # one main's build workflow committed, which the release branch carries.
+      - id: crates-io
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - name: Publish the crates
+        working-directory: rust
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates-io.outputs.token }}
+        run: cargo publish --workspace --locked --features laravel-rust/database-postgres
+      - name: Tag the release and merge it into main
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          npm exec --yes -- "$CRAFT" publish "$VERSION"

@@ -2,6 +2,8 @@
 
 All notable changes to this project are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+One version covers the crates, the npm packages and, from the release that completes Go parity, the Go module, and each section here describes all of them. A section is written by hand before its release: the release workflow refuses a version that has none, and the release's GitHub page shows it.
+
 ## [Unreleased]
 
 The [upgrade guide](docs/project/upgrade/0-3.md) walks through its breaking changes.

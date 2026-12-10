@@ -3,7 +3,8 @@ name: tests
 on:
   pull_request:
   push:
-    branches: [main]
+    # A release branch's commit is checked before `craft publish` releases it (release.yml).
+    branches: [main, 'release/**']
   schedule:
     - cron: '0 6 * * *'
 
