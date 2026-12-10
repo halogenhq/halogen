@@ -148,9 +148,11 @@ function Placed({
             {(title || badge) && (
                 <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1">
                     {title && (
+                        // A word longer than the card breaks at its edge: the cell's inline boxes keep to the title's
+                        // width rather than to their longest word.
                         <div
                             data-column={title.name}
-                            className="min-w-0 grow basis-48 font-medium wrap-break-word [&_[data-cell-description]]:line-clamp-1"
+                            className="min-w-0 grow basis-48 font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-1"
                         >
                             {cell(title, record)}
                         </div>
