@@ -1,5 +1,6 @@
 import type { MergeTag, RichEditorBlock, RichEditorTool, TextColor } from '@halogenhq/core';
 import { useEditorState, type Editor } from '@tiptap/react';
+import { createPopoverController, type PopoverController } from '@ui-sdk/react/popover';
 import { createContext, use, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
@@ -67,22 +68,24 @@ export function ToolsProvider({
             color: (editor.getAttributes('textColor')['data-color'] as string | undefined) ?? '',
         }),
     });
+    const [popover] = useState(() => createPopoverController());
     const [link, setLink] = useState<{ anchor: HTMLElement; href: string }>();
-    const openLink = (anchor: HTMLElement) =>
+    // Opened from code rather than rendered open, so that the popover moves the focus to its address.
+    const openLink = (anchor: HTMLElement) => {
         setLink({ anchor, href: (editor.getAttributes('link').href as string | undefined) ?? '' });
+        void popover.open({ anchor });
+    };
 
     return (
         <ToolsContext value={{ editor, states, color, colors, onAttach, blocks, onInsertBlock, mergeTags, openLink }}>
             {children}
-            {link && (
-                <LinkPopover
-                    editor={editor}
-                    link={link}
-                    active={states.link?.active ?? false}
-                    onHrefChange={(href) => setLink({ ...link, href })}
-                    onClose={() => setLink(undefined)}
-                />
-            )}
+            <LinkPopover
+                editor={editor}
+                controller={popover}
+                link={link}
+                active={states.link?.active ?? false}
+                onHrefChange={(href) => setLink(link && { ...link, href })}
+            />
         </ToolsContext>
     );
 }
@@ -94,16 +97,16 @@ export function ToolsProvider({
  */
 function LinkPopover({
     editor,
+    controller,
     link,
     active,
     onHrefChange,
-    onClose,
 }: {
     editor: Editor;
-    link: { anchor: HTMLElement; href: string };
+    controller: PopoverController;
+    link: { anchor: HTMLElement; href: string } | undefined;
     active: boolean;
     onHrefChange: (href: string) => void;
-    onClose: () => void;
 }) {
     const t = useTranslator();
     const id = useId();
@@ -111,15 +114,14 @@ function LinkPopover({
     const apply = (next: string) => {
         const chain = editor.chain().focus().extendMarkRange('link');
         (next.trim() === '' ? chain.unsetLink() : chain.setLink({ href: next.trim() })).run();
-        onClose();
+        controller.close();
     };
 
     return (
-        <Popover open onOpenChange={(open) => !open && onClose()}>
+        <Popover controller={controller}>
             <PopoverContent
-                anchor={link.anchor}
                 initialFocus={() => address.current}
-                finalFocus={link.anchor}
+                finalFocus={link?.anchor}
                 align="start"
                 container={document.body}
             >
@@ -128,7 +130,7 @@ function LinkPopover({
                     onSubmit={(event) => {
                         event.preventDefault();
                         event.stopPropagation();
-                        apply(link.href);
+                        apply(link?.href ?? '');
                     }}
                 >
                     <Field>
@@ -139,7 +141,7 @@ function LinkPopover({
                             type="url"
                             inputMode="url"
                             placeholder={t('forms.fields.editor.link_placeholder')}
-                            value={link.href}
+                            value={link?.href ?? ''}
                             onChange={(event) => onHrefChange(event.target.value)}
                         />
                     </Field>
