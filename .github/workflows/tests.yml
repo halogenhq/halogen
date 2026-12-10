@@ -27,13 +27,13 @@ jobs:
       # The asset module's build keeps its directory, which holds the theme too, so a chunk that the sources no
       # longer make would stay behind: both build into an empty public/build, which holds nothing else.
       - run: rm -rf public/build && npm run build:theme && npm run build:halogen
-        working-directory: examples/demo
+        working-directory: rust/examples/demo
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: frontend-build
           path: |
-            crates/halogen-react/dist
-            examples/demo/public/build
+            rust/halogen-react/dist
+            rust/examples/demo/public/build
           if-no-files-found: error
           retention-days: 7
 
@@ -66,13 +66,17 @@ jobs:
       # committed Cargo.lock compares them, on the toolchain they were blessed with.
       HALOGEN_SKIP_COMPILE_FAIL: ${{ matrix.laravel != 'minimum' && '1' || '' }}
       RUST_TOOLCHAIN: ${{ matrix.laravel == 'minimum' && '1.100.1' || 'stable' }}
+    defaults:
+      run:
+        working-directory: rust
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Replace the committed build output with this commit's
-        run: rm -rf crates/halogen-react/dist examples/demo/public/build
+        run: rm -rf halogen-react/dist examples/demo/public/build
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: frontend-build
+          path: rust
       - run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy,rustfmt
           rustup default "$RUST_TOOLCHAIN"
@@ -105,6 +109,14 @@ jobs:
             exit 1
           fi
       - run: cargo clippy --workspace --all-targets -- -D warnings
+      # The crates' unused dependencies, as knip finds the npm packages'.
+      - name: Install cargo-machete
+        run: cargo install cargo-machete --version "$CARGO_MACHETE" --locked
+        env:
+          CARGO_MACHETE: 0.10.1
+        if: matrix.laravel == 'latest'
+      - run: cargo machete
+        if: matrix.laravel == 'latest'
       - name: Check that halogen builds without its default features
         run: cargo clippy -p halogen --no-default-features --lib --tests -- -D warnings
       - name: Check the API docs and their links
@@ -118,6 +130,7 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
+        working-directory: .
       - run: cargo test --workspace --exclude halogen-demo
       - name: Run the demo host's feature tests against Postgres
         run: cargo test -p halogen-demo
@@ -205,13 +218,17 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
+    defaults:
+      run:
+        working-directory: rust
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Replace the committed build output with this commit's
-        run: rm -rf crates/halogen-react/dist examples/demo/public/build
+        run: rm -rf halogen-react/dist examples/demo/public/build
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: frontend-build
+          path: rust
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
@@ -224,15 +241,15 @@ jobs:
       - run: cargo build -p halogen-demo --no-default-features --features ${{ matrix.feature }} --locked
       - name: Give the demo its .env and an APP_KEY
         run: cp .env.example .env && ../../target/debug/halogen-demo key:generate
-        working-directory: examples/demo
+        working-directory: rust/examples/demo
       # The E2E is a workspace of the root, which installs it from the root lock file.
       - run: npm ci
         working-directory: .
       - run: npx playwright install --with-deps --only-shell chromium
-        working-directory: examples/demo/e2e
+        working-directory: rust/examples/demo/e2e
       - name: Run the E2E smoke
         run: npx playwright test ${{ matrix.smoke || 'posts-table relation-managers conflict-merge dashboard' }}
-        working-directory: examples/demo/e2e
+        working-directory: rust/examples/demo/e2e
         env:
           DATABASE_URL: ${{ matrix.e2e || matrix.url }}
       - name: Keep the traces of failed scenarios
@@ -240,7 +257,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-traces-${{ matrix.feature }}-${{ strategy.job-index }}
-          path: examples/demo/e2e/test-results
+          path: rust/examples/demo/e2e/test-results
           if-no-files-found: ignore
 
   # The application that `laravel new --rust` creates, from the skeleton's 0.x branch, with Halogen installed as
@@ -272,20 +289,20 @@ jobs:
         with:
           path: halogen
       - name: Replace the committed build output with this commit's
-        run: rm -rf crates/halogen-react/dist examples/demo/public/build
+        run: rm -rf rust/halogen-react/dist rust/examples/demo/public/build
         working-directory: halogen
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: frontend-build
-          path: halogen
+          path: halogen/rust
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: laravel/rust
           ref: 0.x
           path: skeleton
       - run: rustup default stable
-      - run: cargo add halogen --path ../halogen/crates/halogen
-      - run: cargo add halogen-react --path ../halogen/crates/halogen-react
+      - run: cargo add halogen --path ../halogen/rust/halogen
+      - run: cargo add halogen-react --path ../halogen/rust/halogen-react
       - name: Register HalogenServiceProvider with the React renderer in src/app.rs
         run: |
           perl -0pi -e 's/\n        \}\)\n\}\n/\n        })\n        .with_providers(|providers| {\n            providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());\n        })\n}\n/' src/app.rs
@@ -305,9 +322,12 @@ jobs:
           test -s tests/snapshots/users.user.json
       - run: cargo test
 
-  # The oldest toolchain that `rust-version` in Cargo.toml promises, on the committed Cargo.lock.
+  # The oldest toolchain that `rust-version` in rust/Cargo.toml promises, on the committed Cargo.lock.
   msrv:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the toolchain that rust-version names
@@ -317,12 +337,15 @@ jobs:
           echo "MSRV=$msrv" >> "$GITHUB_ENV"
       - run: cargo +"$MSRV" check --workspace --all-targets --locked
 
-  # Advisories, yanked releases, licenses and sources of the committed Cargo.lock (deny.toml). The daily run catches
+  # Advisories, yanked releases, licenses and sources of the committed rust/Cargo.lock (rust/deny.toml). The daily run catches
   # an advisory published after the last change.
   deny:
     runs-on: ubuntu-latest
     env:
       CARGO_DENY: 0.22.3
+    defaults:
+      run:
+        working-directory: rust
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install cargo-deny
@@ -333,9 +356,9 @@ jobs:
           tar -xzf "$archive" --strip-components=1 -C "$HOME/.cargo/bin" "${archive%.tar.gz}/cargo-deny"
       - run: cargo deny check advisories licenses sources
 
-  # Every scenario in examples/demo/e2e, in Chromium against the demo, which the Playwright config serves on port 8001
-  # over a fresh `migrate:fresh --seed`. The screenshots come from Playwright's Linux image, which the config runs in
-  # Docker; the baselines were rendered by its arm64 build, as on an Apple silicon Mac, so the job runs on arm64 too.
+  # Every scenario in rust/examples/demo/e2e, in Chromium against the demo, which the Playwright config serves on port
+  # 8001 over a fresh `migrate:fresh --seed`. The screenshots come from Playwright's Linux image, which the config runs
+  # in Docker; the baselines were rendered by its arm64 build, as on an Apple silicon Mac, so the job runs on arm64 too.
   e2e:
     needs: frontend
     runs-on: ubuntu-24.04-arm
@@ -356,15 +379,16 @@ jobs:
       DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen_demo
     defaults:
       run:
-        working-directory: examples/demo/e2e
+        working-directory: rust/examples/demo/e2e
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Replace the committed build output with this commit's
-        run: rm -rf crates/halogen-react/dist examples/demo/public/build
+        run: rm -rf rust/halogen-react/dist rust/examples/demo/public/build
         working-directory: .
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: frontend-build
+          path: rust
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
@@ -373,7 +397,7 @@ jobs:
       - run: cargo build -p halogen-demo --locked
       - name: Give the demo its .env and an APP_KEY
         run: cp .env.example .env && ../../target/debug/halogen-demo key:generate
-        working-directory: examples/demo
+        working-directory: rust/examples/demo
       # The E2E is a workspace of the root, which installs it from the root lock file.
       - run: npm ci
         working-directory: .
@@ -385,7 +409,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-traces
-          path: examples/demo/e2e/test-results
+          path: rust/examples/demo/e2e/test-results
           if-no-files-found: ignore
 
   # The MCP conformance suite's authorization-server scenarios against The Forge's OAuth 2.1 server (P54 T54.5): the
@@ -416,15 +440,16 @@ jobs:
       CONFORMANCE: '@modelcontextprotocol/conformance@0.2.0-alpha.12'
     defaults:
       run:
-        working-directory: examples/demo
+        working-directory: rust/examples/demo
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Replace the committed build output with this commit's
-        run: rm -rf crates/halogen-react/dist examples/demo/public/build
+        run: rm -rf rust/halogen-react/dist rust/examples/demo/public/build
         working-directory: .
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: frontend-build
+          path: rust
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
