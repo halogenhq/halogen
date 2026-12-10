@@ -1,0 +1,1308 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Halogen contract v1, shared",
+    "description": "The props that every page of the panel shares: the panel, its navigation, the user, the messages of its locale and the rest. Each is an Inertia prop of its mode, and a prop that a visit leaves out is absent: `translations` loads once per locale, `renderHookProps`, `tenants` and `databaseNotifications` load when a reload asks for them, and `queuedRuns` and `unreadDatabaseNotificationsCount` load after the page, live on the user's channel when the panel broadcasts.",
+    "$defs": {
+        "Auth": {
+            "title": "Auth",
+            "additionalProperties": false,
+            "description": "The logged-in user, as every page shares them.",
+            "properties": {
+                "impersonation": {
+                    "description": "The impersonation that the user is in, when another user acts as them.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/Impersonation"
+                        }
+                    ]
+                },
+                "user": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/PanelUser"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "description": "The user, or none for a guest."
+                }
+            },
+            "required": [
+                "user"
+            ],
+            "type": "object"
+        },
+        "Broadcasting": {
+            "title": "Broadcasting",
+            "additionalProperties": false,
+            "description": "How the browser of a panel that broadcasts connects to its Reverb server, which speaks the Pusher\nprotocol: the application's key, never its secret, the server's host and port, and the panel's\nroute that authorizes the private channels.",
+            "properties": {
+                "authEndpoint": {
+                    "description": "The URL that authorizes a subscription to a private channel of the page shown, the panel's\n`{panel}/broadcasting/auth`, or under a tenant the tenant's `{panel}/{tenant}/broadcasting/auth`.",
+                    "type": "string"
+                },
+                "forceTls": {
+                    "description": "Whether the connection is encrypted, `wss`.",
+                    "type": "boolean"
+                },
+                "key": {
+                    "description": "The application's key, `REVERB_APP_KEY`.",
+                    "type": "string"
+                },
+                "wsHost": {
+                    "description": "The server's host, such as `localhost`.",
+                    "type": "string"
+                },
+                "wsPort": {
+                    "description": "The server's port, such as `8080`.",
+                    "maximum": 65535,
+                    "minimum": 0,
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "key",
+                "wsHost",
+                "wsPort",
+                "forceTls",
+                "authEndpoint"
+            ],
+            "type": "object"
+        },
+        "DatabaseNotification": {
+            "title": "DatabaseNotification",
+            "description": "A notification that a user keeps in their notifications until they remove it.",
+            "properties": {
+                "createdAt": {
+                    "description": "When it was sent, as an RFC 3339 timestamp.",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "The notification's key.",
+                    "type": "string"
+                },
+                "notification": {
+                    "description": "What the notification says.",
+                    "allOf": [
+                        {
+                            "$ref": "./schema.schema.json#/$defs/Notification"
+                        }
+                    ]
+                },
+                "readAt": {
+                    "description": "When the user read it, as an RFC 3339 timestamp, or none while it is unread.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "notification",
+                "createdAt"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "DatabaseNotificationPage": {
+            "title": "DatabaseNotificationPage",
+            "additionalProperties": false,
+            "description": "A page of the user's notifications, an infinite scroll prop whose cursors travel apart from it.",
+            "properties": {
+                "data": {
+                    "description": "The page's notifications, newest first.",
+                    "items": {
+                        "$ref": "#/$defs/DatabaseNotification"
+                    },
+                    "type": "array"
+                }
+            },
+            "required": [
+                "data"
+            ],
+            "type": "object"
+        },
+        "DatabaseNotifications": {
+            "title": "DatabaseNotifications",
+            "description": "How the panel shows the users' notifications.",
+            "properties": {
+                "pollingInterval": {
+                    "description": "How often the bell reloads the unread count, in milliseconds, or never without one.",
+                    "minimum": 0,
+                    "type": "integer",
+                    "maximum": 9007199254740991
+                },
+                "position": {
+                    "description": "Where the bell sits, in the header unless set.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/DatabaseNotificationsPosition"
+                        }
+                    ]
+                }
+            },
+            "type": "object",
+            "additionalProperties": false
+        },
+        "DatabaseNotificationsPosition": {
+            "title": "DatabaseNotificationsPosition",
+            "description": "Where the bell that opens the users' notifications sits: in the header, or in the sidebar.",
+            "oneOf": [
+                {
+                    "const": "topbar",
+                    "description": "The header above the page's content."
+                },
+                {
+                    "const": "sidebar",
+                    "description": "The sidebar, above the user menu."
+                }
+            ]
+        },
+        "Density": {
+            "title": "Density",
+            "description": "How much room the panel's controls, rows and sections take, as one set of the design system's\ntokens. Whatever the density, a control on a touch screen keeps a hit area of at least 44px.",
+            "oneOf": [
+                {
+                    "const": "comfortable",
+                    "description": "Controls, rows and gaps at their full size, the default."
+                },
+                {
+                    "const": "compact",
+                    "description": "Smaller controls, rows and gaps, which show more of a list or a form at once."
+                }
+            ]
+        },
+        "ErrorNotification": {
+            "title": "ErrorNotification",
+            "description": "The wording of the toast of a failed request.",
+            "properties": {
+                "body": {
+                    "description": "The text under the heading.",
+                    "type": "string"
+                },
+                "title": {
+                    "description": "The toast's heading.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "title"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "GlobalSearch": {
+            "title": "GlobalSearch",
+            "description": "How the command palette searches the panel's records.",
+            "properties": {
+                "debounce": {
+                    "description": "How long the palette waits for the user to stop typing before it searches, in milliseconds.",
+                    "minimum": 0,
+                    "type": "integer",
+                    "maximum": 9007199254740991
+                },
+                "keyBindings": {
+                    "description": "The keyboard shortcuts that open the palette, in one string, each apart by a space, as UI SDK\ntakes them: `mod+k`. The top bar's search field shows the first.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "debounce",
+                "keyBindings"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "Impersonation": {
+            "title": "Impersonation",
+            "additionalProperties": false,
+            "description": "Another user's acting as the logged-in user, which every page's banner shows with a way to stop.",
+            "properties": {
+                "stopUrl": {
+                    "description": "Where \"Stop impersonating\" sends its `DELETE`.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "stopUrl"
+            ],
+            "type": "object"
+        },
+        "MenuItem": {
+            "title": "MenuItem",
+            "description": "An item of the user menu: a link, such as to the user's profile, or an action that runs for the\nuser, such as clearing their drafts, which posts to `{panel}/user-menu/actions/{name}`.",
+            "properties": {
+                "action": {
+                    "description": "The action that the item runs, for an action, with its modal.",
+                    "allOf": [
+                        {
+                            "$ref": "./schema.schema.json#/$defs/Action"
+                        }
+                    ]
+                },
+                "color": {
+                    "description": "The item's color, such as `danger` for one that deletes.",
+                    "allOf": [
+                        {
+                            "$ref": "./schema.schema.json#/$defs/Color"
+                        }
+                    ]
+                },
+                "icon": {
+                    "description": "The icon before the item's text.",
+                    "allOf": [
+                        {
+                            "$ref": "./icons.schema.json#/$defs/Icon"
+                        }
+                    ]
+                },
+                "label": {
+                    "description": "The item's text.",
+                    "type": "string"
+                },
+                "shouldOpenUrlInNewTab": {
+                    "description": "Whether the link opens in a new tab.",
+                    "type": "boolean"
+                },
+                "url": {
+                    "description": "Where the link leads, for a link.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "label"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "NavigationGroup": {
+            "title": "NavigationGroup",
+            "description": "A group of the panel's sidebar. The items without a group form one group without a label.",
+            "properties": {
+                "collapsed": {
+                    "description": "Whether the group starts collapsed, until the user opens it.",
+                    "type": "boolean"
+                },
+                "collapsible": {
+                    "description": "Whether the user can collapse the group.",
+                    "type": "boolean"
+                },
+                "icon": {
+                    "description": "The icon beside the group's heading.",
+                    "allOf": [
+                        {
+                            "$ref": "./icons.schema.json#/$defs/Icon"
+                        }
+                    ]
+                },
+                "items": {
+                    "description": "The links in the group, in order.",
+                    "items": {
+                        "$ref": "#/$defs/NavigationItem"
+                    },
+                    "type": "array"
+                },
+                "label": {
+                    "description": "The group's heading, or none for the items without a group.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "items"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "NavigationItem": {
+            "title": "NavigationItem",
+            "description": "A link of the panel's sidebar, such as a resource's list.",
+            "properties": {
+                "activeIcon": {
+                    "description": "The icon in place of `icon` while the item is active.",
+                    "allOf": [
+                        {
+                            "$ref": "./icons.schema.json#/$defs/Icon"
+                        }
+                    ]
+                },
+                "activePattern": {
+                    "description": "The item is active on the pages whose URL, path and query string, matches this pattern, in\nwhich `*` matches any run of characters: `/admin/posts*` covers the list and every page under it.",
+                    "type": "string"
+                },
+                "children": {
+                    "description": "The items under this one, in order, which the navigation nests below it. A child has none.",
+                    "items": {
+                        "$ref": "#/$defs/NavigationItem"
+                    },
+                    "type": "array"
+                },
+                "icon": {
+                    "description": "The icon before the link's text.",
+                    "allOf": [
+                        {
+                            "$ref": "./icons.schema.json#/$defs/Icon"
+                        }
+                    ]
+                },
+                "label": {
+                    "description": "The link's text.",
+                    "type": "string"
+                },
+                "live": {
+                    "description": "Refreshes the badge as records change.",
+                    "allOf": [
+                        {
+                            "$ref": "./schema.schema.json#/$defs/Live"
+                        }
+                    ]
+                },
+                "shouldOpenUrlInNewTab": {
+                    "description": "Whether the link opens in a new tab.",
+                    "type": "boolean"
+                },
+                "sort": {
+                    "description": "The item's place in its group, lowest first. Items without one follow, in the panel's order.",
+                    "type": "integer"
+                },
+                "url": {
+                    "description": "Where the link leads.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "label",
+                "url",
+                "activePattern"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "NotificationsPosition": {
+            "title": "NotificationsPosition",
+            "description": "Where the toasts show: on the top or the bottom edge of the page, at its start, its center or its\nend, which follow the writing direction.",
+            "oneOf": [
+                {
+                    "const": "top-start",
+                    "description": "The top edge, at its start."
+                },
+                {
+                    "const": "top-center",
+                    "description": "The top edge, in its center."
+                },
+                {
+                    "const": "top-end",
+                    "description": "The top edge, at its end."
+                },
+                {
+                    "const": "bottom-start",
+                    "description": "The bottom edge, at its start."
+                },
+                {
+                    "const": "bottom-center",
+                    "description": "The bottom edge, in its center."
+                },
+                {
+                    "const": "bottom-end",
+                    "description": "The bottom edge, at its end."
+                }
+            ]
+        },
+        "Panel": {
+            "title": "Panel",
+            "description": "The panel shared with every page.",
+            "properties": {
+                "assetModules": {
+                    "description": "The URLs of the host's ES modules that register its components and pages, which the\nrenderer loads before the first page of the panel's layout.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "brandLogo": {
+                    "description": "The logo shown instead of the brand name, whose text alternative is the brand name.",
+                    "type": "string"
+                },
+                "brandLogoCollapsed": {
+                    "description": "The logo that the sidebar shows collapsed to its icons, such as a square mark.",
+                    "type": "string"
+                },
+                "brandLogoHeight": {
+                    "description": "The logo's height, a CSS length such as `2rem`.",
+                    "type": "string"
+                },
+                "brandName": {
+                    "description": "The panel's name, which the sidebar and the page titles show.",
+                    "type": "string"
+                },
+                "broadcasting": {
+                    "description": "How the browser connects to the panel's broadcasts, when the panel broadcasts its writes over\nReverb: the lists then refresh as their records change, and the user's notifications reach\neach panel they have open.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/Broadcasting"
+                        }
+                    ]
+                },
+                "darkModeBrandLogo": {
+                    "description": "The logo shown in dark mode instead of `brandLogo`.",
+                    "type": "string"
+                },
+                "databaseNotifications": {
+                    "description": "The users' notifications, when the panel keeps them: the bell in the header shows the prop\n`unreadDatabaseNotificationsCount` and opens the drawer, which asks for the optional infinite\nscroll prop `databaseNotifications`.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/DatabaseNotifications"
+                        }
+                    ]
+                },
+                "defaultThemeMode": {
+                    "description": "The theme of a user who hasn't chosen one, the system's unless set.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/ThemeMode"
+                        }
+                    ]
+                },
+                "density": {
+                    "description": "How much room the controls, rows and sections take: `comfortable` unless the panel sets\n`compact`.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/Density"
+                        }
+                    ]
+                },
+                "errorNotifications": {
+                    "additionalProperties": {
+                        "$ref": "#/$defs/ErrorNotification"
+                    },
+                    "description": "The panel's own wording of the toast of a request that failed outside a page, by status, such\nas a save that the server refused with a `413` before the panel saw it. The renderer words the\nstatuses this leaves out.",
+                    "type": "object"
+                },
+                "formattingLocale": {
+                    "description": "The BCP 47 tag of the locale that the page writes its numbers, amounts of money and dates in,\nand its number inputs read typed numbers in, such as `vi` or `en-GB`: the page's `locale`\nunless the panel sets another, whatever the browser's.",
+                    "type": "string"
+                },
+                "globalSearch": {
+                    "description": "The global search, when the panel searches its resources' records: the command palette then\nsearches them as the user types, from the top bar's search field or a key binding.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/GlobalSearch"
+                        }
+                    ]
+                },
+                "hasNavigationBadges": {
+                    "description": "Whether an item has a badge, which the page then asks for as the optional prop\n`navigationBadges`.",
+                    "type": "boolean"
+                },
+                "homeUrl": {
+                    "description": "Where the logo leads, and the panel's own path then sends the user, when it isn't the panel's\npath: a panel without a home dashboard has no Dashboard item then.",
+                    "type": "string"
+                },
+                "icons": {
+                    "additionalProperties": {
+                        "$ref": "./icons.schema.json#/$defs/Icon"
+                    },
+                    "description": "The icons that replace the panel's own, by the place they show in.",
+                    "type": "object"
+                },
+                "locale": {
+                    "description": "The BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.",
+                    "type": "string"
+                },
+                "loginField": {
+                    "description": "The user attribute that the login form asks for, such as `email`.",
+                    "type": "string"
+                },
+                "loginUrl": {
+                    "description": "Where a guest logs in, which the error page links to. Only a guest receives it.",
+                    "type": "string"
+                },
+                "maxContentWidth": {
+                    "description": "How wide the pages' content is at most, unless a resource or a page sets its own, or the\nrenderer's width, `7xl`.",
+                    "allOf": [
+                        {
+                            "$ref": "./schema.schema.json#/$defs/Width"
+                        }
+                    ]
+                },
+                "navigation": {
+                    "description": "The sidebar: the links to the resources the current user can view, in groups. The browser\nkeeps it from page to page, so a visit from a page that has it leaves it out.",
+                    "items": {
+                        "$ref": "#/$defs/NavigationGroup"
+                    },
+                    "type": "array"
+                },
+                "notificationsPosition": {
+                    "description": "Where the toasts show, the bottom end of the page unless set.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/NotificationsPosition"
+                        }
+                    ]
+                },
+                "path": {
+                    "description": "The URL path that the page's panel routes answer under, which the renderer builds the URLs of\nthe resources, the uploads and the user's menu on: the panel's, such as `/admin`, or in a panel\nwith tenants, the current tenant's, such as `/admin/forge`.",
+                    "type": "string"
+                },
+                "renderHooks": {
+                    "description": "The components of the asset modules that render in the layout's [`RenderHook`]s, in order.",
+                    "items": {
+                        "$ref": "#/$defs/RenderHookComponent"
+                    },
+                    "type": "array"
+                },
+                "sidebar": {
+                    "description": "How the sidebar collapses, and whether it is collapsed.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/Sidebar"
+                        }
+                    ]
+                },
+                "simplePageMaxContentWidth": {
+                    "description": "How wide the login pages' content is at most, or the renderer's width, `sm`.",
+                    "allOf": [
+                        {
+                            "$ref": "./schema.schema.json#/$defs/Width"
+                        }
+                    ]
+                },
+                "subNavigationPosition": {
+                    "description": "Where a record's sub-navigation shows, at the start of the page's content unless set.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/SubNavigationPosition"
+                        }
+                    ]
+                },
+                "tenant": {
+                    "description": "The tenant whose records the page shows, in a panel with tenants, which keys what the browser\nkeeps per user and heads the sidebar's tenant menu.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/PanelTenant"
+                        }
+                    ]
+                },
+                "timezone": {
+                    "description": "The IANA name of the time zone that the page shows dates in and its pickers read them in,\nsuch as `Asia/Ho_Chi_Minh`, whatever the browser's.",
+                    "type": "string"
+                },
+                "topNavigation": {
+                    "description": "Whether the navigation shows in the topbar, each group as a menu of its items, rather than in\nthe sidebar, which then opens over the page only below its breakpoint.",
+                    "type": "boolean"
+                },
+                "unsavedChangesAlerts": {
+                    "description": "Whether leaving a form with unsaved changes asks first.",
+                    "type": "boolean"
+                },
+                "userMenu": {
+                    "description": "The user menu of a logged-in member, or none when the panel has none.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/UserMenu"
+                        }
+                    ]
+                },
+                "withoutBreadcrumbs": {
+                    "description": "Whether the pages leave out their breadcrumbs.",
+                    "type": "boolean"
+                },
+                "withoutErrorNotifications": {
+                    "description": "Whether a request that failed outside a page shows Inertia's error dialog rather than a toast.",
+                    "type": "boolean"
+                },
+                "withoutNavigation": {
+                    "description": "Whether the panel shows no navigation, in neither the sidebar nor the topbar, so that its pages\ntake the whole width under the topbar.",
+                    "type": "boolean"
+                },
+                "withoutRevealablePasswords": {
+                    "description": "Whether the password inputs of the panel's own forms leave out the button that shows what the\nuser typed.",
+                    "type": "boolean"
+                },
+                "withoutThemeSwitcher": {
+                    "description": "Whether the user menu leaves out the theme choice, so that every page has the default theme.",
+                    "type": "boolean"
+                },
+                "withoutTopbar": {
+                    "description": "Whether the pages leave out the topbar, whose breadcrumbs then head the page's content.",
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "path",
+                "brandName",
+                "loginField",
+                "locale",
+                "timezone",
+                "formattingLocale",
+                "navigation",
+                "sidebar",
+                "density"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "PanelTenant": {
+            "title": "PanelTenant",
+            "description": "The current tenant of a panel with tenants, such as the publication whose posts the page lists.",
+            "properties": {
+                "avatarUrl": {
+                    "description": "The tenant's avatar, or none for its initials.",
+                    "type": "string"
+                },
+                "label": {
+                    "description": "The line above the name, such as \"Current publication\".",
+                    "type": "string"
+                },
+                "menu": {
+                    "description": "The tenant menu, at the top of the sidebar, or none in a panel without one.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/TenantMenu"
+                        }
+                    ]
+                },
+                "name": {
+                    "description": "The tenant's name, such as \"The Forge\".",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "The tenant's home in the panel, which tells it apart from the user's other tenants.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name",
+                "url"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "PanelUser": {
+            "title": "PanelUser",
+            "description": "The signed-in user that every page shares as `auth.user`. It carries only what the panel shows,\nnever the whole model, since page props live on in the browser's history.",
+            "properties": {
+                "avatarUrl": {
+                    "description": "The URL of the user's avatar, when they have one.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "email": {
+                    "description": "The user's email address, when they have one.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "The ID that the session stores.",
+                    "allOf": [
+                        {
+                            "$ref": "./records.schema.json#/$defs/RecordKey"
+                        }
+                    ]
+                },
+                "name": {
+                    "description": "The user's name.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "name",
+                "email",
+                "avatarUrl"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "QueuedRun": {
+            "title": "QueuedRun",
+            "additionalProperties": false,
+            "description": "A run of a queued action that the user started, as the pages show its progress.",
+            "properties": {
+                "cancelUrl": {
+                    "description": "The URL that cancels it, with a `DELETE`.",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "The run's batch.",
+                    "type": "string"
+                },
+                "isCancelled": {
+                    "description": "Whether the user cancelled it.",
+                    "type": "boolean"
+                },
+                "isFinished": {
+                    "description": "Whether every job of the run has run.",
+                    "type": "boolean"
+                },
+                "label": {
+                    "description": "The action's label, such as \"Unsubscribe\".",
+                    "type": "string"
+                },
+                "progress": {
+                    "description": "How much of it has run, from 0 to 100.",
+                    "maximum": 255,
+                    "minimum": 0,
+                    "type": "integer"
+                },
+                "records": {
+                    "description": "How many records it runs on.",
+                    "minimum": 0,
+                    "type": "integer",
+                    "maximum": 9007199254740991
+                }
+            },
+            "required": [
+                "id",
+                "label",
+                "records",
+                "progress",
+                "isFinished",
+                "isCancelled",
+                "cancelUrl"
+            ],
+            "type": "object"
+        },
+        "RenderHook": {
+            "title": "RenderHook",
+            "description": "A place in the panel's layout where a component of an asset module renders, as Filament's\n`PanelsRenderHook` names them.",
+            "oneOf": [
+                {
+                    "const": "headEnd",
+                    "description": "In the document's `<head>`, which takes the `<meta>`, `<link>` and `<title>` that the\ncomponent renders, on every page."
+                },
+                {
+                    "const": "bodyEnd",
+                    "description": "The end of the document's body, on every page, such as a support chat."
+                },
+                {
+                    "const": "loginFormBefore",
+                    "description": "Above the login form."
+                },
+                {
+                    "const": "loginFormAfter",
+                    "description": "Below the login form, such as a link to single sign-on."
+                },
+                {
+                    "const": "requestPasswordResetFormBefore",
+                    "description": "Above the form that asks for the login whose password to reset."
+                },
+                {
+                    "const": "requestPasswordResetFormAfter",
+                    "description": "Below the form that asks for the login whose password to reset."
+                },
+                {
+                    "const": "resetPasswordFormBefore",
+                    "description": "Above the form that sets a new password."
+                },
+                {
+                    "const": "resetPasswordFormAfter",
+                    "description": "Below the form that sets a new password."
+                },
+                {
+                    "const": "sidebarNavStart",
+                    "description": "The start of the sidebar's navigation."
+                },
+                {
+                    "const": "sidebarNavEnd",
+                    "description": "The end of the sidebar's navigation."
+                },
+                {
+                    "const": "userMenuBefore",
+                    "description": "Above the user menu, at the foot of the sidebar."
+                },
+                {
+                    "const": "userMenuAfter",
+                    "description": "Below the user menu."
+                },
+                {
+                    "const": "topbarStart",
+                    "description": "The start of the bar above each page, before its breadcrumbs."
+                },
+                {
+                    "const": "topbarEnd",
+                    "description": "The end of the bar above each page, after its search and its bell."
+                },
+                {
+                    "const": "tenantMenuBefore",
+                    "description": "Before the tenant menu, at the top of the sidebar of a panel with tenants."
+                },
+                {
+                    "const": "tenantMenuAfter",
+                    "description": "After the tenant menu."
+                },
+                {
+                    "const": "globalSearchBefore",
+                    "description": "Before the global search."
+                },
+                {
+                    "const": "globalSearchAfter",
+                    "description": "After the global search."
+                },
+                {
+                    "const": "contentBefore",
+                    "description": "Above each page's heading."
+                },
+                {
+                    "const": "contentAfter",
+                    "description": "Below each page's content."
+                },
+                {
+                    "const": "pageHeaderHeadingBefore",
+                    "description": "Above the page's heading, inside its header, after the breadcrumbs."
+                },
+                {
+                    "const": "pageHeaderHeadingAfter",
+                    "description": "Below the page's heading and its description, such as a banner about the record."
+                },
+                {
+                    "const": "pageHeaderActionsBefore",
+                    "description": "Before the actions of the page's header."
+                },
+                {
+                    "const": "pageHeaderActionsAfter",
+                    "description": "After the actions of the page's header."
+                },
+                {
+                    "const": "pageHeaderWidgetsBefore",
+                    "description": "Above the widgets at the top of a page."
+                },
+                {
+                    "const": "pageHeaderWidgetsAfter",
+                    "description": "Below the widgets at the top of a page."
+                },
+                {
+                    "const": "pageFooterWidgetsBefore",
+                    "description": "Above the widgets at the foot of a page."
+                },
+                {
+                    "const": "pageFooterWidgetsAfter",
+                    "description": "Below the widgets at the foot of a page."
+                },
+                {
+                    "const": "subNavigationBefore",
+                    "description": "Before the sub-navigation of a record's or a cluster's pages."
+                },
+                {
+                    "const": "subNavigationAfter",
+                    "description": "After the sub-navigation."
+                },
+                {
+                    "const": "listRecordsTabsStart",
+                    "description": "The start of a list's tabs."
+                },
+                {
+                    "const": "listRecordsTabsEnd",
+                    "description": "The end of a list's tabs."
+                },
+                {
+                    "const": "listRecordsTableBefore",
+                    "description": "Above a list's table."
+                },
+                {
+                    "const": "listRecordsTableAfter",
+                    "description": "Below a list's table."
+                },
+                {
+                    "const": "relationManagerBefore",
+                    "description": "Above the relation managers of a record's page."
+                },
+                {
+                    "const": "relationManagerAfter",
+                    "description": "Below the relation managers."
+                }
+            ]
+        },
+        "RenderHookComponent": {
+            "title": "RenderHookComponent",
+            "description": "A component that a [`RenderHook`] renders, by the name its asset module registers it under, and\nthe pages it renders on.",
+            "properties": {
+                "component": {
+                    "description": "The name that the asset module registers the component under.",
+                    "type": "string"
+                },
+                "hook": {
+                    "description": "Where it renders.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/RenderHook"
+                        }
+                    ]
+                },
+                "pages": {
+                    "description": "The pages it renders on, or every page when empty.",
+                    "items": {
+                        "$ref": "./schema.schema.json#/$defs/PageComponent"
+                    },
+                    "type": "array"
+                },
+                "props": {
+                    "description": "What the component receives as `props`: `null` for a component whose props each visit\ncomputes, which `propsKey` names."
+                },
+                "propsKey": {
+                    "description": "The key of the component's props in the optional shared prop `renderHookProps`, which the\npage asks for once the component shows, when each visit computes them for the user.",
+                    "type": "string"
+                },
+                "resources": {
+                    "description": "The slugs of the resources on whose pages it renders, or every page's when empty.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                }
+            },
+            "required": [
+                "hook",
+                "component",
+                "props"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "ScreenSize": {
+            "title": "ScreenSize",
+            "description": "One of Tailwind's breakpoints, a width of the window: the shell alone lays out by it, while what\nthe pages hold follows the width of its own container (see [`ContainerSize`](crate::ContainerSize)).",
+            "oneOf": [
+                {
+                    "const": "sm",
+                    "description": "`sm`, 40rem."
+                },
+                {
+                    "const": "md",
+                    "description": "`md`, 48rem."
+                },
+                {
+                    "const": "lg",
+                    "description": "`lg`, 64rem."
+                },
+                {
+                    "const": "xl",
+                    "description": "`xl`, 80rem."
+                }
+            ]
+        },
+        "SharedProps": {
+            "title": "SharedProps",
+            "description": "The props that every page of the panel shares.",
+            "properties": {
+                "auth": {
+                    "description": "The logged-in user.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/Auth"
+                        }
+                    ]
+                },
+                "databaseNotifications": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/DatabaseNotificationPage"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "description": "The user's notifications, newest first, once the drawer asks for them: the pages it has\nscrolled through."
+                },
+                "navigationBadges": {
+                    "additionalProperties": {
+                        "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                    },
+                    "description": "The badges of the sidebar's items, by URL, once they load after the page: only a panel with\nbadges has them.",
+                    "type": [
+                        "object",
+                        "null"
+                    ]
+                },
+                "panel": {
+                    "description": "The panel, with the sidebar and the user menu of a member.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/Panel"
+                        }
+                    ]
+                },
+                "queuedRuns": {
+                    "description": "The user's runs of queued actions that go on, with their progress, and those that finished\nsince the last visit, once: only a user who ran one has them.",
+                    "items": {
+                        "$ref": "#/$defs/QueuedRun"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                },
+                "renderHookProps": {
+                    "additionalProperties": true,
+                    "description": "The props of the render hooks' components that each visit computes for the user, by their\n`propsKey`, once a page that shows one of them asks for them.",
+                    "type": [
+                        "object",
+                        "null"
+                    ]
+                },
+                "tenants": {
+                    "description": "The user's other tenants, once the tenant menu asks for them as it opens, so that a visit never\nreads the user's memberships: only a panel with a tenant switcher has them.",
+                    "items": {
+                        "$ref": "#/$defs/TenantItem"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                },
+                "translations": {
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "description": "The messages of the panel's locale, by key: Halogen's `en` catalog under the host's\ntranslations.",
+                    "type": "object"
+                },
+                "unreadDatabaseNotificationsCount": {
+                    "description": "How many of the user's notifications are unread, which every page of a panel that keeps them\ncarries: `null` when the store failed to count them, which the server reported, and which\nhides the bell.",
+                    "minimum": 0,
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "maximum": 9007199254740991
+                }
+            },
+            "required": [
+                "panel",
+                "auth"
+            ],
+            "type": "object"
+        },
+        "Sidebar": {
+            "title": "Sidebar",
+            "description": "The panel's sidebar: how it collapses, its widths and breakpoint, and whether it is collapsed for\nthis user.",
+            "properties": {
+                "breakpoint": {
+                    "description": "The breakpoint below which it opens over the page, or the renderer's, `lg`.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/ScreenSize"
+                        }
+                    ]
+                },
+                "collapsedWidth": {
+                    "description": "Its width collapsed to its icons, a CSS length, or the renderer's.",
+                    "type": "string"
+                },
+                "collapsible": {
+                    "description": "How it collapses, to its icons unless set.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/SidebarCollapsible"
+                        }
+                    ]
+                },
+                "isCollapsed": {
+                    "description": "Whether the user collapsed it, as the `sidebar_state` cookie keeps it across their visits.",
+                    "type": "boolean"
+                },
+                "width": {
+                    "description": "Its width, a CSS length such as `18rem`, or the renderer's.",
+                    "type": "string"
+                }
+            },
+            "type": "object",
+            "additionalProperties": false
+        },
+        "SidebarCollapsible": {
+            "title": "SidebarCollapsible",
+            "description": "How the sidebar collapses on a wide screen. On a narrow one, below its breakpoint, it opens over\nthe page.",
+            "oneOf": [
+                {
+                    "const": "icon",
+                    "description": "To a strip of its icons, with a menu for each group that has an icon."
+                },
+                {
+                    "const": "offcanvas",
+                    "description": "Out of the page entirely."
+                },
+                {
+                    "const": "none",
+                    "description": "Never."
+                }
+            ]
+        },
+        "SubNavigationItem": {
+            "title": "SubNavigationItem",
+            "description": "An item of a record's sub-navigation: one of the record's pages that the user may open, such as\nits View page, its edit page, a page of its own or a page of its related records.",
+            "properties": {
+                "icon": {
+                    "description": "The icon before the item's text.",
+                    "allOf": [
+                        {
+                            "$ref": "./icons.schema.json#/$defs/Icon"
+                        }
+                    ]
+                },
+                "isActive": {
+                    "description": "Whether the page is the one that shows.",
+                    "type": "boolean"
+                },
+                "label": {
+                    "description": "The item's text.",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "The page's URL.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "label",
+                "url"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "SubNavigationPosition": {
+            "title": "SubNavigationPosition",
+            "description": "Where a record's sub-navigation shows beside its pages: its View and Edit pages, its relation\npages and its custom pages.",
+            "oneOf": [
+                {
+                    "const": "start",
+                    "description": "At the start of the page's content, beside it."
+                },
+                {
+                    "const": "end",
+                    "description": "At the end of the page's content, beside it."
+                },
+                {
+                    "const": "top",
+                    "description": "Above the page's content, as tabs."
+                }
+            ]
+        },
+        "TenantItem": {
+            "title": "TenantItem",
+            "additionalProperties": false,
+            "description": "One of the user's tenants in the tenant menu, which leads to the page that the user is on, under that\ntenant.",
+            "properties": {
+                "avatarUrl": {
+                    "description": "The tenant's avatar, or none for its initials.",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "The tenant's name.",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "The page that the user is on, under this tenant, or the tenant's home where that page has no\ncounterpart, as for a record of the current tenant.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name",
+                "url"
+            ],
+            "type": "object"
+        },
+        "TenantMenu": {
+            "title": "TenantMenu",
+            "description": "The tenant menu: the user's other tenants, which the optional shared prop `tenants` holds once the\nmenu opens, then the host's items and the links to the tenant's profile, its billing and the\nregistration of a new tenant, each when the panel has it.",
+            "properties": {
+                "billing": {
+                    "description": "The link to the tenant's billing, in a panel with a billing provider.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/MenuItem"
+                        }
+                    ]
+                },
+                "items": {
+                    "description": "The host's items that the user may see: links, and actions that post to\n`{tenant}/tenant-menu/actions/{name}`.",
+                    "items": {
+                        "$ref": "#/$defs/MenuItem"
+                    },
+                    "type": "array"
+                },
+                "profile": {
+                    "description": "The link to the tenant's profile page, for a user who may edit the tenant.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/MenuItem"
+                        }
+                    ]
+                },
+                "registration": {
+                    "description": "The link to the page that registers a new tenant, for a user who may create one.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/MenuItem"
+                        }
+                    ]
+                },
+                "withoutSwitcher": {
+                    "description": "Whether the menu leaves out the list of the user's tenants, so that it never asks for\n`tenants`.",
+                    "type": "boolean"
+                }
+            },
+            "type": "object",
+            "additionalProperties": false
+        },
+        "ThemeMode": {
+            "title": "ThemeMode",
+            "description": "The theme of the panel's pages, which the user menu's theme choice picks among.",
+            "oneOf": [
+                {
+                    "const": "light",
+                    "description": "Light."
+                },
+                {
+                    "const": "dark",
+                    "description": "Dark."
+                },
+                {
+                    "const": "system",
+                    "description": "The system's color scheme."
+                }
+            ]
+        },
+        "UserMenu": {
+            "title": "UserMenu",
+            "description": "The user menu of the logged-in user: where it shows, and its items in groups, which its theme\nchoice and logout follow.",
+            "properties": {
+                "groups": {
+                    "description": "The items that the user may see, in groups that dividers part.",
+                    "items": {
+                        "items": {
+                            "$ref": "#/$defs/MenuItem"
+                        },
+                        "type": "array"
+                    },
+                    "type": "array"
+                },
+                "position": {
+                    "description": "Where the menu shows, at the end of the bar above the page unless set.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/UserMenuPosition"
+                        }
+                    ]
+                }
+            },
+            "type": "object",
+            "additionalProperties": false
+        },
+        "UserMenuPosition": {
+            "title": "UserMenuPosition",
+            "description": "Where the user menu shows.",
+            "oneOf": [
+                {
+                    "const": "sidebar",
+                    "description": "At the foot of the sidebar."
+                },
+                {
+                    "const": "topbar",
+                    "description": "At the end of the bar above the page, as the user's avatar."
+                }
+            ]
+        }
+    }
+}

@@ -1,0 +1,43 @@
+{
+    "description": "The props of `AuthSetUpRequiredMultiFactorAuthenticationProps` that a visit may leave out, send as `null` or send with a value.",
+    "ref": "pages.schema.json#/$defs/AuthSetUpRequiredMultiFactorAuthenticationProps",
+    "document": {
+        "panel": {
+            "path": "",
+            "brandName": "",
+            "loginField": "",
+            "locale": "",
+            "timezone": "",
+            "formattingLocale": "",
+            "navigation": [],
+            "sidebar": {},
+            "density": "comfortable"
+        },
+        "auth": {
+            "user": {
+                "id": -9007199254740991,
+                "name": "",
+                "email": "",
+                "avatarUrl": ""
+            }
+        },
+        "multiFactorAuthentication": {
+            "isRequired": false
+        }
+    },
+    "cases": [
+        {
+            "field": "continueUrl",
+            "state": "absent"
+        },
+        {
+            "field": "continueUrl",
+            "state": "null"
+        },
+        {
+            "field": "continueUrl",
+            "state": "value",
+            "value": ""
+        }
+    ]
+}

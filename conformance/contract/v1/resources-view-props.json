@@ -1,0 +1,185 @@
+{
+    "description": "The props of `ResourcesViewProps` that a visit may leave out, send as `null` or send with a value.",
+    "ref": "pages.schema.json#/$defs/ResourcesViewProps",
+    "document": {
+        "panel": {
+            "path": "",
+            "brandName": "",
+            "loginField": "",
+            "locale": "",
+            "timezone": "",
+            "formattingLocale": "",
+            "navigation": [],
+            "sidebar": {},
+            "density": "comfortable"
+        },
+        "auth": {
+            "user": {
+                "id": -9007199254740991,
+                "name": "",
+                "email": "",
+                "avatarUrl": ""
+            }
+        },
+        "resource": {
+            "v": 1,
+            "slug": "",
+            "modelLabel": "",
+            "pluralModelLabel": "",
+            "navigationLabel": "",
+            "recordRouteKeyName": "",
+            "form": {
+                "columns": {},
+                "components": []
+            },
+            "table": {
+                "columns": [],
+                "filters": [],
+                "recordActions": [],
+                "toolbarActions": [],
+                "headerActions": [],
+                "paginationPageOptions": [],
+                "defaultPaginationPageOption": 0,
+                "maxSelectableRecords": 0,
+                "filtersLayout": "dropdown",
+                "filtersFormColumns": {}
+            }
+        },
+        "record": {},
+        "entryUrls": {},
+        "headerActions": [],
+        "actionStates": {},
+        "canView": false,
+        "relationManagers": [],
+        "headerWidgets": [],
+        "footerWidgets": []
+    },
+    "cases": [
+        {
+            "field": "actionModal",
+            "state": "absent"
+        },
+        {
+            "field": "actionModal",
+            "state": "null"
+        },
+        {
+            "field": "actionModal",
+            "state": "value",
+            "value": {}
+        },
+        {
+            "field": "activity",
+            "state": "absent"
+        },
+        {
+            "field": "activity",
+            "state": "null"
+        },
+        {
+            "field": "activity",
+            "state": "value",
+            "value": {
+                "data": []
+            }
+        },
+        {
+            "field": "activityUrl",
+            "state": "absent"
+        },
+        {
+            "field": "activityUrl",
+            "state": "null"
+        },
+        {
+            "field": "activityUrl",
+            "state": "value",
+            "value": ""
+        },
+        {
+            "field": "aiAccess",
+            "state": "absent"
+        },
+        {
+            "field": "aiAccess",
+            "state": "null"
+        },
+        {
+            "field": "aiAccess",
+            "state": "value",
+            "value": {
+                "tokens": [],
+                "clients": [],
+                "isOwn": false,
+                "mcpUrl": ""
+            }
+        },
+        {
+            "field": "discussion",
+            "state": "absent"
+        },
+        {
+            "field": "discussion",
+            "state": "null"
+        },
+        {
+            "field": "discussion",
+            "state": "value",
+            "value": {
+                "url": ""
+            }
+        },
+        {
+            "field": "fileUrls",
+            "state": "absent"
+        },
+        {
+            "field": "fileUrls",
+            "state": "null"
+        },
+        {
+            "field": "fileUrls",
+            "state": "value",
+            "value": {}
+        },
+        {
+            "field": "lazyEntries",
+            "state": "absent"
+        },
+        {
+            "field": "lazyEntries",
+            "state": "null"
+        },
+        {
+            "field": "lazyEntries",
+            "state": "value",
+            "value": {}
+        },
+        {
+            "field": "optionLabels",
+            "state": "absent"
+        },
+        {
+            "field": "optionLabels",
+            "state": "null"
+        },
+        {
+            "field": "optionLabels",
+            "state": "value",
+            "value": {}
+        },
+        {
+            "field": "relationManagerBadges",
+            "state": "absent"
+        },
+        {
+            "field": "relationManagerBadges",
+            "state": "null"
+        },
+        {
+            "field": "relationManagerBadges",
+            "state": "value",
+            "value": {}
+        }
+    ]
+}

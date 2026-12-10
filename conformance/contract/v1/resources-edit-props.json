@@ -1,0 +1,116 @@
+{
+    "description": "The props of `ResourcesEditProps` that a visit may leave out, send as `null` or send with a value.",
+    "ref": "pages.schema.json#/$defs/ResourcesEditProps",
+    "document": {
+        "panel": {
+            "path": "",
+            "brandName": "",
+            "loginField": "",
+            "locale": "",
+            "timezone": "",
+            "formattingLocale": "",
+            "navigation": [],
+            "sidebar": {},
+            "density": "comfortable"
+        },
+        "auth": {
+            "user": {
+                "id": -9007199254740991,
+                "name": "",
+                "email": "",
+                "avatarUrl": ""
+            }
+        },
+        "resource": {
+            "v": 1,
+            "slug": "",
+            "modelLabel": "",
+            "pluralModelLabel": "",
+            "navigationLabel": "",
+            "recordRouteKeyName": "",
+            "form": {
+                "columns": {},
+                "components": []
+            },
+            "table": {
+                "columns": [],
+                "filters": [],
+                "recordActions": [],
+                "toolbarActions": [],
+                "headerActions": [],
+                "paginationPageOptions": [],
+                "defaultPaginationPageOption": 0,
+                "maxSelectableRecords": 0,
+                "filtersLayout": "dropdown",
+                "filtersFormColumns": {}
+            }
+        },
+        "record": {},
+        "optionLabels": {},
+        "fileUrls": {},
+        "entryUrls": {},
+        "headerActions": [],
+        "actionStates": {},
+        "formActions": {},
+        "canView": false,
+        "relationManagers": [],
+        "headerWidgets": [],
+        "footerWidgets": []
+    },
+    "cases": [
+        {
+            "field": "actionModal",
+            "state": "absent"
+        },
+        {
+            "field": "actionModal",
+            "state": "null"
+        },
+        {
+            "field": "actionModal",
+            "state": "value",
+            "value": {}
+        },
+        {
+            "field": "discussion",
+            "state": "absent"
+        },
+        {
+            "field": "discussion",
+            "state": "null"
+        },
+        {
+            "field": "discussion",
+            "state": "value",
+            "value": {
+                "url": ""
+            }
+        },
+        {
+            "field": "presence",
+            "state": "absent"
+        },
+        {
+            "field": "presence",
+            "state": "null"
+        },
+        {
+            "field": "presence",
+            "state": "value",
+            "value": ""
+        },
+        {
+            "field": "relationManagerBadges",
+            "state": "absent"
+        },
+        {
+            "field": "relationManagerBadges",
+            "state": "null"
+        },
+        {
+            "field": "relationManagerBadges",
+            "state": "value",
+            "value": {}
+        }
+    ]
+}

@@ -1,0 +1,46 @@
+{
+    "description": "The props of `AuthMultiFactorChallengeProps` that a visit may leave out, send as `null` or send with a value.",
+    "ref": "pages.schema.json#/$defs/AuthMultiFactorChallengeProps",
+    "document": {
+        "panel": {
+            "path": "",
+            "brandName": "",
+            "loginField": "",
+            "locale": "",
+            "timezone": "",
+            "formattingLocale": "",
+            "navigation": [],
+            "sidebar": {},
+            "density": "comfortable"
+        },
+        "auth": {
+            "user": {
+                "id": -9007199254740991,
+                "name": "",
+                "email": "",
+                "avatarUrl": ""
+            }
+        },
+        "providers": [],
+        "provider": "",
+        "url": "",
+        "hasRecovery": false,
+        "isLoggedIn": false,
+        "loginUrl": ""
+    },
+    "cases": [
+        {
+            "field": "resendUrl",
+            "state": "absent"
+        },
+        {
+            "field": "resendUrl",
+            "state": "null"
+        },
+        {
+            "field": "resendUrl",
+            "state": "value",
+            "value": ""
+        }
+    ]
+}

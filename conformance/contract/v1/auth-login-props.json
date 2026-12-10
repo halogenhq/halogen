@@ -1,0 +1,58 @@
+{
+    "description": "The props of `AuthLoginProps` that a visit may leave out, send as `null` or send with a value.",
+    "ref": "pages.schema.json#/$defs/AuthLoginProps",
+    "document": {
+        "panel": {
+            "path": "",
+            "brandName": "",
+            "loginField": "",
+            "locale": "",
+            "timezone": "",
+            "formattingLocale": "",
+            "navigation": [],
+            "sidebar": {},
+            "density": "comfortable"
+        },
+        "auth": {
+            "user": {
+                "id": -9007199254740991,
+                "name": "",
+                "email": "",
+                "avatarUrl": ""
+            }
+        },
+        "form": {
+            "columns": {},
+            "components": []
+        },
+        "url": ""
+    },
+    "cases": [
+        {
+            "field": "registrationUrl",
+            "state": "absent"
+        },
+        {
+            "field": "registrationUrl",
+            "state": "null"
+        },
+        {
+            "field": "registrationUrl",
+            "state": "value",
+            "value": ""
+        },
+        {
+            "field": "requestPasswordResetUrl",
+            "state": "absent"
+        },
+        {
+            "field": "requestPasswordResetUrl",
+            "state": "null"
+        },
+        {
+            "field": "requestPasswordResetUrl",
+            "state": "value",
+            "value": ""
+        }
+    ]
+}

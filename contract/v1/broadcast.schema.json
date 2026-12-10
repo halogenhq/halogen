@@ -1,0 +1,268 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Halogen contract v1, broadcast",
+    "description": "The channels that the panel broadcasts on, the names its events arrive under, and their payloads.",
+    "$defs": {
+        "BroadcastChannel": {
+            "title": "BroadcastChannel",
+            "description": "The channels that the panel broadcasts on, by pattern. `{panel}` is the panel's path without its slashes, `root` for `/`, after its domain and `;` when it has one, and under a tenant followed by `.{tenant}`; `{resource}` is the resource's slug, a cluster's `/` written `;`; `{key}` is a record's primary key, and a record whose key holds a dot has no channel of its own. The private channels take the `private-` prefix, which the names here leave out.",
+            "anyOf": [
+                {
+                    "type": "string",
+                    "pattern": "^halogen\\.[^.]+(\\.[^.]+)?\\.[^.]+$",
+                    "description": "A resource's records, `halogen.{panel}.{resource}`, private: the event `RecordsChanged`."
+                },
+                {
+                    "type": "string",
+                    "pattern": "^halogen\\.[^.]+(\\.[^.]+)?\\.[^.]+\\.[^.]+$",
+                    "description": "A record, `halogen.{panel}.{resource}.{key}`, private: the events `RecordsChanged` and `DiscussionChanged`."
+                },
+                {
+                    "type": "string",
+                    "pattern": "^presence-halogen\\.[^.]+(\\.[^.]+)?\\.[^.]+\\.[^.]+$",
+                    "description": "The users who have a record open, `presence-halogen.{panel}.{resource}.{key}`: each a `PresenceMember`, and the whisper `client-focus`."
+                },
+                {
+                    "type": "string",
+                    "pattern": "^halogen-user\\.[^.]+$",
+                    "description": "A user's own, `halogen-user.{key}`, private: the events `halogen.notification` and `halogen.queued-run`."
+                },
+                {
+                    "type": "string",
+                    "pattern": "^halogen-collaboration\\.[^.]+(\\.[^.]+)?\\.[^.]+\\.[^.]+\\.[^.]+$",
+                    "description": "A collaborative field's document, `halogen-collaboration.{panel}.{resource}.{key}.{field}`, private: the event `halogen.collaboration`."
+                }
+            ]
+        },
+        "BroadcastEvent": {
+            "title": "BroadcastEvent",
+            "description": "The names that the panel's broadcasts arrive under, each with its payload: `RecordsChanged` a `RecordsChanged`, `DiscussionChanged` a `DiscussionChanged`, `halogen.notification` a `Notification`, `halogen.queued-run` a `QueuedRunProgress`, `halogen.collaboration` a `CollaborationUpdated`, and the whisper `client-focus` a `FieldFocus`. A presence channel's member info is a `PresenceMember`.",
+            "enum": [
+                "RecordsChanged",
+                "DiscussionChanged",
+                "halogen.notification",
+                "halogen.queued-run",
+                "halogen.collaboration",
+                "client-focus"
+            ]
+        },
+        "CollaborationAccepted": {
+            "title": "CollaborationAccepted",
+            "description": "Whether the draft took an update. One that it didn't take, an initial update of a document that\nhas a draft, or an update of a document whose draft is gone, tells the browser to sync again.",
+            "properties": {
+                "accepted": {
+                    "description": "Whether the draft took the update.",
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "accepted"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "CollaborationSync": {
+            "title": "CollaborationSync",
+            "description": "A collaborative document's draft, which `GET {record}/fields/{name}/collaboration` answers:\nwith `?state_vector=`, a Yjs state vector in base64, what the draft holds beyond it, or else the\nwhole draft.",
+            "properties": {
+                "update": {
+                    "description": "The update, in Yjs's first encoding and base64, or `null` when the document has no draft yet.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "update"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "CollaborationUpdate": {
+            "title": "CollaborationUpdate",
+            "description": "An update of a collaborative document that a browser sends: `POST\n{record}/fields/{name}/collaboration`, which [`CollaborationAccepted`] answers.",
+            "properties": {
+                "initial": {
+                    "description": "Whether the update is the document's first content, from the field's saved value, which\nstarts its draft unless another browser started it first.",
+                    "type": "boolean"
+                },
+                "update": {
+                    "description": "The update, in Yjs's first encoding and base64.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "update"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "CollaborationUpdated": {
+            "title": "CollaborationUpdated",
+            "description": "What the others' browsers hear of an update that a browser sent, as the message\n`halogen.collaboration` on the document's channel: the update itself while it is small, or\n`null` for one too big for a broadcast, which each browser then fetches as [`CollaborationSync`]\nby its state vector.",
+            "properties": {
+                "update": {
+                    "description": "The update, in Yjs's first encoding and base64.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "update"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "DiscussionChanged": {
+            "title": "DiscussionChanged",
+            "description": "The event `DiscussionChanged`: a message of a discussion was posted, edited or deleted, on the channel of the discussion's record or resource. Each page that shows the discussion reloads it.",
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "description": "The message's ID."
+                }
+            },
+            "required": [
+                "message"
+            ],
+            "additionalProperties": false
+        },
+        "DiscussionPosted": {
+            "title": "DiscussionPosted",
+            "additionalProperties": false,
+            "description": "What a post or an edit answers: the message as its author sees it, and the users whom it\nmentioned and who weren't notified, since they may not read the discussion, or don't exist, by the\nIDs that the request sent.",
+            "properties": {
+                "message": {
+                    "description": "The message.",
+                    "allOf": [
+                        {
+                            "$ref": "./pages.schema.json#/$defs/DiscussionMessage"
+                        }
+                    ]
+                },
+                "unnotified": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "./records.schema.json#/$defs/RecordKey"
+                    },
+                    "description": "The mentioned users who weren't notified."
+                }
+            },
+            "required": [
+                "message",
+                "unnotified"
+            ],
+            "type": "object"
+        },
+        "FieldFocus": {
+            "title": "FieldFocus",
+            "additionalProperties": false,
+            "description": "What a form tells the others on its record's presence channel as the user moves between its\nfields: the path of the field they are in, or none once they leave it, and never its value.",
+            "properties": {
+                "path": {
+                    "description": "The field's path, such as `title`.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "path"
+            ],
+            "type": "object"
+        },
+        "PresenceMember": {
+            "title": "PresenceMember",
+            "additionalProperties": false,
+            "description": "A user on a record's presence channel, as the others who have the record open see them: what the\npanel shows of them, never their email address.",
+            "properties": {
+                "avatarUrl": {
+                    "description": "The URL of the user's avatar, when they have one.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "The ID that the session stores.",
+                    "allOf": [
+                        {
+                            "$ref": "./records.schema.json#/$defs/RecordKey"
+                        }
+                    ]
+                },
+                "name": {
+                    "description": "The user's name.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "name",
+                "avatarUrl"
+            ],
+            "type": "object"
+        },
+        "QueuedRunProgress": {
+            "title": "QueuedRunProgress",
+            "description": "The event `halogen.queued-run` on the user's channel: a queued run of theirs moved on, and the pages reload its progress.",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "description": "The run's batch."
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "RecordsChanged": {
+            "title": "RecordsChanged",
+            "description": "The event `RecordsChanged` of a write of a resource's record, on the resource's channel and the record's: the IDs of the record and of the user who wrote it alone, which each browser reloads under its user's policy.",
+            "type": "object",
+            "properties": {
+                "panel": {
+                    "type": "string",
+                    "description": "The panel's path, such as `/admin`, after its domain when it has one."
+                },
+                "tenant": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "The segment of the tenant that the write was under, in a panel with tenants."
+                },
+                "resource": {
+                    "type": "string",
+                    "description": "The resource's slug."
+                },
+                "key": {
+                    "$ref": "./records.schema.json#/$defs/RecordKey"
+                },
+                "actor": {
+                    "$ref": "./records.schema.json#/$defs/RecordKey"
+                },
+                "deleted": {
+                    "type": "boolean",
+                    "description": "Whether the write deleted the record."
+                }
+            },
+            "required": [
+                "panel",
+                "tenant",
+                "resource",
+                "key",
+                "actor",
+                "deleted"
+            ],
+            "additionalProperties": false
+        }
+    }
+}
