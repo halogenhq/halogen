@@ -457,9 +457,12 @@ impl PostResource {
                 .expandable_limited_list()
                 .placeholder("No tags"),
             IconEntry::new(Post::published).boolean(),
+            // The lock or the globe says Private or Public on hover and to a screen reader.
             IconEntry::new(Post::visibility)
                 .icons(Visibility::icons())
-                .colors(Visibility::colors()),
+                .colors(Visibility::colors())
+                .labels(Visibility::options())
+                .icon_only(),
             TextEntry::new(Post::excerpt)
                 .line_clamp(3)
                 .placeholder("No excerpt yet")
@@ -504,7 +507,8 @@ impl PostResource {
                     .suffix(" min")
                     .placeholder("Not timed"),
             )),
-            Section::new("Activity").lazy().collapsible().schema((
+            // Named apart from the activity log's card, which the View page shows under it.
+            Section::new("Dates, words and comments").lazy().collapsible().schema((
                 TextEntry::new(Post::created_at).label("Created").since(),
                 TextEntry::new(Post::updated_at).label("Updated").date_time(),
                 TextEntry::state("word_count", word_count)

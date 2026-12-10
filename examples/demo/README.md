@@ -864,11 +864,11 @@ Lists sort, filter and count in the database using the indexes below. Every fore
 | `date_time`, `date`, `since`, `numeric`, `suffix`, `tooltip` | The post's Publishing and Activity sections | | [Entries](../../docs/infolists/text-entry.md) |
 | `list`, `bulleted` | Subscriber `interests` | | [Entries](../../docs/infolists/text-entry.md) |
 | `inline_label`, `alignment`, `icon` | Venue `address` and `capacity`; Subscriber `email` (`Icon::Mail`) | | [Entries](../../docs/infolists/entry-basics.md) |
-| `Section::lazy`, `collapsible` | The post's Activity | Its comments load only once the section shows. | [Entries](../../docs/infolists/entry-basics.md) |
+| `Section::lazy`, `collapsible` | The post's "Dates, words and comments", named apart from the activity log's card under it | Its comments load only once the section shows. | [Entries](../../docs/infolists/entry-basics.md) |
 | `RepeatableEntry::relationship`, `hidden_label` | The post's comments | | [Entries](../../docs/infolists/text-entry.md) |
 | `RepeatableEntry::grid` | The venue's meetups, in two columns, with `money` and `time` | | [Entries](../../docs/infolists/text-entry.md) |
 | `IconEntry::boolean` | Post `published` | | [Entries](../../docs/infolists/image-entry.md) |
-| `IconEntry::icons`, `colors` | Post `visibility` (`Visibility::icons()`: `Icon::Globe`, `Icon::Users`, `Icon::Lock`) | | [Entries](../../docs/infolists/image-entry.md) |
+| `IconEntry::icons`, `colors`, `labels`, `icon_only` | Post `visibility` (`Visibility::icons()`: `Icon::Globe`, `Icon::Users`, `Icon::Lock`), named by `Visibility::options()` on hover and to a screen reader; `tests/posts/infolist.rs` | | [Entries](../../docs/infolists/image-entry.md) |
 | `ImageEntry::alt`, `disk`, `placeholder` | Post `cover` | | [Entries](../../docs/infolists/image-entry.md) |
 | `ImageEntry::stacked`, `limit`, `size` | Venue `photos` | | [Entries](../../docs/infolists/image-entry.md) |
 | `KeyValueEntry`, `key_label`, `value_label`, `visible_to(VenuePolicy::view_details)` | Venue `details` | Viewers and editors see no door code. | [Entries](../../docs/infolists/entry-basics.md) |
