@@ -322,8 +322,9 @@ function EditorField({
             <div ref={box} className="relative">
                 <div
                     className={cn(
-                        'rounded-lg border border-input bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-1 focus-within:ring-ring overflow-clip dark:bg-input/30',
-                        error && 'border-destructive ring-destructive/20 dark:ring-destructive/40',
+                        'rounded-lg border border-input bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 overflow-clip dark:bg-input/30',
+                        error &&
+                            'border-destructive ring-3 ring-destructive/20 dark:border-destructive/50 dark:ring-destructive/40',
                         controlState({ readOnly, disabled }),
                     )}
                 >
