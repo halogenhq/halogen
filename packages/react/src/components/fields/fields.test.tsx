@@ -260,13 +260,17 @@ describe('TextInputField as a password', () => {
         const input = screen.getByLabelText('Title');
         expect(input.getAttribute('type')).toBe('password');
         expect(input.getAttribute('autocomplete')).toBe('new-password');
-        fireEvent.change(input, { target: { value: 'secret' } });
+        fireEvent.input(input, { target: { value: 'secret' } });
         expect(onChange).toHaveBeenLastCalledWith('secret');
         expect(input).toHaveProperty('value', 'secret');
-        fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
+        const toggle = screen.getByRole('button', { name: 'Show password' });
+        fireEvent.click(toggle);
         expect(input.getAttribute('type')).toBe('text');
-        fireEvent.click(screen.getByRole('button', { name: 'Hide password' }));
+        expect(toggle.getAttribute('aria-pressed')).toBe('true');
+        expect(toggle.getAttribute('type')).toBe('button');
+        fireEvent.click(toggle);
         expect(input.getAttribute('type')).toBe('password');
+        expect(toggle.getAttribute('aria-pressed')).toBe('false');
     });
 
     it('has no reveal button unless it is revealable', () => {
