@@ -5,7 +5,7 @@ description: Upgrades a Laravel for Rust application to the latest (or a specifi
 
 # Upgrading Laravel for Rust
 
-> Vendored from the Laravel for Rust skeleton (MIT, Laravel Holdings Inc.). In this repo the application these skills describe is the demo host app in `examples/demo`. For package code in `crates/halogen`, also load `writing-laravel-rust-packages`.
+> Vendored from the Laravel for Rust skeleton (MIT, Laravel Holdings Inc.). In this repo the application these skills describe is the demo host app in `rust/examples/demo`, a member of the Cargo workspace in `rust/`. Every `cargo` command below runs there, and so does `docs-path.mjs`, which reads `cargo metadata`: `node ../.agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`. The `laravel-rust` requirement that the crates and apps share is `rust/Cargo.toml`'s `[workspace.dependencies]` entry, and the lock file is `rust/Cargo.lock`. For package code in `rust/halogen`, also load `writing-laravel-rust-packages`.
 
 Follow these steps in order whenever upgrading `laravel-rust` in a Laravel for Rust application.
 

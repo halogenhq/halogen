@@ -9,11 +9,11 @@ Halogen describes an admin panel in Rust. Typed builders produce a versioned sch
 
 ## Read the documentation for the project's version
 
-Read `Cargo.lock` to identify the resolved `halogen` version. Start with [Halogen's documentation index](https://halogenhq.dev/llms.txt), which lists pages with their descriptions and Markdown URLs. Use the site's version switcher to select the matching release. Follow that version's index and page URLs; don't assume that `main` matches an installed release.
+Read the application's `Cargo.lock` to identify the resolved `halogen` version. Start with [Halogen's documentation index](https://halogenhq.dev/llms.txt), which lists pages with their descriptions and Markdown URLs. Use the site's version switcher to select the matching release. Follow that version's index and page URLs; don't assume that `main` matches an installed release.
 
 Every page is available as Markdown by appending `.md` to its URL, for example [TextInput](https://halogenhq.dev/docs/forms/text-input.md). A request with `Accept: text/markdown` also returns Markdown. [The full documentation](https://halogenhq.dev/llms-full.txt) and the section indexes linked from `llms.txt` support broader reading.
 
-For work against Halogen's `main`, use [the main documentation index](https://halogenhq.dev/docs/main/llms.txt). In a checkout of the repository, read the same pages under top-level `docs/`. The documentation uses Shop's products, categories, customers and orders from `examples/shop`.
+For work against Halogen's `main`, use [the main documentation index](https://halogenhq.dev/docs/main/llms.txt). In a checkout of Halogen's repository, the same pages are the Markdown files under the top-level `docs/`, and their samples compile against Shop, the store in `rust/examples/shop` whose products, categories, customers and orders every page uses.
 
 Read the page for the task before writing code. Verify signatures in [the API reference](https://docs.rs/halogen) for the resolved version or in that version's crate source. The crate's Cargo registry directory holds its source; documentation pages come from the site.
 

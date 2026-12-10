@@ -5,7 +5,7 @@ description: Builds Inertia v3, React, TypeScript, and Tailwind frontend pages a
 
 # Inertia Frontend (React + TypeScript + Vite Plus)
 
-> Vendored from the Laravel for Rust skeleton (MIT, Laravel Holdings Inc.). It describes a host application's own frontend under `resources/js`, which the demo app in `examples/demo` doesn't have. In this repo the Inertia React code is Halogen's renderer in `packages/react`, built with stock Vite: load `halogen-frontend` for its layout and tooling, which take precedence over this skill's.
+> Vendored from the Laravel for Rust skeleton (MIT, Laravel Holdings Inc.). It describes a host application's own frontend under `resources/js`, which the demo app in `rust/examples/demo` doesn't have. Its `docs-path.mjs` reads `cargo metadata`, so it runs in the Cargo workspace in `rust/`: `node ../.agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`. In this repo the Inertia React code is Halogen's renderer in `packages/react`, built with stock Vite: load `halogen-frontend` for its layout and tooling, which take precedence over this skill's.
 
 Consult `<docs>/inertia.md` (via `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`) for Laravel for Rust's server-side Inertia integration (rendering, deferred/live props, flash data, error pages, SSR, and testing). For client-side Inertia v3 APIs (`@inertiajs/react`, `<Form>`, `useForm`, persistent layouts, manual visits, scroll management), you can also consult the official Inertia docs at https://inertiajs.com/docs/v3—just note that server-side examples there are written in Laravel PHP, so always check the installed `<docs>/inertia.md` for the Rust API.
 

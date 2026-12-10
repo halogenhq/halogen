@@ -1,15 +1,15 @@
 # The docs' outline
 
-This is the approved structure of Halogen's documentation: the pages under `docs/`, grouped by section in sidebar order. Samples use the store in `examples/shop`, the tutorial builds that app, and features are described as available. Read shipped behavior from code and unbuilt behavior from its phase spec and decisions.
+This is the approved structure of Halogen's documentation: the pages under `docs/`, grouped by section in sidebar order. Samples use the store in `rust/examples/shop`, the tutorial builds that app, and features are described as available. Read shipped behavior from code and unbuilt behavior from its phase spec and decisions.
 
 - **Page** names a file under `docs/` without `.md`, and its route under `/docs/`. Opening pages use `index.md` where listed; not every section has one.
 - **Title** is the page's front-matter title. Code formatting in this inventory identifies API names; omit the backticks in front matter.
 - **Type** is T for tutorial, H for how-to, C for concept and R for reference. The overview suffix identifies an opening page, whose declared type still applies.
 - **Purpose** defines the page's scope.
-- **Source** records research provenance: paths and anchors from the guide's Git history, phase specs under `roadmap/phases/`, or original writing marked “new”. These entries do not replace reading the current page and code.
+- **Source** records research provenance: paths and anchors from the guide's Git history, repository files at their current paths, phase specs under `roadmap/phases/`, or original writing marked “new”. These entries do not replace reading the current page and code.
 - **Bold rows** define sidebar subgroups, represented by separators in `meta.json`.
 
-Keep this inventory, the pages, each folder's explicit `meta.json` order and the attachments in `examples/shop/src/docs/` in agreement. A page added beyond the outline, such as an upgrade guide, joins all four in the same change. Rewrite this file whole under [SKILL.md](SKILL.md) when its structure or facts change.
+Keep this inventory, the pages, each folder's explicit `meta.json` order and the attachments in `rust/examples/shop/src/docs/` in agreement. A page added beyond the outline, such as an upgrade guide, joins all four in the same change. Rewrite this file whole under [SKILL.md](SKILL.md) when its structure or facts change.
 
 ## 1. Getting started (`getting-started/`)
 
@@ -21,7 +21,7 @@ Keep this inventory, the pages, each folder's explicit `meta.json` order and the
 | `getting-started/coming-from-filament` | Halogen for Filament developers | C | What carries over, what changes and why: typed columns, `new`, policies on every read, Inertia and React instead of Livewire, compile and boot errors; links to the full map in Reference. | `positioning.md`, P19 translation table |
 | `getting-started/new-to-laravel` | Halogen for Rust developers | C | What Laravel for Rust gives a panel (models, policies, providers, Inertia, queues), what an admin panel is, and which Laravel for Rust pages to read first. | new |
 | `getting-started/coding-agents` | Building with coding agents | H | `halogen:install --agents`, the skill, the version-matched documentation on the site, `llms.txt`, and the dev-time MCP server. | `installation.md#coding-agents`; P57 |
-| `getting-started/example-apps` | Shop and The Forge | C | Shop, the store every sample and the tutorial are written over (its models, roles and logins), and The Forge, the reference app that uses every feature, with its live instance; how to read either to see a feature in place. | `examples/shop/README.md`, `README.md#about-the-examples`, demo README |
+| `getting-started/example-apps` | Shop and The Forge | C | Shop, the store every sample and the tutorial are written over (its models, roles and logins), and The Forge, the reference app that uses every feature, with its live instance; how to read either to see a feature in place. | `rust/examples/shop/README.md`, `README.md#about-the-examples`, demo README |
 
 ## 2. Tutorial: build the Shop (`tutorial/`)
 
@@ -378,7 +378,7 @@ The tutorial starts with a fresh Laravel for Rust app and builds Shop: admins an
 
 ## 19. Project (`project/`)
 
-The upgrade guides sit in `project/upgrade/`, one page per minor version, newest first after the opening page. Each lists the version's breaking changes by impact, with estimated time, the error that reveals each change and its fix, and its `meta.json`, the opening page's table and the Shop attachments in `examples/shop/src/docs/project.rs` gain the page together.
+The upgrade guides sit in `project/upgrade/`, one page per minor version, newest first after the opening page. Each lists the version's breaking changes by impact, with estimated time, the error that reveals each change and its fix, and its `meta.json`, the opening page's table and the Shop attachments in `rust/examples/shop/src/docs/project.rs` gain the page together.
 
 | Page | Title | Type | Purpose | Source |
 |---|---|---|---|---|
@@ -388,5 +388,5 @@ The upgrade guides sit in `project/upgrade/`, one page per minor version, newest
 | `project/versions` | Version support | R | Which versions get fixes, one version for crates and npm packages, the schema's promise, supported Rust, laravel-rust and databases. | `version-support.md` |
 | `project/changelog` | Changelog | R | `CHANGELOG.md`, rendered. | `CHANGELOG.md` |
 | `project/alternatives` | Halogen and its alternatives | C | Against Filament 6 and other Rust admin crates, with sources, including where Filament leads. | `positioning.md` |
-| `project/contributing` | Contributing | H | The repository, its checks, its conventions, the docs' own rules. | `contributing.md` |
+| `project/contributing` | Contributing | H | The repository's layout (the Cargo workspace in `rust/`, the npm packages in `packages/`, the guide in `docs/`), its checks, its conventions, the docs' own rules. | `contributing.md` |
 | `project/security-policy` | Reporting a vulnerability | R |  | `security.md#reporting-a-vulnerability`, `SECURITY.md` |

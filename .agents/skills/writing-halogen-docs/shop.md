@@ -1,6 +1,6 @@
 # Shop, the docs' app
 
-Shop is the small online store in `examples/shop`, package `halogen-shop`, with library name `app`. The tutorial builds it, the documentation's Rust samples compile against it, and previews and screenshots come from its panel. Read the app's source for exact declarations. Application samples start with hidden `# use app::*;` so paths such as `crate::models::Product` resolve; test samples import from `app::`.
+Shop is the small online store in `rust/examples/shop`, package `halogen-shop`, with library name `app`, a member of the Cargo workspace in `rust/`. The tutorial builds it, the documentation's Rust samples compile against it, and previews and screenshots come from its panel. Read the app's source for exact declarations. Application samples start with hidden `# use app::*;` so paths such as `crate::models::Product` resolve; test samples import from `app::`.
 
 ## Panel and access
 
@@ -14,7 +14,7 @@ The running panel has no tenant configured. The tenancy guides declare panels us
 
 ## Models and columns
 
-The inventory lists stored fields and their Rust types, with source paths relative to `examples/shop`. Model sources also define relations, policies and factories where applicable. Every model is a plain `#[model]` struct: Halogen implements its column traits for every Laravel for Rust model, so `Product::name` or `Order::customer` binds to a builder with no line beside the struct. Storage macros supply the notification, activity, discussion and collaboration contracts. `AccessToken` stores scoped personal tokens; `OAuthClient` implements `#[halogen::oauth_store]`, with the companion models holding grants, tokens and identity-provider links.
+The inventory lists stored fields and their Rust types, with source paths relative to `rust/examples/shop`. Model sources also define relations, policies and factories where applicable. Every model is a plain `#[model]` struct: Halogen implements its column traits for every Laravel for Rust model, so `Product::name` or `Order::customer` binds to a builder with no line beside the struct. Storage macros supply the notification, activity, discussion and collaboration contracts. `AccessToken` stores scoped personal tokens; `OAuthClient` implements `#[halogen::oauth_store]`, with the companion models holding grants, tokens and identity-provider links.
 
 ### `AccessToken`
 
@@ -420,7 +420,7 @@ Source: `src/models/user.rs`.
 
 The deterministic seed creates Olivia Martin (`admin@example.com`, Admin) and Sam Rivera (`staff@example.com`, Staff), both with password `password`. It creates eight categories, eighteen products, sixty customers and 320 orders.
 
-`app::testing::create()` and `configure()` use `refresh_database()`. `panel_boots.rs` checks boot, and `smoke.rs` walks the resources and policy denials. `mark_as_shipped.rs` and `schema_snapshots.rs` contain the tutorial's focused assertions. `stock_alerts_plugin.rs` checks plugin conformance and the download's access and contents. `src/docs.rs` and the modules under `src/docs/` compile the documentation and READMEs. Framework feature tests belong to The Forge.
+`app::testing::create()` and `configure()` use `refresh_database()`. `panel_boots.rs` checks boot, and `smoke.rs` walks the resources and policy denials. `mark_as_shipped.rs` and `schema_snapshots.rs` contain the tutorial's focused assertions. `stock_alerts_plugin.rs` checks plugin conformance and the download's access and contents. `src/docs.rs` and the modules under `src/docs/` compile the documentation and READMEs, which they read from the repository's root. Framework feature tests belong to The Forge.
 
 ## Extending Shop
 
@@ -430,7 +430,7 @@ Keep additions within a small online store: reviews, coupons, suppliers, shipmen
 
 ### Adding a model
 
-Use the existing models as the pattern:
+Use the existing models as the pattern, with paths relative to `rust/examples/shop`:
 
 1. Create `src/models/<model>.rs` with the `#[model]` struct, its enums, policy and factory as needed. The struct needs nothing else for Halogen's builders to take its columns and relations.
 2. Create `database/migrations/2026_12_10_<NNNNNN>_create_<table>_table.rs` within the lane's timestamp range.
@@ -447,6 +447,6 @@ Lane L*n* uses `2026_12_10_<n×1000 … n×1000+999>`, padded to six digits. L1 
 
 ### Verification and handoff
 
-- Keep `cargo run -- migrate:fresh --seed` working. A table need not be seeded; if it needs data, use its own deterministic file in `database/seeders/` and call it from `database()`.
-- Run `cargo test -p halogen-shop` and `cargo clippy -p halogen-shop --all-targets -- -D warnings`; the panel must boot and smoke tests must pass.
+- Keep `cargo run -- migrate:fresh --seed` working, run in `rust/examples/shop`. A table need not be seeded; if it needs data, use its own deterministic file in `database/seeders/` and call it from `database()`.
+- Run `cargo test -p halogen-shop` and `cargo clippy -p halogen-shop --all-targets -- -D warnings` in `rust/`; the panel must boot and smoke tests must pass.
 - In a multi-lane docs effort, report additions for the integrating writer, who rewrites Shop's README and this inventory whole with the combined facts. Don't make lane-specific README patches. In work without that integration handoff, rewrite the affected documentation in the same change.
