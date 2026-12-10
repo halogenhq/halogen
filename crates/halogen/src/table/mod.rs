@@ -1497,10 +1497,9 @@ impl<M: 'static> Table<M> {
 
     /// Gives each relationship filter of the relation `relation` in `schema`, this table's schema, that
     /// [`loads_relationship_options`](Self::loads_relationship_options) the related records as its
-    /// `options`, labels keyed by value. `#[halogen::resource]` reads them, at most one more than
-    /// [`OPTIONS_LIMIT`], because `halogen` builds without a database driver. With more than
-    /// [`OPTIONS_LIMIT`], a filter searches the related records as the user types, starting with the
-    /// first ones.
+    /// `options`, labels keyed by value, which `#[halogen::resource]` reads, at most one more than
+    /// [`OPTIONS_LIMIT`]. With more than [`OPTIONS_LIMIT`], a filter searches the related records as the
+    /// user types, starting with the first ones.
     pub fn fill_relationship_options(
         &self,
         schema: &mut schema::Table,

@@ -962,7 +962,7 @@ fn is_blank(value: &Value) -> bool {
 }
 
 /// The closure of `unique_where`, a [`ModifyUnique`] over laravel-rust's `Unique` builder, which
-/// `halogen` can't name, as it builds without a database driver.
+/// `#[halogen::resource]` builds for the column and [`Field::modify_unique`] passes through it.
 #[derive(Clone)]
 struct UniqueWhere(Arc<dyn Any + Send + Sync>);
 

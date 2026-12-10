@@ -558,7 +558,7 @@ impl Project<'_> {
     }
 
     /// Writes `src/console/make_halogen_user.rs`, the application's own `make:halogen-user`, which
-    /// creates a `User` from its columns, so that Halogen needs no database driver. A `User` with a
+    /// creates a `User` through the application's own model, from its columns. A `User` with a
     /// required column that the command can't fill gets the code to finish instead.
     fn user_command(&self, user: Option<&str>, notes: &mut Vec<Note>) -> Result<(), String> {
         if self.exists(USER_COMMAND) {

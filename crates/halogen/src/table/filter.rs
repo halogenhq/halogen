@@ -263,8 +263,8 @@ pub(crate) fn read_filter_key(filters: &mut BTreeMap<String, FilterValue>, brack
     *slot = FilterValue::One(value.to_owned());
 }
 
-/// What a filter's value asks of the list query. The host turns it into a database condition,
-/// because `halogen` builds without a database driver.
+/// What a filter's value asks of the list query, which the code that `#[halogen::resource]` generates
+/// in the host crate turns into a condition on the model's query.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Constraint {
     /// The column is null.
