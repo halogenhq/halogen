@@ -118,8 +118,9 @@ export function tiptapAdapter(editor: Editor): TextEditorAdapter {
                 ? { text: `\n${text}`, offset: start - 1 }
                 : { text, offset: start };
         },
+        // An editor whose view isn't mounted, as one in a hidden tab, holds no caret, and its view throws when read.
         selection: () => {
-            if (!editor.view.hasFocus()) return null;
+            if (editor.isDestroyed || !editor.view.hasFocus()) return null;
             const { from, to } = editor.state.selection;
             return { start: from, end: to };
         },
@@ -159,14 +160,29 @@ export function tiptapAdapter(editor: Editor): TextEditorAdapter {
             };
             const onComposition = (event: CompositionEvent) =>
                 listener({ type: event.type as Extract<EditorChange['type'], 'compositionstart' | 'compositionend'> });
+            // The composition events come from the view's element, which exists only while the view is mounted: the
+            // menu can subscribe before the editor's content mounts it, and a hidden tab unmounts it.
+            let element: HTMLElement | undefined;
+            const detach = () => {
+                element?.removeEventListener('compositionstart', onComposition);
+                element?.removeEventListener('compositionend', onComposition);
+                element = undefined;
+            };
+            const attach = () => {
+                detach();
+                element = editor.view.dom;
+                element.addEventListener('compositionstart', onComposition);
+                element.addEventListener('compositionend', onComposition);
+            };
             editor.on('transaction', onTransaction);
-            const element = editor.view.dom;
-            element.addEventListener('compositionstart', onComposition);
-            element.addEventListener('compositionend', onComposition);
+            editor.on('mount', attach);
+            editor.on('unmount', detach);
+            if (!editor.isDestroyed) attach();
             return () => {
                 editor.off('transaction', onTransaction);
-                element.removeEventListener('compositionstart', onComposition);
-                element.removeEventListener('compositionend', onComposition);
+                editor.off('mount', attach);
+                editor.off('unmount', detach);
+                detach();
             };
         },
         composing: () => editor.view.composing,
