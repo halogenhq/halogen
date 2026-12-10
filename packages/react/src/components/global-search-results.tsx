@@ -6,7 +6,7 @@ import { CommandGroup, CommandItem } from '@/components/ui/command';
 export const RECORD_VALUE = 'record:';
 
 /**
- * The records that the global search found, a Command group per resource under its plural label, in the server's
+ * The records that the global search found, a Command group per resource under its navigation label, in the server's
  * order: each record's title, its details as `label: value` under it, and after it a command for each of its URL
  * actions, which a screen reader names with the record's title. Choosing a record or an action visits its URL.
  */

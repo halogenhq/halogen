@@ -9,6 +9,7 @@ use halogen::form::{
     FormData, Grid, Group, Hidden, ImageDimensions, Operation, Radio, RichEditor, RichEditorNode, RichEditorTool,
     Section, Select, Slot, Text, TextInput, Textarea, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, field,
 };
+use halogen::i18n::Label;
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::rich_content::Mentions;
 use halogen::table::{
@@ -84,12 +85,12 @@ impl PostResource {
         query.with((Post::user, Post::category))
     }
 
-    fn global_search_result_details(post: &Post) -> Vec<(&'static str, String)> {
+    fn global_search_result_details(post: &Post) -> Vec<(Label, String)> {
         let category = post
             .category
             .as_ref()
             .map_or("Uncategorized", |category| category.name.as_str());
-        vec![("Author", post.user.name.clone()), ("Category", category.to_owned())]
+        vec![("Author".into(), post.user.name.clone()), ("Category".into(), category.to_owned())]
     }
 
     /// The "My posts" toggle: the posts the user writes.

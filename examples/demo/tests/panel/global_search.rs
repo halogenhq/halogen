@@ -40,6 +40,9 @@ async fn an_editor_finds_the_magazine_s_records_posts_first(app: Application) ->
         .await
         .assert_global_search();
     assert_eq!(search.resources(), ["posts", "meetups", "venues"]);
+    // Each group is headed as the sidebar names its resource.
+    let headings: Vec<&str> = search.groups().iter().map(|group| group.label.as_str()).collect();
+    assert_eq!(headings, ["Posts", "Meetups", "Venues"]);
     // The excerpt matched: the post is found whatever its title says.
     search
         .assert_global_search_result_url::<PostResource, _>(post.id, ResourcePage::View(&post.id))

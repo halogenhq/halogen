@@ -10,7 +10,7 @@ use ts_rs::TS;
 pub struct GlobalSearchResultGroup {
     /// The resource's slug.
     pub resource: String,
-    /// The resource's plural model label, as "blog posts".
+    /// The resource's navigation label, as its sidebar item names it, as "Blog Posts".
     pub label: String,
     /// The records found, in the order the resource's query returned them.
     pub results: Vec<GlobalSearchResult>,

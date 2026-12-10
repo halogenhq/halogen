@@ -23,7 +23,7 @@ test('the palette finds a post by its title, and Enter opens it', async ({ page 
         palette(page)
             .getByRole('group')
             .filter({ has: page.getByRole('option', { name: title }) }),
-    ).toHaveAccessibleName(/posts/i);
+    ).toHaveAccessibleName('Posts');
     await expect(post).toContainText('Author: ');
     await expect(post).toContainText('Category: ');
 
