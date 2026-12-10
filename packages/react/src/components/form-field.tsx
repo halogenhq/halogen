@@ -408,9 +408,9 @@ function controlProps(
  * around it asks to: the field's heading takes the first of three columns, and its control, helper text and error the
  * other two, under one another. A heading that holds more than its label, such as a hint or hint actions, spans the
  * three columns as a subgrid instead, its label in the first and the rest in the others, above the control, so that
- * nothing of it covers the control. A field drawn in a row, such as a toggle beside its label, keeps its own layout. A
- * popup that renders in place keeps out of the grid. The control's rule leaves the heading out, as the two rules weigh
- * the same and the later would move it.
+ * nothing of it covers the control. A field drawn in a row, such as a toggle beside its label, keeps its own layout in
+ * the control's two columns, in line with the other fields' controls. A popup that renders in place keeps out of the
+ * grid. The control's rule leaves the heading out, as the two rules weigh the same and the later would move it.
  */
 export function inlineLabel(component: FormField, context: FormContext) {
     if (!component.inlineLabel && !context.inlineLabel) return undefined;
@@ -420,6 +420,8 @@ export function inlineLabel(component: FormField, context: FormContext) {
         '@sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child]:col-span-1 @sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child]:col-start-1 @sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child]:row-start-1 @sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child]:pt-2',
         '@sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child:has(>:nth-child(2))]:col-span-3 @sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child:has(>:nth-child(2))]:grid @sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child:has(>:nth-child(2))]:grid-cols-subgrid @sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child:has(>:nth-child(2))]:pt-0',
         '@sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child:has(>:nth-child(2))>:last-child]:col-end-4',
+        '@sm:[&:has(>[role=group][data-orientation=horizontal])]:grid @sm:[&:has(>[role=group][data-orientation=horizontal])]:grid-cols-3 @sm:[&:has(>[role=group][data-orientation=horizontal])]:gap-x-4',
+        '@sm:[&>[role=group][data-orientation=horizontal]]:col-span-2 @sm:[&>[role=group][data-orientation=horizontal]]:col-start-2',
     );
 }
 

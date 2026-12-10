@@ -351,6 +351,8 @@ describe('FormRenderer layout', () => {
         expect(item('Slug').className).toContain(
             '@sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child:has(>:nth-child(2))]:grid-cols-subgrid',
         );
+        // A field drawn in a row lines up with the other fields' controls, in the other two columns.
+        expect(item('Slug').className).toContain('@sm:[&>[role=group][data-orientation=horizontal]]:col-start-2');
     });
 });
 
