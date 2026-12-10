@@ -3,8 +3,9 @@ import type { Scene } from '@halogenhq/conformance';
 import { router } from '@inertiajs/react';
 import { act, render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../crates/halogen/resources/lang/en.json';
+import { atRest } from '../preview/rest';
 import { scenePage, SceneView, type ScenePage } from '../preview/scene';
 
 // The scenes of the docs' live previews, which `examples/shop/tests/docs_previews.rs` writes from the pages' samples.
@@ -88,4 +89,54 @@ it('sizes a toast scene to its toasts again when the frame changes width', async
     act(() => resized([], {} as ResizeObserver));
     expect(box()).toBe('112px');
     act(unmount);
+});
+
+describe('atRest', () => {
+    /** An animation of the document's, `running` until its `end`, which an endless one never reaches. */
+    function animation(endTime: number) {
+        let end = () => {};
+        const playing = {
+            playState: 'running',
+            effect: { getComputedTiming: () => ({ endTime }) },
+            finished: new Promise<void>((resolve) => (end = resolve)),
+            end() {
+                playing.playState = 'finished';
+                end();
+            },
+        };
+        return playing;
+    }
+
+    beforeEach(() => {
+        vi.stubGlobal('requestAnimationFrame', (drawn: FrameRequestCallback) => setTimeout(drawn, 0));
+    });
+
+    it('waits for what loads, for the fonts, and for the animations that end, which can start one another', async () => {
+        let loadFonts = () => {};
+        const fonts = { status: 'loaded', ready: new Promise<void>((resolve) => (loadFonts = resolve)) };
+        let loadChunk = () => {};
+        const chunk = new Promise<void>((resolve) => (loadChunk = resolve));
+        let chunkLoading = true;
+        const spinner = animation(Infinity);
+        const entry = animation(300);
+        const animations = vi.fn(() => [spinner]);
+        const document = { fonts, getAnimations: animations } as unknown as Document;
+        let rested = false;
+        void atRest(document, () => (chunkLoading ? chunk : undefined)).then(() => (rested = true));
+
+        await vi.waitFor(() => expect(animations).toHaveBeenCalled());
+        // The field's chunk draws text in a font that loads, and a toast that enters; the spinner never stops.
+        fonts.status = 'loading';
+        animations.mockReturnValue([spinner, entry]);
+        chunkLoading = false;
+        loadChunk();
+        await new Promise((drawn) => setTimeout(drawn, 20));
+        expect(rested).toBe(false);
+        fonts.status = 'loaded';
+        loadFonts();
+        await new Promise((drawn) => setTimeout(drawn, 20));
+        expect(rested).toBe(false);
+        entry.end();
+        await vi.waitFor(() => expect(rested).toBe(true));
+    });
 });
