@@ -23,6 +23,12 @@ import { keepSelection, useTools } from './tools-context';
 
 const isGroup = (item: RichEditorToolbarItem): item is ToolbarButtonGroup => typeof item !== 'string';
 
+/** An item's key: a tool's name, or a dropdown's label with its tools, which the schema lists once each. */
+const itemKey = (item: RichEditorToolbarItem) => (isGroup(item) ? `${item.label}:${item.tools.join(',')}` : item);
+
+/** A group's key, from its items. */
+const groupKey = (group: RichEditorToolbarItem[]) => group.map(itemKey).join(' ');
+
 /** Every tool that `groups` hold, dropdowns' included. */
 export function toolsOf(groups: RichEditorToolbarItem[][]): RichEditorTool[] {
     return groups.flat().flatMap((item) => (isGroup(item) ? item.tools : [item]));
@@ -31,7 +37,7 @@ export function toolsOf(groups: RichEditorToolbarItem[][]): RichEditorTool[] {
 /**
  * The toolbar of `groups`, one tab stop whose items the arrow keys move between. A group that doesn't fit the
  * toolbar's width moves into the overflow menu at its end, with every group after it. Unless `sticky` is off, the
- * toolbar stays at the top of the view, under the page's top bar, while the editor is in it.
+ * toolbar stays at the top of the view, below the page's sticky layers (`--sticky-offset`), while the editor is in it.
  */
 export function RichEditorToolbar({
     groups,
@@ -54,20 +60,20 @@ export function RichEditorToolbar({
             aria-label={label}
             className={cn(
                 'flex min-w-0 flex-nowrap items-center border-b border-input bg-background p-1',
-                sticky && 'sticky top-topbar z-sticky',
+                sticky && 'sticky top-(--sticky-offset) z-sticky',
             )}
         >
             {groups.map((group, index) => (
                 <div
-                    key={index}
+                    key={groupKey(group)}
                     data-group={index}
                     hidden={index >= visible}
                     className="flex shrink-0 items-center gap-0.5 pe-0.5"
                 >
                     {index > 0 && <ToolbarSeparator className="me-0.5 w-px self-stretch bg-border" />}
-                    {group.map((item, position) =>
+                    {group.map((item) =>
                         isGroup(item) ? (
-                            <ToolbarDropdown key={position} group={item} />
+                            <ToolbarDropdown key={itemKey(item)} group={item} />
                         ) : (
                             <ToolbarTool key={item} tool={item} />
                         ),
@@ -90,11 +96,11 @@ export function RichEditorToolbar({
                         </ToolbarButton>
                         <DropdownMenuContent className="w-auto min-w-48">
                             {hidden.map((group, index) => (
-                                <Fragment key={index}>
+                                <Fragment key={groupKey(group)}>
                                     {index > 0 && <DropdownMenuSeparator />}
-                                    {group.map((item, position) =>
+                                    {group.map((item) =>
                                         isGroup(item) ? (
-                                            <DropdownMenuGroup key={position}>
+                                            <DropdownMenuGroup key={itemKey(item)}>
                                                 <DropdownMenuLabel>{item.label}</DropdownMenuLabel>
                                                 <MenuTools tools={item.tools} textual opener={more} />
                                             </DropdownMenuGroup>

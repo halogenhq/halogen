@@ -1,7 +1,8 @@
 import type { MergeTag, RichEditorBlock, RichEditorTool, TextColor } from '@halogenhq/core';
 import { useEditorState, type Editor } from '@tiptap/react';
-import { createContext, use, useState, type MouseEvent, type ReactNode } from 'react';
+import { createContext, use, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent } from '@/components/ui/popover';
 import { useTranslator } from '@/lib/i18n';
@@ -88,7 +89,8 @@ export function ToolsProvider({
 
 /**
  * The popover that sets the selection's link, or removes it, beside the control that opened it. It holds a form, so it
- * renders through `container` into the page's body, outside the form that holds the editor, as UI SDK documents.
+ * renders through `container` into the page's body, outside the form that holds the editor, as UI SDK documents, and
+ * as its form pattern has it, the focus starts on the address, whose label shows.
  */
 function LinkPopover({
     editor,
@@ -104,6 +106,8 @@ function LinkPopover({
     onClose: () => void;
 }) {
     const t = useTranslator();
+    const id = useId();
+    const address = useRef<HTMLInputElement>(null);
     const apply = (next: string) => {
         const chain = editor.chain().focus().extendMarkRange('link');
         (next.trim() === '' ? chain.unsetLink() : chain.setLink({ href: next.trim() })).run();
@@ -112,7 +116,13 @@ function LinkPopover({
 
     return (
         <Popover open onOpenChange={(open) => !open && onClose()}>
-            <PopoverContent anchor={link.anchor} finalFocus={link.anchor} align="start" container={document.body}>
+            <PopoverContent
+                anchor={link.anchor}
+                initialFocus={() => address.current}
+                finalFocus={link.anchor}
+                align="start"
+                container={document.body}
+            >
                 <form
                     className="flex flex-col gap-2"
                     onSubmit={(event) => {
@@ -121,13 +131,18 @@ function LinkPopover({
                         apply(link.href);
                     }}
                 >
-                    <Input
-                        type="url"
-                        inputMode="url"
-                        aria-label={t('forms.fields.editor.link_url')}
-                        value={link.href}
-                        onChange={(event) => onHrefChange(event.target.value)}
-                    />
+                    <Field>
+                        <FieldLabel htmlFor={id}>{t('forms.fields.editor.link_url')}</FieldLabel>
+                        <Input
+                            ref={address}
+                            id={id}
+                            type="url"
+                            inputMode="url"
+                            placeholder={t('forms.fields.editor.link_placeholder')}
+                            value={link.href}
+                            onChange={(event) => onHrefChange(event.target.value)}
+                        />
+                    </Field>
                     <div className="flex justify-end gap-2">
                         {active && (
                             <Button type="button" variant="ghost" size="sm" onClick={() => apply('')}>

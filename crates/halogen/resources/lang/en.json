@@ -620,6 +620,7 @@
     "forms.fields.editor.redo": "Redo",
     "forms.fields.editor.link": "Link",
     "forms.fields.editor.link_url": "Link address",
+    "forms.fields.editor.link_placeholder": "https://example.com",
     "forms.fields.editor.unlink": "Remove link",
     "forms.fields.editor.apply": "Apply",
     "forms.fields.editor.attach_files": "Attach images",
