@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
 /** The files that the import reads: CSV files and Excel workbooks. */
@@ -43,6 +44,7 @@ type Props = {
  */
 export function ImportDialog({ importer, url, slug, label, open, onOpenChange }: Props) {
     const t = useTranslator();
+    const locale = useFormattingLocale();
     const id = useId();
     const [file, setFile] = useState<File | null>(null);
     const [headers, setHeaders] = useState<string[]>([]);
@@ -93,7 +95,11 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
             <ResponsiveDialogContent className="sm:max-w-lg!">
                 <DialogHeader>
                     <DialogTitle>{t('imports.dialog.heading', { label })}</DialogTitle>
-                    <DialogDescription>{t('imports.dialog.description', { max: importer.maxRows })}</DialogDescription>
+                    <DialogDescription>
+                        {t('imports.dialog.description', {
+                            max: new Intl.NumberFormat(locale).format(importer.maxRows),
+                        })}
+                    </DialogDescription>
                 </DialogHeader>
                 <FieldGroup>
                     <Field data-invalid={fileErrors.length > 0 || undefined}>
@@ -119,7 +125,11 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
                                         orientation="horizontal"
                                         data-invalid={!!error || undefined}
                                     >
-                                        <FieldLabel htmlFor={`${id}-${column.name}`} className="flex-1 font-normal">
+                                        {/* Half the row each, so that the selects line up whatever their labels. */}
+                                        <FieldLabel
+                                            htmlFor={`${id}-${column.name}`}
+                                            className="min-w-0 flex-1 font-normal wrap-break-word"
+                                        >
                                             {column.label}
                                             {column.isMappingRequired && (
                                                 <span aria-hidden className="text-destructive">
@@ -127,7 +137,7 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
                                                 </span>
                                             )}
                                         </FieldLabel>
-                                        <div className="flex flex-1 flex-col gap-1">
+                                        <div className="flex min-w-0 flex-1 flex-col gap-1">
                                             <Select
                                                 items={items}
                                                 value={picked[column.name] ?? guessHeader(column, headers) ?? ''}
