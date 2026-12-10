@@ -27,8 +27,6 @@ pub struct AgendaItem {
     pub meetup: BelongsTo<Meetup>,
 }
 
-halogen::columns!(AgendaItem);
-
 /// The programme is the editors': moderators edit a meetup's logistics but not its agenda. A
 /// confirmed slot can't be removed, only rescheduled.
 pub struct AgendaItemPolicy;

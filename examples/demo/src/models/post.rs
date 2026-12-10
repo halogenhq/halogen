@@ -149,8 +149,6 @@ pub struct Post {
     pub tags: BelongsToMany<Tag>,
 }
 
-halogen::columns!(Post);
-
 impl Hooks for Post {
     async fn creating(post: &mut Draft<Self>) -> laravel::Result<()> {
         if let Some(slug) = post.get(Post::title).map(|title| title.slug()) {

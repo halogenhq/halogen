@@ -396,9 +396,9 @@ pub trait CustomPage: Send + Sync + 'static {
     }
 
     /// Runs `write`, one of the page's header actions or handlers, in a database transaction when
-    /// `enabled`, as [`PanelPage::transaction`] says. Halogen has no database driver of its own, so a
-    /// page that writes implements it as `laravel::db::transaction(async move |_| write.await)` when
-    /// `enabled`. It runs `write` alone by default.
+    /// `enabled`, as [`PanelPage::transaction`] says. A page that writes implements it as
+    /// `laravel::db::transaction(async move |_| write.await)` when `enabled`. It runs `write` alone by
+    /// default.
     fn transaction<'a, T: Send + 'a>(enabled: bool, write: BoxFuture<'a, T>) -> BoxFuture<'a, T> {
         let _ = enabled;
         write

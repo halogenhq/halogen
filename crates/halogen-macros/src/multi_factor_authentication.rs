@@ -1,7 +1,6 @@
 //! The derives of the second factors' user traits: `HasAppAuthentication`,
 //! `HasAppAuthenticationRecovery`, `HasEmailAuthentication` and `HasPasskeys`. Each implements its
-//! `halogen::auth` trait on a `#[model]` user, with typed queries of the model, so that the
-//! `halogen` crate stays without a database driver.
+//! `halogen::auth` trait on a `#[model]` user, with typed queries of the model and its columns.
 
 use proc_macro2::TokenStream;
 use quote::quote;

@@ -2,20 +2,22 @@
 //! hour, day, week, month or year, and a [`Partition`] of one per related record, so that adding
 //! up a column of text fails to compile.
 //!
-//! `halogen` builds without a database driver, so the host runs the queries: the
-//! [`columns!`](crate::columns) line next to a model implements [`Aggregates`] for it.
+//! Every model runs them through [`Aggregates`], on its connection, with the SQL that reads alike
+//! on PostgreSQL, MySQL, MariaDB and SQLite.
 
 use std::future::{Future, IntoFuture};
 use std::marker::PhantomData;
 use std::pin::Pin;
 
+use laravel::db::{AssertSqlSafe, Builder, Decode, Driver, Expr, col};
+use laravel::model::Model;
 use laravel::numeric::Decimal;
 use laravel::time::{Timestamp, ToSpan, Weekday, civil, tz::TimeZone};
 use serde_json::Value;
 
 use super::Stat;
 use crate::form::to_wire;
-use crate::model_column::{DateTime, HasKey, HasQuery, KeyOf, ModelColumn, Text, label_for};
+use crate::model_column::{DateTime, HasKey, HasQuery, KeyOf, ModelColumn, Text, label_for, table_rows};
 use crate::resource::{BoxFuture, Labels};
 use crate::schema::{Interval, StatComparison};
 
@@ -153,9 +155,20 @@ pub struct PartitionLabels {
     pub column: &'static str,
 }
 
-/// A model whose queries Halogen's stats, trends and partitions aggregate. The host's
-/// [`columns!`](crate::columns) line implements it with the database driver, which `halogen` builds
-/// without.
+/// The dates that an aggregate's rows fall within: their `date` column is at `from` or later, and
+/// before `to`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Within {
+    /// The date column.
+    pub date: &'static str,
+    /// The first moment.
+    pub from: Timestamp,
+    /// The moment after the last, which no row reaches.
+    pub to: Timestamp,
+}
+
+/// A model whose queries Halogen's stats, trends and partitions aggregate. Every
+/// `laravel::model::Model` implements it, and a test may implement it for a stand-in model.
 pub trait Aggregates: HasQuery {
     /// The model's name, such as `BlogPost`, which labels a count.
     fn model_name() -> &'static str;
@@ -166,15 +179,11 @@ pub trait Aggregates: HasQuery {
     /// The model's key column.
     fn key() -> &'static str;
 
-    /// A query of all of the model's records.
-    fn query() -> Self::Query;
-
-    /// `query`'s rows whose `date` column is at `from` or later, and before `to`.
-    fn within(query: Self::Query, date: &'static str, from: Timestamp, to: Timestamp) -> Self::Query;
-
-    /// The value of `aggregate` over `query`'s rows: a number, or `null` when there is no row to add
-    /// up.
-    fn aggregate(query: Self::Query, aggregate: Aggregate) -> BoxFuture<'static, Value>;
+    /// The value of `aggregate` over `query`'s rows, or without a query, over all of the model's
+    /// records, of those `within` its dates when it is set: a number, or `null` when there is no row
+    /// to add up.
+    fn aggregate(query: Option<Self::Query>, aggregate: Aggregate, within: Option<Within>)
+    -> BoxFuture<'static, Value>;
 
     /// The value of `aggregate` over `query`'s rows whose `date` column is at `from` or later and
     /// before `to`, per bucket of `interval`: each bucket that has a row, by its first moment in
@@ -199,6 +208,270 @@ pub trait Aggregates: HasQuery {
     ) -> BoxFuture<'static, Vec<(String, f64)>>;
 }
 
+impl<M: Model> Aggregates for M {
+    fn model_name() -> &'static str {
+        M::META.name
+    }
+
+    fn table() -> &'static str {
+        M::META.table
+    }
+
+    fn key() -> &'static str {
+        M::META.key.name()
+    }
+
+    fn aggregate(query: Option<Builder<M>>, aggregate: Aggregate, within: Option<Within>) -> BoxFuture<'static, Value> {
+        let table = M::META.table;
+        match query {
+            Some(query) => aggregate_rows(table, dated(table, query, within), aggregate),
+            None => aggregate_rows(table, dated(table, table_rows::<M>(), within), aggregate),
+        }
+    }
+
+    fn trend(
+        query: Builder<M>,
+        aggregate: Aggregate,
+        date: &'static str,
+        interval: Interval,
+        from: Timestamp,
+        to: Timestamp,
+    ) -> BoxFuture<'static, Vec<TrendRow>> {
+        let meta = M::META;
+        let (table, connection) = (meta.table, meta.connection);
+        let date_column = date;
+        let date = col(format!("{table}.{date}"));
+        let column = col(format!("{table}.{}", aggregate.column));
+        let (value, count) = match aggregate.function {
+            Function::Count => (col("*").count(), col("*").count()),
+            Function::Sum => (column.clone().sum(), column.count()),
+            Function::Avg => (column.clone().avg(), column.count()),
+            Function::Min => (column.clone().min(), column.count()),
+            Function::Max => (column.clone().max(), column.count()),
+        };
+        Box::pin(async move {
+            let driver = match connection {
+                Some(name) => laravel::db::connection(name)?,
+                None => laravel::db::default_connection()?,
+            }
+            .driver();
+            let time = [
+                time_part(driver, table, date_column, "hour"),
+                time_part(driver, table, date_column, "minute"),
+            ];
+            // From the first bucket's start up to, and without, the end of the last, in UTC as
+            // Laravel stores times and its connections compare them, so that an index on the column
+            // finds the rows: the functions read only the buckets.
+            let query = query
+                .unordered()
+                .filter(date.clone().ge(from))
+                .filter(date.clone().lt(to))
+                .select_column(date.clone());
+            match aggregate.number {
+                Number::Float => buckets::<f64>(query, interval, time, date, value, count, |value| value).await,
+                Number::Integer | Number::Decimal => {
+                    let number = |value: Decimal| value.to_f64().unwrap_or_default();
+                    buckets::<Decimal>(query, interval, time, date, value, count, number).await
+                }
+            }
+        })
+    }
+
+    fn partition(
+        query: Builder<M>,
+        aggregate: Aggregate,
+        column: &'static str,
+        labels: PartitionLabels,
+    ) -> BoxFuture<'static, Vec<(String, f64)>> {
+        let table = M::META.table;
+        let key = col(format!("{table}.{column}"));
+        let label = col(format!("{}.{}", labels.table, labels.column));
+        let related = col(format!("{}.{}", labels.table, labels.key));
+        let target = col(format!("{table}.{}", aggregate.column));
+        let value = match aggregate.function {
+            Function::Count => col("*").count(),
+            Function::Sum => target.sum(),
+            Function::Avg => target.avg(),
+            Function::Min => target.min(),
+            Function::Max => target.max(),
+        };
+        Box::pin(async move {
+            let query = query
+                .unordered()
+                .select_column(key.clone())
+                .join(labels.table, related.eq(key.clone()))
+                .group_by([key, label.clone()])
+                .order_by(label.clone().asc());
+            match aggregate.number {
+                Number::Float => groups::<f64>(query, label, value, |value| value).await,
+                Number::Integer | Number::Decimal => {
+                    let number = |value: Decimal| value.to_f64().unwrap_or_default();
+                    groups::<Decimal>(query, label, value, number).await
+                }
+            }
+        })
+    }
+}
+
+/// `query`'s rows of the model's `table` that fall `within` its dates, or all of them without.
+fn dated<Q>(table: &str, query: Builder<Q>, within: Option<Within>) -> Builder<Q> {
+    let Some(Within { date, from, to }) = within else {
+        return query;
+    };
+    let date = col(format!("{table}.{date}"));
+    query.filter(date.clone().ge(from)).filter(date.lt(to))
+}
+
+/// The value of `aggregate` over `query`'s rows of the model's `table`.
+fn aggregate_rows<Q: 'static>(table: &str, query: Builder<Q>, aggregate: Aggregate) -> BoxFuture<'static, Value> {
+    let column = col(format!("{table}.{}", aggregate.column));
+    // Whole numbers and decimals read as a `Decimal`, which holds the sum of `u64`s and the digits of
+    // a `DECIMAL` exactly on every driver.
+    Box::pin(async move {
+        let number = aggregate.number;
+        let value = match (aggregate.function, number) {
+            (Function::Count, _) => serde_json::to_value(query.count().await?)?,
+            (Function::Avg, _) => serde_json::to_value(query.avg(column).await?)?,
+            (Function::Sum, Number::Float) => serde_json::to_value(query.sum::<f64>(column).await?)?,
+            (Function::Min, Number::Float) => serde_json::to_value(query.min::<f64>(column).await?)?,
+            (Function::Max, Number::Float) => serde_json::to_value(query.max::<f64>(column).await?)?,
+            (Function::Sum, _) => number.to_json(query.sum::<Decimal>(column).await?),
+            (Function::Min, _) => number.to_json(query.min::<Decimal>(column).await?),
+            (Function::Max, _) => number.to_json(query.max::<Decimal>(column).await?),
+        };
+        Ok(value)
+    })
+}
+
+/// The hour or the minute of `column` of `table`, as an integer: `Expr` reads a date's calendar parts
+/// alone, so the driver's own function reads a time's.
+fn time_part(driver: Driver, table: &str, column: &str, part: &str) -> Expr {
+    let sql = match driver {
+        Driver::Postgres => format!("extract({part} from \"{table}\".\"{column}\")::integer"),
+        Driver::MySql | Driver::MariaDb => format!("{part}(`{table}`.`{column}`)"),
+        Driver::Sqlite => {
+            let format = if part == "hour" { "%H" } else { "%M" };
+            format!("cast(strftime('{format}', \"{table}\".\"{column}\") as integer)")
+        }
+    };
+    laravel::db::expr(laravel::db::raw!(AssertSqlSafe(sql)))
+}
+
+/// The rows of a trend's `query`, one per bucket of `interval` by its first moment: the calendar
+/// date, its hour and minute, or its year and month, which `Expr::date`, `year` and `month` read
+/// alike on every driver.
+async fn buckets<T: Decode + Send + 'static>(
+    query: Builder,
+    interval: Interval,
+    time: [Expr; 2],
+    date: Expr,
+    value: Expr,
+    count: Expr,
+    number: fn(T) -> f64,
+) -> laravel::Result<Vec<TrendRow>> {
+    // Each bucket's parts, then the aggregate's value and its count of rows.
+    type Rows<K, T> = Vec<(K, Option<T>, Option<i64>)>;
+    type TwoPartRows<K, T> = Vec<(K, i64, Option<T>, Option<i64>)>;
+    type ThreePartRows<K, T> = Vec<(K, i64, i64, Option<T>, Option<i64>)>;
+    let (value, count) = (value.alias("aggregate"), count.alias("rows"));
+    let [hour, minute] = time;
+    let rows: Rows<civil::DateTime, T> = match interval {
+        Interval::Minute => {
+            let day = date.date();
+            let rows: ThreePartRows<civil::Date, T> = query
+                .select((
+                    day.clone().alias("bucket"),
+                    hour.clone().alias("hour"),
+                    minute.clone().alias("minute"),
+                    value,
+                    count,
+                ))
+                .group_by([day, hour, minute])
+                .get()
+                .await?;
+            rows.into_iter()
+                .map(|(day, hour, minute, value, count)| {
+                    Ok((day.at(hour.try_into()?, minute.try_into()?, 0, 0), value, count))
+                })
+                .collect::<laravel::Result<Vec<_>>>()?
+        }
+        Interval::Hour => {
+            let day = date.date();
+            let rows: TwoPartRows<civil::Date, T> = query
+                .select((day.clone().alias("bucket"), hour.clone().alias("hour"), value, count))
+                .group_by([day, hour])
+                .get()
+                .await?;
+            rows.into_iter()
+                .map(|(day, hour, value, count)| Ok((day.at(hour.try_into()?, 0, 0, 0), value, count)))
+                .collect::<laravel::Result<Vec<_>>>()?
+        }
+        Interval::Day | Interval::Week => {
+            let day = date.date();
+            let rows: Rows<civil::Date, T> = query
+                .select((day.clone().alias("bucket"), value, count))
+                .group_by([day])
+                .get()
+                .await?;
+            rows.into_iter()
+                .map(|(day, value, count)| (day.at(0, 0, 0, 0), value, count))
+                .collect()
+        }
+        Interval::Month => {
+            let (year, month) = (date.clone().year(), date.month());
+            let rows: TwoPartRows<i64, T> = query
+                .select((year.clone().alias("year"), month.clone().alias("month"), value, count))
+                .group_by([year, month])
+                .get()
+                .await?;
+            rows.into_iter()
+                .map(|(year, month, value, count)| {
+                    let day = civil::Date::new(year.try_into()?, month.try_into()?, 1)?;
+                    Ok((day.at(0, 0, 0, 0), value, count))
+                })
+                .collect::<laravel::Result<Vec<_>>>()?
+        }
+        Interval::Year => {
+            let year = date.year();
+            let rows: Rows<i64, T> = query
+                .select((year.clone().alias("year"), value, count))
+                .group_by([year])
+                .get()
+                .await?;
+            rows.into_iter()
+                .map(|(year, value, count)| {
+                    Ok((civil::Date::new(year.try_into()?, 1, 1)?.at(0, 0, 0, 0), value, count))
+                })
+                .collect::<laravel::Result<Vec<_>>>()?
+        }
+    };
+    Ok(rows
+        .into_iter()
+        .map(|(start, value, count)| TrendRow {
+            start,
+            value: value.map_or(0.0, number),
+            count: count.unwrap_or_default() as f64,
+        })
+        .collect())
+}
+
+/// The label and the value of each group of a partition's `query`.
+async fn groups<T: Decode + Send + 'static>(
+    query: Builder,
+    label: Expr,
+    value: Expr,
+    number: fn(T) -> f64,
+) -> laravel::Result<Vec<(String, f64)>> {
+    let rows: Vec<(Option<String>, Option<T>)> = query
+        .select((label.alias("label"), value.alias("aggregate")))
+        .get()
+        .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(label, value)| (label.unwrap_or_default(), value.map_or(0.0, number)))
+        .collect())
+}
+
 /// A [`Stat`] whose value is an aggregate of a model's records, which awaiting it computes:
 /// `Stat::sum(Order::total).label("Revenue").await?`.
 #[must_use = "a stat's aggregate runs when it is awaited"]
@@ -214,7 +487,7 @@ pub struct StatAggregate<M: HasQuery> {
 struct Comparison<M: HasQuery> {
     date: &'static str,
     days: u32,
-    copy: fn(&M::Query) -> M::Query,
+    copy: fn(&Option<M::Query>) -> Option<M::Query>,
 }
 
 impl Stat {
@@ -323,17 +596,30 @@ impl<M: Aggregates> IntoFuture for StatAggregate<M> {
             label,
             comparison,
         } = self;
-        let query = query.unwrap_or_else(M::query);
         Box::pin(async move {
             let Some(Comparison { date, days, copy }) = comparison else {
-                let value = M::aggregate(query, aggregate).await?;
+                let value = M::aggregate(query, aggregate, None).await?;
                 return Ok(stat(label, zero_for_no_sum(aggregate, value)));
             };
             let now = laravel::now().timestamp();
             let start = now.checked_sub((i64::from(days) * 24).hours())?;
             let before = start.checked_sub((i64::from(days) * 24).hours())?;
-            let previous = M::aggregate(M::within(copy(&query), date, before, start), aggregate).await?;
-            let value = M::aggregate(M::within(query, date, start, now), aggregate).await?;
+            let previous = Within {
+                date,
+                from: before,
+                to: start,
+            };
+            let previous = M::aggregate(copy(&query), aggregate, Some(previous)).await?;
+            let value = M::aggregate(
+                query,
+                aggregate,
+                Some(Within {
+                    date,
+                    from: start,
+                    to: now,
+                }),
+            )
+            .await?;
             let value = zero_for_no_sum(aggregate, value);
             let comparison = StatComparison {
                 change: change(&value, &zero_for_no_sum(aggregate, previous)),

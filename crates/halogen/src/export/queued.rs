@@ -18,7 +18,7 @@
 //! deleted.
 //!
 //! A `Queueable` can't be generic, so `#[halogen::resource]` generates the batch's job and callback
-//! for each resource in the host crate, which keeps `halogen` free of a database driver. Each job
+//! for each resource in the host crate. Each job
 //! checks the panel's access rule and the policy's `export` ability again before it reads its
 //! records. The file sits in a directory of its user's own for the panel, the tenant and the resource
 //! it came from, which only their download through that resource, in that panel and under that

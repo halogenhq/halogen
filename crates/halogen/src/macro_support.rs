@@ -1,6 +1,6 @@
 //! What the code that Halogen's macros generate names: `#[halogen::resource]`,
-//! `#[halogen::relation_manager]`, `#[halogen::page]`, `#[halogen::database_notification]`,
-//! `halogen::columns!` and the derives.
+//! `#[halogen::relation_manager]`, `#[halogen::page]`, `#[halogen::database_notification]` and the
+//! derives.
 //!
 //! An application never names these items: it reaches them through what the macros generate, and
 //! the builders, traits and test helpers of the other modules are its API. They are public because

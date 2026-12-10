@@ -3,9 +3,9 @@
 //!
 //! laravel-rust has no `database` channel, so Halogen adds [`Database`], a package channel. Its
 //! messages queue, wait for the transaction to commit and show in `notification::fake()` as any
-//! channel's do. The table and its queries live in the host, so that `halogen` builds without a
-//! database driver: `halogen:install --notifications` writes the model, whose
-//! `#[halogen::database_notification(user = User)]` implements [`DatabaseNotificationStore`] for it.
+//! channel's do. The table lives in the host, with its migration and its model, which
+//! `halogen:install --notifications` writes and whose `#[halogen::database_notification(user = User)]`
+//! implements [`DatabaseNotificationStore`] for it.
 //!
 //! ```ignore
 //! #[model(table = "notifications")]

@@ -16,8 +16,6 @@ pub struct Setting {
     pub updated_at: Timestamp,
 }
 
-halogen::columns!(Setting);
-
 impl Setting {
     /// The store's settings, made with their defaults the first time they're read.
     pub async fn current() -> laravel::Result<Setting> {

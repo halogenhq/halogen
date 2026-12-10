@@ -69,8 +69,6 @@ pub struct Venue {
     pub meetups: HasMany<Meetup>,
 }
 
-halogen::columns!(Venue);
-
 /// Moderators, editors and admins book venues; everyone reads them, but the door codes and the
 /// Wi-Fi stay with the community team who open the venue on the night.
 pub struct VenuePolicy;

@@ -6,19 +6,6 @@ pub fn declares_struct(source: &str, name: &str) -> bool {
     struct_start(source, name).is_some()
 }
 
-/// Inserts `item` on its own line after the declaration of `struct name`.
-pub fn insert_after_struct(source: &str, name: &str, item: &str) -> Option<String> {
-    let start = struct_start(source, name)?;
-    let open = start + source[start..].find(['{', ';'])?;
-    if source.as_bytes()[open] != b'{' {
-        return None;
-    }
-    let end = closing_brace(source, open)?;
-    let (head, tail) = source.split_at(end + 1);
-    let tail = if tail.is_empty() { "\n" } else { tail };
-    Some(format!("{head}\n\n{item}{tail}"))
-}
-
 /// Declares `mod module;` and exports `pub use module::item;`, each in order among the others,
 /// unless the file has them already.
 pub fn add_module(source: &str, module: &str, item: &str) -> String {
@@ -364,21 +351,6 @@ pub fn closing_brace(source: &str, open: usize) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn inserts_the_columns_line_after_the_model() {
-        let source =
-            "#[model]\npub struct Tag {\n    /// Shown as `{name}`.\n    pub name: String, // }\n}\n\nimpl Tag {}\n";
-        let edited = insert_after_struct(source, "Tag", "halogen::columns!(Tag);").unwrap();
-        assert_eq!(
-            edited,
-            "#[model]\npub struct Tag {\n    /// Shown as `{name}`.\n    pub name: String, // }\n}\n\nhalogen::columns!(Tag);\n\nimpl Tag {}\n"
-        );
-        let last = insert_after_struct("pub struct Tag {\n}", "Tag", "halogen::columns!(Tag);").unwrap();
-        assert_eq!(last, "pub struct Tag {\n}\n\nhalogen::columns!(Tag);\n");
-        assert!(insert_after_struct("pub struct TagPolicy;\n", "Tag", "x").is_none());
-        assert!(insert_after_struct("pub struct Tag;\n", "Tag", "x").is_none());
-    }
 
     const RESOURCE: &str = "use halogen::form::Form;\nuse halogen::table::Table;\n\nuse crate::models::Post;\n\nimpl PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        form\n    }\n\n    /// Exports.\n    fn export(action: ExportAction<Post>) -> ExportAction<Post> {\n        action\n    }\n}\n";
 

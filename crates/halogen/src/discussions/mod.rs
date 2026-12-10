@@ -3,7 +3,7 @@
 //!
 //! [`Panel::discussions`](crate::Panel::discussions) turns them on over the host's table, whose model
 //! `#[halogen::discussion(user = User)]` implements [`DiscussionStore`] for, as
-//! `halogen:install --discussions` writes it, so that `halogen` keeps no database driver:
+//! `halogen:install --discussions` writes it with its migration:
 //!
 //! ```ignore
 //! #[model(table = "halogen_discussion_messages")]

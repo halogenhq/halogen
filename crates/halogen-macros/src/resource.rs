@@ -1276,18 +1276,14 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     };
 
     // Spanned at the arguments, so that an error points at the model or policy the user wrote. A
-    // struct that isn't a `#[model]` fails the first check. The model is then named `ResourceModel`
+    // struct that isn't a `#[model]` fails the check. The model is then named `ResourceModel`
     // through the type its create returns, which stays unknown for such a struct rather than
     // becoming a type whose every use is another error. Records only pass through functions whose
     // signatures name `ResourceModel`, which keeps them unknown too.
-    // A model without its `halogen::columns!` line fails the second check, once, here, whose message
-    // names the line, before each of its columns fails in `form()` and `table()`.
     let is_model = quote_spanned!(model.span()=>
         const _: fn() = || {
             fn is_model<T: ::laravel::model::Model>() {}
             is_model::<#model>();
-            fn has_columns<T: ::halogen::macro_support::HasKey>() {}
-            has_columns::<#model>();
         };
     );
     let record = quote_spanned!(model.span()=>

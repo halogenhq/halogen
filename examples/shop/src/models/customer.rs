@@ -95,8 +95,6 @@ pub struct Customer {
     pub orders: HasMany<Order>,
 }
 
-halogen::columns!(Customer);
-
 /// The whole team looks after the customers, and only an admin deletes one, restores one from the
 /// trash or deletes one for good.
 pub struct CustomerPolicy;

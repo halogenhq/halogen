@@ -1,8 +1,8 @@
 //! `halogen:doctor`, which checks each resource against its model's table and its policy, and the
 //! panel against the defaults that are unsafe outside local development.
 //!
-//! The `halogen` crate has no database driver, so the inspection of a resource's table runs in the
-//! code that `#[halogen::resource]` generates into the host, through laravel-rust's
+//! The inspection of a resource's table runs in the code that `#[halogen::resource]` generates into
+//! the host, through laravel-rust's
 //! `schema().columns(..)`, `indexes(..)` and `foreign_keys(..)`, and returns an [`Inspection`].
 //! The comparison is driver-free: it reads only the presence of columns, their nullability and the
 //! indexes, since every engine names its types its own way.

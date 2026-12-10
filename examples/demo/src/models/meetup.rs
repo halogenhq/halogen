@@ -164,8 +164,6 @@ pub struct Meetup {
     pub agenda_items: HasMany<AgendaItem>,
 }
 
-halogen::columns!(Meetup);
-
 /// The community team organises meetups; everyone reads them. The agenda is the editors' (see
 /// `AgendaItemPolicy`), so a meetup goes only with a programme its deleter may remove.
 pub struct MeetupPolicy;

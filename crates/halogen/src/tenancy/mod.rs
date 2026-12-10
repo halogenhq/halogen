@@ -36,7 +36,7 @@ pub(crate) use self::billing::{ROUTE_SLUG as BILLING_ROUTE_SLUG, TenantBilling, 
 pub use self::ownership::{OwnedBy, TenantOwnership, TenantType};
 
 /// A tenant of a panel, such as a publication, which [`Panel::tenant`](crate::Panel::tenant) names:
-/// a model with a `halogen::columns!` line, found by its route key or the
+/// a model, found by its route key or the
 /// [`tenant_slug_attribute`](crate::Panel::tenant_slug_attribute), which the tenant menu shows by
 /// its name, its avatar and its label, as Filament's `HasName`, `HasAvatar` and
 /// `HasCurrentTenantLabel`.
