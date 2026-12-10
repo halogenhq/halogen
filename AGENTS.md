@@ -101,7 +101,7 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 ## Working on the repo
 
 - Agents work on the branch their task names (`phase/<p>-<lane>`). They never commit to `main`, push, open PRs or publish. The orchestrator lands each phase through a pull request on the public `halogenhq/halogen` repository. It runs the full checks locally first, then merges the PR straight away.
-- A change and the demo work that goes with it (code, tests, coverage map, theme) are committed on the same branch and land in the same pull request.
+- A change and the demo work that goes with it (code, tests, coverage map) are committed on the same branch and land in the same pull request.
 - Never modify `~/Workspaces/laravel-rust`, run servers from it, or use port 8000 or the `laravel` database: the maintainer uses them. Reading or copying from it is fine. E2E servers run on a free port from 8001 up.
 - One logical change per commit.
 
