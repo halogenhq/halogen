@@ -9,7 +9,8 @@ import {
 } from '@halogenhq/core';
 import { Deferred, router, usePage, usePoll } from '@inertiajs/react';
 import { cn } from 'cn';
-import { lazy, type ReactNode, Suspense, useEffect } from 'react';
+import { lazy, type ReactNode, useEffect } from 'react';
+import { Suspense } from '@/components/suspense';
 import * as grid from '@/components/fields/grid';
 import { HostComponent } from '@/components/host-component';
 import { Button } from '@/components/ui/button';

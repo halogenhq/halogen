@@ -2,7 +2,8 @@ import type { BreadcrumbItem as Crumb, NavigationPlace, Panel } from '@halogenhq
 import { Link, usePage } from '@inertiajs/react';
 import { useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { ArrowLeftIcon, SearchIcon } from 'lucide-react';
-import { Fragment, lazy, Suspense } from 'react';
+import { Fragment, lazy } from 'react';
+import { Suspense } from '@/components/suspense';
 import { SidebarToggle, TenantMenu } from '@/components/app-sidebar';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';

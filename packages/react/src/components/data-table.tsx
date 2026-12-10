@@ -73,7 +73,6 @@ import {
     createContext,
     Fragment,
     lazy,
-    Suspense,
     use,
     useCallback,
     useDeferredValue,
@@ -89,6 +88,7 @@ import {
     type ReactNode,
     type RefObject,
 } from 'react';
+import { Suspense } from '@/components/suspense';
 import { announce } from '@ui-sdk/core';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';

@@ -89,7 +89,7 @@ Hidden `# ` lines supply harness setup. A lone `#` becomes an empty line and esc
 
 ## Show the sample's visible result
 
-Mark a sample with `preview="<alt>"` when its option can be seen in the preview at rest. The site draws that sample's schema through the real React renderer in Halogen's default light or dark theme, immediately beneath its code. Its light and dark PNGs serve Markdown, `llms.txt` and readers without JavaScript. Do not add a separate image or embed for a live preview.
+Mark a sample with `preview="<alt>"` when its option can be seen in the preview at rest. The site draws that sample's schema through the real React renderer in Halogen's default light or dark theme, immediately beneath its code. Light and dark PNG posters of the same scene stand in until the frame is at rest and serve Markdown, `llms.txt` and readers without JavaScript. Do not add a separate image or embed for a live preview.
 
 Visible options include affixes, placeholders on empty fields, helper text, hints, disabled and read-only states, inline labels, badges, colours, icons, money/date/number formatting, limits, wrapping, search boxes, multiple values, sizes, descriptions and layouts. Saving, trimming, authorization, server hooks and validation rules have no visible result at rest; a required mark or character counter does. Keyboard hints and interaction-only states do not warrant a live preview.
 
@@ -123,7 +123,7 @@ Lists reflect the server's answer: default sort and subsequent levels, default g
 
 Alt text is one sentence ending with a period, describing what the rendered preview shows with Shop's real records and rendered labels. For example: “A Featured column with a green check for the headphones and a red cross for the earbuds.” Verify every claimed colour, icon, disabled state and value in the drawing. Write a toast's alt text for its resting appearance at the default bottom-end position; a preview makes it persistent for inspection, so it cannot demonstrate a timeout. Do not describe a later interaction, animation or expiry. The rejected words below also apply to alt text.
 
-The docs column is 760px wide, and frame/card padding leaves less room for container queries. An option visible only from a 48rem or 56rem container, or the `md` viewport, gets no preview there. This includes section asides, wide filter placement and vertical tabs. Keep the sample for the option without a preview marker; do not label the narrow fallback as if it showed the option.
+The docs column follows Fumadocs' layout ranges: 286px at its narrowest below `md`, 433px from `md` to `xl`, 661px from `xl`, and at most 898px. The site takes each preview's poster and reserved height at the narrowest column of each range, and the frame's 1.5rem padding and any card padding leave less room for container queries. An option visible only from a 48rem or 56rem container, or the `md` viewport, shows at best in the widest columns and never in a poster, so it gets no preview. This includes section asides, wide filter placement and vertical tabs. Keep the sample for the option without a preview marker; do not label the narrow fallback as if it showed the option.
 
 Scenes have serialized data rather than live model instances. Record-dependent `state`, `icon_using`, `default_with` and similar callbacks do not run. A `default` doesn't show on a model's Edit form. Form conditions read only fields present in that form; a `visible_when` referencing an absent field hides its component as it does on Edit. A sample whose option needs those unavailable values stays unmarked.
 
@@ -140,7 +140,7 @@ npm test --workspace @halogenhq/react -- previews
 
 The Rust test calls each marked sample's builder, writes missing/changed scenes, removes obsolete scenes and fails on drift. Review the generated diff and run it again. It also checks named fields, columns and entries through layouts against record keys; named containers own their nested values, which need visual inspection. Empty Create forms, actions, widgets and toasts are outside that missing-value check. Include reviewed scenes with their sample pages.
 
-`packages/react/src/previews.test.tsx` renders all committed scenes through `preview/scene.tsx`'s `scenePage` and `SceneView`, shared with conformance and the frame in `packages/react/preview/`. It catches unknown components and console errors; it does not prove appearance. Inspect screenshots at document height, as the site's iframe resizes to its document, with the same 760px width.
+`packages/react/src/previews.test.tsx` renders all committed scenes through `preview/scene.tsx`'s `scenePage` and `SceneView`, shared with conformance and the frame in `packages/react/preview/`. It catches unknown components and console errors; it does not prove appearance. Inspect screenshots at the 286, 433 and 661px columns the posters use, captured once the frame reports it is at rest (nothing loading, fonts in, transitions ended) and sized to the document height it posts, as the site sizes its iframe.
 
 ## Structural checks and completed phases
 
@@ -338,7 +338,7 @@ Average under 20 words per sentence, at most five sentences per paragraph and a 
 
 ## Site and agent contract
 
-The site reads the latest release tag and `main`, serving `/docs/<section>/<page>` and `/docs/main/<section>/<page>`. Version switches preserve the page. Keep source plain Markdown without JSX; callouts/cards use directives and previews use fence attributes. GitHub readers must understand the source without the site chrome. A live preview shows a PNG until its frame draws; served Markdown supplies both appearances in a `<picture>`.
+The site reads the latest release tag and `main`, serving `/docs/<section>/<page>` and `/docs/main/<section>/<page>`. Version switches preserve the page. Keep source plain Markdown without JSX; callouts/cards use directives and previews use fence attributes. GitHub readers must understand the source without the site chrome. A live preview shows the PNG poster for the reader's layout range in a box of its resting height, then swaps in the frame once the scene is at rest; served Markdown supplies both appearances in a `<picture>`.
 
 Follow Fumadocs' LLM features: release `/llms.txt` and `/docs/main/llms.txt` use llmstxt.org format and page descriptions. Opening instructions tell agents to match `Cargo.lock`, use the Filament name map rather than translate PHP method by method, consult docs.rs for signatures and append `.md` to page URLs. Supply `/llms-full.txt` and section equivalents. Pages support `<page>.md` and `Accept: text/markdown`, generated from processed Markdown rather than HTML. Served metadata opens with title, description, type, related, prerequisites and filament, followed by version/index; omit roadmap.
 

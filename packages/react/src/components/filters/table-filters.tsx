@@ -9,7 +9,8 @@ import {
 import { changedFilters, defersFilters, filtersFormParts, isCollapsible, shownFilters } from '@halogenhq/core/filters';
 import { cn } from 'cn';
 import { ChevronDownIcon, FilterIcon } from 'lucide-react';
-import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { lazy, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Suspense } from '@/components/suspense';
 import { gridColumns, GridLayout } from '@/components/fields/grid';
 import type { FilterProps } from '@/components/filters/filter-select';
 import { QueryFilter } from '@/components/filters/query-filter';

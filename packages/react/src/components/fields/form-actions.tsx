@@ -1,6 +1,7 @@
 import type { FormAction, FormStore } from '@halogenhq/core';
 import { cn } from 'cn';
-import { createContext, lazy, Suspense, useContext } from 'react';
+import { createContext, lazy, useContext } from 'react';
+import { Suspense } from '@/components/suspense';
 import { InputGroupAddon } from '@/components/ui/input-group';
 import { Skeleton } from '@/components/ui/skeleton';
 

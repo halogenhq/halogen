@@ -9,7 +9,8 @@ import {
     type SharedProps,
 } from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
-import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react';
+import { lazy, useEffect, useRef, type ReactNode } from 'react';
+import { Suspense } from '@/components/suspense';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { DashboardFilters, DashboardFilterTrigger } from '@/components/widgets/dashboard-filters';
 import { Widgets } from '@/components/widgets/widget';
