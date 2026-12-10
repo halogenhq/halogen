@@ -196,7 +196,7 @@ Go's `embed` patterns "must not match files outside the package's module, such a
 
 **Shared data with a native runner per language** is the dominant pattern (the JSON Schema Test Suite, Filament, Pulumi's `language_test.go`); a process protocol (Connect, Bowtie) pays only when third parties build implementations Halogen doesn't control. Temporal's `features` repository shows side-by-side per-language implementations of one case. Expected values are written from the contract and the rules, never from what one language returns (Filament's rule).
 
-**The HTTP fixture.** Three options: a dedicated fixture panel built identically in each language (Filament's, the costliest part of its setup and an exception to AGENTS.md's rule against resources defined in tests); Shop in both languages (but Shop holds only what the docs need); or The Forge in each language. The maintainer chose The Forge, plus a narrow fixture only for misuse, hostile configuration and races, which the rules already allow; Shop stays docs-only. The Forge already uses every feature in its domain, so the cases describe a real app, and the Go Forge is built to the same domain and seed.
+**The HTTP fixture.** Three options: a dedicated fixture panel built identically in each language (Filament's, the costliest part of its setup and an exception to AGENTS.md's rule against resources defined in tests); Shop in both languages (but Shop holds only what the docs need); or The Forge in each language. The maintainer chose The Forge, plus a narrow fixture only for misuse, hostile configuration and races, which the rules already allow; Shop stays the docs' app. Shop's boot and smoke tests are written as HTTP cases too, so the Go spike, which comes before a Go Forge, runs them on Go Shop. The Forge already uses every feature in its domain, so the cases describe a real app, and the Go Forge is built to the same domain and seed.
 
 **Accepted differences** are data in the case: a step's response under `"rust"` or `"go"` with a `note` naming why and where it was decided. The runners refuse an override with no note.
 
@@ -261,7 +261,7 @@ The restructure (the contract, the layout, the conformance suites, the docs infr
 | Action IDs (D26), widget names, page, cluster and resource slugs, labels | Rust's identifiers through laravel-rust's string helpers | derived from declared names by the contract's rule, or declared explicitly | P69 T69.7 |
 | Docs samples and previews | rustdoc fences; `build.rs` parses them with `syn`; the website aliases rustdoc fences | tab groups per sample; Go samples by include; the website resolves includes and renders tabs | P69 T69.9, T69.10 |
 | Releases | manual, one version | one version, a release tool chosen on evidence, `vX.Y.Z` and `go/vX.Y.Z` | P69 T69.11 |
-| AGENTS.md, skills, CI | Rust-only paths and rules | per-language roots, rules and jobs | P69 T69.1 and T69.14 |
+| AGENTS.md, skills, CI | Rust-only paths and rules | per-language roots, rules and jobs, each page rewritten whole by the task that changes it | every P69 task, for the pages it changes |
 | Plugins (D32, D61) | a plugin is a crate | per-language packages under one contract, sharing one frontend bundle | P65, built on P69 |
 | The Forge and Shop | Rust | in both languages, same domain and seed | Shop's minimal Go half in P69 T69.12; the rest in the Go parity wave |
 | Every runtime concern | Rust | Go port, same suites | the Go parity wave |

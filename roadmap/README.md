@@ -102,9 +102,9 @@ M6  I  P44 T44.3–T44.6 design system ‖ P7 server reactivity ‖ P35 time zon
     U  P67 core cleanup (alone): T67.1 no columns! bridge ─▶ T67.2 macro emitters ─▶ T67.3 resource traits
        ─▶ T67.4 modules ‖ T67.5 frontend ─▶ T67.6 repository, T67.7 upgrade guide
     U2 P68 UI and UX polish, beside U's later waves, on U's integrated frontend: T68.1–T68.8, T68.10–T68.11 ─▶ T68.9
-    U3 P69 multi-language foundation (alone): T69.1 rust/ ─▶ T69.3–T69.5 contract ‖ T69.2, T69.6, T69.8 assets and
-       conformance ‖ T69.7, T69.11 IDs and releases ‖ T69.9 docs (T69.10 website) ─▶ T69.12 Go spike ‖ T69.13 asks
-       ─▶ T69.14 AGENTS.md, READMEs and skills
+    U3 P69 multi-language foundation (alone): T69.1 rust/ ─▶ T69.3–T69.5 contract ‖ T69.11 releases
+       ─▶ T69.2, T69.6, T69.8 assets and conformance ‖ T69.7 wire IDs ─▶ T69.12 Go spike on Go Shop ‖ T69.13 asks
+       ─▶ T69.9 docs in two languages ‖ T69.10 website
     V  P65 plugin platform ‖ P18 T18.5, T18.7 manifests ‖ P35 T35.8 language switcher ‖ P52 T52.5 catalog keys
        ‖ P43 T43.9 the Redirects hook
     W  P7 T7.6 ‖ P8 T8.11, T8.13 ‖ P10 T10.7 ‖ P14 T14.9–T14.10 ‖ P15 T15.8 ‖ P29 T29.7 ‖ P41 T41.8–T41.10
@@ -130,7 +130,7 @@ Phases in one row own disjoint files and run together in one workflow call.
   - **T is 0.2,** because 0.1.0 doesn't build on laravel-rust 0.3, and every later wave needs a green `main` and P16's routes working under the tenant. It ships what is merged as it is: the `columns!` bridge's removal, which breaks hosts, moved to P67 with the rest of the cleanup, so 0.2 needs no refactor.
   - **U is the core cleanup, alone (P67),** the maintainer's decision of 2026-12-09: plugins and every later phase build on the cleaned-up code, and a refactor that ran beside feature lanes would conflict with all of them. It takes P52 T52.6 and P36 T36.7, and breaks the public API where that simplifies it, with `upgrade.md` notes.
   - **U2 is the UI and UX polish (P68),** from the audit of 2026-12-10 (`roadmap/research/ui-ux-audit-2026-12-10.md`) and UI SDK's conformance review (`roadmap/research/ui-sdk-conformance-2026-12-10.md`). The maintainer asked for it to run in parallel, so it starts from U's first wave, whose frontend split it edits, and lands after U.
-  - **U3 is the multi-language foundation, alone (P69),** the maintainer's decision of 2026-12-11 (D62): it moves every path (the Cargo workspace into `rust/`), replaces the contract's source and the generated types, and changes how wire IDs are made, so a lane beside it would conflict with all of it. It runs before V because the plugin platform freezes what authors build on (D61) and every later wave writes paths and wire types; P69 T69.1 rewrites the paths in this README and the open phase specs as it moves them.
+  - **U3 is the multi-language foundation, alone (P69),** the maintainer's decision of 2026-12-11 (D62): it moves every path (the Cargo workspace into `rust/`), replaces the contract's source and the generated types, and changes how wire IDs are made, so a lane beside it would conflict with all of it. It runs before V because the plugin platform freezes what authors build on (D61) and every later wave writes paths and wire types; P69 T69.1 corrects the paths in this README and the open phase specs as it moves them, and each P69 task rewrites whole the guide pages it changes.
   - **V is the plugin platform, extensibility first** (the maintainer's request of 2026-12-09): P65 with what it builds on, P35 T35.8's language switcher, P52 T52.5's catalog keys, P18 T18.5 and T18.7's manifests, and P43 T43.9's Redirects hook, since P65 T65.2 moves the Redirects plugin into a crate. The follow-ups after it add their features through the hooks it opens.
   - **W to Y close the follow-ups by area,** so the phases of a row own disjoint files: W forms, actions, accounts and operability; X tables and data, where P52 T52.7's exact average joins P26 T26.3's summaries in one lane; Y structure, pages, inputs and the design system, with P38 T38.10's lists that follow host events.
   - **Y2 hardens the release candidate:** CI as the gate, a security review and the bench on the finished code, so the guide's numbers describe what ships.
