@@ -66,7 +66,30 @@ it.each(Object.entries(scenes))('draws %s with no unknown component and no error
     act(unmount);
 });
 
+/**
+ * Stubs `ResizeObserver` with one that reports a target as soon as it watches it, as the browser reports one that it
+ * draws, and returns what reports each watched target again, as the browser does when the target changes size.
+ */
+function watchResizes(): Map<Element, () => void> {
+    const watched = new Map<Element, () => void>();
+    vi.stubGlobal(
+        'ResizeObserver',
+        class {
+            constructor(private callback: ResizeObserverCallback) {}
+            observe(target: Element) {
+                const report = () => this.callback([{ target } as ResizeObserverEntry], this as ResizeObserver);
+                watched.set(target, report);
+                report();
+            }
+            unobserve() {}
+            disconnect() {}
+        },
+    );
+    return watched;
+}
+
 it('sizes a toast scene to its toasts at rest while they still grow in', async () => {
+    watchResizes();
     // jsdom lays nothing out: a toast's content is 60px tall, and its box has grown to 32px of that as it enters.
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(60);
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(32);
@@ -78,29 +101,20 @@ it('sizes a toast scene to its toasts at rest while they still grow in', async (
     act(unmount);
 });
 
-it('sizes a toast scene to its toasts again when the frame changes width', async () => {
-    // The observer of the frame's document, as the browser calls it when the frame's width changes.
-    let resized: ResizeObserverCallback = () => {};
-    vi.stubGlobal(
-        'ResizeObserver',
-        class {
-            constructor(private callback: ResizeObserverCallback) {}
-            observe(target: Element) {
-                if (target === document.body) resized = this.callback;
-            }
-            unobserve() {}
-            disconnect() {}
-        },
-    );
+it('sizes a toast scene to its toasts again when their content changes size after the first measure', async () => {
+    const watched = watchResizes();
     const contentHeight = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(60);
     const scene: Scene = { toasts: [{ status: 'success', title: 'Saved.' }] };
     Object.assign(page, scenePage(scene));
     const { container, unmount } = await act(async () => render(<SceneView scene={scene} />));
     const box = () => container.querySelector<HTMLElement>(':scope > div')?.style.height;
     await waitFor(() => expect(box()).toBe('92px'));
-    // A narrower frame wraps the toast's text onto another line, with no change to the toaster's elements.
+    // A font that loads, or a narrower frame, wraps the toast's text onto another line, with no change to the toaster's
+    // elements: only the parts of the toast's content change size.
     contentHeight.mockReturnValue(80);
-    act(() => resized([], {} as ResizeObserver));
+    const parts = [...watched].filter(([target]) => target.parentElement?.dataset.slot === 'toast-content');
+    expect(parts).not.toHaveLength(0);
+    act(() => parts.forEach(([, report]) => report()));
     expect(box()).toBe('112px');
     act(unmount);
 });
