@@ -7,7 +7,7 @@ description: Develop Halogen's framework-free core, React renderer, conformance 
 
 Start by placing the behavior on the correct side of D57. `packages/core` (`@halogenhq/core`) holds framework-free wire types, rules, stores, registry, custom-element contract, colours, page cards, tokens and pattern CSS. `packages/react` (`@halogenhq/react`) draws them with React pages, layouts, components, hooks and thin bindings. Its committed panel build in `crates/halogen-react/dist` is embedded by `halogen-react`. `packages/conformance` defines framework-free corpus and element suites for every renderer.
 
-Use `writing-laravel-rust-packages` for Rust renderer contracts, assets, import maps and props; `halogen-components` for a component end to end; `testing-halogen` for verification. `inertia-frontend` governs application `resources/js`, not this renderer. `writing-halogen-docs` owns preview samples and alt text; this skill owns the scene's drawing and frame.
+Use `writing-laravel-rust-packages` for Rust renderer contracts, assets, import maps and props; `halogen-components` for a component end to end; `testing-halogen` for verification. `inertia-frontend` governs application `resources/js`, not this renderer. `writing-halogen-docs` owns preview samples and alt text; this skill owns the scene's drawing, the frame and its protocol with the website.
 
 ## Work from the checkout's contracts
 
@@ -101,11 +101,11 @@ UI SDK supplies the primitive base, calendars, pickers, time inputs, sliders, me
 | `src/components/actions`, `columns`, `filters` | Action runner/modals, cell dispatch/editing/writes, filter compositions |
 | `src/components/data-table*`, `relation-managers` | List parts and relation/simple-resource forms |
 | `src/components/patterns`, `ui` | Shared compositions and unedited registry output |
-| Other components | Renderers, host components/elements/hooks, navigation, toast/drawer, command palette, shortcut sheet, import/export dialogs, record modal and visibility loaders |
+| Other components | The loading-counted Suspense boundary, renderers, host components/elements/hooks, navigation, toast/drawer, command palette, shortcut sheet, import/export dialogs, record modal and visibility loaders |
 | `src/hooks`, `src/lib` | Renderer hooks and core bindings: forms/i18n/timezone/toast/writes/registry; pages map, table features, modal width, clipboard and shared code highlighting |
 | `src/types/index.ts` | Core LayoutProps extended with framework action nodes |
-| `src/corpus.test.tsx`, `src/previews.test.tsx` | Conformance binding and committed docs scene rendering |
-| `preview/scene.tsx`, `preview/main.tsx`, `preview/index.html` | Shared scene binding and standalone docs frame |
+| `src/corpus.test.tsx`, `src/previews.test.tsx` | Conformance binding; committed docs scene rendering, toast scene sizing and the frame's rest detection |
+| `preview/scene.tsx`, `preview/main.tsx`, `preview/rest.ts`, `preview/index.html` | Shared scene binding, the standalone docs frame and its protocol, and `atRest` |
 
 `lib/pages.ts` satisfies `Record<PageComponent, …>`; `pages.test-d.ts` proves missing loaders fail tsc. Add variants/loaders together. Registry pages and elements also get `PageHeaderActions`. Component/hook/lib filenames are kebab-case with named exports; page/layout files follow their default-export convention.
 
@@ -266,7 +266,7 @@ Type roles are body 14/20, small 12/16, label 14/20 medium, section 16/24 semibo
 
 Density comes from shell data-halogen-density. Comfortable controls/rows are 2.25/3rem; compact 2/2.5rem with smaller padding/gaps. Use h-control, size-hit, h-row and h-nav-item; nested comfortable regions restore defaults. Coarse targets grow to 44px, small controls use hit-area for 24px mouse/44px coarse. In renderer app.css a coarse-pointer tab is at least control height in both height and width, and its list fits the taller tabs. Preserve short-label target width.
 
-CalloutView reserves min-h-11 when control actions are present, allowing h-7 buttons between vertical insets even with only a short heading. Core section-card CSS gives a collapsed section's header bottom padding of --section-inset, including the section-aside wrapper, because the hidden body no longer provides it. Flat/compact variants retain their own inset. Keep these rules in their owning renderer/pattern rather than editing registry primitives.
+CalloutView reserves min-h-11 when control actions are present, allowing h-7 buttons between vertical insets even with only a short heading. Core section-card CSS gives a collapsed section's header bottom padding of --section-inset, including the section-aside wrapper, because the hidden body supplies none. Flat/compact variants retain their own inset. Keep these rules in their owning renderer/pattern rather than editing registry primitives.
 
 Motion uses duration/easing tokens and reduced-motion fades of at most 100ms with slide/zoom/spin suppressed. Core prose covers headings/lists/quotes/code/links/images/tables/details/grids in editors and notifications. Fonts remain separate files (`assetsInlineLimit: 0`), avoiding CSP-rejected data URLs. Nonced branding styles derive colour contrast and override chosen font families; components assume no token values. Token tests verify contrast across themes/densities, blending opacity, and sizing/layers; fix variables rather than assertions.
 
@@ -286,7 +286,7 @@ CSP nonce comes from `<meta property="csp-nonce" nonce="…">` through core cspN
 
 All visible renderer text belongs in `crates/halogen/resources/lang/en.json` (D17). Core translator types MessageKey, components use useTranslator and layouts use translator(props), with CLDR counts. Resolved host labels display unchanged. Keyboard names come from UI SDK. lint-strings rejects literals/unused messages, excluding registry defaults that callers localize. Rust-only catalog consumers count through panelModules; keep custom-validation messages on the Message::new line for its linewise scan. Tests default to English page props.
 
-Schema icons validate against lucide-static at LUCIDE_VERSION; renderer pins the same release and conformance checks equality. icon.tsx lazy-loads DynamicIcon and registry nodes, reserving size while loading. Local icons use named imports; replaceable ones use panel aliases, including built-in action aliases loaded with actions. Supply suitable menu fallbacks. Hashed per-icon assets are immutable and a separate icon-runtime preserves caching (D13).
+Schema icons validate against lucide-static at LUCIDE_VERSION; renderer pins the same release and conformance checks equality. icon.tsx lazy-loads DynamicIcon and registry nodes, reserving size while loading with a placeholder that counts as loading. Local icons use named imports; replaceable ones use panel aliases, including built-in action aliases loaded with actions. Supply suitable menu fallbacks. Hashed per-icon assets are immutable and a separate icon-runtime preserves caching (D13).
 
 ## Scenes, docs frame and conformance
 
@@ -294,11 +294,11 @@ Schema icons validate against lucide-static at LUCIDE_VERSION; renderer pins the
 
 Lists accept query/groups/paginator/tabCounts/searchCapped/savedViews. listProps merges the scene's partial query/paginator, gives sample rows abilities/actions and chooses RelationManagerTable when header actions require it. Form scenes bind the real store and pass options/errors/action/live props. Custom elements keep layout events and header actions. Action scenes open the named action with the actual runner and reserve measured dialog height plus breathing room. ResourcePageScene uses real Index/Create/Edit/View layout and props with header actions, excluding unavailable widget/manager/sub-navigation data. Action/resource pages omit shell navigation and topbar.
 
-NotificationScene is `{ toasts: Notification[] }`. The frame's `Toasts` displays them through the real toaster in order, forcing persistent duration for inspection and dismissing on unmount. Its wrapper measures the tallest toast plus stack offsets and edge insets so fixed-position notifications contribute document height. The scene's default panel placement is bottom-end. A timeout or alternate panel placement isn't demonstrated by this frame.
+NotificationScene is `{ toasts: Notification[] }`. The frame's `Toasts` displays them through the real toaster in order, forcing persistent duration for inspection and dismissing on unmount. The toaster's region is fixed to the frame's window, so a wrapper box gives the stack its document height: the tallest toast, 12px per further toast and the 16px insets at both edges. The box takes each toast's height from its content's `scrollHeight` as soon as the toast shows, not from the toast's box, which grows to that height over its entry transition, so the first height it posts is final. It measures on every change to the toaster's elements (a MutationObserver on `document.body`) and again when `document.body` changes size (a ResizeObserver), because a frame of another width wraps the toasts' text anew. The scene's default panel placement is bottom-end. A timeout or alternate panel placement isn't demonstrated by this frame.
 
 runCorpus mounts every version, checks lucide equality, semantic assertions, console/unknown components and WCAG 2.2 A/AA axe. runElements verifies each plain custom-element fixture's properties/events/naming/live state/value/header-action behavior and axe. Only test a fixed data-halogen hook with whole text when the hook itself is the contract. Generate corpus via `cargo test -p halogen --test corpus`; schema checks frozen checksums/query kinds. Never edit generated or frozen cases by hand. Add cases for frozen versions as separate files and append their checksum entries, preserving existing lines. Content corpus excludes shell props; shell/tenant/navigation need renderer and E2E coverage. Rust's real bundle also passes assert_renderer_conforms::<React>().
 
-### Preview protocol and sizing
+### Preview frame, protocol and sizing
 
 Build the separate frame with:
 
@@ -306,21 +306,49 @@ Build the separate frame with:
 npm run build:preview --workspace @halogenhq/react -- --outDir <folder>
 ```
 
-vite.preview.config.ts uses preview as root, relative base, no public directory and separate fonts. Default output is preview/dist, outside the panel bundle/published package. The site builds from committed sources/scenes without Rust, embedding one frame per marked sample and creating light/dark PNGs. Lazy import.meta.glob loads only `examples/shop/previews/<section>/<page>/<n>.json` selected by `?scene=forms/text-input/3`; reject unknown names. Every frame shares the same scripts/styles/fonts.
+vite.preview.config.ts uses preview as root, relative base, no public directory and separate fonts. Default output is preview/dist, outside the panel bundle/published package. The website (halogenhq.dev, a separate repository) builds the frame from committed sources/scenes without Rust and embeds one frame per marked sample over light/dark PNG posters. Lazy import.meta.glob loads only `examples/shop/previews/<section>/<page>/<n>.json` selected by `?scene=forms/text-input/3`; reject unknown names. Every frame shares the same scripts/styles/fonts.
 
-main.tsx imports panel CSS/fonts and boots createInertiaApp with explicit scenePage props and SceneView, independently of production app.tsx. `?appearance=dark` initializes theme. Embed in an iframe because Inertia owns document history and panel styles need isolation. Cancel visits with router before; http.setClient answers only fields/{field}/options from decoded scene.options and case-insensitive search. Missing options and all other requests throw HttpNetworkError. Local controls can change; prepared list state supplies server sort/group/filter results rather than interactive requests.
+main.tsx imports panel CSS/fonts and boots createInertiaApp with explicit scenePage props and SceneView, independently of production app.tsx. SceneView sits inside `Rendered`, whose effect marks the scene's first committed render. `?appearance=dark` initializes theme. Embed in an iframe because Inertia owns document history and panel styles need isolation. Cancel visits with router before; http.setClient answers only fields/{field}/options from decoded scene.options and case-insensitive search. Missing options and all other requests throw HttpNetworkError. Local controls can change; prepared list state supplies server sort/group/filter results rather than interactive requests. index.html clears the layout's min-height and pads the scene 1.5rem; the document fits its content rather than filling an arbitrary window.
 
-Accept appearance messages only from window.parent: `{ halogenPreview: { appearance: 'light' | 'dark' } }`. ResizeObserver reports `{ halogenPreview: { height } }` using document height. Keep the site protocol aligned. index.html clears layout min-height and pads the frame; its document must fit content rather than fill an arbitrary window. For screenshot review use the site's 760px column and resize viewport height to the rendered document, including measured dialogs/toasts; a tall arbitrary viewport puts fixed overlays in the wrong place.
+The frame and its page exchange these `postMessage` messages; keep the website's handler aligned with them:
 
-previews.test.tsx eagerly loads committed JSON, requires at least one scene, renders each with scenePage/SceneView, waits for lazy content and nonempty text, then rejects unknown components/console errors. Widget scenes disable ResizeObserver in jsdom for Recharts' initial size. Shop's docs_previews test owns extraction, missing values and scene drift; these renderer checks don't validate real browser appearance.
+| Message | Direction | Meaning |
+|---|---|---|
+| `{ halogenPreview: { appearance: 'light' \| 'dark' } }` | Page to frame, accepted only from `window.parent` | Switch theme |
+| `{ halogenPreview: { height } }` | Frame to page, on every change | The document's height, rounded up, from a ResizeObserver on `document.documentElement` |
+| `{ halogenPreview: { ready: true } }` | Frame to page, once | The scene is at rest |
+
+The frame posts `ready` once `Rendered`'s effect has run and `atRest()` in `preview/rest.ts` resolves. `atRest()` waits for a drawn frame (two animation frames, so the first one's paint has happened), then gathers what is still pending:
+
+- every running animation that ends, from `document.getAnimations()`, which includes CSS transitions and animations such as a toast's entry;
+- `document.fonts.ready` while `document.fonts.status` is `loading`, since layout has by then asked for every font the scene's text uses;
+- `whenLoaded()`, while a Suspense fallback or an icon's placeholder is mounted.
+
+With nothing pending it resolves. Otherwise it awaits them all with `Promise.allSettled`, so a cancelled animation's rejected `finished` counts as stopped, and checks the next drawn frame again, because one wait can start another: a field's chunk draws an icon, or text in a font that then loads. Endless animations, such as a spinner's, are ignored, so a scene that shows one rests around it. A scene therefore reaches its final height by the time it is at rest; size anything that settles later from its resting state at first paint, as `Toasts` does.
+
+The website reserves each preview's box before anything loads and swaps the frame in over the poster on `ready`. It takes the reserved height and the posters at the narrowest docs column of each of Fumadocs' notebook layout ranges, choosing the poster per range with `<picture>` and `<source media>`:
+
+| Viewport range | Narrowest column | Derivation |
+|---|---|---|
+| Below `md` (48rem) | 286px | A 320px viewport |
+| `md` to `xl` (80rem) | 433px | A 768px viewport, less the 268px sidebar, 1.5rem padding a side, the figure's borders and up to 17px for a desktop browser's classic scrollbar |
+| From `xl` | 661px | A 1280px viewport, less the 268px sidebar and 268px table of contents, 2rem padding a side, the borders and the scrollbar |
+
+The column is at most 898px wide, at a 1279px viewport. After `ready` the box grows only when the frame posts a taller height, which comes from the reader's input, and never shrinks below its reserved height. A scene whose height changes at rest without input either shifts the page or leaves a gap under the frame.
+
+For screenshot review, load the frame at 286, 433 and 661px wide in both appearances. Loaded on its own, the frame's parent is its own window, so a `message` listener there receives `ready`; capture after it. Size the viewport height to the posted document height, including measured dialogs/toasts, and measure again after each width change; a tall arbitrary viewport puts fixed overlays in the wrong place.
+
+previews.test.tsx eagerly loads committed JSON, requires at least one scene, renders each with scenePage/SceneView, waits for lazy content and nonempty text, then rejects unknown components/console errors. Widget scenes disable ResizeObserver in jsdom for Recharts' initial size. Its toast cases stub `scrollHeight`/`offsetHeight` and the body's ResizeObserver to prove a toast scene takes its content's height while the toast still grows in and measures again on a width change. Its `atRest` case stubs animation frames, fonts, `getAnimations` and the loading count to prove rest waits for what loads, for fonts and for ending animations as each starts the next, and ignores an endless spinner. Shop's docs_previews test owns extraction, missing values and scene drift; these renderer checks don't validate real browser appearance.
 
 ## Build, loading and verification
 
 Renderer build writes committed dist at `/vendor/halogen-react/`: app.js, app.css, fonts.css, manifest.json and hashed assets. Inputs mirror Rust SHARED_MODULES (core/registry/Inertia core and the React contract runtime entries). preserveEntrySignatures strict shares modules without imports of app.js or unversioned runtime entries. Config's generated CommonJS wrappers spell installed React exports; app.js is the shell facade and stylesheets have independent inputs. Contract tests check manifest/files/shared entries; E2E checks asset delivery. Core/conformance have library outputs; renderer build:lib externalizes dependencies for hosts.
 
-Use standard import()/React.lazy with a single module per import and documented Rolldown splitting. Lazy-load modals then forms, import/export, secondary list controls/filters/views/selection/tooltips/tabs/groups/cards/expansion/empty/polling/infinite/client models, top navigation/tenant/palette/shortcuts/charts/dashboard actions and nonbasic controls/layouts/editors/toaster. Lists load no form controls before needed. Keep sized placeholders/disabled triggers. CodeMirror's shared highlighting is about 103kB gzip and loads only with editor/entry. Heavy core entries stay separate. Config's groups are icon-runtime, shell app and the shared field kernel; UI SDK parts otherwise split by component.
+Use standard import()/React.lazy with a single module per import and documented Rolldown splitting. Lazy-load modals then forms, import/export, secondary list controls/filters/views/selection/tooltips/tabs/groups/cards/expansion/empty/polling/infinite/client models, top navigation/tenant/palette/shortcuts/charts/dashboard actions and nonbasic controls/layouts/editors/toaster. Lists load no form controls before needed. Keep sized placeholders/disabled triggers.
 
-Measure gzipped output before adding heavy dependencies or raising budgets. Record measured increases/reasons in phase and commit. Extra chunks can cost preload-list bytes (P38 T38.9); measure. Authoritative size-limit globs/limits live in package.json: shell 131.7kB, Index/table 34.6kB, posts whole first load 344.13kB. Whole-load globs track manifest static imports/icons and may also count matching later chunks. Run `npm run size --workspace @halogenhq/react`. Browser posts-table checks login under 240KB including demo modules and annotates measurements.
+Every Suspense boundary imports `Suspense` from `@/components/suspense`, never from `react`. Its fallback also mounts `Loading`, which counts as loading while it is mounted, and so does an icon's placeholder while lucide's DynamicIcon loads its drawing. `whenLoaded()` returns a promise that resolves once nothing is loading, or `undefined` when nothing is; the docs frame waits on it before it reports rest. A boundary taken from `react` escapes that count, and no lint rule catches it, so check the import in every lazy component you add. `suspense.test.tsx` proves a boundary counts as loading while its fallback shows and stops when its content shows. CodeMirror's shared highlighting is about 103kB gzip and loads only with editor/entry. Heavy core entries stay separate. Config's groups are icon-runtime, shell app and the shared field kernel; UI SDK parts otherwise split by component.
+
+Measure gzipped output before adding heavy dependencies or raising budgets. Record measured increases/reasons in phase and commit. Extra chunks can cost preload-list bytes (P38 T38.9); measure. Authoritative size-limit globs/limits live in package.json: shell 131.9kB, Index/table 34.7kB, posts whole first load 344.13kB. Whole-load globs track manifest static imports/icons and may also count matching later chunks. Run `npm run size --workspace @halogenhq/react`. Browser posts-table checks login under 240KB including demo modules and annotates measurements.
 
 Rebuild the full hashed set/theme for core or renderer changes and inspect visual baselines for appearance changes. Root check runs neutrality and workspace checks; renderer checks formatting/lint, strings, absence of UI SDK agent attributes in binary-marked dist, replaced-library names across the maintained tree, pinned registry output and arbitrary values. Historical roadmap/research, changelogs, fonts and screenshots are excluded where configured. E2E lint enforces semantic selectors and its explicit hook allowlist. types:check includes page-map proofs.
 
