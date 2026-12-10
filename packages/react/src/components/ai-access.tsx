@@ -122,17 +122,25 @@ function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: string }
     const [creating, setCreating] = useState(false);
     const [revoking, setRevoking] = useState<AccessTokenItem | null>(null);
     // Back from the confirm page that New token asked for, the modal opens again, and the URL drops the query in place,
-    // so that a reload or a step through the history doesn't open it once more.
+    // so that a reload or a step through the history doesn't open it once more. The URL changes once the page's own
+    // reloads, such as its badges', have landed: each answers with the URL it was sent from, query and all.
     useEffect(() => {
         const current = new URL(url, window.location.origin);
         if (!state.newToken || !current.searchParams.has(RESUME)) return;
         setCreating(true);
         current.searchParams.delete(RESUME);
-        router.replace({
-            url: current.pathname + current.search + current.hash,
-            preserveScroll: true,
-            preserveState: true,
+        let left = false;
+        void afterRequests().then(() => {
+            if (left) return;
+            router.replace({
+                url: current.pathname + current.search + current.hash,
+                preserveScroll: true,
+                preserveState: true,
+            });
         });
+        return () => {
+            left = true;
+        };
     }, [url, state.newToken]);
 
     return (

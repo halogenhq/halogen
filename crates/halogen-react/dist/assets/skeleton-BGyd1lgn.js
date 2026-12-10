@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{Vn as t}from"./field-CdGzRwJ5.js";import{o as n}from"./app-r_uCMic-.js";var r=e(n(),1);function i({className:e,...n}){return(0,r.jsx)(`div`,{"data-slot":`skeleton`,className:t(`animate-pulse rounded-md bg-muted`,e),...n})}export{i as t};
