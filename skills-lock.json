@@ -1,5 +1,12 @@
 {
   "skills": {
+    "table-state": {
+      "computedHash": "e2464a131077ffbef95a4832316a15d88a280597a01cc4a527ef5439bb0e1350",
+      "skillPath": "skills/table-state/SKILL.md",
+      "source": "@tanstack/react-table",
+      "sourceType": "node_modules",
+      "version": "9.3.1"
+    },
     "ui-sdk": {
       "computedHash": "1528778f4a86bf0550a44ccb18d69b2ecbbaef0f6ca528e5a23bbd77f2a7c87e",
       "skillPath": "skills/ui-sdk/SKILL.md",
