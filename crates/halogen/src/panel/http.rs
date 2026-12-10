@@ -1,0 +1,197 @@
+//! How the panel meets the application: its own routes, boot hook, broadcasting and plugins, its
+//! middleware, content security policy and login rate limit, its uploads, files and exports, and
+//! its readiness route.
+
+use std::sync::Arc;
+
+use laravel::auth::Authenticatable;
+use laravel::http::IntoMiddleware;
+use laravel::rate_limit::Limit;
+use laravel::routing::Router;
+use laravel::time::{Span, SpanTotal, Unit};
+use serde::Serialize;
+
+use super::Panel;
+use crate::csp::ContentSecurityPolicy;
+use crate::panel_id::PanelId;
+use crate::plugin::Plugin;
+use crate::resource::BoxFuture;
+
+impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+    /// Mounts the routes that `register` adds under the panel's path and its middleware, the
+    /// session, the locale, Inertia, the CSRF check and the Content Security Policy, for guests and
+    /// users alike, as Filament's `Panel::routes`:
+    ///
+    /// ```ignore
+    /// panel.routes(|route| {
+    ///     route.get("/status", status);
+    /// })
+    /// ```
+    ///
+    /// A route answers ahead of the resources' `/{resource}`, so its fixed path wins over a slug.
+    pub fn routes(mut self, register: impl Fn(&mut Router) + Send + Sync + 'static) -> Self {
+        self.routes.push(Arc::new(register));
+        self
+    }
+
+    /// Mounts the routes that `register` adds under the panel's path for its logged-in users alone:
+    /// behind its middleware and its access rule, as its own pages are, with the host's
+    /// [`auth_middleware`](Self::auth_middleware), as Filament's `Panel::authenticatedRoutes`. A
+    /// guest is sent to the login page, and a user whom the panel denies gets a `403`.
+    pub fn authenticated_routes(mut self, register: impl Fn(&mut Router) + Send + Sync + 'static) -> Self {
+        self.authenticated_routes.push(Arc::new(register));
+        self
+    }
+
+    /// Runs `boot` once the application boots, after the panel's boot check passed and its plugins
+    /// booted, with the panel as its plugins made it, as Filament's `Panel::bootUsing`. An error stops
+    /// the application's startup:
+    ///
+    /// ```ignore
+    /// panel.boot_using(|panel| Box::pin(async move {
+    ///     tracing::info!(path = %panel.path(), "The panel is up");
+    ///     Ok(())
+    /// }))
+    /// ```
+    pub fn boot_using<F>(mut self, boot: F) -> Self
+    where
+        F: for<'a> Fn(&'a Panel<U, I>) -> BoxFuture<'a, ()> + Send + Sync + 'static,
+    {
+        self.boot_using.push(Arc::new(boot));
+        self
+    }
+
+    /// Broadcasts the panel's writes to the other browsers that show what they changed (D28): each
+    /// of a resource's lists refreshes as its records change, behind a "N updated · Refresh" pill
+    /// unless its table refreshes at once ([`Table::auto_refresh`](crate::table::Table::auto_refresh)),
+    /// and the user's notifications sent with
+    /// [`Notification::broadcast`](crate::Notification::broadcast) reach each panel they have open.
+    ///
+    /// The panel's listeners broadcast a [`RecordsChanged`](crate::broadcast::RecordsChanged) after
+    /// each write commits, to everyone but the tab that wrote it, through the application's default
+    /// broadcast connection, which is Reverb's in production. Each list reloads its records under
+    /// its user's own query scope and policy, so the broadcast carries IDs alone. The panel authorizes
+    /// its private channels at `POST {path}/broadcasting/auth`, behind its own middleware, and adds the
+    /// Reverb server's origin to its Content Security Policy's `connect-src`. Without a Reverb
+    /// connection, as with `BROADCAST_CONNECTION=log`, a list polls its records instead.
+    pub fn broadcasting(mut self) -> Self {
+        self.broadcasting = true;
+        self
+    }
+
+    /// Adds the plugin `P`, as in `.plugin::<Redirects>()`, which registers its resources, pages,
+    /// navigation items, render hooks and asset modules as the panel registers itself, with its
+    /// section of the application's configuration.
+    ///
+    /// The panel fails to boot, naming the plugin, when another plugin has its ID, when it was built
+    /// for another [`schema::VERSION`](crate::schema::VERSION), when its section isn't set, when a slug of its resources or
+    /// pages is another's, when one of its asset modules doesn't list a component that it renders,
+    /// and with any problem of what it adds.
+    pub fn plugin<P: Plugin<U, I> + Default>(mut self) -> Self {
+        self.plugins.push(Arc::new(crate::plugin::Registered(P::default())));
+        self
+    }
+}
+
+impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+    /// Adds middleware to every route of the panel, its login page included. It runs after
+    /// Halogen's own, inside the session, the locale, Inertia, the CSRF check and the Content Security
+    /// Policy, so it can read the request's nonce with `laravel::view::csp_nonce()`.
+    pub fn middleware(mut self, middleware: impl IntoMiddleware) -> Self {
+        self.middleware.append(middleware);
+        self
+    }
+
+    /// Adds sources to the panel's strict [`ContentSecurityPolicy`], which every response of the
+    /// panel carries, such as the CDN that serves the users' avatars:
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .content_security_policy(|csp| csp.add(Directive::ImgSrc, ["https://cdn.example.com"]))
+    /// ```
+    pub fn content_security_policy(
+        mut self,
+        configure: impl FnOnce(ContentSecurityPolicy) -> ContentSecurityPolicy,
+    ) -> Self {
+        self.content_security_policy = Arc::new(configure(ContentSecurityPolicy::default()));
+        self
+    }
+
+    /// Adds middleware to the routes of logged-in users, which runs after the panel lets the user
+    /// in.
+    pub fn auth_middleware(mut self, middleware: impl IntoMiddleware) -> Self {
+        self.auth_middleware.append(middleware);
+        self
+    }
+
+    /// Throttles the failed logins from one IP address, whatever login they try, to `limit`, rather
+    /// than five a minute, as in `login_rate_limit(Limit::per_minute(10))`. Above it, every attempt
+    /// from the address, a right password's too, is a `429` until the limit lets one through. A
+    /// success doesn't count, so staff who share an office's address don't lock each other out.
+    /// The address is `request.ip()`: behind a load balancer, trust it with
+    /// `middleware.trust_proxies([..])`, or every user shares its address.
+    pub fn login_rate_limit(mut self, limit: Limit) -> Self {
+        self.login_rate_limit = limit;
+        self
+    }
+
+    /// Refuses an upload, with a `422` on the file, once the uploads that one user's saves haven't
+    /// taken yet would hold more than `bytes`. Without it, the per-user throttle of 60 uploads a
+    /// minute and each field's `max_size_kb` bound them.
+    pub fn max_pending_upload_bytes(mut self, bytes: u64) -> Self {
+        self.max_pending_upload_bytes = Some(bytes);
+        self
+    }
+
+    /// Keeps the panel's own files on the disk named `disk`, as `config/filesystems` configures it,
+    /// rather than on the default disk: the uploads that wait for a save, and the files of the exports
+    /// and imports whose `file_disk` names no other. The panel serves them only through its own
+    /// authorized downloads, so the disk must be private: the panel fails to boot when it isn't
+    /// configured, or when anyone may download its files, as from the `public` disk, a local disk
+    /// marked `public()` or a public Laravel Cloud bucket, unless
+    /// [`allow_public_files_disk`](Self::allow_public_files_disk). An S3 bucket's policy, which the
+    /// panel can't read, decides whether its files are public.
+    ///
+    /// `halogen:prune`, which the application schedules, deletes the stale files.
+    pub fn files_disk(mut self, disk: impl Into<String>) -> Self {
+        self.files_disk = Some(disk.into());
+        self
+    }
+
+    /// Keeps the files of queued exports and imports, the downloads that their notifications link to
+    /// and the rows that an import failed on, for `retention`, in days of 24 hours or shorter units,
+    /// as in `.exports_retention(30.days())`, rather than for a week. A download of an older file
+    /// answers that it expired, even before `halogen:prune` deletes it.
+    ///
+    /// # Panics
+    ///
+    /// When `retention` isn't positive, or counts months or years, whose length varies, so that the
+    /// panel fails to build.
+    #[track_caller]
+    pub fn exports_retention(mut self, retention: Span) -> Self {
+        let seconds = retention
+            .total(SpanTotal::from(Unit::Second).days_are_24_hours())
+            .unwrap_or_else(|error| panic!("the exports' retention `{retention}` has no fixed length: {error}"));
+        assert!(seconds >= 1.0, "the exports' retention `{retention}` isn't positive");
+        self.exports_retention = seconds as i64;
+        self
+    }
+
+    /// Lets the panel's [`files_disk`](Self::files_disk), and an export's or import's `file_disk`,
+    /// be a public disk, whose files anyone with their URL downloads: the users' uploads, exports of
+    /// the records they may list and the rows their imports failed on. Only for a disk whose public
+    /// URLs nobody can guess or list.
+    pub fn allow_public_files_disk(mut self) -> Self {
+        self.allows_public_files_disk = true;
+        self
+    }
+
+    /// Answers `GET {path}/ready` with the checks of `halogen:doctor`: `204 No Content` when they
+    /// find no problem, and `503 Service Unavailable` when they find one, which only the command
+    /// tells. A deploy's readiness probe reads it. Each request inspects every resource's table and
+    /// counts its rows, so a probe asks seldom, and the route allows 6 requests a minute.
+    pub fn readiness_route(mut self) -> Self {
+        self.has_readiness_route = true;
+        self
+    }
+}
