@@ -83,7 +83,8 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
 
     /// The manager of `owner`'s related records, which `related`, the related model's resource,
     /// scopes and authorizes. `owner` is the owner's record, which its resource found and authorized
-    /// (see [`Resource::owner`]). A record of another model is a `500`.
+    /// (see [`ResourceAuthorization::owner`](crate::ResourceAuthorization::owner)). A record of another
+    /// model is a `500`.
     fn bind<'a>(
         &'a self,
         owner: Owner,
@@ -140,7 +141,8 @@ pub trait OwnedBy<M> {
     type Related: 'static;
 }
 
-/// An owner record, with its type erased, which [`Resource::owner`] finds and
+/// An owner record, with its type erased, which
+/// [`ResourceAuthorization::owner`](crate::ResourceAuthorization::owner) finds and
 /// [`ManagesRelation::bind`] binds a manager to.
 pub struct Owner(Box<dyn Any + Send + Sync>);
 
@@ -161,8 +163,9 @@ impl Owner {
     }
 }
 
-/// A query of a resource's model, with its type erased, which [`Resource::scope`] narrows to the
-/// resource's query scope.
+/// A query of a resource's model, with its type erased, which
+/// [`ResourceAuthorization::scope`](crate::ResourceAuthorization::scope) narrows to the resource's
+/// query scope.
 pub struct ModelQuery(Box<dyn Any + Send>);
 
 impl ModelQuery {

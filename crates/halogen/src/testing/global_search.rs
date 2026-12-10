@@ -178,7 +178,7 @@ pub trait SearchedResource: ModelResource + Resource<<Self as ModelResource>::Us
 impl<R: ModelResource + Resource<<R as ModelResource>::User> + Default> SearchedResource for R {}
 
 fn slug<R: SearchedResource>() -> String {
-    R::default().slug().to_owned()
+    R::default().identity().slug().to_owned()
 }
 
 /// The end of the URL of `page` of the resource at `slug`, after the panel's path: its list's
@@ -188,7 +188,7 @@ fn page_path<R: SearchedResource>(slug: &str, page: &ResourcePage<'_, impl Route
         ResourcePage::Index => format!("/{slug}"),
         ResourcePage::Create => format!("/{slug}/create"),
         ResourcePage::View(key) => format!("/{slug}/{}", key_segment(&key.to_route_param())),
-        ResourcePage::Edit(key) if R::default().is_simple() => {
+        ResourcePage::Edit(key) if R::default().identity().is_simple() => {
             let query = form_urlencoded::Serializer::new(String::new())
                 .append_pair("edit", &key.to_route_param())
                 .finish();

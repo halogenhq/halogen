@@ -32,7 +32,13 @@ pub(super) fn delete_record_write(
 ) -> TokenStream {
     let model_delete = match declaration.manager {
         None => model_delete,
-        Some(_) => quote!(related_resource().await?.delete_model(user, &record)),
+        Some(_) => quote!(
+            related_resource()
+                .await?
+                .writes()
+                .ok_or_else(|| ::laravel::abort(500))?
+                .delete_model(user, &record)
+        ),
     };
     match &lifecycle.delete_using {
         Some(call) => quote!(async move { #call }),

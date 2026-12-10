@@ -1,9 +1,13 @@
+//! The resources of a panel: their capabilities (see [`capabilities`]), and the types that their
+//! pages, reads and writes exchange.
+
+mod capabilities;
+
 use std::any::{Any, TypeId, type_name};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::future::Future;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::ops::Range;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -14,803 +18,22 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+pub use self::capabilities::{
+    Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceDiscussions, ResourceExports,
+    ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema,
+    ResourceTenancy, ResourceWrites,
+};
 use crate::Notification;
-use crate::action::{ActionResult, BulkOutcome};
-use crate::activity_log::ActivityReach;
-use crate::cluster::ClusterInfo;
-use crate::console::doctor::Inspection;
-use crate::export::{Export, ExportRequest, QueuedExport};
-use crate::form::{Field, FieldAccess, FileRules, FormData};
-use crate::import::{ImportedRow, Importer, QueuedImport};
-use crate::navigation::Badge;
-use crate::page::SubNavigationPage;
-use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
+use crate::form::{FieldAccess, FormData};
+use crate::relation_manager::{ModelQuery, Owner, scoped_query};
+use crate::schema;
 use crate::schema::props::{RecordGroup, SortLevel};
-use crate::schema::{self, Icon};
 use crate::table::{FilterValue, MAX_FILTER_VALUES, TAB, read_filter_key};
-use crate::tenancy::TenantOwnership;
-use crate::widgets::WidgetConfiguration;
 
-/// The boxed future that [`Resource`]'s methods return, of a `laravel::Result<T>`.
+/// The boxed future that the methods of a resource's capabilities return, of a `laravel::Result<T>`.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
 
-/// A model managed by a panel, which `#[halogen::resource]` implements, or the records of a
-/// [`RecordStore`](crate::store::RecordStore), for which `#[halogen::resource(store = ..)]` declares a
-/// [`StoreResource`](crate::store::StoreResource) that implements it.
-///
-/// Every method that reads or writes records checks the policy: `view_any` for `index` and
-/// `matching_keys`, `view_any` and the optional `export` for `export`, `create` for `store`, `view` (or `update` when the policy has no `view`) for
-/// `view_record`, `update` for `edit_record` and `update`, and the action's own `authorize` for
-/// `run_action`, `run_record_less_action` and each record of `run_bulk_action`, such as `delete` for
-/// the built-in `DeleteAction` and `DeleteBulkAction`. The relationship methods read the related models' records
-/// through those models' resources, which the panel authorizes.
-///
-/// Every method that reads records reads only those of the resource's query scope, its optional
-/// `query` function: a key outside it is a `404`, as a key that no record has. A write's
-/// relationship select may only choose a record of the related model's resource's scope (see
-/// [`update`](Resource::update)).
-///
-/// The writes take whether the panel wraps them in a database transaction, as
-/// [`Panel::database_transactions`](crate::Panel::database_transactions) sets it. A resource may
-/// override it.
-///
-/// The pages receive a projection of each record rather than the whole model: a row struct that
-/// `#[halogen::resource]` generates, of the attributes that [`index_attributes`] and
-/// [`edit_attributes`] name.
-///
-/// A relation manager bound to its owner record is a resource of the related records too (see
-/// [`BoundRelation`](crate::relation_manager::BoundRelation)): its reads keep to the owner's related
-/// records, and its policy checks are the related resource's.
-pub trait Resource<U>: Send + Sync {
-    /// The resource's URL segment, as in `/admin/blog-posts`.
-    fn slug(&self) -> &str;
-    /// The label of the resource's sidebar item.
-    fn navigation_label(&self) -> &str;
-    /// The icon of the resource's sidebar item, if any.
-    fn navigation_icon(&self) -> Option<Icon>;
-    /// The label of the sidebar group the resource's item is in, if any.
-    fn navigation_group(&self) -> Option<String>;
-    /// The item's place in its group, lowest first.
-    fn navigation_sort(&self) -> Option<i32>;
-    /// Whether the sidebar has an item for the resource, which `navigation = false` leaves out.
-    fn should_register_navigation(&self) -> bool;
-    /// The badge of the resource's item for `user`, when the resource has a `navigation_badge`.
-    fn navigation_badge<'a>(&'a self, user: &'a U) -> Option<BoxFuture<'a, Option<Badge>>>;
-    /// The resource's schema as declared, the same for every user.
-    fn schema(&self) -> schema::Resource;
-
-    /// The form of the pages as `user` may see it, and what they may do with its fields: without
-    /// the fields that `visible_to` hides from them, and with those that `editable_by` keeps them
-    /// from changing read-only (see [`Form::access`](crate::form::Form::access)).
-    fn form_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, (schema::Form, FieldAccess)>;
-
-    /// The create page's form as [`form_for`](Self::form_for) gives it, starting with the values of
-    /// `fill`, by field, which the page's URL sets as `?fill[post_id]=12`. A value is kept when it is
-    /// one of its column's, for a field that a create writes and that `user` may see and change, and
-    /// the create validates it as any other input.
-    fn create_form_for<'a>(
-        &'a self,
-        user: &'a U,
-        fill: Map<String, Value>,
-    ) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
-        let _ = fill;
-        self.form_for(user)
-    }
-
-    /// The fields of the form, which the uploads of its file fields and the previews of their files
-    /// read.
-    fn form_fields(&self) -> Vec<&Field>;
-
-    /// The form's actions, on its fields and in its rows of [`Actions`](crate::form::Actions),
-    /// which its pages show and run (see [`FormAction`](crate::action::FormAction)).
-    fn form_actions(&self) -> Vec<&crate::macro_support::FormActionEntry>;
-
-    /// The table's record and bulk actions as `user` sees them, which the schema of every page
-    /// carries: their modals without the fields that `visible_to` hides from the user, and with
-    /// those that `editable_by` keeps them from changing read-only (see
-    /// [`Actions::to_schema_for`](crate::action::Actions::to_schema_for)).
-    fn table_actions_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, TableActions>;
-
-    /// The actions in the header of the list or the create page, `page`, as `user` sees them, with
-    /// what each is for them. The list's states also hold those of its table's toolbar actions that
-    /// run on no record. None by default, as a relation manager has none.
-    fn page_header_for<'a>(&'a self, user: &'a U, page: RecordLessPage) -> BoxFuture<'a, PageHeader> {
-        let _ = (user, page);
-        Box::pin(async { Ok(PageHeader::default()) })
-    }
-
-    /// The actions in the header of each of the resource's pages as declared, the same for every
-    /// user, whose key bindings the boot checks. None by default, as a relation manager has none.
-    fn page_headers(&self) -> PageHeaders {
-        PageHeaders::default()
-    }
-
-    /// The model's `TypeId`, by which the panel finds the resource of a relationship's related model.
-    fn model(&self) -> TypeId;
-
-    /// What keeps the resource from booting, such as a form field it can't save or a cursor-paginated
-    /// table sorted by a nullable column, each naming the resource: the panel reports them at boot.
-    fn problems(&self) -> &[String];
-
-    /// Whose the resource's records are in a panel with tenants, as `tenant` and
-    /// `tenant_ownership_relationship`, or `without_tenant_scope`, declare it: the panel's boot checks
-    /// it against the panel's tenants. Undeclared by default, as a relation manager's records keep to
-    /// their own resource's.
-    fn tenant_ownership(&self) -> TenantOwnership {
-        TenantOwnership::Undeclared
-    }
-
-    /// What `halogen:doctor` checks of the resource: its model's table as the database has it, with
-    /// how the resource pages, projects and authorizes. None for a relation manager's records, which
-    /// their own resource covers.
-    fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, Inspection>>;
-
-    /// The relationships of the form's selects, of its has-many repeaters and of the table's filters,
-    /// with their related models' `TypeId`s: a select's by its foreign key column, and a repeater's
-    /// and a filter's by its relation.
-    fn relationships(&self) -> Vec<(&'static str, TypeId)>;
-
-    /// The relations of the infolist's relationship entries, by name, with their related models'
-    /// `TypeId`s, through whose resources the View page loads them.
-    fn entry_relations(&self) -> Vec<(&'static str, TypeId)> {
-        Vec::new()
-    }
-
-    /// The options of the relationship select on `field`: at most
-    /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) of the records of `related`, the related
-    /// model's resource, that the select's [`RecordOptions`] find for `search`, without the record
-    /// whose route key is `record` when the select ignores the record being edited. None when
-    /// `field` isn't a relationship select.
-    fn relationship_options<'a>(
-        &'a self,
-        user: &'a U,
-        field: &'a str,
-        related: &'a dyn Resource<U>,
-        search: Option<&'a str>,
-        record: Option<&'a str>,
-    ) -> BoxFuture<'a, Vec<schema::SelectOption>>;
-
-    /// The options of the records of `related` whose keys are `values`, the values of the relationship
-    /// field `field`, among those that the field offers, which one `in (..)` query reads: for each
-    /// value, in order, its record's option, or none when there is no such record. Each is none when
-    /// `field` isn't a relationship field.
-    fn relationship_options_for<'a>(
-        &'a self,
-        user: &'a U,
-        field: &'a str,
-        related: &'a dyn Resource<U>,
-        values: &'a [Value],
-    ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>>;
-
-    /// The options of the select on `field` whose options depend on other fields, for `parent`,
-    /// the value of the one field or a list of the fields' values in order (see
-    /// [`Select::options_from`](crate::form::Select::options_from)). None when `field` isn't such a
-    /// select.
-    fn dependent_options<'a>(
-        &'a self,
-        field: &'a str,
-        parent: Value,
-    ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>>;
-
-    /// This resource's records as the options of another resource's relationship: those of the
-    /// user's query scope that `options` finds, ordered by their title (see [`RecordOptions`]).
-    fn record_options<'a>(
-        &'a self,
-        user: &'a U,
-        options: &'a RecordOptions,
-    ) -> BoxFuture<'a, Vec<schema::SelectOption>>;
-
-    /// The options of the records whose keys are `keys` among those that `options` finds, without its
-    /// search and its limit, which one `in (..)` query reads: for each key, in order, its record's
-    /// option, or none when there is no such record or the key isn't one of the model's.
-    fn record_options_for<'a>(
-        &'a self,
-        user: &'a U,
-        options: &'a RecordOptions,
-        keys: &'a [Value],
-    ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>>;
-
-    /// Whether each record whose key is in `keys`, the model's keys as text, is among those that
-    /// `options` finds, without its search and its limit, which one `in (..)` query counts. A key
-    /// that isn't one of the model's is none.
-    fn can_choose<'a>(&'a self, user: &'a U, options: &'a RecordOptions, keys: &'a [String]) -> BoxFuture<'a, bool>;
-
-    /// The route key of the record of `user`'s query scope whose key is `key`, the model's key as
-    /// text, as a relationship select holds it. None when no record of the scope has it, or the key
-    /// isn't one of the model's.
-    fn route_key_of<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>>;
-
-    /// The record whose key is `key`, a JSON value of the model's key, in a tree whose records nest
-    /// under the one whose key their column `parent` holds: its route key and its parent's key, read
-    /// with the row locked until the write's transaction ends, so that no other save moves it while a
-    /// write checks the tree. Every record of the model counts, whatever the query scope. None when
-    /// no record has the key.
-    fn tree_node<'a>(&'a self, parent: &'a str, key: &'a Value) -> BoxFuture<'a, Option<(String, Value)>>;
-
-    /// Whether the policy's `view_any` lets `user` list the records, or a guest when `user` is `None`,
-    /// as a panel with [`guest_access`](crate::Panel::guest_access) asks.
-    fn can_view_any<'a>(&'a self, user: Option<&'a U>) -> BoxFuture<'a, bool>;
-    /// Whether the policy's `create` lets `user` create a record.
-    fn can_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
-    /// Whether the resource has a create page, whose URL is a `404` without one. Every resource has
-    /// one but a simple resource, which creates in its list's modal, and a store-backed resource
-    /// whose store doesn't create (see [`StorePages`](crate::store::StorePages)).
-    fn has_create_page(&self) -> bool {
-        !self.is_simple()
-    }
-    /// The schema of the list page, for `user` or a guest. A relationship filter whose relation is in
-    /// `related`, with the related model's resource, offers the records of that resource that the user
-    /// may see; any other offers none. A guest's schema offers no action.
-    fn index_schema<'a>(
-        &'a self,
-        user: Option<&'a U>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
-    ) -> BoxFuture<'a, schema::Resource>;
-    /// The page of the records that the query's search, filters and tab match, in its sort, within
-    /// what `narrowing` keeps of them, which only a table widget narrows, for `user` or a guest, to
-    /// whom no record offers an action.
-    fn index<'a>(&'a self, user: Option<&'a U>, query: TableQuery, narrowing: Narrowing)
-    -> BoxFuture<'a, IndexRecords>;
-
-    /// How many records the query's search, filters and tab match, which one count query reads without
-    /// listing any, as a tab's badge shows them, however the table pages, for `user` or a guest.
-    fn count<'a>(&'a self, user: Option<&'a U>, query: TableQuery) -> BoxFuture<'a, u64>;
-
-    /// The route keys of the records that the query's search, filters and tab match, but those that
-    /// `except` names, at most `limit` of them, in key order. The sort and page are ignored, and so
-    /// is a key of `except` that isn't one of the model's. A [`Selection`](crate::action::Selection)
-    /// of every matching record resolves through it.
-    fn matching_keys<'a>(
-        &'a self,
-        user: &'a U,
-        query: TableQuery,
-        except: Vec<String>,
-        limit: u64,
-    ) -> BoxFuture<'a, Vec<String>>;
-
-    /// Whether the policy lets `user` export or import the resource's records, which
-    /// [`ResourceAbility`] tells. False for a resource without the export or the import, as a
-    /// relation manager has neither.
-    fn can<'a>(&'a self, user: &'a U, ability: ResourceAbility) -> BoxFuture<'a, bool> {
-        let _ = (user, ability);
-        Box::pin(async { Ok(false) })
-    }
-
-    /// Whether the policy lets `user` share their saved views of the list with the team: its
-    /// optional `share_views` method, after `view_any`. False without the method.
-    fn can_share_views<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool> {
-        let _ = user;
-        Box::pin(async { Ok(false) })
-    }
-
-    /// The export of the records that the request's query selects, in its sort, or of those of the
-    /// selection among them, as the file of the columns and the kind that it chooses of those that
-    /// `user` may see. A `403` when the policy doesn't let `user` export them, and a `422` for a
-    /// column or a kind of file that the export doesn't offer. None when the resource has no
-    /// `export`, as a relation manager has none.
-    fn export<'a>(&'a self, user: &'a U, request: ExportRequest) -> BoxFuture<'a, Option<Export>> {
-        let _ = (user, request);
-        Box::pin(async { Ok(None) })
-    }
-
-    /// Plans `export` on ranges of the list's order and dispatches it as a queue batch: one job for
-    /// each range of at most [`RANGE_ROWS`](crate::export::RANGE_ROWS) records, which checks the
-    /// panel's access rule and the export's ability again, then a callback that writes the file and
-    /// notifies `user`, and deletes the jobs' parts. A `404` for a resource without `export`.
-    fn queue_export<'a>(&'a self, user: &'a U, export: QueuedExport) -> BoxFuture<'a, ()> {
-        let _ = (user, export);
-        Box::pin(async { Err(laravel::abort(404)) })
-    }
-
-    /// The disk that the export's `file_disk` named, if any, which holds its queued files.
-    fn export_file_disk(&self) -> Option<&str> {
-        None
-    }
-
-    /// Whether the export may run over a queue batch whatever the list's size, as a `queued` export
-    /// and one that offers an XLSX file do, so that the panel needs database notifications to boot.
-    fn has_queued_export(&self) -> bool {
-        false
-    }
-
-    /// Queues `run`, a queued action's run that the request checked, as a batch of the resource's
-    /// own jobs (see [`QueuedActions`](crate::action::QueuedActions)), and follows it among `user`'s
-    /// runs. A `404` by default, as for a relation manager, whose actions run during the request.
-    fn queue_run<'a>(&'a self, user: &'a U, run: crate::action::QueuedRun) -> BoxFuture<'a, ()> {
-        let _ = (user, run);
-        Box::pin(async { Err(laravel::abort(404)) })
-    }
-
-    /// Whether the panel's global search looks in the resource's records, as
-    /// `globally_searchable_attributes` opts it in (see [`global_search`](crate::global_search)).
-    fn is_globally_searchable(&self) -> bool {
-        false
-    }
-
-    /// The resource's place among the globally searched resources, as `global_search_sort` sets it,
-    /// before the panel's order.
-    fn global_search_sort(&self) -> Option<i32> {
-        None
-    }
-
-    /// The records that `search` finds for `user` in the resource's global search, under its plural
-    /// model label: none when the resource isn't searchable, the policy doesn't let `user`
-    /// `view_any` its records, in which case no query runs, or the search holds no term. The query
-    /// reads the records of the resource's `query` scope that match each term in one of the
-    /// searchable columns that `user` may see, then the resource's `modify_global_search_query`,
-    /// up to its results limit, and keeps each record that the policy lets `user` `view` or
-    /// `update`, linked to its View page, or else its Edit page, unless the resource's
-    /// `global_search_result_url` gives another.
-    fn global_search<'a>(
-        &'a self,
-        user: &'a U,
-        search: &'a str,
-    ) -> BoxFuture<'a, Option<schema::GlobalSearchResultGroup>> {
-        let _ = (user, search);
-        Box::pin(async { Ok(None) })
-    }
-
-    /// The CSV import that the resource's `fn import` configures. None without one, as a relation
-    /// manager has none.
-    fn importer(&self) -> Option<&Importer> {
-        None
-    }
-
-    /// The key of the first record of `user`'s query scope whose column `column` holds `value`, which
-    /// an import's relationship column writes. None when no record matches, when `value` isn't one the
-    /// column holds, and when the model has no column `column`.
-    fn find_key<'a>(&'a self, user: &'a U, column: &'a str, value: Value) -> BoxFuture<'a, Option<Value>> {
-        let _ = (user, column, value);
-        Box::pin(async { Ok(None) })
-    }
-
-    /// Writes one row of an import, `input`: updates the record of `user`'s query scope that the
-    /// import's `resolve_record` column finds, by the value that its field writes, as
-    /// [`update`](Self::update) does, with the columns that the file has alone, or else creates one
-    /// with the import's `fill_on_create` values as [`store`](Self::store) does, with the same policy
-    /// checks, validation, hooks and write events. The import's columns are written even when the form
-    /// shows their fields disabled or read-only, as a URL "set on import"; a field that the user may
-    /// not see or change, or that a condition hides, still writes nothing. Answers whether it wrote a
-    /// record: an `update_only` import writes nothing when no record matches. A row of a queued
-    /// import, `imported`, is recorded in [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE)
-    /// in the transaction of its write. A `404` for a resource without `import`.
-    fn import_row<'a>(
-        &'a self,
-        user: &'a U,
-        input: Map<String, Value>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
-        database_transactions: bool,
-        imported: Option<ImportedRow<'a>>,
-    ) -> BoxFuture<'a, bool> {
-        let _ = (user, input, related, database_transactions, imported);
-        Box::pin(async { Err(laravel::abort(404)) })
-    }
-
-    /// Which of the rows `lines` of the import `import` were written, as
-    /// [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE) records them. A `404` for a
-    /// resource without `import`.
-    fn imported_lines<'a>(&'a self, import: &'a str, lines: Range<u64>) -> BoxFuture<'a, Vec<u64>> {
-        let _ = (import, lines);
-        Box::pin(async { Err(laravel::abort(404)) })
-    }
-
-    /// Deletes the record of the rows that the import `import` wrote, once it has finished. A `404`
-    /// for a resource without `import`.
-    fn forget_imported_rows<'a>(&'a self, import: &'a str) -> BoxFuture<'a, ()> {
-        let _ = import;
-        Box::pin(async { Err(laravel::abort(404)) })
-    }
-
-    /// Deletes the record of the rows of every import whose id, which grows with time, is below
-    /// `before`: those of the runs that failed and were never retried, once their files are past the
-    /// panel's retention. Nothing for a resource without `import`.
-    fn prune_imported_rows<'a>(&'a self, before: &'a str) -> BoxFuture<'a, ()> {
-        let _ = before;
-        Box::pin(async { Ok(()) })
-    }
-
-    /// Starts `import` as `user` on the resource's [`DurableImport`](crate::import::DurableImport)
-    /// workflow, which writes its rows in queue batches and notifies `user`. Refuses the file while
-    /// another import of `user`'s into the resource is running. A `404` for a resource without
-    /// `import`.
-    fn queue_import<'a>(&'a self, user: &'a U, import: QueuedImport) -> BoxFuture<'a, ()> {
-        let _ = (user, import);
-        Box::pin(async { Err(laravel::abort(404)) })
-    }
-
-    /// The record of the View page, which shows the infolist, or else the form read-only. `related`
-    /// holds the resources of the [`entry_relations`](Self::entry_relations)' related models, by
-    /// relation: an entry shows only the related records of that resource's `query` scope, and none
-    /// to a user whom its policy doesn't allow to `view_any`. A relation without a resource there
-    /// loads all of its records. A guest's record offers no action.
-    fn view_record<'a>(
-        &'a self,
-        user: Option<&'a U>,
-        key: &'a str,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
-    ) -> BoxFuture<'a, FormRecord>;
-    /// The states of the entries of the infolist's lazy section whose key is `section`, of the record
-    /// whose key is `key`, which the View page loads once the section shows. The record is found and
-    /// authorized, and its relations loaded through `related`, as for [`view_record`](Self::view_record).
-    fn lazy_entries<'a>(
-        &'a self,
-        user: Option<&'a U>,
-        key: &'a str,
-        section: &'a str,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
-    ) -> BoxFuture<'a, schema::EntryStates>;
-    /// The states of the entries of the table's [`expand`](crate::table::Table::expand) on the record
-    /// whose key is `key`, which the list loads as the record's row expands: `None` when the table
-    /// doesn't expand. The record is found within the resource's query, under the policy's
-    /// `view_any`, as the list's are.
-    fn expansion<'a>(&'a self, user: Option<&'a U>, key: &'a str) -> BoxFuture<'a, Option<schema::EntryStates>>;
-    /// Whether the table is read-only for `user` (see
-    /// [`Table::read_only_when`](crate::table::Table::read_only_when)).
-    fn is_table_read_only<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
-    /// The record of the edit page.
-    fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord>;
-    /// Creates a record from `input`. `related` holds the resources of the relationships' related
-    /// models, by foreign key column, as for [`update`](Self::update).
-    fn store<'a>(
-        &'a self,
-        user: &'a U,
-        input: Map<String, Value>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
-        database_transactions: bool,
-    ) -> BoxFuture<'a, SavedRecord>;
-    /// Updates the record from `input`. When the input carries the `version` that the edit page's
-    /// record had, and the record's version has changed since, another save overtook it: nothing is
-    /// written, and the result is the [`Update::Conflict`] to merge (D24).
-    ///
-    /// A relationship select whose column is in `related`, with the related model's resource, may
-    /// only choose a record of that resource's query scope for the user, whether or not the user
-    /// may list its records: any other value is a field error, and nothing is written. An update
-    /// may keep the value the record holds. Any other relationship select only needs its record to
-    /// exist. The policy of the resource in `related` of a has-many repeater's related model
-    /// authorizes each record that the repeater creates, updates or deletes (see
-    /// [`Repeater::has_many`](crate::form::Repeater::has_many)).
-    fn update<'a>(
-        &'a self,
-        user: &'a U,
-        key: &'a str,
-        input: Map<String, Value>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
-        database_transactions: bool,
-    ) -> BoxFuture<'a, Update>;
-    /// Runs `write` in one database transaction on the model's connection, whose own transactions
-    /// inside it, such as an [`update`](Self::update)'s, become savepoints: an error that `write`
-    /// returns rolls it all back, and one that a write inside it returns rolls back that write alone.
-    fn transaction<'a>(&'a self, write: BoxFuture<'a, ()>) -> BoxFuture<'a, ()>;
-    /// Runs the record action named `action`, one of the rows' or of the edit or View page's
-    /// header, on the record whose route key is `key`, with the modal's `input`, and dispatches
-    /// [`ActionRan`](crate::events::ActionRan). An unknown action is a `404`, as is a key outside the
-    /// query scope, an action that the record doesn't offer the user is a `403` (see
-    /// [`RecordAction::authorize`](crate::action::RecordAction::authorize)), a run over the action's
-    /// rate limit is a `429`, and invalid input a `422`, as is a modal's relationship select that
-    /// chooses a record outside the scope of its resource in `related`, as for
-    /// [`update`](Self::update).
-    ///
-    /// The action runs in a transaction when `database_transactions` is set, on the record read
-    /// again, locked until the transaction ends, and authorized again, so that a run that came
-    /// first, such as a change of owner, can't leave it to a user who may no longer run it. For an
-    /// action that [requires the version](crate::action::ActionDefinition::requires_version),
-    /// `version` is the record's version as the page or the row showed it: a record whose version
-    /// differs is a `409` before the action runs, and a run without one isn't checked.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the run's record, action, input and version, its relations' resources and its transaction"
-    )]
-    fn run_action<'a>(
-        &'a self,
-        user: &'a U,
-        key: &'a str,
-        action: &'a str,
-        input: Map<String, Value>,
-        version: Option<&'a str>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
-        database_transactions: bool,
-    ) -> BoxFuture<'a, ActionResult>;
-
-    /// Runs the action named `action` that runs on no record, one of a page's header or of the
-    /// table's toolbar, with the modal's `input`. An unknown action is a `404`, one that the page
-    /// doesn't offer the user a `403` (see [`RecordLessAction::authorize`](crate::action::RecordLessAction::authorize)),
-    /// a run over the action's rate limit a `429`, and invalid input a `422`, as for
-    /// [`run_action`](Self::run_action). No record is locked, so the action opens a transaction of
-    /// its own when its writes need one, as a schema page's action does. A `404` by default, as for a
-    /// relation manager.
-    fn run_record_less_action<'a>(
-        &'a self,
-        user: &'a U,
-        action: &'a str,
-        input: Map<String, Value>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
-    ) -> BoxFuture<'a, ActionResult> {
-        let _ = (user, action, input, related);
-        Box::pin(async { Err(laravel::abort(404)) })
-    }
-
-    /// What the modal of the record action named `action` shows of the record whose route key is
-    /// `key`, which the pages load as their `actionModal` prop when it opens (see
-    /// [`Actions::modal`](crate::action::Actions::modal)): a footer action's reads `input`, its
-    /// parent's input. The record and the action are found and authorized as for
-    /// [`run_action`](Self::run_action). None by default, which is a `404`.
-    fn action_modal<'a>(
-        &'a self,
-        user: &'a U,
-        key: &'a str,
-        action: &'a str,
-        input: Option<Map<String, Value>>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
-    ) -> BoxFuture<'a, schema::ActionModal> {
-        let _ = (user, key, action, input, related);
-        Box::pin(async { Err(laravel::abort(404)) })
-    }
-
-    /// The rules of the file field at `path` of the modal of the action named `action`, for which
-    /// `user` uploads a file: a record action's on the record whose route key is `key`, or without
-    /// `key`, one that runs on no record, of a page's header or of the table's toolbar. The record and
-    /// the action are found and authorized as for [`run_action`](Self::run_action) and
-    /// [`run_record_less_action`](Self::run_record_less_action), and a path that names no file field of
-    /// the modal is a `404`. A `404` by default, as for a relation manager, whose actions take no
-    /// uploads.
-    fn action_upload<'a>(
-        &'a self,
-        user: &'a U,
-        key: Option<&'a str>,
-        action: &'a str,
-        path: &'a str,
-    ) -> BoxFuture<'a, FileRules> {
-        let _ = (user, key, action, path);
-        Box::pin(async { Err(laravel::abort(404)) })
-    }
-
-    /// Runs the bulk action named `action` on the records whose route keys are `keys`, with the
-    /// modal's `input`, loading them [`BULK_CHUNK`](crate::macro_support::BULK_CHUNK) at a time. Each record
-    /// gets its own transaction, in which it is read again, locked, and checked again against the
-    /// action, as [`run_action`](Self::run_action) does, and its own
-    /// [`BulkActionRan`](crate::events::BulkActionRan), so that a record whose run fails leaves the
-    /// others written. An unknown action is a `404`, a run over the action's rate limit a `429`, and
-    /// invalid input a `422`, as for `run_action`. The outcome holds each of `keys` once: invalid keys,
-    /// keys outside the query scope and records that the action doesn't allow are rejected, and
-    /// records whose run fails failed, rather than failing the run. For an action that requires
-    /// versions, `versions` holds the rows' versions as the list showed them, by route key, and a
-    /// record whose version differs is rejected as changed since the user selected it.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the run's action, selection, versions and input, its relations' resources and its transaction"
-    )]
-    fn run_bulk_action<'a>(
-        &'a self,
-        user: &'a U,
-        action: &'a str,
-        keys: &'a [String],
-        versions: BTreeMap<String, String>,
-        input: Map<String, Value>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
-        database_transactions: bool,
-    ) -> BoxFuture<'a, BulkOutcome>;
-
-    /// The relation managers of the edit and View pages, in the order of their tabs.
-    fn relation_managers(&self) -> &[RelationManager<U>];
-
-    /// The widgets above the list and the records' edit and View pages, which read the list's table
-    /// query or the record's key from their context. None by default.
-    fn header_widgets(&self) -> &[WidgetConfiguration<U>] {
-        &[]
-    }
-
-    /// The widgets below the list and the records' edit and View pages, as
-    /// [`header_widgets`](Self::header_widgets) are above them. None by default.
-    fn footer_widgets(&self) -> &[WidgetConfiguration<U>] {
-        &[]
-    }
-
-    /// The record whose route key is `key`, as the owner of the relation managers of `page`: one of
-    /// the user's query scope, which the policy lets them `update` on the edit page and `view` on the
-    /// View page, as the page itself requires. A key outside the scope is a `404`, and a denial a
-    /// `403`.
-    fn owner<'a>(&'a self, user: &'a U, key: &'a str, page: RecordPage) -> BoxFuture<'a, Owner>;
-
-    /// `query`, a query of the resource's model, narrowed to the query scope of `user` or a guest, as
-    /// a relation manager of the model reads its records.
-    fn scope(&self, user: Option<&U>, query: ModelQuery) -> ModelQuery;
-
-    /// What the policy says of `ability` on `record`, a record of the resource's model, as a relation
-    /// manager of the model checks its records. A record of another model is a `500`.
-    fn access<'a>(
-        &'a self,
-        user: &'a U,
-        record: &'a (dyn Any + Send + Sync),
-        ability: RecordAbility,
-    ) -> BoxFuture<'a, Access>;
-
-    /// What the policy's optional `revoke_ai_access` says of `user` seeing and revoking the AI access
-    /// of `record`, a user of the panel, as an admin does from that user's View page: their personal
-    /// access tokens and connected AI clients. Denied without the method, and for a record of
-    /// another model than the resource's, which is a `500`.
-    fn revoke_ai_access<'a>(&'a self, user: &'a U, record: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, Access> {
-        let _ = (user, record);
-        Box::pin(async { Ok(Access::from(false)) })
-    }
-
-    /// The pages of the sub-navigation of the resource's records, in order. None by default.
-    fn sub_navigation(&self) -> &[SubNavigationPage<U>] {
-        &[]
-    }
-
-    /// Whether the resource's pages and writes need the tenant's subscription, as
-    /// `#[halogen::resource(.., requires_tenant_subscription = true)]` says, or `= false` as an
-    /// exception under the panel's
-    /// [`requires_tenant_subscription`](crate::Panel::requires_tenant_subscription). None follows the
-    /// panel.
-    fn requires_tenant_subscription(&self) -> Option<bool> {
-        None
-    }
-
-    /// Whether the panel's activity log records the resource's writes, as it does unless
-    /// `#[halogen::resource(.., without_activity_log)]` leaves the resource out.
-    fn has_activity_log(&self) -> bool {
-        true
-    }
-
-    /// The primary key, as the activity log keeps it, of the record whose route key is `key`, when
-    /// the policy's `view_activity`, or else its `view`, lets `user` see the record's timeline. None
-    /// when it doesn't, or when no record of the user's scope has the key.
-    fn activity_subject<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>> {
-        let _ = (user, key);
-        Box::pin(async { Ok(None) })
-    }
-
-    /// What `user` may reach of the records whose primary keys, as the activity log keeps them, are
-    /// `keys`, in their order: the View page of each that the policy's `view` lets them see.
-    fn activity_reach<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<ActivityReach>> {
-        let _ = user;
-        Box::pin(async move { Ok(vec![ActivityReach::Hidden; keys.len()]) })
-    }
-
-    /// Whether each record has a discussion on its View and edit pages, as
-    /// `#[halogen::resource(.., discussions)]` gives it.
-    fn has_discussions(&self) -> bool {
-        false
-    }
-
-    /// The discussion of the record that `key` names, when the record is in `user`'s scope and the
-    /// policy's `view` lets them read it, with what else the policy lets them do there. None when
-    /// they may not read it, or the resource has no discussions.
-    fn discussion<'a>(
-        &'a self,
-        user: &'a U,
-        key: crate::discussions::DiscussionKey<'a>,
-    ) -> BoxFuture<'a, Option<crate::discussions::RecordDiscussion>> {
-        let _ = (user, key);
-        Box::pin(async { Ok(None) })
-    }
-
-    /// The keys among `keys`, primary keys as the discussions keep them, of the records that still
-    /// exist, which `halogen:prune` keeps the messages of.
-    fn existing_keys<'a>(&'a self, keys: &'a [String]) -> BoxFuture<'a, Vec<String>> {
-        Box::pin(async move { Ok(keys.to_vec()) })
-    }
-
-    /// The title of `record`, a record of the resource's model: what the resource's `record_title`
-    /// gives it, which the record carries under [`RECORD_TITLE`](crate::schema::RECORD_TITLE), or else
-    /// the value of its `record_title_attribute`, or its route key. A record of another model is a
-    /// `500`.
-    fn record_title(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<String> {
-        let _ = record;
-        Err(laravel::abort(500))
-    }
-
-    /// The run of the record action named `undo` on the record whose route key is `key`, under the
-    /// toast of a run that it undoes (see [`ActionResult::undo`]): none when the record, as the run
-    /// left it, doesn't offer it to `user`.
-    ///
-    /// # Errors
-    ///
-    /// Fails when the resource has no such record action, or one that a toast can't run, which a
-    /// relation manager's rows can't offer.
-    fn undo_offer<'a>(
-        &'a self,
-        user: &'a U,
-        key: &'a str,
-        undo: &'a str,
-    ) -> BoxFuture<'a, Option<crate::NotificationAction>> {
-        let _ = (user, key);
-        Box::pin(async move {
-            Err(laravel::Error::msg(format!(
-                "a run offers to undo it with `{undo}`, which only a resource's own record actions can"
-            )))
-        })
-    }
-
-    /// Deletes `record`, a record of the resource's model, for `user`, as the resource deletes its
-    /// records: through its `delete_using`, the model, or into the trash when it
-    /// [soft-deletes](SoftDeletes) them, as a relation manager of the model deletes its rows. The caller runs the hooks and dispatches the events. A record of
-    /// another model is a `500`.
-    fn delete_model<'a>(&'a self, user: &'a U, record: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, ()> {
-        let _ = (user, record);
-        Box::pin(async { Err(laravel::abort(500)) })
-    }
-
-    /// The version token (D24) of `record`, a record of the resource's model, which a record page
-    /// sends with its form and compares as it saves: none for a resource that checks no versions, or
-    /// isn't a resource of its own, as a relation manager isn't. A record of another model is a `500`.
-    fn record_version(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
-        let _ = record;
-        Ok(None)
-    }
-
-    /// The record whose route key is `key`, read again inside the transaction of a write, locked until
-    /// it ends, and authorized as [`owner`](Self::owner) authorizes the View page's: as another write
-    /// left it, for a record page's save. A key outside the scope is a `404`, and a denial a `403`.
-    fn locked_owner<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Owner> {
-        self.owner(user, key, RecordPage::View)
-    }
-
-    /// Whether the resource [soft-deletes](SoftDeletes) its records.
-    fn soft_deletes(&self) -> bool {
-        false
-    }
-
-    /// The route keys among `keys` of the records in the trash that the policy's `restore` lets
-    /// `user` restore, within the user's query scope. None for a resource that doesn't soft-delete
-    /// its records.
-    fn restorable<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<String>> {
-        let _ = (user, keys);
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    /// Restores the record in the trash whose route key is `key`, as
-    /// [`RestoreAction`](crate::action::RestoreAction) does, with the record locked until the
-    /// transaction that the caller runs it in ends (see [`transaction`](Self::transaction)): a record
-    /// outside the user's query scope or the trash is a `404`, and one that the policy's `restore`
-    /// refuses a `403`.
-    fn restore<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ()> {
-        let _ = (user, key);
-        Box::pin(async { Err(laravel::abort(404)) })
-    }
-
-    /// The model of a nested resource's parent records, or none for a resource that isn't nested.
-    fn parent_model(&self) -> Option<TypeId> {
-        None
-    }
-
-    /// The nested resource bound to `parent`, whose records it reads and writes alone: its slug is
-    /// its path under the panel, below the parent record's. A resource that isn't nested is a `404`.
-    fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
-        let _ = parent;
-        Err(laravel::abort(404))
-    }
-
-    /// The [`Cluster`](crate::Cluster) that the resource joins, as `cluster = WebsiteCluster` on
-    /// `#[halogen::resource]` sets it, or none. A resource of a cluster has its
-    /// [`slug`](Self::slug) under the cluster's, as `website/redirects`, and shows in the cluster's
-    /// sub-navigation rather than the panel's navigation.
-    fn cluster(&self) -> Option<ClusterInfo> {
-        None
-    }
-
-    /// Whether the resource is simple, as `#[halogen::resource(simple)]` makes it: its list creates
-    /// and edits its records in modals, and it has no create or edit pages, whose URLs are a `404`.
-    fn is_simple(&self) -> bool {
-        false
-    }
-
-    /// What the page `page` of the resource shows above its content for `user` in place of its
-    /// defaults: its title, heading, subheading and last breadcrumb. None by default.
-    fn page_heading<'a>(&'a self, user: &'a U, page: HeadingPage<'a>) -> BoxFuture<'a, schema::PageHeading> {
-        let _ = (user, page);
-        Box::pin(async { Ok(schema::PageHeading::default()) })
-    }
-
-    /// Whether [`page_heading`](Self::page_heading) reads the record on the edit and View pages,
-    /// which those pages then find for it. None does by default.
-    fn has_record_headings(&self) -> bool {
-        false
-    }
-}
-
-/// A page of a resource whose heading [`Resource::page_heading`] sets.
+/// A page of a resource whose heading [`ResourceNavigation::page_heading`] sets.
 #[derive(Clone, Copy)]
 pub enum HeadingPage<'a> {
     /// The list.
@@ -877,7 +100,7 @@ type ModifyFn =
 type LabelFn = dyn Fn(&dyn Any) -> Option<String> + Send + Sync;
 
 /// Which records of a related model a relationship offers as its options, and how it labels them,
-/// which [`Resource::record_options`] reads from the related model's resource: the records of its
+/// which [`ResourceReads::record_options`] reads from the related model's resource: the records of its
 /// query scope, narrowed by the relationship's `modify_query`, whose search columns contain the
 /// search, without the record being edited when the relationship ignores it, ordered by the title
 /// column and labelled by it or by the relationship's `option_label`.
@@ -1106,7 +329,7 @@ impl fmt::Debug for RecordOptions {
     }
 }
 
-/// The table's actions as one user sees them, which [`Resource::table_actions_for`] returns.
+/// The table's actions as one user sees them, which [`ResourceSchema::table_actions_for`] returns.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct TableActions {
     /// The actions of each row.
@@ -1125,7 +348,7 @@ pub enum RecordLessPage {
 }
 
 /// The header of the list or the create page as one user sees it, which
-/// [`Resource::page_header_for`] returns.
+/// [`ResourceSchema::page_header_for`] returns.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PageHeader {
     /// The actions in the header, with their modals as the user may see them.
@@ -1136,7 +359,7 @@ pub struct PageHeader {
 }
 
 /// The actions in the header of each page of a resource as declared, which
-/// [`Resource::page_headers`] returns.
+/// [`ResourceSchema::page_headers`] returns.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PageHeaders {
     /// The list's, `index_header_actions`.
@@ -1222,7 +445,7 @@ pub trait SoftDeletes: ModelResource {
     fn force_delete(user: &Self::User, record: &Self::Model) -> impl Future<Output = laravel::Result<()>> + Send;
 }
 
-/// What a policy lets a user do with a resource's records as a whole, which [`Resource::can`] asks.
+/// What a policy lets a user do with a resource's records as a whole, which [`ResourceAuthorization::can`] asks.
 /// Each maps to an optional method of the policy, `pub fn export(user: &User)` or
 /// `pub fn import(user: &User)`, that returns what `view_any` returns; without it, the ability takes
 /// its default.
@@ -1325,7 +548,7 @@ impl fmt::Debug for Narrowing {
     }
 }
 
-/// A page of the list, which [`Resource::index`] returns.
+/// A page of the list, which [`ResourceReads::index`] returns.
 #[derive(Debug, Clone, PartialEq)]
 pub struct IndexRecords {
     /// The paginator, as the framework serializes it, with each record projected.
@@ -1356,8 +579,8 @@ pub struct IndexRecords {
     pub search_capped: bool,
 }
 
-/// The record of the edit or View page, which [`Resource::edit_record`] and [`Resource::view_record`]
-/// return.
+/// The record of the edit or View page, which [`ResourceReads::edit_record`] and
+/// [`ResourceReads::view_record`] return.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FormRecord {
     /// The record's primary key, as the write events carry it, which names its broadcast channel
@@ -1383,7 +606,7 @@ pub struct FormRecord {
     pub infolist: Option<schema::Infolist>,
 }
 
-/// The record that [`Resource::store`] or [`Resource::update`] saved, which the pages redirect to.
+/// The record that [`ResourceWrites::store`] or [`ResourceWrites::update`] saved, which the pages redirect to.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SavedRecord {
     /// The record's route key, which an update may have changed.
@@ -1402,7 +625,7 @@ pub struct SavedRecord {
     pub notification: Option<Option<Notification>>,
 }
 
-/// What [`Resource::update`] did.
+/// What [`ResourceWrites::update`] did.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Update {
     /// It saved the record.

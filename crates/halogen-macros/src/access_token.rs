@@ -194,7 +194,7 @@ pub fn revoke_ai_access_items(policy: &Path, user: &Path) -> TokenStream {
     }
 }
 
-/// `Resource::revoke_ai_access`, which [`revoke_ai_access_items`] answers.
+/// `ResourceAuthorization::revoke_ai_access`, which [`revoke_ai_access_items`] answers.
 pub fn revoke_ai_access_method(user: &Path) -> TokenStream {
     quote! {
         fn revoke_ai_access<'a>(

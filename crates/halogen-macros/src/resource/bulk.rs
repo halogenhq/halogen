@@ -93,7 +93,7 @@ pub(crate) fn bulk_items(
 pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, allows: &TokenStream) -> TokenStream {
     quote! {
         let bulk_action = self.toolbar_actions.find(action)?;
-        let slug = ::halogen::Resource::<#user>::slug(self);
+        let slug = ::halogen::ResourceIdentity::<#user>::slug(self);
         let trace = ::halogen::macro_support::Trace::new(slug, bulk_action.name());
         bulk_action.throttle(user, slug).await?;
         let relationships = ::halogen::action::Relationships::new(self, related);

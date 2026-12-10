@@ -14,7 +14,7 @@ use halogen::events::{ActionRan, FieldChange};
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Input, Resource, Status};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Input, Resource, ResourceActions, Status};
 use laravel::auth::Access;
 use laravel::db;
 use laravel::event;

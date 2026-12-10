@@ -1,9 +1,12 @@
-//! The `impl Resource` of a resource or a relation manager, which a nested resource emits again for
-//! the resource bound to its parent record: its identity and sidebar item, its form, the options it
-//! offers to other resources' relationships, its reads and its writes.
+//! The capabilities of a resource or a relation manager, which a nested resource emits again for the
+//! resource bound to its parent record: its identity and sidebar item, its form, the options it
+//! offers to other resources' relationships, its reads and its writes, each method in the impl of the
+//! trait of the capability that holds it, and the `impl Resource` that hands the panel one erased
+//! object per capability that the resource has.
 
-use proc_macro2::TokenStream;
+use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
+use syn::{ImplItem, ItemImpl};
 
 use super::mode::Mode;
 use super::navigation::Navigation;
@@ -31,11 +34,209 @@ pub(super) struct ResourceImpl<'a> {
     pub(super) page_methods: &'a TokenStream,
 }
 
-/// `impl_header`'s block, with the methods that its kind alone has, `methods`, the slug of `slug`
-/// and the schema of `schema`.
+/// A capability of a resource: the accessor of `halogen::Resource` that hands it out, the trait of
+/// `halogen` that it implements, and that trait's methods.
+struct Capability {
+    accessor: &'static str,
+    name: &'static str,
+    /// Whether the resource may lack it, so that its accessor answers an `Option`.
+    is_optional: bool,
+    /// Whether the trait takes the panel's user.
+    is_by_user: bool,
+    methods: &'static [&'static str],
+}
+
+impl Capability {
+    const fn of(accessor: &'static str, name: &'static str, methods: &'static [&'static str]) -> Self {
+        Self {
+            accessor,
+            name,
+            is_optional: false,
+            is_by_user: true,
+            methods,
+        }
+    }
+
+    const fn optional(self) -> Self {
+        Self {
+            is_optional: true,
+            ..self
+        }
+    }
+}
+
+/// A resource's capabilities, in the order of `halogen::Resource`'s accessors.
+const CAPABILITIES: [Capability; 13] = [
+    Capability::of(
+        "identity",
+        "ResourceIdentity",
+        &[
+            "slug",
+            "labels",
+            "model",
+            "problems",
+            "doctor",
+            "relationships",
+            "entry_relations",
+            "route_key_of",
+            "record_title",
+            "transaction",
+            "parent_model",
+            "cluster",
+            "is_simple",
+        ],
+    ),
+    Capability::of(
+        "navigation",
+        "ResourceNavigation",
+        &[
+            "navigation_label",
+            "navigation_icon",
+            "navigation_group",
+            "navigation_sort",
+            "should_register_navigation",
+            "navigation_badge",
+            "sub_navigation",
+            "page_heading",
+            "has_record_headings",
+        ],
+    ),
+    Capability::of(
+        "schema",
+        "ResourceSchema",
+        &[
+            "declared",
+            "index_schema",
+            "form_for",
+            "create_form_for",
+            "form_fields",
+            "form_actions",
+            "table_actions_for",
+            "is_table_read_only",
+            "page_header_for",
+            "page_headers",
+            "relation_managers",
+            "header_widgets",
+            "footer_widgets",
+        ],
+    ),
+    Capability::of(
+        "reads",
+        "ResourceReads",
+        &[
+            "index",
+            "count",
+            "matching_keys",
+            "view_record",
+            "edit_record",
+            "lazy_entries",
+            "expansion",
+            "record_version",
+            "find_key",
+            "existing_keys",
+            "relationship_options",
+            "relationship_options_for",
+            "dependent_options",
+            "record_options",
+            "record_options_for",
+            "can_choose",
+            "tree_node",
+        ],
+    ),
+    Capability::of(
+        "authorization",
+        "ResourceAuthorization",
+        &[
+            "can_view_any",
+            "can_create",
+            "has_create_page",
+            "can",
+            "can_share_views",
+            "owner",
+            "locked_owner",
+            "scope",
+            "access",
+            "revoke_ai_access",
+        ],
+    ),
+    Capability::of(
+        "actions",
+        "ResourceActions",
+        &[
+            "run_action",
+            "run_record_less_action",
+            "action_modal",
+            "action_upload",
+            "run_bulk_action",
+            "undo_offer",
+            "queue_run",
+        ],
+    ),
+    Capability::of(
+        "writes",
+        "ResourceWrites",
+        &[
+            "store",
+            "update",
+            "delete_model",
+            "soft_deletes",
+            "restorable",
+            "restore",
+        ],
+    )
+    .optional(),
+    Capability::of(
+        "exports",
+        "ResourceExports",
+        &["export", "queue_export", "export_file_disk", "has_queued_export"],
+    )
+    .optional(),
+    Capability::of(
+        "imports",
+        "ResourceImports",
+        &[
+            "importer",
+            "import_row",
+            "imported_lines",
+            "forget_imported_rows",
+            "prune_imported_rows",
+            "queue_import",
+        ],
+    )
+    .optional(),
+    Capability::of(
+        "global_search",
+        "ResourceGlobalSearch",
+        &["global_search_sort", "search"],
+    )
+    .optional(),
+    Capability {
+        is_by_user: false,
+        ..Capability::of(
+            "tenancy",
+            "ResourceTenancy",
+            &["tenant_ownership", "requires_tenant_subscription"],
+        )
+        .optional()
+    },
+    Capability::of(
+        "activity_log",
+        "ResourceActivityLog",
+        &["activity_subject", "activity_reach"],
+    )
+    .optional(),
+    Capability::of("discussions", "ResourceDiscussions", &["discussion"]).optional(),
+];
+
+/// The methods of `halogen::Resource` itself, beside its accessors.
+const RESOURCE_METHODS: [&str; 1] = ["nest"];
+
+/// The capabilities of `target`, a resource's type, with the methods that its kind alone has,
+/// `methods`, the slug of `slug` and the schema of `schema`: one impl of each capability's trait
+/// that holds its methods, and the `impl Resource` that hands out each of them.
 pub(super) fn resource_impl(
     parts: &ResourceImpl,
-    impl_header: &TokenStream,
+    target: &TokenStream,
     slug: &TokenStream,
     schema: &TokenStream,
     methods: &TokenStream,
@@ -45,25 +246,87 @@ pub(super) fn resource_impl(
     let options = option_methods(parts);
     let reads = read_methods(parts);
     let writes = write_methods(parts);
-    quote! {
-        #impl_header {
-            fn slug(&self) -> &str {
-                #slug
-            }
-
-            #methods
-
-            #navigation
-
-            fn schema(&self) -> ::halogen::schema::Resource {
-                #schema
-            }
-
-            #form
-            #options
-            #reads
-            #writes
+    let items = quote! {
+        fn slug(&self) -> &str {
+            #slug
         }
+
+        fn labels(&self) -> &::halogen::macro_support::Labels {
+            &self.labels
+        }
+
+        #methods
+
+        #navigation
+
+        fn declared(&self) -> ::halogen::schema::Resource {
+            #schema
+        }
+
+        #form
+        #options
+        #reads
+        #writes
+    };
+    capability_impls(parts.user, target, items)
+}
+
+/// `items`, the methods of a resource's capabilities, each in the impl for `target` of the trait of
+/// the capability that holds it, and the `impl Resource` that hands out every capability that the
+/// resource has: an optional one when it has a method.
+fn capability_impls(user: &syn::Path, target: &TokenStream, items: TokenStream) -> TokenStream {
+    let block: ItemImpl = syn::parse2(quote!(impl Capabilities { #items })).expect("a resource's methods parse");
+    let mut held: Vec<Vec<ImplItem>> = CAPABILITIES.iter().map(|_| Vec::new()).collect();
+    let mut own = Vec::new();
+    for item in block.items {
+        let ImplItem::Fn(function) = &item else {
+            panic!("a resource's capabilities hold methods alone");
+        };
+        let name = function.sig.ident.to_string();
+        if RESOURCE_METHODS.contains(&name.as_str()) {
+            own.push(item);
+            continue;
+        }
+        let index = CAPABILITIES
+            .iter()
+            .position(|capability| capability.methods.contains(&name.as_str()))
+            .unwrap_or_else(|| panic!("`{name}` is no method of a resource's capabilities"));
+        held[index].push(item);
+    }
+    let mut impls = TokenStream::new();
+    let mut accessors = Vec::new();
+    for (capability, items) in CAPABILITIES.iter().zip(held) {
+        if items.is_empty() && capability.is_optional {
+            continue;
+        }
+        let name = Ident::new(capability.name, Span::call_site());
+        let accessor = Ident::new(capability.accessor, Span::call_site());
+        let by_user = capability.is_by_user.then(|| quote!(<#user>));
+        impls.extend(quote! {
+            impl ::halogen::#name #by_user for #target {
+                #(#items)*
+            }
+        });
+        accessors.push(match capability.is_optional {
+            true => quote! {
+                fn #accessor(&self) -> ::core::option::Option<&dyn ::halogen::#name #by_user> {
+                    ::core::option::Option::Some(self)
+                }
+            },
+            false => quote! {
+                fn #accessor(&self) -> &dyn ::halogen::#name #by_user {
+                    self
+                }
+            },
+        });
+    }
+    quote! {
+        impl ::halogen::Resource<#user> for #target {
+            #(#accessors)*
+            #(#own)*
+        }
+
+        #impls
     }
 }
 
@@ -369,7 +632,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::IndexRecords> {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
-                let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "index");
+                let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "index");
                 #authorize_view_any
                 let query = ::halogen::macro_support::validate_filters(&self.table, query).await?;
                 trace.query(paginate(self, query, &narrowing, user, scope)).await
@@ -385,10 +648,10 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 let table = self.table.visible_to(user).await?;
                 // A guest runs no action.
                 let actions = match user {
-                    ::core::option::Option::Some(user) => ::halogen::Resource::<#user>::table_actions_for(self, user).await?,
+                    ::core::option::Option::Some(user) => ::halogen::ResourceSchema::<#user>::table_actions_for(self, user).await?,
                     ::core::option::Option::None => ::core::default::Default::default(),
                 };
-                let mut schema = ::halogen::Resource::<#user>::schema(self);
+                let mut schema = ::halogen::ResourceSchema::<#user>::declared(self);
                 schema.table = ::halogen::schema::Table {
                     record_actions: actions.record_actions,
                     toolbar_actions: actions.toolbar_actions,
@@ -411,7 +674,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
         ) -> ::halogen::macro_support::BoxFuture<'a, u64> {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
-                let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "index");
+                let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "index");
                 #authorize_view_any
                 let table = self.table.visible_to(user).await?;
                 let query = ::halogen::macro_support::validate_filters(&table, client_query(&table, query)).await?;
@@ -429,7 +692,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
         ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::std::string::String>> {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
-                let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "index");
+                let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "index");
                 #authorize_view_any
                 let meta = <ResourceModel as ::laravel::model::Model>::META;
                 let table = self.table.visible_to(::core::option::Option::Some(user)).await?;
@@ -486,7 +749,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                     return ::core::result::Result::Err(::laravel::abort(403));
                 }
                 let scope = self.current_scope();
-                let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "view");
+                let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "view");
                 let mut model = trace.query(find(user, key, scope)).await?;
                 trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::View)).await?.authorize()?;
                 if let ::core::option::Option::Some(infolist) = &self.infolist {
@@ -509,7 +772,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
                 // The expansion belongs to the list, so it shows what the list may.
-                let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "index");
+                let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "index");
                 #authorize_view_any
                 let table = self.table.visible_to(user).await?;
                 let model = trace.query(find(user, key, scope)).await?;
@@ -535,7 +798,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::schema::EntryStates> {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
-                let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "view");
+                let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "view");
                 let mut model = trace.query(find(user, key, scope)).await?;
                 trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::View)).await?.authorize()?;
                 let ::core::option::Option::Some(infolist) = &self.infolist else {
@@ -558,7 +821,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::FormRecord> {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
-                let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "edit");
+                let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "edit");
                 let model = trace.query(find(user, key, scope)).await?;
                 trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::Update)).await?.authorize()?;
                 let can_view = trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::View)).await?.allowed();
@@ -697,26 +960,27 @@ mod tests {
     use crate::resource::mode::resource_mode;
 
     #[test]
-    fn the_impl_holds_the_methods_of_its_kind_and_of_every_resource() {
+    fn each_method_lands_in_the_impl_of_its_capability() {
         let none = quote!();
+        let value = quote!(::core::default::Default::default());
         let user: syn::Path = syn::parse_quote!(User);
         let args = Args::parse(quote!(model = Post, policy = PostPolicy)).unwrap();
         let context = Context {
             resource: &quote::format_ident!("PostResource"),
             model: &args.model,
             user: &user,
-            labels: &none,
-            database_transactions: &none,
-            navigation_icon: &none,
+            labels: &value,
+            database_transactions: &value,
+            navigation_icon: &value,
             delete_using: None,
         };
         let mode = resource_mode(&args, &context, &none);
         let navigation = Navigation {
-            icon: none.clone(),
-            group: none.clone(),
-            sort: none.clone(),
+            icon: value.clone(),
+            group: value.clone(),
+            sort: value.clone(),
             should_register: true,
-            badge: none.clone(),
+            badge: value.clone(),
         };
         let parts = ResourceImpl {
             user: &user,
@@ -727,35 +991,39 @@ mod tests {
             relationship_types: &[],
             link_types: &[],
             child_types: &[],
-            title_column: &none,
+            title_column: &value,
             filter_relationship_options: &none,
             capabilities: &quote!(
-                fn exported_capability() {}
+                fn export_file_disk(&self) -> Option<&str> {
+                    None
+                }
             ),
-            create_action_using: &none,
-            page_methods: &quote!(
-                fn page_method() {}
-            ),
+            create_action_using: &value,
+            page_methods: &none,
         };
         let code = resource_impl(
             &parts,
-            &quote!(impl ::halogen::Resource<User> for PostResource),
+            &quote!(PostResource),
             &quote!("posts"),
-            &none,
+            &value,
             &quote!(
-                fn kind_method() {}
+                fn is_simple(&self) -> bool {
+                    true
+                }
             ),
         )
         .to_string();
         for expected in [
-            "impl :: halogen :: Resource < User > for PostResource { fn slug (& self) -> & str { \"posts\" } fn kind_method () { }",
+            "fn identity (& self) -> & dyn :: halogen :: ResourceIdentity < User > { self }",
+            "fn exports (& self) -> :: core :: option :: Option < & dyn :: halogen :: ResourceExports < User > > { :: core :: option :: Option :: Some (self) }",
+            "impl :: halogen :: ResourceIdentity < User > for PostResource { fn slug (& self) -> & str { \"posts\" } fn labels",
+            "fn is_simple (& self) -> bool { true }",
+            "impl :: halogen :: ResourceNavigation < User > for PostResource",
             "fn should_register_navigation (& self) -> bool { true }",
-            "fn record_options < 'a >",
-            "fn exported_capability () { } fn find_key",
-            "fn relation_managers",
-            "fn page_method () { } fn owner",
+            "impl :: halogen :: ResourceExports < User > for PostResource { fn export_file_disk",
         ] {
             assert!(code.contains(expected), "{expected} in {code}");
         }
+        assert!(!code.contains("ResourceImports"), "{code}");
     }
 }

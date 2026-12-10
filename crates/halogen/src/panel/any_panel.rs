@@ -121,7 +121,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         let search = self.global_search.as_ref()?;
         self.resources
             .iter()
-            .any(|resource| resource.is_globally_searchable())
+            .any(|resource| resource.global_search().is_some())
             .then(|| schema::GlobalSearch {
                 debounce: u64::try_from(search.debounce.as_millis()).unwrap_or(u64::MAX),
                 key_bindings: search.key_bindings.clone(),
@@ -290,7 +290,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         };
         self.resources
             .iter()
-            .find(|r| r.slug() == path && r.parent_model().is_none())
+            .find(|r| r.identity().slug() == path && r.identity().parent_model().is_none())
             .ok_or_else(|| laravel::abort(404))
     }
 
@@ -298,19 +298,21 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
     pub(crate) fn find_nested(&self, parent: &dyn Resource<U>, slug: &str) -> Option<&Arc<dyn Resource<U>>> {
         self.resources
             .iter()
-            .find(|r| r.slug() == slug && r.parent_model() == Some(parent.model()))
+            .find(|r| r.identity().slug() == slug && r.identity().parent_model() == Some(parent.identity().model()))
     }
 
     /// The resource of the model whose `TypeId` is `model` nested under `parent`'s records.
     pub(crate) fn nested_resource_of(&self, parent: &dyn Resource<U>, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {
         self.resources
             .iter()
-            .find(|r| r.model() == model && r.parent_model() == Some(parent.model()))
+            .find(|r| r.identity().model() == model && r.identity().parent_model() == Some(parent.identity().model()))
     }
 
     /// The panel's resource of the model whose `TypeId` is `model`.
     pub(crate) fn resource_of(&self, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {
-        self.resources.iter().find(|resource| resource.model() == model)
+        self.resources
+            .iter()
+            .find(|resource| resource.identity().model() == model)
     }
 
     /// The resources of the related models of `resource`'s relationships that the panel has, by
@@ -318,16 +320,17 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
     /// a write may choose. Those of the relationship selects in its lists' items follow, by the
     /// select's name in its item.
     pub(crate) fn related_resources(&self, resource: &dyn Resource<U>) -> Vec<(&'static str, &dyn Resource<U>)> {
-        let items: Vec<(&'static str, TypeId)> = item_form_fields(resource.form_fields())
+        let items: Vec<(&'static str, TypeId)> = item_form_fields(resource.schema().form_fields())
             .into_iter()
             .filter_map(|(_, field)| Some((field.name(), field.relationship()?.model()?)))
             .collect();
         resource
+            .identity()
             .relationships()
             .into_iter()
             .chain(items)
             .filter_map(|(field, model)| {
-                let related = self.resources.iter().find(|r| r.model() == model)?;
+                let related = self.resources.iter().find(|r| r.identity().model() == model)?;
                 Some((field, &**related))
             })
             .collect()
@@ -337,10 +340,11 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
     /// relation, whose query scopes and policies bound the related records that the View page shows.
     pub(crate) fn entry_resources(&self, resource: &dyn Resource<U>) -> Vec<(&'static str, &dyn Resource<U>)> {
         resource
+            .identity()
             .entry_relations()
             .into_iter()
             .filter_map(|(relation, model)| {
-                let related = self.resources.iter().find(|r| r.model() == model)?;
+                let related = self.resources.iter().find(|r| r.identity().model() == model)?;
                 Some((relation, &**related))
             })
             .collect()
@@ -360,7 +364,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
             .into_iter()
             .find(|(name, _)| *name == field);
         match related {
-            Some((_, related)) if related.can_view_any(Some(user)).await? => Ok(Some(related)),
+            Some((_, related)) if related.authorization().can_view_any(Some(user)).await? => Ok(Some(related)),
             _ => Ok(None),
         }
     }

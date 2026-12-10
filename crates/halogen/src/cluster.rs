@@ -60,7 +60,7 @@ pub trait Cluster: Send + Sync + 'static {
 }
 
 /// The cluster that a resource or a page joins, with its type erased, which
-/// [`Resource::cluster`](crate::Resource::cluster) and
+/// [`ResourceIdentity::cluster`](crate::ResourceIdentity::cluster) and
 /// [`PanelPage::CLUSTER`](crate::PanelPage::CLUSTER) give.
 #[derive(Clone, Copy)]
 pub struct ClusterInfo {
@@ -258,7 +258,12 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
     let resources = panel
         .resources
         .iter()
-        .filter(|resource| resource.cluster().is_some_and(|cluster| cluster.slug == slug))
+        .filter(|resource| {
+            resource
+                .identity()
+                .cluster()
+                .is_some_and(|cluster| cluster.slug == slug)
+        })
         .map(|resource| Member::Resource(&**resource));
     let pages = panel
         .pages
@@ -269,15 +274,17 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
     for member in resources.chain(pages) {
         let item = match member {
             Member::Resource(resource) => {
-                if !resource.should_register_navigation() || !resource.can_view_any(Some(user)).await? {
+                if !resource.navigation().should_register_navigation()
+                    || !resource.authorization().can_view_any(Some(user)).await?
+                {
                     continue;
                 }
-                let path = resource.slug();
+                let path = resource.identity().slug();
                 (
-                    resource.navigation_sort(),
+                    resource.navigation().navigation_sort(),
                     schema::SubNavigationItem {
-                        label: resource.navigation_label().to_owned(),
-                        icon: resource.navigation_icon(),
+                        label: resource.navigation().navigation_label().to_owned(),
+                        icon: resource.navigation().navigation_icon(),
                         url: panel.url(&format!("/{path}")),
                         is_active: active == Some(path),
                     },
@@ -329,7 +336,7 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     let clusters = panel
         .resources
         .iter()
-        .filter_map(|resource| resource.cluster())
+        .filter_map(|resource| resource.identity().cluster())
         .chain(panel.pages.iter().filter_map(|page| page.cluster()));
     for cluster in clusters {
         match seen.iter().find(|other| other.slug == cluster.slug) {
@@ -352,22 +359,25 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
         }
     }
     for resource in &panel.resources {
-        let Some(cluster) = resource.cluster() else { continue };
-        if resource.parent_model().is_some() {
+        let Some(cluster) = resource.identity().cluster() else {
+            continue;
+        };
+        if resource.identity().parent_model().is_some() {
             problems.push(format!(
                 "the resource `{}` is nested under a parent's records and joins the cluster `{}`: its pages \
                  live under its parent record, so let its parent join the cluster instead",
-                resource.slug(),
+                resource.identity().slug(),
                 cluster.name()
             ));
         } else if resource
+            .identity()
             .slug()
             .split_once('/')
             .is_none_or(|(prefix, _)| prefix != cluster.slug)
         {
             problems.push(format!(
                 "the resource `{}` joins the cluster `{}`, whose resources' slugs start with `{}/`",
-                resource.slug(),
+                resource.identity().slug(),
                 cluster.name(),
                 cluster.slug
             ));

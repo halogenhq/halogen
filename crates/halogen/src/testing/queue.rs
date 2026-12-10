@@ -83,12 +83,17 @@ impl QueueAssertions for QueueFake {
 
     #[track_caller]
     fn queued_run<R: Resource<U> + QueuedActions + Default, U>(&self) -> (Vec<R::Job>, R::Finished) {
-        let prefix = format!("{BATCH_PREFIX}{}.", R::default().slug());
+        let prefix = format!("{BATCH_PREFIX}{}.", R::default().identity().slug());
         let batch = self
             .batches()
             .into_iter()
             .rfind(|batch| batch.name().is_some_and(|name| name.starts_with(&prefix)))
-            .unwrap_or_else(|| panic!("expected a queued run of an action of `{}`", R::default().slug()));
+            .unwrap_or_else(|| {
+                panic!(
+                    "expected a queued run of an action of `{}`",
+                    R::default().identity().slug()
+                )
+            });
         let jobs = batch.jobs();
         let runs = (0..jobs.len())
             .map(|index| {

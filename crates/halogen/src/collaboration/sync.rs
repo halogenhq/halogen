@@ -64,7 +64,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     let (drafts, resource, key) = join(&panel, &user, &slug, &record, &field).await?;
     let document = Document {
         panel: &panel.path,
-        resource: resource.slug(),
+        resource: resource.identity().slug(),
         key: &key,
         field: &field,
     };
@@ -100,7 +100,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     yrs::encode_state_vector_from_update_v1(&update).map_err(|_| invalid())?;
     let document = Document {
         panel: &panel.path,
-        resource: resource.slug(),
+        resource: resource.identity().slug(),
         key: &key,
         field: &field,
     };
@@ -186,14 +186,14 @@ pub(crate) async fn channel_access<U: PanelUser, I: PanelId>(
     let Some(found) = panel
         .resources
         .iter()
-        .find(|candidate| segment(candidate.slug()) == resource)
+        .find(|candidate| segment(candidate.identity().slug()) == resource)
     else {
         return Ok(false);
     };
-    let Some(record) = found.route_key_of(&user, &key).await? else {
+    let Some(record) = found.identity().route_key_of(&user, &key).await? else {
         return Ok(false);
     };
-    let joined = join(&panel, &user, found.slug(), &record, &field).await;
+    let joined = join(&panel, &user, found.identity().slug(), &record, &field).await;
     Ok(joined.is_ok_and(|(_, _, joined)| joined == key))
 }
 
@@ -213,7 +213,7 @@ pub(crate) async fn join<'a, U: PanelUser>(
 ) -> laravel::Result<(&'a dyn PanelDrafts, &'a dyn Resource<U>, String)> {
     let drafts = panel.collaboration_drafts.as_ref().ok_or_else(|| laravel::abort(404))?;
     let resource = &**panel.find(slug)?;
-    let fields = resource.form_fields();
+    let fields = resource.schema().form_fields();
     let editor = fields
         .iter()
         .copied()
@@ -228,11 +228,11 @@ pub(crate) async fn join<'a, U: PanelUser>(
         record: values,
         locked_form,
         ..
-    } = resource.edit_record(user, record).await?;
+    } = resource.reads().edit_record(user, record).await?;
     if locked_form.is_some() {
         return Err(laravel::abort(403));
     }
-    let (_, access) = resource.form_for(user).await?;
+    let (_, access) = resource.schema().form_for(user).await?;
     if !is_open(&fields, values.as_object().unwrap_or(&Map::new()), &access, field) {
         return Err(laravel::abort(403));
     }
@@ -302,7 +302,7 @@ pub(crate) async fn settle_attachments<U>(panel: &AnyPanel<U>, resource: &dyn Re
     for (field, attachments) in &documents {
         let document = Document {
             panel: &panel.path,
-            resource: resource.slug(),
+            resource: resource.identity().slug(),
             key: &key,
             field,
         };

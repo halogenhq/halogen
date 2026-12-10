@@ -47,8 +47,9 @@ pub async fn store<U: PanelUser, I: PanelId>(
     Valid(input): Valid<StoreImport>,
 ) -> laravel::Result<Redirect> {
     let resource = panel.find(&slug)?;
-    let importer = resource.importer().ok_or_else(|| laravel::abort(404))?;
-    if !resource.can(&user, ResourceAbility::Import).await? {
+    let imports = resource.imports().ok_or_else(|| laravel::abort(404))?;
+    let importer = imports.importer().ok_or_else(|| laravel::abort(404))?;
+    if !resource.authorization().can(&user, ResourceAbility::Import).await? {
         return Err(laravel::abort(403));
     }
     throttle(&panel, &format!("halogen.imports:{}", owner(&user)), START_LIMIT).await?;
@@ -81,7 +82,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
         .await
         .map_err(|error| laravel::Error::msg(error.to_string()))?
         .map_err(refused)?;
-    let schema = resource.schema().table.importer.unwrap_or_default();
+    let schema = resource.schema().declared().table.importer.unwrap_or_default();
     let mapping = importer
         .map(&headers, &input.mapping.unwrap_or_default(), &schema)
         .map_err(|missing| {
@@ -100,7 +101,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
     let count = rows.len();
     let files_disk = panel.files_disk.as_deref();
     let import = QueuedImport::store(&slug, &user, importer, files_disk, headers, mapping, rows).await?;
-    resource.queue_import(&user, import).await?;
+    imports.queue_import(&user, import).await?;
     dispatch_security(ImportStarted {
         panel: panel.path.to_string(),
         resource: slug,
@@ -142,11 +143,14 @@ pub mod example {
         Params(Segments(slug)): Params<Segments<String>>,
     ) -> laravel::Result<Response> {
         let resource = panel.find(&slug)?;
-        let importer = resource.importer().ok_or_else(|| laravel::abort(404))?;
-        if !resource.can(&user, ResourceAbility::Import).await? {
+        let importer = resource
+            .imports()
+            .and_then(|imports| imports.importer())
+            .ok_or_else(|| laravel::abort(404))?;
+        if !resource.authorization().can(&user, ResourceAbility::Import).await? {
             return Err(laravel::abort(403));
         }
-        let labels = resource.schema().table.importer.unwrap_or_default();
+        let labels = resource.schema().declared().table.importer.unwrap_or_default();
         Ok(
             Download::new(format!("{slug}-example.csv"), importer.example_csv(&labels))
                 .content_type(ExportFormat::Csv.content_type())
@@ -180,15 +184,15 @@ pub mod failures {
         Params(Segments((slug, import))): Params<Segments<(String, String)>>,
     ) -> laravel::Result<Response> {
         let resource = panel.find(&slug)?;
-        let Some(importer) = resource.importer() else {
+        let Some(importer) = resource.imports().and_then(|imports| imports.importer()) else {
             return Err(laravel::abort(404));
         };
-        if !is_id(&import) || !resource.can(&user, ResourceAbility::Import).await? {
+        if !is_id(&import) || !resource.authorization().can(&user, ResourceAbility::Import).await? {
             return Err(laravel::abort(404));
         }
         let path = file_path(
             &origin_owner(&owner(&user), &Origin::current()),
-            resource.slug(),
+            resource.identity().slug(),
             &failures_name(&import),
         );
         let files_disk = importer.file_disk().or(panel.files_disk.as_deref());

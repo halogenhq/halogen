@@ -171,7 +171,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     })
 }
 
-/// The items of a resource's expansion that answer `Resource::activity_subject`: the policy's
+/// The items of a resource's expansion that answer `ResourceActivityLog::activity_subject`: the policy's
 /// `view_activity`, or `view` that stands for a missing one, as `share_views` is picked.
 pub fn resource_items(policy: &Path, user: &Path) -> TokenStream {
     quote! {
@@ -239,19 +239,9 @@ pub fn resource_items(policy: &Path, user: &Path) -> TokenStream {
     }
 }
 
-/// The methods of a resource's `Resource` implementation that the activity log reads its records
-/// through.
-pub fn resource_methods(user: &Path, without_activity_log: bool) -> TokenStream {
-    let has_activity_log = without_activity_log.then(|| {
-        quote! {
-            fn has_activity_log(&self) -> bool {
-                false
-            }
-        }
-    });
+/// The methods of a resource's activity log capability, through which the log reads its records.
+pub fn resource_methods(user: &Path) -> TokenStream {
     quote! {
-        #has_activity_log
-
         fn activity_subject<'a>(
             &'a self,
             user: &'a #user,
@@ -441,13 +431,12 @@ mod tests {
     }
 
     #[test]
-    fn a_resource_without_the_log_says_so() {
-        let tokens = resource_methods(&syn::parse_quote!(User), true).to_string();
+    fn a_resource_reads_its_timelines_through_the_policy() {
+        let tokens = resource_methods(&syn::parse_quote!(User)).to_string();
+        assert!(tokens.contains("fn activity_subject"), "{tokens}");
         assert!(
-            tokens.contains("fn has_activity_log (& self) -> bool { false }"),
+            tokens.contains("view_activity_access (scope , user , & model)"),
             "{tokens}"
         );
-        let tokens = resource_methods(&syn::parse_quote!(User), false).to_string();
-        assert!(!tokens.contains("fn has_activity_log"), "{tokens}");
     }
 }

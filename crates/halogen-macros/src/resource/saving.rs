@@ -314,7 +314,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                 ::std::boxed::Box::pin(async move {
                     let scope = self.current_scope();
                     let action = if imported.is_some() { "import" } else { "store" };
-                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action);
+                    let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), action);
                     let imported = imported.unwrap_or_default();
                     #authorize_create
                     let mut files = ::halogen::form::StoredFiles::default();
@@ -333,7 +333,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                             .await?;
                         #take_extra_input
                         files = form
-                            .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::None, ::core::option::Option::None)
+                            .store_files(&self.form, ::halogen::ResourceIdentity::<#user>::slug(self), ::core::option::Option::None, ::core::option::Option::None)
                             .await?;
                         #take_links
                         #take_children
@@ -349,7 +349,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         let (panel, actor) = ::halogen::macro_support::origin(user)?;
                         ::laravel::event::dispatch(::halogen::events::RecordCreated {
                             panel,
-                            resource: ::std::string::String::from(::halogen::Resource::<#user>::slug(self)),
+                            resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
                             key: key_value(&record)?,
                             actor,
                             changes,
@@ -383,7 +383,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                     #take_version
                     let scope = self.current_scope();
                     let action = if imported.is_some() { "import" } else { "update" };
-                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action);
+                    let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), action);
                     let imported = imported.unwrap_or_default();
                     let mut record = trace.query(find(user, key, scope)).await?;
                     trace.authorize(allows(scope, user, &record, ::halogen::RecordAbility::Update)).await?.authorize()?;
@@ -410,7 +410,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         #take_extra_input
                         let stored = to_json(&record)?;
                         files = form
-                            .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::Some(&stored), ::core::option::Option::Some(&key_value(&record)?))
+                            .store_files(&self.form, ::halogen::ResourceIdentity::<#user>::slug(self), ::core::option::Option::Some(&stored), ::core::option::Option::Some(&key_value(&record)?))
                             .await?;
                         #take_links
                         #take_children
@@ -429,7 +429,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                             let (panel, actor) = ::halogen::macro_support::origin(user)?;
                             ::laravel::event::dispatch(::halogen::events::RecordUpdated {
                                 panel,
-                                resource: ::std::string::String::from(::halogen::Resource::<#user>::slug(self)),
+                                resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
                                 key: key_value(&record)?,
                                 actor,
                                 changes,

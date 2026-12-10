@@ -68,7 +68,7 @@ pub(super) async fn selected_keys<U: PanelUser>(
     run: &BulkActionRun,
     query: &str,
 ) -> laravel::Result<Option<Vec<String>>> {
-    let max = resource.schema().table.max_selectable_records;
+    let max = resource.schema().declared().table.max_selectable_records;
     selected_up_to(panel, user, resource, (run, max), query).await
 }
 
@@ -117,11 +117,12 @@ pub async fn store<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
     super::resources::refuse_read_only(&**resource, &user, &action, super::resources::Run::Selection).await?;
-    let table = resource.schema().table;
+    let table = resource.schema().declared().table;
     let (run, request) = input.into_parts();
     let related = panel.related_resources(&**resource);
     if Precognition::current().is_some() {
         let validated = resource
+            .actions()
             .run_bulk_action(
                 &user,
                 &action,
@@ -159,6 +160,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
         // A run on no record validates the input and counts the run against the rate limit; the
         // queue's jobs then run it on the selected records, which the selection freezes.
         resource
+            .actions()
             .run_bulk_action(
                 &user,
                 &action,
@@ -170,10 +172,11 @@ pub async fn store<U: PanelUser, I: PanelId>(
             )
             .await?;
         let queued = QueuedRun::bulk(&user, (&slug, &action, &definition.label), keys, versions, run.input);
-        resource.queue_run(&user, queued).await?;
+        resource.actions().queue_run(&user, queued).await?;
         return queued_response(&panel, &definition.label, request.header("referer"));
     }
     let outcome = resource
+        .actions()
         .run_bulk_action(
             &user,
             &action,
@@ -193,7 +196,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
     // A delete on a resource that soft-deletes its records is undone by restoring them, from a toast
     // that stays until the user closes it. The undo names the resource by its whole slug, under its
     // cluster's path too, as its write events do.
-    let slug = resource.slug();
+    let slug = resource.identity().slug();
     let undo = match action == BuiltinActionName::Delete.as_str() {
         true => {
             let deleted: Vec<String> = ran.iter().map(|key| (*key).to_owned()).collect();

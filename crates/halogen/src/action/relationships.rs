@@ -63,7 +63,7 @@ impl<'a, U: 'static> Relationships<'a, U> {
     pub fn for_action(mut self, action: &str) -> Self {
         self.uploads = self
             .resource
-            .map(|resource| UploadTarget::ResourceAction(resource.slug().to_owned(), action.to_owned()));
+            .map(|resource| UploadTarget::ResourceAction(resource.identity().slug().to_owned(), action.to_owned()));
         self
     }
 
@@ -116,6 +116,7 @@ impl<'a, U: 'static> Relationships<'a, U> {
                 Some(value) => std::slice::from_ref(value),
             };
             let options = resource
+                .reads()
                 .relationship_options_for(user, select.name, *related, values)
                 .await?;
             if !options.iter().all(Option::is_some) {
@@ -153,6 +154,7 @@ impl<U: 'static> Relationships<'_, U> {
                 value => std::slice::from_ref(value),
             };
             let options = resource
+                .reads()
                 .relationship_options_for(user, select.name, *related, keys)
                 .await?
                 .into_iter()

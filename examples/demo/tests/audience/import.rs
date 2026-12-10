@@ -287,7 +287,7 @@ async fn a_chunk_that_runs_again_after_its_worker_stopped_skips_the_rows_that_it
     let moderator = staff(Role::Moderator).await?;
     let notifications = notification::fake();
     let resource = SubscriberResource::default();
-    let importer = halogen::Resource::<User>::importer(&resource).expect("the subscribers import");
+    let importer = halogen::ResourceImports::<User>::importer(&resource).expect("the subscribers import");
     let rows = (0..150)
         .map(|index| vec![format!("reader{index}@example.com"), "Reader".to_owned()])
         .collect();
@@ -349,7 +349,7 @@ async fn an_import_that_stopped_when_its_moderator_left_the_audience_goes_on_onc
     let mut moderator = staff(Role::Moderator).await?;
     let notifications = notification::fake();
     let resource = SubscriberResource::default();
-    let importer = halogen::Resource::<User>::importer(&resource).expect("the subscribers import");
+    let importer = halogen::ResourceImports::<User>::importer(&resource).expect("the subscribers import");
     let rows = (0..150)
         .map(|index| vec![format!("reader{index}@example.com"), "Reader".to_owned()])
         .collect();

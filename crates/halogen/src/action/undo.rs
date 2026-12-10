@@ -185,14 +185,14 @@ pub(crate) async fn offer<U: PanelUser>(
         let Some(key) = option_text(&write.key) else {
             continue;
         };
-        let Some(key) = resource.route_key_of(user, &key).await? else {
+        let Some(key) = resource.identity().route_key_of(user, &key).await? else {
             continue;
         };
         if !ran(&key) || !seen.insert(key.clone()) {
             continue;
         }
         // A record that the user may no longer edit has no undo to offer.
-        match resource.edit_record(user, &key).await {
+        match resource.reads().edit_record(user, &key).await {
             Ok(_) => {}
             Err(error) if error.status().is_client_error() => continue,
             Err(error) => return Err(error),
@@ -228,10 +228,10 @@ pub(crate) async fn offer_restore<U: PanelUser>(
     slug: &str,
     deleted: &[String],
 ) -> laravel::Result<Option<NotificationAction>> {
-    if !resource.soft_deletes() {
+    let Some(writes) = resource.writes().filter(|writes| writes.soft_deletes()) else {
         return Ok(None);
-    }
-    let restores = resource.restorable(user, deleted).await?;
+    };
+    let restores = writes.restorable(user, deleted).await?;
     if restores.is_empty() {
         return Ok(None);
     }
@@ -266,7 +266,7 @@ pub(crate) async fn take<U: PanelUser>(user: &U, slug: &str, id: &str) -> larave
 /// alone, under the policy's `update`, the fields' rules and the version that the run left: a record
 /// that changed since keeps its values, unless the resource checks no versions. A delete's undo
 /// restores each of its records instead, under the policy's `restore`. Run it in one transaction (see
-/// [`Resource::transaction`]).
+/// [`ResourceIdentity::transaction`](crate::ResourceIdentity::transaction)).
 pub(crate) async fn restore<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
@@ -274,13 +274,14 @@ pub(crate) async fn restore<U: PanelUser>(
     related: &[(&str, &dyn Resource<U>)],
     undone: &mut Undone,
 ) -> laravel::Result<()> {
+    let writes = resource.writes().ok_or_else(|| laravel::abort(404))?;
     for record in pending.records {
         save_alone(record.previous.keys().cloned().collect());
         let mut input = record.previous;
         if !record.version.is_null() {
             input.insert("version".into(), record.version);
         }
-        match resource.update(user, &record.key, input, related, true).await {
+        match writes.update(user, &record.key, input, related, true).await {
             Ok(Update::Saved(_)) => undone.restored += 1,
             Ok(Update::Conflict(_)) => undone.kept += 1,
             Err(error) if error.status().is_client_error() => undone.refused += 1,
@@ -288,7 +289,7 @@ pub(crate) async fn restore<U: PanelUser>(
         }
     }
     for key in pending.restores {
-        match resource.restore(user, &key).await {
+        match writes.restore(user, &key).await {
             Ok(()) => undone.restored += 1,
             Err(error) if error.status().is_client_error() => undone.refused += 1,
             Err(error) => return Err(error),

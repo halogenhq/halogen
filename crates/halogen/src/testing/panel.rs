@@ -175,7 +175,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// whose route key is `key`: `under::<MeetupResource>(meetup.id).index::<AgendaItemResource>()`
     /// lists the meetup's agenda at `/admin/meetups/1/agenda-items`.
     pub fn under<P: Resource<U> + Default>(mut self, key: impl Display) -> Self {
-        self.parent = format!("/{}/{}", P::default().slug(), key_segment(&key.to_string()));
+        self.parent = format!("/{}/{}", P::default().identity().slug(), key_segment(&key.to_string()));
         self
     }
 
@@ -318,7 +318,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// The URL of the resource's create page, such as `/admin/posts/create`, or, for a simple
     /// resource, of its list with the create modal open, such as `/admin/tags?create=1`.
     pub fn create_url<R: Resource<U> + Default>(&self) -> String {
-        match R::default().is_simple() {
+        match R::default().identity().is_simple() {
             true => self.modal_url::<R>("create", "1"),
             false => self.url::<R>("/create"),
         }
@@ -333,7 +333,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// or, for a simple resource, of its list with the record's edit modal open, such as
     /// `/admin/tags?edit=1`.
     pub fn edit_url<R: Resource<U> + Default>(&self, key: impl Display) -> String {
-        match R::default().is_simple() {
+        match R::default().identity().is_simple() {
             true => self.modal_url::<R>("edit", &key.to_string()),
             false => self.record_url::<R>(key, "/edit"),
         }
@@ -381,7 +381,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             .expect("the body is an object")
             .extend(choice.into_body());
         self.app
-            .post(format!("{}/{}/exports", self.path, R::default().slug()))
+            .post(format!("{}/{}/exports", self.path, R::default().identity().slug()))
             .json(body)
     }
 
@@ -725,8 +725,14 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     {
         let relation = M::default().relationship();
         let resource = R::default();
-        let record = format!("{}/{}/{}", self.path, resource.slug(), key_segment(&key.to_string()));
+        let record = format!(
+            "{}/{}/{}",
+            self.path,
+            resource.identity().slug(),
+            key_segment(&key.to_string())
+        );
         let is_page = resource
+            .schema()
             .relation_managers()
             .iter()
             .any(|registered| registered.is_page() && registered.manager().relationship() == relation);
@@ -746,7 +752,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         format!(
             "{}/{}/{}/{page}",
             self.path,
-            R::default().slug(),
+            R::default().identity().slug(),
             key_segment(&key.to_string())
         )
     }
@@ -851,7 +857,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
 
     /// The URL of the list's saved views, with `path` after it, without the query string.
     fn saved_views_url<R: Resource<U> + Default>(&self, path: &str) -> String {
-        format!("{}/{}/saved-views{path}", self.path, R::default().slug())
+        format!("{}/{}/saved-views{path}", self.path, R::default().identity().slug())
     }
 
     pub(super) fn record_url<R: Resource<U> + Default>(&self, key: impl Display, path: &str) -> String {
@@ -867,14 +873,14 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             "{}{}/{}?{}",
             self.path,
             self.parent,
-            R::default().slug(),
+            R::default().identity().slug(),
             query.finish()
         )
     }
 
     fn url<R: Resource<U> + Default>(&self, path: &str) -> String {
         let resource = R::default();
-        let mut url = format!("{}{}/{}{path}", self.path, self.parent, resource.slug());
+        let mut url = format!("{}{}/{}{path}", self.path, self.parent, resource.identity().slug());
         if !self.query.is_empty() {
             url.push('?');
             url.push_str(&self.query);

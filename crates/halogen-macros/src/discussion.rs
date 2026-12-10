@@ -244,7 +244,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     })
 }
 
-/// The items of a resource's expansion that answer `Resource::discussion`: the policy's `discuss`,
+/// The items of a resource's expansion that answer `ResourceDiscussions::discussion`: the policy's `discuss`,
 /// or the read access, `view` or else `update`, that stands for a missing one, and its
 /// `moderate_discussion`, or the denial that stands for a missing one.
 pub fn resource_items(policy: &Path, user: &Path) -> TokenStream {
@@ -340,13 +340,9 @@ pub fn resource_items(policy: &Path, user: &Path) -> TokenStream {
     }
 }
 
-/// The methods of a resource's `Resource` implementation that its records' discussions read.
+/// The methods of a resource's discussions capability, which its records' discussions read.
 pub fn resource_methods(user: &Path) -> TokenStream {
     quote! {
-        fn has_discussions(&self) -> bool {
-            true
-        }
-
         fn discussion<'a>(
             &'a self,
             user: &'a #user,
@@ -382,7 +378,7 @@ pub fn resource_methods(user: &Path) -> TokenStream {
                 ::core::result::Result::Ok(::core::option::Option::Some(::halogen::discussions::RecordDiscussion {
                     key: ::halogen::activity_log::key_text(&key_value(&model)?),
                     route_key: route_key(&to_json(&model)?)?,
-                    title: ::halogen::Resource::<#user>::record_title(self, &model)?,
+                    title: ::halogen::ResourceIdentity::<#user>::record_title(self, &model)?,
                     can_view,
                     can_post,
                     can_moderate,

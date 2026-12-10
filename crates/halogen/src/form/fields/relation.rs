@@ -204,7 +204,7 @@ impl<M: 'static> Form<M> {
         let mut options = options.clone();
         options.set_search(search);
         options.set_except(record);
-        related.record_options(user, &options).await
+        related.reads().record_options(user, &options).await
     }
 
     /// The options of the records of `related` whose keys are `values`, among those that the
@@ -219,7 +219,7 @@ impl<M: 'static> Form<M> {
         values: &[Value],
     ) -> laravel::Result<Vec<Option<SelectOption>>> {
         match self.relationship(field) {
-            Some(options) => related.record_options_for(user, options, values).await,
+            Some(options) => related.reads().record_options_for(user, options, values).await,
             None => Ok(vec![None; values.len()]),
         }
     }

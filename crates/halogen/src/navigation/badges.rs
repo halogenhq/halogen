@@ -29,10 +29,10 @@ async fn item_badge<U: PanelUser>(
     ) {
         (Some(badge), _) => badge(user.clone()).await?,
         (None, Some(Found::Resource(resource))) => {
-            let Some(badge) = resource.navigation_badge(user) else {
+            let Some(badge) = resource.navigation().navigation_badge(user) else {
                 return Ok(None);
             };
-            if !resource.can_view_any(Some(user)).await? {
+            if !resource.authorization().can_view_any(Some(user)).await? {
                 return Ok(None);
             }
             badge.await?
@@ -72,16 +72,16 @@ pub(crate) async fn badges<U: PanelUser>(
         return Ok(badges);
     }
     for resource in &panel.resources {
-        if !resource.should_register_navigation()
-            || resource.cluster().is_some()
+        if !resource.navigation().should_register_navigation()
+            || resource.identity().cluster().is_some()
             || resource_type(panel, &**resource).is_some_and(|id| own_item(panel, id).is_some())
         {
             continue;
         }
-        let Some(badge) = resource.navigation_badge(user) else {
+        let Some(badge) = resource.navigation().navigation_badge(user) else {
             continue;
         };
-        if resource.can_view_any(Some(user)).await?
+        if resource.authorization().can_view_any(Some(user)).await?
             && let Some(Badge(badge)) = badge.await?
         {
             badges.insert(resource_url(panel, &**resource), badge);
@@ -123,14 +123,14 @@ pub(crate) async fn badges_prop<U: PanelUser>(
     let mut listeners = Vec::new();
     if crate::broadcast::is_connected(&panel) {
         for resource in &panel.resources {
-            if resource.should_register_navigation()
-                && resource.navigation_badge(&user).is_some()
-                && resource.can_view_any(Some(&user)).await?
+            if resource.navigation().should_register_navigation()
+                && resource.navigation().navigation_badge(&user).is_some()
+                && resource.authorization().can_view_any(Some(&user)).await?
             {
                 listeners.extend(crate::broadcast::records_listeners(
                     &panel.channel_path(),
                     tenant,
-                    resource.slug(),
+                    resource.identity().slug(),
                 )?);
             }
         }
@@ -151,7 +151,7 @@ pub(crate) fn has_badges<U: PanelUser>(panel: &AnyPanel<U>, user: &U, in_tenant:
     let has_badge = |item: &NavigationItem<U>| {
         item.badge.is_some()
             || match item.registered().and_then(|registered| find(panel, registered.id)) {
-                Some(Found::Resource(resource)) => resource.navigation_badge(user).is_some(),
+                Some(Found::Resource(resource)) => resource.navigation().navigation_badge(user).is_some(),
                 Some(Found::Page(page)) => page.navigation_badge(user).is_some(),
                 None => false,
             }
@@ -163,9 +163,9 @@ pub(crate) fn has_badges<U: PanelUser>(panel: &AnyPanel<U>, user: &U, in_tenant:
             .any(|(_, item)| has_badge(item));
     }
     panel.resources.iter().any(|resource| {
-        resource.should_register_navigation()
-            && resource.cluster().is_none()
-            && resource.navigation_badge(user).is_some()
+        resource.navigation().should_register_navigation()
+            && resource.identity().cluster().is_none()
+            && resource.navigation().navigation_badge(user).is_some()
     }) || panel.pages.iter().any(|page| {
         page.navigation().is_some()
             && page.cluster().is_none()

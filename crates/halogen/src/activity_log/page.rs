@@ -81,7 +81,7 @@ pub(crate) async fn table<U: PanelUser>(
         .map(|(event, key)| (event.to_owned(), panel.trans(key, &[])))
         .collect();
     for resource in &resources {
-        let schema = resource.schema();
+        let schema = resource.schema().declared();
         let actions = [
             &schema.table.record_actions,
             &schema.table.toolbar_actions,
@@ -115,8 +115,8 @@ pub(crate) async fn table<U: PanelUser>(
             SelectFilter::new(ActivityRow::resource)
                 .label(trans("activity.column.resource"))
                 .options(resources.iter().map(|resource| {
-                    let schema = resource.schema();
-                    (resource.slug().to_owned(), schema.navigation_label)
+                    let schema = resource.schema().declared();
+                    (resource.identity().slug().to_owned(), schema.navigation_label)
                 }))
                 .multiple(),
             SelectFilter::new(ActivityRow::event)
@@ -135,7 +135,7 @@ pub(crate) async fn table<U: PanelUser>(
 async fn listed<'a, U: PanelUser>(panel: &'a AnyPanel<U>, user: &U) -> laravel::Result<Vec<&'a Arc<dyn Resource<U>>>> {
     let mut listed = Vec::new();
     for resource in &panel.resources {
-        if resource.has_activity_log() && resource.can_view_any(Some(user)).await? {
+        if resource.activity_log().is_some() && resource.authorization().can_view_any(Some(user)).await? {
             listed.push(resource);
         }
     }
@@ -159,7 +159,10 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
         let resources = listed(&self.panel, user).await?;
         let mut query = ActivityQuery {
             panel: self.panel.path.to_string(),
-            resources: resources.iter().map(|resource| resource.slug().to_owned()).collect(),
+            resources: resources
+                .iter()
+                .map(|resource| resource.identity().slug().to_owned())
+                .collect(),
             without_record: true,
             record_key: asked.search.clone(),
             limit: CHUNK,
@@ -187,7 +190,9 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
                     (_, Some(ActivityReach::Gone)) if !is_under(&entry, tenant.as_deref()) => continue,
                     (Some(slug), Some(ActivityReach::Viewable { route_key })) => resources
                         .iter()
-                        .find(|resource| resource.slug() == slug && resource.parent_model().is_none())
+                        .find(|resource| {
+                            resource.identity().slug() == slug && resource.identity().parent_model().is_none()
+                        })
                         .map(|_| self.panel.url(&format!("/{slug}/{}", key_segment(&route_key)))),
                     _ => None,
                 };
@@ -196,7 +201,7 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
                     continue;
                 }
                 let narrowing = match entry.resource.as_deref().filter(|_| entry.record_key.is_some()) {
-                    Some(slug) => match resources.iter().find(|resource| resource.slug() == slug) {
+                    Some(slug) => match resources.iter().find(|resource| resource.identity().slug() == slug) {
                         Some(resource) => {
                             if !narrowings.contains_key(slug) {
                                 narrowings.insert(slug.to_owned(), Narrowing::of(&***resource, user).await?);
@@ -277,10 +282,14 @@ async fn reach<U: PanelUser>(
     }
     let mut reached: BTreeMap<(&str, String), ActivityReach> = BTreeMap::new();
     for (slug, keys) in keys {
-        let Some(resource) = resources.iter().find(|resource| resource.slug() == slug) else {
+        let Some(log) = resources
+            .iter()
+            .find(|resource| resource.identity().slug() == slug)
+            .and_then(|resource| resource.activity_log())
+        else {
             continue;
         };
-        for (key, reach) in keys.iter().zip(resource.activity_reach(user, &keys).await?) {
+        for (key, reach) in keys.iter().zip(log.activity_reach(user, &keys).await?) {
             reached.insert((slug, key.clone()), reach);
         }
     }

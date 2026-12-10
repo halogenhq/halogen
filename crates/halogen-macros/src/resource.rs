@@ -333,18 +333,12 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         None => quote!(#resource),
         Some(_) => quote!(Bound<'_>),
     };
-    let mut resource_impls = resource_impl(
-        &parts,
-        &mode.impl_header,
-        &mode.slug,
-        &mode.schema,
-        &mode.resource_methods,
-    );
+    let mut resource_impls = resource_impl(&parts, &mode.target, &mode.slug, &mode.schema, &mode.resource_methods);
     let mut write_impls = write_impl(&write_target, &writes);
     if let Some(nested) = &mode.nested {
         resource_impls.extend(resource_impl(
             &parts,
-            &nested.impl_header,
+            &nested.target,
             &nested.slug,
             &nested.schema,
             &nested.methods,

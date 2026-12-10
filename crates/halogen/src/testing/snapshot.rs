@@ -46,7 +46,7 @@ where
     R: ModelResource + Resource<R::User> + Default,
     R::User: PanelUser,
 {
-    let slug = R::default().slug().to_owned();
+    let slug = R::default().identity().slug().to_owned();
     let panel = crate::panel::current::<R::User>().await?;
     let resource = panel.find(&slug)?;
     let (schema, access) = visible_schema(&**resource, user).await?;

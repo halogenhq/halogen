@@ -320,7 +320,9 @@ impl<'a, U: Sync> ChildPolicy<'a, U> {
     pub async fn authorize_create(&mut self) -> laravel::Result<()> {
         let allowed = match self.can_create {
             Some(allowed) => allowed,
-            None => *self.can_create.insert(self.resource.can_create(self.user).await?),
+            None => *self
+                .can_create
+                .insert(self.resource.authorization().can_create(self.user).await?),
         };
         if allowed { Ok(()) } else { Err(laravel::abort(403)) }
     }
@@ -328,7 +330,11 @@ impl<'a, U: Sync> ChildPolicy<'a, U> {
     /// Fails with the policy's denial, a `403`, unless it lets the user `ability` `record`, a
     /// related record.
     pub async fn authorize(&self, record: &(dyn Any + Send + Sync), ability: RecordAbility) -> laravel::Result<()> {
-        self.resource.access(self.user, record, ability).await?.authorize()
+        self.resource
+            .authorization()
+            .access(self.user, record, ability)
+            .await?
+            .authorize()
     }
 }
 

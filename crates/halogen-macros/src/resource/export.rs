@@ -221,7 +221,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                         return ::core::result::Result::Err(::laravel::abort(404));
                     };
                     let scope = self.current_scope();
-                    let slug = ::halogen::Resource::<#user>::slug(self);
+                    let slug = ::halogen::ResourceIdentity::<#user>::slug(self);
                     let trace = ::halogen::macro_support::Trace::new(slug, "export");
                     trace
                         .authorize(resource_access(user, ::halogen::ResourceAbility::Export, false))
@@ -286,7 +286,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                         return ::core::result::Result::Ok(::core::option::Option::None);
                     };
                     let scope = self.current_scope();
-                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "export");
+                    let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "export");
                     trace
                         .authorize(resource_access(user, ::halogen::ResourceAbility::Export, false))
                         .await?
@@ -304,7 +304,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                     // last record of the one before it, rather than at an offset that reads every
                     // record before it again.
                     let names = shown.iter().map(|name| ::std::string::String::from(*name)).collect();
-                    let slug = ::std::string::String::from(::halogen::Resource::<#user>::slug(self));
+                    let slug = ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self));
                     let pages = keyset_pages(matching, Sort::of(&table, query)?, names, slug);
                     let export = action.prepare((sheet, format), rows, request, pages, move |model: &ResourceModel| {
                         let mut record = to_json(model)?;

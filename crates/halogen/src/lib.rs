@@ -96,7 +96,9 @@ pub use render_hook::{HookComponent, HookRegistration};
 pub use renderer::Renderer;
 pub use resource::{
     CreateUsing, CreateWrite, DeleteUsing, DeleteWrite, HeadingPage, ModelResource, ParentRecord, RecordAbility,
-    Resource, ResourceAbility, SaveUsing, SaveWrite, SoftDeletes,
+    Resource, ResourceAbility, ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceDiscussions,
+    ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads,
+    ResourceSchema, ResourceTenancy, ResourceWrites, SaveUsing, SaveWrite, SoftDeletes,
 };
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};
@@ -104,7 +106,7 @@ pub use tenancy::{BillingProvider, HasTenants, Tenant};
 #[cfg(feature = "custom-components")]
 pub use ts_rs::{self, TS};
 
-/// The JSON types in [`Resource`]'s signatures, which the code that `#[halogen::resource]`
+/// The JSON types in the signatures of a [`Resource`]'s capabilities, which the code that `#[halogen::resource]`
 /// generates names through Halogen, so that the host needn't depend on `serde_json` or `serde`.
 pub mod json {
     pub use serde::de::DeserializeOwned;

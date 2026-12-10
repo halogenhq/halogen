@@ -100,38 +100,39 @@ impl BootChecks {
     /// Notes the resource that the type `name` builds: its slug, what its `new` found, and its empty
     /// labels and action modals' relationship selects that its form has none like.
     pub(crate) fn resource<U: 'static>(&mut self, name: &str, resource: &dyn Resource<U>) {
-        self.slugs.push((self.owner(name), resource.slug().to_owned()));
-        self.problems.extend_from_slice(resource.problems());
-        let schema = resource.schema();
+        self.slugs
+            .push((self.owner(name), resource.identity().slug().to_owned()));
+        self.problems.extend_from_slice(resource.identity().problems());
+        let schema = resource.schema().declared();
         self.custom_components(name, &schema);
-        self.custom_widgets(name, resource.header_widgets());
-        self.custom_widgets(name, resource.footer_widgets());
+        self.custom_widgets(name, resource.schema().header_widgets());
+        self.custom_widgets(name, resource.schema().footer_widgets());
         self.problems.extend(crate::widgets::placement_problems(
             name,
-            resource.header_widgets(),
-            resource.footer_widgets(),
+            resource.schema().header_widgets(),
+            resource.schema().footer_widgets(),
         ));
         self.unlabeled(name, &unlabeled(&schema), "Title");
         self.problems.extend(crate::action::key_binding::resource_problems(
             name,
             &schema.table,
-            &resource.page_headers(),
+            &resource.schema().page_headers(),
         ));
         self.problems.extend(crate::table::action_problems(
             name,
             &schema.table,
-            &resource.page_headers(),
+            &resource.schema().page_headers(),
         ));
         self.problems
             .extend(crate::table::filters_form_problems(name, &schema.table));
         self.problems.extend(crate::table::columns::editable_problems(
             name,
             &schema.table,
-            &resource.form_fields(),
+            &resource.schema().form_fields(),
         ));
         self.problems.extend(crate::action::form_action::problems::<U>(
             &format!("{name}'s form"),
-            &resource.form_actions(),
+            &resource.schema().form_actions(),
         ));
         let unrelated = crate::action::unrelated_selects(&schema);
         if !unrelated.is_empty() {
@@ -587,7 +588,7 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
         }
         for resource in &self.resources {
             if self.collaboration_drafts.is_none()
-                && let Some(field) = resource.form_fields().into_iter().find(|field| {
+                && let Some(field) = resource.schema().form_fields().into_iter().find(|field| {
                     field
                         .upload()
                         .and_then(|upload| upload.content())
@@ -598,20 +599,20 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
                     "the `{}` resource's `{}` is collaborative, whose drafts the panel keeps: add \
                      `collaboration_drafts::<S>()` to the panel, with the model that `halogen:install --collaboration` \
                      writes",
-                    resource.slug(),
+                    resource.identity().slug(),
                     field.name(),
                 ));
             }
-            for (field, model) in resource.relationships() {
+            for (field, model) in resource.identity().relationships() {
                 if self.resource_of(model).is_none() {
                     problems.push(format!(
                         "the `{}` resource's `{field}` relates to a model that the panel has no resource for: add \
                          that model's resource, whose query scope and policy bound the records it offers and writes",
-                        resource.slug(),
+                        resource.identity().slug(),
                     ));
                 }
             }
-            for manager in resource.relation_managers() {
+            for manager in resource.schema().relation_managers() {
                 let manager = manager.manager();
                 problems.extend_from_slice(manager.problems());
                 if self.resource_of(manager.related_model()).is_none() {
@@ -619,7 +620,7 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
                         "the `{}` resource's relation manager of `{}` manages records of a model that the panel has \
                          no resource for: add that model's resource, whose query scope and policy the manager's \
                          records keep to",
-                        resource.slug(),
+                        resource.identity().slug(),
                         manager.relationship(),
                     ));
                 }
@@ -628,22 +629,22 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
                 problems.push(format!(
                     "the `{}` resource's `ImpersonateAction` acts as another user, which the panel's impersonation \
                      does: add `impersonation()` to the panel",
-                    resource.slug(),
+                    resource.identity().slug(),
                 ));
             }
             if self.database_notifications.is_none() {
-                if resource.importer().is_some() {
+                if resource.imports().and_then(|imports| imports.importer()).is_some() {
                     problems.push(format!(
                         "the `{}` resource's import tells its user how it went in a database notification: add \
                          `database_notifications` to the panel",
-                        resource.slug(),
+                        resource.identity().slug(),
                     ));
                 }
-                if resource.has_queued_export() {
+                if resource.exports().is_some_and(|exports| exports.has_queued_export()) {
                     problems.push(format!(
                         "the `{}` resource's export is queued, or writes an XLSX file, whose link a database \
                          notification sends: add `database_notifications` to the panel",
-                        resource.slug(),
+                        resource.identity().slug(),
                     ));
                 }
             }
@@ -740,8 +741,13 @@ impl<U: 'static> crate::panel::AnyPanel<U> {
                 .chain(
                     self.resources
                         .iter()
-                        .filter(|resource| resource.requires_tenant_subscription().is_some())
-                        .map(|resource| format!("the `{}` resource", resource.slug())),
+                        .filter(|resource| {
+                            resource
+                                .tenancy()
+                                .and_then(|tenancy| tenancy.requires_tenant_subscription())
+                                .is_some()
+                        })
+                        .map(|resource| format!("the `{}` resource", resource.identity().slug())),
                 )
                 .chain(
                     self.pages
@@ -773,7 +779,7 @@ impl<U: 'static> crate::panel::AnyPanel<U> {
         let taken = self
             .resources
             .iter()
-            .map(|resource| resource.slug())
+            .map(|resource| resource.identity().slug())
             .chain(self.pages.iter().map(|page| page.slug()))
             .any(|other| other == slug);
         if taken {
@@ -835,11 +841,21 @@ impl<U: 'static> crate::panel::AnyPanel<U> {
             self.files_disk.as_deref().unwrap_or(&filesystems.default),
         )];
         for resource in &self.resources {
-            if let Some(disk) = resource.export_file_disk() {
-                disks.push((format!("the `{}` resource's export file disk", resource.slug()), disk));
+            if let Some(disk) = resource.exports().and_then(|exports| exports.export_file_disk()) {
+                disks.push((
+                    format!("the `{}` resource's export file disk", resource.identity().slug()),
+                    disk,
+                ));
             }
-            if let Some(disk) = resource.importer().and_then(Importer::file_disk) {
-                disks.push((format!("the `{}` resource's import file disk", resource.slug()), disk));
+            if let Some(disk) = resource
+                .imports()
+                .and_then(|imports| imports.importer())
+                .and_then(Importer::file_disk)
+            {
+                disks.push((
+                    format!("the `{}` resource's import file disk", resource.identity().slug()),
+                    disk,
+                ));
             }
         }
         let mut problems = Vec::new();
@@ -868,15 +884,19 @@ impl<U: 'static> crate::panel::AnyPanel<U> {
 fn impersonates<U: 'static>(resource: &dyn Resource<U>) -> bool {
     use crate::action::{ActionName, ImpersonateAction};
 
-    if resource.model() != std::any::TypeId::of::<U>() {
+    if resource.identity().model() != std::any::TypeId::of::<U>() {
         return false;
     }
-    let headers = resource.page_headers();
-    [&resource.schema().table.record_actions, &headers.edit, &headers.view]
-        .into_iter()
-        .flatten()
-        .flat_map(ActionItem::actions)
-        .any(|action| action.name == ImpersonateAction::NAME)
+    let headers = resource.schema().page_headers();
+    [
+        &resource.schema().declared().table.record_actions,
+        &headers.edit,
+        &headers.view,
+    ]
+    .into_iter()
+    .flatten()
+    .flat_map(ActionItem::actions)
+    .any(|action| action.name == ImpersonateAction::NAME)
 }
 
 /// Whether anyone may download the files of the disk `name` from their URLs: a local disk marked

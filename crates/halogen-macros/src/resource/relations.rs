@@ -55,9 +55,9 @@ pub(super) fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) 
             if infolist.shows_relation(ResourceModel::#relation, section) {
                 match related.iter().find(|(relation, _)| *relation == #name) {
                     ::core::option::Option::Some((_, resource)) => {
-                        if resource.can_view_any(user).await? {
+                        if resource.authorization().can_view_any(user).await? {
                             let scoped = ::laravel::model::Relation::query(ResourceModel::#relation, |query| {
-                                resource.scope(user, ::halogen::relation_manager::ModelQuery::new(query)).downcast()
+                                resource.authorization().scope(user, ::halogen::relation_manager::ModelQuery::new(query)).downcast()
                             });
                             ::laravel::model::ModelList::load(::core::slice::from_mut(&mut *model), scoped).await?;
                         } else {

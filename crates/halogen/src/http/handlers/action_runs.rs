@@ -82,13 +82,14 @@ pub(super) async fn run<U: PanelUser, I: PanelId>(
     action: String,
     request: Request,
 ) -> laravel::Result<Response> {
-    let slug = resource.slug().to_owned();
-    let nested = resource.parent_model().is_some();
+    let slug = resource.identity().slug().to_owned();
+    let nested = resource.identity().parent_model().is_some();
     let input: Map<String, Value> = request.json()?;
     super::resources::refuse_read_only(&**resource, user, &action, super::resources::Run::Record).await?;
     let related = panel.related_resources(&**resource);
     let version = sent_version(&request);
     let ran = resource
+        .actions()
         .run_action(
             user,
             &key,
@@ -106,7 +107,7 @@ pub(super) async fn run<U: PanelUser, I: PanelId>(
         Ok(mut result) if result.is_pending_queue() => {
             let (input, label) = result.take_pending_queue().unwrap_or_default();
             let queued = QueuedRun::record(user, (&slug, &action, &label), key, version, input);
-            resource.queue_run(user, queued).await?;
+            resource.actions().queue_run(user, queued).await?;
             super::bulk_action_runs::queued_response(panel, &label, request.header("referer"))
         }
         Ok(mut result) => match result.take_pending_download() {
@@ -135,16 +136,15 @@ pub(super) async fn run<U: PanelUser, I: PanelId>(
                     true => None,
                     false => undo::offer(panel, user, &**resource, &slug, |ran| ran == key).await?,
                 };
-                let undo_run =
-                    match result.take_undo() {
-                        Some(name) => resource.undo_offer(user, &key, name).await?.map(|action| {
-                            match builtin_label(panel, name) {
-                                Some(label) => action.label(label),
-                                None => action,
-                            }
-                        }),
-                        None => None,
-                    };
+                let undo_run = match result.take_undo() {
+                    Some(name) => resource.actions().undo_offer(user, &key, name).await?.map(|action| {
+                        match builtin_label(panel, name) {
+                            Some(label) => action.label(label),
+                            None => action,
+                        }
+                    }),
+                    None => None,
+                };
                 let result = match (undo, undo_run) {
                     (Some(undo), _) => result.with_toast_action(undo, panel),
                     (None, Some(undo)) => result.with_undo_action(undo, panel),
@@ -181,7 +181,8 @@ pub(super) fn sent_version(request: &Request) -> Option<String> {
 
 /// The `actionModal` prop of the pages that run record actions, the list and the record's edit and
 /// View pages: what the modal of the action that the query string's `action` names shows of the
-/// record whose route key is its `record` (see [`Resource::action_modal`]). The page asks for it, as
+/// record whose route key is its `record` (see
+/// [`ResourceActions::action_modal`](crate::ResourceActions::action_modal)). The page asks for it, as
 /// an optional prop that a partial reload names, when a modal that shows the record opens. A footer
 /// action's modal reads its parent's input from `input`, as JSON.
 pub(super) fn modal_prop<U: PanelUser>(
@@ -209,7 +210,10 @@ pub(super) fn modal_prop<U: PanelUser>(
             .transpose()
             .map_err(|_| laravel::abort(400))?;
         let related = panel.related_resources(&*resource);
-        resource.action_modal(&user, &key, &action, input, &related).await
+        resource
+            .actions()
+            .action_modal(&user, &key, &action, input, &related)
+            .await
     })
 }
 
@@ -260,6 +264,7 @@ pub mod downloads {
         let related = panel.related_resources(&**resource);
         start_download();
         let mut result = resource
+            .actions()
             .run_action(
                 &user,
                 &pending.key,

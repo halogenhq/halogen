@@ -358,7 +358,7 @@ where
     R: ModelResource + Resource<User> + Default,
     R::Model: Sample,
 {
-    let resource = R::default().schema();
+    let resource = R::default().schema().declared();
     let table = &resource.table;
     let words_empty_state = table.empty_state_heading.is_some()
         || table.empty_state_description.is_some()
@@ -584,7 +584,7 @@ where
     R: ModelResource + Resource<User> + Default,
     R::Model: Sample,
 {
-    let infolist = serde_json::to_value(R::default().schema().infolist).unwrap();
+    let infolist = serde_json::to_value(R::default().schema().declared().infolist).unwrap();
     let mut record = record::<R::Model>();
     entry_states(&infolist, &mut record);
     json!({ "infolist": infolist, "record": record })
@@ -599,7 +599,7 @@ where
 {
     let actions = serde_json::to_value(actions.to_schema()).unwrap();
     let action = &actions[0];
-    let mut scene = json!({ "actions": actions, "open": action["name"], "resource": R::default().schema() });
+    let mut scene = json!({ "actions": actions, "open": action["name"], "resource": R::default().schema().declared() });
     if action["isResourceAction"] != true {
         scene["record"] = last_record::<R::Model>();
     }
@@ -687,7 +687,7 @@ where
     R::Model: Sample,
 {
     let resource = R::default();
-    let (schema, headers) = (resource.schema(), resource.page_headers());
+    let (schema, headers) = (resource.schema().declared(), resource.schema().page_headers());
     let header_actions = match page {
         "index" => headers.index,
         "create" => headers.create,
@@ -705,7 +705,7 @@ where
     match page {
         "index" => {
             scene["records"] = R::Model::records();
-            scene["simple"] = resource.is_simple().into();
+            scene["simple"] = resource.identity().is_simple().into();
         }
         "create" => {}
         "view" if !infolist.is_null() => {

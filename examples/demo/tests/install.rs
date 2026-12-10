@@ -726,6 +726,6 @@ async fn make_halogen_exporter_and_importer_add_to_a_resource() {
     let _ = fs::remove_dir_all(&base);
     assert_eq!(resource, include_str!("fixtures/resources/users.rs"));
     let users = users::UserResource::new();
-    let importer = halogen::Resource::<User>::importer(&users).expect("the import");
+    let importer = halogen::ResourceImports::<User>::importer(&users).expect("the import");
     assert_eq!(importer.names(), ["name", "email", "email_verified_at"]);
 }

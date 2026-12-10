@@ -72,7 +72,8 @@ pub(crate) struct QueuedColumn {
 }
 
 /// An export on its way through a queue batch, which its jobs and its callback carry:
-/// `#[halogen::resource]` dispatches it through [`Resource::queue_export`](crate::Resource::queue_export).
+/// `#[halogen::resource]` dispatches it through
+/// [`ResourceExports::queue_export`](crate::ResourceExports::queue_export).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QueuedExport {
     id: String,
