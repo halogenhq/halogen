@@ -20,7 +20,8 @@ import type {
     Scene,
 } from '@halogenhq/conformance';
 import { usePage } from '@inertiajs/react';
-import { Suspense, useEffect, useState, type ComponentType } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { Loading, Suspense } from '@/components/suspense';
 import translations from '../../../crates/halogen/resources/lang/en.json';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
@@ -355,27 +356,45 @@ const TOAST_INSET = 16;
 /**
  * The scene's toasts, as the page shows those that its flash carries, where the panel places them, over a box as tall
  * as their stack: the toaster's region is fixed to the window, which is the frame, as tall as what it draws. A preview
- * shows a toast at rest, so each stays until the reader closes it.
+ * shows a toast at rest, so each stays until the reader closes it. The scene counts as loading until `toast()` has added
+ * every toast, which waits for the code that draws its icon and actions.
+ *
+ * The box takes a toast's height at rest from its content's own height, rather than from its box, which grows to that
+ * height as it enters, and follows it whenever it changes size, such as when the frame's width or a font that loads
+ * wraps the toasts' text anew: a `ResizeObserver` watches the parts of each toast's content, which keep their own size
+ * where the content fills the toast's box, from the moment the toaster adds them.
  */
 function Toasts({ scene: { toasts } }: { scene: NotificationScene }) {
+    const box = useRef<HTMLDivElement>(null);
     const [height, setHeight] = useState(0);
+    const [added, setAdded] = useState(false);
     useEffect(() => {
-        toasts.forEach((notification) => void toast({ ...notification, duration: 'persistent' }));
+        void Promise.all(toasts.map((notification) => toast({ ...notification, duration: 'persistent' }))).then(() =>
+            setAdded(true),
+        );
         return () => toaster.dismiss();
     }, []);
     useEffect(() => {
-        const measure = () => {
-            const shown = [...document.querySelectorAll<HTMLElement>('[data-slot="toast-content"]')];
-            const tallest = Math.max(0, ...shown.map((content) => content.offsetHeight));
+        const stack = box.current!;
+        // An observer reports a part as soon as it watches it, when the part changes size, and once it leaves the page.
+        const resizes = new ResizeObserver(() => {
+            const shown = [...stack.querySelectorAll<HTMLElement>('[data-slot="toast-content"]')];
+            const tallest = Math.max(0, ...shown.map((content) => content.scrollHeight));
             setHeight(tallest && tallest + (shown.length - 1) * 12 + 2 * TOAST_INSET);
+        });
+        const parts = new MutationObserver(() => {
+            for (const part of stack.querySelectorAll('[data-slot="toast-content"] > *')) resizes.observe(part);
+        });
+        parts.observe(stack, { childList: true, subtree: true });
+        return () => {
+            parts.disconnect();
+            resizes.disconnect();
         };
-        const observer = new MutationObserver(measure);
-        observer.observe(document.body, { childList: true, subtree: true });
-        return () => observer.disconnect();
     }, []);
     return (
-        <div style={{ height }}>
+        <div ref={box} style={{ height }}>
             <Toaster />
+            {!added && <Loading />}
         </div>
     );
 }

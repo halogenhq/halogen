@@ -12,7 +12,8 @@ import {
 import { describeMissing, loadAssetModules, registeredElement, registeredPage } from '@halogenhq/core/registry';
 import type { Page } from '@inertiajs/core';
 import { createInertiaApp, router, setLayoutProps, usePage } from '@inertiajs/react';
-import { createElement, lazy, Suspense, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { createElement, lazy, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { Suspense } from '@/components/suspense';
 import { HostElement } from '@/components/host-element';
 import { initializeAppearance } from '@/hooks/use-appearance';
 import type { CustomPage } from '@/lib/registry';

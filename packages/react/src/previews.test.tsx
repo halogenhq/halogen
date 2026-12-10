@@ -3,8 +3,9 @@ import type { Scene } from '@halogenhq/conformance';
 import { router } from '@inertiajs/react';
 import { act, render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../crates/halogen/resources/lang/en.json';
+import { atRest } from '../preview/rest';
 import { scenePage, SceneView, type ScenePage } from '../preview/scene';
 
 // The scenes of the docs' live previews, which `examples/shop/tests/docs_previews.rs` writes from the pages' samples.
@@ -23,6 +24,19 @@ vi.mock('@inertiajs/react', async (original) => ({
         page.props[data] === undefined ? fallback : children,
 }));
 
+// The code that `toast()` waits for before it adds a toast, which a test holds back to load late.
+const toastCode = vi.hoisted(() => ({ loaded: Promise.resolve() }));
+vi.mock('@/lib/toast', async (original) => {
+    const module = await original<typeof import('@/lib/toast')>();
+    return {
+        ...module,
+        toast: async (...args: Parameters<typeof module.toast>) => {
+            await toastCode.loaded;
+            return module.toast(...args);
+        },
+    };
+});
+
 beforeEach(() => {
     for (const visit of ['get', 'visit', 'reload', 'replace', 'prefetch', 'post'] as const) {
         vi.spyOn(router, visit).mockImplementation(() => {});
@@ -30,6 +44,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    toastCode.loaded = Promise.resolve();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
 });
@@ -49,4 +64,125 @@ it.each(Object.entries(scenes))('draws %s with no unknown component and no error
     expect(document.body.textContent).not.toContain(translations['forms.unknown_component']);
     expect(errors).not.toHaveBeenCalled();
     act(unmount);
+});
+
+/**
+ * Stubs `ResizeObserver` with one that reports a target as soon as it watches it, as the browser reports one that it
+ * draws, and returns what reports each watched target again, as the browser does when the target changes size.
+ */
+function watchResizes(): Map<Element, () => void> {
+    const watched = new Map<Element, () => void>();
+    vi.stubGlobal(
+        'ResizeObserver',
+        class {
+            constructor(private callback: ResizeObserverCallback) {}
+            observe(target: Element) {
+                const report = () => this.callback([{ target } as ResizeObserverEntry], this as ResizeObserver);
+                watched.set(target, report);
+                report();
+            }
+            unobserve() {}
+            disconnect() {}
+        },
+    );
+    return watched;
+}
+
+it('sizes a toast scene to its toasts at rest while they still grow in', async () => {
+    watchResizes();
+    // jsdom lays nothing out: a toast's content is 60px tall, and its box has grown to 32px of that as it enters.
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(60);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(32);
+    const scene: Scene = { toasts: [{ status: 'success', title: 'Saved.' }] };
+    Object.assign(page, scenePage(scene));
+    const { container, unmount } = await act(async () => render(<SceneView scene={scene} />));
+    // The toast's height and the gaps of `bottom-4` and `top-4` between it and the edges of the frame.
+    await waitFor(() => expect(container.querySelector<HTMLElement>(':scope > div')?.style.height).toBe('92px'));
+    act(unmount);
+});
+
+it('sizes a toast scene to its toasts again when their content changes size after the first measure', async () => {
+    const watched = watchResizes();
+    const contentHeight = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(60);
+    const scene: Scene = { toasts: [{ status: 'success', title: 'Saved.' }] };
+    Object.assign(page, scenePage(scene));
+    const { container, unmount } = await act(async () => render(<SceneView scene={scene} />));
+    const box = () => container.querySelector<HTMLElement>(':scope > div')?.style.height;
+    await waitFor(() => expect(box()).toBe('92px'));
+    // A font that loads, or a narrower frame, wraps the toast's text onto another line, with no change to the toaster's
+    // elements: only the parts of the toast's content change size.
+    contentHeight.mockReturnValue(80);
+    const parts = [...watched].filter(([target]) => target.parentElement?.dataset.slot === 'toast-content');
+    expect(parts).not.toHaveLength(0);
+    act(() => parts.forEach(([, report]) => report()));
+    expect(box()).toBe('112px');
+    act(unmount);
+});
+
+describe('atRest', () => {
+    /** An animation of the document's, `running` until its `end`, which an endless one never reaches. */
+    function animation(endTime: number) {
+        let end = () => {};
+        const playing = {
+            playState: 'running',
+            effect: { getComputedTiming: () => ({ endTime }) },
+            finished: new Promise<void>((resolve) => (end = resolve)),
+            end() {
+                playing.playState = 'finished';
+                end();
+            },
+        };
+        return playing;
+    }
+
+    beforeEach(() => {
+        vi.stubGlobal('requestAnimationFrame', (drawn: FrameRequestCallback) => setTimeout(drawn, 0));
+    });
+
+    it('waits for what loads, for the fonts, and for the animations that end, which can start one another', async () => {
+        let loadFonts = () => {};
+        const fonts = { status: 'loaded', ready: new Promise<void>((resolve) => (loadFonts = resolve)) };
+        let loadChunk = () => {};
+        const chunk = new Promise<void>((resolve) => (loadChunk = resolve));
+        let chunkLoading = true;
+        const spinner = animation(Infinity);
+        const entry = animation(300);
+        const animations = vi.fn(() => [spinner]);
+        const document = { fonts, getAnimations: animations } as unknown as Document;
+        let rested = false;
+        void atRest(document, () => (chunkLoading ? chunk : undefined)).then(() => (rested = true));
+
+        await vi.waitFor(() => expect(animations).toHaveBeenCalled());
+        // The field's chunk draws text in a font that loads, and a toast that enters; the spinner never stops.
+        fonts.status = 'loading';
+        animations.mockReturnValue([spinner, entry]);
+        chunkLoading = false;
+        loadChunk();
+        await new Promise((drawn) => setTimeout(drawn, 20));
+        expect(rested).toBe(false);
+        fonts.status = 'loaded';
+        loadFonts();
+        await new Promise((drawn) => setTimeout(drawn, 20));
+        expect(rested).toBe(false);
+        entry.end();
+        await vi.waitFor(() => expect(rested).toBe(true));
+    });
+
+    it('waits for a toast scene to add its toasts, whose code loads late', async () => {
+        let loadToastCode = () => {};
+        toastCode.loaded = new Promise<void>((resolve) => (loadToastCode = resolve));
+        const scene: Scene = { toasts: [{ status: 'success', title: 'Scheduled.' }] };
+        Object.assign(page, scenePage(scene));
+        const { unmount } = await act(async () => render(<SceneView scene={scene} />));
+        // jsdom loads no font and runs no animation, so only what loads keeps the scene from rest.
+        const frame = { fonts: { status: 'loaded' }, getAnimations: () => [] } as unknown as Document;
+        let shownAtRest: boolean | undefined;
+        void atRest(frame).then(() => (shownAtRest = document.body.textContent?.includes('Scheduled.')));
+
+        await new Promise((drawn) => setTimeout(drawn, 20));
+        expect(shownAtRest).toBeUndefined();
+        await act(async () => loadToastCode());
+        await vi.waitFor(() => expect(shownAtRest).toBe(true));
+        act(unmount);
+    });
 });

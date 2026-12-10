@@ -2,7 +2,8 @@ import { MAX_WIDTHS, navigationPlace, type BreadcrumbItem } from '@halogenhq/cor
 import { Head, usePage } from '@inertiajs/react';
 import { prepareAnnouncements } from '@ui-sdk/core';
 import { cn } from 'cn';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { lazy, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Suspense } from '@/components/suspense';
 import { ActionProgress } from '@/components/action-progress';
 import { AppSidebar, SidebarToggle } from '@/components/app-sidebar';
 import { AppSidebarHeader, PageBreadcrumbs, paletteKeys } from '@/components/app-sidebar-header';

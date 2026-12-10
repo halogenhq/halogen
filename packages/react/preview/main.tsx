@@ -4,6 +4,8 @@ import type { SelectOption } from '@halogenhq/core';
 import type { Scene } from '@halogenhq/conformance';
 import { HttpNetworkError } from '@inertiajs/core';
 import { createInertiaApp, http, router } from '@inertiajs/react';
+import { useEffect, type ReactNode } from 'react';
+import { atRest } from './rest';
 import { scenePage, SceneView } from './scene';
 
 /*
@@ -14,10 +16,12 @@ import { scenePage, SceneView } from './scene';
  * frame's HTTP client answers. Every preview of a page loads the same frame, so the browser fetches its scripts and
  * styles once and each frame adds only its scene's chunk.
  *
- * The page that embeds the frame talks to it with `postMessage`: the frame posts `{ halogenPreview: { height } }` each
- * time its content's height changes, and takes `{ halogenPreview: { appearance: 'light' | 'dark' } }` to switch theme.
- * Inertia's router owns the history of the frame's document, so the frame runs in an `<iframe>`, apart from the page's
- * own router and styles.
+ * The page that embeds the frame talks to it with `postMessage`. The frame posts `{ halogenPreview: { height } }` each
+ * time its content's height changes, and `{ halogenPreview: { ready: true } }` once, when the scene is at rest: drawn,
+ * with everything it draws loaded, its toasts added, in its fonts, and with its transitions ended, such as a toast's
+ * entry (`atRest`), so that the page can show a picture of the scene until then and swap in the frame with nothing left
+ * to change. It takes `{ halogenPreview: { appearance: 'light' | 'dark' } }` to switch theme. Inertia's router owns the
+ * history of the frame's document, so the frame runs in an `<iframe>`, apart from the page's own router and styles.
  */
 
 /** A scene with the options of its selects that load theirs, by field. */
@@ -57,7 +61,15 @@ http.setClient({
 });
 const { url, props } = scenePage(scene);
 
-// The height is posted once the scene has rendered, so the page shows the frame at its full height.
+let markRendered = () => {};
+const rendered = new Promise<void>((resolve) => (markRendered = resolve));
+
+/** Marks the scene's first render as committed, which runs a component's effects. */
+function Rendered({ children }: { children: ReactNode }) {
+    useEffect(() => markRendered(), []);
+    return children;
+}
+
 await createInertiaApp({
     page: {
         component: 'Preview',
@@ -68,10 +80,18 @@ await createInertiaApp({
         rescuedProps: [],
         rememberedState: {},
     },
-    resolve: () => () => <SceneView scene={scene} />,
+    resolve: () => () => (
+        <Rendered>
+            <SceneView scene={scene} />
+        </Rendered>
+    ),
 });
 
 new ResizeObserver(() => {
     const height = Math.ceil(document.documentElement.getBoundingClientRect().height);
     window.parent.postMessage({ halogenPreview: { height } }, '*');
 }).observe(document.documentElement);
+
+await rendered;
+await atRest();
+window.parent.postMessage({ halogenPreview: { ready: true } }, '*');

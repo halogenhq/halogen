@@ -9,7 +9,8 @@ import {
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, type ReactNode } from 'react';
+import { Suspense } from '@/components/suspense';
 import { isPanelUrl } from '@/components/actions/action-trigger';
 import { ColorEntryContent } from '@/components/entries/color-entry';
 import { IconEntryContent } from '@/components/entries/icon-entry';

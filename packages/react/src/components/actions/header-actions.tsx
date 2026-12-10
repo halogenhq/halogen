@@ -8,7 +8,8 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
-import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
+import { lazy, useRef, useState, type ReactNode } from 'react';
+import { Suspense } from '@/components/suspense';
 import { ActionGroupMenu, actionsOf, MenuItems } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';

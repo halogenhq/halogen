@@ -15,7 +15,8 @@ import {
     UserIcon,
     XIcon,
 } from 'lucide-react';
-import { lazy, Suspense, useId, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react';
+import { lazy, useId, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react';
+import { Suspense } from '@/components/suspense';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
 import { Button } from '@/components/ui/button';

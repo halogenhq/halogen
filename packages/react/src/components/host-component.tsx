@@ -1,7 +1,8 @@
 import type { SharedProps } from '@halogenhq/core';
 import { describeMissing, registeredElement } from '@halogenhq/core/registry';
 import { usePage } from '@inertiajs/react';
-import { Suspense, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
+import { Suspense } from '@/components/suspense';
 import { HostElement } from '@/components/host-element';
 import { useTranslator } from '@/lib/i18n';
 import { hostComponent } from '@/lib/registry';

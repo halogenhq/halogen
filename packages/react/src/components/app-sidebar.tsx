@@ -1,7 +1,8 @@
 import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { PanelLeftIcon, XIcon } from 'lucide-react';
-import { lazy, Suspense, type CSSProperties, type ReactNode } from 'react';
+import { lazy, type CSSProperties, type ReactNode } from 'react';
+import { Suspense } from '@/components/suspense';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { NavMain } from '@/components/nav-main';
