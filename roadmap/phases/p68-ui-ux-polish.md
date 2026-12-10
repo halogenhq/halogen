@@ -62,6 +62,7 @@
 - **The title column and stripes (UX-015, UX-044).** A cut title ends in an ellipsis with its full text in a tooltip; stripes and hover use different tokens.
 - **Phone cards (UX-037 to UX-040).** Long words break at sensible points, meta pairs share a baseline, trailing actions collapse into a menu before they squeeze the content, and a truncating cell keeps its trigger's 44 px hit area.
 - **Toolbar and actions (UX-045, UX-036, UX-073).** Toolbar actions take the toolbar's height; a row action group keeps its end corner, its tooltips placed outside the group's child rules; icon buttons have tooltips.
+- **A menu or tooltip in a button group (U9, shadcn-ui/ui#13019).** The registry's `button-group` rounds and raises its last child, and UI SDK renders a trigger's menu and tooltip in place after it, so an open menu or a tooltip became the group's last part, and the vendored fix that skipped them went with `776918d73` (D45). Decided at the caller, as UI SDK documents for popups: the joined buttons of an action group render their tooltips and section menus into a container beside the group through the `container` prop (`PopupContainer` in `actions/action-trigger.tsx` and `actions/action-group-menu.tsx`), so the group's child rules only ever see its buttons. UX-036's corner is the same change, asserted in `list-layout.spec.ts`, with a unit test in `record-actions.test.tsx`. #13019 stays open, and the caller's composition holds with or without the registry's fix. The Forge has no case of the issue's own shape, a `buttonGroup` action group whose last item is a section (its only one, the comments' Approve and Mark as spam, ends with an action), so T68.9 checks it in a browser only through UX-036's tooltip.
 - **Filters and import (UX-041, UX-074).** The query builder shows its "or" controls once per level with distinct names; the import mapping aligns its selects and formats the row limit.
 
 **T68.6 notes**
@@ -91,7 +92,7 @@
 - No form nests another form in the DOM (an E2E assertion over every page with a dialog form), and no CSS rule in `packages/core/css` or `packages/react/src` over a parent of popups matches open `[popover]` content.
 
 **Not placed in P68**
-- **UX-046** (validation messages in English in a Vietnamese form): laravel-rust's validator has no message catalog (U7); P35 owns translated validation messages once it ships.
+- **UX-046** (validation messages in English in a Vietnamese form), and with it UX-023's language half (registration's errors, such as "The password field is required.", in English in the portal's Vietnamese sign-up at `/write/register`): laravel-rust's validator has no message catalog (U7); P35 owns translated validation messages once it ships. T68.7 shows every registration error at once.
 - **UX-047** (a phone number's digits reversed in right to left, found under a simulated direction): P35 T35.7, right-to-left layouts.
 - **UX-048** (a nested resource's list subscribes to a channel that is always refused): P38, realtime, beside T38.10's lists that follow host events.
 - **UX-056** (WebKit's CSP violation reports rejected with 400): P46, the strict CSP and its report endpoint.
