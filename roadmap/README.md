@@ -102,7 +102,7 @@ M6  I  P44 T44.3–T44.6 design system ‖ P7 server reactivity ‖ P35 time zon
     U  P67 core cleanup (alone): T67.1 no columns! bridge ─▶ T67.2 macro emitters ─▶ T67.3 resource traits
        ─▶ T67.4 modules ‖ T67.5 frontend ─▶ T67.6 repository, T67.7 upgrade guide
     U2 P68 UI and UX polish, beside U's later waves, on U's integrated frontend: T68.1–T68.8, T68.10–T68.11 ─▶ T68.9
-    U3 P69 multi-language foundation (alone): T69.1 rust/ ─▶ T69.3–T69.5 contract ‖ T69.11 releases
+    U3 P69 multi-language foundation (alone): T69.1 rust/ ─▶ T69.3–T69.5 contract ‖ T69.11 releases ‖ T69.14 vocabulary
        ─▶ T69.2, T69.6, T69.8 assets and conformance ‖ T69.7 wire IDs ─▶ T69.12 Go spike on Go Shop ‖ T69.13 asks
        ─▶ T69.9 docs in two languages ‖ T69.10 website
     V  P65 plugin platform ‖ P18 T18.5, T18.7 manifests ‖ P35 T35.8 language switcher ‖ P52 T52.5 catalog keys
@@ -236,6 +236,7 @@ The maintainer's decisions of 2026-12-04 gave each gap found until then a phase.
 
 | Gap | Place in the demo | Found |
 |---|---|---|
+| Chart labels that fit a narrow card: a doughnut's or a pie's legend wraps onto more lines instead of staying on one row and clipping its first and last items, and a horizontal bar chart's category labels keep to one line with an ellipsis and a tooltip instead of wrapping onto two or three lines and clipping at the left edge | The dashboard's Posts by category doughnut and Subscribers by status pie in a narrow card; a horizontal bar chart has no place in The Forge yet | the README screenshots' shop, 2026-12-11 |
 | A trend split by a related record in one query: each group's buckets from one `GROUP BY` of the bucket and a foreign key, labelled as a `Partition` is (`Trend::count(posts, Post::published_at).per(Interval::Week).by(Post::category_id).labels(Category::name)`), and a chart of one dataset per group | PostsPerWeek above the posts list, which runs one trend per section | P11 T11.6 |
 | A `Partition` over an enum column: one `GROUP BY` of a `HasOptions` enum's column, each count labelled by its option and a value that no row holds counted as 0, in place of a count query per value | SubscribersByStatus, the pie above the subscribers, which runs one count per status | P11 T11.6, wave M review |
 | A rich editor's custom blocks on a View page: `TextEntry::html()` renders the content as `rich_content::render` does with the blocks that the column's editor declares, where it sanitizes with the editor's default allow-list today, which drops every block | The post's View page, whose Article loses the meetup cards that the post holds | P31 T31.4, wave M review |
@@ -334,7 +335,7 @@ What Halogen needs from Laravel for Go (`laravel/go-framework`, module `go.larav
 
 | ID | Ask | Unblocks | Status |
 |---|---|---|---|
-| LG1 | A package's `Bare` routes that start the application's configured session: a public accessor for the configured `StartSession` or session store, or a `Registrar` method that groups routes under the web stack's session and CSRF middleware alone (`middleware/session.go:20-28`, `laravel.go:1087`) | P69 T69.12 and P70: the panel's own stack outside `web` with the host's sessions | to file (T69.13); Halogen's own meanwhile, through the `web` stack's values |
+| LG1 | A package's `Bare` routes that start the application's configured session: a public accessor for the configured `StartSession` or session store, or a `Registrar` method that groups routes under the web stack's session and CSRF middleware alone (`middleware/session.go:20-28`, `laravel.go:1087`) | P69 T69.12 and P70: the panel's own stack outside `web` with the host's sessions; the spike first tries a panel inside `app.Web` with a replaceable group, as Filament's Go panel does (`laravel-go/filament/panel.go`, 5.x `0835e4629`), and files this only if nested Inertia middleware fails there as it does in Rust | to file (T69.13); Halogen's own meanwhile, through the `web` stack's values |
 | LG2 | Rules keyed by input path at run time: a public builder over `validation.Rules` that validates a `map[string]any`, with public message formatting (`validation/validation.go:66-74`) | P69 T69.12 and P70: forms whose fields are known only at run time | to file (T69.13), after #511; Halogen's own rule runner over the public `validation.Rule` meanwhile |
 | LG3 | A `Without` that removes only inherited middleware, so a group can replace a web-group middleware with another value of its type (`routing/router.go:430-436`) | Optional once LG1 lands | to file if LG1 is declined (T69.13) |
 | LG4 | A password reset link sent from a context, not only a request, to a route the caller names (`auth/passwords.go:47-141`) | P70: P51 T51.6's invitations from jobs and commands in Go (U20's counterpart) | to file (T69.13) |

@@ -1,7 +1,7 @@
 # P69: Multi-language foundation
 
 - **Status:** in progress
-- **Effort:** about 32 lane-days (estimate): the layout and assets 4, the contract and its types 8, conformance 5.5, wire IDs 2, docs and the website 3, releases 1.5, the Go spike 7, upstream 1
+- **Effort:** about 33.5 lane-days (estimate): the layout and assets 4, the contract and its types 8, conformance 5.5, wire IDs 2, the vocabulary and the setter grammar 1.5, docs and the website 3, releases 1.5, the Go spike 7, upstream 1
 - **Source:** the maintainer's decisions of 2026-12-11 (D62); `roadmap/research/multi-language-2026-12-11.md`; Laravel for Go's packages guide and source (`go.laravel.com` 0.3.0, `c23033d`); Filament Neo's `conformance/` and `laravel-go/` (`filament-5.x` at `f99c4abf1`); the Go module reference, Go 1.25 and 1.27's release notes and `encoding/json/v2`'s documentation; Fumadocs' Markdown and include docs
 - **Milestone:** M6
 - **Depends on:** P68 landed (wave U2), and with it P67. It runs alone, as wave U3, before wave V.
@@ -14,7 +14,7 @@
 - **The wire doesn't change.** Schema v1 is frozen behaviour: the contract describes what Halogen emits at the start of the phase, byte for byte, and every corpus file keeps its sha256. A task that finds the wire wrong records the fix as a task in the phase that owns it, never in the contract alone. T69.7 changes how IDs are made and keeps every ID.
 - **Whole pages, in the task that changes them.** A task that changes what a page of `docs/**`, a README, `SECURITY.md`, `AGENTS.md`, a skill or the bundled skill says rewrites that page whole, top to bottom, in the same task (AGENTS.md's rule for user docs and skills), and never leaves a path edit for a later rewrite. Each such page belongs to one lane per wave; the waves below are cut so that no two lanes of a wave change the same page.
 - **Standard tooling only.** JSON Schema validators, json-schema-to-typescript, Cargo's virtual manifest and features, Go modules and `embed`, `encoding/json/v2`'s marshaler interfaces, Fumadocs' documented tabs and include, an off-the-shelf release tool. No homegrown generator or harness where one of these does the job; where a copy is unavoidable (one build into two packages), it is a few lines of the workflow, named in the task.
-- **One vocabulary (D6, D7).** Every Go name in the spike is the Rust concept's name in Go's case; a difference is recorded with its reason in the spike's record.
+- **One vocabulary (D6, D7).** Every Go name in the spike is the Rust concept's name in Go's case, built with the setter grammar of T69.14; a difference is recorded with its reason in the spike's record.
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
@@ -31,6 +31,7 @@
 | T69.11 | **One version, released together.** See the notes below. | `.github/workflows/release.yml` (created), the release tool's configuration (`.craft.yml` or `release-please-config.json` with its manifest), `CHANGELOG.md` (its header), the docs page on versions and support (rewritten whole), the roadmap README's Releases section | todo |
 | T69.12 | **The Go spike.** See the notes below. | `go/**`, created: `go/go.mod`, `go/{halogen.go,panel.go,resource.go,…}`, `go/schema/**`, `go/lang/`, `go/react/**`, `go/halogentest/**`, `go/tools/go.mod`, `go/README.md`, `go/examples/shop/**` with its README; `.github/workflows/{tests,build}.yml` (the `go` job and the copies into `go/`); `roadmap/spike/s6-go-edition.md` (created); rewritten whole: `AGENTS.md`, `README.md`, Rust Shop's README, the `testing-halogen` skill, `.agents/skills/writing-halogen-go-packages/**` (created) | todo |
 | T69.13 | **Laravel for Go's upstream asks.** Each of LG1–LG13 is searched for in the open and closed pull requests of `laravel/go-framework`, reproduced on its `0.x`, shaped as a failing test where the ask allows, worded as any user's problem with no mention of admin panels, Halogen or Filament, and filed one at a time by the orchestrator, as a bug fix or a small public API (D38). Each row of the Upstream table records the search, the reproduction, the pull request and its state, and Halogen's own implementation stays until upstream ships. #511 and #623, which others opened, are watched, not duplicated. | `roadmap/README.md` (the Laravel for Go table) | todo |
+| T69.14 | **One vocabulary and one setter grammar.** See the notes below. | `.agents/skills/halogen-components/references/vocabulary.md` (created), the `halogen-components` skill and AGENTS.md's Names section (rewritten whole), the Rust builders whose setters break the grammar, with the demo, Shop, docs pages and `upgrade.md` section that name them |
 
 **T69.1 notes**
 - **The move.** `git mv` keeps history: `rust/Cargo.toml` is the virtual manifest, with `Cargo.lock`, `rustfmt.toml`, `deny.toml` and `target/` beside it, and the crates at `rust/halogen`, `rust/halogen-schema`, `rust/halogen-macros` and `rust/halogen-react`, so `rust/` and `go/` mirror each other. Path dependencies, `include` lists and `include_str!` paths follow; `cargo package --list` shows the same files per crate as before, and `path_in_vcs` records the subdirectory.
@@ -77,7 +78,7 @@
 
 **T69.8 notes**
 - **The format** is Filament's conformance cases, written for Halogen: a case has a description, the persona it acts as (the demo's `Role`), and steps of a request (method, path, query, headers, body, an Inertia partial reload) and an expected response (status, headers, redirect, the Inertia component, props, flash, validation errors), matched exactly except `"$any"` and `"$etc": true`. `conformance/http/case.schema.json` validates the cases themselves.
-- **The first areas:** authentication (login, logout, throttling, the CSRF token mismatch as a `303` with a toast), a resource's list (the query grammar: search, sort, filters, pages, `per_page`), create and edit (validation errors, the `conflict` flash, toasts), partial reloads and the `409` of a stale asset version, uploads, Precognition, and a tenant's URL. Every response's props validate against the contract (T69.5).
+- **The first areas:** authentication (login, logout, throttling, the CSRF token mismatch as a `303` with a toast), a resource's list (the query grammar: search, sort, filters, pages, `per_page`), create and edit (validation errors, the `conflict` flash, toasts), partial reloads and the `409` of a stale asset version, uploads, Precognition, a tenant's URL, and protected state: a hidden, disabled, read-only or non-dehydrated field and a field that the user's abilities don't let them edit are never written, even when the request carries a forged value for them. Every response's props validate against the contract (T69.5).
 - **Where the cases run.** The full HTTP conformance runs against The Forge in each language, booted with its deterministic seed and `refresh_database` per case, on all four engines. Misuse, hostile configuration and races go in a narrow fixture of `halogen`'s own tests, and only those (AGENTS.md). Shop keeps only its boot and smoke tests: they are written as cases in `conformance/http/smoke/` and run against Rust Shop, and against Go Shop in the spike (T69.12).
 
 **T69.9 notes**
@@ -107,6 +108,11 @@
 - **The guides.** `go/README.md` and Go Shop's README are written; AGENTS.md (the layout, Go's commands and rules), the root README, Rust Shop's README and the `testing-halogen` skill are rewritten whole for two languages; and a skill for Halogen's Go packages, written from Laravel for Go's packages guide and the spike's record, joins AGENTS.md's table of skills.
 - **The record.** `roadmap/spike/s6-go-edition.md` records what the spike learned, as S4 and S5 did: the builder spelling (constructors, setters, generics), the probe and its boot errors, route naming, the session and rules workarounds and their asks, the resource's type parameters, what each capability interface became, and anything that changes a decision, for the Go parity wave to build on.
 
+**T69.14 notes**
+- **One concept, one word,** in Rust, Go, the wire and the docs: `vocabulary.md` lists Halogen's terms (schema, component, field, column, entry, action, widget, page, resource, panel, tenant, state, value, record, expression, operation, catalog and the rest) with the one meaning each has and the words never used for it, such as "condition" for an expression.
+- **One setter grammar.** Each language follows its own idioms (the Rust API Guidelines and laravel-rust; Effective Go and Laravel for Go) and neither overloads a setter: the Go FAQ rejects overloading, Laravel for Go has no union-constrained generic method among its 160 generic methods (`Nullable`, `When`, `Unless` are named methods), and a Rust `Into` that hides a fixed value, a server callback and a browser expression behind one name hides what runs where. A setting that varies offers one family, with the same suffix for the same kind of input in every builder: `x` (a fixed value, or none for a flag), `x_on(Operation)`, `x_when(Expr)` (evaluated in the browser and on the server), `x_using(callback)` (on the server only), and `without_x` for an opt-out; Go spells them `X`, `XOn`, `XWhen`, `XUsing`, `WithoutX`. Laravel's validation names (`required_if`, `required_with`, …) keep Laravel's spelling in both.
+- **The audit.** Every public builder of `halogen` is read against the grammar; a setter that breaks it is renamed or merged in this task, with the demo, Shop, the docs pages that name it and a section of the release's `upgrade.md` (D36: no alias). The Go spike's builders follow the grammar from their first line.
+
 **Acceptance**
 - `contract/v1` validates all 79 corpus files in Ajv, the `jsonschema` crate and santhosh-tekuri v6, offline, and every Inertia response of the demo's full feature suite on all four engines (T69.3, T69.5).
 - Core's types are generated from the several files of `contract/v1/` with no network, and `npm run check` fails when `contract.gen.ts` isn't up to date; ts-rs and `schema.gen.ts` are gone, and no hand-written TypeScript type duplicates a contract type (T69.4).
@@ -118,11 +124,12 @@
 - One docs page shows a Rust and a Go tab, both compiled in CI, and halogenhq.dev serves the `go-import` tag (T69.9, T69.10).
 - The release tool is chosen and recorded in D8; a dry run produces one version for npm and the crates, and the configuration tags `go/vX.Y.Z` on the same commit once Go parity switches it on (T69.11).
 - `go build ./...` and `go test ./...` pass for `halogenhq.dev/halogen` and Go Shop with no Node installed, and Go Shop serves the embedded bundle with immutable hashed URLs (T69.12).
+- `vocabulary.md` and the setter grammar are in force, every public Rust builder follows the grammar, and the Go spike's builders do too (T69.14).
 - Each of LG1–LG13 has a row with its search, reproduction and state (T69.13), and every guide page a task changed reads as one text for two languages.
 
 **Waves.** Each wave's lanes own disjoint files, the guide pages included; a page that two tasks of one lane change is rewritten once, by that lane, covering both:
 1. **T69.1 alone,** since it moves every path.
-2. **The contract** (T69.3 ─▶ T69.4 ─▶ T69.5, which share `halogen-schema`'s sources and manifests) ‖ **releases** (T69.11).
+2. **The contract** (T69.3 ─▶ T69.4 ─▶ T69.5, which share `halogen-schema`'s sources and manifests) ‖ **releases** (T69.11) ‖ **the vocabulary and the setter grammar** (T69.14), which the spike builds on.
 3. **Assets and conformance** (T69.2 with T69.6, since the browser suite's move changes the workspaces T69.2 owns, ─▶ T69.8) ‖ **wire IDs** (T69.7, whose parity case follows T69.6's format).
 4. **The Go spike** (T69.12), which needs T69.2's copies, T69.3's contract, T69.6's parity format, T69.7's naming rule and T69.8's case format ‖ **the asks** (T69.13), filed as the spike confirms each need.
 5. **Docs in two languages** (T69.9), on the spike's Go sample ‖ **the website** (T69.10), in its own repository.
