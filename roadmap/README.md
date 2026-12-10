@@ -3,7 +3,7 @@
 Status legend: `todo` · `in progress` · `review` · `done` · `blocked` · `superseded`. A task is `blocked` only while it waits on something outside Halogen: an upstream ask, another library's release or the maintainer's decision; work that isn't built yet is `todo`, whatever it waits for inside Halogen. A phase is `in progress` while any of its tasks is open.
 
 **Releases and the gate (D8, D16, D60):**
-- Halogen publishes 0.x previews of its crates and npm packages from `main`: 0.1.0 on 2026-12-08, 0.2 next (see Releases). Before 1.0 a minor may change the public API, with a section of `upgrade.md` for each.
+- Halogen publishes 0.x previews of its crates and npm packages from `main`: 0.1.0 on 2026-12-08 and 0.2.0 on 2026-12-10 (see Releases). Before 1.0 a minor may change the public API, with a section of `upgrade.md` for each.
 - **1.0 is published when every v1 phase below is complete and verified.** v1 is complete and production ready, as the maintainer decided on 2026-12-04: full Filament 6.x parity (5.x where 6.x changed), Filament's cross-language specification apart from its agent and API interfaces (D55), what Nova, React-Admin and Refine do better, a design system of Halogen's own, a plugin platform that authors can build on (D61), and Postgres, MySQL, MariaDB and SQLite as production targets, in English only. No hacks, workarounds or quick wins. The gate follows M5, M6 and M7.
 - **A credible 1.0 first (D60).** On 2026-12-09 the maintainer moved AI access (P54), the MCP server (P55), the agent chat and generative UI (P56), dev-time MCP (P57) and the HTTP API (P59) after 1.0, so that 1.0 lands before Filament's official Rust panel, built in public since 2026-12-04, stabilises, around the first quarter of 2027. P54 finishes in wave S, outside the gate.
 - The repository is public, and all work lands through pull requests.
@@ -41,7 +41,7 @@ P21's spec, not yet written, must include its additions from section 5 of the pa
 | Release | What it is | Status |
 |---|---|---|
 | 0.1.0 | The first preview: the crates and npm packages on laravel-rust `^0.2` (PR #57, tag `v0.1.0`) | published 2026-12-08 |
-| 0.2.0 | The preview on laravel-rust `^0.3`, with everything merged since 0.1.0 (`CHANGELOG.md`'s `[0.2.0]`) | ready to publish |
+| 0.2.0 | The preview on laravel-rust `^0.3`, with everything merged since 0.1.0 (`CHANGELOG.md`'s `[0.2.0]`, PR #93, tag `v0.2.0`) | published 2026-12-10 |
 | 1.0 | Every v1 phase complete and verified (P21) | after wave Z and the gate |
 
 **0.2** is cut from `main` once wave S has merged and the tasks below are done, because 0.1.0 requires laravel-rust `^0.2` and doesn't build in an application on 0.3, which the skeleton uses since 2026-12-08. It needs:
@@ -53,7 +53,7 @@ P21's spec, not yet written, must include its additions from section 5 of the pa
 | The screenshot baselines re-recorded on the shell under the tenant, so that `visual.spec` gates again | P36 T36.6 | done |
 | U53 resolved or documented: a collaborative draft's state past 64 KB on MySQL and MariaDB | P61 T61.7 | done |
 | The published, public reality in writing: D8 (done), and AGENTS.md's "private repository" line and its `cargo doc` command, which lacks the driver feature | D8, AGENTS.md | done |
-| `CHANGELOG.md`'s Unreleased becomes `[0.2.0]`, `upgrade.md`'s 0.2 section covers every breaking change, then the crates and npm packages are published, the npm side with the maintainer's two-factor code | the release (branch `release/0.2.0`) | ready to publish |
+| `CHANGELOG.md`'s Unreleased becomes `[0.2.0]`, `upgrade.md`'s 0.2 section covers every breaking change, then the crates and npm packages are published, the npm side with the maintainer's two-factor code | the release (PR #93) | done |
 
 ## Order
 
