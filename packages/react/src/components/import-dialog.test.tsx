@@ -35,7 +35,7 @@ describe('ImportDialog', () => {
         });
         for (const select of selects) {
             const label = select.closest('[data-slot="field"]')!.querySelector('label')!;
-            expect(label.className).toMatch(/(^|\s)min-w-0(\s|$)/);
+            expect(label.className).toMatch(/(^|\s)min-w-0 flex-1!(\s|$)/);
             expect(select.parentElement!.className).toMatch(/(^|\s)min-w-0 flex-1(\s|$)/);
         }
     });

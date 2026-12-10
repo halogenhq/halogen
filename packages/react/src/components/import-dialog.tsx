@@ -125,10 +125,13 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
                                         orientation="horizontal"
                                         data-invalid={!!error || undefined}
                                     >
-                                        {/* Half the row each, so that the selects line up whatever their labels. */}
+                                        {/*
+                                         * Half the row each, so that the selects line up whatever their labels. The
+                                         * horizontal field grows its label from its content, which `flex-1!` outranks.
+                                         */}
                                         <FieldLabel
                                             htmlFor={`${id}-${column.name}`}
-                                            className="min-w-0 flex-1 font-normal wrap-break-word"
+                                            className="min-w-0 flex-1! font-normal wrap-break-word"
                                         >
                                             {column.label}
                                             {column.isMappingRequired && (
