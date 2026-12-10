@@ -1,0 +1,29 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "ChartWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "type": "scatter",
+            "labels": [],
+            "datasets": [
+                {
+                    "label": "Products",
+                    "points": [
+                        {
+                            "x": 49.0,
+                            "y": 120.0
+                        },
+                        {
+                            "x": 199.0,
+                            "y": 31.0
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}

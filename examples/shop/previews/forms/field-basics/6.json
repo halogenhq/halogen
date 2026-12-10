@@ -1,0 +1,146 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "inputMode": "numeric",
+                "name": "stock",
+                "label": "Stock",
+                "required": true,
+                "helperText": "Reordered below 10 units.",
+                "type": "number"
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 1,
+        "category_id": 5,
+        "name": "Aria Wireless Headphones",
+        "slug": "aria-wireless-headphones",
+        "description": "<p>Over-ear headphones with <strong>active noise cancelling</strong> and 40 hours of battery.</p><ul><li>Folds flat into its case</li><li>USB-C fast charging</li></ul>",
+        "sku": "AUD-1001",
+        "price": "249.00",
+        "stock": 25,
+        "status": "active",
+        "featured": true,
+        "colors": [
+            "#1f2937",
+            "#e5e7eb",
+            "#1d4ed8"
+        ],
+        "specifications": {
+            "Weight": "250 g",
+            "Battery": "40 hours",
+            "Bluetooth": "5.3"
+        },
+        "structured_data": "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Product\",\n  \"brand\": { \"@type\": \"Brand\", \"name\": \"Aria\" },\n  \"gtin13\": \"4006381333931\"\n}",
+        "sale_price": "199.00",
+        "sale_starts_at": "2026-11-27T00:00:00Z",
+        "sale_ends_at": "2026-11-30T23:45:00Z",
+        "cost": "118.50",
+        "keywords": "over-ear,noise cancelling,bluetooth,travel",
+        "category__name": "Headphones",
+        "tags": [
+            1,
+            2,
+            3,
+            5
+        ],
+        "stock_levels": [
+            10,
+            60
+        ],
+        "images": [
+            "products/aria-front.jpg",
+            "products/aria-side.jpg",
+            "products/aria-case.jpg"
+        ],
+        "order_items_exists": true
+    },
+    "props": {
+        "optionLabels": {
+            "category_id": "Headphones",
+            "tags": [
+                {
+                    "value": "1",
+                    "label": "Wireless"
+                },
+                {
+                    "value": "2",
+                    "label": "Noise cancelling"
+                },
+                {
+                    "value": "3",
+                    "label": "Bestseller"
+                },
+                {
+                    "value": "5",
+                    "label": "Travel"
+                }
+            ]
+        }
+    },
+    "options": {
+        "category_id": [
+            {
+                "value": "1",
+                "label": "Audio"
+            },
+            {
+                "value": "5",
+                "label": "Headphones",
+                "parent": "1"
+            },
+            {
+                "value": "6",
+                "label": "Speakers",
+                "parent": "1"
+            },
+            {
+                "value": "2",
+                "label": "Kitchen"
+            },
+            {
+                "value": "7",
+                "label": "Coffee",
+                "parent": "2"
+            },
+            {
+                "value": "8",
+                "label": "Cookware",
+                "parent": "2"
+            }
+        ],
+        "tags": [
+            {
+                "value": "1",
+                "label": "Wireless"
+            },
+            {
+                "value": "2",
+                "label": "Noise cancelling"
+            },
+            {
+                "value": "3",
+                "label": "Bestseller"
+            },
+            {
+                "value": "4",
+                "label": "Gift idea"
+            },
+            {
+                "value": "5",
+                "label": "Travel"
+            },
+            {
+                "value": "6",
+                "label": "Sport"
+            }
+        ]
+    }
+}

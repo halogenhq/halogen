@@ -13,13 +13,11 @@ prerequisites:
 filament: CheckboxList
 ---
 
-`CheckboxList` displays options as checkboxes and stores the selected values as a list.
-
-![A customer's newsletters as three checkboxes in two columns, each with a line of description under its label, and a "Select all" link above them](/previews/forms/checkbox-list.png)
+`CheckboxList` shows a checkbox for each option and writes the selected values as a list.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A customer's form with a checkbox list of newsletters in two columns, two of the three checked, each with its description."}
 # use app::*;
 use halogen::form::{CheckboxList, Form, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -53,14 +51,14 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-Selecting two newsletters saves a list such as `["new_arrivals", "offers"]`. Clearing every box saves an empty list. The server accepts only configured options. For a long list, consider a multiple [`Select`](select.md); for one choice, use [`Radio`](radio.md).
+For example, two newsletter choices save as `["new_arrivals", "offers"]`; clearing the boxes saves an empty list. Server validation restricts submissions to the configured options. A multiple [`Select`](select.md) suits longer lists, while [`Radio`](radio.md) selects one value.
 
-**Binds to:** list columns such as `Json<Vec<String>>` or `Json<Vec<Newsletter>>`, including nullable lists. The relationship constructor binds to a `#[belongs_to_many]` relation.
+**Binds to:** list columns such as `Json<Vec<String>>` and `Json<Vec<Newsletter>>`, including nullable lists. `CheckboxList::belongs_to_many` binds to a `#[belongs_to_many]` relation.
 
-**Compiles only on:** list columns for `CheckboxList::new`.
+**Compiles only on:** list columns when using `CheckboxList::new`.
 
 <details>
-<summary>A checkbox list bound to a scalar column</summary>
+<summary>Compiler rejection</summary>
 
 ```text
 error[E0277]: a list modifier can't take a column of type `String`
@@ -92,15 +90,15 @@ error[E0277]: a list modifier can't take a column of type `String`
 | [`bulk_toggleable`](#bulk_toggleable) | | Adds a link that checks or unchecks every box |
 | [`CheckboxList::belongs_to_many`](#checkboxlistbelongs_to_many) | a relation, a title column | A box for each record of a many-to-many relation |
 
-`CheckboxList` also takes every [field option](field-basics.md).
+Use the shared [field options](field-basics.md) for labels, access and placement.
 
 ## Options and values
 
 ### `options`
 
-Provides `(value, label)` pairs in display order. Values serialize as strings or numbers compatible with the list's item type. Invalid or repeated values stop boot.
+`CheckboxList::options` supplies `(value, label)` pairs in display order. Values must serialize as strings or numbers that the list's item type accepts. Invalid values, duplicates or a second options declaration stop boot:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Newsletters checkbox list with two boxes, What’s new this week and Sales and coupons, both checked."}
 # use app::*;
 # use halogen::form::{CheckboxList, Form};
 # use crate::models::{Customer, Newsletter};
@@ -119,9 +117,9 @@ CheckboxList::new(Customer::newsletters).options([
 
 ### `enum_options`
 
-Lists the item enum's variants in declaration order. Derive `HasLabel` and `HasOptions`; labels come from `HasLabel`, while saved values use serde names.
+`CheckboxList::enum_options` offers the list enum's variants in declaration order. Derive `HasLabel` and `HasOptions`; the former supplies labels while serde names supply stored values:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Newsletters checkbox list of the enum’s three options, with New arrivals and Offers checked and Back in stock unchecked."}
 # use app::*;
 # use halogen::form::{CheckboxList, Form};
 # use crate::models::Customer;
@@ -137,7 +135,7 @@ CheckboxList::new(Customer::newsletters).enum_options()
 
 ### `default`
 
-Checks these options on create and supplies the list if a create request omits the field. The implicit default is empty. An incompatible default stops boot.
+`CheckboxList::default` sets the choices checked on Create and fills an omitted field on create requests. Without a default, the list starts empty. A list incompatible with the column stops boot:
 
 ```rust,standalone_crate
 # use app::*;
@@ -157,7 +155,7 @@ CheckboxList::new(Customer::newsletters)
 
 ### `default_with`
 
-Computes the create list from the panel user when the page opens. An incompatible result causes a server error.
+`CheckboxList::default_with` computes the initial list from the panel user when the page opens. An incompatible result causes a server error.
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.default_with)
 
@@ -165,9 +163,9 @@ Computes the create list from the panel user when the page opens. An incompatibl
 
 ### `descriptions`
 
-Adds text beneath option labels from `(value, text)` pairs or an enum's `descriptions()`. Declare options first. An unknown value stops boot with "a description of the `newsletters` checkbox list isn't for one of its options".
+`CheckboxList::descriptions` adds supporting text beneath labels. Declare the options first, then pass `(value, text)` pairs or the enum's `descriptions()` result. A value outside the options stops boot with "a description of the `newsletters` checkbox list isn't for one of its options":
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Newsletters checkbox list with a line of description under each of New arrivals, Offers and Back in stock."}
 # use app::*;
 # use halogen::HasDescription;
 # use halogen::form::{CheckboxList, Form};
@@ -186,9 +184,9 @@ CheckboxList::new(Customer::newsletters)
 
 ### `disable_option_when`
 
-Leaves matching boxes visible but unavailable. The closure receives option values as text. The server also rejects these values.
+`CheckboxList::disable_option_when` leaves matching options visible but disabled. The closure receives the option value as `&str`; server validation rejects those values too:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Newsletters checkbox list with New arrivals and Offers checked and the Back in stock box greyed out and disabled."}
 # use app::*;
 # use halogen::form::{CheckboxList, Form};
 # use crate::models::Customer;
@@ -209,15 +207,15 @@ CheckboxList::new(Customer::newsletters)
 
 ### `min_items`
 
-Requires a minimum selection when the list is nonempty. Add `required()` if an empty list must fail too.
+`CheckboxList::min_items` requires a minimum count when the list contains a selection. Pair it with `required()` to reject an empty list.
 
 [`min_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.min_items)
 
 ### `max_items`
 
-Caps the selection in server validation. At the limit, the browser disables unchecked boxes until the user clears a selection.
+`CheckboxList::max_items` caps the checked count in server validation. When the count is reached, unchecked boxes are disabled until a choice is cleared:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Newsletters checkbox list with New arrivals and Offers checked and Back in stock greyed out, since two is the most it takes."}
 # use app::*;
 # use halogen::form::{CheckboxList, Form};
 # use crate::models::Customer;
@@ -233,13 +231,13 @@ CheckboxList::new(Customer::newsletters).enum_options().max_items(2)
 
 ### `max_items_for_processing`
 
-Sets the request-processing cap, which defaults to 500 values. An oversized request gets a field error with `422` before its items are processed. This cap is separate from the selection rule `max_items`.
+`CheckboxList::max_items_for_processing` caps values before request processing. The default is 500. An oversized submission returns `422` with a field error before items are read. This limit applies independently of `max_items`.
 
 [`max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.max_items_for_processing)
 
 ### `without_max_items_for_processing`
 
-Removes the processing cap.
+`CheckboxList::without_max_items_for_processing` removes the request-processing cap.
 
 [`without_max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.without_max_items_for_processing)
 
@@ -247,9 +245,9 @@ Removes the processing cap.
 
 ### `columns`
 
-Arranges choices in columns. Numeric counts allow only as many 14 rem columns as fit; `Responsive` chooses counts at container sizes.
+`CheckboxList::columns` accepts a numeric count or `Responsive` steps. Numeric counts fit as many 14 rem columns as the container permits. Explicit steps set the count at each container threshold:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Newsletters checkbox list laid out in three columns, with New arrivals and Offers checked and Back in stock unchecked."}
 # use app::*;
 # use halogen::form::{CheckboxList, ContainerSize, Form, Responsive};
 # use crate::models::Customer;
@@ -263,33 +261,33 @@ CheckboxList::new(Customer::newsletters)
 # fn main() {}
 ```
 
-[Lay out a form](layout.md) explains container sizing.
-
 [`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.columns)
+
+[Lay out a form](layout.md) explains how container widths determine layout.
 
 ### `grid_direction`
 
-Uses `GridDirection::Row` to fill across, or `GridDirection::Column` to fill down, such as for an alphabetical list.
+`CheckboxList::grid_direction` uses `GridDirection::Row` to fill across rows, or `GridDirection::Column` to fill down columns.
 
 [`grid_direction` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.grid_direction)
 
 ### `searchable`
 
-Adds a label search above the boxes. Filtering runs in the browser over the loaded options.
+`CheckboxList::searchable` places a search input above the list. It filters loaded option labels in the browser without a server request.
 
 [`searchable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.searchable)
 
 ### `bulk_toggleable`
 
-Adds a control to select or clear the available choices together.
+`CheckboxList::bulk_toggleable` offers a control to check or clear available choices. With a search active, it affects matching enabled choices. The control is omitted when `max_items` sets a selection limit.
 
 [`bulk_toggleable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.bulk_toggleable)
 
 ## CheckboxList::belongs_to_many
 
-Builds options from related records and synchronizes their keys within the save transaction:
+`CheckboxList::belongs_to_many` displays related records as options and synchronizes the checked keys in the save transaction:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Tags checkbox list in three columns under a search box, with Wireless, Noise cancelling, Bestseller and Travel checked for the headphones."}
 # use app::*;
 # use halogen::form::{CheckboxList, Form};
 # use crate::models::{Product, Tag};
@@ -303,15 +301,15 @@ CheckboxList::belongs_to_many(Product::tags, Tag::name)
 # fn main() {}
 ```
 
-The options are the first 50 tags, sorted by name, that the related resource permits the user to view. The save follows [`Select::belongs_to_many`](relationship-select.md#selectbelongs_to_many): additions must be offered records, repeated keys count once, and the 500-value cap applies.
+The list offers the first 50 tags in name order that the related resource allows the user to view. Saving follows [`Select::belongs_to_many`](relationship-select.md#selectbelongs_to_many): additions must be offered records, duplicate keys count once and the 500-value processing cap applies.
 
-Relationship options come from the server. Calling `options`, `descriptions` or `disable_option_when` on this constructor stops boot. Use a relationship select to search beyond 50 records.
+The server supplies relationship options. Calling `options`, `descriptions` or `disable_option_when` on this constructor stops boot. Use a relationship select when users need to search beyond the first 50 records.
 
 [`CheckboxList::belongs_to_many` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.belongs_to_many)
 
 ## Testing
 
-Send selected values with `FormData` and reload the customer. [Test forms](../testing/forms.md) describes the request helpers.
+Submit typed choices through `FormData`, then read the customer to verify the list. [Test forms](../testing/forms.md) explains the helpers:
 
 ```rust,no_run,test_harness {title="tests/customers.rs"}
 use app::admin::resources::CustomerResource;

@@ -1098,6 +1098,16 @@ describe('ToggleButtonsField', () => {
         fireEvent.focus(screen.getByRole('button', { name: 'Draft' }));
         expect(await screen.findByText('Only the staff see it')).toBeTruthy();
     });
+
+    it('fills its columns top to bottom with buttons as wide as a column, in the column direction', () => {
+        const component = { ...base, options, columns: { default: 2 }, gridDirection: 'column' as const };
+        controlled('draft', (props) => <ToggleButtonsField component={component} {...props} />);
+        const draft = screen.getByRole('button', { name: 'Draft' });
+        expect(draft.parentElement!.className).toContain('columns-');
+        expect(draft.className).toMatch(/(^|\s)flex(\s|$)/);
+        expect(draft.className).not.toContain('inline-flex');
+        expect(draft.className).toContain('w-full');
+    });
 });
 
 describe('TagsInputField', () => {
@@ -1117,7 +1127,12 @@ describe('TagsInputField', () => {
         const buttons = controlled(['rust', 'laravel'], (props) => (
             <TagsInputField component={{ ...component, reorderableWithButtons: true }} {...props} />
         ));
-        expect(screen.getByRole('button', { name: 'Move rust back' }).hasAttribute('disabled')).toBe(true);
+        const back = screen.getByRole('button', { name: 'Move rust back' });
+        expect(back.hasAttribute('disabled')).toBe(true);
+        // The chip at the start keeps its look and its other buttons, though it can't move back.
+        const chip = back.parentElement!;
+        expect(chip.className).toContain('has-disabled:opacity-100');
+        expect(chip.className).not.toContain('has-disabled:opacity-50');
         fireEvent.click(screen.getByRole('button', { name: 'Move rust forward' }));
         expect(buttons.onChange).toHaveBeenLastCalledWith(['laravel', 'rust']);
     });

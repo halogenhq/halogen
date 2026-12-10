@@ -281,6 +281,20 @@ describe('WizardLayout', () => {
     });
 });
 
+describe('CalloutView', () => {
+    const callout = (extra = {}) =>
+        [{ component: 'Callout', heading: 'Gift order', ...extra }] as unknown as AnyComponent[];
+
+    it("keeps its control actions' height when its heading alone is shorter", () => {
+        const copy = { name: 'copy-number', label: 'Copy number', requiresConfirmation: false };
+        render(<Form schema={callout({ controlActions: [copy] })} overrides={{}} />);
+        expect(screen.getByRole('note').className).toContain('min-h-11');
+        cleanup();
+        render(<Form schema={callout()} overrides={{}} />);
+        expect(screen.getByRole('note').className).not.toContain('min-h-11');
+    });
+});
+
 describe('TableOfContents', () => {
     const sections = ['Story', 'Publishing'].map((heading) => ({
         component: 'Section',

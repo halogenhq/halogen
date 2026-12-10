@@ -1,0 +1,381 @@
+import {
+    recordTitle,
+    recordUrl,
+    type ActionsEndpoint,
+    type BulkActionNames,
+    type HalogenLayoutDetail,
+    type RecordAbilities,
+    type RecordActionStates,
+    type ResourceRecord,
+    type SharedProps,
+    type TableQuery,
+} from '@halogenhq/core';
+import type {
+    ActionScene,
+    CustomPageScene,
+    FormScene,
+    ListScene,
+    NotificationScene,
+    ResourcePageScene,
+    Scene,
+} from '@halogenhq/conformance';
+import { usePage } from '@inertiajs/react';
+import { Suspense, useEffect, useState, type ComponentType } from 'react';
+import translations from '../../../crates/halogen/resources/lang/en.json';
+import { actionsOf } from '@/components/actions/action-group-menu';
+import { useActionRunner } from '@/components/actions/action-runner';
+import { HeaderActionBar, useResourceActions } from '@/components/actions/header-actions';
+import { PageHeaderActions } from '@/components/actions/page-header-actions';
+import { recordActionRun } from '@/components/actions/record-actions';
+import { DataTable } from '@/components/data-table';
+import { FormRenderer } from '@/components/form-renderer';
+import { HostElement } from '@/components/host-element';
+import { InfolistRenderer } from '@/components/infolist-renderer';
+import { RelationManagerTable, managerProp } from '@/components/relation-managers/relation-manager-table';
+import { RenderHook } from '@/components/render-hook';
+import { Toaster, toaster } from '@/components/toaster';
+import { Widgets } from '@/components/widgets/widget';
+import AppLayout from '@/layouts/app-layout';
+import { useFormStore } from '@/lib/form-store';
+import { useTranslator } from '@/lib/i18n';
+import { toast } from '@/lib/toast';
+import Create from '@/pages/Resources/Create';
+import Edit from '@/pages/Resources/Edit';
+import Index from '@/pages/Resources/Index';
+import View from '@/pages/Resources/View';
+import type { LayoutProps } from '@/types';
+
+/*
+ * A scene of `@halogenhq/conformance`, drawn with the components that the panel's pages draw it with, on a page of the
+ * panel without a server: the renderer's binding of the conformance suites mounts it, and so does the docs' preview
+ * frame, which draws the scene that a docs page's sample emits.
+ */
+
+/** The Inertia page that a scene renders on, whose props the components read through `usePage`. */
+export type ScenePage = { url: string; props: Record<string, unknown> };
+
+/**
+ * The page of the panel at `/admin`, in `en`, with Halogen's `en` catalog, and what `scene` adds to its props: a
+ * dashboard's widget data, a list's saved views and a relation manager's records, a form's AI access, the render hook's
+ * components, the custom page's URL, or a resource page's own props. An action's modal and a resource's whole page show
+ * without the panel's navigation and top bar, which the scene doesn't hold.
+ */
+export function scenePage(scene: Scene): ScenePage {
+    const panel = {
+        path: '/admin',
+        locale: 'en',
+        formattingLocale: 'en',
+        timezone: 'UTC',
+        brandName: 'The Forge',
+        loginField: 'email',
+        navigation: [],
+        sidebar: {},
+    };
+    const page: ScenePage = { url: '/admin', props: { panel, auth: { user: null }, translations } };
+    if ('form' in scene && scene.props?.aiAccess) page.props.aiAccess = scene.props.aiAccess;
+    if ('actions' in scene || 'resourcePage' in scene) {
+        page.props.panel = { ...panel, withoutNavigation: true, withoutTopbar: true, sidebar: { collapsible: 'none' } };
+    }
+    if ('resourcePage' in scene) {
+        page.url = `/admin/${scene.resource.slug}`;
+        Object.assign(page.props, resourcePageProps(scene));
+    } else if ('records' in scene) {
+        page.props.savedViews = scene.props?.savedViews ?? null;
+        if (scene.resource.table.headerActions.length > 0) page.props[managerProp('posts')] = listProps(scene).manager;
+    }
+    if ('widgets' in scene) {
+        for (const [name, data] of Object.entries(scene.data)) page.props[`widget:${name}`] = data;
+    }
+    if ('renderHooks' in scene) page.props.panel = { ...panel, renderHooks: scene.renderHooks };
+    if ('page' in scene) page.url = scene.page.url;
+    return page;
+}
+
+/** Draws `scene` on the page that `scenePage` gives it. */
+export function SceneView({ scene }: { scene: Scene }) {
+    if ('toasts' in scene) return <Toasts scene={scene} />;
+    if ('actions' in scene) return <ActionPage scene={scene} />;
+    if ('resourcePage' in scene) return <ResourcePage scene={scene} />;
+    if ('form' in scene) return <FormPage scene={scene} />;
+    if ('infolist' in scene) {
+        return (
+            <InfolistRenderer
+                infolist={scene.infolist}
+                record={scene.record}
+                entryUrls={scene.props?.entryUrls ?? {}}
+            />
+        );
+    }
+    if ('resource' in scene) return <ListPage scene={scene} />;
+    if ('widgets' in scene) return <Widgets widgets={scene.widgets} />;
+    if ('renderHooks' in scene) return <RenderHook hook={scene.hook} />;
+    return <CustomPage scene={scene} />;
+}
+
+function FormPage({ scene }: { scene: FormScene }) {
+    const { form, operation, record } = scene;
+    const actions: ActionsEndpoint = {
+        url: '/admin/posts/form-actions',
+        action: 'create',
+        states: scene.props?.formActions ?? {},
+    };
+    const store = useFormStore(
+        form.components,
+        operation,
+        operation === 'create' ? undefined : record,
+        undefined,
+        scene.props?.live,
+        actions,
+    );
+    const errors = scene.props?.errors;
+    return (
+        <FormRenderer
+            store={errors ? { ...store, errors: { ...store.errors, ...errors } } : store}
+            resourceUrl="/admin/posts"
+            columns={form.columns}
+            optionLabels={scene.props?.optionLabels}
+            entryUrls={scene.props?.entryUrls}
+            recordKey={operation === 'create' ? undefined : '1'}
+            files={{ target: { resource: 'posts', record: operation === 'create' ? undefined : '1' } }}
+            tableOfContents={form.tableOfContents}
+        />
+    );
+}
+
+/**
+ * What a list page over the scene's records holds, each of which allows everything: every ability, every record action
+ * and every bulk action, and the user may run each of the toolbar's actions that run on no record.
+ */
+function listProps({ resource, records, props }: ListScene) {
+    const key = (record: ResourceRecord) => String(record[resource.recordRouteKeyName]);
+    const each = <T,>(value: (record: ResourceRecord) => T) =>
+        Object.fromEntries(records.map((record) => [key(record), value(record)]));
+    const can: RecordAbilities = each(() => ['view', 'update', 'delete']);
+    const recordActions: RecordActionStates = each(() =>
+        Object.fromEntries(actionsOf(resource.table.recordActions).map((action) => [action.name, {}])),
+    );
+    const bulkActions: BulkActionNames = each(() =>
+        actionsOf(resource.table.toolbarActions)
+            .filter((action) => !action.isResourceAction)
+            .map((action) => action.name),
+    );
+    const toolbarStates = Object.fromEntries(
+        actionsOf(resource.table.toolbarActions)
+            .filter((action) => action.isResourceAction)
+            .map((action) => [action.name, {}]),
+    );
+    const query: TableQuery = {
+        search: null,
+        searchColumns: {},
+        sort: [],
+        group: null,
+        page: 1,
+        cursor: null,
+        perPage: resource.table.defaultPaginationPageOption || 10,
+        filters: {},
+        ...props?.query,
+    };
+    const paginator = {
+        current_page: 1,
+        last_page: 1,
+        per_page: query.perPage ?? 10,
+        total: records.length,
+        from: records.length ? 1 : null,
+        to: records.length || null,
+        links: [],
+        ...props?.paginator,
+        data: records,
+    };
+    const manager = { resource, optionLabels: {}, records: paginator, can, recordActions, query };
+    return { can, recordActions, bulkActions, toolbarStates, query, paginator, manager };
+}
+
+/** The list page of the scene's resource, or a relation manager's table when it has header actions. */
+function ListPage({ scene }: { scene: ListScene }) {
+    const { resource, props } = scene;
+    const { can, recordActions, bulkActions, toolbarStates, query, paginator } = listProps(scene);
+    if (resource.table.headerActions.length > 0) {
+        return (
+            <RelationManagerTable
+                name="posts"
+                owner={{ ...resource, slug: 'staff' }}
+                record={{ id: 1, name: 'Ada Lovelace' }}
+                readOnly={false}
+            />
+        );
+    }
+    return (
+        <DataTable
+            resource={resource}
+            records={paginator}
+            can={can}
+            recordActions={recordActions}
+            bulkActions={bulkActions}
+            toolbarStates={toolbarStates}
+            query={query}
+            groups={props?.groups}
+            tabCounts={props?.tabCounts}
+            searchCapped={props?.searchCapped}
+        />
+    );
+}
+
+/**
+ * A custom element's page in the panel's layout, under the header actions from its props, which takes its title from
+ * the element's `halogen-layout`.
+ */
+function CustomPage({ scene: { page: custom } }: { scene: CustomPageScene }) {
+    const { title, maxContentWidth, headerActions, props } = custom.props;
+    const [layout, setLayout] = useState<LayoutProps>({
+        title,
+        maxContentWidth,
+        actions: headerActions.length ? <PageHeaderActions actions={headerActions} /> : undefined,
+    });
+    return (
+        <AppLayout {...layout}>
+            <Suspense>
+                <HostElement
+                    name={custom.component}
+                    props={{ title, maxContentWidth, props }}
+                    onLayout={(detail: HalogenLayoutDetail) => setLayout((current) => ({ ...current, ...detail }))}
+                />
+            </Suspense>
+        </AppLayout>
+    );
+}
+
+/**
+ * The header of the scene's record page, or of its resource's list, with its actions, just after a click on the
+ * trigger of `open`: its modal opens as the trigger's click opens it. The page grows to hold the modal, which the
+ * document's height wouldn't count, as a dialog sits over the page rather than in its flow.
+ */
+function ActionPage({ scene: { actions, open, resource, record } }: { scene: ActionScene }) {
+    const t = useTranslator();
+    const base = `/admin/${resource.slug}`;
+    const runner = useActionRunner(resource.slug, base, undefined, 'resource');
+    const resourceActions = useResourceActions(resource, runner);
+    const states = Object.fromEntries(actionsOf(actions).map((action) => [action.name, {}]));
+    const recordRun =
+        record &&
+        recordActionRun(
+            {
+                items: actions,
+                states,
+                resource,
+                record,
+                recordUrl: recordUrl(base, resource, record),
+                resourceUrl: base,
+                runner,
+            },
+            t,
+        ).run;
+    const run = recordRun ?? resourceActions.run;
+    const [height, setHeight] = useState(0);
+    useEffect(() => {
+        const action = actionsOf(actions).find((action) => action.name === open);
+        if (action) run(action, null);
+    }, []);
+    useEffect(() => {
+        const observer = new MutationObserver(() => {
+            const modal = document.querySelector<HTMLElement>('[role="dialog"], [role="alertdialog"]');
+            if (modal) setHeight(modal.scrollHeight);
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+        return () => observer.disconnect();
+    }, []);
+    const title = record ? recordTitle(resource, record) : resource.navigationLabel;
+    return (
+        <div style={{ minHeight: height ? height + 96 : undefined }}>
+            <AppLayout
+                title={title}
+                breadcrumbs={record ? [{ title: resource.navigationLabel, href: base }, { title }] : undefined}
+                actions={<HeaderActionBar items={actions} states={states} run={run} choice="auto" />}
+            >
+                {runner.modal}
+                {resourceActions.dialog}
+            </AppLayout>
+        </div>
+    );
+}
+
+/** The pages of a resource, by the page a `ResourcePageScene` shows. */
+const RESOURCE_PAGES = { index: Index, create: Create, edit: Edit, view: View } as unknown as Record<
+    ResourcePageScene['resourcePage'],
+    ComponentType<Record<string, unknown>> & { layout: (props: never) => LayoutProps }
+>;
+
+/**
+ * The props of a resource page over the scene's records, each of which allows everything, as the list's do (see
+ * `listProps`): no widgets, relation managers or sub-navigation, which the scene doesn't hold.
+ */
+function resourcePageProps(scene: ResourcePageScene): Record<string, unknown> {
+    const { resource, headerActions, props } = scene;
+    const actionStates = Object.fromEntries(actionsOf(headerActions).map((action) => [action.name, {}]));
+    const formActions = props?.formActions ?? {};
+    const shared = { resource, headerActions, actionStates, headerWidgets: [], footerWidgets: [], subNavigation: [] };
+    const record = { optionLabels: props?.optionLabels ?? {}, fileUrls: {}, entryUrls: props?.entryUrls ?? {} };
+    switch (scene.resourcePage) {
+        case 'index': {
+            const list = listProps({ resource, records: scene.records ?? [], props });
+            return {
+                ...shared,
+                records: list.paginator,
+                can: list.can,
+                recordActions: list.recordActions,
+                bulkActions: list.bulkActions,
+                query: list.query,
+                groups: props?.groups,
+                tabCounts: props?.tabCounts,
+                savedViews: props?.savedViews ?? null,
+                canCreate: true,
+                simple: scene.simple ?? false,
+            };
+        }
+        case 'create':
+            return { ...shared, optionLabels: record.optionLabels, formActions };
+        default:
+            return { ...shared, ...record, record: scene.record, formActions, canView: true, relationManagers: [] };
+    }
+}
+
+/** A resource's whole page in the panel's layout, which takes its header from the page's own `layout`. */
+function ResourcePage({ scene }: { scene: ResourcePageScene }) {
+    const props = usePage<SharedProps>().props as unknown as Record<string, unknown>;
+    const Page = RESOURCE_PAGES[scene.resourcePage];
+    return (
+        <AppLayout {...Page.layout(props as never)}>
+            <Page {...props} />
+        </AppLayout>
+    );
+}
+
+/** The gap between a toast and the edge of the window, `bottom-4` and `top-4` in the toaster's region. */
+const TOAST_INSET = 16;
+
+/**
+ * The scene's toasts, as the page shows those that its flash carries, where the panel places them, over a box as tall
+ * as their stack: the toaster's region is fixed to the window, which is the frame, as tall as what it draws. A preview
+ * shows a toast at rest, so each stays until the reader closes it.
+ */
+function Toasts({ scene: { toasts } }: { scene: NotificationScene }) {
+    const [height, setHeight] = useState(0);
+    useEffect(() => {
+        toasts.forEach((notification) => void toast({ ...notification, duration: 'persistent' }));
+        return () => toaster.dismiss();
+    }, []);
+    useEffect(() => {
+        const measure = () => {
+            const shown = [...document.querySelectorAll<HTMLElement>('[data-slot="toast-content"]')];
+            const tallest = Math.max(0, ...shown.map((content) => content.offsetHeight));
+            setHeight(tallest && tallest + (shown.length - 1) * 12 + 2 * TOAST_INSET);
+        };
+        const observer = new MutationObserver(measure);
+        observer.observe(document.body, { childList: true, subtree: true });
+        return () => observer.disconnect();
+    }, []);
+    return (
+        <div style={{ height }}>
+            <Toaster />
+        </div>
+    );
+}

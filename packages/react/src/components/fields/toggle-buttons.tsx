@@ -77,7 +77,11 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                             aria-invalid={!!error}
                             className={cn(
                                 colorClass(colors[option.value] ?? 'primary', 'pressed'),
+                                // The item stays focusable when disabled, so it carries data-disabled rather than :disabled.
+                                'data-disabled:opacity-50',
                                 (fullWidth || layout) && 'flex-1',
+                                // Columns filled top to bottom flow blocks, which an inline button isn't.
+                                layout && gridDirection === 'column' && 'flex w-full',
                             )}
                         >
                             {icon && (

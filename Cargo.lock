@@ -1892,7 +1892,11 @@ dependencies = [
  "halogen",
  "halogen-react",
  "laravel-rust",
+ "pulldown-cmark",
+ "quote",
  "serde",
+ "serde_json",
+ "syn 2.0.119",
 ]
 
 [[package]]

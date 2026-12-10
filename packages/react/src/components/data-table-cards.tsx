@@ -144,8 +144,9 @@ function Placed({
     cell: (column: Column, record: ResourceRecord) => ReactNode;
 }) {
     const title = columns.find((column) => column.card === 'title') ?? columns.find(({ name }) => name === linkColumn);
-    const badge = columns.find((column) => column.card === 'badge');
-    const description = columns.find((column) => column.card === 'description');
+    // A card's only column titles it, and takes no second place beside or under itself.
+    const badge = columns.find((column) => column !== title && column.card === 'badge');
+    const description = columns.find((column) => column !== title && column.card === 'description');
     const meta = columns.filter(
         (column) => column !== title && (column.card === 'meta' || (column.name === linkColumn && !column.card)),
     );

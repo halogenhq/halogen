@@ -480,7 +480,8 @@ function Points({ data }: { data: Chart }) {
             className="aspect-auto w-full"
             style={{ ...box(data, 256), ...seriesColors(data.datasets) }}
         >
-            <ScatterChart accessibilityLayer={false} margin={sides.margin}>
+            {/* Room above the highest tick, so that a point on it shows whole: more for a bubble, which is larger. */}
+            <ScatterChart accessibilityLayer={false} margin={{ ...sides.margin, top: data.type === 'bubble' ? 16 : 8 }}>
                 <CartesianGrid />
                 <XAxis type="number" dataKey="x" tickLine={false} axisLine={false} reversed={sides.reversed} />
                 <YAxis

@@ -22,3 +22,12 @@ halogen = { path = "../../crates/halogen" }
 halogen-react = { path = "../../crates/halogen-react" }
 laravel-rust.workspace = true
 serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+# `build.rs` reads the docs' pages and the samples of those with a preview (`tests/docs_previews.rs`).
+[build-dependencies]
+pulldown-cmark = { version = "0.13.6", default-features = false }
+quote = "1"
+syn = { version = "2", features = ["full", "visit"] }

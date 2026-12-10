@@ -12,15 +12,15 @@ prerequisites:
 filament: sortable
 ---
 
-Let the team order a list by one column or several, with a default order for its first visit.
+Let users order records by one column or several, and choose the order for their first visit.
 
-Before you start: declare a resource table as described in [Tables](index.md).
+Before you start: define a resource table as described in [Tables](index.md).
 
 ## Let users sort by a column
 
-Add `sortable()` to each column users may sort:
+Declare each user-sortable column with `sortable()`:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Orders sorted by Placed at, newest first, with a down arrow on its header: #10265 for Hugo Fontaine, #10264 for Poppy Turner and #10263 for Ethan Carter."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{SortDirection, Table, TextColumn};
@@ -53,31 +53,39 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Clicking a header sorts ascending; clicking again reverses it. The URL uses `sort=total` or `sort=-total`. **Sort by**, in **View**, provides the same choices on cards and phones. The server ignores sort names the table doesn't allow.
+A header click sorts ascending; another reverses the direction. The URL records this as `sort=total` or `sort=-total`. **Sort by**, inside **View**, offers the same choices on cards and phones. The server ignores names the table doesn't allow.
 
-A relationship column can sort through a `#[belongs_to]` relation. Other relation types fail the boot check. Counts can sort; `exists`, `sum` and `avg` cannot. See [Relationship and aggregate columns](relationship-columns.md).
+A relationship column sorts through a `#[belongs_to]` relation; other relation types fail the boot check. Counts support sorting, while `exists`, `sum` and `avg` do not. [Relationship and aggregate columns](relationship-columns.md) covers those constructors.
 
 ## Sort by several columns
 
-Shift-click a header to add a sort level. For example, `sort=customer__name,-placed_at` orders customers alphabetically, then each customer's orders by most recent placement. The server accepts up to five levels (`MAX_SORT_LEVELS`). Headers show their level numbers, and the first sorted header announces the ordering to screen readers. **Sort by** also displays the active multi-level order.
+Shift-click a header to add a level. For example, `sort=customer__name,-placed_at` orders customers alphabetically, then their orders by most recent placement. The limit is five levels (`MAX_SORT_LEVELS`).
+
+Headers display their level numbers. The first sorted header announces the ordering to screen readers, and **Sort by** lists the active levels.
 
 ## Set the default order
 
-Use `default_sort` for one column or `default_sort_by` for several. Defaults apply when the URL supplies no accepted sort. A default column can sort even without `sortable()`:
+Use `default_sort` for one column or `default_sort_by` for multiple levels. The defaults apply when the URL supplies no accepted sort. Their columns need not declare `sortable()`:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="Customers sorted by country and then name, with United Kingdom and Poppy Turner before United States and Ethan Carter."}
 # use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Customer>) -> Table<Customer> {
-table.default_sort_by([Sort::asc(Customer::country), Sort::asc(Customer::name)])
-# }
+use halogen::table::{Sort, Table, TextColumn};
+use crate::models::*;
+
+fn table(table: Table<Customer>) -> Table<Customer> {
+    table
+        .columns((
+            TextColumn::new(Customer::country),
+            TextColumn::new(Customer::name),
+        ))
+        .default_sort_by([Sort::asc(Customer::country), Sort::asc(Customer::name)])
+}
 # fn main() {}
 ```
 
 ## Sort by an order that no column holds
 
-Use `Sort::using` to name a resource method marked `#[sort]`. The method receives the query and direction:
+Name a resource method with `Sort::using` and mark it with `#[sort]`. It receives the query and direction:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -117,15 +125,15 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The URL can request this order with `sort=-waiting_first`. Every named sort needs a matching method, and every marked method needs a declared sort; mismatches fail at boot.
+Request this ordering with `sort=-waiting_first`. Each named sort must have a matching method, and each marked method must have a declaration. A mismatch fails at boot.
 
-For a computed value, `sortable_by` names the underlying model columns instead. See [Relationship and aggregate columns](relationship-columns.md#textcolumncomputed).
+Computed columns use `sortable_by` to name their underlying model columns. See [Relationship and aggregate columns](relationship-columns.md#textcolumncomputed).
 
 ## Put empty values first
 
-Null values sort last in either direction on every supported database. Set `sort_nulls(Nulls::First)` to put them first:
+Nulls sort last in either direction on every supported database. Use `sort_nulls(Nulls::First)` to place missing values first:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Shipped at column sorted from its header, the two orders not yet shipped first as dashes, then Nov 15, 2026, 4:05 PM."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -140,7 +148,7 @@ TextColumn::new(Order::shipped_at)
 
 ## Sort codes by their characters
 
-Text uses the database's collation on PostgreSQL, MySQL and MariaDB. SQLite uses `NOCASE`, which folds ASCII case. Choose `Collation::Binary` for character ordering of codes or paths:
+Text sorting follows the database collation on PostgreSQL, MySQL and MariaDB. SQLite uses `NOCASE` for ASCII case folding. Use `Collation::Binary` for character ordering of codes or paths:
 
 ```rust,standalone_crate
 # use app::*;
@@ -156,21 +164,21 @@ TextColumn::new(Product::sku)
 
 ## What every sort guarantees
 
-The record key breaks ties, in the last level's direction. Equal sort values therefore have a stable order across pages. Concurrent inserts, updates or deletes can still change which records occupy a page.
+The record key breaks ties in the final level's direction, giving equal sort values a stable order across pages. Concurrent writes can still move records between pages.
 
-Cursor pagination requires non-null stored sort values. Counts, custom sort methods and full-text relevance cannot form a cursor sort; incompatible declarations fail at boot. Cursor text ordering follows the database collation. See [Paginate and count](pagination.md#page-by-cursor).
+Cursor pagination requires non-null stored sort values. Counts, custom sort methods and full-text relevance cannot supply a cursor sort; incompatible declarations fail at boot. Cursor text ordering follows the database collation. See [Paginate and count](pagination.md#page-by-cursor).
 
-A [client-side table](client-side.md#sort-and-search-in-the-browser) sorts only by the values sent for its columns.
+A [client-side table](client-side.md#sort-and-search-in-the-browser) sorts the column values sent to the browser.
 
 ## Troubleshooting
 
 ### A sort by a column does nothing
 
-Check that the column is sortable or part of the default sort, and visible to the requesting user. Other sort parameters are ignored.
+Check that the requesting user can see the column and that it is sortable or included in the default sort. Other sort parameters are ignored.
 
 ### The panel refuses to boot over a sortable relationship column
 
-Relationship sorting requires `#[belongs_to]`. For a collection relation, use a sortable `TextColumn::count`, or display an aggregate without making it sortable.
+Use a `#[belongs_to]` relation. For a collection, choose a sortable `TextColumn::count`, or display an aggregate without sorting it.
 
 ## See also
 

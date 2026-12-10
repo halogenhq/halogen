@@ -14,15 +14,15 @@ filament: Action
 roadmap: [P55]
 ---
 
-Ask users to review sensitive work before submitting it, confirm their identity when needed and understand why an action is unavailable.
+Ask users to review sensitive actions, confirm their identity and understand why an action is unavailable.
 
 Before you start: define an action with [Write an action](write-an-action.md).
 
 ## Ask the user to confirm
 
-Use `ActionDefinition::requires_confirmation()` to put a dialog before an action without input fields:
+Call `ActionDefinition::requires_confirmation()` to request confirmation before running an action without fields:
 
-```rust,standalone_crate {title="src/admin/actions/cancel_order.rs"}
+```rust,standalone_crate {title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265 with a warning icon, a line on what cancelling does, and a red Cancel the order button beside Cancel."}
 # use app::*;
 # use halogen::{Action, ActionResult};
 # use laravel::auth::Access;
@@ -56,15 +56,15 @@ fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order
 # fn main() {}
 ```
 
-A plain confirmation has no fields, content or footer actions. It defaults to `Width::Medium` and the description “Are you sure you would like to do this?”. Set `modal_description` to explain the consequence; assistive technology announces it as the alert dialog's message. The [modal options](modals.md#shape-the-modal) control its presentation.
+A plain confirmation contains no fields, content or footer actions. Its width defaults to `Width::Medium` and its description to “Are you sure you would like to do this?”. Explain the consequence with `modal_description`; assistive technology announces that text as the alert dialog’s message. [Modal options](modals.md#shape-the-modal) set the presentation.
 
-A confirmation focuses the submit button. A danger confirmation focuses the heading so Enter cannot immediately submit it. An action with fields already has a review and submit step and does not need this option.
+Confirmations focus the submit button, except danger confirmations, which focus the heading to prevent Enter from immediately submitting. Fields already give users a review and submit step, so an action with fields does not need this option.
 
-Built-in hard deletes identify the record in the heading and name the submit button, such as **Delete product** or **Delete 3 products**. [Soft deletes](../resources/soft-deletes.md) run without confirmation and offer Restore in their toast.
+Built-in hard deletes name the record in the heading and the operation in the submit button, such as **Delete product** or **Delete 3 products**. [Soft deletes](../resources/soft-deletes.md) skip confirmation and offer Restore in a toast.
 
 ## Show the record before the user confirms
 
-Add `content` to show an infolist above the submit button:
+Put an infolist in `content` to display record details above the submit button. A static heading can accompany those details:
 
 ```rust,standalone_crate {title="src/admin/actions/cancel_order.rs"}
 # use app::*;
@@ -85,7 +85,7 @@ fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order
     definition
         .icon(Icon::CircleX)
         .color(Color::Danger)
-        .modal_heading_with(|order: &Order| format!("Cancel order #{}?", order.number))
+        .modal_heading("Cancel this order?")
         .content(Infolist::new().components((
             TextEntry::new(Order::total).money("USD"),
             TextEntry::new(Order::shipping_country),
@@ -103,13 +103,49 @@ fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order
 # fn main() {}
 ```
 
-The modal loads these entries when it opens and checks access as the run does. Content without fields follows confirmation focus behavior. A lazy section in this infolist panics while building the definition. See [Infolists](../infolists/index.md) for entry types.
+Opening the modal loads its entries and checks the same access as a run. Content without fields uses confirmation focus behavior. A lazy section in modal content panics when the definition is built. [Infolists](../infolists/index.md) describes the entry types.
+
+When the consequence needs no record details, use a static heading and description. This variant opens without loading record-dependent content:
+
+```rust,standalone_crate {title="src/admin/actions/cancel_order.rs" preview="A Cancel this order confirmation with a warning icon, a cancellation description and a red Cancel the order button."}
+# use app::*;
+# use halogen::{Action, ActionResult};
+# use laravel::auth::Access;
+# use crate::admin::resources::OrderResource;
+# use crate::models::User;
+use halogen::entries::{Infolist, TextEntry};
+use halogen::{ActionDefinition, Color, Icon};
+
+use crate::models::Order;
+
+# #[derive(Action)]
+# pub struct CancelOrder;
+# impl Action<OrderResource> for CancelOrder {
+#     type Input = ();
+fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
+    definition
+        .icon(Icon::CircleX)
+        .color(Color::Danger)
+        .modal_heading("Cancel this order?")
+        .requires_confirmation()
+        .modal_description("The customer gets no parcel; the order leaves the open tabs.")
+        .modal_submit_action_label("Cancel the order")
+}
+#     async fn authorize(_user: &User, _order: &Order) -> laravel::Result<Access> {
+#         Ok(Access::allow())
+#     }
+#     async fn handle(_order: &mut Order, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+#         Ok(ActionResult::none())
+#     }
+# }
+# fn main() {}
+```
 
 ## Ask for the password first
 
-Require recent identity confirmation for actions such as refunds:
+For sensitive actions such as a refund, require recent identity confirmation:
 
-```rust,standalone_crate {title="src/admin/actions/refund_order.rs"}
+```rust,standalone_crate {title="src/admin/actions/refund_order.rs" preview="A Refund confirmation for order 10265 with a warning icon, the line The customer gets back what they paid, and a red Refund button."}
 # use app::*;
 use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;
@@ -164,15 +200,15 @@ impl Action<OrderResource> for RefundOrder {
 # fn main() {}
 ```
 
-`requires_password_confirmation()` supplements the policy check. After authorizing the action, the endpoint checks confirmation before applying its [rate limit](rate-limits.md) or validating input. An unconfirmed browser request goes to `/admin/confirm-password` without running the action. A request expecting JSON receives `423 Locked`.
+`requires_password_confirmation()` adds an identity check after action authorization and before the [rate limit](rate-limits.md) and input validation. If confirmation is missing, a browser request redirects to `/admin/confirm-password` without running the action. JSON requests receive `423 Locked`.
 
-The confirmation page accepts the user's password, or a code or passkey when [multi-factor authentication](../users-and-access/mfa.md) is enabled. It permits five incorrect answers per minute for each user and address. After confirmation, the user returns to the originating page. A record action from the list reopens through its [modal link](linking.md) for review and submission.
+The confirmation page accepts a password. With [multi-factor authentication](../users-and-access/mfa.md), users can confirm with a code or passkey. It allows five incorrect answers per minute for each user and address. Successful confirmation returns the user to the originating page. A list’s record action reopens through its [modal link](linking.md), ready for review and submission.
 
-Confirmation lasts three hours by default. Set another timeout with `Panel::password_confirmation(15.minutes())`. Server action kinds share this option. Precognition skips confirmation, and [queued jobs](queued-actions.md) inherit the confirmation from the queuing request. [Ask for the password again](../users-and-access/password-confirmation.md) covers setup and tests.
+Confirmation lasts three hours by default. Choose a different timeout with `Panel::password_confirmation(15.minutes())`. Server action kinds share this setting. Precognition skips confirmation, and [queued jobs](queued-actions.md) inherit it from the queuing request. [Ask for the password again](../users-and-access/password-confirmation.md) covers configuration and tests.
 
 ## Show what a denied user may not do
 
-Denied actions are hidden by default. To explain the refusal in place, choose an authorization presentation:
+By default, a denied action is hidden. Choose an authorization presentation when users need to understand the refusal:
 
 | Option | Presentation |
 |---|---|
@@ -180,7 +216,7 @@ Denied actions are hidden by default. To explain the refusal in place, choose an
 | `authorization_notification()` | Trigger that shows a danger toast on click or key binding, without running |
 | `authorization_message("..")` | Fallback text when the policy denial has no message |
 
-Shop's product policy denies catalog updates to staff with “Only an admin changes the catalog.” Show that reason on Restock:
+Shop’s product policy refuses staff catalog updates with “Only an admin changes the catalog.” This Restock definition presents the reason at its trigger:
 
 ```rust,standalone_crate {title="src/admin/actions/restock.rs"}
 # use app::*;
@@ -219,13 +255,13 @@ fn definition(
 # fn main() {}
 ```
 
-Without a denial message or fallback, the action stays hidden. A request that attempts a denied, hidden or disabled action returns `403`. Resource, page and form actions support the same authorization options.
+Without a denial message or fallback, the trigger remains hidden. A direct attempt to run a denied, hidden or disabled action returns `403`. Resource, page and form actions accept these authorization options too.
 
-Use `disabled` for a record condition independent of policy denial and `tooltip` for its reason. A disabled trigger with a tooltip stays in the tab order. Hover, tap, Enter or Space reveals the reason, which assistive technology receives as its description.
+Use `disabled` for record conditions independent of policy and `tooltip` to explain them. A disabled trigger with a tooltip remains in the tab order. Hover, tap, Enter or Space reveals its reason, which assistive technology receives as a description.
 
 ## Confirm runs that come from AI clients
 
-Require user acceptance for destructive work through an [MCP client](../ai-and-apis/mcp-server.md):
+Require user acceptance for destructive work submitted by an [MCP client](../ai-and-apis/mcp-server.md):
 
 ```rust,ignore {title="src/admin/actions/refund_order.rs"}
 fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
@@ -237,9 +273,9 @@ fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order
 }
 ```
 
-Deletes and actions marked `requires_confirmation()` or `destructive()` first return a confirmation form naming the operation. The retried call runs only with the user's acceptance. Declining or cancelling ends with “cancelled by the user”.
+Deletes and actions declaring `requires_confirmation()` or `destructive()` return a confirmation form naming the operation. A retry runs only after the user accepts. Declining or cancelling ends with “cancelled by the user”.
 
-A client without form confirmation receives a link to the panel's confirmation modal. A client supporting neither mechanism is refused. `destructive()` also supplies `destructiveHint` so the client can identify the operation before calling it. [MCP tools](../ai-and-apis/mcp-tools.md) describes this protocol.
+Clients without form confirmation receive a panel confirmation-modal link. Clients supporting neither mechanism are refused. `destructive()` supplies `destructiveHint` so a client can identify the operation before invoking it. [MCP tools](../ai-and-apis/mcp-tools.md) covers the protocol.
 
 ## See also
 

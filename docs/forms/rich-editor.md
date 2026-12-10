@@ -1,6 +1,6 @@
 ---
 title: RichEditor
-description: A TipTap editor that writes sanitized HTML or a JSON document, with toolbars, images, custom blocks, mentions, merge tags and shared drafts.
+description: Edit formatted HTML or JSON with a TipTap editor, server sanitation, images, custom blocks, mentions, merge tags and shared drafts.
 type: reference
 related:
   - forms/markdown-editor
@@ -12,13 +12,11 @@ prerequisites:
 filament: RichEditor
 ---
 
-`RichEditor` edits formatted content and stores HTML or a TipTap JSON document.
-
-![A product's description in the rich editor: a toolbar of formatting buttons above two paragraphs, a heading and a bulleted list](/previews/forms/rich-editor.png)
+`RichEditor` lets the user format content and saves it as HTML or a TipTap JSON document.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's form ending in a rich text description, with bold text and a bulleted list under the editor's toolbar."}
 # use app::*;
 use halogen::form::{Form, Money, RichEditor, RichEditorTool, Select, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -61,11 +59,11 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Text columns store HTML; JSON columns store the editor document. Clearing produces `null` on nullable or JSON columns and an empty string on non-nullable text columns. The renderer loads the editor in a separate chunk when first needed.
+The column determines storage: text receives HTML, and JSON receives the document. Clearing writes `null` to nullable or JSON columns and `""` to non-nullable text. The renderer loads the editor's separate chunk on first use.
 
-**Binds to:** `String`, `serde_json::Value` and their `Option` equivalents.
+**Binds to:** text columns of type `String` and JSON columns of type `serde_json::Value`, including their `Option` variants.
 
-**Compiles only on:** supported text and JSON columns.
+**Compiles only on:** the supported text or JSON column types.
 
 <details>
 <summary>A rich editor bound to a decimal column</summary>
@@ -84,9 +82,9 @@ error[E0277]: a rich editor can't write a column of type `laravel::numeric::Deci
 
 ### What a save keeps
 
-The server sanitizes every submission against the editor's allow-list, retaining supported formatting, layout attributes and safe links. Scripts, event-handler attributes and `javascript:` links are removed. JSON nesting is limited to 100 levels.
+Every submission passes through the server's allow-list sanitizer. It keeps supported formatting, layout attributes and safe links while removing scripts, event handlers and `javascript:` URLs. JSON documents may nest at most 100 levels.
 
-The field's declared [protocols](#link_protocols), [plugins](#plugin), [custom blocks](#custom_block), [mentions](#mentions) and [merge tags](#merge_tags) extend what it accepts. [`rich_content::render`](#rich_contentrender) applies corresponding sanitation when displaying stored content.
+Configure accepted content through [protocols](#link_protocols), [plugins](#plugin), [custom blocks](#custom_block), [mentions](#mentions) and [merge tags](#merge_tags). Display stored content with [`rich_content::render`](#rich_contentrender) and matching sanitation rules.
 
 ## Options
 
@@ -111,13 +109,13 @@ The field's declared [protocols](#link_protocols), [plugins](#plugin), [custom b
 | [`plugin`](#plugin) | a `RichEditorPlugin` type | Adds TipTap extensions |
 | [`collaborative`](#collaborative) | | Lets several users write one shared draft |
 
-`RichEditor` also takes every [field option](field-basics.md) and shared [validation rule](validation.md).
+For labels, access restrictions and shared rules, use [field options](field-basics.md) and [validation](validation.md).
 
 ## Toolbar
 
 ### `toolbar_buttons`
 
-Declares groups of buttons or dropdown items:
+`RichEditor::toolbar_buttons` arranges tools into groups of buttons or dropdowns:
 
 ```rust,standalone_crate
 # use app::*;
@@ -132,7 +130,7 @@ RichEditor::new(Product::description).toolbar_buttons(&[
 # fn main() {}
 ```
 
-The default groups contain common text marks and links, H2 and H3, start/center/end alignment, blockquote, code block, lists, attachments, undo and redo. Overflowing buttons move to an end menu.
+The default toolbar includes text marks, links, H2 and H3, start/center/end alignment, blockquotes, code blocks, lists, attachments, undo and redo. Tools that do not fit move into an overflow menu.
 
 | `RichEditorTool` | What it does |
 |---|---|
@@ -154,9 +152,9 @@ The default groups contain common text marks and links, H2 and H3, start/center/
 
 ### `ToolbarButtonGroup`
 
-Combines tools in a dropdown. Its trigger shows the active tool's icon, falling back to the first tool. `icon` fixes that icon; `textual_buttons()` adds labels beside menu icons. Include dropdowns through `ToolbarItem`:
+`ToolbarButtonGroup` places tools in a dropdown. The trigger uses the active tool's icon or the first tool's icon when none is active. Set `icon` for a fixed trigger and `textual_buttons()` for labels in the menu. Add the group through `ToolbarItem`:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Description rich editor over the Aria headphones’ text, its toolbar holding Bold, Italic and a heading dropdown."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Product;
@@ -175,9 +173,9 @@ RichEditor::new(Product::description).toolbar_buttons::<ToolbarItem>(&[
 
 ### `disable_toolbar_buttons`
 
-Removes tools from default or declared groups, including dropdowns. Empty dropdowns are removed too.
+`RichEditor::disable_toolbar_buttons` removes tools from both ordinary groups and dropdowns. A dropdown disappears if it has no remaining tools.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Description rich editor with the default toolbar, without subscript and superscript, over the Aria headphones’ text and bullet list."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Product;
@@ -192,7 +190,7 @@ RichEditor::new(Product::description)
 
 ### `floating_toolbars`
 
-Associates contextual tools with a `RichEditorNode` kind. Paragraphs, headings, lead paragraphs, blockquotes, code blocks, lists, images, details, tables and grids support contextual toolbars. Nested content uses the innermost matching node.
+`RichEditor::floating_toolbars` assigns contextual tools to `RichEditorNode` kinds. Supported contexts include paragraphs, headings, lead paragraphs, blockquotes, code blocks, lists, images, details, tables and grids. When contexts nest, the innermost matching node supplies the toolbar.
 
 ```rust,standalone_crate
 # use app::*;
@@ -215,13 +213,13 @@ RichEditor::new(Product::description).floating_toolbars([(
 
 ### `without_sticky_toolbar`
 
-Allows the toolbar to scroll away. By default, it stays at the top while the user works in the editor.
+`RichEditor::without_sticky_toolbar` lets the toolbar scroll with the content. Otherwise it stays at the top while the editor is in view.
 
 [`without_sticky_toolbar` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.without_sticky_toolbar)
 
 ### `link_protocols`
 
-Allows additional URL schemes alongside `http`, `https`, `mailto` and `tel`. Invalid scheme names and `javascript`, `vbscript`, `data`, `blob` or `file` panic during form construction.
+`RichEditor::link_protocols` adds URL schemes to `http`, `https`, `mailto` and `tel`. Form construction panics for invalid scheme names or `javascript`, `vbscript`, `data`, `blob` and `file`.
 
 [`link_protocols` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.link_protocols)
 
@@ -229,7 +227,7 @@ Allows additional URL schemes alongside `http`, `https`, `mailto` and `tel`. Inv
 
 ### `text_colors`
 
-Replaces the `TextColor` tool's default palette. Defaults use red, orange, amber, green, teal, blue, violet and pink at shade 600 in light mode and 400 in dark mode, with localized names. Each custom color has a stored key, label and CSS value; `dark` supplies a dark-mode value:
+`RichEditor::text_colors` replaces the `TextColor` palette. The default uses localized red, orange, amber, green, teal, blue, violet and pink, at shade 600 in light mode and 400 in dark mode. A custom color supplies a stored key, label and CSS value; use `dark` for its dark-mode value:
 
 ```rust,standalone_crate
 # use app::*;
@@ -246,7 +244,7 @@ RichEditor::new(Product::description)
 # fn main() {}
 ```
 
-Content retains declared keys rather than CSS values. Keys allow ASCII letters, digits, `-` and `_`; invalid keys or colors stop boot. Without a text-color tool in its toolbars, the editor retains no text colors.
+Documents store declared color keys rather than CSS values. Keys permit ASCII letters, digits, `-` and `_`; invalid keys or colors prevent boot. An editor without a text-color tool retains no text colors.
 
 [`TextColor` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextColor.html)
 
@@ -256,15 +254,15 @@ Content retains declared keys rather than CSS values. Keys allow ASCII letters, 
 
 ### `min_height`
 
-Sets the minimum CSS height, which defaults to `10rem`.
+`RichEditor::min_height` sets a CSS minimum height; the default is `10rem`.
 
 [`min_height` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.min_height)
 
 ### `max_height`
 
-Caps height and scrolls excess content.
+`RichEditor::max_height` limits the editor's height and makes excess content scroll.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Description rich editor 16rem tall, with empty room under the Aria headphones’ text and bullet list."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Product;
@@ -278,11 +276,11 @@ RichEditor::new(Product::description).min_height("16rem").max_height("40rem")
 
 ## Images
 
-`AttachFiles` uses [`FileUpload`](file-upload.md) routes and tokens. Defaults allow PNG, JPEG, GIF and WebP up to 12 MB at the root of the private default disk.
+The `AttachFiles` tool shares [`FileUpload`](file-upload.md) routes and tokens. It accepts PNG, JPEG, GIF and WebP images up to 12 MB by default, storing them at the private default disk's root.
 
-Attached images preview locally until saved. Their `data-id` holds an upload token or stored path. Saving accepts only this field's session uploads or images already held by the record; other IDs fail with `422`. Files are copied within the transaction, and removed images are deleted after commit.
+Before save, attached images use local previews and carry an upload token or stored path in `data-id`. Save accepts this field's session uploads and images already belonging to the record; other IDs receive `422`. Files are copied within the transaction, and removed images are deleted after commit.
 
-Public store content can use the public disk:
+Use the public disk for images intended to appear on the store's public pages:
 
 ```rust,standalone_crate
 # use app::*;
@@ -302,37 +300,37 @@ RichEditor::new(Product::description)
 
 ### `file_attachments_disk`
 
-Chooses the configured storage disk.
+`RichEditor::file_attachments_disk` selects a disk from the application's filesystem configuration.
 
 [`file_attachments_disk` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.file_attachments_disk)
 
 ### `file_attachments_directory`
 
-Sets its attachment directory.
+`RichEditor::file_attachments_directory` chooses the directory within that disk.
 
 [`file_attachments_directory` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.file_attachments_directory)
 
 ### `file_attachments_visibility`
 
-Selects public URLs or private signed URLs with `FileVisibility`. The `public` disk uses public URLs by default. Private preview URLs expire after 30 minutes.
+`RichEditor::file_attachments_visibility` chooses public or signed private URLs through `FileVisibility`. The `public` disk defaults to public URLs. Private previews use signatures lasting 30 minutes.
 
 [`file_attachments_visibility` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.file_attachments_visibility)
 
 ### `file_attachments_accepted_file_types`
 
-Restricts image MIME types, checked from file content on the server.
+`RichEditor::file_attachments_accepted_file_types` limits MIME types. The server checks them against file content.
 
 [`file_attachments_accepted_file_types` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.file_attachments_accepted_file_types)
 
 ### `file_attachments_max_size_kb`
 
-Sets the limit in 1,024-byte kilobytes. The server's 16 MB request limit also applies unless raised with `LimitUploads`.
+`RichEditor::file_attachments_max_size_kb` limits each image in kilobytes of 1,024 bytes. Upload requests also have a 16 MB server limit unless `LimitUploads` raises it.
 
 [`file_attachments_max_size_kb` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.file_attachments_max_size_kb)
 
 ### `resizable_images`
 
-Adds image resize handles and retains chosen width and height.
+`RichEditor::resizable_images` gives images resize handles and stores their selected width and height.
 
 [`resizable_images` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.resizable_images)
 
@@ -340,7 +338,7 @@ Adds image resize handles and retains chosen width and height.
 
 ### `custom_block`
 
-Adds application-rendered content configured through a typed form. The struct derives `Input`, `Serialize` and `Deserialize` and implements `CustomBlock`:
+`RichEditor::custom_block` adds application-rendered content whose configuration comes from a typed form. The block struct derives `Input`, `Serialize` and `Deserialize` and implements `CustomBlock`:
 
 | Item | Gives |
 |---|---|
@@ -351,7 +349,7 @@ Adds application-rendered content configured through a typed form. The struct de
 | `async fn render(&self)` | The block's HTML, which the application trusts, so it escapes what the block holds |
 | `async fn preview(&self)` | What the editor shows of the block: its `render` unless it returns other HTML |
 
-This block renders a related product card:
+For Shop, a block can render a card for a related product:
 
 ```rust,standalone_crate {title="src/admin/blocks/product_card.rs"}
 # use app::*;
@@ -405,9 +403,9 @@ impl CustomBlock for ProductCard {
 # fn main() {}
 ```
 
-Declare it on an editor with the custom-block toolbar tool:
+Register the block on the editor and include the custom-block toolbar tool:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Description rich editor whose toolbar holds Bold, Italic, Link and an insert block menu, over the Aria headphones’ text."}
 # use app::*;
 # use halogen::form::*;
 # use halogen::rich_content::CustomBlock;
@@ -431,11 +429,11 @@ RichEditor::new(Product::description)
 # fn main() {}
 ```
 
-Choosing a block opens its form in a modal, or a bottom sheet below the window's `sm` breakpoint. Inserting validates its fields and returns configuration and preview HTML. Content stores a `customBlock` node or `<div data-type="customBlock" data-id="product-card" data-config="{..}">`. Existing blocks fetch previews once per configuration without revalidating their insertion form.
+Selecting a block opens its form in a modal, switching to a bottom sheet below the window's `sm` breakpoint. Insertion validates the fields and returns configuration plus preview HTML. Storage uses a `customBlock` node or `<div data-type="customBlock" data-id="product-card" data-config="{..}">`. Existing blocks fetch a preview once per configuration without rerunning insertion-form validation.
 
-Saving retains only declared block types with configurations that decode into their structs. Other blocks and their contents are dropped. Block rendering is trusted application HTML, so escape interpolated values.
+Save keeps declared block types only when their configuration decodes into the declared struct. It drops other blocks with their contents. The application trusts block-rendered HTML, so escape interpolated values in that renderer.
 
-Block forms reject `unique`, uploads, relationship fields and field-policy methods with a server error naming the field. Resource-form routes use `GET` and `POST {panel}/{resource}/fields/{field}/blocks/{block}`, plus `POST` on `/preview`. They require field visibility and resource `view_any` or `create`. Action-modal and schema-page editors have no custom-block or mention routes.
+A block form using `unique`, uploads, relationship fields or field-policy methods receives a server error naming the field. Resource forms expose `GET` and `POST {panel}/{resource}/fields/{field}/blocks/{block}` and `POST` on `/preview`. Access requires field visibility and resource `view_any` or `create`. Editors in action modals and schema pages have no custom-block or mention routes.
 
 [`CustomBlock` on docs.rs](https://docs.rs/halogen/latest/halogen/rich_content/trait.CustomBlock.html)
 
@@ -443,7 +441,7 @@ Block forms reject `unique`, uploads, relationship fields and field-policy metho
 
 ### `mentions`
 
-Offers records after `@`, searching up to 50 matches by title. `Mentions::searchable_columns` replaces the search columns, and `modify_query` narrows the scoped query:
+`RichEditor::mentions` offers record choices after the user types `@`, returning up to 50 title matches. Use `Mentions::searchable_columns` to change searched columns and `modify_query` to narrow the scoped query:
 
 ```rust,standalone_crate
 # use app::*;
@@ -460,9 +458,9 @@ RichEditor::new(Order::notes).mentions(
 # fn main() {}
 ```
 
-The mentioned model needs a resource permitting `view_any`. Requests use `GET {panel}/{resource}/fields/{field}/mentions?search=..`; denied listing or a missing resource returns `403`.
+The mentioned model must have a resource allowing `view_any`. Searches use `GET {panel}/{resource}/fields/{field}/mentions?search=..`. Missing resources and denied listing return `403`.
 
-A mention retains its selected label and key in `<span data-type="mention" data-id="{key}" data-label="{label}">`. It displays as `@` followed by that label.
+Stored mentions keep the key and label chosen at insertion in `<span data-type="mention" data-id="{key}" data-label="{label}">`. The editor displays `@` followed by that label.
 
 [`Mentions` on docs.rs](https://docs.rs/halogen/latest/halogen/rich_content/struct.Mentions.html)
 
@@ -470,9 +468,9 @@ A mention retains its selected label and key in `<span data-type="mention" data-
 
 ### `merge_tags`
 
-Declares placeholders that application rendering can replace. Typing `{{` or using the `MergeTags` tool opens choices displayed as `{{ First name }}`:
+`RichEditor::merge_tags` declares placeholders for application rendering to replace. Typing `{{` or choosing the `MergeTags` tool opens the declared choices, displayed as `{{ First name }}`:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="An empty order email form with a Subject input and a Message rich editor whose toolbar ends in a merge tags menu."}
 # use app::*;
 use halogen::HasOptions;
 use halogen::form::{Form, RichEditor, RichEditorTool, TextInput};
@@ -507,13 +505,13 @@ fn form(form: Form<OrderEmail>) -> Form<OrderEmail> {
 # fn main() {}
 ```
 
-Tag values must serialize as strings or form construction panics. HTML stores `<span data-type="mergeTag" data-id="first_name">`; JSON uses a `mergeTag` node. Saving retains declared tags and enabled mentions, converting unrecognized ones to their displayed plain text.
+Each tag value must serialize as a string; otherwise form construction panics. HTML stores `<span data-type="mergeTag" data-id="first_name">`, while JSON stores a `mergeTag` node. Save keeps declared tags and enabled mentions, turning unrecognized ones into their visible plain text.
 
 [`merge_tags` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.merge_tags)
 
 ### `plugin`
 
-Registers additional TipTap extensions and declares what their sanitizer may retain:
+`RichEditor::plugin` registers TipTap extensions together with the content their sanitizer may preserve:
 
 ```rust,standalone_crate
 # use app::*;
@@ -536,9 +534,9 @@ RichEditor::new(Product::description).plugin::<Callouts>()
 # fn main() {}
 ```
 
-`NAME` identifies the extension registration. `ELEMENTS` declares HTML elements and attributes; URL attributes use the editor's link restrictions. `NODES` and `MARKS` declare JSON names and scalar attributes.
+The extension registration uses `NAME`. `ELEMENTS` lists permitted HTML elements and attributes, with URL attributes subject to link restrictions. `NODES` and `MARKS` list JSON names and scalar attributes.
 
-An [asset module](../extending/asset-modules.md) registers the loader with `registerHalogenEditorExtensions("callouts", () => import('./callouts'))` from `@halogenhq/core/registry`. Its module default-exports extensions and imports `@tiptap/core` through the panel's shared import map. Apply the same plugin to `rich_content::render` when displaying the content.
+Register the loader in an [asset module](../extending/asset-modules.md) using `registerHalogenEditorExtensions("callouts", () => import('./callouts'))` from `@halogenhq/core/registry`. The loaded module default-exports extensions and imports `@tiptap/core` through the panel's shared import map. Configure `rich_content::render` with the same plugin.
 
 [`RichEditorPlugin` on docs.rs](https://docs.rs/halogen/latest/halogen/form/trait.RichEditorPlugin.html)
 
@@ -548,7 +546,7 @@ An [asset module](../extending/asset-modules.md) registers the loader with `regi
 
 ### `collaborative`
 
-Shares a Yjs draft per record and field, displaying participants' named carets and selections. The application stores the draft separately; publishing to the record still requires an authorized, validated, version-checked resource save.
+`RichEditor::collaborative` gives each record and field a shared Yjs draft with named carets and selections. Draft storage is separate from the record. Publishing still runs the resource save's authorization, validation and version checks.
 
 ```rust,standalone_crate
 # use app::*;
@@ -560,13 +558,13 @@ RichEditor::new(Product::description).collaborative()
 # fn main() {}
 ```
 
-Joining requires record-update permission and an editable field when Edit opens, including field policies and conditions. Other users receive an ordinary editor. Reverb broadcasting and `Panel::collaboration_drafts` provide shared editing; without broadcasting the control remains ordinary. Editors within repeater items or builder blocks also remain ordinary. [Write rich text together](../realtime-and-collaboration/collaborative-editing.md) covers setup and draft handling.
+Joining requires permission to update the record and an editable field when Edit opens, including its policies and conditions. Otherwise the user receives an ordinary editor. Shared editing uses Reverb and `Panel::collaboration_drafts`; without broadcasting, the editor remains ordinary. Repeater-item and builder-block editors also remain ordinary. [Write rich text together](../realtime-and-collaboration/collaborative-editing.md) explains setup and draft storage.
 
 [`collaborative` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.collaborative)
 
 ## `rich_content::render`
 
-Renders stored HTML or JSON, including nullable content, through the same sanitation rules. `to_html().await?` returns `laravel::view::Html` for `with_html`:
+`rich_content::render` sanitizes stored HTML or JSON, including nullable values, for display. Its `to_html().await?` returns a `laravel::view::Html` value accepted by `with_html`:
 
 ```rust,standalone_crate {title="src/store/emails.rs"}
 # use app::*;
@@ -597,15 +595,15 @@ async fn message(text: &str, customer: &Customer, order: &Order) -> laravel::Res
 # fn main() {}
 ```
 
-Declare matching custom blocks to invoke their `render`; undeclared blocks are dropped. A `merge_tags` closure supplies escaped replacement text. Unrecognized tags, or tags without a resolver, display as `{{ name }}`. Mentions retain their displayed label.
+Register the same custom blocks to call their `render`; other block types are dropped. Supply a `merge_tags` resolver for escaped replacement text. Unrecognized tags and tags without a resolver display as `{{ name }}`. Mention labels stay as stored.
 
-Set `file_attachments_disk` to resolve image paths without URLs. Private URLs are signed for 30 minutes unless visibility makes them public. Supply the editor's `text_colors`, `link_protocols` and plugins to preserve the same permitted content.
+Use `file_attachments_disk` to resolve paths that lack image URLs. Private URLs last 30 minutes unless visibility selects public URLs. Match the editor's `text_colors`, `link_protocols` and plugins to retain its permitted content.
 
 [`rich_content::render` on docs.rs](https://docs.rs/halogen/latest/halogen/rich_content/fn.render.html)
 
 ## Testing
 
-Submit HTML with [`FormData`](../testing/forms.md) and inspect the saved value. This test verifies that script content is removed:
+Send HTML through [`FormData`](../testing/forms.md) and check the stored value. The following test asserts that saving removes script content:
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;

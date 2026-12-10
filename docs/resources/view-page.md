@@ -20,7 +20,7 @@ Before you start: [Create a resource](create-a-resource.md).
 
 Declare `infolist` to organize a record with [entries](../infolists/index.md). This order summary shows the information the team needs while packing:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="The View page of order 10263 with an Edit button, showing its customer, Shipped status, total, dates, destination, two items and delivery notes."}
 # use app::*;
 use halogen::entries::{Infolist, RepeatableEntry, TextEntry};
 use halogen::form::{Form, TextInput};
@@ -125,7 +125,7 @@ impl OrderPolicy {
 
 Set `view = true` to use it:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="The View page of order 10263, showing its number, with an Edit button in its header."}
 # use app::*;
 # use laravel::auth::policy;
 # use crate::models::User;
@@ -169,7 +169,7 @@ In the example, staff can read shipped orders without getting an **Edit** action
 
 View defaults to **Edit**, subject to authorization. Replace the header with `view_header_actions`:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="The View page of order 10263 with Packing slip and Edit buttons in its header."}
 # use app::*;
 use halogen::Icon;
 use halogen::action::{Actions, EditAction, UrlAction};

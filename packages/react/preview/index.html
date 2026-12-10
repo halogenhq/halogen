@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="robots" content="noindex" />
+        <title>Halogen preview</title>
+        <!-- The frame is as tall as what it draws, so the panel's layout doesn't fill the window as on a page. -->
+        <style>
+            [data-halogen-layout] {
+                min-height: 0;
+            }
+        </style>
+        <script type="module" src="./main.tsx"></script>
+    </head>
+    <body class="antialiased">
+        <div id="app" style="padding: 1.5rem"></div>
+    </body>
+</html>

@@ -1,0 +1,657 @@
+{
+    "actions": [
+        {
+            "name": "restock",
+            "label": "Restock",
+            "icon": "package-plus",
+            "requiresConfirmation": false,
+            "schema": [
+                {
+                    "component": "TextInput",
+                    "suffix": "units",
+                    "name": "quantity",
+                    "label": "Units received",
+                    "required": true,
+                    "type": "number",
+                    "inputMode": "numeric",
+                    "minValue": 1,
+                    "maxValue": 10000
+                }
+            ],
+            "modalSubmitActionLabel": "Add to stock",
+            "modalWidth": "2xl",
+            "extraFooterActions": [
+                {
+                    "name": "restock-and-activate",
+                    "label": "Restock and activate",
+                    "icon": "circle-check",
+                    "requiresConfirmation": false,
+                    "schema": [
+                        {
+                            "component": "TextInput",
+                            "minValue": 1,
+                            "name": "quantity",
+                            "label": "Quantity",
+                            "required": true,
+                            "type": "number",
+                            "inputMode": "numeric"
+                        }
+                    ],
+                    "modalDescription": "The product goes on sale with these units.",
+                    "modalWidth": "2xl",
+                    "hasRecordModal": true
+                }
+            ]
+        }
+    ],
+    "open": "restock",
+    "resource": {
+        "v": 1,
+        "slug": "products",
+        "modelLabel": "product",
+        "pluralModelLabel": "products",
+        "navigationLabel": "Products",
+        "recordRouteKeyName": "slug",
+        "recordTitleAttribute": "name",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "Flex",
+                    "children": [
+                        {
+                            "component": "Group",
+                            "children": [
+                                {
+                                    "component": "Section",
+                                    "children": [
+                                        {
+                                            "component": "TextInput",
+                                            "maxLength": 255,
+                                            "name": "name",
+                                            "label": "Name",
+                                            "required": true
+                                        },
+                                        {
+                                            "component": "TextInput",
+                                            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                                            "name": "slug",
+                                            "label": "Slug",
+                                            "required": true,
+                                            "deriveFrom": {
+                                                "field": "name",
+                                                "using": "slug"
+                                            },
+                                            "maxLength": 255
+                                        },
+                                        {
+                                            "component": "RichEditor",
+                                            "fileAttachmentsMaxSize": 12288,
+                                            "name": "description",
+                                            "label": "Description",
+                                            "required": false,
+                                            "columnSpan": {
+                                                "default": "full"
+                                            },
+                                            "nullable": true,
+                                            "toolbarButtons": [
+                                                [
+                                                    "bold",
+                                                    "italic",
+                                                    "link"
+                                                ],
+                                                [
+                                                    "h2",
+                                                    "h3",
+                                                    "bulletList",
+                                                    "orderedList"
+                                                ],
+                                                [
+                                                    "undo",
+                                                    "redo"
+                                                ]
+                                            ],
+                                            "fileAttachmentsAcceptedFileTypes": [
+                                                "image/png",
+                                                "image/jpeg",
+                                                "image/gif",
+                                                "image/webp"
+                                            ]
+                                        }
+                                    ],
+                                    "heading": "Details",
+                                    "columns": {
+                                        "default": 1,
+                                        "md": 2
+                                    }
+                                },
+                                {
+                                    "component": "Section",
+                                    "children": [
+                                        {
+                                            "component": "TextInput",
+                                            "prefix": "$",
+                                            "name": "price",
+                                            "label": "Price",
+                                            "required": true,
+                                            "mask": {
+                                                "money": {
+                                                    "thousands": ",",
+                                                    "decimal": ".",
+                                                    "precision": 2
+                                                }
+                                            },
+                                            "inputMode": "decimal",
+                                            "minValue": 0.0
+                                        },
+                                        {
+                                            "component": "TextInput",
+                                            "maxLength": 32,
+                                            "name": "sku",
+                                            "label": "SKU",
+                                            "required": true
+                                        },
+                                        {
+                                            "component": "TextInput",
+                                            "suffix": "units",
+                                            "name": "stock",
+                                            "label": "Stock",
+                                            "required": false,
+                                            "helperText": "Reordered below 10 units.",
+                                            "default": 0,
+                                            "type": "number",
+                                            "inputMode": "numeric",
+                                            "minValue": 0
+                                        }
+                                    ],
+                                    "heading": "Pricing & inventory",
+                                    "columns": {
+                                        "default": 1,
+                                        "md": 2,
+                                        "2xl": 3
+                                    }
+                                },
+                                {
+                                    "component": "Section",
+                                    "children": [
+                                        {
+                                            "component": "FileUpload",
+                                            "maxFiles": 8,
+                                            "name": "images",
+                                            "label": "Images",
+                                            "required": false,
+                                            "hiddenLabel": true,
+                                            "default": [],
+                                            "multiple": true,
+                                            "reorderable": true,
+                                            "image": true
+                                        }
+                                    ],
+                                    "heading": "Media"
+                                }
+                            ]
+                        },
+                        {
+                            "component": "Group",
+                            "children": [
+                                {
+                                    "component": "Section",
+                                    "children": [
+                                        {
+                                            "component": "ToggleButtons",
+                                            "grouped": true,
+                                            "name": "status",
+                                            "label": "Status",
+                                            "required": false,
+                                            "hiddenLabel": true,
+                                            "default": "draft",
+                                            "options": [
+                                                {
+                                                    "value": "draft",
+                                                    "label": "Draft"
+                                                },
+                                                {
+                                                    "value": "active",
+                                                    "label": "Active"
+                                                },
+                                                {
+                                                    "value": "archived",
+                                                    "label": "Archived"
+                                                }
+                                            ],
+                                            "colors": {
+                                                "active": "success",
+                                                "archived": "warning",
+                                                "draft": "gray"
+                                            },
+                                            "icons": {
+                                                "active": "circle-check",
+                                                "archived": "archive",
+                                                "draft": "pencil"
+                                            }
+                                        },
+                                        {
+                                            "component": "Toggle",
+                                            "default": false,
+                                            "name": "featured",
+                                            "label": "Featured",
+                                            "required": false,
+                                            "helperText": "Shown on the store's home page."
+                                        }
+                                    ],
+                                    "heading": "Status"
+                                },
+                                {
+                                    "component": "Section",
+                                    "children": [
+                                        {
+                                            "component": "TreeSelect",
+                                            "relationship": {
+                                                "titleAttribute": "name",
+                                                "preload": true
+                                            },
+                                            "name": "category_id",
+                                            "label": "Category",
+                                            "required": true
+                                        },
+                                        {
+                                            "component": "Select",
+                                            "relationship": {
+                                                "titleAttribute": "name",
+                                                "preload": true
+                                            },
+                                            "name": "tags",
+                                            "label": "Tags",
+                                            "required": false,
+                                            "default": [],
+                                            "multiple": true
+                                        }
+                                    ],
+                                    "heading": "Organization"
+                                }
+                            ],
+                            "grow": false
+                        }
+                    ],
+                    "from": "3xl"
+                }
+            ]
+        },
+        "infolist": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "TextEntry",
+                    "weight": "semibold",
+                    "name": "name",
+                    "label": "Name",
+                    "hiddenLabel": true,
+                    "columnSpan": {
+                        "default": "full"
+                    },
+                    "size": "lg"
+                },
+                {
+                    "component": "ImageEntry",
+                    "limit": 4,
+                    "name": "images",
+                    "label": "Images",
+                    "placeholder": "No photos",
+                    "columnSpan": {
+                        "default": "full"
+                    },
+                    "alt": "Photo of the product",
+                    "size": 96,
+                    "stacked": true
+                },
+                {
+                    "component": "TextEntry",
+                    "labels": [
+                        {
+                            "value": "draft",
+                            "label": "Draft"
+                        },
+                        {
+                            "value": "active",
+                            "label": "Active"
+                        },
+                        {
+                            "value": "archived",
+                            "label": "Archived"
+                        }
+                    ],
+                    "name": "status",
+                    "label": "Status",
+                    "badge": true,
+                    "colors": [
+                        {
+                            "value": "draft",
+                            "color": "gray"
+                        },
+                        {
+                            "value": "active",
+                            "color": "success"
+                        },
+                        {
+                            "value": "archived",
+                            "color": "warning"
+                        }
+                    ]
+                },
+                {
+                    "component": "IconEntry",
+                    "labels": [
+                        {
+                            "value": true,
+                            "label": "On the home page"
+                        },
+                        {
+                            "value": false,
+                            "label": "Not featured"
+                        }
+                    ],
+                    "name": "featured",
+                    "label": "Featured",
+                    "boolean": true
+                },
+                {
+                    "component": "TextEntry",
+                    "label": "Category",
+                    "name": "category__name"
+                },
+                {
+                    "component": "TextEntry",
+                    "fontFamily": "mono",
+                    "name": "sku",
+                    "label": "SKU",
+                    "copyable": true
+                },
+                {
+                    "component": "TextEntry",
+                    "numeric": {
+                        "currency": "USD"
+                    },
+                    "name": "price",
+                    "label": "Price"
+                },
+                {
+                    "component": "TextEntry",
+                    "numeric": {
+                        "currency": "USD"
+                    },
+                    "name": "cost",
+                    "label": "Cost",
+                    "placeholder": "Not set"
+                },
+                {
+                    "component": "TextEntry",
+                    "suffix": " units",
+                    "name": "stock",
+                    "label": "Stock",
+                    "numeric": {
+                        "decimalPlaces": 0
+                    }
+                },
+                {
+                    "component": "ColorEntry",
+                    "wrap": true,
+                    "name": "colors",
+                    "label": "Colors",
+                    "placeholder": "One color only"
+                },
+                {
+                    "component": "TextEntry",
+                    "html": true,
+                    "name": "description",
+                    "label": "Description",
+                    "placeholder": "Not written yet",
+                    "columnSpan": {
+                        "default": "full"
+                    }
+                },
+                {
+                    "component": "KeyValueEntry",
+                    "keyLabel": "Specification",
+                    "name": "specifications",
+                    "label": "Specifications",
+                    "placeholder": "No specifications",
+                    "columnSpan": {
+                        "default": "full"
+                    }
+                },
+                {
+                    "component": "Section",
+                    "children": [
+                        {
+                            "component": "TextEntry",
+                            "separator": ",",
+                            "name": "keywords",
+                            "label": "Keywords",
+                            "placeholder": "No keywords",
+                            "columnSpan": {
+                                "default": "full"
+                            },
+                            "badge": true
+                        },
+                        {
+                            "component": "CodeEntry",
+                            "copyable": true,
+                            "name": "structured_data",
+                            "label": "Structured data",
+                            "placeholder": "None",
+                            "columnSpan": {
+                                "default": "full"
+                            },
+                            "language": "json"
+                        }
+                    ],
+                    "heading": "Search engines",
+                    "collapsible": true,
+                    "lazy": "search-engines"
+                }
+            ]
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": true,
+                    "searchable": true,
+                    "toggleable": false,
+                    "card": "title",
+                    "description": "sku"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "category__name",
+                    "label": "Category",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "meta"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "price",
+                    "label": "Price",
+                    "sortable": true,
+                    "searchable": false,
+                    "toggleable": false,
+                    "alignment": "end",
+                    "card": "meta",
+                    "numeric": {
+                        "currency": "USD"
+                    }
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "stock",
+                    "label": "Stock",
+                    "sortable": true,
+                    "searchable": false,
+                    "toggleable": false,
+                    "alignment": "end",
+                    "numeric": {
+                        "decimalPlaces": 0
+                    }
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "status",
+                    "label": "Status",
+                    "sortable": true,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "badge",
+                    "badge": true,
+                    "colors": [
+                        {
+                            "value": "draft",
+                            "color": "gray"
+                        },
+                        {
+                            "value": "active",
+                            "color": "success"
+                        },
+                        {
+                            "value": "archived",
+                            "color": "warning"
+                        }
+                    ],
+                    "labels": [
+                        {
+                            "value": "draft",
+                            "label": "Draft"
+                        },
+                        {
+                            "value": "active",
+                            "label": "Active"
+                        },
+                        {
+                            "value": "archived",
+                            "label": "Archived"
+                        }
+                    ]
+                }
+            ],
+            "filters": [
+                {
+                    "component": "SelectFilter",
+                    "name": "status",
+                    "label": "Status",
+                    "options": {
+                        "draft": "Draft",
+                        "active": "Active",
+                        "archived": "Archived"
+                    }
+                },
+                {
+                    "component": "SelectFilter",
+                    "name": "category",
+                    "label": "Category",
+                    "relationship": {
+                        "name": "category",
+                        "titleAttribute": "name"
+                    }
+                }
+            ],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "searchable": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "record": {
+        "id": 2,
+        "category_id": 5,
+        "name": "Pulse Sport Earbuds",
+        "slug": "pulse-sport-earbuds",
+        "description": "<p>Sweat-proof earbuds that stay put on a run.</p>",
+        "sku": "AUD-1002",
+        "price": "129.00",
+        "stock": 64,
+        "status": "active",
+        "featured": false,
+        "colors": [
+            "#111827"
+        ],
+        "specifications": {
+            "Weight": "28 g",
+            "Battery": "8 hours"
+        },
+        "structured_data": null,
+        "sale_price": null,
+        "sale_starts_at": null,
+        "sale_ends_at": null,
+        "cost": "58.00",
+        "keywords": "earbuds,running,sweat-proof",
+        "category__name": "Headphones",
+        "tags": [
+            1,
+            6
+        ],
+        "stock_levels": [
+            20,
+            120
+        ],
+        "images": [
+            "products/pulse-front.jpg"
+        ],
+        "order_items_exists": true
+    }
+}

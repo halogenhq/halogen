@@ -16,7 +16,7 @@ filament: TextInputColumn
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A list of products with a stock input in each row, followed by units."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn, TextInputColumn};
@@ -117,7 +117,7 @@ TextInputColumn::new(Customer::email).email();
 
 Requests a keyboard through `InputMode`, such as `Tel`, `Numeric`, `Decimal` or `Url`.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Phone column of inputs, one holding +1 415 555 0142 and the other empty with No phone as its placeholder."}
 # use app::models::Customer;
 # use halogen::schema::InputMode;
 # use halogen::table::TextInputColumn;
@@ -156,7 +156,7 @@ Displays text while the input is empty.
 
 Displays text before the input, such as a currency sign. It is separate from the saved value.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Price column of inputs with a $ prefix, holding 249.00 and 129.00."}
 # use app::models::Product;
 # use halogen::table::TextInputColumn;
 # fn main() {
@@ -184,7 +184,7 @@ Places an icon at the start of the input group, after any prefix text.
 
 Places an icon at the end of the input group, before any suffix text.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="An Email column of inputs holding both customers' addresses, each ending in a gray mail icon."}
 # use app::models::Customer;
 # use halogen::table::TextInputColumn;
 # use halogen::{Color, Icon};

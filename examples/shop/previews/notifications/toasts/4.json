@@ -1,0 +1,8 @@
+{
+    "toasts": [
+        {
+            "title": "Order #10263 shipped.",
+            "status": "success"
+        }
+    ]
+}

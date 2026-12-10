@@ -1,0 +1,9 @@
+{
+    "toasts": [
+        {
+            "title": "Stock received",
+            "body": "Added 20 units of Pulse Sport Earbuds.",
+            "status": "info"
+        }
+    ]
+}

@@ -1,1 +1,1 @@
-import"./assets/app-r_uCMic-.js";
+import"./assets/app-DmNrviko.js";

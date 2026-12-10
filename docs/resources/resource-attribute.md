@@ -17,7 +17,7 @@ roadmap: [P49, P50, P55, P59]
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An Orders list that spans the whole width of the page, with a New order button, a search field and a sortable Number column."}
 # use app::*;
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};

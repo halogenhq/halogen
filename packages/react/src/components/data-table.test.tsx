@@ -138,11 +138,23 @@ describe('the table’s chrome', () => {
         }
     });
 
+    it("keeps each row at least the density's row height", () => {
+        const table = renderTable();
+        expect(table.closest('[data-halogen-density]')).not.toBeNull();
+        for (const row of within(table).getAllByRole('row').slice(1)) expect(row.classList).toContain('h-row');
+    });
+
     it('pins the selection, the title and the actions, which come last by default', () => {
         const heads = within(renderTable()).getAllByRole('columnheader');
         expect(heads.map((head) => head.dataset.pinned ?? null)).toEqual(['start', 'start', null, 'end']);
         expect(heads.map((head) => head.dataset.pinEdge ?? null)).toEqual([null, 'start', null, 'end']);
         expect(heads[1].style.insetInlineStart).toBe('var(--pin-start-1, 0px)');
+    });
+
+    it('keeps an end-aligned title to the end of its cell, under its header', () => {
+        const table = renderTable(undefined, { columns: [{ ...column('title', 'Title'), alignment: 'end' }] });
+        const title = within(table).getByText('Rust in production').closest('td')!.firstElementChild!;
+        expect(title.className).toContain('ms-auto');
     });
 
     it('moves the actions before the checkboxes, or between them and the columns', () => {
@@ -194,6 +206,15 @@ describe('cards', () => {
     });
 
     // U1: a phone’s toolbar is the search and one button, which opens the rest in a bottom sheet.
+    it('titles a card with its only column once, though the column is its badge', async () => {
+        onPhone();
+        renderTable(undefined, { columns: [{ ...column('title', 'Title'), card: 'badge' }] } as Partial<
+            Resource['table']
+        >);
+        const cards = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
+        expect(within(cards[0]).getAllByText('Rust in production')).toHaveLength(1);
+    });
+
     it('keeps a phone’s toolbar to the search and a View button that opens the sort and the filters', async () => {
         onPhone();
         renderTable(undefined, {
