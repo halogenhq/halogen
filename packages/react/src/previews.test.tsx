@@ -24,6 +24,19 @@ vi.mock('@inertiajs/react', async (original) => ({
         page.props[data] === undefined ? fallback : children,
 }));
 
+// The code that `toast()` waits for before it adds a toast, which a test holds back to load late.
+const toastCode = vi.hoisted(() => ({ loaded: Promise.resolve() }));
+vi.mock('@/lib/toast', async (original) => {
+    const module = await original<typeof import('@/lib/toast')>();
+    return {
+        ...module,
+        toast: async (...args: Parameters<typeof module.toast>) => {
+            await toastCode.loaded;
+            return module.toast(...args);
+        },
+    };
+});
+
 beforeEach(() => {
     for (const visit of ['get', 'visit', 'reload', 'replace', 'prefetch', 'post'] as const) {
         vi.spyOn(router, visit).mockImplementation(() => {});
@@ -31,6 +44,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    toastCode.loaded = Promise.resolve();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
 });
@@ -138,5 +152,23 @@ describe('atRest', () => {
         expect(rested).toBe(false);
         entry.end();
         await vi.waitFor(() => expect(rested).toBe(true));
+    });
+
+    it('waits for a toast scene to add its toasts, whose code loads late', async () => {
+        let loadToastCode = () => {};
+        toastCode.loaded = new Promise<void>((resolve) => (loadToastCode = resolve));
+        const scene: Scene = { toasts: [{ status: 'success', title: 'Scheduled.' }] };
+        Object.assign(page, scenePage(scene));
+        const { unmount } = await act(async () => render(<SceneView scene={scene} />));
+        // jsdom loads no font and runs no animation, so only what loads keeps the scene from rest.
+        const frame = { fonts: { status: 'loaded' }, getAnimations: () => [] } as unknown as Document;
+        let shownAtRest: boolean | undefined;
+        void atRest(frame).then(() => (shownAtRest = document.body.textContent?.includes('Scheduled.')));
+
+        await new Promise((drawn) => setTimeout(drawn, 20));
+        expect(shownAtRest).toBeUndefined();
+        await act(async () => loadToastCode());
+        await vi.waitFor(() => expect(shownAtRest).toBe(true));
+        act(unmount);
     });
 });

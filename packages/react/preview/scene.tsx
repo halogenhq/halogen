@@ -21,7 +21,7 @@ import type {
 } from '@halogenhq/conformance';
 import { usePage } from '@inertiajs/react';
 import { useEffect, useState, type ComponentType } from 'react';
-import { Suspense } from '@/components/suspense';
+import { Loading, Suspense } from '@/components/suspense';
 import translations from '../../../crates/halogen/resources/lang/en.json';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
@@ -356,14 +356,20 @@ const TOAST_INSET = 16;
 /**
  * The scene's toasts, as the page shows those that its flash carries, where the panel places them, over a box as tall
  * as their stack: the toaster's region is fixed to the window, which is the frame, as tall as what it draws. A preview
- * shows a toast at rest, so each stays until the reader closes it, and the box takes a toast's height at rest from its
- * content's own height, as soon as the toast shows, rather than from its box, which grows to that height as it enters.
- * The box measures again when the frame's width changes, which wraps the toasts' text anew.
+ * shows a toast at rest, so each stays until the reader closes it. The scene counts as loading until `toast()` has added
+ * every toast, which waits for the code that draws its icon and actions.
+ *
+ * The box takes a toast's height at rest from its content's own height, as soon as the toast shows, rather than from its
+ * box, which grows to that height as it enters. The box measures again when the frame's width changes, which wraps the
+ * toasts' text anew.
  */
 function Toasts({ scene: { toasts } }: { scene: NotificationScene }) {
     const [height, setHeight] = useState(0);
+    const [added, setAdded] = useState(false);
     useEffect(() => {
-        toasts.forEach((notification) => void toast({ ...notification, duration: 'persistent' }));
+        void Promise.all(toasts.map((notification) => toast({ ...notification, duration: 'persistent' }))).then(() =>
+            setAdded(true),
+        );
         return () => toaster.dismiss();
     }, []);
     useEffect(() => {
@@ -384,6 +390,7 @@ function Toasts({ scene: { toasts } }: { scene: NotificationScene }) {
     return (
         <div style={{ height }}>
             <Toaster />
+            {!added && <Loading />}
         </div>
     );
 }

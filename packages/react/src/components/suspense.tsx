@@ -5,7 +5,8 @@ let loaded: (() => void)[] = [];
 
 /**
  * Counts as loading for as long as it is mounted: in a boundary's fallback, which shows until the boundary's code
- * loads, and in an icon's placeholder.
+ * loads, in an icon's placeholder, and beside anything else that waits for its code outside a boundary, such as the
+ * docs preview's toasts until `toast()` has added them.
  */
 export function Loading() {
     useLayoutEffect(() => {
@@ -37,8 +38,8 @@ export function Suspense({ fallback, ...props }: SuspenseProps) {
 }
 
 /**
- * A promise that resolves once nothing that the page draws is loading, as a boundary's fallback or an icon's
- * placeholder shows, or `undefined` when nothing is.
+ * A promise that resolves once nothing that the page draws is loading (no `Loading` is mounted), or `undefined` when
+ * nothing is.
  */
 export function whenLoaded(): Promise<void> | undefined {
     return loading === 0 ? undefined : new Promise((resolve) => loaded.push(resolve));

@@ -18,11 +18,10 @@ import { scenePage, SceneView } from './scene';
  *
  * The page that embeds the frame talks to it with `postMessage`. The frame posts `{ halogenPreview: { height } }` each
  * time its content's height changes, and `{ halogenPreview: { ready: true } }` once, when the scene is at rest: drawn,
- * with everything it draws loaded, in its fonts, and with its transitions ended, such as its toasts' entry
- * (`atRest`), so that the page can show a picture of the scene until then and swap in the frame with nothing left to
- * change. It takes
- * `{ halogenPreview: { appearance: 'light' | 'dark' } }` to switch theme. Inertia's router owns the history of the
- * frame's document, so the frame runs in an `<iframe>`, apart from the page's own router and styles.
+ * with everything it draws loaded, its toasts added, in its fonts, and with its transitions ended, such as a toast's
+ * entry (`atRest`), so that the page can show a picture of the scene until then and swap in the frame with nothing left
+ * to change. It takes `{ halogenPreview: { appearance: 'light' | 'dark' } }` to switch theme. Inertia's router owns the
+ * history of the frame's document, so the frame runs in an `<iframe>`, apart from the page's own router and styles.
  */
 
 /** A scene with the options of its selects that load theirs, by field. */
