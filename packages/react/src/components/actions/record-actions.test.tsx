@@ -695,6 +695,27 @@ describe('ActionGroupMenu', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
         expect(onRun).toHaveBeenCalledWith(publish, expect.anything());
     });
+
+    it("renders a button group's tooltips and menus beside it, so its last button keeps its corner (UX-036, U9)", async () => {
+        const approve: Action = { ...archive, icon: 'check', view: 'iconButton' };
+        render(
+            <ActionGroupMenu
+                group={{ group: [approve, publish, { group: [edit], label: 'More' }], buttonGroup: true }}
+                states={{ archive: {}, publish: {}, edit: {} }}
+                onRun={() => {}}
+            />,
+        );
+        const group = screen.getByRole('group');
+        expect([...group.children].map((child) => child.getAttribute('data-slot'))).toEqual([
+            'button',
+            'button',
+            'button',
+        ]);
+        const beside = group.nextElementSibling!;
+        expect(beside.querySelectorAll('[data-slot="tooltip-content"]')).toHaveLength(2);
+        await openMenu(screen.getByRole('button', { name: 'More' }));
+        expect(beside.contains(await screen.findByRole('menu'))).toBe(true);
+    });
 });
 
 describe("the actions' menus and modals as WAI-ARIA's patterns", () => {

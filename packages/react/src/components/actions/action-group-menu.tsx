@@ -1,8 +1,14 @@
 import type { Action, ActionGroup, ActionItem, DropdownPlacement, RecordActionState, Width } from '@halogenhq/core';
 import { cn } from 'cn';
 import { MoreHorizontalIcon } from 'lucide-react';
-import { Fragment, useRef } from 'react';
-import { ActionMenuItem, ActionTrigger, TriggerContent, triggerButton } from '@/components/actions/action-trigger';
+import { Fragment, use, useRef, useState } from 'react';
+import {
+    ActionMenuItem,
+    ActionTrigger,
+    PopupContainer,
+    TriggerContent,
+    triggerButton,
+} from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
@@ -74,42 +80,59 @@ export function ActionGroupMenu({ group, states, running, onRun, bulk, joined }:
     return <Menu group={group} states={states} running={running} onRun={onRun} bulk={bulk} joined={joined} />;
 }
 
-/** A group's actions as one row of joined buttons, each section a menu of its own at the row's end. */
+/**
+ * A group's actions as one row of joined buttons, each section a menu of its own at the row's end. Their tooltips and
+ * menus render beside the row, so that the row's corners stay its first and last buttons'.
+ */
 function ActionButtonGroup({ group, states, running, onRun, bulk }: Props) {
+    const [container, setContainer] = useState<HTMLElement | null>(null);
     return (
-        <ButtonGroup>
-            {group.group.map((item, index) =>
-                'group' in item ? (
-                    <ActionGroupMenu
-                        key={index}
-                        group={item}
-                        states={states}
-                        running={running}
-                        onRun={onRun}
-                        bulk={bulk}
-                        joined
-                    />
-                ) : (
-                    states[item.name] && (
-                        <ActionTrigger
-                            key={item.name}
-                            action={{ outlined: group.outlined, size: group.size, ...item }}
-                            state={states[item.name]}
-                            view="button"
-                            running={running === item.name}
-                            onRun={(trigger) => onRun(item, trigger)}
-                            bulk={bulk}
-                            joined
-                        />
-                    )
-                ),
-            )}
-        </ButtonGroup>
+        <>
+            <PopupContainer value={container}>
+                <ButtonGroup>
+                    {group.group.map((item) =>
+                        'group' in item ? (
+                            <ActionGroupMenu
+                                key={sectionKey(item)}
+                                group={item}
+                                states={states}
+                                running={running}
+                                onRun={onRun}
+                                bulk={bulk}
+                                joined
+                            />
+                        ) : (
+                            states[item.name] && (
+                                <ActionTrigger
+                                    key={item.name}
+                                    action={{ outlined: group.outlined, size: group.size, ...item }}
+                                    state={states[item.name]}
+                                    view="button"
+                                    running={running === item.name}
+                                    onRun={(trigger) => onRun(item, trigger)}
+                                    bulk={bulk}
+                                    joined
+                                />
+                            )
+                        ),
+                    )}
+                </ButtonGroup>
+            </PopupContainer>
+            <span ref={setContainer} className="contents" />
+        </>
     );
+}
+
+/** A section's key among its group's items, from the actions it holds, which keep their names wherever it moves. */
+function sectionKey(section: ActionGroup) {
+    return actionsOf(section.group)
+        .map((action) => action.name)
+        .join(' ');
 }
 
 function Menu({ group, states, running, onRun, bulk, joined }: Props) {
     const t = useTranslator();
+    const container = use(PopupContainer) ?? undefined;
     const trigger = useRef<HTMLButtonElement>(null);
     const view = group.view ?? (bulk ? 'button' : 'iconButton');
     const label = group.label ?? t(bulk ? 'table.actions.open_bulk' : 'table.actions.open');
@@ -128,13 +151,14 @@ function Menu({ group, states, running, onRun, bulk, joined }: Props) {
             {tooltip ? (
                 <Tooltip>
                     <TooltipTrigger render={menuTrigger} />
-                    <TooltipContent>{tooltip}</TooltipContent>
+                    <TooltipContent container={container}>{tooltip}</TooltipContent>
                 </Tooltip>
             ) : (
                 menuTrigger
             )}
             <DropdownMenuContent
                 {...position(group.dropdownPlacement)}
+                container={container}
                 // As wide as its longest label, rather than as its trigger, unless the group sets its width, and
                 // aligned at the start, whatever the cell it opens from aligns, so its sections' labels line up with
                 // their items.
@@ -158,7 +182,7 @@ export function MenuItems({ items, states, running, onRun, bulk }: ItemsProps) {
     );
     return shown.map((item, index) =>
         'group' in item ? (
-            <Fragment key={index}>
+            <Fragment key={sectionKey(item)}>
                 {index > 0 && <DropdownMenuSeparator />}
                 <DropdownMenuGroup>
                     {item.label && <DropdownMenuLabel>{item.label}</DropdownMenuLabel>}
