@@ -1,4 +1,5 @@
 use halogen::form::{Form, TextInput, TimePicker, Toggle};
+use halogen::Icon;
 use halogen::table::{IconColumn, SortDirection, Table, TextColumn};
 
 use crate::admin::resources::MeetupResource;
@@ -15,6 +16,7 @@ use crate::models::{AgendaItem, AgendaItemPolicy};
     parent = MeetupResource,
     parent_relationship = AgendaItem::meetup,
     navigation_label = "Agenda",
+    navigation_icon = Icon::ListOrdered,
     record_title_attribute = AgendaItem::title
 )]
 impl AgendaItemResource {
