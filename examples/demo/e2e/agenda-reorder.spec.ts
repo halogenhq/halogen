@@ -1,6 +1,7 @@
 // A meetup's agenda, a table of slots that an editor, who sets the programme, reorders from the keyboard alone: Tab
 // reaches a slot's handle, Space picks the slot up, the arrow keys move it and Space drops it, and screen readers hear
-// each step. Escape puts a slot back where it was. It creates nothing: the meetup is never saved.
+// each step. Escape puts a slot back where it was. It creates nothing: the meetup is never saved. The editor reads the
+// panel in Vietnamese.
 import { expect, logIn, test } from './support';
 
 test("an agenda's slots reorder by keyboard alone, and the new order is announced", async ({ page }) => {
@@ -21,18 +22,18 @@ test("an agenda's slots reorder by keyboard alone, and the new order is announce
     // From the keynote's title, Shift+Tab reaches its row's handle.
     await titles.nth(2).focus();
     await page.keyboard.press('Shift+Tab');
-    const handle = agenda.getByRole('button', { name: 'Reorder Keynote' });
+    const handle = agenda.getByRole('button', { name: 'Sắp xếp lại Keynote' });
     await expect(handle, 'the handle takes the focus').toBeFocused();
-    await expect(handle).toHaveAccessibleDescription(/Press Space or Enter to pick it up/);
+    await expect(handle).toHaveAccessibleDescription(/Nhấn Space hoặc Enter để nhấc lên/);
 
     await page.keyboard.press('Space');
-    await expect(announced('Picked up Keynote, position 3 of 3.')).toBeAttached();
+    await expect(announced('Đã nhấc Keynote, vị trí 3 trên 3.')).toBeAttached();
     await page.keyboard.press('ArrowUp');
-    await expect(announced('Keynote, position 2 of 3.')).toBeAttached();
+    await expect(announced('Keynote, vị trí 2 trên 3.')).toBeAttached();
     await page.keyboard.press('ArrowUp');
-    await expect(announced('Keynote, position 1 of 3.')).toBeAttached();
+    await expect(announced('Keynote, vị trí 1 trên 3.')).toBeAttached();
     await page.keyboard.press('Space');
-    await expect(announced('Dropped Keynote at position 1 of 3.')).toBeAttached();
+    await expect(announced('Đã thả Keynote ở vị trí 1 trên 3.')).toBeAttached();
     await expect.poll(order, 'the keynote opens the agenda').toEqual(['Keynote', 'Doors open', 'Lightning talks']);
     await expect(handle, 'the handle keeps the focus').toBeFocused();
 
@@ -40,6 +41,6 @@ test("an agenda's slots reorder by keyboard alone, and the new order is announce
     await page.keyboard.press('Space');
     await page.keyboard.press('End');
     await page.keyboard.press('Escape');
-    await expect(announced('Moved Keynote back to position 1 of 3.')).toBeAttached();
+    await expect(announced('Đã đưa Keynote về vị trí 1 trên 3.')).toBeAttached();
     await expect.poll(order, 'the order stays').toEqual(['Keynote', 'Doors open', 'Lightning talks']);
 });

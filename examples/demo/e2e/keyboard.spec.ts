@@ -8,7 +8,10 @@ import type { Page } from '@playwright/test';
 
 import { expect, logIn, records, test, toast } from './support';
 
-const palette = (page: Page) => page.getByRole('dialog', { name: 'Command palette' });
+/** The palette's name for the seeded moderator and editor, who read the panel in Vietnamese. */
+const VI = 'Bảng lệnh';
+/** The command palette, by its name in the language that `page`'s staff member reads, English unless given. */
+const palette = (page: Page, name = 'Command palette') => page.getByRole('dialog', { name });
 const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
 
 /** Files a pending comment from `name` on a seeded post, which leads to its edit page. */
@@ -35,12 +38,12 @@ test('the palette offers the pages a moderator may list, and the records opened 
     const moderator = await (await browser.newContext()).newPage();
     await logIn(moderator, 'moderator@example.com');
     await moderator.keyboard.press('ControlOrMeta+k');
-    await expect(palette(moderator).getByRole('option', { name: /^Comments/ })).toBeVisible();
+    await expect(palette(moderator, VI).getByRole('option', { name: /^Comments/ })).toBeVisible();
     await expect(
-        palette(moderator).getByRole('option', { name: /^Staff/ }),
+        palette(moderator, VI).getByRole('option', { name: /^Staff/ }),
         "the palette leaves out the staff list, which a moderator can't list",
     ).toHaveCount(0);
-    await palette(moderator).getByRole('combobox').fill('comm');
+    await palette(moderator, VI).getByRole('combobox').fill('comm');
     await moderator.keyboard.press('Enter');
     // The queue opens on the moderator's default view.
     await moderator.waitForURL('/admin/forge/comments?group=&tab=spam');
@@ -63,9 +66,9 @@ test('the palette offers the pages a moderator may list, and the records opened 
     await page.waitForURL('/admin/login');
     await logIn(page, 'editor@example.com');
     await page.keyboard.press('ControlOrMeta+k');
-    await expect(palette(page).getByRole('option').first()).toBeVisible();
+    await expect(palette(page, VI).getByRole('option').first()).toBeVisible();
     await expect(
-        palette(page).getByRole('option', { name: new RegExp(`^${reader}`) }),
+        palette(page, VI).getByRole('option', { name: new RegExp(`^${reader}`) }),
         "the next user of the browser sees none of the last one's records",
     ).toHaveCount(0);
 });
@@ -138,6 +141,8 @@ test('a moderator moves along the queue by keyboard and selects rows with Space 
 test("the focused row's ring shows on every side, above the pinned cells", async ({ page }) => {
     await logIn(page);
     await page.goto('/admin/forge/categories');
+    // The list settles first, so that nothing redraws the row under the focus.
+    await page.waitForLoadState('networkidle');
     const first = records(page.getByRole('table', { name: 'Categories' })).first();
     await first.getByRole('checkbox').focus();
     await page.keyboard.press('ArrowDown');

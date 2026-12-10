@@ -150,13 +150,13 @@ export async function freshCode(page: Page, secret: string) {
 
 /**
  * Answers the challenge that the browser is on with a code of `email`'s authenticator app, as the seeded admin and
- * editor do, which the field sends as its last digit is in.
+ * editor do, which the field sends as its last digit is in. The field is named `label` in the browser's language.
  */
-export async function passChallenge(page: Page, email = 'test@example.com') {
+export async function passChallenge(page: Page, email = 'test@example.com', label = 'Code') {
     const secret = SECRETS[email];
     if (!secret) throw new Error(`${email} has no authenticator app in the seed`);
     await page.waitForURL(CHALLENGE);
-    await page.getByLabel('Code', { exact: true }).fill(await freshCode(page, secret));
+    await page.getByLabel(label, { exact: true }).fill(await freshCode(page, secret));
     await page.waitForURL((url) => url.pathname !== CHALLENGE);
 }
 

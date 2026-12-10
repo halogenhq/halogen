@@ -1,7 +1,7 @@
 // The comments' trash: an editor deletes a comment from its row with no confirmation, and brings it back from the
 // "Restore" under the delete's toast, which a moderator, who restores nothing, never sees. It files a pending comment
 // from a reader named for the run. The seeded editor and moderator work in Vietnamese, so the panel's own words are the
-// demo's `vi` catalog's, and English where it has none.
+// demo's `vi` catalog's.
 import type { Page } from '@playwright/test';
 
 import { expect, logIn, records, test, toast } from './support';
@@ -42,8 +42,8 @@ test('an editor deletes a comment and restores it from the toast', async ({ page
     await deleted.waitFor();
     await expect(page.getByText('Không có comments nào khớp'), 'the deleted comment leaves the queue').toBeVisible();
 
-    await deleted.getByRole('button', { name: 'Restore', exact: true }).click();
-    await toast(page, 'Restored.', 'Thông báo').waitFor();
+    await deleted.getByRole('button', { name: 'Khôi phục', exact: true }).click();
+    await toast(page, 'Đã khôi phục.', 'Thông báo').waitFor();
     await expect(deleted, 'the restore closes the toast that offered it').toHaveCount(0);
     await page.goto(`/admin/forge/comments?tab=pending&search=${run}`);
     await expect(rows(page), 'the comment is back in the queue').toHaveCount(1);
@@ -57,5 +57,5 @@ test('a moderator who restores nothing sees no Restore under the delete', async 
     await deleteFromRow(page);
     const deleted = toast(page, 'Đã xóa.', 'Thông báo');
     await deleted.waitFor();
-    await expect(deleted.getByRole('button', { name: 'Restore', exact: true })).toHaveCount(0);
+    await expect(deleted.getByRole('button', { name: 'Khôi phục', exact: true })).toHaveCount(0);
 });
