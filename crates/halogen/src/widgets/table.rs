@@ -14,7 +14,7 @@ use crate::relation_manager::ModelQuery;
 use crate::resource::{IndexRecords, Narrowing, TableQuery};
 use crate::schema::props::SortLevel;
 use crate::schema::{self, ColumnSpan, Responsive};
-use crate::table::{FilterValue, SortDirection};
+use crate::table::{FilterValue, SortDirection, TAB};
 
 /// A widget of the records of the resource `R`, in `R`'s own table: its columns, search, sort,
 /// filters and pagination, and its records those of `R`'s query scope for the user, whom `R`'s policy
@@ -141,7 +141,8 @@ impl<R: ModelResource> TableWidget<R> {
     }
 
     /// Sets the table's filter named `name` to `value`, such as from the dashboard's filters, unless
-    /// the query string sets the table's filters.
+    /// the query string sets the table's filters. Under [`TAB`](crate::table::TAB), it opens the tab
+    /// that `value` names, unless the query string names one, as the user's click on a tab does.
     pub fn filter(mut self, name: &str, value: impl Into<FilterValue>) -> Self {
         self.defaults.filters.insert(name.to_owned(), value.into());
         self
@@ -246,9 +247,7 @@ pub(crate) async fn page<U: PanelUser>(
             query.per_page = Some(per_page);
         }
     }
-    if !form_urlencoded::parse(query_string.as_bytes()).any(|(key, _)| key.starts_with("filter[")) {
-        query.filters.extend(defaults.filters);
-    }
+    query.filters.extend(unasked_filters(defaults.filters, query_string));
     let limit = match defaults.paginated {
         true => None,
         false => Some(
@@ -275,6 +274,20 @@ pub(crate) async fn page<U: PanelUser>(
         query,
         paginated: defaults.paginated,
     })
+}
+
+/// The widget's `filters` that `query_string`, its own query string, leaves to them: its tab, unless the query string
+/// names one, as the table's tabs do, and its other filters, unless it sets any of the table's filters.
+fn unasked_filters(mut filters: BTreeMap<String, FilterValue>, query_string: &str) -> BTreeMap<String, FilterValue> {
+    let tab_filter = format!("filter[{TAB}]");
+    for (key, _) in form_urlencoded::parse(query_string.as_bytes()) {
+        if key == TAB || key == tab_filter {
+            filters.remove(TAB);
+        } else if key.starts_with("filter[") {
+            filters.retain(|name, _| name == TAB);
+        }
+    }
+    filters
 }
 
 /// Panics unless `options`, the page sizes of the table of the resource `slug`, offer `per_page`, a

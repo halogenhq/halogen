@@ -28,8 +28,12 @@ export function TableWidget({ data, name, prop, heading, description }: Props) {
         [data.resource, heading, description],
     );
     const base = `${panel.path}/${resource.slug}`;
-    // The record actions run under the resource's URL, as they would on its list, and open their modals here.
-    const runner = useActionRunner(resource.slug, base);
+    // The record actions run under the resource's URL, as they would on its list, and open their modals here, with the
+    // record from the list. A run reloads the widget and the navigation's badges alone, rather than every widget.
+    const runner = useActionRunner(resource.slug, base, undefined, undefined, {
+        only: [prop, 'navigationBadges'],
+        modalFrom: base,
+    });
     return (
         <>
             <DataTable
