@@ -23,13 +23,13 @@ A resource connects those repeated pages to a model. Its policy decides what the
 
 | Framework part | Role in a panel |
 |---|---|
-| [Models](https://laravel.com/rust/docs/0.x/models.md) | `#[model]` structs read and write tables and declare typed columns and relationships. Halogen writes through model setters so model events run. |
-| [Migrations](https://laravel.com/rust/docs/0.x/migrations.md) | Compiled Rust migrations create the tables and indexes. `halogen:doctor` checks the database against panel declarations. |
-| [Authorization](https://laravel.com/rust/docs/0.x/authorization.md) | Policies answer whether a user may perform an operation, using `bool` or `Access` with a denial reason. |
-| [Service providers](https://laravel.com/rust/docs/0.x/packages.md) | `providers.add(admin::panel())` registers the panel's routes, middleware and assets. |
-| [Inertia](https://laravel.com/rust/docs/0.x/inertia.md) | Page responses carry schema and record props for the renderer's single-page application. |
-| [Queues](https://laravel.com/rust/docs/0.x/queues.md) and [workflows](https://laravel.com/rust/docs/0.x/workflows.md) | Queued actions, exports and mail run in jobs; imports use durable workflows. |
-| [Factories](https://laravel.com/rust/docs/0.x/factories.md) and [testing](https://laravel.com/rust/docs/0.x/testing.md) | Factories create records, and test applications run panel requests with isolated configuration and databases. |
+| [Models](https://laravel.com/rust/docs/0.x/models) | `#[model]` structs read and write tables and declare typed columns and relationships. Halogen writes through model setters so model events run. |
+| [Migrations](https://laravel.com/rust/docs/0.x/migrations) | Compiled Rust migrations create the tables and indexes. `halogen:doctor` checks the database against panel declarations. |
+| [Authorization](https://laravel.com/rust/docs/0.x/authorization) | Policies answer whether a user may perform an operation, using `bool` or `Access` with a denial reason. |
+| [Service providers](https://laravel.com/rust/docs/0.x/packages) | `providers.add(admin::panel())` registers the panel's routes, middleware and assets. |
+| [Inertia](https://laravel.com/rust/docs/0.x/inertia) | Page responses carry schema and record props for the renderer's single-page application. |
+| [Queues](https://laravel.com/rust/docs/0.x/queues) and [workflows](https://laravel.com/rust/docs/0.x/workflows) | Queued actions, exports and mail run in jobs; imports use durable workflows. |
+| [Factories](https://laravel.com/rust/docs/0.x/factories) and [testing](https://laravel.com/rust/docs/0.x/testing) | Factories create records, and test applications run panel requests with isolated configuration and databases. |
 
 Your application selects its database driver. Halogen enables the framework's driver-neutral database feature; its macros generate model operations in your crate. Applications can use PostgreSQL, MySQL, MariaDB or SQLite.
 
@@ -45,7 +45,7 @@ Builder calls are synchronous. Database work in an action or widget is asynchron
 
 ## Framework reading before your first resource
 
-Read the framework's [Installation](https://laravel.com/rust/docs/0.x/installation.md) and [Directory structure](https://laravel.com/rust/docs/0.x/structure.md) guides to create an app and find its files. Then use the model, migration and authorization guides linked above for the types a resource builds on. The testing guide explains application setup and factories.
+Read the framework's [Installation](https://laravel.com/rust/docs/0.x/installation) and [Directory structure](https://laravel.com/rust/docs/0.x/structure) guides to create an app and find its files. Then use the model, migration and authorization guides linked above for the types a resource builds on. The testing guide explains application setup and factories.
 
 You can leave queues and Inertia internals until a task needs them. The [Tutorial](../tutorial/index.md) introduces each framework part while building Shop. It doesn't require experience with PHP Laravel or Filament.
 

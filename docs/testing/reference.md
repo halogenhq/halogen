@@ -348,4 +348,4 @@ Module exports outside the prelude include `LoggedActivity` for activity predica
 
 - Guide: [Set up tests](set-up.md)
 - Concept: [Testing](index.md)
-- Laravel for Rust: [Testing](https://laravel.com/rust/docs/0.x/testing.md)
+- Laravel for Rust: [Testing](https://laravel.com/rust/docs/0.x/testing)

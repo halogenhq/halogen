@@ -286,7 +286,7 @@ impl CategoryFactory {
 
 Declare `mod category;` and `mod product;` in `src/models/mod.rs`. Export `Category`, `CategoryFactory` and `CategoryPolicy` from `category`, and `Product`, `ProductFactory`, `ProductPolicy` and `ProductStatus` from `product`.
 
-Run `cargo check` to check both models. `#[model]` gives each one typed columns and relations, such as `Product::price` and `Category::products`, which the resources below bind to as they are. The [Laravel for Rust policy](https://laravel.com/rust/docs/0.x/authorization.md) declarations allow every team member to manage the catalog at this stage.
+Run `cargo check` to check both models. `#[model]` gives each one typed columns and relations, such as `Product::price` and `Category::products`, which the resources below bind to as they are. The [Laravel for Rust policy](https://laravel.com/rust/docs/0.x/authorization) declarations allow every team member to manage the catalog at this stage.
 
 ## The development catalog contains products
 

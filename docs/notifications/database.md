@@ -205,7 +205,7 @@ fn cancelled_notification() -> Notification {
 # fn main() {}
 ```
 
-The model’s `#[halogen::database_notification(user = User)]` attribute makes `User` a recipient of the channel. [Laravel for Rust’s notifications](https://laravel.com/rust/docs/0.x/notifications.md) describes sending these types and combining channels.
+The model’s `#[halogen::database_notification(user = User)]` attribute makes `User` a recipient of the channel. [Laravel for Rust’s notifications](https://laravel.com/rust/docs/0.x/notifications) describes sending these types and combining channels.
 
 ## Read, act on and clear notifications
 
@@ -307,7 +307,7 @@ async fn prune_notifications() -> laravel::Result<()> {
 # fn main() {}
 ```
 
-The task leaves unread messages in the table. [Laravel for Rust’s scheduling](https://laravel.com/rust/docs/0.x/scheduling.md) explains task registration and execution.
+The task leaves unread messages in the table. [Laravel for Rust’s scheduling](https://laravel.com/rust/docs/0.x/scheduling) explains task registration and execution.
 
 ## Test the notifications you send
 

@@ -76,7 +76,7 @@ pub fn configure() -> ApplicationBuilder {
 
 `refresh_database()` builds a separate database from your migrations for each test. It reads the connection from `.env.testing` or `.env`; the database user needs permission to create databases. Separate databases let tests run in parallel without sharing records.
 
-A fixed `APP_URL` makes URL assertions repeatable. Four bcrypt rounds reduce login time. The `sync` queue executes queued work during the request unless a fake intercepts it. See the framework's [database testing setup](https://laravel.com/rust/docs/0.x/testing.md#refreshing-the-database) for connection details.
+A fixed `APP_URL` makes URL assertions repeatable. Four bcrypt rounds reduce login time. The `sync` queue executes queued work during the request unless a fake intercepts it. See the framework's [database testing setup](https://laravel.com/rust/docs/0.x/testing#refreshing-the-database) for connection details.
 
 Run your application's tests from its crate:
 
@@ -121,7 +121,7 @@ async fn staff_keep_the_customers_that_admins_delete(
 }
 ```
 
-Use [model factories](https://laravel.com/rust/docs/0.x/factories.md) for the records a test needs, setting the values relevant to its assertions. A request without `acting_as` is a guest request; [account tests](accounts.md#test-what-a-guest-reaches) cover its access.
+Use [model factories](https://laravel.com/rust/docs/0.x/factories) for the records a test needs, setting the values relevant to its assertions. A request without `acting_as` is a guest request; [account tests](accounts.md#test-what-a-guest-reaches) cover its access.
 
 ## Pass the second factor and the tenant
 
@@ -156,4 +156,4 @@ Group tests by application behavior. Keep the orders list, its fields and its sh
 - Guide: [Smoke-test every resource](smoke-tests.md)
 - Guide: [Test resource pages and writes](resources.md)
 - Reference: [`halogen::testing`](reference.md)
-- Laravel for Rust: [Testing](https://laravel.com/rust/docs/0.x/testing.md)
+- Laravel for Rust: [Testing](https://laravel.com/rust/docs/0.x/testing)
