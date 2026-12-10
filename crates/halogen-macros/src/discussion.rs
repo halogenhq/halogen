@@ -30,7 +30,7 @@ const USAGE: &str = "expected `#[halogen::discussion(user = User)]` or \
 
 /// `#[halogen::discussion(user = User, search = [User::name])]` on the model of the discussions'
 /// table.
-pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let (user, search) = parse_args(args)?;
     let model: ItemStruct = syn::parse2(item)?;
     let user_key = user_key(&model)?;
@@ -247,7 +247,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
 /// The items of a resource's expansion that answer `ResourceDiscussions::discussion`: the policy's `discuss`,
 /// or the read access, `view` or else `update`, that stands for a missing one, and its
 /// `moderate_discussion`, or the denial that stands for a missing one.
-pub fn resource_items(policy: &Path, user: &Path) -> TokenStream {
+pub(crate) fn resource_items(policy: &Path, user: &Path) -> TokenStream {
     quote! {
         mod discussion_policy {
             #[derive(Clone, Copy)]
@@ -341,7 +341,7 @@ pub fn resource_items(policy: &Path, user: &Path) -> TokenStream {
 }
 
 /// The methods of a resource's discussions capability, which its records' discussions read.
-pub fn resource_methods(user: &Path) -> TokenStream {
+pub(crate) fn resource_methods(user: &Path) -> TokenStream {
     quote! {
         fn discussion<'a>(
             &'a self,

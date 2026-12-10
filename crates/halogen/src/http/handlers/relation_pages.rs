@@ -25,7 +25,7 @@ use crate::{Panel, Resource};
 /// list of the resource of that slug nested under the record. The record is one of the user's query
 /// scope that the policy lets them view, and its pages' items in the sub-navigation are those that
 /// the user may open. Any other slug is a `404`.
-pub async fn show<U: PanelUser, I: PanelId>(
+pub(crate) async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,
@@ -71,7 +71,7 @@ pub async fn show<U: PanelUser, I: PanelId>(
 /// Submits the form of the record page `page` of the record of `resource` whose route key is `key`,
 /// `PATCH {panel}/{resource}/{key}/{page}`, as [`show`] finds them, on the record read again inside
 /// the save's transaction. A Precognition request validates the input and submits nothing (D29).
-pub async fn update<U: PanelUser, I: PanelId>(
+pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,

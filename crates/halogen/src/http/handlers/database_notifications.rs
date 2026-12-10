@@ -12,14 +12,14 @@ use crate::tenancy::Segments;
 
 #[laravel::input]
 #[validate(authenticated)]
-pub struct UpdateNotification {
+pub(crate) struct UpdateNotification {
     /// Whether the notification is read.
     read: bool,
 }
 
 /// Marks one of the user's notifications as read or unread: `PATCH {panel}/database-notifications/{id}`
 /// with `{ read }`.
-pub async fn update<U: PanelUser, I: PanelId>(
+pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(id)): Params<Segments<String>>,
@@ -34,7 +34,7 @@ pub async fn update<U: PanelUser, I: PanelId>(
 }
 
 /// Removes one of the user's notifications: `DELETE {panel}/database-notifications/{id}`.
-pub async fn destroy<U: PanelUser, I: PanelId>(
+pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(id)): Params<Segments<String>>,
@@ -44,7 +44,7 @@ pub async fn destroy<U: PanelUser, I: PanelId>(
 }
 
 /// All the user's notifications at once.
-pub mod all {
+pub(crate) mod all {
     use crate::PanelId;
     use laravel::prelude::*;
 
@@ -53,7 +53,7 @@ pub mod all {
     use crate::http::PanelUser;
 
     /// Marks all the user's notifications as read: `PATCH {panel}/database-notifications`.
-    pub async fn update<U: PanelUser, I: PanelId>(
+    pub(crate) async fn update<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
     ) -> laravel::Result<Redirect> {
@@ -62,7 +62,7 @@ pub mod all {
     }
 
     /// Removes all the user's notifications: `DELETE {panel}/database-notifications`.
-    pub async fn destroy<U: PanelUser, I: PanelId>(
+    pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
     ) -> laravel::Result<Redirect> {

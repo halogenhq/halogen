@@ -61,7 +61,7 @@ struct PendingDownload {
 /// nothing here either, once its input is valid: the answer sends the browser to a signed link,
 /// which works once, within five minutes, for the user who ran it, where [`downloads::show`] runs
 /// the action and streams its file while the page stays.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, action))): Params<Segments<(String, String, String)>>,
@@ -228,7 +228,7 @@ fn download_key(token: &str) -> String {
     format!("halogen.actions.download:{token}")
 }
 
-pub mod downloads {
+pub(crate) mod downloads {
     use crate::PanelId;
     use crate::tenancy::Segments;
     use laravel::cache;
@@ -246,7 +246,7 @@ pub mod downloads {
     /// resource's URL is a `404`. The record is read again, and the action authorized, throttled and
     /// run as [`store`](super::store) runs one, before the first byte. An action that answers without
     /// a file is a `500`.
-    pub async fn show<U: PanelUser, I: PanelId>(
+    pub(crate) async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, token))): Params<Segments<(String, String)>>,
@@ -283,7 +283,7 @@ pub mod downloads {
 }
 
 /// The user's runs of queued actions (see [`crate::action::QueuedRun`]).
-pub mod queued {
+pub(crate) mod queued {
     use crate::tenancy::Segments;
     use laravel::prelude::*;
 
@@ -293,7 +293,7 @@ pub mod queued {
     /// its jobs that haven't started are skipped, and its notification counts their records as not
     /// attempted. Then goes back, where the run's progress shows it cancelled. A `404` for a batch
     /// that isn't one of the user's runs that go on, which keeps another user's run out of reach.
-    pub async fn destroy<U: PanelUser>(
+    pub(crate) async fn destroy<U: PanelUser>(
         Authenticated(user): Authenticated<U>,
         Params(Segments(id)): Params<Segments<String>>,
     ) -> laravel::Result<Redirect> {

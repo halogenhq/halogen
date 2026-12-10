@@ -25,7 +25,7 @@ use crate::{ActionResult, Notification, NotificationAction, Panel, Resource};
 /// the list showed them, by route key, for an action that requires them.
 #[derive(Deserialize, Validate)]
 #[validate(anyone)]
-pub struct BulkActionRun {
+pub(crate) struct BulkActionRun {
     #[serde(default)]
     keys: Vec<String>,
     #[serde(default)]
@@ -109,7 +109,7 @@ async fn selected_up_to<U: PanelUser>(
 ///
 /// A Precognition request (D29), from a wizard's "Next", validates the input once, whatever the
 /// selection, and runs nothing: it answers `204` when the input is valid.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, action))): Params<Segments<(String, String)>>,

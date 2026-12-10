@@ -13,7 +13,7 @@ use crate::http::handlers::multi_factor_challenge::code_sent;
 
 /// Mails the user a code, which replaces the last one, twice a minute at most, as the challenge's
 /// "Send a new code" does.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     session: Session,

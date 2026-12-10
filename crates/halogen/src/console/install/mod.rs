@@ -91,7 +91,7 @@ fn panel_boots(_app: Application) {
 /// dashboard, the test that it boots and the `make:halogen-user` command, and register the panel in
 /// `src/app.rs`.
 #[command("halogen:install")]
-pub async fn install(
+pub(super) async fn install(
     renderer: Inject<PanelRenderer>,
     /// Also write the model and the migration of the users' database notifications.
     #[arg(long)]

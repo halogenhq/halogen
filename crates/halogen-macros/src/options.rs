@@ -3,7 +3,7 @@ use quote::{format_ident, quote};
 use syn::{Data, DeriveInput, Fields, Ident, LitStr, Variant};
 
 /// `#[derive(HasLabel)]`: each variant's label is its `#[label("..")]`, or its name in sentence case.
-pub fn expand_label(item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand_label(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let variants = unit_variants(&input, "HasLabel")?;
     let name = &input.ident;
@@ -28,7 +28,7 @@ pub fn expand_label(item: TokenStream) -> syn::Result<TokenStream> {
 }
 
 /// `#[derive(HasOptions)]`: every variant, in their order.
-pub fn expand_options(item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand_options(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let variants = unit_variants(&input, "HasOptions")?;
     let name = &input.ident;
@@ -42,12 +42,12 @@ pub fn expand_options(item: TokenStream) -> syn::Result<TokenStream> {
 }
 
 /// `#[derive(HasColor)]`: each variant's `#[color(..)]`, a `halogen::Color` variant.
-pub fn expand_color(item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand_color(item: TokenStream) -> syn::Result<TokenStream> {
     expand_each(item, &COLOR)
 }
 
 /// `#[derive(HasIcon)]`: each variant's `#[icon(..)]`, a `halogen::Icon` variant.
-pub fn expand_icon(item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand_icon(item: TokenStream) -> syn::Result<TokenStream> {
     expand_each(item, &ICON)
 }
 
@@ -120,7 +120,7 @@ fn expand_each(item: TokenStream, each: &Each) -> syn::Result<TokenStream> {
 }
 
 /// `#[derive(HasDescription)]`: each variant's `#[description("..")]`, or none.
-pub fn expand_description(item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand_description(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let variants = unit_variants(&input, "HasDescription")?;
     let name = &input.ident;

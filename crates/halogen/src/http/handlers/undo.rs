@@ -18,7 +18,7 @@ use crate::tenancy::Segments;
 /// left it, and dispatches [`RecordUpdated`](crate::events::RecordUpdated). A record that changed
 /// since the run keeps its values, as does one that the user may no longer write, and the toast
 /// counts them.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, id))): Params<Segments<(String, String)>>,
@@ -44,7 +44,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
 /// Forgets the undo of a run, `DELETE {panel}/{resource}/undo/{id}`, once its toast closed without the
 /// user picking "Undo", so that nothing undoes the run that no toast offers to undo any more. It
 /// answers `204`, or `404` as [`store`] does for an undo that it wouldn't run.
-pub async fn destroy<U: PanelUser, I: PanelId>(
+pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, id))): Params<Segments<(String, String)>>,

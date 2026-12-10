@@ -28,7 +28,7 @@ pub(crate) fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
 
 /// Revokes the access of one of the user's connected clients, `DELETE {panel}/ai-clients/{id}`, then
 /// goes back with a toast. A client the user never let in is a `404`.
-pub async fn destroy<U: PanelUser, I: PanelId>(
+pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(id)): Params<Segments<String>>,
@@ -38,7 +38,7 @@ pub async fn destroy<U: PanelUser, I: PanelId>(
 }
 
 /// An admin's Revoke on a user's View page.
-pub mod records {
+pub(crate) mod records {
     use laravel::prelude::*;
 
     use super::{revoked, server};
@@ -50,7 +50,7 @@ pub mod records {
     /// Revokes the access of a client of the user whom the record is,
     /// `DELETE {panel}/{resource}/{key}/ai-clients/{id}`, on behalf of the logged-in admin, under the
     /// record's View page's policy and the policy's `revoke_ai_access`, then goes back with a toast.
-    pub async fn destroy<U: PanelUser, I: PanelId>(
+    pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, id))): Params<Segments<(String, String, String)>>,

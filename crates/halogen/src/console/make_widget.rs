@@ -13,7 +13,7 @@ use super::stubs::render;
 /// a resource's records. The dashboard that `halogen:install` writes shows it, unless
 /// `--without-dashboard` leaves it for a resource's page.
 #[command("make:halogen-widget")]
-pub async fn make_widget(
+pub(super) async fn make_widget(
     /// The widget, such as `PostsOverview` or `LatestOrders`.
     name: String,
     /// A stats overview, the default: figures side by side, and with `--model`, the model's count.

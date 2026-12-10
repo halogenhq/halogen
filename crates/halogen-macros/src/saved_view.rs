@@ -19,7 +19,7 @@ const COLUMNS: [&str; 10] = [
 ];
 
 /// `#[halogen::saved_view(user = User)]` on the model of the saved views' table.
-pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let user = parse_user(args)?;
     let model: ItemStruct = syn::parse2(item)?;
     let user_key = user_key_type(&model)?;
@@ -161,7 +161,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
 /// `view_any`, whether a user may share their saved views of the list: denied without the method.
 /// A method of the policy's own comes first, and without one, the path names the constant of
 /// `ShareViewsDefault`, which stands for the denial.
-pub fn share_views_items(policy: &Path, user: &Path, view_any: &TokenStream) -> TokenStream {
+pub(crate) fn share_views_items(policy: &Path, user: &Path, view_any: &TokenStream) -> TokenStream {
     quote! {
         mod share_views_policy {
             #[derive(Clone, Copy)]
@@ -208,7 +208,7 @@ pub fn share_views_items(policy: &Path, user: &Path, view_any: &TokenStream) -> 
 }
 
 /// `ResourceAuthorization::can_share_views`, which [`share_views_items`] answers.
-pub fn share_views_method(user: &Path) -> TokenStream {
+pub(crate) fn share_views_method(user: &Path) -> TokenStream {
     quote! {
         fn can_share_views<'a>(&'a self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, bool> {
             ::std::boxed::Box::pin(async move { ::core::result::Result::Ok(share_views_access(user).await?.allowed()) })

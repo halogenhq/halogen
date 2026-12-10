@@ -350,7 +350,7 @@ pub(super) async fn manager_page<U: PanelUser>(
 /// Creates a related record from the manager's create modal, `POST .../relations/{relation}`, with the
 /// owner's key filled in, then goes back to the page. A Precognition request, such as a wizard step's,
 /// validates the input and writes nothing (D29).
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, relation))): Params<Segments<(String, String, String)>>,
@@ -398,7 +398,7 @@ fn offers(actions: &[schema::ActionItem], name: &str) -> bool {
 /// from the View page too, so it binds the manager as that page does. A record whose form the
 /// manager's `form_locked` locks comes with its `lockedForm`: every field read-only, under the
 /// reason, which the modal shows in place of the manager's form.
-pub async fn edit<U: PanelUser, I: PanelId>(
+pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, relation, related_key))): Params<Segments<(String, String, String, String)>>,
@@ -450,7 +450,7 @@ pub async fn edit<U: PanelUser, I: PanelId>(
 /// Updates a related record from the manager's edit modal, `PATCH .../relations/{relation}/{related}`,
 /// then goes back to the page. A save that another overtook goes back with the `conflict` to merge,
 /// as the edit page's does (D24). A Precognition request validates the input and writes nothing.
-pub async fn update<U: PanelUser, I: PanelId>(
+pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, relation, related_key))): Params<Segments<(String, String, String, String)>>,
@@ -493,7 +493,7 @@ pub async fn update<U: PanelUser, I: PanelId>(
 }
 
 /// The actions of a manager's rows, which run on one related record.
-pub mod actions {
+pub(crate) mod actions {
     use super::*;
 
     /// Runs a row's action on a related record, `POST .../relations/{relation}/{related}/actions/{action}`,
@@ -503,7 +503,7 @@ pub mod actions {
     /// action that the manager's rows don't have is a `404`. A Precognition request, such as a
     /// wizard step's, validates the input and runs nothing (D29). An error of the action's own
     /// `handle` shows its message as a danger toast, as a resource's action's does.
-    pub async fn store<U: PanelUser, I: PanelId>(
+    pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, relation, related_key, action))): Params<Segments<FiveSegments>>,
@@ -563,7 +563,7 @@ fn shows_as_toast(error: &laravel::Error) -> bool {
 }
 
 /// The actions of a manager's toolbar, which run on its selected records.
-pub mod bulk_actions {
+pub(crate) mod bulk_actions {
     use super::*;
 
     /// Runs a toolbar action on the selected related records, `POST .../relations/{relation}/bulk-actions/{action}`,
@@ -573,7 +573,7 @@ pub mod bulk_actions {
     /// Each record is one of the owner's related records in the related resource's scope, and the
     /// action's own `authorize` and, for one that changes it, the related policy's `update` must
     /// allow it; the others are rejected.
-    pub async fn store<U: PanelUser, I: PanelId>(
+    pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, relation, action))): Params<Segments<(String, String, String, String)>>,
@@ -638,14 +638,14 @@ pub mod bulk_actions {
 }
 
 /// The header actions that link existing records to the owner: `attach` and `associate`.
-pub mod links {
+pub(crate) mod links {
     use super::*;
 
     /// The options of a header action's modal's select of the records to link,
     /// `GET .../relations/{relation}/actions/{action}/fields/records/options?search=..`, as
     /// `[{ "value", "label" }]`: the records of the related resource's scope that the owner isn't
     /// related to yet, whose title contains the search. Any other field is a `404`.
-    pub async fn index<U: PanelUser, I: PanelId>(
+    pub(crate) async fn index<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, relation, action, field))): Params<Segments<FiveSegments>>,
@@ -662,7 +662,7 @@ pub mod links {
     /// Runs a header action that links the records that its modal chose, `{ "records": [key, ..] }`,
     /// to the owner, `POST .../relations/{relation}/actions/{action}`, then goes back to the page. No
     /// record, or one that the action may not link, is a `422`.
-    pub async fn store<U: PanelUser, I: PanelId>(
+    pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, relation, action))): Params<Segments<(String, String, String, String)>>,
@@ -696,10 +696,10 @@ fn query_value(request: &Request, name: &str) -> Option<String> {
 /// `GET .../relations/{relation}/fields/{field}/options`, as a resource's form's are (see
 /// `field_options::index`): a relationship select's for its `?search=..`, and those of a select whose
 /// options depend on other fields' for their `?parent=..` or `?parent[]=..`.
-pub mod field_options {
+pub(crate) mod field_options {
     use super::*;
 
-    pub async fn index<U: PanelUser, I: PanelId>(
+    pub(crate) async fn index<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, relation, field))): Params<Segments<(String, String, String, String)>>,

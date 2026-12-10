@@ -150,7 +150,7 @@ impl Pruned {
 /// `schedule.command("halogen:prune").hourly()`. A file that can't be deleted,
 /// or entries that can't be, are reported, the rest is deleted, and the command fails.
 #[command("halogen:prune")]
-pub async fn prune(panels: Inject<Panels>, console: &mut Console) -> laravel::Result<u8> {
+pub(super) async fn prune(panels: Inject<Panels>, console: &mut Console) -> laravel::Result<u8> {
     let mut failed = false;
     for files in panels.files() {
         failed |= prune_panel(&files, console).await;

@@ -1022,7 +1022,7 @@ type CheckFn<U> = dyn for<'a> Fn(Option<&'a U>) -> BoxFuture<'a, Access> + Send 
 pub(crate) struct BoxAbility<U>(Arc<CheckFn<U>>);
 
 impl<U: Send + Sync + 'static> BoxAbility<U> {
-    pub fn new<F, M>(ability: F) -> Self
+    pub(crate) fn new<F, M>(ability: F) -> Self
     where
         F: Ability<U, (), M> + 'static,
         M: 'static,
@@ -1030,12 +1030,12 @@ impl<U: Send + Sync + 'static> BoxAbility<U> {
         Self(Arc::new(move |user| Box::pin(ability.check(user, ()))))
     }
 
-    pub fn check<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access> {
+    pub(crate) fn check<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access> {
         (self.0)(Some(user))
     }
 
     /// What the method says of `user`, or of a guest when `user` is `None`.
-    pub fn check_viewer<'a>(&'a self, user: Option<&'a U>) -> BoxFuture<'a, Access> {
+    pub(crate) fn check_viewer<'a>(&'a self, user: Option<&'a U>) -> BoxFuture<'a, Access> {
         (self.0)(user)
     }
 }

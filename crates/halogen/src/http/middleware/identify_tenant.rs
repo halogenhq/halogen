@@ -15,7 +15,7 @@ use crate::{Admin, Panel, PanelId};
 /// on every logged-in route of a panel with tenants. On a route without a tenant, such as the page
 /// that registers one, it keeps how the panel routes its tenants alone, which
 /// [`halogen::tenancy::url`](crate::tenancy::url) reads.
-pub struct IdentifyTenant<U, P: PanelId = Admin>(pub Panel<U, P>);
+pub(crate) struct IdentifyTenant<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for IdentifyTenant<U, P> {
     async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {

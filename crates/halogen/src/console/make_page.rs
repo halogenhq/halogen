@@ -40,7 +40,7 @@ pub(crate) enum Kind {
 /// or else the page's name, as `Publication` in `RegisterPublication` and `EditPublicationProfile`. The page
 /// joins the admin panel, or with `--panel Write` the panel of that ID type, in its module `src/write`.
 #[command("make:halogen-page")]
-pub async fn make_page(
+pub(super) async fn make_page(
     renderer: Inject<PanelRenderer>,
     /// The page, such as `Settings` or `Reports`.
     name: String,

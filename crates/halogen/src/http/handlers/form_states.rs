@@ -24,7 +24,7 @@ pub(super) enum Save {
 /// page, the field that changed, and the form's state, by field, as the browser holds it.
 #[derive(Deserialize, Validate)]
 #[validate(anyone)]
-pub struct FormStateUpdate {
+pub(crate) struct FormStateUpdate {
     action: Save,
     #[serde(default)]
     key: Option<String>,
@@ -43,7 +43,7 @@ pub struct FormStateUpdate {
 ///
 /// The route shares Precognition's throttle: a form's live changes and its live validation count
 /// against one budget a user, whatever headers the request sends.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(slug)): Params<Segments<String>>,

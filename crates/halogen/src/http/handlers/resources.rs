@@ -40,7 +40,7 @@ use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage,
 /// A table that is read-only for the user lists its records without their record actions, bulk
 /// actions and versions, so that no row offers an action or a selection. A panel with
 /// [`guest_access`](Panel::guest_access) lists them to guests as well (see [`guest_list`]).
-pub async fn index<U: PanelUser, I: PanelId>(
+pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Params(Segments(slug)): Params<Segments<String>>,
     request: Request,
@@ -540,7 +540,7 @@ async fn tab_counts<U: PanelUser>(
 /// The create page, under the policy's `create`, with its header's actions. Its URL's `fill[..]`
 /// starts fields with values, as `?fill[post_id]=12`, which `ResourceSchema::create_form_for` keeps or
 /// leaves out.
-pub async fn create<U: PanelUser, I: PanelId>(
+pub(crate) async fn create<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(slug)): Params<Segments<String>>,
@@ -589,7 +589,7 @@ async fn create_page<U: PanelUser>(
 /// The query string of a create: `_another=1` returns to a blank create form, as "Create & create
 /// another" asks.
 #[laravel::query]
-pub struct StoreQuery {
+pub(crate) struct StoreQuery {
     #[serde(rename = "_another")]
     #[default]
     another: bool,
@@ -597,7 +597,7 @@ pub struct StoreQuery {
 
 /// Creates a record, or answers a Precognition request, which validates the create's input and
 /// writes nothing (D29).
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(slug)): Params<Segments<String>>,
@@ -645,7 +645,7 @@ async fn store_record<U: PanelUser>(
 /// its `update` when the resource declares no `view`, with its header's actions, `EditAction` by
 /// default, and its relation managers, read-only. Each lazy section of the infolist loads its entries as the optional
 /// prop `lazyEntries.<key>`.
-pub async fn show<U: PanelUser, I: PanelId>(
+pub(crate) async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Params(Segments((slug, key))): Params<Segments<(String, String)>>,
     request: Request,
@@ -721,7 +721,7 @@ async fn guest_record_page<U: PanelUser>(
 
 /// The edit page, under the policy's `update`, with its header's actions, `ViewAction` and
 /// `DeleteAction` by default, and its relation managers.
-pub async fn edit<U: PanelUser, I: PanelId>(
+pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key))): Params<Segments<(String, String)>>,
@@ -1165,7 +1165,7 @@ pub(super) async fn default_labels<U: PanelUser>(
 /// [`SaveSectionAction`](crate::action::SaveSectionAction) asks, and `_autosave=1` is the save
 /// that the edit page makes on its own when its resource autosaves. Both stay on the edit page.
 #[laravel::query]
-pub struct UpdateQuery {
+pub(crate) struct UpdateQuery {
     #[serde(rename = "_section")]
     #[default]
     section: bool,
@@ -1178,7 +1178,7 @@ pub struct UpdateQuery {
 /// writes nothing (D29). A section's save validates and writes the fields of its input alone, and
 /// leaves the others as they are. An autosave shows no toast, since the form's bar says it saved,
 /// and neither hook nor panel sends it elsewhere.
-pub async fn update<U: PanelUser, I: PanelId>(
+pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key))): Params<Segments<(String, String)>>,
@@ -1382,7 +1382,7 @@ pub(super) fn respond_with<U: PanelUser, T>(
 /// parent's resource and under its policy's `view`, then binds the nested resource to it, whose
 /// reads and writes reach the parent record's related records alone: a record of another parent is a
 /// `404`, as an unknown one is.
-pub mod nested {
+pub(crate) mod nested {
     use super::*;
     use crate::relation_manager::Owner;
     use crate::resource::ParentRecord;
@@ -1443,7 +1443,7 @@ pub mod nested {
     }
 
     /// The nested resource's create page, `GET {panel}/{resource}/{key}/{page}/create`.
-    pub async fn create<U: PanelUser, I: PanelId>(
+    pub(crate) async fn create<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,
@@ -1455,7 +1455,7 @@ pub mod nested {
 
     /// Creates a record of the nested resource under its parent record, `POST
     /// {panel}/{resource}/{key}/{page}`, whose relation to the parent the create fills in.
-    pub async fn store<U: PanelUser, I: PanelId>(
+    pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,
@@ -1467,7 +1467,7 @@ pub mod nested {
     }
 
     /// The View page of a record of the nested resource, `GET {panel}/{resource}/{key}/{page}/{record}`.
-    pub async fn show<U: PanelUser, I: PanelId>(
+    pub(crate) async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, page, record))): Params<Segments<(String, String, String, String)>>,
@@ -1482,7 +1482,7 @@ pub mod nested {
     }
 
     /// The edit page of a record of the nested resource, `GET {panel}/{resource}/{key}/{page}/{record}/edit`.
-    pub async fn edit<U: PanelUser, I: PanelId>(
+    pub(crate) async fn edit<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, page, record))): Params<Segments<(String, String, String, String)>>,
@@ -1494,7 +1494,7 @@ pub mod nested {
     }
 
     /// Updates a record of the nested resource, `PATCH {panel}/{resource}/{key}/{page}/{record}`.
-    pub async fn update<U: PanelUser, I: PanelId>(
+    pub(crate) async fn update<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, page, record))): Params<Segments<(String, String, String, String)>>,
@@ -1508,7 +1508,7 @@ pub mod nested {
     /// Runs a record action on a record of the nested resource,
     /// `POST {panel}/{resource}/{key}/{page}/{record}/actions/{action}`, as
     /// [`action_runs::store`](super::action_runs::store) runs one.
-    pub async fn run_action<U: PanelUser, I: PanelId>(
+    pub(crate) async fn run_action<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, page, record, action))): Params<Segments<FiveSegments>>,

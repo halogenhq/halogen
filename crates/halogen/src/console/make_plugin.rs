@@ -14,7 +14,7 @@ use crate::renderer::PanelRenderer;
 /// as custom elements, and the test that it conforms with the panel's renderer: in the application,
 /// or with `--crate`, as a library crate of its own under `packages/`.
 #[command("make:halogen-plugin")]
-pub async fn make_plugin(
+pub(super) async fn make_plugin(
     renderer: Inject<PanelRenderer>,
     /// The plugin, such as `Redirects`.
     name: String,

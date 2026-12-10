@@ -33,7 +33,7 @@ use crate::{Panel, Resource};
 /// A field hidden from the user (`visible_to`), or a relationship select they may not change
 /// (`editable_by`), is a `403`, as is any select of an item that the user may not change. Any other
 /// field is a `404`.
-pub async fn index<U: PanelUser, I: PanelId>(
+pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, field))): Params<Segments<(String, String)>>,
@@ -113,7 +113,7 @@ pub async fn index<U: PanelUser, I: PanelId>(
 /// [`Select::create_option_form`](crate::form::Select::create_option_form)). The user must see the
 /// select and be allowed to change it, and the related resource's policy must allow them to
 /// `view_any` and `create`, or it is a `403`.
-pub async fn create<U: PanelUser, I: PanelId>(
+pub(crate) async fn create<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, field))): Params<Segments<(String, String)>>,
@@ -136,7 +136,7 @@ pub async fn create<U: PanelUser, I: PanelId>(
 /// record through the related model's resource, under its policy, with its validation, hooks and
 /// events, as its own create page would, and goes back with the record's option, labelled as the
 /// select labels its options, flashed as `option` for the select to choose.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, field))): Params<Segments<(String, String)>>,
@@ -175,7 +175,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
 /// fields upload for (see [`Select::edit_option_form`](crate::form::Select::edit_option_form)). The
 /// user must see the select and be allowed to change it, and the related resource's policy must
 /// allow them to `view_any` and to `update` the record.
-pub async fn edit<U: PanelUser, I: PanelId>(
+pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, field, key))): Params<Segments<(String, String, String)>>,
@@ -217,7 +217,7 @@ pub async fn edit<U: PanelUser, I: PanelId>(
 /// record whose key is `key`, as the select holds it, through the related model's resource, as its
 /// own edit page would, and goes back with the record's option flashed as `option`, which the select
 /// relabels.
-pub async fn update<U: PanelUser, I: PanelId>(
+pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, field, key))): Params<Segments<(String, String, String)>>,

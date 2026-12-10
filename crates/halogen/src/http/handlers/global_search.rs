@@ -41,7 +41,7 @@ pub(crate) fn throttle() -> Throttle {
 /// in. The search is trimmed and cut to 1,000 characters, as the list's is, and an empty one answers
 /// `[]` without a query. The resources search concurrently within a budget of two seconds, and one
 /// that runs over it is left out and logged. The answer is never cached.
-pub async fn index<U: PanelUser, I: PanelId>(
+pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     request: Request,

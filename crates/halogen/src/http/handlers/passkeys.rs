@@ -21,7 +21,7 @@ use crate::{Notification, Panel, Status};
 
 #[laravel::input]
 #[validate(authenticated)]
-pub struct NewPasskey {
+pub(crate) struct NewPasskey {
     #[validate(required, max_length(255))]
     name: String,
     /// The JSON of the browser's `PublicKeyCredential`.
@@ -31,7 +31,7 @@ pub struct NewPasskey {
 
 /// The options of a new passkey's ceremony, `GET {panel}/multi-factor-authentication/passkeys/create`,
 /// as JSON that no cache keeps, with the user's passkeys excluded.
-pub async fn create<U: PanelUser, I: PanelId>(
+pub(crate) async fn create<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     session: Session,
@@ -47,7 +47,7 @@ pub async fn create<U: PanelUser, I: PanelId>(
 /// Registers the passkey that the browser made, `POST {panel}/multi-factor-authentication/passkeys`,
 /// under the name that the user gave it. A credential that doesn't finish the session's ceremony is
 /// invalid input on `credential`.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     mut request: Request,
@@ -77,7 +77,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
 }
 
 /// Removes the user's passkey `id`, `DELETE {panel}/multi-factor-authentication/passkeys/{id}`.
-pub async fn destroy<U: PanelUser, I: PanelId>(
+pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(id)): Params<Segments<String>>,

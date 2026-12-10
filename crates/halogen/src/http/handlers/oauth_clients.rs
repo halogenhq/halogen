@@ -32,7 +32,7 @@ struct Registration {
 
 /// Registers a client, `POST {panel}/oauth/register`, from its JSON metadata, and answers `201` with
 /// its ID, or `400` with `invalid_redirect_uri` or `invalid_client_metadata`.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     request: Request,
 ) -> laravel::Result<Response> {

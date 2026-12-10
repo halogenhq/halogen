@@ -10,7 +10,7 @@ use crate::tenancy::Segments;
 /// Runs an action of the tenant menu, `POST {panel}/{tenant}/tenant-menu/actions/{action}`, for the
 /// logged-in user under the request's tenant, as an action of the user menu runs: an unknown action,
 /// and one of a panel [`without_tenant_menu`](Panel::without_tenant_menu), is a `404`.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(action)): Params<Segments<String>>,

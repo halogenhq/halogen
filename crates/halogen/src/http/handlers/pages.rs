@@ -32,7 +32,7 @@ use crate::{ActionResult, Notification, Panel};
 /// `authorize_submit` denies sees the form read-only, under the denial's message. The widgets that the
 /// user may see load after the page, and its table under the form reads its own query, `table[..]`,
 /// which a partial reload of `table` asks for alone.
-pub async fn show<P: Page, I: PanelId>(
+pub(crate) async fn show<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     request: Request,
@@ -148,7 +148,7 @@ pub async fn show<P: Page, I: PanelId>(
 /// [`email_verification`](Panel::email_verification), the prompt sends a link if it shows next. The
 /// page that registers a tenant leads where its `submit` goes, as the new tenant's home that
 /// [`tenancy::url`](crate::tenancy::url) gives.
-pub async fn update<P: Page, I: PanelId>(
+pub(crate) async fn update<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     session: Session,

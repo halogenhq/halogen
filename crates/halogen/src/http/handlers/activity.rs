@@ -18,7 +18,7 @@ use crate::table::{SourceQuery, TableSource};
 /// [`Panel::activity_log_page`] gives, in a table that filters them, searches them by record key,
 /// and expands each to its changes. Each row leads to its record's View page, or nowhere when the
 /// record is gone. The page counts no entries, and offers the next page while this one is full.
-pub async fn index<U: PanelUser, I: PanelId>(
+pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     request: Request,
