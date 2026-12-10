@@ -56,7 +56,7 @@
                                         },
                                         {
                                             "component": "TextInput",
-                                            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                                            "pattern": "^[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}\\p{N}]+(?:-[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}\\p{N}]+)*$",
                                             "name": "slug",
                                             "label": "Slug",
                                             "required": true,
