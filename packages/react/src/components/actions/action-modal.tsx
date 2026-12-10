@@ -109,7 +109,7 @@ type ModalProps = ActionModalProps & { loaded: Loaded };
 export function ActionModal(props: ActionModalProps) {
     const { action, url, open, options, parentInput, onOpenChange } = props;
     const loads = action.hasRecordModal === true || options.authorize === true;
-    const loaded = useRecordModal(loads, url, open, parentInput, () => onOpenChange(false));
+    const loaded = useRecordModal(loads, url, options.modalFrom, open, parentInput, () => onOpenChange(false));
     // A download action's run sends the browser to its file, which it saves while the page stays: the run is done.
     useEffect(() => (open ? router.on('location', () => succeeded(props)) : undefined), [open]);
     const shown = { ...props, open: open && !(options.authorize && loaded.loading), loaded };
@@ -120,12 +120,14 @@ export function ActionModal(props: ActionModalProps) {
 /**
  * The record's modal of the action whose endpoint `url` names the record and the action, when the modal `loads` it, as a
  * partial reload of the page: the list, or the record's edit or View page, each time the modal opens, as the record may
- * have changed since, or the edit page for a row of one of its relation managers. A footer action's sends its parent's
+ * have changed since, or the edit page for a row of one of its relation managers. On a page that serves no modal, such
+ * as a dashboard with a table widget, the resource's list at `modalFrom` serves it. A footer action's sends its parent's
  * input along.
  */
 function useRecordModal(
     loads: boolean,
     url: string,
+    modalFrom: string | undefined,
     open: boolean,
     parentInput: FormStoreValues | undefined,
     onFailed: () => void,
@@ -150,11 +152,11 @@ function useRecordModal(
         http.getClient()
             .request({
                 method: 'get',
-                url: `${new URL(page.url, window.location.href).pathname}?${query}`,
+                url: `${new URL(modalFrom ?? page.url, window.location.href).pathname}?${query}`,
                 headers: {
                     'X-Inertia': 'true',
                     ...(page.version ? { 'X-Inertia-Version': page.version } : {}),
-                    'X-Inertia-Partial-Component': page.component,
+                    'X-Inertia-Partial-Component': modalFrom ? 'Halogen/Resources/Index' : page.component,
                     'X-Inertia-Partial-Data': 'actionModal',
                 },
                 signal: controller.signal,
@@ -597,6 +599,7 @@ function ActionForm(props: ActionFormProps) {
                     uploads={uploads}
                     options={{
                         only: options.only,
+                        modalFrom: options.modalFrom,
                         onSuccess: () => {
                             onOpenChange(false);
                             options.onSuccess?.();

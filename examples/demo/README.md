@@ -291,6 +291,7 @@ Dashboards, toasts and notifications:
 | Scenario | Covers |
 |---|---|
 | `dashboard.spec.ts` | The dashboard's figures against the 30 days before, the pending comments' link to the moderation queue, the widgets that load after the page and the charts once they scroll into view, the New subscribers chart with its table of values, which the From and To days narrow, the pending comments in the queue's own table, the next meetup on its map, which role sees which widget, an end date before the start, which shows its error, and the posts' weekly chart following the list's "My posts". |
+| `dashboard-moderation.spec.ts` | Moderating from the dashboard: the pending comments' widget opening each tab the admin picks, its Approve opening the modal that reads the comment from the queue's list, and Approve and Mark as spam run on one row after another, each reloading the widget alone while the other widgets stay as they are. |
 | `toasts.spec.ts` | A reader added by the community team: the create's toast and, beside it, the toast of the subscribers' `after_create` with its Markdown body rendered. |
 | `database-notifications.spec.ts` | The bell and its drawer, for a contributor whose drafts an editor publishes and whose page hears no broadcast, so that the bell's poll finds each notification. |
 | `activity.spec.ts` | A post's timeline, which its View page asks for only once the Activity section scrolls into view, with the admin's create and edit; its link to the Activity page filtered by the post; and axe on both. |

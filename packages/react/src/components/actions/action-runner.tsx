@@ -50,6 +50,11 @@ export type RunOptions = {
     /** The page props that the page the run comes back to reloads, such as a relation manager's table alone. */
     only?: string[];
     /**
+     * The URL of the resource's list, whose `actionModal` prop gives the modal its record, on a page that serves none,
+     * such as a dashboard with a table widget. Without it, the page serves the modal.
+     */
+    modalFrom?: string;
+    /**
      * Whether the modal shows only once the page has authorized the action on its record, as it does for a deep link:
      * a refusal shows as a toast, and no modal.
      */
@@ -84,6 +89,7 @@ type Opened = {
  * The runner of the actions of the resource `slug`, whose relationship selects search under `resourceUrl`. A run
  * invalidates the resource's cached pages, and the server's toast tells how it went. The file fields of a modal upload
  * for the action when `uploads` names who owns it, the resource `slug` or the schema page `slug` at `resourceUrl`.
+ * Each run takes `defaults` where its own options set nothing, such as a table widget's, whose runs reload its prop.
  *
  * A page whose address names one of its record actions `deepLinks` and a record, as `?action=publish&record=12` does,
  * opens that action's modal on the record once the page has authorized it, as a link in a notification asks. An action
@@ -98,6 +104,7 @@ export function useActionRunner(
     resourceUrl: string,
     deepLinks?: ActionItem[],
     uploads?: 'resource' | 'page',
+    defaults?: RunOptions,
 ): ActionRunner {
     const [opened, setOpened] = useState<Opened | null>(null);
     const [open, setOpen] = useState(false);
@@ -131,7 +138,8 @@ export function useActionRunner(
         },
     });
 
-    const run: ActionRunner['run'] = (action, url, trigger, options = {}) => {
+    const run: ActionRunner['run'] = (action, url, trigger, given = {}) => {
+        const options = { ...defaults, ...given };
         if (opensModal(action)) {
             const scope = trigger?.closest<HTMLElement>('tr[data-record-row]') ?? null;
             const rows = scope?.closest('table')?.querySelectorAll('tr[data-record-row]');
