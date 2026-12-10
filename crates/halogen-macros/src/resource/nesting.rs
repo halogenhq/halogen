@@ -4,7 +4,7 @@ use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::spanned::Spanned;
 
-use super::Context;
+use super::{Context, Declaration};
 use crate::args::Args;
 
 /// What differs between a resource and a nested resource (`parent = ..`): how it reaches its records
@@ -33,6 +33,37 @@ pub struct NestedImpl {
     pub write_target: TokenStream,
     /// The methods of its `impl Resource` that the resource's own has too, as `parent_model`.
     pub methods: TokenStream,
+}
+
+/// The check that a nested resource has none of the parts whose routes name the resource by its slug
+/// alone, which reach no parent record: its pages live under a parent record.
+pub(super) fn check_nested_hooks(declaration: &Declaration) -> syn::Result<()> {
+    if declaration.args.parent.is_none() {
+        return Ok(());
+    }
+    for (hook, what) in [
+        ("export", "an export"),
+        ("import", "an import"),
+        ("toolbar_actions", "bulk actions"),
+        ("index_header_actions", "the list's header actions"),
+        ("relation_managers", "relation managers"),
+        ("record_sub_navigation", "a sub-navigation of its own"),
+        ("header_widgets", "widgets"),
+        ("footer_widgets", "widgets"),
+        ("navigation_badge", "a navigation badge"),
+        ("badge", "a navigation badge"),
+    ] {
+        if let Some(function) = declaration.function(hook) {
+            return Err(syn::Error::new_spanned(
+                &function.sig.ident,
+                format!(
+                    "a nested resource can't have {what}: its pages live under its parent record, whose \
+                     sub-navigation leads to them"
+                ),
+            ));
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {

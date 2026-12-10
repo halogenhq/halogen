@@ -1,10 +1,12 @@
 //! The resource's methods that a table's filters, searches, sorts, tabs and ternary filters call
 //! by name, with the signatures that they take.
 
+use proc_macro2::TokenStream;
+use quote::{quote, quote_spanned};
 use syn::visit::{self, Visit};
 use syn::{Expr, Ident, ImplItem, LitStr};
 
-use super::hooks::takes_guests;
+use super::hooks::{check_hook_names, hook_call, takes_guests};
 use crate::columns::is_relationship_constraint;
 
 /// A method that applies a `QueryFilter` of the table, as in `#[filter("mine")] fn mine(..)`.
@@ -170,4 +172,159 @@ pub(super) fn filter_ident(name: &LitStr) -> String {
         .chars()
         .map(|character| if character.is_alphanumeric() { character } else { '_' })
         .collect()
+}
+
+/// The resource's methods that its table applies by name, which [`Marks::take`] takes from the
+/// `impl` with their marks.
+pub(super) struct Marks {
+    pub(super) filter: Vec<FilterMethod>,
+    pub(super) search: Vec<FilterMethod>,
+    pub(super) sort: Vec<FilterMethod>,
+    pub(super) tab: Vec<FilterMethod>,
+    pub(super) ternary: Vec<FilterMethod>,
+    /// A `#[filter]` method's signature after its name, for the errors.
+    filter_signature: String,
+}
+
+/// The arms of the `match` that calls each marked method by its name.
+pub(super) struct MarkedCalls {
+    pub(super) filter: Vec<TokenStream>,
+    pub(super) search: Vec<TokenStream>,
+    pub(super) sort: Vec<TokenStream>,
+    pub(super) tab: Vec<TokenStream>,
+    pub(super) ternary: Vec<TokenStream>,
+}
+
+impl Marks {
+    /// The marked methods of `items`, an `impl` of a resource of `model_name` for `user_name`, and
+    /// the check that every other method of it is one that the resource reads.
+    pub(super) fn take(items: &mut [ImplItem], model_name: &Ident, user_name: &Ident) -> syn::Result<Self> {
+        let filter_signature = format!(
+            "(query: Builder<{model_name}>, user: &{user_name}, value: &FilterValue) -> Builder<{model_name}>`, or with \
+             a form, `input: &YourInput"
+        );
+        let filter_methods = filter_methods(items, &filter_signature)?;
+        let search_signature =
+            format!("(query: Builder<{model_name}>, user: &{user_name}, search: &str) -> Builder<{model_name}>");
+        let search_methods = named_methods(items, Marked::SEARCH, &search_signature)?;
+        let sort_signature = format!("(query: Builder<{model_name}>, direction: Direction) -> Builder<{model_name}>");
+        let sort_methods = named_methods(items, Marked::SORT, &sort_signature)?;
+        let tab_signature = format!("(query: Builder<{model_name}>, user: &{user_name}) -> Builder<{model_name}>");
+        let tab_methods = named_methods(items, Marked::TAB, &tab_signature)?;
+        let ternary_signature =
+            format!("(query: Builder<{model_name}>, user: &{user_name}, value: Option<bool>) -> Builder<{model_name}>");
+        let ternary_methods = named_methods(items, Marked::TERNARY, &ternary_signature)?;
+        check_hook_names(
+            items,
+            &[
+                &filter_methods,
+                &search_methods,
+                &sort_methods,
+                &tab_methods,
+                &ternary_methods,
+            ],
+        )?;
+        Ok(Self {
+            filter: filter_methods,
+            search: search_methods,
+            sort: sort_methods,
+            tab: tab_methods,
+            ternary: ternary_methods,
+            filter_signature,
+        })
+    }
+
+    /// The check that each `QueryFilter::new(name)` of `table` has a `#[filter(name)]` method.
+    pub(super) fn check_query_filters(&self, table: &syn::ImplItemFn) -> syn::Result<()> {
+        let (filter_methods, filter_signature) = (&self.filter, &self.filter_signature);
+        for name in query_filter_names(table) {
+            if !filter_methods.iter().any(|method| method.name.value() == name.value()) {
+                return Err(syn::Error::new_spanned(
+                    &name,
+                    format!(
+                        "`QueryFilter::new({name:?})` needs a method that applies it: \
+                         `#[filter({name:?})] fn {ident}{filter_signature}` in this `impl`",
+                        name = name.value(),
+                        ident = filter_ident(&name),
+                    ),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// The calls of the marked methods of `resource`.
+    pub(super) fn calls(&self, resource: &Ident) -> MarkedCalls {
+        let (filter_methods, search_methods, sort_methods, tab_methods, ternary_methods) =
+            (&self.filter, &self.search, &self.sort, &self.tab, &self.ternary);
+        let filter_calls = filter_methods.iter().map(
+            |FilterMethod {
+                 name,
+                 method,
+                 takes_guests,
+             }| {
+                let call = hook_call(
+                    *takes_guests,
+                    quote!(builder),
+                    quote_spanned!(method.span()=> #resource::#method(builder, user, &argument)),
+                );
+                quote_spanned!(method.span()=> #name => match ::halogen::macro_support::filter_argument(value) {
+                ::core::option::Option::Some(argument) => #call,
+                ::core::option::Option::None => builder,
+            },)
+            },
+        );
+        let search_calls = search_methods.iter().map(
+            |FilterMethod {
+                 name,
+                 method,
+                 takes_guests,
+             }| {
+                let call = hook_call(
+                    *takes_guests,
+                    quote!(builder),
+                    quote_spanned!(method.span()=> #resource::#method(builder, user, search)),
+                );
+                quote_spanned!(method.span()=> #name => #call,)
+            },
+        );
+        let sort_calls = sort_methods.iter().map(|FilterMethod { name, method, .. }| {
+            quote_spanned!(method.span()=> #name => #resource::#method(builder, direction),)
+        });
+        let tab_calls = tab_methods.iter().map(
+            |FilterMethod {
+                 name,
+                 method,
+                 takes_guests,
+             }| {
+                let call = hook_call(
+                    *takes_guests,
+                    quote!(builder),
+                    quote_spanned!(method.span()=> #resource::#method(builder, user)),
+                );
+                quote_spanned!(method.span()=> #name => #call,)
+            },
+        );
+        let ternary_calls = ternary_methods.iter().map(
+            |FilterMethod {
+                 name,
+                 method,
+                 takes_guests,
+             }| {
+                let call = hook_call(
+                    *takes_guests,
+                    quote!(builder),
+                    quote_spanned!(method.span()=> #resource::#method(builder, user, value)),
+                );
+                quote_spanned!(method.span()=> #name => #call,)
+            },
+        );
+        MarkedCalls {
+            filter: filter_calls.collect(),
+            search: search_calls.collect(),
+            sort: sort_calls.collect(),
+            tab: tab_calls.collect(),
+            ternary: ternary_calls.collect(),
+        }
+    }
 }

@@ -6,6 +6,7 @@ use syn::visit::{self, Visit};
 use syn::{Expr, Ident};
 
 use super::projection::column_name;
+use crate::args::{Args, GlobalColumn};
 
 /// The name of the column that titles the records, `title`, as an `Option<&str>` expression.
 pub(crate) fn title_name(title: Option<&Ident>) -> TokenStream {
@@ -13,6 +14,17 @@ pub(crate) fn title_name(title: Option<&Ident>) -> TokenStream {
         Some(title) => {
             let name = column_name(title);
             quote_spanned!(title.span()=> ::core::option::Option::Some(#name))
+        }
+        None => quote!(::core::option::Option::None),
+    }
+}
+
+/// The attribute that holds the records' titles, `title`, as an `Option<String>` expression.
+pub(super) fn record_title_attribute(title: Option<&Ident>) -> TokenStream {
+    match title {
+        Some(title) => {
+            let name = column_name(title);
+            quote_spanned!(title.span()=> ::core::option::Option::Some(::std::string::String::from(#name)))
         }
         None => quote!(::core::option::Option::None),
     }
@@ -95,4 +107,91 @@ pub(super) fn ruled_columns(model: &syn::Path, rules: &syn::ImplItemFn) -> Vec<I
     };
     calls.visit_block(&rules.block);
     calls.columns
+}
+
+/// The model's columns that a search looks in: `table_columns`, those of the table, and those that
+/// `searchable` and `searchable_by` name, and the global search's model columns, which it looks in
+/// through `search_condition` too.
+pub(super) fn search_columns(args: &Args, table: &syn::ImplItemFn, table_columns: &[Ident]) -> Vec<Ident> {
+    let global_columns = args.global_search.iter().flat_map(|global| &global.columns);
+    let global_model_columns = global_columns.filter_map(|column| match column {
+        GlobalColumn::Model(column) => Some(column.clone()),
+        GlobalColumn::Relation { .. } => None,
+    });
+    let named = ["searchable", "searchable_by"]
+        .into_iter()
+        .flat_map(|method| named_columns(&args.model, table, method))
+        .chain(global_model_columns);
+    with_columns(table_columns, named)
+}
+
+/// The model's columns that a sort orders by: `table_columns`, and those that only `sortable_by`, a
+/// default sort and a group may name, whose NULL order and collation `is_nullable` and `is_text` tell
+/// too, as a cursor's boot check does.
+pub(super) fn sort_columns(model: &syn::Path, table: &syn::ImplItemFn, table_columns: &[Ident]) -> Vec<Ident> {
+    let named = [
+        "sortable_by",
+        "default_sort",
+        "default_sort_by",
+        "groups",
+        "default_group",
+    ]
+    .into_iter()
+    .flat_map(|method| named_columns(model, table, method));
+    with_columns(table_columns, named)
+}
+
+/// `columns` with each of `more` that they don't hold.
+pub(super) fn with_columns(columns: &[Ident], more: impl Iterator<Item = Ident>) -> Vec<Ident> {
+    let mut columns = columns.to_vec();
+    for column in more {
+        if !columns.contains(&column) {
+            columns.push(column);
+        }
+    }
+    columns
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_search_and_a_sort_take_the_columns_that_only_their_calls_name() {
+        let table: syn::ImplItemFn = syn::parse_quote!(
+            fn table(table: Table<Post>) -> Table<Post> {
+                table
+                    .searchable((Post::id, Post::slug))
+                    .sortable_by([Post::title])
+                    .default_sort(Post::published_at, SortDirection::Desc)
+            }
+        );
+        let args = Args::parse(quote!(
+            model = Post,
+            policy = PostPolicy,
+            globally_searchable_attributes = [Post::body]
+        ))
+        .unwrap();
+        let names = |columns: Vec<Ident>| columns.iter().map(Ident::to_string).collect::<Vec<_>>();
+        let title = [quote::format_ident!("title")];
+        assert_eq!(
+            names(search_columns(&args, &table, &title)),
+            ["title", "id", "slug", "body"]
+        );
+        assert_eq!(
+            names(sort_columns(&args.model, &table, &title)),
+            ["title", "published_at"]
+        );
+    }
+
+    #[test]
+    fn the_title_is_the_column_that_the_arguments_name() {
+        let title = quote::format_ident!("headline");
+        let attribute = record_title_attribute(Some(&title)).to_string();
+        assert!(
+            attribute.contains("String :: from (:: laravel :: model :: Column :: name (& ResourceModel :: headline))"),
+            "{attribute}"
+        );
+        assert_eq!(title_name(None).to_string(), ":: core :: option :: Option :: None");
+    }
 }

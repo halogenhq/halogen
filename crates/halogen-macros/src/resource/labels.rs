@@ -7,6 +7,8 @@ use quote::{format_ident, quote, quote_spanned};
 use syn::spanned::Spanned;
 use syn::{LitStr, Path};
 
+use super::Declaration;
+
 /// The names that a macro's arguments may set on its `Labels`, each by the method that sets it.
 pub(crate) struct Names<'a> {
     pub(crate) model_label: &'a Option<LitStr>,
@@ -14,6 +16,29 @@ pub(crate) struct Names<'a> {
     pub(crate) navigation_label: &'a Option<LitStr>,
     /// `None` for a relation manager, whose tab has no slug of its own.
     pub(crate) slug: Option<&'a Option<LitStr>>,
+}
+
+/// The labels of a resource's model, or of a relation manager's related model, whose tab has no slug
+/// of its own.
+pub(super) fn resource_labels(declaration: &Declaration) -> TokenStream {
+    let Declaration {
+        args,
+        model_name,
+        manager,
+        ..
+    } = *declaration;
+    let names = Names {
+        model_label: &args.model_label,
+        plural_model_label: &args.plural_model_label,
+        navigation_label: &args.navigation_label,
+        slug: manager.is_none().then_some(&args.slug),
+    };
+    let model_label = model_name.to_string();
+    labels(
+        quote!(::halogen::macro_support::Labels::new(#model_label)),
+        names,
+        args.cluster.as_ref(),
+    )
 }
 
 /// `base`, an expression of `Labels`, with each of `names` that is set, under `cluster`'s slug when
@@ -82,5 +107,17 @@ mod tests {
         let code = labels(quote!(labels()), names(&None, None), Some(&cluster)).to_string();
         assert!(code.contains("< Settings as :: halogen :: Cluster > :: SLUG"), "{code}");
         assert!(code.contains("labels . slug (& slug)"), "{code}");
+    }
+
+    #[test]
+    fn a_resources_labels_are_its_models() {
+        let args = quote!(model = Post, policy = PostPolicy, slug = "stories");
+        crate::resource::declared(args, quote!(impl PostResource {}), |declaration| {
+            let code = resource_labels(declaration).to_string();
+            assert_eq!(
+                code,
+                ":: halogen :: macro_support :: Labels :: new (\"Post\") . slug (\"stories\")"
+            );
+        });
     }
 }

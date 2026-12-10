@@ -1,0 +1,436 @@
+//! The records that the resource's queries reach: the user's scope, which the resource's `query`
+//! narrows, and the records that a table's search, filters, sorts and tabs match, through the
+//! table's columns or the resource's marked methods.
+
+use proc_macro2::TokenStream;
+use quote::quote;
+
+use super::Declaration;
+use super::hooks::{hook_call, takes_guests};
+use super::methods::{MarkedCalls, Marks};
+
+/// The resource's `query`, which narrows its model's queries to the user's scope, called on `query`
+/// with `user`. A relation manager's records are its related resource's, whose `query` narrows them.
+pub(super) fn narrow(declaration: &Declaration) -> syn::Result<TokenStream> {
+    let Declaration {
+        resource,
+        model_name,
+        manager,
+        ..
+    } = *declaration;
+    Ok(match declaration.function("query") {
+        Some(query) if manager.is_some() => {
+            return Err(syn::Error::new_spanned(
+                &query.sig.ident,
+                "a relation manager's records keep to the query scope of its related model's resource: narrow them \
+                 in that resource's `query`",
+            ));
+        }
+        Some(query) if query.sig.asyncness.is_some() => {
+            return Err(syn::Error::new_spanned(
+                query.sig.asyncness,
+                format!(
+                    "`query` builds the query rather than running it, so it isn't `async`: \
+                     `fn query(query: Builder<{model_name}>, user: &User) -> Builder<{model_name}>`"
+                ),
+            ));
+        }
+        Some(function) => {
+            let name = &function.sig.ident;
+            hook_call(
+                takes_guests(function),
+                quote!(query),
+                quote!(#resource::#name(query, user)),
+            )
+        }
+        None => quote!({
+            let _ = user;
+            query
+        }),
+    })
+}
+
+/// The records that a table's search, filters and tabs match, which call the resource's methods
+/// that `marks` marks.
+pub(super) fn queries(declaration: &Declaration, marks: &Marks) -> TokenStream {
+    let user = declaration.user;
+    let MarkedCalls {
+        filter: filter_calls,
+        search: search_calls,
+        sort: sort_calls,
+        tab: tab_calls,
+        ternary: ternary_calls,
+    } = marks.calls(declaration.resource);
+    quote! {
+        /// The records of the user's scope that a table's search and filters match, as the
+        /// table's search mode matches them, and whether a search engine found more records than
+        /// it reads. The table is the one the user sees, whose search and filters leave out the
+        /// columns withheld from them.
+        async fn filtered<'u>(
+            table: &::halogen::table::Table<ResourceModel>,
+            query: &::halogen::macro_support::TableQuery,
+            user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
+            scope: Scope<'_>,
+        ) -> ::laravel::Result<(::laravel::db::Builder<ResourceModel>, bool)> {
+            use ::halogen::table::SearchMode;
+            let user = user.into();
+            let mut builder = scoped(user, scope);
+            let mut capped = false;
+            if let ::core::option::Option::Some(search) = &query.search {
+                let searchable = table.searchable_columns();
+                builder = match (table.search_method(), table.searches_with()) {
+                    (::core::option::Option::Some(method), _) => {
+                        let builder = search_method(builder, method, user, search);
+                        searched(builder, table, &searchable, search, SearchMode::Contains).await?
+                    }
+                    (::core::option::Option::None, SearchMode::Engine) => {
+                        let (searched, over) = engine_searched(builder, table, search).await?;
+                        capped = over;
+                        searched
+                    }
+                    (::core::option::Option::None, SearchMode::FullText) => {
+                        full_text_searched(builder, table, &searchable, search).await?
+                    }
+                    (::core::option::Option::None, mode) => searched(builder, table, &searchable, search, mode).await?,
+                };
+            }
+            // A column's own search matches the text that it contains, through a trigram index
+            // in `Trigram` mode.
+            let mode = match table.searches_with() {
+                SearchMode::Trigram => SearchMode::Trigram,
+                _ => SearchMode::Contains,
+            };
+            for (columns, search) in table.individual_searches(query) {
+                builder = searched(builder, table, &columns, search, mode).await?;
+            }
+            let mut trashed = ::core::option::Option::None;
+            for constraint in table.constraints(&query.filters) {
+                builder = match constraint {
+                    ::halogen::table::Constraint::Query(name, value) => query_filter(builder, name, &value, user),
+                    ::halogen::table::Constraint::TabQuery(name) => tab_method(builder, name, user),
+                    ::halogen::table::Constraint::TernaryQuery(name, value) => {
+                        ternary_method(builder, name, user, value)
+                    }
+                    ::halogen::table::Constraint::Trashed(which) => {
+                        trashed = ::core::option::Option::Some(which);
+                        builder
+                    }
+                    constraint => match condition(constraint) {
+                        ::core::option::Option::Some(condition) => builder.filter(condition),
+                        ::core::option::Option::None => builder,
+                    },
+                };
+            }
+            ::core::result::Result::Ok((trashed_scope(builder, trashed), capped))
+        }
+
+        /// `builder`'s records that match each term of `search` in one of `columns`, in `mode`.
+        async fn searched(
+            mut builder: ::laravel::db::Builder<ResourceModel>,
+            table: &::halogen::table::Table<ResourceModel>,
+            columns: &[&str],
+            search: &str,
+            mode: ::halogen::table::SearchMode,
+        ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
+            if columns.is_empty() {
+                return ::core::result::Result::Ok(builder);
+            }
+            for term in table.search_terms(search) {
+                let mut conditions = ::std::vec::Vec::new();
+                for name in columns {
+                    conditions.extend(search_condition(name, &term, table.is_search_folded(name), mode).await?);
+                }
+                builder = builder.filter(::laravel::db::any(conditions));
+            }
+            ::core::result::Result::Ok(builder)
+        }
+
+        /// `builder`'s records whose folded text `columns` hold every word of `search` in their
+        /// full-text index, or that match each term in another of `columns`: a relationship's,
+        /// a value's such as the key's, or a text column that the search doesn't fold.
+        async fn full_text_searched(
+            builder: ::laravel::db::Builder<ResourceModel>,
+            table: &::halogen::table::Table<ResourceModel>,
+            columns: &[&str],
+            search: &str,
+        ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
+            use ::halogen::table::SearchMode;
+            let terms = table.search_terms(search);
+            if columns.is_empty() || terms.is_empty() {
+                return ::core::result::Result::Ok(builder);
+            }
+            let (texts, others): (::std::vec::Vec<&str>, ::std::vec::Vec<&str>) =
+                columns.iter().partition(|name| is_text_column(name) && table.is_search_folded(name));
+            let mut branches: ::std::vec::Vec<::laravel::db::Condition> = full_text_match(table, &texts, &terms)?.into_iter().collect();
+            if !others.is_empty() {
+                let mut each_term = ::std::vec::Vec::new();
+                for term in &terms {
+                    let mut conditions = ::std::vec::Vec::new();
+                    for name in &others {
+                        conditions.extend(search_condition(name, term, table.is_search_folded(name), SearchMode::Contains).await?);
+                    }
+                    each_term.push(::laravel::db::any(conditions));
+                }
+                branches.push(::laravel::db::all(each_term));
+            }
+            ::core::result::Result::Ok(builder.filter(::laravel::db::any(branches)))
+        }
+
+        /// The condition that the text `columns` hold every one of `terms` in their full-text
+        /// index: `db::search` on Postgres, MySQL and MariaDB, and on SQLite, which it doesn't
+        /// run on (U30), the FTS5 table whose rows are the model's by key, filtered to `columns`,
+        /// so that a column of the index withheld from the user matches nothing. `None` when
+        /// there is no column or no word to look for.
+        fn full_text_match(
+            table: &::halogen::table::Table<ResourceModel>,
+            columns: &[&str],
+            terms: &[::std::string::String],
+        ) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
+            use ::laravel::db::{Driver, raw, AssertSqlSafe};
+            if columns.is_empty() {
+                return ::core::result::Result::Ok(::core::option::Option::None);
+            }
+            let connection = connection()?;
+            let driver = connection.driver();
+            if driver != Driver::Sqlite {
+                return ::core::result::Result::Ok(full_text_search(table, columns, terms, driver).map(::core::convert::Into::into));
+            }
+            let words = ::halogen::macro_support::fts5_query(columns, terms);
+            if words.is_empty() {
+                return ::core::result::Result::Ok(::core::option::Option::None);
+            }
+            let meta = <ResourceModel as ::laravel::model::Model>::META;
+            let fts = quote_column(driver, &::halogen::macro_support::fts_table(meta.table));
+            let words = connection.escape(words.as_str())?;
+            let key = quote_column(driver, &qualified(meta.key.name()));
+            let matches = raw!(AssertSqlSafe(::std::format!(
+                "{key} in (select rowid from {fts} where {fts} match {})",
+                words.as_str(),
+            )));
+            ::core::result::Result::Ok(::core::option::Option::Some(matches.into()))
+        }
+
+        /// The `db::search` of `terms` in the text `columns` on Postgres, MySQL and MariaDB, in
+        /// the table's text search configuration on Postgres. `None` on SQLite, and when MySQL's
+        /// index holds none of the words.
+        fn full_text_search(
+            table: &::halogen::table::Table<ResourceModel>,
+            columns: &[&str],
+            terms: &[::std::string::String],
+            driver: ::laravel::db::Driver,
+        ) -> ::core::option::Option<::laravel::db::Search> {
+            let columns = columns.iter().map(|name| qualified(name));
+            match driver {
+                ::laravel::db::Driver::Postgres => {
+                    let words = ::halogen::macro_support::postgres_full_text_query(terms);
+                    let search = ::laravel::db::search(columns, words).websearch();
+                    ::core::option::Option::Some(match table.full_text_language() {
+                        ::core::option::Option::Some(language) => search.language(language),
+                        ::core::option::Option::None => search,
+                    })
+                }
+                ::laravel::db::Driver::MySql | ::laravel::db::Driver::MariaDb => {
+                    let words = ::halogen::macro_support::mysql_full_text_query(terms);
+                    (!words.is_empty()).then(|| ::laravel::db::search(columns, words).boolean())
+                }
+                ::laravel::db::Driver::Sqlite => ::core::option::Option::None,
+            }
+        }
+
+        /// How relevant each record is to a full-text search of `search`, and the direction that
+        /// puts the most relevant first: `db::search`'s relevance, higher the more relevant, or
+        /// FTS5's rank on SQLite, lower the more relevant.
+        fn relevance(
+            table: &::halogen::table::Table<ResourceModel>,
+            search: &str,
+        ) -> ::laravel::Result<::core::option::Option<(::laravel::db::Expr, ::laravel::db::Direction)>> {
+            let texts: ::std::vec::Vec<&str> = table
+                .searchable_columns()
+                .into_iter()
+                .filter(|name| is_text_column(name) && table.is_search_folded(name))
+                .collect();
+            relevance_in(table, &texts, search)
+        }
+
+        /// How relevant each record is to a full-text search of `search` in the text columns
+        /// `texts`, as `relevance` tells it.
+        fn relevance_in(
+            table: &::halogen::table::Table<ResourceModel>,
+            texts: &[&str],
+            search: &str,
+        ) -> ::laravel::Result<::core::option::Option<(::laravel::db::Expr, ::laravel::db::Direction)>> {
+            use ::laravel::db::{Direction, Driver, raw, AssertSqlSafe};
+            let terms = table.search_terms(search);
+            if texts.is_empty() || terms.is_empty() {
+                return ::core::result::Result::Ok(::core::option::Option::None);
+            }
+            let connection = connection()?;
+            let driver = connection.driver();
+            if driver != Driver::Sqlite {
+                let search = full_text_search(table, texts, &terms, driver);
+                return ::core::result::Result::Ok(search.map(|search| (search.relevance(), Direction::Desc)));
+            }
+            let words = ::halogen::macro_support::fts5_query(texts, &terms);
+            if words.is_empty() {
+                return ::core::result::Result::Ok(::core::option::Option::None);
+            }
+            let meta = <ResourceModel as ::laravel::model::Model>::META;
+            let fts = quote_column(driver, &::halogen::macro_support::fts_table(meta.table));
+            let words = connection.escape(words.as_str())?;
+            let key = quote_column(driver, &qualified(meta.key.name()));
+            let rank = raw!(AssertSqlSafe(::std::format!(
+                "(select rank from {fts} where {fts} match {} and rowid = {key})",
+                words.as_str(),
+            )));
+            ::core::result::Result::Ok(::core::option::Option::Some((rank.into(), Direction::Asc)))
+        }
+
+        /// Searches through the resource's `#[search(name)]` method.
+        fn search_method(
+            builder: ::laravel::db::Builder<ResourceModel>,
+            name: &str,
+            user: ::core::option::Option<&#user>,
+            search: &str,
+        ) -> ::laravel::db::Builder<ResourceModel> {
+            match name {
+                #(#search_calls)*
+                _ => {
+                    let _ = (user, search);
+                    builder
+                }
+            }
+        }
+
+        /// Orders through the resource's `#[sort(name)]` method.
+        fn sort_method(
+            builder: ::laravel::db::Builder<ResourceModel>,
+            name: &str,
+            direction: ::laravel::db::Direction,
+        ) -> ::laravel::db::Builder<ResourceModel> {
+            match name {
+                #(#sort_calls)*
+                _ => {
+                    let _ = direction;
+                    builder
+                }
+            }
+        }
+
+        /// Keeps the records of a tab through the resource's `#[tab(name)]` method.
+        fn tab_method(
+            builder: ::laravel::db::Builder<ResourceModel>,
+            name: &str,
+            user: ::core::option::Option<&#user>,
+        ) -> ::laravel::db::Builder<ResourceModel> {
+            match name {
+                #(#tab_calls)*
+                _ => {
+                    let _ = user;
+                    builder
+                }
+            }
+        }
+
+        /// Applies a `TernaryFilter::query` through the resource's `#[ternary(name)]` method.
+        fn ternary_method(
+            builder: ::laravel::db::Builder<ResourceModel>,
+            name: &str,
+            user: ::core::option::Option<&#user>,
+            value: ::core::option::Option<bool>,
+        ) -> ::laravel::db::Builder<ResourceModel> {
+            match name {
+                #(#ternary_calls)*
+                _ => {
+                    let _ = (user, value);
+                    builder
+                }
+            }
+        }
+
+        /// Applies the `QueryFilter` named `name` through the resource's `#[filter(name)]` method.
+        fn query_filter(
+            builder: ::laravel::db::Builder<ResourceModel>,
+            name: &str,
+            value: &::halogen::table::FilterValue,
+            user: ::core::option::Option<&#user>,
+        ) -> ::laravel::db::Builder<ResourceModel> {
+            match name {
+                #(#filter_calls)*
+                _ => {
+                    let _ = (value, user);
+                    builder
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use crate::resource::declared;
+
+    #[test]
+    fn the_query_methods_dispatch_to_the_resources_marked_methods() {
+        let mut block: syn::ItemImpl = syn::parse_quote!(
+            impl PostResource {
+                #[filter("mine")]
+                fn by_filter(query: Builder<Post>, user: &User, value: &FilterValue) -> Builder<Post> {
+                    query
+                }
+
+                #[sort("rank")]
+                fn by_sort(query: Builder<Post>, direction: Direction) -> Builder<Post> {
+                    query
+                }
+
+                #[tab("drafts")]
+                fn by_tab(query: Builder<Post>, user: Option<&User>) -> Builder<Post> {
+                    query
+                }
+            }
+        );
+        let marks = Marks::take(
+            &mut block.items,
+            &quote::format_ident!("Post"),
+            &quote::format_ident!("User"),
+        );
+        let marks = marks.unwrap();
+        declared(
+            quote!(model = Post, policy = PostPolicy),
+            quote!(impl PostResource {}),
+            |declaration| {
+                let code = queries(declaration, &marks).to_string();
+                assert!(
+                    code.contains("\"mine\" => match :: halogen :: macro_support :: filter_argument (value)"),
+                    "{code}"
+                );
+                assert!(
+                    code.contains("\"rank\" => PostResource :: by_sort (builder , direction) ,"),
+                    "{code}"
+                );
+                assert!(
+                    code.contains("\"drafts\" => PostResource :: by_tab (builder , user) ,"),
+                    "{code}"
+                );
+                assert!(code.contains("async fn filtered"), "{code}");
+            },
+        );
+    }
+
+    #[test]
+    fn a_query_narrows_the_scope_and_runs_for_a_guest_when_it_takes_one() {
+        let query = quote!(
+            impl PostResource {
+                fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
+                    query
+                }
+            }
+        );
+        declared(quote!(model = Post, policy = PostPolicy), query, |declaration| {
+            let narrow = narrow(declaration).unwrap().to_string();
+            assert!(narrow.contains("None => reaches_nothing (query)"), "{narrow}");
+        });
+    }
+}
