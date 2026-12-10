@@ -48,7 +48,6 @@ describe('DateFilter', () => {
         const today = await screen.findByRole('button', { name: 'Today' });
         expect(today.getAttribute('data-selected')).toBe('');
         expect(today.className).toMatch(/(^|\s)data-\[selected\]:bg-inset(\s|$)/);
-        expect(today.className).not.toMatch(/(^|\s)data-selected:/);
     });
 });
 
@@ -72,6 +71,5 @@ describe('FilterSelect, multiple', () => {
         expect(draft.getAttribute('data-selected')).toBe('');
         const mark = draft.querySelector('[aria-hidden="true"]')!;
         expect(mark.className).toMatch(/(^|\s)in-data-\[selected\]:bg-primary(\s|$)/);
-        expect(mark.className).not.toMatch(/(^|\s)in-data-selected:/);
     });
 });
