@@ -9,7 +9,7 @@ related:
   - tables/search
 ---
 
-Cargo features select the optional dependencies and APIs included in a Halogen build.
+Cargo features select Halogen's optional dependencies and APIs.
 
 ## `halogen`
 
@@ -17,40 +17,40 @@ The default build enables `xlsx`, `custom-components`, `generators` and `passkey
 
 | Feature | Default | Adds | Brings |
 |---|---|---|---|
-| `xlsx` | On | `ExportFormat::Xlsx`, which writes [exports](../resources/exports.md) as Excel workbooks, and the reading of `.xlsx` files in [imports](../resources/imports.md) | `rust_xlsxwriter`, `calamine`, `zip`, `tempfile` |
-| `custom-components` | On | `halogen::custom`, the [custom fields, columns, entries, widgets and pages](../extending/custom-components.md) whose components are yours, render hooks with their `HookComponent`, and `halogen::TS`, which types their props | `ts-rs` |
+| `xlsx` | On | Excel workbook [exports](../resources/exports.md) through `ExportFormat::Xlsx`, and `.xlsx` [imports](../resources/imports.md) | `rust_xlsxwriter`, `calamine`, `zip`, `tempfile` |
+| `custom-components` | On | `halogen::custom` for [custom fields, columns, entries, widgets and pages](../extending/custom-components.md), render hooks with `HookComponent`, and `halogen::TS` for their props | `ts-rs` |
 | `generators` | On | `halogen:install`, `halogen:stubs` and every `make:halogen-*` [command](commands.md) | `syn` |
-| `passkeys` | On | `halogen::auth::PasskeyAuthentication`, passkeys as a second factor of [multi-factor authentication](../users-and-access/mfa.md), on WebAuthn | `webauthn-rs`, `uuid` |
-| `search` | Off | `SearchMode::Engine`, which hands a list's [search](../tables/search.md) to the search engine of a `#[model(searchable)]` model | Turns on `halogen-macros/search` |
+| `passkeys` | On | `halogen::auth::PasskeyAuthentication` for WebAuthn passkeys as a second factor of [multi-factor authentication](../users-and-access/mfa.md) | `webauthn-rs`, `uuid` |
+| `search` | Off | `SearchMode::Engine` delegates a list's [search](../tables/search.md) to a `#[model(searchable)]` model's search engine | Enables `halogen-macros/search` |
 
-Enable `search` in both Halogen and Laravel for Rust when a model uses a search engine:
+For model search engines, enable `search` in Halogen and Laravel for Rust:
 
 ```toml {title="Cargo.toml"}
 [dependencies]
-halogen = { version = "0.1", features = ["search"] }
-halogen-react = "0.1"
+halogen = { version = "0.2", features = ["search"] }
+halogen-react = "0.2"
 laravel-rust = { version = "0.3", features = ["database-postgres", "search"] }
 ```
 
 ## Fewer dependencies
 
-Set `default-features = false`, then list the features the application needs. This configuration retains XLSX imports and exports:
+Set `default-features = false`, then enable the features your application needs. This example retains XLSX imports and exports:
 
 ```toml {title="Cargo.toml"}
 [dependencies]
-halogen = { version = "0.1", default-features = false, features = ["xlsx"] }
-halogen-react = "0.1"
+halogen = { version = "0.2", default-features = false, features = ["xlsx"] }
+halogen-react = "0.2"
 ```
 
-Without `generators`, the binary has no installer or generator commands. Without `custom-components`, it has no `halogen::custom`, `Panel::custom_page`, `Panel::render_hook` or `render_hook_using`.
+Without `generators`, the binary omits installer and generator commands. Without `custom-components`, it omits `halogen::custom`, `Panel::custom_page`, `Panel::render_hook` and `render_hook_using`.
 
 ## `halogen-react`, `halogen-schema` and `halogen-macros`
 
 | Crate | Features |
 |---|---|
-| `halogen-react` | None. The crate embeds its whole bundle; each component of it loads in the browser when a page first shows it. |
+| `halogen-react` | None. It embeds its bundle; components load in the browser when a page first shows them. |
 | `halogen-schema` | None |
-| `halogen-macros` | `search`, which `halogen`'s `search` turns on. Don't enable it yourself. |
+| `halogen-macros` | `search`, enabled by `halogen`'s `search`. Don't enable it directly. |
 
 ## What Laravel for Rust needs beside them
 
@@ -66,10 +66,10 @@ Shop exposes `postgres`, `mysql` and `sqlite` features and defaults to `postgres
 
 ## Feature gates on docs.rs
 
-The docs.rs build includes the default features and PostgreSQL driver. To include `SearchMode::Engine` in locally generated documentation, enable `search`:
+The docs.rs build includes the default features and PostgreSQL driver. Enable `search` to include `SearchMode::Engine` in locally generated documentation:
 
 ```shell
 cargo doc --open -p halogen --features search
 ```
 
-[Installation](../getting-started/installation.md) gives the application dependencies. Use [Rust API (docs.rs)](rust-api.md) to locate an item, [Search a table](../tables/search.md) to configure search, and [Deploy a panel](../production/deployment.md) to prepare the binary.
+[Installation](../getting-started/installation.md) gives the application dependencies. [Rust API (docs.rs)](rust-api.md) locates public items, [Search a table](../tables/search.md) explains search configuration, and [Deploy a panel](../production/deployment.md) covers the application binary.

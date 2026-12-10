@@ -1,6 +1,6 @@
 {
     "name": "@halogenhq/react",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "The React renderer of the Halogen admin panel.",
     "homepage": "https://github.com/halogenhq/halogen",
     "license": "MIT",
@@ -48,7 +48,7 @@
         "@codemirror/language": "^6.13.1",
         "@codemirror/state": "^6.7.6",
         "@codemirror/view": "^6.44.2",
-        "@halogenhq/core": "0.1.0",
+        "@halogenhq/core": "0.2.0",
         "@lezer/highlight": "^1.2.5",
         "@tanstack/react-table": "9.3.1",
         "@tiptap/core": "^3.35.2",
@@ -85,7 +85,7 @@
         "yjs": "^13.6.33"
     },
     "devDependencies": {
-        "@halogenhq/conformance": "0.1.0",
+        "@halogenhq/conformance": "0.2.0",
         "@inertiajs/core": "^3.11.0",
         "@inertiajs/react": "^3.11.0",
         "@size-limit/file": "^14.3.0",

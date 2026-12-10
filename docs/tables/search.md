@@ -13,7 +13,7 @@ prerequisites:
 filament: searchable
 ---
 
-Give the team global and per-column search, with matching rules and indexes suited to the list's data.
+Give the team global and per-column search with matching rules and indexes suited to the list’s data.
 
 Before you start: define a resource table as described in [Tables](index.md).
 
@@ -294,7 +294,7 @@ Use the Laravel for Rust search engine of a `#[model(searchable)]` model impleme
 
 ```toml {title="Cargo.toml"}
 [dependencies]
-halogen = { version = "0.1", features = ["search"] }
+halogen = { version = "0.2", features = ["search"] }
 laravel-rust = { version = "0.3", features = ["database-postgres", "search"] }
 ```
 

@@ -1788,7 +1788,7 @@ dependencies = [
 
 [[package]]
 name = "halogen"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ammonia",
  "base64 0.23.1",
@@ -1854,7 +1854,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-macros"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -1868,7 +1868,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-react"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -1876,7 +1876,7 @@ dependencies = [
 
 [[package]]
 name = "halogen-schema"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "proptest",
  "serde",
