@@ -10,7 +10,9 @@ export function sectionId(heading: string) {
 
 /**
  * The form's table of contents: a link to each of its sections that shows, in order, held under the top bar as the page
- * scrolls, which marks the section in view as the current location.
+ * scrolls, which marks the section in view as the current location. It is `--section-links-height` high, which the
+ * page's sticky offset adds while it shows, so that the next sticky layer sticks under it and the focus scrolls clear
+ * of it, and its links reach that height on a coarse pointer.
  */
 export function TableOfContents({ headings }: { headings: string[] }) {
     const t = useTranslator();
@@ -19,16 +21,17 @@ export function TableOfContents({ headings }: { headings: string[] }) {
     return (
         <nav
             aria-label={t('forms.table_of_contents')}
-            className="sticky top-topbar z-sticky overflow-x-auto bg-background py-2 text-sm"
+            data-section-links=""
+            className="sticky top-topbar z-sticky flex h-(--section-links-height) items-center overflow-x-auto bg-background text-sm"
         >
-            <ul className="flex gap-x-4">
+            <ul className="flex gap-x-4 px-1">
                 {headings.map((heading) => (
                     <li key={heading} className="shrink-0">
                         <a
                             href={`#${sectionId(heading)}`}
                             aria-current={heading === current ? 'location' : undefined}
                             className={cn(
-                                'rounded-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                                'inline-flex items-center rounded-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-(--section-links-height)',
                                 'aria-[current=location]:font-medium aria-[current=location]:text-foreground',
                             )}
                         >

@@ -10,6 +10,7 @@ import {
 } from '@halogenhq/core/date-filter';
 import { dateRange } from '@halogenhq/core/filters';
 import {
+    createDatePickerController,
     DatePicker,
     DatePickerContent,
     DatePickerInput,
@@ -19,7 +20,8 @@ import {
 import { TimeInput } from '@ui-sdk/react/time-input';
 import { cn } from 'cn';
 import { CalendarIcon } from 'lucide-react';
-import { INPUT, POPUP, TIME_SEGMENTS } from '@/components/fields/date-time-picker';
+import { useMemo, useState } from 'react';
+import { INPUT, POPUP, TIME_BOX } from '@/components/fields/date-time-picker';
 import type { FilterProps } from '@/components/filters/filter-select';
 import { Button } from '@/components/ui/button';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
@@ -37,24 +39,20 @@ const PRESET_LABELS: Record<DatePreset, MessageKey> = {
     this_year: 'table.filters.date.this_year',
 };
 
-/** The box of a time beside a day, as the form's time input draws it. */
-const TIME = cn(
-    INPUT,
-    'inline-flex w-fit shrink-0 items-center tabular-nums focus-within:border-ring focus-within:ring-1 focus-within:ring-ring',
-    TIME_SEGMENTS,
-);
-
 /**
  * A range of days on one calendar, with presets such as the last seven days computed from today in the panel's zone:
- * `filter[name]` is `from..until`, and absent while the range is empty. A column with a time takes a time beside each
- * end, which narrows it to the minute. The ends stand side by side where the filter's cell has the room, and one above
- * the other where it hasn't, and the calendar opens in a sheet on a small touch screen. A range that the query string
- * leaves open at one end shows in the filter's chip, and the calendar picks both ends.
+ * `filter[name]` is `from..until`, and absent while the range is empty. Each end shows its name until it holds a date,
+ * and its own button opens the calendar under the range. A column with a time takes a time beside each end, which
+ * narrows it to the minute. The ends stand side by side where the filter's cell has the room, and one above the other
+ * where it hasn't, and the calendar opens in a sheet on a small touch screen. A range that the query string leaves open
+ * at one end shows in the filter's chip, and the calendar picks both ends.
  */
 export function DateFilter({ filter, value, onChange, labelId }: FilterProps) {
     const t = useTranslator();
     const timeZone = useTimeZone();
     const locale = useFormattingLocale();
+    const controller = useMemo(() => createDatePickerController(), []);
+    const [row, setRow] = useState<HTMLElement | null>(null);
     const today = todayIn(timeZone);
     const [from, until] = dateRange(value).map(splitEnd);
     const range = from.date && until.date ? ([from.date, until.date] as [string, string]) : null;
@@ -86,9 +84,11 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps) {
                 onChange(toDateRange(joinEnd(start, from.time), joinEnd(last, until.time)));
             }}
             today={today}
+            controller={controller}
         >
             <div className="@container/date-filter">
                 <div
+                    ref={setRow}
                     role="group"
                     aria-labelledby={labelId}
                     className={cn(
@@ -98,45 +98,56 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps) {
                             : '@2xs/date-filter:flex-row @2xs/date-filter:items-center',
                     )}
                 >
-                    {ends.map(({ end, isEnd, label, timeLabel }) => (
-                        <div key={label} className="flex min-w-0 flex-1 gap-2">
-                            <div className="relative min-w-0 flex-1">
-                                <DatePickerInput
-                                    end={isEnd}
-                                    aria-label={label}
-                                    className={cn(INPUT, !isEnd && 'pe-9')}
-                                />
-                                {!isEnd && (
-                                    <DatePickerTrigger
-                                        aria-label={t('forms.fields.date.choose', { label: filter.label })}
-                                        render={
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-xs"
-                                                className="absolute end-1.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-                                            />
-                                        }
-                                    >
-                                        <CalendarIcon aria-hidden="true" />
-                                    </DatePickerTrigger>
+                    {ends.map(({ end, isEnd, label, timeLabel }) => {
+                        const choose = t('forms.fields.date.choose', { label: isEnd ? label : filter.label });
+                        return (
+                            <div key={label} className="flex min-w-0 flex-1 gap-2">
+                                <div className="relative min-w-0 flex-1">
+                                    <DatePickerInput
+                                        end={isEnd}
+                                        aria-label={label}
+                                        placeholder={label}
+                                        className={cn(INPUT, 'pe-9')}
+                                    />
+                                    {isEnd ? (
+                                        // The picker's trigger is one part, the start's; the end's opens it too.
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon-xs"
+                                            aria-haspopup="dialog"
+                                            aria-label={choose}
+                                            onClick={() => controller.toggle()}
+                                            className={TRIGGER}
+                                        >
+                                            <CalendarIcon aria-hidden="true" />
+                                        </Button>
+                                    ) : (
+                                        <DatePickerTrigger
+                                            aria-label={choose}
+                                            render={<Button variant="ghost" size="icon-xs" className={TRIGGER} />}
+                                        >
+                                            <CalendarIcon aria-hidden="true" />
+                                        </DatePickerTrigger>
+                                    )}
+                                </div>
+                                {hasTime && (
+                                    <TimeInput
+                                        locale={locale}
+                                        aria-label={timeLabel}
+                                        granularity="minute"
+                                        value={end.time}
+                                        disabled={!end.date}
+                                        onValueChange={(time) => changeTime(isEnd, time)}
+                                        className={TIME_BOX}
+                                    />
                                 )}
                             </div>
-                            {hasTime && (
-                                <TimeInput
-                                    locale={locale}
-                                    aria-label={timeLabel}
-                                    granularity="minute"
-                                    value={end.time}
-                                    disabled={!end.date}
-                                    onValueChange={(time) => changeTime(isEnd, time)}
-                                    className={TIME}
-                                />
-                            )}
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
             </div>
-            <DatePickerContent className={cn(POPUP, 'flex flex-col gap-2 p-2 sm:flex-row')}>
+            <DatePickerContent anchor={row} className={cn(POPUP, 'flex flex-col gap-2 p-2 sm:flex-row')}>
                 <div
                     role="group"
                     aria-label={t('table.filters.date.presets')}
@@ -150,7 +161,7 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps) {
                                 <Button
                                     variant="ghost"
                                     size="sm"
-                                    className="justify-start data-selected:bg-inset data-selected:font-medium"
+                                    className="justify-start data-[selected]:bg-inset data-[selected]:font-medium"
                                 />
                             }
                         >
@@ -163,3 +174,6 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps) {
         </DatePicker>
     );
 }
+
+/** A date's calendar button, inside the end of its input. */
+const TRIGGER = 'absolute end-1.5 top-1/2 -translate-y-1/2 text-muted-foreground';

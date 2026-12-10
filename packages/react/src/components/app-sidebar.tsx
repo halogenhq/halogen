@@ -9,6 +9,7 @@ import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import { RenderHook } from '@/components/render-hook';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
     Sidebar,
@@ -30,6 +31,18 @@ const SIDEBAR_ID = 'halogen-sidebar';
 export const TenantMenu = lazy(() =>
     import('@/components/tenant-menu').then((module) => ({ default: module.TenantMenu })),
 );
+
+/**
+ * The tenant menu's place while its code loads, as high as its trigger, so that the navigation under it in the sidebar,
+ * or the breadcrumbs beside it in the top bar, don't move as it arrives.
+ */
+export function TenantMenuPlaceholder({ placement }: { placement: 'sidebar' | 'topbar' }) {
+    return placement === 'sidebar' ? (
+        <Skeleton className="h-12 w-full group-data-[collapsible=icon]:size-8" />
+    ) : (
+        <Skeleton className="h-10 w-40 shrink-0" />
+    );
+}
 
 /** The width of the sidebar over the page, the registry's on a phone. */
 const SIDEBAR_WIDTH_OVER_PAGE = '18rem';
@@ -100,7 +113,7 @@ export function AppSidebar() {
                     </SidebarMenuItem>
                 </SidebarMenu>
                 {panel.tenant?.menu && (
-                    <Suspense>
+                    <Suspense fallback={<TenantMenuPlaceholder placement="sidebar" />}>
                         <TenantMenu placement="sidebar" />
                     </Suspense>
                 )}

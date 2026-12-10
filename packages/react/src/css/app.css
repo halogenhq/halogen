@@ -1,4 +1,4 @@
-@layer ui-sdk;
+@import '@ui-sdk/core/layer.css';
 
 /*
  * The React renderer's stylesheet, which the panel loads as `app.css`, and which `@halogenhq/react/app.css` exports to a
@@ -10,8 +10,10 @@
  * stylesheet of their own (`@halogenhq/core/fonts.css`), which the panel loads beside this one or the theme.
  *
  * UI SDK adds the CSS its components need, such as keeping a closed popup hidden, in a cascade layer named `ui-sdk`.
- * Declaring that layer first, above Tailwind's, puts it under every other layer, so that Halogen's and a theme's
- * classes win over it wherever the page loads it. That is why a theme imports this file before anything else.
+ * Its `layer.css`, imported first, above Tailwind's, declares that layer under every other layer, so that Halogen's and
+ * a theme's classes win over it wherever the page loads it, and holds the rules that the page needs before the
+ * renderer runs, such as a closed popup kept hidden and a mirrored icon in a right-to-left page. That is why a theme
+ * imports this file before anything else.
  */
 @import 'tailwindcss' source(none);
 @import '@halogenhq/core/preset.css';
@@ -80,6 +82,12 @@
 
     :is([data-slot='checkbox'], [data-slot='radio'], [data-slot='switch'])::after {
         inset: min(0px, calc((100% - var(--hit)) / 2));
+    }
+
+    /* A sidebar item's badge stays in the middle of its taller item, where the registry places it for a mouse's. */
+    :where([data-sidebar='menu-badge']) {
+        top: 50%;
+        translate: 0 -50%;
     }
 }
 

@@ -1,0 +1,56 @@
+// @vitest-environment jsdom
+import { defaultLayout, type Column } from '@halogenhq/core';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ColumnManager } from '@/components/column-manager';
+
+afterEach(cleanup);
+
+const column = (name: string, label: string): Column =>
+    ({ component: 'TextColumn', name, label, sortable: false, searchable: false, toggleable: true }) as Column;
+
+const columns = [column('id', 'ID'), column('title', 'Title'), column('slug', 'Slug')];
+
+/** Opens a manager of the columns, whose table keeps `title` after the pinned ones. */
+async function manager(title?: string) {
+    const layout = defaultLayout(columns);
+    render(
+        <ColumnManager
+            columns={columns}
+            layout={layout}
+            defaultLayout={layout}
+            measure={() => 120}
+            title={title}
+            onApply={vi.fn()}
+        />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
+    return within(await screen.findByRole('list', { name: 'Columns' }));
+}
+
+describe('ColumnManager', () => {
+    it('lists the title that the table keeps first as the table shows it, pinned, and neither pins nor moves it (UX-035)', async () => {
+        const list = await manager('title');
+        expect(list.getAllByRole('listitem').map((item) => item.dataset.column)).toEqual(['title', 'id', 'slug']);
+        const pin = list.getByRole('button', { name: 'Pin Title' });
+        expect(pin.getAttribute('aria-pressed')).toBe('true');
+        expect(pin).toHaveProperty('ariaDisabled', 'true');
+        expect(list.getByRole('button', { name: 'Move Title up' })).toHaveProperty('ariaDisabled', 'true');
+        expect(list.getByRole('button', { name: 'Move Title down' })).toHaveProperty('ariaDisabled', 'true');
+        expect(list.getByRole('button', { name: 'Move ID up' })).toHaveProperty('ariaDisabled', 'true');
+    });
+
+    it("lists the table's own order where the table keeps no title", async () => {
+        const list = await manager();
+        expect(list.getAllByRole('listitem').map((item) => item.dataset.column)).toEqual(['id', 'title', 'slug']);
+        expect(list.getByRole('button', { name: 'Pin Title' }).getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it("shows each icon's name in a tooltip (UX-073)", async () => {
+        const list = await manager();
+        const pin = list.getByRole('button', { name: 'Pin ID' });
+        const tooltip = document.getElementById(pin.getAttribute('aria-labelledby') ?? '');
+        expect(tooltip?.getAttribute('role')).toBe('tooltip');
+        expect(tooltip?.textContent).toBe('Pin ID');
+    });
+});

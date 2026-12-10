@@ -47,17 +47,17 @@ type Props = {
     loading: boolean;
 };
 
-/** A column's cell of `record` on its card. */
-function cell(column: Column, record: ResourceRecord) {
-    return <DataCell column={column} value={record[column.name]} record={record} />;
+/** A column's cell of `record` on its card, which a `truncate` text cell keeps to one line. */
+function cell(column: Column, record: ResourceRecord, truncate?: boolean) {
+    return <DataCell column={column} value={record[column.name]} record={record} truncate={truncate} />;
 }
 
 /**
  * The records as cards rather than rows: on a phone, where a row of every column would scroll sideways, or at every
  * width for a table with a columns layout, in the table's content grid. A card leads with the record's selection and
- * ends its first line with its expansion's toggle and its actions, and between them shows its columns, as its layout
- * arranges them or else by the places that the columns take on it, compact enough for a phone to show several records
- * at once, with its expansion below them. A click on it does what a click on its row would, and it takes its row's
+ * ends its first line with its expansion's toggle and its actions, and shows its columns as its layout arranges them or
+ * else by the places that the columns take on it, compact enough for a phone to show several records at once, with its
+ * expansion below them. The actions float at the end of the first line, so the lines below take the card's width. A click on it does what a click on its row would, and it takes its row's
  * tint and selection from the list (`RowsContext`). Each card is a container, whose own width splits its layout's
  * parts and labels its actions.
  */
@@ -95,18 +95,21 @@ export function DataTableCards(props: Props) {
                     >
                         <div className="flex min-w-0 items-start gap-2">
                             {row?.getCanSelect() ? <SelectRowCheckbox row={row} /> : null}
-                            <div className="flex min-w-0 flex-1 flex-col gap-1">
-                                {layout.length > 0 ? (
-                                    layout.map((part, index) => (
-                                        <Part key={index} part={part} columns={byName} record={record} />
-                                    ))
-                                ) : (
-                                    <Placed columns={columns} linkColumn={linkColumn} record={record} />
-                                )}
-                            </div>
-                            <div className="-my-1 flex shrink-0 items-center gap-1 empty:hidden">
-                                {rows.expands && rows.expandToggle(record)}
-                                {rows.actions(record)}
+                            <div className="min-w-0 flex-1 flow-root">
+                                <div className="float-end -my-1 ms-2 flex items-center gap-1 empty:hidden">
+                                    {rows.expands && rows.expandToggle(record)}
+                                    {rows.actions(record)}
+                                </div>
+                                {/* Blocks rather than a flex column, which would keep beside the actions all the way down. */}
+                                <div className="space-y-1">
+                                    {layout.length > 0 ? (
+                                        layout.map((part, index) => (
+                                            <Part key={index} part={part} columns={byName} record={record} />
+                                        ))
+                                    ) : (
+                                        <Placed columns={columns} linkColumn={linkColumn} record={record} />
+                                    )}
+                                </div>
                             </div>
                         </div>
                         {rows.expansion(record, key)}
@@ -119,10 +122,10 @@ export function DataTableCards(props: Props) {
 
 /**
  * A card by the places that its columns take: the title, which breaks a word too long for the card, such as an
- * uploaded file's name, with its own description on one line, beside the badge, then
- * the description on one line, and the meta on a line of label and value pairs that wraps. A column without a place
- * stays off the card, but the one that holds the record's link, which titles a card whose columns name no title, or
- * else shows among the meta.
+ * uploaded file's name, with its own description on one line, beside the badge, which moves under the title rather
+ * than narrow it; then the description on one line, and the meta on lines of label and value pairs on one baseline,
+ * each value cut to its line. A column without a place stays off the card, but the one that holds the record's link,
+ * which titles a card whose columns name no title, or else shows among the meta.
  */
 function Placed({
     columns,
@@ -143,11 +146,11 @@ function Placed({
     return (
         <>
             {(title || badge) && (
-                <div className="flex min-w-0 items-start gap-2">
+                <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1">
                     {title && (
                         <div
                             data-column={title.name}
-                            className="min-w-0 flex-1 font-medium wrap-anywhere [&_[data-cell-description]]:line-clamp-1"
+                            className="min-w-0 grow basis-48 font-medium wrap-break-word [&_[data-cell-description]]:line-clamp-1"
                         >
                             {cell(title, record)}
                         </div>
@@ -161,18 +164,19 @@ function Placed({
                 </div>
             )}
             {description && (
-                <div data-column={description.name} className="min-w-0 truncate text-muted-foreground">
+                <div data-column={description.name} className="flex min-w-0 text-muted-foreground">
                     <span className="sr-only">{description.label}: </span>
-                    {cell(description, record)}
+                    {cell(description, record, true)}
                 </div>
             )}
             {meta.length > 0 && (
-                <dl className="flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-small">
+                <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-small">
                     {meta.map((column) => (
-                        <div key={column.name} className="flex min-w-0 items-baseline gap-1">
+                        <div key={column.name} className="flex max-w-full min-w-0 items-baseline gap-1">
                             <dt className="shrink-0 text-muted-foreground">{column.label}</dt>
-                            <dd data-column={column.name} className="min-w-0 truncate">
-                                {cell(column, record)}
+                            {/* The value cuts its own text, so a tooltip's trigger in it keeps its hit area. */}
+                            <dd data-column={column.name} className="flex min-w-0">
+                                {cell(column, record, true)}
                             </dd>
                         </div>
                     ))}

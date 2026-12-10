@@ -25,7 +25,7 @@ type Props = {
     group: SortLevel | null;
     onGroup: (group: SortLevel | null) => void;
     /** The viewer's layout, which the column manager changes, when the table has a column to show or hide. */
-    columnManager?: Pick<ComponentProps<typeof ColumnManager>, 'layout' | 'measure' | 'onApply'>;
+    columnManager?: Pick<ComponentProps<typeof ColumnManager>, 'layout' | 'measure' | 'title' | 'onApply'>;
     /** The saved views' menu, when the panel keeps saved views. */
     savedViews?: ComponentProps<typeof SavedViewsMenu>;
     /** The filters of a narrow list, which shows them here rather than behind a button of their own. */

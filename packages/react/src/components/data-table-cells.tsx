@@ -69,9 +69,20 @@ export const RowsContext = createContext<RowsContextValue | null>(null);
 /**
  * A cell of a schema column, which holds the link to its row's page in the row's link column. The row takes the focus,
  * and Enter on it follows the link, as a click elsewhere in the row does. A column's value that runs an action is that
- * action's button, and a column `without_click` keeps a click on it from doing what a click on its row does.
+ * action's button, and a column `without_click` keeps a click on it from doing what a click on its row does. The
+ * table's title, and a `truncate` cell, cut their text to its line.
  */
-export function DataCell({ column, value, record }: { column: Column; value: unknown; record: ResourceRecord }) {
+export function DataCell({
+    column,
+    value,
+    record,
+    truncate,
+}: {
+    column: Column;
+    value: unknown;
+    record: ResourceRecord;
+    truncate?: boolean;
+}) {
     const rows = use(RowsContext)!;
     const target = rows.target(record);
     const action = typeof column.action === 'string' ? rows.columnAction(record, column.action) : null;
@@ -99,6 +110,7 @@ export function DataCell({ column, value, record }: { column: Column; value: unk
             )
           : undefined;
     const editable = isEditableColumn(column);
+    const title = column.name === rows.title;
     const cell = (
         <ColumnCell
             column={column}
@@ -106,13 +118,15 @@ export function DataCell({ column, value, record }: { column: Column; value: unk
             record={record}
             link={wrap}
             edit={editable ? rows.edit(record, column) : undefined}
+            truncate={truncate || title}
         />
     );
     const kept = column.withoutClick === true || editable ? <div data-without-click="">{cell}</div> : cell;
-    if (column.name !== rows.title) return kept;
-    // The title's width keeps to the side of the cell that the column aligns its content to, as its header does.
+    if (!title) return kept;
+    // The title's width keeps to the side of the cell that the column aligns its content to, as its header does, and
+    // its text cuts itself with an ellipsis, which a box around its lines can't draw.
     return (
-        <div className={cn('max-w-48 truncate @3xl:max-w-80', TITLE_ALIGNMENTS[column.alignment ?? 'start'])}>
+        <div className={cn('max-w-48 overflow-hidden @3xl:max-w-80', TITLE_ALIGNMENTS[column.alignment ?? 'start'])}>
             {kept}
         </div>
     );

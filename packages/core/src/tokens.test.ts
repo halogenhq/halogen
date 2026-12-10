@@ -70,6 +70,8 @@ const text: [string, string][] = [
     ]),
     ['foreground', 'primary-subtle'],
     ['muted-foreground', 'primary-subtle'],
+    ['foreground', 'row-hover'],
+    ['muted-foreground', 'row-hover'],
     ['inverse-foreground', 'inverse'],
     ['secondary-foreground', 'secondary'],
     ['accent-foreground', 'accent'],
@@ -144,6 +146,10 @@ describe.each(
     it.each(translucentNonText)('sets %s at %d on %s at 3:1 or more', (foreground, alpha, background) => {
         expect(translucentContrast(theme, foreground, alpha, background)).toBeGreaterThanOrEqual(3);
     });
+
+    it("sets the row under the pointer apart from a striped row's inset", () => {
+        expect(contrast(theme, 'row-hover', 'inset')).toBeGreaterThanOrEqual(1.05);
+    });
 });
 
 describe.each(Object.entries(densities))('the dark %s theme', (_, overrides) => {
@@ -209,5 +215,32 @@ describe('layout', () => {
             Number(light.get(`layer-${layer}`)),
         );
         expect(layers).toEqual([...layers].sort((a, b) => a - b));
+    });
+});
+
+describe('sticky layers', () => {
+    const pattern = (name: string) => readFileSync(new URL(`../css/patterns/${name}.css`, import.meta.url), 'utf8');
+
+    it('scrolls a focused control clear of the top bar, the section links and the action bar (UX-006, UX-019)', () => {
+        const root = /^:root \{\s*--sticky-offset:[^}]*\}/m.exec(css)?.[0] ?? '';
+        expect(root).toContain('--sticky-offset: var(--topbar-height);');
+        expect(root).toMatch(/scroll-padding-block: calc\(var\(--sticky-offset\)[^;]*var\(--sticky-offset-bottom\)/);
+        expect(css).toMatch(
+            /:root:has\(\[data-section-links\]\) \{\s*--sticky-offset: calc\(var\(--topbar-height\) \+ var\(--section-links-height\)\);/,
+        );
+        expect(css).toMatch(/:root:has\(\[data-halogen-layout\]\[data-without-topbar\]\) \{\s*--topbar-height: 0px;/);
+        expect(pattern('sticky-action-bar')).toMatch(
+            /:root:has\(\[data-sticky-action-bar\]\) \{\s*--sticky-offset-bottom:/,
+        );
+    });
+
+    it("mixes the action bar's tone in Oklab, where every engine keeps the page colour's hue (UX-082)", () => {
+        expect(pattern('sticky-action-bar')).toContain('color-mix(in oklab, var(--background) 92%, transparent)');
+        expect(pattern('sticky-action-bar')).not.toContain('in oklch');
+    });
+
+    it("keeps a banner's actions on its text's row while the row holds them, whatever its container (UX-084)", () => {
+        expect(pattern('banner')).toContain('flex-wrap: wrap;');
+        expect(pattern('banner')).not.toContain('@container');
     });
 });

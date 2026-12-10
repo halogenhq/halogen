@@ -249,17 +249,22 @@ export function calendarProps(component: DateTimePicker, zone: string) {
 }
 
 /**
- * The box of a typed input, as the registry's `Input` draws it at its input height, so that it lines up with the text
- * inputs and selects of its row.
+ * The box of a typed input, as the registry's `Input` draws it at its input height, with its focus and invalid rings,
+ * so that it lines up with the text inputs and selects of its row.
  */
 export const INPUT =
-    'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent dark:bg-input/30 px-2.5 py-1 text-sm transition-[color,border-color,box-shadow] duration-(--duration-fast) outline-none placeholder:text-muted-foreground pointer-coarse:text-base hover:border-border-strong focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring aria-invalid:border-danger aria-invalid:focus-visible:ring-danger data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:bg-inset data-disabled:text-muted-foreground';
+    'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent dark:bg-input/30 px-2.5 py-1 text-sm transition-[color,border-color,box-shadow] duration-(--duration-fast) outline-none placeholder:text-muted-foreground pointer-coarse:text-base hover:border-border-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:bg-inset data-disabled:text-muted-foreground';
 
-/** A time input's segments, each as wide as two digits, which take the focus one by one. */
-export const TIME_SEGMENTS =
-    '[&_[data-slot=time-input-segment]]:min-h-6 [&_[data-slot=time-input-segment]:not([data-type=literal])]:w-[calc(2ch+4px)] [&_[data-slot=time-input-segment]:not([data-type=literal])]:min-w-6 [&_[data-slot=time-input-segment]]:rounded-sm [&_[data-slot=time-input-segment]]:px-0.5 [&_[data-slot=time-input-segment]]:text-center [&_[data-slot=time-input-segment]]:outline-none [&_[data-slot=time-input-segment]:focus]:bg-accent [&_[data-slot=time-input-segment]:focus]:text-accent-foreground [&_[data-slot=time-input-segment][data-empty]]:text-muted-foreground';
+/**
+ * A time input's box, as `INPUT` draws it, around segments as wide as two digits each, which take the focus one by one:
+ * the box draws the input's focus ring while one of them has it.
+ */
+export const TIME_BOX = cn(
+    INPUT,
+    'inline-flex w-fit shrink-0 items-center tabular-nums focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
+    '[&_[data-slot=time-input-segment]]:min-h-6 [&_[data-slot=time-input-segment]:not([data-type=literal])]:w-[calc(2ch+4px)] [&_[data-slot=time-input-segment]:not([data-type=literal])]:min-w-6 [&_[data-slot=time-input-segment]]:rounded-sm [&_[data-slot=time-input-segment]]:px-0.5 [&_[data-slot=time-input-segment]]:text-center [&_[data-slot=time-input-segment]]:outline-none [&_[data-slot=time-input-segment]:focus]:bg-accent [&_[data-slot=time-input-segment]:focus]:text-accent-foreground [&_[data-slot=time-input-segment][data-empty]]:text-muted-foreground',
+);
 
-/** A prefix or suffix icon inside the date's input, as an input group's add-on draws it. */
 /** The box around a date's input and its trigger: as wide as its container lets it, up to the field's `inputWidth`. */
 export const DATE_BOX = 'relative w-full max-w-(--input-width)';
 
@@ -268,11 +273,12 @@ export function inputWidth(component: DateTimePicker) {
     return { '--input-width': component.inputWidth } as CSSProperties;
 }
 
+/** A prefix or suffix icon inside the date's input, as an input group's add-on draws it. */
 const AFFIX = 'pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-muted-foreground';
 
 /** The calendar's popup, as the registry's popover draws it, or a sheet on a small touch screen. */
 export const POPUP =
-    'z-50 rounded-xl border border-border bg-popover text-sm text-popover-foreground shadow-md outline-hidden data-[presentation=sheet]:rounded-b-none';
+    'rounded-xl border border-border bg-popover text-sm text-popover-foreground shadow-md outline-hidden data-[presentation=sheet]:rounded-b-none';
 
 type TimeControlProps = {
     component: TimePicker | DateTimePicker;
@@ -287,9 +293,9 @@ type TimeControlProps = {
 };
 
 /**
- * A time of day: segments that the keyboard types and steps, on the locale's clock, or with an hours or minutes step, a
- * list of the times the steps allow, which shows a stored time off them too until it changes. A seconds step keeps the
- * segments, and the server checks it.
+ * A time of day on the formatting locale's clock: segments that the keyboard types and steps, or with an hours or
+ * minutes step, a list of the times the steps allow, which shows a stored time off them too until it changes. A seconds
+ * step keeps the segments, and the server checks it.
  */
 export function TimeControl(props: TimeControlProps) {
     const { component, label, id, value, onChange, onBlur, describedBy, invalid, disabled } = props;
@@ -305,8 +311,9 @@ export function TimeControl(props: TimeControlProps) {
     if ((hoursStep || minutesStep) && !secondsStep) {
         const times = steppedTimes(hoursStep ?? 1, minutesStep ?? 1, bounds.min, bounds.max);
         const current = value === null ? null : seconds(value);
+        const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
         const items = (current === null || times.includes(current) ? times : [current, ...times].sort()).map(
-            (time) => ({ value: time, label: time.slice(0, 5) }),
+            (time) => ({ value: time, label: clock.format(Date.parse(`1970-01-01T${time}Z`)) }),
         );
         return (
             <Select
@@ -354,11 +361,7 @@ export function TimeControl(props: TimeControlProps) {
             onBlur={onBlur}
             aria-invalid={invalid}
             aria-describedby={describedBy}
-            className={cn(
-                INPUT,
-                'inline-flex w-fit shrink-0 items-center tabular-nums focus-within:border-ring focus-within:ring-1 focus-within:ring-ring',
-                TIME_SEGMENTS,
-            )}
+            className={TIME_BOX}
         />
     );
 }
