@@ -30,6 +30,12 @@
         box-shadow: none;
         row-gap: var(--section-padding);
         --section-inset: 0px;
+
+        /* The body and the footer share the content's box, so the footer keeps itself off the last control. */
+        & > * > .section-body + *,
+        & > .section-aside > * > .section-body + * {
+            padding-top: var(--section-padding);
+        }
     }
 
     /* A collapsed section hides its body, whose padding is the inset under the header. */
