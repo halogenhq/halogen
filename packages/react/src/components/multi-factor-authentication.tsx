@@ -590,7 +590,7 @@ export function isPasskeySupported() {
 }
 
 /** Makes a passkey with the server's options, WebAuthn's JSON under `publicKey`, and answers its credential's JSON. */
-export async function createPasskey(options: { publicKey: PublicKeyCredentialCreationOptionsJSON }) {
+async function createPasskey(options: { publicKey: PublicKeyCredentialCreationOptionsJSON }) {
     const credential = await navigator.credentials
         .create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options.publicKey) })
         .catch(() => null);

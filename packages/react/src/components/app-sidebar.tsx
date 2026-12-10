@@ -23,7 +23,7 @@ import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { useDirection, useTranslator } from '@/lib/i18n';
 
 /** The docked sidebar's id, which the toggles that open and close it control. */
-export const SIDEBAR_ID = 'halogen-sidebar';
+const SIDEBAR_ID = 'halogen-sidebar';
 
 // Only a panel with tenants draws the tenant menu.
 export const TenantMenu = lazy(() =>

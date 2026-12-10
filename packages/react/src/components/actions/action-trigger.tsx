@@ -65,7 +65,7 @@ const LABELED_FROM: Record<ContainerSize, string> = {
 };
 
 /** `action` as `state` shows it on its record: with the record's own label, icon, color and badge. */
-export function onRecord(action: Action, state: RecordActionState | undefined): Action {
+function onRecord(action: Action, state: RecordActionState | undefined): Action {
     if (!state) return action;
     return {
         ...action,

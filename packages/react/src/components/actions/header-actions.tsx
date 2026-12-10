@@ -41,7 +41,7 @@ export type PrimaryChoice = 'none' | 'auto' | BuiltinActionName;
 export type HeaderSlots = { primary?: Action; rest: ActionItem[]; destructive: Action[] };
 
 /** Whether `action` destroys what it runs on: a danger action, or the built-in Delete or Force delete. */
-export function isDestructive(action: Action): boolean {
+function isDestructive(action: Action): boolean {
     const builtin = builtinName(action);
     return action.color === 'danger' || builtin === 'delete' || builtin === 'force-delete';
 }
@@ -243,7 +243,7 @@ export function ResourceHeaderActions({
 }
 
 /** The records that the export's dialog exports: the selected ones, or every matching record without keys. */
-export type ExportSelection = { keys?: string[]; except?: string[]; count?: number };
+type ExportSelection = { keys?: string[]; except?: string[]; count?: number };
 
 /** Runs a resource's actions that run on no record, through a page's action runner. */
 export type ResourceActionRunner = {

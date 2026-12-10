@@ -39,7 +39,7 @@ type Props = {
     onChange: (changes: PaginationChanges) => void;
 };
 
-export function isCursorPaginator(records: Records): records is CursorPaginator<ResourceRecord> {
+function isCursorPaginator(records: Records): records is CursorPaginator<ResourceRecord> {
     return 'next_cursor' in records;
 }
 

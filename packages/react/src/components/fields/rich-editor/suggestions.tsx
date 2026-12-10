@@ -7,7 +7,7 @@ import { useId, useLayoutEffect, type RefObject } from 'react';
 import { useTranslator } from '@/lib/i18n';
 
 /** An item that a suggestion offers: what the node stores as its `id`, and its label. */
-export type SuggestionItem = { id: string; label: string };
+type SuggestionItem = { id: string; label: string };
 
 /** A suggestion list that is open: its items, the one the arrow keys are on, where it shows and what picks an item. */
 export type OpenSuggestion = {
