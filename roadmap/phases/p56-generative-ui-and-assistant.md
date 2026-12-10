@@ -2,7 +2,7 @@
 
 - **Status:** todo
 - **Effort:** about 16 d for the chat (T56.4 4, T56.5 3, T56.7 2, T56.8 3, T56.9 1.5, T56.10 1, T56.11 1.5) and about 13 d for the generative UI (estimates)
-- **Source:** `docs/research/ai-and-mcp-2026-12-05.md` (sections 6 and 7); `docs/research/filament-spec-2026-12-05.md` (section 3.8, the chat); D46, D50, D51, D56
+- **Source:** `roadmap/research/ai-and-mcp-2026-12-05.md` (sections 6 and 7); `roadmap/research/filament-spec-2026-12-05.md` (section 3.8, the chat); D46, D50, D51, D56
 
 - **Milestone:** after 1.0, the chat (T56.4, T56.5, T56.7–T56.11) first and the generative UI (T56.1–T56.3, T56.6) after it (D53, D60)
 - **Depends on:** P55 (the tools, the access check and the confirmation), P44 and P64 (the design system, D45), P11 (typed aggregates, charts and stats), P49 (T49.5's `TableSource`, T49.6's saved views store), P42 (the command palette), P18 (the schema corpus), P34 (schema pages), P47 (code splitting); for the chat also P60 (T56.10's discussions), P38 (T38.7's base snapshot, which T56.9 reuses) and P49 T49.4 (the selection T56.7 shares)
@@ -81,7 +81,7 @@
 **T56.10 notes**
 - **Visible participation (S-CA-28).** In a page discussion (P60) the user mentions the assistant or turns on "Ask the assistant" in the composer, and the composer shows that the message goes to it before sending. The assistant receives the requester's message and the earlier messages of the thread that the requester may read, nothing else.
 - **On behalf of the requester (S-CA-21).** The agent runs as the requester, never with another participant's permissions, and posting in a discussion grants it nothing.
-- **The audience (S-CA-22).** A reply posted in the discussion uses only reads that the discussion's audience may make: by default the discussed record's View projection and what `Discussion::agent_reads(..)` adds. A table it posts resolves for each viewer, as T56.8's views do. Anything else answers the requester privately in their own sheet. The audience rule is an open question for the maintainer (`docs/research/filament-spec-2026-12-05.md`, section 7).
+- **The audience (S-CA-22).** A reply posted in the discussion uses only reads that the discussion's audience may make: by default the discussed record's View projection and what `Discussion::agent_reads(..)` adds. A table it posts resolves for each viewer, as T56.8's views do. Anything else answers the requester privately in their own sheet. The audience rule is an open question for the maintainer (`roadmap/research/filament-spec-2026-12-05.md`, section 7).
 
 **T56.11 notes**
 - **Demo.**

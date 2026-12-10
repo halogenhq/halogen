@@ -1,9 +1,9 @@
 # P11: Dashboard widgets
 
 - **Status:** done
-- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T11.5–T11.7, and the earlier tasks stay done.
+- **Reopened:** on 2026-12-04 by the v1 audit (`roadmap/research/v1-audit-2026-12-04.md`); its additions are T11.5–T11.7, and the earlier tasks stay done.
 - **Effort:** about 7 d (estimate) (+8 d for the v1 audit additions)
-- **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P11); `docs/research/rust-first-differentiators-2026-12-02.md` (typed aggregates, cache)
+- **Source:** `roadmap/research/filament-parity-2026-12-02.md` (section 5, P11); `roadmap/research/rust-first-differentiators-2026-12-02.md` (typed aggregates, cache)
 
 - **Milestone:** M4; the v1 audit additions (T11.5–T11.7) in M6
 - **Depends on:** P34 (schema pages and the host registry), P9 (namespaced `TableQuery::parse`), P8 (`halogen::Input`), P22 (query scope)

@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** about 8 d (estimate)
-- **Source:** `docs/research/v1-audit-2026-12-04.md` (section 6.1, PF-05, PF-07–PF-09, PF-14, PF-16, PF-19–PF-22)
+- **Source:** `roadmap/research/v1-audit-2026-12-04.md` (section 6.1, PF-05, PF-07–PF-09, PF-14, PF-16, PF-19–PF-22)
 
 - **Milestone:** M5
 - **Depends on:** P22, P25, P11, P13; P38 T38.2 measures it

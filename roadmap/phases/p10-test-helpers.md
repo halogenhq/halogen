@@ -2,7 +2,7 @@
 
 - **Milestone:** M3; the v1 audit additions (T10.5–T10.6) in M6
 - **Status:** in progress
-- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T10.5–T10.6, and the earlier tasks stay done.
+- **Reopened:** on 2026-12-04 by the v1 audit (`roadmap/research/v1-audit-2026-12-04.md`); its additions are T10.5–T10.6, and the earlier tasks stay done.
 - **Effort:** +3 d for the v1 audit additions
 - **Depends on:** P5; T10.2 depends on R3; T10.3 depends on P8 and P13
 

@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** 9 d (+2 d for the v1 audit additions, +4 d for T38.7, D55)
-- **Source:** `docs/research/filament-parity-2026-12-02.md`; `docs/research/rust-first-differentiators-2026-12-02.md` (T38.1 transport, T38.3)
+- **Source:** `roadmap/research/filament-parity-2026-12-02.md`; `roadmap/research/rust-first-differentiators-2026-12-02.md` (T38.1 transport, T38.3)
 
 - **Milestone:** M5 (T38.2, T38.4–T38.6) and M6 (T38.1, T38.3, T38.7)
 - **Depends on:** P25, P13, P22
@@ -60,7 +60,7 @@
 **Acceptance:** a second browser sees a new post without polling, behind the "N updated" pill; a record outside the second user's `query` scope never appears after a live refresh (E2E); a contributor with the panel open sees a toast as an editor publishes their post (E2E); the comments moderation list is live; a dirty post form shows the banner when another user saves the post; the benchmark numbers are committed in a report artifact.
 
 **v1 audit notes**
-- **T38.2 is blocking in v1 (PF-25):** it runs on Postgres, MySQL, MariaDB and SQLite at 1M rows and covers list, search, sort, filter, count, export, bulk and global search, plus each page's bundle size and Web Vitals under mobile throttling. CI fails on a regression beyond a tolerance. The audit's baseline is in `docs/research/v1-audit-2026-12-04.md` section 6.1.
+- **T38.2 is blocking in v1 (PF-25):** it runs on Postgres, MySQL, MariaDB and SQLite at 1M rows and covers list, search, sort, filter, count, export, bulk and global search, plus each page's bundle size and Web Vitals under mobile throttling. CI fails on a regression beyond a tolerance. The audit's baseline is in `roadmap/research/v1-audit-2026-12-04.md` section 6.1.
 
 **Acceptance of the v1 audit additions**
 - A chunk that grows past its size-limit budget fails CI (T38.4); there is no hard first-load target (T38.6).

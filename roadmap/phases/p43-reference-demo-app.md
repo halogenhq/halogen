@@ -1,7 +1,7 @@
 # P43: Reference demo app
 
 - **Status:** in progress
-- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T43.9–T43.10, and the earlier tasks stay done.
+- **Reopened:** on 2026-12-04 by the v1 audit (`roadmap/research/v1-audit-2026-12-04.md`); its additions are T43.9–T43.10, and the earlier tasks stay done.
 - **Effort:** about 14 d (+3 d for the v1 audit additions)
 - **Source:** the maintainer's request for a reference example that is designed, not patched together (2026-12-03); D23, D36; `AGENTS.md` (Conventions, Demo)
 

@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** about 16 d (estimate) (+4 d for saved views, the maintainer's decision of 2026-12-04)
-- **Source:** `docs/research/v1-audit-2026-12-04.md` (section 3.8, TBL-29–TBL-47, TBL-49–TBL-52, TBL-64)
+- **Source:** `roadmap/research/v1-audit-2026-12-04.md` (section 3.8, TBL-29–TBL-47, TBL-49–TBL-52, TBL-64)
 
 - **Milestone:** M6
 - **Depends on:** P25, P48, P8 (actions that read the selection), P42 (T42.5 and T42.9: the column layout that a saved view keeps). P40 T40.4 builds its search modes on T49.3's `search_using`.
@@ -59,7 +59,7 @@
 - A view saved with a filter that the table later drops applies without it (feature test).
 - A moderator's default view applies when they open Comments with no query, and the URL shows its query (E2E).
 
-**D55 notes (Filament's specification, `docs/research/filament-spec-2026-12-05.md`)**
+**D55 notes (Filament's specification, `roadmap/research/filament-spec-2026-12-05.md`)**
 - **Groups are a read (S-RD-14).** T49.1's group key, labels and order belong to the table's read, not to the renderer: P55 T55.8 and P59 T59.3 take `group` from the same whitelist and return each page's group boundaries and, with P26 T26.3, each group's summaries.
 - **One selection (S-AC-18).** T49.4's `{ all, except }` with the list's filters and search resolves to the same capped key set for the table, an agent's tool call (P55 T55.8) and an API request (P59 T59.4). An `except` key outside the scope is ignored, never an error that would tell whether it exists.
 - **A stable order everywhere (S-RD-13).** A `TableSource` (T49.5) declares its key, and Halogen appends it to every sort it asks for, as `Sort` appends the model's key today, so a page boundary never repeats or skips a row; a source that can't sort by its key fails at boot. P62's record stores keep the same rule.

@@ -2,7 +2,7 @@
 
 - **Status:** done
 - **Effort:** about 12 d (estimate)
-- **Source:** `docs/research/ui-sdk-2026-12-05.md`; D54, D45, D36
+- **Source:** `roadmap/research/ui-sdk-2026-12-05.md`; D54, D45, D36
 
 - **Milestone:** M6
 - **Depends on:** wave J merged (P8, P22 and P42: the command palette, shortcut sheet, column manager, selection bar and form actions that this phase rewrites), P44 (the Precision tokens and components, D45), P46 (the CSP), P35 (focus and announcements). It runs alone, as wave J2, after wave J and before wave K.

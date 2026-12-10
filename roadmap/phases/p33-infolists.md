@@ -1,9 +1,9 @@
 # P33: Infolists and View entries
 
 - **Status:** in progress
-- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T33.3–T33.4, and the earlier tasks stay done. T33.5–T33.6 hold the parts of T33.3–T33.4 that need code outside the entries.
+- **Reopened:** on 2026-12-04 by the v1 audit (`roadmap/research/v1-audit-2026-12-04.md`); its additions are T33.3–T33.4, and the earlier tasks stay done. T33.5–T33.6 hold the parts of T33.3–T33.4 that need code outside the entries.
 - **Effort:** 5 d (+6 d for the v1 audit additions)
-- **Source:** `docs/research/filament-parity-2026-12-02.md`
+- **Source:** `roadmap/research/filament-parity-2026-12-02.md`
 
 - **Milestone:** M3; the v1 audit additions (T33.3–T33.6) in M6
 - **Depends on:** P22 (View page), R4 (TextEntry), P24 (shared formatter)

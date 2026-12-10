@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** 9.5 d (+6 d for the v1 audit additions)
-- **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
+- **Source:** `roadmap/research/rust-first-differentiators-2026-12-02.md`
 
 - **Milestone:** M5
 - **Depends on:** P36, P18

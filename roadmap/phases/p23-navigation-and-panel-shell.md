@@ -1,9 +1,9 @@
 # P23: Navigation, branding and panel shell
 
 - **Status:** review
-- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T23.4–T23.7, and the earlier tasks stay done.
+- **Reopened:** on 2026-12-04 by the v1 audit (`roadmap/research/v1-audit-2026-12-04.md`); its additions are T23.4–T23.7, and the earlier tasks stay done.
 - **Effort:** 6 d (+8 d for the v1 audit additions)
-- **Source:** `docs/research/filament-parity-2026-12-02.md`
+- **Source:** `roadmap/research/filament-parity-2026-12-02.md`
 
 - **Milestone:** M3; the v1 audit additions (T23.4–T23.7) in M5
 - **Depends on:** R2, R4; T23.4 on P44 T44.2, which fixes its default content width and sidebar breakpoint (D39)

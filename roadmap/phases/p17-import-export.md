@@ -1,9 +1,9 @@
 # P17: Import and export
 
 - **Status:** in progress
-- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T17.5–T17.8, and the earlier tasks stay done.
+- **Reopened:** on 2026-12-04 by the v1 audit (`roadmap/research/v1-audit-2026-12-04.md`); its additions are T17.5–T17.8, and the earlier tasks stay done.
 - **Effort:** about 6 d (estimate) (+9 d for the v1 audit additions)
-- **Source:** `docs/research/filament-parity-2026-12-02.md` (section 5, P17); `docs/research/rust-first-differentiators-2026-12-02.md` (streamed export)
+- **Source:** `roadmap/research/filament-parity-2026-12-02.md` (section 5, P17); `roadmap/research/rust-first-differentiators-2026-12-02.md` (streamed export)
 
 - **Milestone:** M4; the v1 audit additions (T17.5–T17.8) in M6
 - **Depends on:** P22 and P24 for T17.1; P13, P30 and P8 for T17.2–T17.4; P8 T8.7 (built-in resource actions) for T17.5; P46 T46.3 (`halogen:prune`) for T17.8

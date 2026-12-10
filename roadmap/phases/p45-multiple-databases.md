@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** about 9 d (estimate) (+1 d for MariaDB, +1 d for accent-insensitive search, the maintainer's decisions of 2026-12-04)
-- **Source:** `docs/research/v1-audit-2026-12-04.md` (section 6.2, DB-01–DB-05, DB-07)
+- **Source:** `roadmap/research/v1-audit-2026-12-04.md` (section 6.2, DB-01–DB-05, DB-07)
 
 - **Milestone:** M5
 - **Depends on:** P43 (the demo and its seed), P36 (CI), P22 (the write guard)

@@ -1,9 +1,9 @@
 # P35: Localization and accessibility
 
 - **Status:** review (T35.1–T35.7); T35.8 and T35.9 todo
-- **Reopened:** on 2026-12-04 by the v1 audit (`docs/research/v1-audit-2026-12-04.md`); its additions are T35.4–T35.5, and the earlier tasks stay done. Reopened again on 2026-12-05 by D55 (`docs/research/filament-spec-2026-12-05.md`); its additions are T35.6–T35.7.
+- **Reopened:** on 2026-12-04 by the v1 audit (`roadmap/research/v1-audit-2026-12-04.md`); its additions are T35.4–T35.5, and the earlier tasks stay done. Reopened again on 2026-12-05 by D55 (`roadmap/research/filament-spec-2026-12-05.md`); its additions are T35.6–T35.7.
 - **Effort:** 6.5 d (+3 d for the v1 audit additions, +4 d for the D55 additions)
-- **Source:** `docs/research/filament-parity-2026-12-02.md`; `docs/research/rust-first-differentiators-2026-12-02.md` (T35.3)
+- **Source:** `roadmap/research/filament-parity-2026-12-02.md`; `roadmap/research/rust-first-differentiators-2026-12-02.md` (T35.3)
 
 - **Milestone:** M3; the v1 audit additions (T35.4–T35.5) and the D55 additions (T35.6–T35.7) in M6
 - **Depends on:** R2, R4

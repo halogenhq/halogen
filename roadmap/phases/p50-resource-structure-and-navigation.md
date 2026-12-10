@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Effort:** about 14 d (estimate)
-- **Source:** `docs/research/v1-audit-2026-12-04.md` (section 3.15, RES-01–RES-12)
+- **Source:** `roadmap/research/v1-audit-2026-12-04.md` (section 3.15, RES-01–RES-12)
 
 - **Milestone:** M6
 - **Depends on:** P8 (T8.7's page actions), P9 (managers), P22, P23 (T23.6's typed navigation), P34 (pages)
@@ -33,7 +33,7 @@
 - A simple resource has no create or edit route, and its modal save goes through the version check (feature test, E2E).
 - A cluster's pages share its prefix and breadcrumb (E2E).
 
-**D55 notes (Filament's specification, `docs/research/filament-spec-2026-12-05.md`)**
+**D55 notes (Filament's specification, `roadmap/research/filament-spec-2026-12-05.md`)**
 - **Parent context in every interface (S-PR-33).** T50.4's parent scope belongs to the nested resource's reads and writes, not only to its routes. P55 T55.8's tools and P59 T59.3's routes take the parent key as a required argument, check the parent's `view` first and answer not found for a record under another parent; a call without a parent is rejected, never read as "every parent".
 - **Managers and relation pages reuse it (S-PR-34).** A relation manager or a T50.2 relation page over a relationship that a nested resource owns (`RelationManager::resource::<AgendaItemResource>()`) uses that resource's parent-scoped table, actions and policy instead of a relationship query of its own, so the Agenda manager on a meetup and `/meetups/{meetup}/agenda-items` show and do the same.
 

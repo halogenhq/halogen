@@ -2,7 +2,7 @@
 
 - **Status:** review
 - **Effort:** about 10 d (estimate)
-- **Source:** `docs/research/filament-spec-2026-12-05.md` (S-PR-29 and S-AC-27); Filament's `specification/panels-and-resources.md` (§ Resources) and `actions.md` (§ Saving data) at `bc124d5`; D55
+- **Source:** `roadmap/research/filament-spec-2026-12-05.md` (S-PR-29 and S-AC-27); Filament's `specification/panels-and-resources.md` (§ Resources) and `actions.md` (§ Saving data) at `bc124d5`; D55
 
 - **Milestone:** M6
 - **Depends on:** P22 (the write path, its hooks, events and version check), P49 (T49.5's `TableSource` and `#[derive(halogen::Row)]`), P33 (the View page), P50 (resource configuration). P55 and P59, which come after it, serve store-backed resources through the same generated paths.
