@@ -16,7 +16,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 /** Whether the browser has a network connection, as its `online` and `offline` events tell. */
-export function useOnline(): boolean {
+function useOnline(): boolean {
     return useSyncExternalStore(
         subscribe,
         () => navigator.onLine,

@@ -1,6 +1,7 @@
 import type { Alignment, Column, ColumnLayout, ContainerSize, ResourceRecord, Responsive } from '@halogenhq/core';
 import { cn } from 'cn';
-import { useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { use, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { DataCell, RowsContext, SelectRowCheckbox } from '@/components/data-table-cells';
 import * as grid from '@/components/fields/grid';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -43,29 +44,26 @@ type Props = {
     grid?: Responsive<number> | null;
     /** The column that names each record, which holds its link and titles a card whose columns name no title. */
     linkColumn: string | undefined;
-    cell: (column: Column, record: ResourceRecord) => ReactNode;
-    /** The card's selection checkbox, if it may be selected. */
-    leading: (record: ResourceRecord) => ReactNode;
-    /** The card's actions, at the end of its first line. */
-    trailing: (record: ResourceRecord) => ReactNode;
-    /** What the card shows below its columns, such as its expansion. */
-    below: (record: ResourceRecord) => ReactNode;
-    /** The attributes of the card of `record`, such as its selection's state and its color's tint. */
-    cardProps: (record: ResourceRecord) => { 'data-state'?: string; className?: string };
-    onClick: (event: ReactMouseEvent<HTMLLIElement>, record: ResourceRecord) => void;
     loading: boolean;
 };
+
+/** A column's cell of `record` on its card. */
+function cell(column: Column, record: ResourceRecord) {
+    return <DataCell column={column} value={record[column.name]} record={record} />;
+}
 
 /**
  * The records as cards rather than rows: on a phone, where a row of every column would scroll sideways, or at every
  * width for a table with a columns layout, in the table's content grid. A card leads with the record's selection and
- * ends its first line with its actions, and between them shows its columns, as its layout arranges them or else by the
- * places that the columns take on it, compact enough for a phone to show several records at once. A click on it does
- * what a click on its row would. Each card is a container, whose own width splits its layout's parts and labels its
- * actions.
+ * ends its first line with its expansion's toggle and its actions, and between them shows its columns, as its layout
+ * arranges them or else by the places that the columns take on it, compact enough for a phone to show several records
+ * at once, with its expansion below them. A click on it does what a click on its row would, and it takes its row's
+ * tint and selection from the list (`RowsContext`). Each card is a container, whose own width splits its layout's
+ * parts and labels its actions.
  */
 export function DataTableCards(props: Props) {
     const { label, records, recordKey, columns, layout, linkColumn, loading } = props;
+    const rows = use(RowsContext)!;
     const byName = new Map(columns.map((column) => [column.name, column]));
     const tracks = grid.gridColumns(props.grid ?? ONE_COLUMN);
     return (
@@ -77,47 +75,41 @@ export function DataTableCards(props: Props) {
             className={cn('gap-2', loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
         >
             {records.map((record) => {
-                const { className, ...attributes } = props.cardProps(record);
+                const key = recordKey(record);
+                const row = rows.row(record);
+                const click = (event: ReactMouseEvent<HTMLLIElement>) =>
+                    rows.click(event, record, () => row?.toggleSelected());
                 return (
                     <li
-                        key={recordKey(record)}
+                        key={key}
                         data-record-row=""
-                        {...attributes}
-                        onMouseDown={(event) => props.onClick(event, record)}
-                        onMouseUp={(event) => props.onClick(event, record)}
-                        onClick={(event) => props.onClick(event, record)}
+                        data-state={row?.getIsSelected() ? 'selected' : undefined}
+                        onMouseDown={click}
+                        onMouseUp={click}
+                        onClick={click}
                         className={cn(
                             '@container flex min-w-0 flex-col gap-2 rounded-lg border bg-background px-3 py-2.5 text-sm transition-colors duration-(--duration-fast) has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-primary-subtle data-[state=selected]:bg-primary-subtle',
-                            className,
+                            rows.tint(record, 0),
+                            rows.clicks(record, !!row?.getCanSelect()) && 'cursor-pointer',
                         )}
                     >
                         <div className="flex min-w-0 items-start gap-2">
-                            {props.leading(record)}
+                            {row?.getCanSelect() ? <SelectRowCheckbox row={row} /> : null}
                             <div className="flex min-w-0 flex-1 flex-col gap-1">
                                 {layout.length > 0 ? (
                                     layout.map((part, index) => (
-                                        <Part
-                                            key={index}
-                                            part={part}
-                                            columns={byName}
-                                            record={record}
-                                            cell={props.cell}
-                                        />
+                                        <Part key={index} part={part} columns={byName} record={record} />
                                     ))
                                 ) : (
-                                    <Placed
-                                        columns={columns}
-                                        linkColumn={linkColumn}
-                                        record={record}
-                                        cell={props.cell}
-                                    />
+                                    <Placed columns={columns} linkColumn={linkColumn} record={record} />
                                 )}
                             </div>
                             <div className="-my-1 flex shrink-0 items-center gap-1 empty:hidden">
-                                {props.trailing(record)}
+                                {rows.expands && rows.expandToggle(record)}
+                                {rows.actions(record)}
                             </div>
                         </div>
-                        {props.below(record)}
+                        {rows.expansion(record, key)}
                     </li>
                 );
             })}
@@ -136,12 +128,10 @@ function Placed({
     columns,
     linkColumn,
     record,
-    cell,
 }: {
     columns: Column[];
     linkColumn: string | undefined;
     record: ResourceRecord;
-    cell: (column: Column, record: ResourceRecord) => ReactNode;
 }) {
     const title = columns.find((column) => column.card === 'title') ?? columns.find(({ name }) => name === linkColumn);
     // A card's only column titles it, and takes no second place beside or under itself.
@@ -196,18 +186,17 @@ type PartProps = {
     part: ColumnLayout;
     columns: Map<string, Column>;
     record: ResourceRecord;
-    cell: (column: Column, record: ResourceRecord) => ReactNode;
 };
 
 /**
  * A part of a card's layout: a column's value, named for assistive technology, or a split, a stack or a panel of
  * parts.
  */
-function Part({ part, columns, record, cell }: PartProps) {
+function Part({ part, columns, record }: PartProps) {
     const parts = (components: ColumnLayout[], className?: (part: ColumnLayout) => string | undefined) =>
         components.map((component, index) => (
             <div key={index} className={cn('min-w-0', className?.(component))}>
-                <Part part={component} columns={columns} record={record} cell={cell} />
+                <Part part={component} columns={columns} record={record} />
             </div>
         ));
     switch (part.type) {

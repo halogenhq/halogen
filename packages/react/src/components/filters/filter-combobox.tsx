@@ -24,7 +24,7 @@ import {
     ComboboxList,
     ComboboxTrigger,
 } from '@/components/ui/combobox';
-import { useIsBelow } from '@/components/patterns/use-breakpoint';
+import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useTranslator } from '@/lib/i18n';
 
 /** How long the search waits for the user to stop typing before it asks the server. */

@@ -24,10 +24,9 @@ import {
     listAbilities,
     listEdits,
     ListItem,
-    RepeaterItem,
     useItemKeys,
-    type Item,
-} from '@/components/fields/repeater';
+} from '@/components/fields/item-list';
+import { RepeaterItem, type Item } from '@/components/fields/repeater';
 import { SortableInstructions } from '@/components/fields/sortable';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';

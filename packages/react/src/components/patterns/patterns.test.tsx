@@ -15,7 +15,7 @@ import { SelectionBar } from '@/components/patterns/selection-bar';
 import { StatusBadge } from '@/components/patterns/status-badge';
 import { StickyActionBar } from '@/components/patterns/sticky-action-bar';
 import { fittingCount, Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
-import { useIsBelow } from '@/components/patterns/use-breakpoint';
+import { useIsBelow } from '@/hooks/use-breakpoint';
 
 afterEach(() => {
     cleanup();

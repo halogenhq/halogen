@@ -1,34 +1,23 @@
 import {
-    COLOR_CLASSES,
     colorClass,
-    defaultLayout,
     isSafeUrl,
     linkCacheTags,
     MAX_COLUMN_WIDTH,
     MIN_COLUMN_WIDTH,
     orderedColumns,
     readLayout,
-    readStorage,
     recordCacheTag,
     recordKey,
     recordTitle,
     recordUrl,
-    removeStorage,
     resourceCacheTag,
     userStorageKey,
     writeLayout,
-    writeStorage,
     type ActionItem,
-    type Alignment,
     type ContainerSize,
     type BulkActionNames,
-    type Color,
     type RecordVersions,
-    type Column,
-    type ColumnGroup,
-    type Filter,
     type FilterIndicator,
-    type FilterValue,
     type RecordAbilities,
     type RecordAbility,
     type RecordActionState,
@@ -40,78 +29,77 @@ import {
     type ResourceRecord,
     type SavedViews,
     type TableQuery,
-    type VerticalAlignment,
 } from '@halogenhq/core';
 import {
-    cappedTotal,
-    defaultLevels,
+    GROUP,
     groupId,
     groupParam,
     groupRows,
     groupTitle,
     joinGroups,
+    LIST_SEARCH,
     MAX_SORT_LEVELS,
-    searchDebounce,
+    RECORD_PROPS,
     searchPlaceholder,
     shownRecords,
-    sortLevels,
     sortParam,
-    withoutCarriedTotal,
+    TAB,
 } from '@halogenhq/core/table';
 import { besideFrom, sidebarSide } from '@halogenhq/core/filters';
-import { Link, router, usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
+import { SearchIcon, Settings2Icon } from 'lucide-react';
+import { createColumnHelper, functionalUpdate, useTable, type SortingState } from '@tanstack/react-table';
 import {
-    createColumnHelper,
-    functionalUpdate,
-    useTable,
-    type Column as TanStackColumn,
-    type SortingState,
-} from '@tanstack/react-table';
-import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, SearchIcon, Settings2Icon } from 'lucide-react';
-import {
-    createContext,
     Fragment,
     lazy,
-    use,
     useCallback,
     useDeferredValue,
     useEffect,
     useId,
-    useLayoutEffect,
     useMemo,
     useRef,
     useState,
-    type CSSProperties,
-    type KeyboardEvent,
-    type MouseEvent as ReactMouseEvent,
     type ReactNode,
-    type RefObject,
 } from 'react';
 import { Suspense } from '@/components/suspense';
-import { announce } from '@ui-sdk/core';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { isShown, recordActionRun, RowActions, rowSlots } from '@/components/actions/record-actions';
-import { isPanelUrl } from '@/components/actions/action-trigger';
-import { ResourceHeaderActions } from '@/components/actions/header-actions';
-import { DataTablePagination, paginationSummary } from '@/components/data-table-pagination';
+import {
+    ACTIONS,
+    ActionsCell,
+    DataCell,
+    EXPAND,
+    ExpandCell,
+    forwardToRowLink,
+    isRowClick,
+    recordColor,
+    rowLinkColumn,
+    RowsContext,
+    SELECT,
+    SELECT_WIDTH,
+    SelectPageCheckbox,
+    SelectRowCheckbox,
+    type RowsContextValue,
+    type RowTarget,
+} from '@/components/data-table-cells';
+import { DataTableGrid, SKELETON_ROWS } from '@/components/data-table-grid';
+import { DataTablePagination } from '@/components/data-table-pagination';
 import { DataTableScroll } from '@/components/data-table-scroll';
-import { AliasedIcon } from '@/components/icon';
-import { useIsBelow } from '@/components/patterns/use-breakpoint';
-import { RenderHook } from '@/components/render-hook';
 import { FiltersTrigger } from '@/components/filters/filters-button';
-import type { CellEdit } from '@/components/columns/cell-write';
-import { ColumnCell, isEditableColumn } from '@/components/columns/column-cell';
+import { AliasedIcon } from '@/components/icon';
+import { RenderHook } from '@/components/render-hook';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
+import { useListQuery } from '@/hooks/use-list-query';
 import { useRowNavigation } from '@/hooks/use-row-navigation';
+import { usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-table-scrolling';
 import { useTranslator } from '@/lib/i18n';
 import { listFeatures, type ClientTable, type ListFeatures } from '@/lib/table-features';
 
@@ -133,11 +121,6 @@ const RowExpansion = lazy(() =>
         default: module.RowExpansion,
     })),
 );
-const HeaderTooltip = lazy(() =>
-    import('@/components/data-table-header-tooltip').then((module) => ({
-        default: module.DataTableHeaderTooltip,
-    })),
-);
 const ExpandToggle = lazy(() =>
     import('@/components/data-table-row').then((module) => ({
         default: module.ExpandToggle,
@@ -153,12 +136,6 @@ const FiltersPanel = lazy(() =>
 const DataTableTabs = lazy(() =>
     import('@/components/data-table-tabs').then((module) => ({
         default: module.DataTableTabs,
-    })),
-);
-// A grouped list's group rows load with the first list that has groups.
-const DataTableGroupRow = lazy(() =>
-    import('@/components/data-table-group-row').then((module) => ({
-        default: module.DataTableGroupRow,
     })),
 );
 const DataTableGroupHeading = lazy(() =>
@@ -267,58 +244,15 @@ type Props = {
      */
     renderExpansion?: (record: ResourceRecord) => ReactNode;
 };
-type Params = Record<string, FilterValue | number | undefined>;
-
-/** The props that change with the list's query: its records, and what they allow. */
-export const RECORD_PROPS = [
-    'records',
-    'groups',
-    'can',
-    'recordUrls',
-    'recordActions',
-    'bulkActions',
-    'recordVersions',
-    'filterIndicators',
-    'searchCapped',
-];
-
-/** How often a live list polls in a panel that no Reverb server reaches, in milliseconds. */
-const LIVE_POLLING = 15_000;
-
-/** The filter key under which the query carries the open tab, which the query string names `tab`. */
-const TAB = 'tab';
-
-/** The query string's group, which an empty value sends to turn a default group off. */
-const GROUP = 'group';
-
-/** The name under which the inputs' searches hold the list's own, beside each column's that searches on its own. */
-const LIST_SEARCH = '';
-
-/** Whether two sets of searches search the same, a blank search counting as none. */
-function sameSearches(a: Record<string, string>, b: Record<string, string>) {
-    return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((name) => (a[name] ?? '') === (b[name] ?? ''));
-}
-
-/** The rows a list that is loading its first records shows. */
-const SKELETON_ROWS = 5;
-
-/** The selection and actions columns, which stay first and last whatever the viewer's layout. */
-const SELECT = 'select';
-const EXPAND = 'expand';
-const ACTIONS = 'actions';
-/** The selection column's width in pixels, where a pinned column after it starts. */
-const SELECT_WIDTH = 40;
 
 /** The container size of a table from which its rows' actions show their labels beside their icons. */
 const ROW_ACTIONS_LABELED_FROM: ContainerSize = '4xl';
 
 /** The rows that a list's first render shows, which the rest follow in a render of their own (React's deferred value). */
 const EAGER_ROWS = 20;
-/**
- * How long, in milliseconds, the records of the table's last visit stay before their summary is announced, so that
- * quick changes, such as paging through, are read once.
- */
-const ANNOUNCE_DELAY = 500;
+
+/** How often a live list polls in a panel that no Reverb server reaches, in milliseconds. */
+const LIVE_POLLING = 15_000;
 
 const NO_RECORD_URLS: RecordUrls = {};
 const NO_RECORD_ACTIONS: RecordActionStates = {};
@@ -327,49 +261,6 @@ const NO_BULK_ACTIONS: BulkActionNames = {};
 const NO_RECORD_VERSIONS: RecordVersions = {};
 const NO_QUERY_PROPS: string[] = [];
 const NO_ACTIONS: ActionItem[] = [];
-
-/**
- * The selection column's cells, `SELECT_WIDTH` wide at least, which a squeezed table keeps. A checkbox is smaller than
- * WCAG's 24px target, so the cell keeps that much space clear around it, up to the next cell, whose sort button reaches
- * into the cell's own padding and where a click on a row follows its link.
- */
-const SELECT_CELL = 'w-10 min-w-10';
-
-const ALIGNMENTS: Record<Alignment, string> = {
-    start: 'text-start',
-    center: 'text-center',
-    end: 'text-end',
-};
-
-const TITLE_ALIGNMENTS: Record<Alignment, string | undefined> = {
-    start: undefined,
-    center: 'mx-auto',
-    end: 'ms-auto',
-};
-
-const VERTICAL_ALIGNMENTS: Record<VerticalAlignment, string> = {
-    start: 'align-top',
-    center: 'align-middle',
-    end: 'align-bottom',
-};
-
-/** The cells of a table with borders between its columns. */
-const COLUMN_BORDERS = '[&_td:not(:last-child)]:border-e [&_th:not(:last-child)]:border-e';
-
-/** A column shown from a container size up is hidden in a narrower table. */
-const VISIBLE_FROM: Record<ContainerSize, string> = {
-    xs: 'hidden @xs:table-cell',
-    sm: 'hidden @sm:table-cell',
-    md: 'hidden @md:table-cell',
-    lg: 'hidden @lg:table-cell',
-    xl: 'hidden @xl:table-cell',
-    '2xl': 'hidden @2xl:table-cell',
-    '3xl': 'hidden @3xl:table-cell',
-    '4xl': 'hidden @4xl:table-cell',
-    '5xl': 'hidden @5xl:table-cell',
-    '6xl': 'hidden @6xl:table-cell',
-    '7xl': 'hidden @7xl:table-cell',
-};
 
 /**
  * A list's table. A client-side table, `clientSide` in its schema, sorts and searches its records in the browser once
@@ -452,18 +343,6 @@ function ListTable({
         records.data.some((record) => readers.some((action) => recordActions[key(record)]?.[action.name]));
     const isSelectable = (record: ResourceRecord) => readsSelection || Object.hasOwn(bulkActions, key(record));
     const selectable = records.data.some(isSelectable);
-    // The searches as the inputs hold them: the list's, under no name, and each column's that searches on its own.
-    const querySearches = useMemo(
-        (): Record<string, string> => ({
-            ...query.searchColumns,
-            [LIST_SEARCH]: query.search ?? '',
-        }),
-        [query.search, query.searchColumns],
-    );
-    const [searches, setSearches] = useState<Record<string, string>>(querySearches);
-    // The searches the list was last visited with, which the inputs follow when a visit changes them.
-    const searched = useRef(querySearches);
-    const [loading, setLoading] = useState(false);
     const { [TAB]: tabValue, ...filters } = query.filters;
     const tabs = resource.table.tabs ?? [];
     const tab = typeof tabValue === 'string' ? tabValue : (resource.table.defaultTab ?? tabs[0]?.name);
@@ -501,10 +380,6 @@ function ListTable({
     // own, with its density.
     const layoutKey = userStorageKey('layout', { auth, panel }, `${base}${embedded ? `:${embedded.namespace}` : ''}`);
     const density = resource.table.density ?? undefined;
-    const tableLayout = useMemo(
-        () => defaultLayout(resource.table.columns, density),
-        [resource.table.columns, density],
-    );
     const [layout, setLayout] = useState(() => readLayout(layoutKey, resource.table.columns, density));
     useEffect(() => writeLayout(layoutKey, layout), [layoutKey, layout]);
     // The columns the viewer shows, in their order, of which the one that names each row holds its link.
@@ -559,128 +434,18 @@ function ListTable({
     const widthOf = (id: string) =>
         tableElement.current?.querySelector<HTMLElement>(`th[data-column="${CSS.escape(id)}"]`)?.offsetWidth;
 
-    // The schema and `canCreate` don't change with the query; the abilities, URLs and actions belong to the records.
-    // An embedded table is one prop of its page, which holds all of them.
-    const visitOptions = {
-        preserveState: true,
-        preserveScroll: true,
-        replace: true,
-        only: embedded ? [embedded.prop] : [...RECORD_PROPS, 'query', ...queryProps],
-        // A visit of its own starts the pages of a list that scrolls infinitely again, rather than joining them.
-        reset: infinite ? RECORD_PROPS : undefined,
-        onStart: () => setLoading(true),
-        onFinish: () => setLoading(false),
-    };
-
-    /** The query string of `next`'s searches, each column's that is blank sending none. */
-    const searchParams = (next: Record<string, string>): Params =>
-        Object.fromEntries(
-            Object.entries(next).map(([name, value]) => [
-                name === LIST_SEARCH ? 'search' : `search_columns[${name}]`,
-                value || undefined,
-            ]),
-        );
-
-    /**
-     * The list's query string with `changes`, filtered by `next`. A list whose filters the user cleared sends an empty
-     * `filter[]`, as the filters' defaults would filter it otherwise; `defaults` sends none, to filter it by them again.
-     */
-    const listParams = (changes: Params, next = filters, defaults = false): Params => {
-        const cleared = !defaults && !Object.keys(next).length && resource.table.filters.some(hasDefault);
-        const params: Params = {
-            ...searchParams(querySearches),
-            sort: sortParam(query.sort),
-            [GROUP]: groupParam(resource.table, query.group),
-            page: query.page ?? undefined,
-            per_page: query.perPage ?? undefined,
-            tab: tabs.length ? tab : undefined,
-            ...Object.fromEntries(Object.entries(next).map(([name, value]) => [`filter[${name}]`, value])),
-            ...changes,
-        };
-        const data = Object.fromEntries(
-            Object.entries(params).filter(([name, value]) => value !== undefined && (value !== '' || name === GROUP)),
-        );
-        return cleared ? { ...data, 'filter[]': '' } : data;
-    };
-
-    // A visit of the table's own, after a search, a filter, a tab, a page or a sort, announces the summary of the
-    // records it brings, which a screen reader otherwise doesn't hear of (WCAG 2.2 SC 4.1.3).
-    const announcing = useRef(false);
-    useEffect(() => {
-        if (!announcing.current) return;
-        const timer = setTimeout(() => {
-            announcing.current = false;
-            announce(paginationSummary(records, t, cappedTotal(records, resource.table.countLimit, searchCapped)));
-        }, ANNOUNCE_DELAY);
-        return () => clearTimeout(timer);
-    }, [records]);
-
-    /** Visits the list with `changes` to its query string, filtered by `next`, as `listParams` builds it. */
-    const visit = (changes: Params, next = filters, defaults = false) => {
-        announcing.current = true;
-        const state = listParams(changes, next, defaults);
-        if (embedded)
-            router.get(withoutNamespace(embedded.namespace), namespaced(embedded.namespace, state), visitOptions);
-        else router.get(base, state, visitOptions);
-    };
-
-    /**
-     * Shows a sort or a search of a client-side table, which the browser applies itself, in the list's address and its
-     * `query` prop, without a request.
-     */
-    const showQuery = (changes: Params, next: Partial<TableQuery>) => client?.show(base, listParams(changes), next);
-
-    const sortBy = (sort: string | undefined) =>
-        clientSide ? showQuery({ sort }, { sort: sortLevels(sort) }) : visit({ sort, page: undefined });
-
-    const applyFilters = (next: Record<string, FilterValue>) => visit({ page: undefined }, next);
-    const changeFilter = (name: string, value: FilterValue | undefined) => {
-        const next = { ...filters };
-        if (value === undefined) delete next[name];
-        else next[name] = value;
-        applyFilters(next);
-    };
-
-    const reset = () => {
-        const cleared = Object.fromEntries(Object.keys(searches).map((name) => [name, '']));
-        searched.current = cleared;
-        setSearches(cleared);
-        visit({ ...searchParams(cleared), page: undefined }, {}, true);
-    };
-
-    /** Searches what the inputs hold, unless the list was last visited with it. */
-    const commitSearch = (next = searches) => {
-        if (sameSearches(next, searched.current)) return;
-        searched.current = next;
-        if (!clientSide) return visit({ ...searchParams(next), page: undefined });
-        const { [LIST_SEARCH]: search, ...columns } = next;
-        showQuery(searchParams(next), {
-            search: search || null,
-            searchColumns: Object.fromEntries(Object.entries(columns).filter(([, value]) => value)),
-        });
-    };
-
-    useEffect(() => {
-        if (sameSearches(querySearches, searched.current)) return;
-        searched.current = querySearches;
-        setSearches(querySearches);
-    }, [querySearches]);
-
-    // The inputs search as the user types, once they have been still for the table's debounce, unless the table
-    // searches as an input loses the focus.
-    const debounce = searchDebounce(resource.table);
-    useEffect(() => {
-        if (resource.table.searchOnBlur || sameSearches(searches, searched.current)) return;
-        const timer = setTimeout(() => commitSearch(searches), debounce);
-        return () => clearTimeout(timer);
-    }, [searches]);
-    const searchInput = (name: string) => ({
-        value: searches[name] ?? '',
-        onValueChange: (value: string) => setSearches((current) => ({ ...current, [name]: value })),
-        onBlur: resource.table.searchOnBlur ? () => commitSearch() : undefined,
-        onKeyDown: resource.table.searchOnBlur
-            ? (event: KeyboardEvent<HTMLInputElement>) => event.key === 'Enter' && commitSearch()
-            : undefined,
+    const { loading, visit, visitOptions, sortBy, applyFilters, changeFilter, reset, searchInput } = useListQuery({
+        resource,
+        base,
+        query,
+        records,
+        searchCapped,
+        filters,
+        tab,
+        embedded,
+        queryProps,
+        client,
+        infinite,
     });
 
     // A list that polls reloads its records alone, so its query, and with it the selection, stays. It pauses while a
@@ -690,28 +455,6 @@ function ListTable({
     const live = !embedded ? resource.table.live : undefined;
     const polling = resource.table.pollingInterval ?? (live && !panel.broadcasting ? LIVE_POLLING : undefined);
     const scrolledOn = infinite && records.data.length > records.per_page;
-
-    // The browser remembers the user's last query of the list, which a visit from another page to the list without
-    // one, such as from the sidebar or after a save or a delete, returns to (D22). A list that the browser loads by its
-    // address shows what the address says. An embedded table's state is its page's, which the page's address holds,
-    // and a table without query persistence forgets its query, as one that searches readers' emails must.
-    const listKey = userStorageKey('list', { auth, panel }, base);
-    const restored = useRef(false);
-    useEffect(() => {
-        if (embedded) return;
-        if (resource.table.withoutQueryPersistence) return removeStorage(listKey);
-        const current = window.location.search.slice(1);
-        if (!restored.current) {
-            restored.current = true;
-            const loaded = isDocumentLoad();
-            const stored = readStorage(listKey);
-            if (current === '' && stored && !loaded) {
-                router.visit(`${base}?${stored}`, visitOptions);
-                return;
-            }
-        }
-        writeStorage(listKey, withoutCarriedTotal(current));
-    }, [query]);
 
     // The column definitions change with the schema alone: what a cell needs from the records of a visit, their
     // links and actions, it reads from `RowsContext`, so a visit renders the new rows without rebuilding the columns.
@@ -849,49 +592,6 @@ function ListTable({
             })),
     });
 
-    /** The width that a column keeps whatever its content: the one the viewer gave it, or kept as they pinned it. */
-    const fixedWidth = (column: TableColumn) =>
-        layout.columnSizing[column.id] !== undefined ? column.getSize() : undefined;
-    const cellStyle = (column: TableColumn): CSSProperties | undefined => {
-        const width = fixedWidth(column);
-        const own = schemaColumns.get(column.id)?.width;
-        return {
-            ...(width === undefined ? (own ? { width: own } : {}) : { width, minWidth: width }),
-            ...pinnedInset(column),
-        };
-    };
-    const startEdge = table.getStartVisibleLeafColumns().at(-1)?.id;
-    const endEdge = table.getEndVisibleLeafColumns()[0]?.id;
-    /** The attributes of a pinned column's cells, which mark it and its side, and the edge of the pinned ones. */
-    const pinnedProps = (column: TableColumn) => {
-        const side = column.getIsPinned();
-        if (!side) return {};
-        const edge = column.id === startEdge ? 'start' : column.id === endEdge ? 'end' : undefined;
-        return {
-            'data-pinned': side,
-            'data-pin-index': column.getPinnedIndex(),
-            'data-pin-edge': edge,
-        };
-    };
-    /**
-     * A pinned column's cells stay in view as the rest scroll under them, on a surface of their own, and the last of
-     * those at the start, or the first of those at the end, casts a shadow over them while there are some.
-     */
-    const pinnedClassName = (column: TableColumn, layer: string, surface: string) => {
-        const side = column.getIsPinned();
-        if (!side) return undefined;
-        const edge = column.id === startEdge ? 'start' : column.id === endEdge ? 'end' : undefined;
-        return cn('sticky', layer, surface, edge && PIN_EDGE[edge]);
-    };
-    const cellClassName = (column: TableColumn) =>
-        column.id === ACTIONS
-            ? 'w-px text-end whitespace-nowrap'
-            : column.id === SELECT
-              ? SELECT_CELL
-              : column.id === EXPAND
-                ? 'w-10 pe-0'
-                : cn(columnClassName(schemaColumns.get(column.id)), verticalAlignment(schemaColumns.get(column.id)));
-
     // The rows' actions take the same slots on every row, which a slot keeps that any row of the page fills. Edit and
     // View only show inline where no row opens its record, as in a table `without_record_url`.
     const rowsOpenRecords = records.data.some((record) => rowTarget(record) !== null);
@@ -928,6 +628,13 @@ function ListTable({
     // The rows' versions as the latest visit sent them, which a write that waited for another sends.
     const versions = useRef(recordVersions);
     versions.current = recordVersions;
+    const expansionId = (rowKey: string) => `${tableId}-expansion-${encodeURIComponent(rowKey)}`;
+    const rowsByKey = new Map(shownRows.map((row) => [row.id, row]));
+    /** Whether a click on the row of `record` does something besides following its link. */
+    const clicks = (record: ResourceRecord, canSelect: boolean) =>
+        (recordClick === 'select' && canSelect) ||
+        (recordClick === 'expand' && expands) ||
+        (recordClick === 'preview' && !embedded && allows(record, 'view'));
     const rowsContext: RowsContextValue = {
         target: rowTarget,
         selectRow: (id, selected, range) =>
@@ -987,47 +694,38 @@ function ListTable({
                 tableProp={embedded?.prop}
             />
         ),
-    };
-
-    const expansionId = (rowKey: string) => `${tableId}-expansion-${encodeURIComponent(rowKey)}`;
-    /** The expansion of the row of `record`: the page's own, or the entries of the table's infolist. */
-    const expansionOf = (record: ResourceRecord, rowKey: string) =>
-        renderExpansion ? (
-            <div id={expansionId(rowKey)}>{renderExpansion(record)}</div>
-        ) : (
-            expansion && (
-                <Suspense>
-                    <RowExpansion
-                        id={expansionId(rowKey)}
-                        infolist={expansion}
-                        url={base}
-                        recordKey={rowKey}
-                        title={recordTitle(resource, record)}
-                    />
-                </Suspense>
-            )
-        );
-    /** Whether a click on the row of `record` does something besides following its link: what `clickRow` does. */
-    const clicks = (record: ResourceRecord, canSelect: boolean) =>
-        (recordClick === 'select' && canSelect) ||
-        (recordClick === 'expand' && expands) ||
-        (recordClick === 'preview' && !embedded && allows(record, 'view'));
-    /**
-     * What a press, a release or a click on a row does, as the table's `record_click` says: it follows the row's link
-     * by default, or selects the row, expands it, or previews its record in a modal.
-     */
-    const clickRow = (event: ReactMouseEvent<HTMLElement>, record: ResourceRecord, toggleSelected: () => void) => {
-        if (recordClick === 'page') return forwardToRowLink(event);
-        if (event.type !== 'click' || !isRowClick(event) || !clicks(record, true)) return;
-        if (recordClick === 'select') toggleSelected();
-        else if (recordClick === 'expand') toggleExpanded(key(record));
-        else setPreview({ url: recordUrl(base, resource, record), open: true });
-    };
-    /** The tint of a row: its record's color, or else every other row's in a striped table. */
-    const rowTint = (record: ResourceRecord, index: number) => {
-        const color = recordColor(record);
-        if (color) return colorClass(color, 'tint');
-        return resource.table.striped && index % 2 === 1 ? 'bg-inset' : undefined;
+        expands,
+        expansion: (record, rowKey) =>
+            expanded[rowKey] &&
+            (renderExpansion ? (
+                <div id={expansionId(rowKey)}>{renderExpansion(record)}</div>
+            ) : (
+                expansion && (
+                    <Suspense>
+                        <RowExpansion
+                            id={expansionId(rowKey)}
+                            infolist={expansion}
+                            url={base}
+                            recordKey={rowKey}
+                            title={recordTitle(resource, record)}
+                        />
+                    </Suspense>
+                )
+            )),
+        row: (record) => rowsByKey.get(key(record)),
+        tint: (record, index) => {
+            const color = recordColor(record);
+            if (color) return colorClass(color, 'tint');
+            return resource.table.striped && index % 2 === 1 ? 'bg-inset' : undefined;
+        },
+        clicks,
+        click: (event, record, toggleSelected) => {
+            if (recordClick === 'page') return forwardToRowLink(event);
+            if (event.type !== 'click' || !isRowClick(event) || !clicks(record, true)) return;
+            if (recordClick === 'select') toggleSelected();
+            else if (recordClick === 'expand') toggleExpanded(key(record));
+            else setPreview({ url: recordUrl(base, resource, record), open: true });
+        },
     };
 
     const narrowed = !!query.search || Object.keys(query.searchColumns).length > 0 || Object.keys(filters).length > 0;
@@ -1044,7 +742,7 @@ function ListTable({
     const sortable = shownColumns.some((column) => column.sortable);
     const managesColumns = resource.table.columns.some((column) => column.toggleable);
     const keepsViews = !!savedViews && !embedded;
-    const hasView = sortable || tableGroups.length > 0 || managesColumns || keepsViews;
+    const hasView = sortable || !!resource.table.groups?.length || managesColumns || keepsViews;
     const [viewOpen, setViewOpen] = useState<'narrow' | 'wide' | null>(null);
     // While records are selected, the selection bar takes the toolbar's place.
     const selecting = selection.allMatching || selected.length > 0;
@@ -1059,39 +757,14 @@ function ListTable({
     };
     // The filters' place while their controls load: a row of them, as tall as a filter's label and control.
     const filtersLoading = <Skeleton aria-hidden="true" className="h-16 w-full" />;
-    const visibleColumns = table.getVisibleLeafColumns().length;
-    const rowsByKey = new Map(shownRows.map((row) => [row.id, row]));
-    const emptyActions = actionsOf(headerActions)
-        .filter((action) => resource.table.emptyStateActions?.includes(action.name))
-        // The page's header holds the actions' shortcuts.
-        .map((action) => ({ ...action, keyBindings: undefined }));
-
-    // The heading over each group of columns, which spans its columns that show side by side, and a cell over each
-    // column outside a group, which keeps its place among the pinned ones.
-    const columnGroups = new Map(
-        (resource.table.columnGroups ?? []).flatMap((group) => group.columns.map((name) => [name, group] as const)),
-    );
-    const groupSpans: GroupSpan[] = [];
-    if (columnGroups.size > 0 && !cards) {
-        for (const { column } of table.getHeaderGroups()[0]?.headers ?? []) {
-            const group = columnGroups.get(column.id);
-            const last = groupSpans.at(-1);
-            if (group && last?.group === group) last.columns += 1;
-            else groupSpans.push({ id: column.id, group, column, columns: 1 });
-        }
-    }
-
     const empty = (
         <Suspense>
             <DataTableEmpty
                 resource={resource}
                 narrowed={narrowed}
                 createUrl={canCreate && !embedded && !editInModal ? `${base}/create` : null}
-                actions={
-                    emptyActions.length > 0 && (
-                        <ResourceHeaderActions resource={resource} actions={emptyActions} states={toolbarStates} />
-                    )
-                }
+                headerActions={headerActions}
+                states={toolbarStates}
                 onReset={reset}
             />
         </Suspense>
@@ -1138,26 +811,13 @@ function ListTable({
             <PopoverContent align="end" className="responsive-dialog w-80 max-w-(--available-width) p-4">
                 <Suspense fallback={<Skeleton aria-hidden="true" className="h-32 w-full" />}>
                     <DataTableView
+                        table={resource.table}
                         columns={shownColumns}
                         sort={query.sort}
-                        defaultSort={defaultLevels(resource.table)}
                         onSort={sortBy}
-                        groups={tableGroups}
                         group={query.group}
                         onGroup={(group) => visit({ [GROUP]: groupParam(resource.table, group), page: undefined })}
-                        columnManager={
-                            managesColumns
-                                ? {
-                                      columns: resource.table.columns,
-                                      layout,
-                                      defaultLayout: tableLayout,
-                                      managerLayout: resource.table.columnManagerLayout ?? undefined,
-                                      managerColumns: resource.table.columnManagerColumns ?? undefined,
-                                      measure: widthOf,
-                                      onApply: setLayout,
-                                  }
-                                : undefined
-                        }
+                        columnManager={managesColumns ? { layout, measure: widthOf, onApply: setLayout } : undefined}
                         savedViews={
                             keepsViews && savedViews
                                 ? {
@@ -1318,41 +978,6 @@ function ListTable({
                                                 layout={columnsLayout}
                                                 grid={resource.table.contentGrid}
                                                 linkColumn={linkColumn}
-                                                cell={(column, record) => (
-                                                    <DataCell
-                                                        column={column}
-                                                        value={record[column.name]}
-                                                        record={record}
-                                                    />
-                                                )}
-                                                leading={(record) => {
-                                                    const row = rowsByKey.get(key(record));
-                                                    return row?.getCanSelect() ? <SelectRowCheckbox row={row} /> : null;
-                                                }}
-                                                trailing={(record) => (
-                                                    <>
-                                                        {expands && rowsContext.expandToggle(record)}
-                                                        {rowsContext.actions(record)}
-                                                    </>
-                                                )}
-                                                below={(record) =>
-                                                    expanded[key(record)] && expansionOf(record, key(record))
-                                                }
-                                                cardProps={(record) => {
-                                                    const row = rowsByKey.get(key(record));
-                                                    return {
-                                                        'data-state': row?.getIsSelected() ? 'selected' : undefined,
-                                                        className: cn(
-                                                            rowTint(record, 0),
-                                                            clicks(record, !!row?.getCanSelect()) && 'cursor-pointer',
-                                                        ),
-                                                    };
-                                                }}
-                                                onClick={(event, record) =>
-                                                    clickRow(event, record, () =>
-                                                        rowsByKey.get(key(record))?.toggleSelected(),
-                                                    )
-                                                }
                                                 loading={loading}
                                             />
                                         )}
@@ -1366,260 +991,24 @@ function ListTable({
                         )}
                     </RowsContext>
                 ) : (
-                    /*
-                     * Its own stacking context, which keeps the pinned cells and the header under the page's top bar,
-                     * and the container whose size shows the columns that show from one.
-                     */
-                    <div
-                        ref={frame}
-                        data-halogen-density={layout.density}
-                        className="group/table @container relative isolate overflow-hidden rounded-lg border"
-                    >
-                        {!startEdge && <ScrollShadow side="start" />}
-                        {!endEdge && <ScrollShadow side="end" />}
-                        <Table
-                            ref={tableRef}
-                            aria-busy={loading}
-                            className={cn(resource.table.columnBorders && COLUMN_BORDERS)}
-                        >
-                            {/* Named for assistive technology, and where the focus lands when no row is left to take it. */}
-                            <caption tabIndex={-1} className="sr-only">
-                                {heading ?? resource.navigationLabel}
-                            </caption>
-                            <TableHeader ref={head} className="relative z-2 bg-muted">
-                                {groupSpans.length > 0 && (
-                                    <TableRow className="hover:bg-transparent">
-                                        {groupSpans.map((span) =>
-                                            span.group ? (
-                                                <TableHead
-                                                    key={span.id}
-                                                    colSpan={span.columns}
-                                                    scope="colgroup"
-                                                    className={cn(
-                                                        'border-b',
-                                                        ALIGNMENTS[span.group.alignment ?? 'center'],
-                                                        span.group.wrapHeader && 'whitespace-normal',
-                                                    )}
-                                                >
-                                                    {span.group.label}
-                                                </TableHead>
-                                            ) : (
-                                                <td
-                                                    key={span.id}
-                                                    aria-hidden
-                                                    {...pinnedProps(span.column)}
-                                                    className={pinnedClassName(span.column, 'z-1', 'bg-muted')}
-                                                    style={pinnedInset(span.column)}
-                                                />
-                                            ),
-                                        )}
-                                    </TableRow>
-                                )}
-                                {table.getHeaderGroups().map((group) => (
-                                    <TableRow key={group.id}>
-                                        {group.headers.map((header) => {
-                                            const column = schemaColumns.get(header.column.id);
-                                            const content = header.isPlaceholder ? null : header.column.getCanSort() ? (
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    className={column?.alignment === 'end' ? '-me-2' : '-ms-2'}
-                                                    onClick={header.column.getToggleSortingHandler()}
-                                                >
-                                                    <table.FlexRender header={header} />
-                                                    <SortIcon direction={header.column.getIsSorted()} />
-                                                    {/* Each level's place in the sort, for the eye: ARIA gives
-                                                `aria-sort` to one header at a time, the first level's. */}
-                                                    {sorting.length > 1 && header.column.getIsSorted() && (
-                                                        <span
-                                                            aria-hidden="true"
-                                                            className="text-xs text-muted-foreground tabular-nums"
-                                                        >
-                                                            {header.column.getSortIndex() + 1}
-                                                        </span>
-                                                    )}
-                                                </Button>
-                                            ) : (
-                                                <table.FlexRender header={header} />
-                                            );
-                                            return (
-                                                <TableHead
-                                                    key={header.id}
-                                                    data-column={column ? header.column.id : undefined}
-                                                    {...pinnedProps(header.column)}
-                                                    className={cn(
-                                                        header.column.id === SELECT
-                                                            ? SELECT_CELL
-                                                            : columnClassName(column),
-                                                        column?.wrapHeader && 'whitespace-normal',
-                                                        pinnedClassName(header.column, 'z-1', 'bg-muted'),
-                                                    )}
-                                                    style={cellStyle(header.column)}
-                                                    aria-sort={
-                                                        header.column.getCanSort()
-                                                            ? ariaSort(
-                                                                  header.column.getSortIndex() === 0 &&
-                                                                      header.column.getIsSorted(),
-                                                              )
-                                                            : undefined
-                                                    }
-                                                >
-                                                    <Fixed width={column && fixedWidth(header.column)}>
-                                                        {content}
-                                                        {column?.headerTooltip && (
-                                                            <Suspense>
-                                                                <HeaderTooltip text={column.headerTooltip} />
-                                                            </Suspense>
-                                                        )}
-                                                    </Fixed>
-                                                </TableHead>
-                                            );
-                                        })}
-                                    </TableRow>
-                                ))}
-                            </TableHeader>
-                            {/* While a visit loads the next records, the rows stay, dimmed, rather than jump to placeholders. */}
-                            <TableBody
-                                className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
-                                onKeyDown={navigation.onKeyDown}
-                            >
-                                <RowsContext value={rowsContext}>
-                                    {rows.length ? (
-                                        runs.map((run, runIndex) => (
-                                            <Fragment key={run.group ? groupId(run.group) : `rows-${runIndex}`}>
-                                                {run.group && (
-                                                    <Suspense
-                                                        fallback={
-                                                            <TableRow className="hover:bg-transparent">
-                                                                <TableCell
-                                                                    colSpan={visibleColumns}
-                                                                    className="h-10 bg-inset"
-                                                                >
-                                                                    {groupTitle(
-                                                                        run.group,
-                                                                        groupSpec,
-                                                                        t,
-                                                                        formattingLocale,
-                                                                    )}
-                                                                </TableCell>
-                                                            </TableRow>
-                                                        }
-                                                    >
-                                                        <DataTableGroupRow
-                                                            columns={visibleColumns}
-                                                            {...groupProps(run.group)}
-                                                        />
-                                                    </Suspense>
-                                                )}
-                                                {!isCollapsed(run.group) &&
-                                                    run.rows.map((row) => {
-                                                        const index = rowIndexes.get(row.id) ?? 0;
-                                                        const tint = rowTint(row.original, index);
-                                                        const shown = expands && expanded[row.id];
-                                                        return (
-                                                            <Fragment key={row.id}>
-                                                                {/* The row whose link was followed shows as chosen while its page loads.
-                                                The row takes the focus, which the arrow keys move along the rows. */}
-                                                                <TableRow
-                                                                    data-record-row=""
-                                                                    data-state={
-                                                                        row.getIsSelected() ? 'selected' : undefined
-                                                                    }
-                                                                    aria-selected={
-                                                                        row.getCanSelect()
-                                                                            ? row.getIsSelected()
-                                                                            : undefined
-                                                                    }
-                                                                    {...navigation.rowProps(index)}
-                                                                    onMouseDown={(event) =>
-                                                                        clickRow(event, row.original, () =>
-                                                                            row.toggleSelected(),
-                                                                        )
-                                                                    }
-                                                                    onMouseUp={(event) =>
-                                                                        clickRow(event, row.original, () =>
-                                                                            row.toggleSelected(),
-                                                                        )
-                                                                    }
-                                                                    onClick={(event) =>
-                                                                        clickRow(event, row.original, () =>
-                                                                            row.toggleSelected(),
-                                                                        )
-                                                                    }
-                                                                    // At least the density's row height.
-                                                                    className={cn(
-                                                                        'group/row h-row outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring has-[[data-row-link]]:cursor-pointer',
-                                                                        ROW_STATES,
-                                                                        tint,
-                                                                        clicks(row.original, row.getCanSelect()) &&
-                                                                            'cursor-pointer',
-                                                                    )}
-                                                                >
-                                                                    {row.getVisibleCells().map((cell) => (
-                                                                        <TableCell
-                                                                            key={cell.id}
-                                                                            data-column={
-                                                                                schemaColumns.has(cell.column.id)
-                                                                                    ? cell.column.id
-                                                                                    : undefined
-                                                                            }
-                                                                            {...pinnedProps(cell.column)}
-                                                                            className={cn(
-                                                                                cellClassName(cell.column),
-                                                                                pinnedClassName(
-                                                                                    cell.column,
-                                                                                    'z-1',
-                                                                                    cn(PINNED_CELL, tint),
-                                                                                ),
-                                                                            )}
-                                                                            style={cellStyle(cell.column)}
-                                                                        >
-                                                                            <Fixed
-                                                                                width={
-                                                                                    schemaColumns.has(cell.column.id)
-                                                                                        ? fixedWidth(cell.column)
-                                                                                        : undefined
-                                                                                }
-                                                                            >
-                                                                                <table.FlexRender cell={cell} />
-                                                                            </Fixed>
-                                                                        </TableCell>
-                                                                    ))}
-                                                                </TableRow>
-                                                                {shown && (
-                                                                    <TableRow className="hover:bg-transparent">
-                                                                        <TableCell
-                                                                            colSpan={visibleColumns}
-                                                                            className="p-0"
-                                                                        >
-                                                                            {expansionOf(row.original, row.id)}
-                                                                        </TableCell>
-                                                                    </TableRow>
-                                                                )}
-                                                            </Fragment>
-                                                        );
-                                                    })}
-                                            </Fragment>
-                                        ))
-                                    ) : loading ? (
-                                        <SkeletonRows
-                                            rows={SKELETON_ROWS}
-                                            columns={visibleColumns}
-                                            label={t('table.loading', {
-                                                label: resource.pluralModelLabel,
-                                            })}
-                                        />
-                                    ) : (
-                                        <TableRow className="hover:bg-transparent">
-                                            <TableCell colSpan={visibleColumns} className="whitespace-normal">
-                                                {empty}
-                                            </TableCell>
-                                        </TableRow>
-                                    )}
-                                </RowsContext>
-                            </TableBody>
-                        </Table>
-                    </div>
+                    <DataTableGrid
+                        table={table}
+                        resource={resource}
+                        layout={layout}
+                        schemaColumns={schemaColumns}
+                        runs={runs}
+                        multiSort={sorting.length > 1}
+                        loading={loading}
+                        frame={frame}
+                        head={head}
+                        tableRef={tableRef}
+                        rowsContext={rowsContext}
+                        navigation={navigation}
+                        rowIndexes={rowIndexes}
+                        groupProps={groupProps}
+                        isCollapsed={isCollapsed}
+                        empty={empty}
+                    />
                 ),
             )}
 
@@ -1721,505 +1110,4 @@ function ListTable({
             )}
         </div>
     );
-}
-
-/** A heading over a group of columns, or the cell over a column outside a group, in the header's first row. */
-type GroupSpan = {
-    id: string;
-    group: ColumnGroup | undefined;
-    column: TableColumn;
-    columns: number;
-};
-
-/** A column of the table, with its features. */
-type TableColumn = TanStackColumn<ListFeatures, ResourceRecord, unknown>;
-
-/**
- * A body row's surface in each of its states, opaque, which replaces the registry row's translucent hover and its grey
- * selection, so that the pinned cells can take it.
- */
-const ROW_STATES =
-    'hover:bg-inset has-aria-expanded:bg-inset data-[state=selected]:bg-primary-subtle has-[[data-loading]]:bg-primary-subtle';
-
-/**
- * The surface of a pinned body cell, which covers the cells that scroll under it: the page's, or its row's own while
- * the row is in one of `ROW_STATES`, so the whole row shows one state.
- */
-const PINNED_CELL =
-    'bg-background group-hover/row:bg-inherit group-has-aria-expanded/row:bg-inherit group-data-[state=selected]/row:bg-inherit group-has-[[data-loading]]/row:bg-inherit';
-
-/**
- * The shadow that the edge of the pinned columns casts on the side the others scroll under, while some are there: a
- * gradient beyond the cell, which follows the reading direction.
- */
-const PIN_EDGE = {
-    start: 'after:pointer-events-none after:absolute after:inset-y-0 after:start-full after:w-3 after:bg-linear-to-r after:from-overlay/25 after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-l group-data-[scrolled-start]/table:after:opacity-100',
-    end: 'after:pointer-events-none after:absolute after:inset-y-0 after:end-full after:w-3 after:bg-linear-to-l after:from-overlay/25 after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-r group-data-[scrolled-end]/table:after:opacity-100',
-};
-
-/**
- * The shadow at a side of a table that has no pinned columns there, while columns are scrolled out of view past it.
- */
-function ScrollShadow({ side }: { side: 'start' | 'end' }) {
-    return (
-        <div
-            aria-hidden
-            className={cn(
-                'pointer-events-none absolute inset-y-0 z-3 w-3 opacity-0 transition-opacity duration-(--duration-fast)',
-                side === 'start'
-                    ? 'start-0 bg-linear-to-r from-overlay/25 rtl:bg-linear-to-l group-data-[scrolled-start]/table:opacity-100'
-                    : 'end-0 bg-linear-to-l from-overlay/25 rtl:bg-linear-to-r group-data-[scrolled-end]/table:opacity-100',
-            )}
-        />
-    );
-}
-
-/** Where a pinned column's cells stick: past the pinned columns before them, which `usePinnedOffsets` measures. */
-function pinnedInset(column: TableColumn): CSSProperties {
-    const side = column.getIsPinned();
-    if (!side) return {};
-    const offset = `var(--pin-${side}-${column.getPinnedIndex()}, 0px)`;
-    return side === 'start' ? { insetInlineStart: offset } : { insetInlineEnd: offset };
-}
-
-/**
- * Measures where each pinned column of the table in `box` sticks, the widths of the pinned columns before it on its
- * side, into the box's `--pin-start-<index>` and `--pin-end-<index>` properties. The columns size to their content, so
- * their widths are only known once they render: a `ResizeObserver` on the box, its table and the pinned headers
- * measures them again as any of them changes, and a box mounted anew, as the table is after a lazy part above it
- * loads, is measured as it mounts. `key` names the pinned columns, whose change measures them anew.
- */
-function usePinnedOffsets(box: HTMLDivElement | null, key: string) {
-    useLayoutEffect(() => {
-        if (!box) return;
-        const measure = () => {
-            for (const side of ['start', 'end'] as const) {
-                const heads = [...box.querySelectorAll<HTMLElement>(`thead th[data-pinned="${side}"]`)];
-                if (side === 'end') heads.reverse();
-                let offset = 0;
-                for (const head of heads) {
-                    box.style.setProperty(`--pin-${side}-${head.dataset.pinIndex}`, `${offset}px`);
-                    offset += head.getBoundingClientRect().width;
-                }
-            }
-        };
-        const observer = new ResizeObserver(measure);
-        observer.observe(box);
-        if (box.firstElementChild) observer.observe(box.firstElementChild);
-        for (const head of box.querySelectorAll('thead th[data-pinned]')) observer.observe(head);
-        measure();
-        return () => observer.disconnect();
-    }, [box, key]);
-}
-
-/**
- * Keeps the header of the table in `box` in view as the page scrolls past the table, under the page's sticky top bar,
- * while the table scrolls sideways in the box, which a sticky header can't do: a sticky element sticks within its
- * nearest scrolling box, which the box is. The header moves down by as much as the table's top has gone under the
- * bar, and no further than the table's last row.
- */
-function useStickyHeader(box: HTMLDivElement | null, head: RefObject<HTMLTableSectionElement | null>) {
-    useEffect(() => {
-        const header = head.current;
-        if (!box || !header) return;
-        const bar = box.closest('main')?.querySelector<HTMLElement>(':scope > header');
-        let frame = 0;
-        const update = () => {
-            frame = 0;
-            const top = bar ? bar.getBoundingClientRect().bottom : 0;
-            const bounds = box.getBoundingClientRect();
-            const offset = Math.max(0, Math.min(top - bounds.top, bounds.height - header.offsetHeight));
-            header.style.transform = offset > 0 ? `translateY(${offset}px)` : '';
-        };
-        const schedule = () => {
-            frame ||= requestAnimationFrame(update);
-        };
-        // Any box that scrolls may move the table, so the capture of every scroll on the page.
-        window.addEventListener('scroll', schedule, {
-            capture: true,
-            passive: true,
-        });
-        window.addEventListener('resize', schedule, { passive: true });
-        update();
-        return () => {
-            cancelAnimationFrame(frame);
-            window.removeEventListener('scroll', schedule, { capture: true });
-            window.removeEventListener('resize', schedule);
-        };
-    }, [box]);
-}
-
-/**
- * Marks `frame` with `data-scrolled-start` while the table in `box` has columns scrolled out of view at its start, and
- * `data-scrolled-end` at its end, which show the shadows over the columns that scroll. A `ResizeObserver` on the box
- * and its table updates them as either changes, and a box mounted anew is measured as it mounts. The scroll position
- * is negative from the start in a right-to-left page.
- */
-function useScrollEdges(frame: RefObject<HTMLDivElement | null>, box: HTMLDivElement | null) {
-    useEffect(() => {
-        const edges = frame.current;
-        if (!box || !edges) return;
-        const update = () => {
-            const scrolled = Math.abs(box.scrollLeft);
-            edges.toggleAttribute('data-scrolled-start', scrolled > 0);
-            edges.toggleAttribute('data-scrolled-end', scrolled + box.clientWidth < box.scrollWidth - 1);
-        };
-        const observer = new ResizeObserver(update);
-        observer.observe(box);
-        if (box.firstElementChild) observer.observe(box.firstElementChild);
-        box.addEventListener('scroll', update, { passive: true });
-        update();
-        return () => {
-            observer.disconnect();
-            box.removeEventListener('scroll', update);
-        };
-    }, [box]);
-}
-
-/** What a row's cells need beyond their column and record, which changes with each visit while the columns don't. */
-type RowsContextValue = {
-    target: (record: ResourceRecord) => RowTarget | null;
-    /** Selects or deselects the row `id`, or with `range`, the rows from the one clicked last to it, as a shift-click does. */
-    selectRow: (id: string, selected: boolean, range: boolean) => void;
-    /** The column whose cells hold their rows' links (see `rowLinkColumn`). */
-    linkColumn: string | undefined;
-    /** The column of the rows' titles, which stays in view as the others scroll, at a width that leaves them room. */
-    title: string | undefined;
-    actions: (record: ResourceRecord) => ReactNode;
-    panelPath: string;
-    /** Whether the rows' links take the focus themselves, as a card's do, which has no row to take it. */
-    focusableLinks: boolean;
-    /** Whether the rows' links open in a new tab. */
-    newTab: boolean;
-    /** Where an editable column's cell of `record` writes, or `null` where the user may not change the record. */
-    edit: (record: ResourceRecord, column: Column) => CellEdit | null;
-    /** The record action named `name` that a click on a column's value runs, unless the record doesn't offer it. */
-    columnAction: (
-        record: ResourceRecord,
-        name: string,
-    ) => { label: string; run: (trigger: HTMLElement) => void } | null;
-    expandToggle: (record: ResourceRecord) => ReactNode;
-};
-const RowsContext = createContext<RowsContextValue | null>(null);
-
-/**
- * A cell of a schema column, which holds the link to its row's page in the row's link column. The row takes the focus,
- * and Enter on it follows the link, as a click elsewhere in the row does. A column's value that runs an action is that
- * action's button, and a column `without_click` keeps a click on it from doing what a click on its row does.
- */
-function DataCell({ column, value, record }: { column: Column; value: unknown; record: ResourceRecord }) {
-    const rows = use(RowsContext)!;
-    const target = rows.target(record);
-    const action = typeof column.action === 'string' ? rows.columnAction(record, column.action) : null;
-    const wrap = action
-        ? (content: ReactNode) => (
-              <button
-                  type="button"
-                  className="cursor-pointer rounded-sm text-start hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  onClick={(event) => action.run(event.currentTarget)}
-              >
-                  {content}
-                  <span className="sr-only">: {action.label}</span>
-              </button>
-          )
-        : target && column.name === rows.linkColumn
-          ? (content: ReactNode) => (
-                <RowLink
-                    target={target}
-                    panelPath={rows.panelPath}
-                    focusable={rows.focusableLinks}
-                    newTab={rows.newTab}
-                >
-                    {content}
-                </RowLink>
-            )
-          : undefined;
-    const editable = isEditableColumn(column);
-    const cell = (
-        <ColumnCell
-            column={column}
-            value={value}
-            record={record}
-            link={wrap}
-            edit={editable ? rows.edit(record, column) : undefined}
-        />
-    );
-    const kept = column.withoutClick === true || editable ? <div data-without-click="">{cell}</div> : cell;
-    if (column.name !== rows.title) return kept;
-    // The title's width keeps to the side of the cell that the column aligns its content to, as its header does.
-    return (
-        <div className={cn('max-w-48 truncate @3xl:max-w-80', TITLE_ALIGNMENTS[column.alignment ?? 'start'])}>
-            {kept}
-        </div>
-    );
-}
-
-function ActionsCell({ record }: { record: ResourceRecord }) {
-    return use(RowsContext)!.actions(record);
-}
-
-function ExpandCell({ record }: { record: ResourceRecord }) {
-    return use(RowsContext)!.expandToggle(record);
-}
-
-type SelectableTable = {
-    getIsAllPageRowsSelected: () => boolean;
-    getIsSomePageRowsSelected: () => boolean;
-    toggleAllPageRowsSelected: (value?: boolean) => void;
-};
-type SelectableRow = {
-    id: string;
-    getIsSelected: () => boolean;
-    toggleSelected: (value?: boolean) => void;
-};
-
-function SelectPageCheckbox({ table }: { table: SelectableTable }) {
-    const t = useTranslator();
-    const all = table.getIsAllPageRowsSelected();
-    return (
-        <Checkbox
-            aria-label={t('table.selection.select_page')}
-            checked={all || (table.getIsSomePageRowsSelected() && 'indeterminate')}
-            onCheckedChange={(checked) => table.toggleAllPageRowsSelected(checked === true)}
-        />
-    );
-}
-
-/** A row's checkbox, which a shift-click turns into a range's, from the row clicked last. */
-function SelectRowCheckbox({ row }: { row: SelectableRow }) {
-    const t = useTranslator();
-    const rows = use(RowsContext)!;
-    return (
-        <Checkbox
-            aria-label={t('table.selection.select_row')}
-            checked={row.getIsSelected()}
-            onCheckedChange={(checked, details) =>
-                rows.selectRow(row.id, checked === true, isShiftEvent(details.event))
-            }
-        />
-    );
-}
-
-function isShiftEvent(event: Event | undefined) {
-    return event instanceof MouseEvent || event instanceof KeyboardEvent ? event.shiftKey : false;
-}
-
-/** The horizontal padding of a cell, which a column's fixed width includes. */
-const CELL_PADDING = 24;
-
-/** A cell grows to fit its content, so the content of a column of a fixed width is cut at that width. */
-function Fixed({ width, children }: { width: number | undefined; children: ReactNode }) {
-    if (width === undefined) return children;
-    return (
-        <div className="truncate" style={{ maxWidth: width - CELL_PADDING }}>
-            {children}
-        </div>
-    );
-}
-
-/** Rows of placeholders in the place of the records, while a visit loads the list's next ones. */
-function SkeletonRows({ rows, columns, label }: { rows: number; columns: number; label: string }) {
-    return Array.from({ length: rows }, (_, row) => (
-        <TableRow key={row} aria-hidden={row > 0 ? true : undefined} className="hover:bg-transparent">
-            {Array.from({ length: columns }, (_, column) => (
-                <TableCell key={column}>
-                    <Skeleton className="h-4 w-full max-w-48" />
-                    {row === 0 && column === 0 && <span className="sr-only">{label}</span>}
-                </TableCell>
-            ))}
-        </TableRow>
-    ));
-}
-
-/** The page's address without the query string keys of the table under `namespace`, which a visit then sets. */
-function withoutNamespace(namespace: string) {
-    const url = new URL(window.location.href);
-    const kept = new URLSearchParams([...url.searchParams].filter(([key]) => !key.startsWith(`${namespace}[`)));
-    const query = kept.toString();
-    return query ? `${url.pathname}?${query}` : url.pathname;
-}
-
-/** A table's query string keys under `namespace`: `page` is `posts[page]`, and `filter[status]` `posts[filter][status]`. */
-function namespaced(namespace: string, params: Params) {
-    return Object.fromEntries(
-        Object.entries(params).map(([key, value]) => {
-            const bracket = key.indexOf('[');
-            const [name, rest] = bracket < 0 ? [key, ''] : [key.slice(0, bracket), key.slice(bracket)];
-            return [`${namespace}[${name}]${rest}`, value];
-        }),
-    );
-}
-
-/** Whether a filter filters the list while its query string sets no filter. */
-function hasDefault(filter: Filter) {
-    return filter.default !== undefined;
-}
-
-/** Whether no list has rendered since the browser loaded the document. */
-let firstList = true;
-
-/**
- * Whether the list renders as the page that the browser loaded, rather than after a visit from another page. Only
- * the first list that renders after the load can be.
- */
-function isDocumentLoad() {
-    const [load] = performance.getEntriesByType('navigation');
-    const loaded = firstList && load?.name === window.location.href;
-    firstList = false;
-    return loaded;
-}
-
-/**
- * The classes of a column's header and cells: its alignment, from which container size it shows, and the width that a
- * column that grows takes from the others.
- */
-function columnClassName(column: Column | undefined) {
-    if (!column) return undefined;
-    return cn(
-        column.alignment && ALIGNMENTS[column.alignment],
-        column.visibleFrom && VISIBLE_FROM[column.visibleFrom],
-        column.grow && 'w-full',
-    );
-}
-
-/** Where a column's cells hold their content when it takes fewer lines than its row. */
-function verticalAlignment(column: Column | undefined) {
-    return column?.verticalAlignment ? VERTICAL_ALIGNMENTS[column.verticalAlignment] : undefined;
-}
-
-function ariaSort(direction: false | 'asc' | 'desc') {
-    if (direction === 'asc') return 'ascending';
-    if (direction === 'desc') return 'descending';
-    return 'none';
-}
-
-/**
- * Whether a cell may be a link: one with its own button, such as a copyable text's, the trigger of a text's tooltip or
- * a value that runs an action, can't hold one, nor can rendered HTML, whose own links a link can't hold, nor a column
- * whose clicks the row doesn't take.
- */
-function isLinkable(column: Column) {
-    return (
-        column.copyable !== true &&
-        !column.tooltip &&
-        column.html !== true &&
-        !column.action &&
-        column.withoutClick !== true &&
-        !isEditableColumn(column)
-    );
-}
-
-/**
- * The column whose cells hold their rows' links, of the `columns` that the table shows, so that a screen reader names
- * each row's one link after its record: the record's title column, or else the first text column, or else the first
- * column, of those that show on every screen and may hold a link.
- */
-function rowLinkColumn(columns: Column[], titleAttribute: string | null | undefined) {
-    const linkable = columns.filter(isLinkable);
-    const everywhere = linkable.filter((column) => !column.visibleFrom);
-    return (
-        everywhere.find((column) => column.name === titleAttribute) ??
-        everywhere.find((column) => column.component === 'TextColumn') ??
-        everywhere[0] ??
-        linkable[0]
-    )?.name;
-}
-
-/** What a cell holds that a click works on, rather than following the row's link. */
-const CONTROLS = 'a[href], button, input, select, textarea, label, [role=button], [role=checkbox], [tabindex]';
-
-/**
- * A press, its release or a click elsewhere in a row's cells goes to the row's link, with its modifier keys, so that
- * the whole row is a target for a pointer while assistive technology lists one link (Inclusive Components' redundant
- * click): the press prefetches the link's page, and the release follows an Inertia link, as Inertia's `prefetch="click"`
- * visits on mouseup, while the click follows a plain one. A control of the cell's own, a column `without_click`, and a
- * release or a click that ends a selection of the row's text, keep theirs. A card forwards its clicks as a row does.
- */
-function forwardToRowLink(event: ReactMouseEvent<HTMLElement>) {
-    if (!isRowClick(event)) return;
-    event.currentTarget.querySelector('a[data-row-link]')?.dispatchEvent(new MouseEvent(event.type, event.nativeEvent));
-}
-
-/**
- * Whether a press, a release or a click on a row's cell is the row's own: neither on a control of the cell's own, nor
- * on a column `without_click`, nor a release or a click that ends a selection of the row's text.
- */
-function isRowClick(event: ReactMouseEvent<HTMLElement>) {
-    const row = event.currentTarget;
-    const target = event.target as Element;
-    const cell = target.closest('[data-column]');
-    const control = target.closest(CONTROLS);
-    if (!cell || !row.contains(cell) || (control && cell.contains(control))) return false;
-    if (target.closest('[data-without-click]')) return false;
-    return event.type === 'mousedown' || document.getSelection()?.isCollapsed !== false;
-}
-
-/**
- * Where a row leads, and the cache tags of its prefetch, or the props of the page that it reloads alone, as a simple
- * resource's row does to open its modal, with no prefetch.
- */
-type RowTarget = { url: string; cacheTags: string[]; only?: string[] };
-
-type RowLinkProps = {
-    target: RowTarget;
-    panelPath: string;
-    /** Whether the link takes the focus itself, as a card's does, rather than its row. */
-    focusable: boolean;
-    /** Whether the link opens in a new tab. */
-    newTab: boolean;
-    children: ReactNode;
-};
-
-/**
- * What names the record in a cell, as the link to its row's URL, out of the tab order where the row takes the focus. A
- * URL into the panel is an Inertia link that prefetches on mousedown, which a pointer sweeping across the rows never
- * starts; any other, and one that opens in a new tab, is a plain link, since it may lead to a page that isn't
- * Inertia's.
- */
-function RowLink({ target, panelPath, focusable, newTab, children }: RowLinkProps) {
-    const tabIndex = focusable ? undefined : -1;
-    if (newTab || !isPanelUrl(target.url, panelPath))
-        return (
-            <a
-                href={target.url}
-                tabIndex={tabIndex}
-                data-row-link=""
-                {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-            >
-                {children}
-            </a>
-        );
-    if (target.only)
-        return (
-            <Link
-                href={target.url}
-                only={target.only}
-                preserveState
-                preserveScroll
-                tabIndex={tabIndex}
-                data-row-link=""
-            >
-                {children}
-            </Link>
-        );
-    return (
-        <Link href={target.url} prefetch="click" cacheTags={target.cacheTags} tabIndex={tabIndex} data-row-link="">
-            {children}
-        </Link>
-    );
-}
-
-function SortIcon({ direction }: { direction: false | 'asc' | 'desc' }) {
-    if (direction === 'asc') return <ArrowUpIcon />;
-    if (direction === 'desc') return <ArrowDownIcon />;
-    return <ArrowUpDownIcon className="text-muted-foreground" />;
-}
-
-/** The key under which a row carries the color that the table's `record_color` gives its record. */
-const RECORD_COLOR = '$color';
-
-/** The color that the table's `record_color` gives `record`, if any. */
-function recordColor(record: ResourceRecord): Color | undefined {
-    const color = record[RECORD_COLOR];
-    return typeof color === 'string' && Object.hasOwn(COLOR_CLASSES, color) ? (color as Color) : undefined;
 }

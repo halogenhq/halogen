@@ -1,4 +1,5 @@
-import type { PaginatorLink, Records } from './paginator';
+import type { Translator } from './i18n';
+import type { CursorPaginator, PaginatorLink, Records } from './paginator';
 import type { ResourceRecord } from './schema.gen';
 
 /**
@@ -30,6 +31,42 @@ export function cappedTotal(records: Records, countLimit?: number | null, search
 export function recordsTotal(records: Records, countLimit?: number | null): number | null {
     if (!('total' in records) || cappedTotal(records, countLimit) !== null) return null;
     return records.total;
+}
+
+/** Whether the list pages by cursor, with no page numbers and no total. */
+export function isCursorPaginator(records: Records): records is CursorPaginator<ResourceRecord> {
+    return 'next_cursor' in records;
+}
+
+/**
+ * The range of records that the page shows out of how many match, as the paginator knows them, which the table also
+ * announces after a visit that changes its records. A `capped` total reads as that many and more.
+ */
+export function paginationSummary(records: Records, t: Translator, capped: number | null = null): string {
+    if (isCursorPaginator(records)) {
+        const count = records.data.length;
+        return count ? t('table.pagination.results', { count }) : t('table.pagination.empty');
+    }
+    if (capped !== null)
+        return t('table.pagination.capped_range', {
+            from: records.from ?? 0,
+            to: records.to ?? 0,
+            count: capped,
+        });
+    if ('total' in records)
+        return records.total
+            ? t('table.pagination.range', {
+                  from: records.from ?? 0,
+                  to: records.to ?? 0,
+                  count: records.total,
+              })
+            : t('table.pagination.empty');
+    return records.from
+        ? t('table.pagination.simple_range', {
+              from: records.from,
+              to: records.to ?? records.from,
+          })
+        : t('table.pagination.empty');
 }
 
 /** The visit to page `page` of a numbered list, which carries the total that the list counted. */

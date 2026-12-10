@@ -28,7 +28,7 @@ export type RoleQuery = Extract<Query, { role: ByRoleMatcher }>;
 const t = translator({ panel: { locale: 'en' } as SharedProps['panel'], translations });
 
 /** The panel's message `key` in `en`, the locale that every scene renders in. */
-export function message({ message, replace }: Message): string {
+function message({ message, replace }: Message): string {
     return t(message, replace);
 }
 

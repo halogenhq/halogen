@@ -1,0 +1,20 @@
+// Knip finds the unused files, exports and dependencies of the npm packages (`packages/*`), and the root's `npm run
+// check` runs it. The Forge and its E2E are the reference app, which ships nothing, so they are left out.
+{
+    "$schema": "https://unpkg.com/knip@6/schema.json",
+    "ignoreWorkspaces": ["examples/demo", "examples/demo/e2e"],
+    // The registry's primitives are shadcn's files as its CLI writes them (`ui:check`), exports and all.
+    "ignoreIssues": { "packages/react/src/components/ui/**": ["exports"] },
+    "workspaces": {
+        // The root holds no code of its own: `lucide-static` is the icon list that `halogen-schema`'s tests read.
+        ".": { "entry": [], "project": [], "ignoreDependencies": ["lucide-static"] },
+        "packages/react": {
+            // The panel's build names its entries in `vite.config.ts`, where one is a virtual module that Knip can't
+            // read, so the entries are listed here; `pages.test-d.ts` is a file of types that `tsc` checks.
+            "entry": ["vite.config.ts", "src/app.tsx", "src/**/*.test-d.ts"],
+            "vite": { "config": ["vite.lib.config.ts", "vite.preview.config.ts"] },
+            // TipTap's docs install the bubble menu's extension beside `@tiptap/react/menus`, which imports it.
+            "ignoreDependencies": ["@tiptap/extension-bubble-menu"]
+        }
+    }
+}

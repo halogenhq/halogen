@@ -1,6 +1,7 @@
-import type { RenderHookProps, Resource } from '@halogenhq/core';
+import type { ActionItem, RecordActionState, RenderHookProps, Resource } from '@halogenhq/core';
 import { InboxIcon, PlusIcon, SearchXIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { actionsOf } from '@/components/actions/action-group-menu';
+import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { CreateLink } from '@/components/create-link';
 import { HostComponent } from '@/components/host-component';
 import { Icon } from '@/components/icon';
@@ -16,8 +17,10 @@ type Props = {
     narrowed: boolean;
     /** The create page's URL, when the user may create a record. */
     createUrl: string | null;
-    /** The list page's header actions that the table's empty state offers, which the user may run. */
-    actions?: ReactNode;
+    /** The list page's header actions, of which the empty state offers those that the table names. */
+    headerActions: ActionItem[];
+    /** What each of the toolbar's actions that run on no record is for the user, by name. */
+    states: Record<string, RecordActionState>;
     onReset: () => void;
 };
 
@@ -26,9 +29,13 @@ type Props = {
  * and the actions that the table names, or the host's component in their place; or, when a search or filter narrows
  * the list, that nothing matches, with a Reset.
  */
-export function DataTableEmpty({ resource, narrowed, createUrl, actions, onReset }: Props) {
+export function DataTableEmpty({ resource, narrowed, createUrl, headerActions, states, onReset }: Props) {
     const t = useTranslator();
     const table = resource.table;
+    const actions = actionsOf(headerActions)
+        .filter((action) => table.emptyStateActions?.includes(action.name))
+        // The page's header holds the actions' shortcuts.
+        .map((action) => ({ ...action, keyBindings: undefined }));
     const label = resource.pluralModelLabel;
     const component = table.emptyStateComponent;
 
@@ -62,9 +69,11 @@ export function DataTableEmpty({ resource, narrowed, createUrl, actions, onReset
                     {t('table.filters.reset')}
                 </Button>
             ) : (
-                (createUrl || actions) && (
+                (createUrl || actions.length > 0) && (
                     <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
-                        {actions}
+                        {actions.length > 0 && (
+                            <ResourceHeaderActions resource={resource} actions={actions} states={states} />
+                        )}
                         {createUrl && (
                             <Button render={<CreateLink href={createUrl} />}>
                                 <PlusIcon />

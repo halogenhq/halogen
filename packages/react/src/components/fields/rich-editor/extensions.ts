@@ -126,7 +126,7 @@ export const TextColorMark = Mark.create<{ colors: TextColor[] }>({
 });
 
 /** The innermost node named `name` around the selection, with where it starts. */
-export function ancestor(state: EditorState, name: string): { node: ProseMirrorNode; pos: number } | undefined {
+function ancestor(state: EditorState, name: string): { node: ProseMirrorNode; pos: number } | undefined {
     const { $from } = state.selection;
     for (let depth = $from.depth; depth > 0; depth--) {
         const node = $from.node(depth);

@@ -3,7 +3,9 @@ import {
     isCustomEntry,
     isEntry,
     isLayout,
+    placement,
     shownComponents,
+    unreachable,
     type AnyComponent,
     type BuiltinComponent,
     type ColumnSpan,
@@ -310,13 +312,4 @@ function EntriesSkeleton({ label }: { label: string }) {
             ))}
         </div>
     );
-}
-
-/** Where a built-in sits in its parent's grid. A tab and a step have no place of their own. */
-function placement(component: BuiltinComponent) {
-    return component.component === 'Tab' || component.component === 'Step' ? {} : component;
-}
-
-function unreachable(component: never): never {
-    throw new Error(`Unhandled built-in component ${JSON.stringify(component)}`);
 }
