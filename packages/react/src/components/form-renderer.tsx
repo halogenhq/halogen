@@ -556,7 +556,7 @@ function useAutofocus(name: string | undefined) {
 function LayoutPlaceholder() {
     return (
         <div aria-hidden="true" className="flex flex-col gap-4">
-            <Skeleton className="h-(--control-h)" />
+            <Skeleton className="h-8 pointer-coarse:h-(--control-h)" />
             <Skeleton className="min-h-40" />
         </div>
     );
