@@ -3,7 +3,8 @@
 // returns to his profile with the modal open again, and the modal then shows the token once with the panel's MCP URL.
 // Dung Hoang, the seeded viewer, is offered Read alone. Bao Le, the seeded contributor, makes a token that Linh Tran,
 // the seeded admin, revokes from his Staff page, beside the token he forgot, which the seed keeps. Each token that a
-// scenario creates is named for the run and revoked before it ends, so the seed's tokens stay as they were.
+// scenario creates is named for the run and revoked before it ends, so the seed's tokens stay as they were. Minh and
+// Bao read the panel in Vietnamese.
 import { SECRETS, audit, expect, freshCode, logIn, passChallenge, test, toast } from './support';
 
 const PROFILE = '/admin/forge/profile';
@@ -22,47 +23,46 @@ test('an editor creates a read token for Posts and Comments after confirming it 
     await page.goto(PROFILE);
 
     const name = `Claude Code ${run}`;
-    const section = page.getByRole('region', { name: 'AI access' });
-    const modal = page.getByRole('dialog', { name: 'New token' });
-    await section.getByRole('button', { name: 'New token' }).click();
-    await modal.getByLabel('Name').fill(name);
-    await modal.getByRole('button', { name: 'Create token' }).click();
+    const section = page.getByRole('region', { name: 'Truy cập AI' });
+    const modal = page.getByRole('dialog', { name: 'Mã mới' });
+    await section.getByRole('button', { name: 'Mã mới' }).click();
+    await modal.getByLabel('Tên').fill(name);
+    await modal.getByRole('button', { name: 'Tạo mã' }).click();
 
     // No recent confirmation: the confirm page asks for his app's code, then New token opens again on his profile.
     await page.waitForURL((url) => url.pathname === '/admin/confirm-password');
-    await page.getByLabel('Code', { exact: true }).fill(await freshCode(page, SECRETS['editor@example.com']));
+    await page.getByLabel('Mã', { exact: true }).fill(await freshCode(page, SECRETS['editor@example.com']));
     await page.waitForURL((url) => url.pathname === PROFILE);
     await expect(modal).toBeVisible();
     // The open modal drops the query that reopened it, so a reload leaves it closed.
     await expect(page).toHaveURL((url) => url.pathname === PROFILE && !url.searchParams.has('new_token'));
 
-    await expect(modal.getByRole('checkbox', { name: 'Read' })).toBeChecked();
-    await expect(modal.getByRole('checkbox', { name: 'Write' })).not.toBeChecked();
-    await modal.getByLabel('Name').fill(name);
-    await modal.getByRole('radio', { name: 'Chosen resources' }).check();
+    await expect(modal.getByRole('checkbox', { name: 'Đọc' })).toBeChecked();
+    await expect(modal.getByRole('checkbox', { name: 'Ghi' })).not.toBeChecked();
+    await modal.getByLabel('Tên').fill(name);
+    await modal.getByRole('radio', { name: 'Tài nguyên được chọn' }).check();
     await modal.getByRole('checkbox', { name: 'Posts' }).check();
     await modal.getByRole('checkbox', { name: 'Comments' }).check();
-    await modal.getByRole('radio', { name: '30 days' }).check();
-    await modal.getByRole('button', { name: 'Create token' }).click();
+    await modal.getByRole('radio', { name: '30 ngày' }).check();
+    await modal.getByRole('button', { name: 'Tạo mã' }).click();
 
-    const created = page.getByRole('dialog', { name: 'Token created' });
-    await expect(created.getByLabel('Token', { exact: true })).toHaveValue(/^halogen_[0-9A-Za-z]{74}$/);
-    await expect(created.getByLabel('MCP server URL', { exact: true })).toHaveValue(/\/admin\/mcp$/);
+    const created = page.getByRole('dialog', { name: 'Đã tạo mã' });
+    await expect(created.getByLabel('Mã', { exact: true })).toHaveValue(/^halogen_[0-9A-Za-z]{74}$/);
+    await expect(created.getByLabel('URL máy chủ MCP', { exact: true })).toHaveValue(/\/admin\/mcp$/);
     await audit(page, 'the created token dialog');
-    await created.getByRole('button', { name: 'Done' }).click();
+    await created.getByRole('button', { name: 'Xong' }).click();
 
     // The list shows it without its plain text, which no later visit shows again.
     const item = section.getByRole('listitem').filter({ hasText: name });
-    await expect(item).toContainText('Read · Posts, Comments');
-    await expect(item).toContainText('Never used');
+    await expect(item).toContainText('Đọc · Posts, Comments');
+    await expect(item).toContainText('Chưa từng dùng');
     await page.reload();
     await expect(page.getByText(/halogen_[0-9A-Za-z]{74}/)).toHaveCount(0);
     await expect(modal).toBeHidden();
 
-    // Minh works in Vietnamese, whose catalog names the toasts' region; the AI access keeps the panel's English.
-    await item.getByRole('button', { name: `Revoke ${name}` }).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Revoke' }).click();
-    await toast(page, 'Token revoked', 'Thông báo').waitFor();
+    await item.getByRole('button', { name: `Thu hồi ${name}` }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Thu hồi' }).click();
+    await toast(page, 'Đã thu hồi mã', 'Thông báo').waitFor();
     await expect(item).toHaveCount(0);
     await context.close();
 });
@@ -91,17 +91,17 @@ test("an admin revokes a contributor's token from his Staff page", async ({ brow
     await bao.waitForURL('/admin/forge');
     await bao.goto(PROFILE);
     const name = `Deploy script ${run}`;
-    const modal = bao.getByRole('dialog', { name: 'New token' });
-    await bao.getByRole('region', { name: 'AI access' }).getByRole('button', { name: 'New token' }).click();
-    await modal.getByLabel('Name').fill(name);
-    await modal.getByRole('button', { name: 'Create token' }).click();
+    const modal = bao.getByRole('dialog', { name: 'Mã mới' });
+    await bao.getByRole('region', { name: 'Truy cập AI' }).getByRole('button', { name: 'Mã mới' }).click();
+    await modal.getByLabel('Tên').fill(name);
+    await modal.getByRole('button', { name: 'Tạo mã' }).click();
     await bao.waitForURL((url) => url.pathname === '/admin/confirm-password');
-    await bao.getByLabel('Password', { exact: true }).fill('password');
-    await bao.getByRole('button', { name: 'Confirm' }).click();
+    await bao.getByLabel('Mật khẩu', { exact: true }).fill('password');
+    await bao.getByRole('button', { name: 'Xác nhận' }).click();
     await bao.waitForURL((url) => url.pathname === PROFILE);
-    await modal.getByLabel('Name').fill(name);
-    await modal.getByRole('button', { name: 'Create token' }).click();
-    await bao.getByRole('dialog', { name: 'Token created' }).getByRole('button', { name: 'Done' }).click();
+    await modal.getByLabel('Tên').fill(name);
+    await modal.getByRole('button', { name: 'Tạo mã' }).click();
+    await bao.getByRole('dialog', { name: 'Đã tạo mã' }).getByRole('button', { name: 'Xong' }).click();
     await context.close();
 
     // Linh finds it on his Staff page, beside the token he forgot, and revokes it. The seed hires its staff in order,

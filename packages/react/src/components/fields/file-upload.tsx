@@ -11,6 +11,7 @@ import { Suspense } from '@/components/suspense';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { accepted, FileDropZone } from '@/components/fields/file-drop-zone';
 import { FileItem, type Item, PendingItem } from '@/components/fields/file-items';
+import { ProgressBar } from '@/components/patterns/progress-bar';
 import { SortableHandle, SortableInstructions, SortableList } from '@/components/fields/sortable';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError } from '@/components/ui/field';
@@ -57,10 +58,12 @@ const uploaded = new Map<string, Uploaded>();
 let nextKey = 0;
 
 /**
- * A drop zone that uploads each file the user drops, pastes or browses for on its own, with its progress, to
- * `{panel}/uploads` for `target`, then puts the token it answers in the field's value: one path or token, or with
- * `multiple`, a list of them, which a new file joins at the start, or at the end with `appendFiles`. At most
- * `maxParallelUploads` files upload at once, and a list takes no more than `maxFiles`.
+ * UI SDK's File Input as a drop zone that uploads each file the user drops, pastes or browses for on its own, with its
+ * progress, to `{panel}/uploads` for `target`, then puts the token it answers in the field's value: one path or token,
+ * which a new file replaces, or with `multiple`, a list of them, which a new file joins at the start, or at the end
+ * with `appendFiles`. At most `maxParallelUploads` files upload at once, and a list takes no more than `maxFiles`.
+ * File Input refuses a file of another type, or one past the count, and says why; its hint says the largest size and
+ * the image's bounds and shape the field asks for.
  *
  * An image goes through `prepareImage` first: with `imageEditor`, the user crops it in the image editor, which loads
  * from a chunk of its own while the file's row holds its place, and a field that crops or scales images, or that checks
@@ -90,8 +93,10 @@ export function FileUploadField(props: Props) {
     const locked = disabled || !!readOnly || !target;
     const removable = !locked && !component.withoutDeleting;
     const previews = !!image && !component.withoutPreviews;
-    const taken = values.length + pending.filter((file) => !file.error).length + editing.length;
-    const room = multiple ? (maxFiles ?? Infinity) - taken : component.withoutDeleting ? 1 : 1 - taken;
+    const coming = pending.filter((file) => !file.error).length + editing.length;
+    // A single file that the field holds is replaced by the next, which the zone takes while none is on its way.
+    const room = multiple ? (maxFiles ?? Infinity) - values.length - coming : 1 - coming;
+    const replacing = !multiple && values.length > 0;
     const layout = avatar ? 'avatar' : (component.panelLayout ?? 'list');
     const sortable = !locked && !!reorderable && !!multiple;
     const instructions = useId();
@@ -151,7 +156,7 @@ export function FileUploadField(props: Props) {
     };
 
     const add = (files: File[]) => {
-        for (const file of files.slice(0, Math.max(room, 0))) {
+        for (const file of files) {
             if (component.imageEditor && image && isWritableImage(file)) {
                 setEditing((queued) => [...queued, { key: nextKey++, file }]);
             } else {
@@ -176,17 +181,27 @@ export function FileUploadField(props: Props) {
         write(next);
     };
 
+    const { imageDimensions: bounds, imageAspectRatio: ratio } = component;
     const hints = [
-        maxSize != null && t('forms.fields.file_upload.max_size', { size: maxSize }),
+        maxSize != null &&
+            t(multiple ? 'forms.fields.file_upload.max_size' : 'forms.fields.file_upload.max_size_one', {
+                size: maxSize,
+            }),
         multiple && maxFiles != null && t('forms.fields.file_upload.max_files', { count: maxFiles }),
+        ratio && t('forms.fields.file_upload.aspect_ratio', { ratio: `${ratio.width}:${ratio.height}` }),
+        bounds?.minWidth != null && t('forms.fields.file_upload.min_width', { pixels: bounds.minWidth }),
+        bounds?.maxWidth != null && t('forms.fields.file_upload.max_width', { pixels: bounds.maxWidth }),
+        bounds?.minHeight != null && t('forms.fields.file_upload.min_height', { pixels: bounds.minHeight }),
+        bounds?.maxHeight != null && t('forms.fields.file_upload.max_height', { pixels: bounds.maxHeight }),
     ].filter((hint): hint is string => !!hint);
 
     const zone = !locked && room > 0 && (
         <FileDropZone
             id={id}
-            name={name}
             multiple={!!multiple}
             accept={accepted(acceptedFileTypes ?? [], !!image)}
+            room={room}
+            replacing={replacing}
             invalid={!!error}
             ariaDescribedBy={ariaDescribedBy}
             pastes={!component.withoutPasting}
@@ -296,21 +311,10 @@ export function FileUploadField(props: Props) {
                             {file.error}
                         </span>
                     ) : (
-                        <div
-                            role="progressbar"
-                            aria-label={t('forms.fields.file_upload.uploading', {
-                                label: file.name,
-                            })}
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            aria-valuenow={file.progress}
-                            className="h-1.5 overflow-hidden rounded-full bg-muted"
-                        >
-                            <div
-                                className="h-full bg-primary transition-[width]"
-                                style={{ width: `${file.progress}%` }}
-                            />
-                        </div>
+                        <ProgressBar
+                            value={file.progress}
+                            label={t('forms.fields.file_upload.uploading', { label: file.name })}
+                        />
                     )}
                 </PendingItem>
             ))}

@@ -115,7 +115,7 @@ export function RangeField({ component, context }: { component: DateRangePicker;
             fallback={
                 <FieldSet className="gap-2">
                     <FieldLegend variant="label">{component.label}</FieldLegend>
-                    <ControlPlaceholder />
+                    <RangePlaceholder start={start.label} end={end.label} />
                 </FieldSet>
             }
         >
@@ -406,15 +406,22 @@ function controlProps(
 /**
  * Once its grid is `sm` wide, the classes that put a field's label beside its control when the field or a layout
  * around it asks to: the field's heading takes the first of three columns, and its control, helper text and error the
- * other two, under one another. A popup that renders in place keeps out of the grid. The control's rule leaves the
- * heading out, as the two rules weigh the same and the later would move it.
+ * other two, under one another. A heading that holds more than its label, such as a hint or hint actions, spans the
+ * three columns as a subgrid instead, its label in the first and the rest in the others, above the control, so that
+ * nothing of it covers the control. A field drawn in a row, such as a toggle beside its label, keeps its own layout in
+ * the control's two columns, in line with the other fields' controls. A popup that renders in place keeps out of the
+ * grid. The control's rule leaves the heading out, as the two rules weigh the same and the later would move it.
  */
 export function inlineLabel(component: FormField, context: FormContext) {
     if (!component.inlineLabel && !context.inlineLabel) return undefined;
     return cn(
-        '@sm:[&>[role=group]]:grid @sm:[&>[role=group]]:grid-cols-3 @sm:[&>[role=group]]:items-start @sm:[&>[role=group]]:gap-x-4',
-        '@sm:[&>[role=group]>:not([popover],:first-child)]:col-span-2 @sm:[&>[role=group]>:not([popover],:first-child)]:col-start-2',
-        '@sm:[&>[role=group]>:first-child]:col-span-1 @sm:[&>[role=group]>:first-child]:col-start-1 @sm:[&>[role=group]>:first-child]:row-start-1 @sm:[&>[role=group]>:first-child]:pt-2',
+        '@sm:[&>[role=group]:not([data-orientation=horizontal])]:grid @sm:[&>[role=group]:not([data-orientation=horizontal])]:grid-cols-3 @sm:[&>[role=group]:not([data-orientation=horizontal])]:items-start @sm:[&>[role=group]:not([data-orientation=horizontal])]:gap-x-4',
+        '@sm:[&>[role=group]:not([data-orientation=horizontal])>:not([popover],:first-child)]:col-span-2 @sm:[&>[role=group]:not([data-orientation=horizontal])>:not([popover],:first-child)]:col-start-2',
+        '@sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child]:col-span-1 @sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child]:col-start-1 @sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child]:row-start-1 @sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child]:pt-2',
+        '@sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child:has(>:nth-child(2))]:col-span-3 @sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child:has(>:nth-child(2))]:grid @sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child:has(>:nth-child(2))]:grid-cols-subgrid @sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child:has(>:nth-child(2))]:pt-0',
+        '@sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child:has(>:nth-child(2))>:last-child]:col-end-4',
+        '@sm:[&:has(>[role=group][data-orientation=horizontal])]:grid @sm:[&:has(>[role=group][data-orientation=horizontal])]:grid-cols-3 @sm:[&:has(>[role=group][data-orientation=horizontal])]:gap-x-4',
+        '@sm:[&>[role=group][data-orientation=horizontal]]:col-span-2 @sm:[&>[role=group][data-orientation=horizontal]]:col-start-2',
     );
 }
 
@@ -446,13 +453,30 @@ function showsReadOnly(component: FieldComponent) {
     }
 }
 
-/** Holds a control's place while its chunk loads, as tall as a text input. */
+/**
+ * Holds a control's place while its chunk loads, as tall as the registry's input: `h-8`, and on a coarse pointer the
+ * control height that the fields grow to.
+ */
 function ControlPlaceholder() {
     return (
         <div
             aria-hidden="true"
-            className="h-(--control-h) animate-pulse rounded-lg border border-input bg-muted/40 motion-reduce:animate-none"
+            className="h-8 animate-pulse rounded-lg border border-input bg-muted/40 pointer-coarse:h-(--control-h) motion-reduce:animate-none"
         />
+    );
+}
+
+/** Holds a date range's place while its chunk loads: its two ends' rows, each a label above a control. */
+function RangePlaceholder({ start, end }: { start: string; end: string }) {
+    return (
+        <div aria-hidden="true" className="flex flex-wrap items-start gap-x-3 gap-y-2">
+            {[start, end].map((label) => (
+                <div key={label} className="flex min-w-40 flex-col gap-1.5">
+                    <span className="flex min-h-5 items-center text-sm font-medium">{label}</span>
+                    <ControlPlaceholder />
+                </div>
+            ))}
+        </div>
     );
 }
 

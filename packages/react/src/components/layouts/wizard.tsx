@@ -1,13 +1,18 @@
 import type { Operation, Step, Wizard } from '@halogenhq/core';
+import { stepper } from '@halogenhq/core/stepper';
+import { announce } from '@ui-sdk/core';
+import { createParts } from '@ui-sdk/react/primitive';
 import { cn } from 'cn';
 import { CheckIcon } from 'lucide-react';
-import { createContext, Fragment, use, useState, type ReactNode } from 'react';
-import { announce } from '@ui-sdk/core';
+import { createContext, Fragment, use, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
+import { useFocusFirstError } from '@/hooks/use-focus-first-error';
 import { useQueryKey } from '@/hooks/use-query-key';
 import { useTranslator } from '@/lib/i18n';
+
+const parts = createParts(stepper, { root: 'ol', step: 'button' });
 
 /**
  * The buttons of the form that holds a wizard: its `submit` buttons, which the wizard shows on its last step in place
@@ -40,11 +45,12 @@ type Props = {
 /**
  * A form filled in one step at a time, which opens the step that the URL's `step` names, or else its `startStep`, or
  * else the first, and in a `local` form, keeps the open step to itself. "Next" opens the next step once the server
- * finds the step's fields valid, and otherwise shows their errors; the last step shows the form's submit buttons
- * instead. The steps sit in one row of numbered steps, which says "Step 2 of 3" below the `md` breakpoint. A step the
- * user reached before opens from the row, and on the pages of `skippableOn`, every step does. A save whose errors are
- * all on other steps opens the first of those, so that its errors show and take the focus. The View page shows every
- * step under one another, since nothing there is filled in.
+ * finds the step's fields valid, and otherwise shows their errors and moves the focus to the first invalid field; the
+ * last step shows the form's submit buttons instead. The steps sit in one row of numbered steps, core's `stepper`, one
+ * tab stop that the arrow keys move along, which says "Step 2 of 3" below the `md` breakpoint. A step the user reached
+ * before opens from the row, and on the pages of `skippableOn`, every step does; one past those is `aria-disabled`,
+ * so that the arrows still reach it. A save whose errors are all on other steps opens the first of those, so that its
+ * errors show and take the focus. The View page shows every step under one another, since nothing there is filled in.
  */
 export function WizardLayout(props: Props) {
     if (props.operation === 'view') {
@@ -77,12 +83,22 @@ function SteppedWizard({ component, operation, steps, renderStep, validate, vali
     const skippable = (component.skippableOn ?? []).includes(operation);
     const [reached, setReached] = useState(skippable ? steps.length - 1 : index);
     const [saving, setSaving] = useState(processing);
+    // Whether "Next" waits for the server's check of the step, whose errors then take the focus as a save's do.
+    const [checking, setChecking] = useState(false);
+    const [checked, setChecked] = useState(validating);
+    const body = useRef<HTMLDivElement>(null);
+    useFocusFirstError(body, checking && validating, steps[index].errors > 0);
 
     const go = (to: number) => {
         setOpen(keys[to]);
         setReached((reached) => Math.max(reached, to));
         announce(t('forms.wizard.step', { current: to + 1, total: steps.length, label: steps[to].step.label }));
     };
+
+    if (validating !== checked) {
+        setChecked(validating);
+        if (!validating) setChecking(false);
+    }
 
     if (processing !== saving) {
         setSaving(processing);
@@ -93,6 +109,7 @@ function SteppedWizard({ component, operation, steps, renderStep, validate, vali
     const next = () => {
         const { fields } = steps[index];
         if (validate && fields.length > 0) {
+            setChecking(true);
             validate(fields, () => go(index + 1));
         } else {
             go(index + 1);
@@ -109,17 +126,19 @@ function SteppedWizard({ component, operation, steps, renderStep, validate, vali
                 </p>
                 {/* The steps align at their tops, and each connector at the marks' middle, so that a step's errors
                     under its label never move the row. */}
-                <ol className="hidden items-start gap-3 @2xl:flex">
+                <parts.Root
+                    value={open}
+                    onValueChange={(key: string) => go(keys.indexOf(key))}
+                    className="hidden items-start gap-3 @2xl:flex"
+                >
                     {steps.map(({ step, errors }, position) => (
                         <Fragment key={step.key}>
                             {position > 0 && <li aria-hidden="true" className="mt-4 h-px min-w-4 flex-1 bg-border" />}
                             <li className="min-w-0">
-                                <button
-                                    type="button"
+                                <parts.Step
+                                    value={step.key}
                                     disabled={position > reached}
-                                    aria-current={position === index ? 'step' : undefined}
-                                    onClick={() => go(position)}
-                                    className="flex min-w-0 items-center gap-2 rounded-md text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default"
+                                    className="flex min-w-0 items-center gap-2 rounded-md text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-default"
                                 >
                                     <StepMark
                                         icon={step.icon}
@@ -148,13 +167,15 @@ function SteppedWizard({ component, operation, steps, renderStep, validate, vali
                                             </span>
                                         )}
                                     </span>
-                                </button>
+                                </parts.Step>
                             </li>
                         </Fragment>
                     ))}
-                </ol>
+                </parts.Root>
             </nav>
-            <div key={open}>{renderStep(steps[index].step)}</div>
+            <div key={open} ref={body}>
+                {renderStep(steps[index].step)}
+            </div>
             <div className="flex flex-wrap gap-2">
                 {index > 0 && (
                     <Button type="button" variant="outline" onClick={() => go(index - 1)}>

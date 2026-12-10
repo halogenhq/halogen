@@ -479,6 +479,8 @@ describe('RecordActions', () => {
         const media = (await screen.findByRole('alertdialog')).querySelector('[data-slot="alert-dialog-media"]');
         expect(media?.className).toContain('bg-danger-subtle');
         expect(media?.querySelector('svg')).not.toBeNull();
+        // The header's columns start beside the icon rather than share the wider dialog's width (UX-077).
+        expect(media?.parentElement?.className).toContain('sm:has-data-[slot=alert-dialog-media]:justify-start');
     });
 
     it("shows an action's form in a dialog from sm up and in a bottom sheet below it (U16)", async () => {
@@ -498,8 +500,8 @@ describe('RecordActions', () => {
         expect((await screen.findByRole('dialog')).getAttribute('data-presentation')).toBe('sheet');
     });
 
-    it("keeps a modal's buttons on one row, the action's first, and moves those with no room into More (B13)", async () => {
-        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
+    it("orders a modal's buttons as a dialog's footer does, and moves the footer actions with no room into More (B13)", async () => {
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(160);
         vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
             return { width: this.hasAttribute('data-toolbar-more') ? 30 : 60 } as DOMRect;
         });
@@ -511,9 +513,27 @@ describe('RecordActions', () => {
         const dialog = await screen.findByRole('dialog');
         const row = dialog.querySelector<HTMLElement>('.overflow-toolbar')!;
         const items = [...row.querySelectorAll('[data-toolbar-item]')];
-        expect(items.map((item) => item.textContent)).toEqual(['Change author', 'Preview', 'Cancel']);
-        expect(items.map((item) => item.hasAttribute('data-overflow'))).toEqual([false, true, true]);
+        expect(items.map((item) => item.textContent)).toEqual(['Cancel', 'Preview']);
+        expect(items.map((item) => item.hasAttribute('data-overflow'))).toEqual([false, true]);
+        expect(row.lastElementChild?.hasAttribute('data-toolbar-primary')).toBe(true);
+        expect(within(row.lastElementChild as HTMLElement).getByRole('button', { name: 'Change author' })).toBeTruthy();
         expect(within(row).getByRole('button', { name: 'More' }).closest('[data-overflow]')).toBeNull();
+    });
+
+    it("stacks a bottom sheet's buttons, Cancel first in the footer's reversed column", async () => {
+        windowBelow('40rem');
+        const footer: Action = { name: 'preview', label: 'Preview', requiresConfirmation: false };
+        renderActions([{ ...changeAuthor, slideOver: false, extraFooterActions: [footer] }], { 'change-author': {} });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
+        });
+        const footerBand = (await screen.findByRole('dialog')).querySelector('[data-slot="dialog-footer"]')!;
+        expect(footerBand.querySelector('.overflow-toolbar')).toBeNull();
+        expect([...footerBand.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+            'Cancel',
+            'Preview',
+            'Change author',
+        ]);
     });
 });
 
@@ -694,6 +714,27 @@ describe('ActionGroupMenu', () => {
         expect(screen.getByRole('button', { name: 'Archive' }).className).toContain('border-success text-success-text');
         fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
         expect(onRun).toHaveBeenCalledWith(publish, expect.anything());
+    });
+
+    it("renders a button group's tooltips and menus beside it, so its last button keeps its corner (UX-036, U9)", async () => {
+        const approve: Action = { ...archive, icon: 'check', view: 'iconButton' };
+        render(
+            <ActionGroupMenu
+                group={{ group: [approve, publish, { group: [edit], label: 'More' }], buttonGroup: true }}
+                states={{ archive: {}, publish: {}, edit: {} }}
+                onRun={() => {}}
+            />,
+        );
+        const group = screen.getByRole('group');
+        expect([...group.children].map((child) => child.getAttribute('data-slot'))).toEqual([
+            'button',
+            'button',
+            'button',
+        ]);
+        const beside = group.nextElementSibling!;
+        expect(beside.querySelectorAll('[data-slot="tooltip-content"]')).toHaveLength(2);
+        await openMenu(screen.getByRole('button', { name: 'More' }));
+        expect(beside.contains(await screen.findByRole('menu'))).toBe(true);
     });
 });
 

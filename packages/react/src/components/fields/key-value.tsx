@@ -8,8 +8,13 @@ import { FieldError, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useTranslator } from '@/lib/i18n';
 
-/** A pair as the field shows it: `stored` when the value held it, whose key `editableKeys: false` keeps. */
-type Row = { key: string; value: string; stored?: boolean };
+/**
+ * A pair as the field shows it: `stored` when the value held it, whose key `editableKeys: false` keeps, under an `id`
+ * of its own, so that a row keeps its inputs and their focus as the rows before it go.
+ */
+type Row = { id: number; key: string; value: string; stored?: boolean };
+
+let lastRow = 0;
 
 /**
  * A row per pair, with an input for its key and one for its value and a button that deletes it, under headings that
@@ -47,7 +52,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                     </div>
                 )}
                 {rows.map((row, index) => (
-                    <div key={index} className="grid grid-cols-[1fr_1fr_2rem] items-center gap-2">
+                    <div key={row.id} className="grid grid-cols-[1fr_1fr_2rem] items-center gap-2">
                         <Input
                             id={index === 0 ? id : undefined}
                             value={row.key}
@@ -91,7 +96,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                         size="sm"
                         className="w-fit"
                         id={rows.length === 0 ? id : undefined}
-                        onClick={() => setRows([...rows, { key: '', value: '' }])}
+                        onClick={() => setRows([...rows, { id: (lastRow += 1), key: '', value: '' }])}
                     >
                         <PlusIcon aria-hidden="true" data-icon="inline-start" />
                         {t('forms.fields.key_value.add')}
@@ -115,7 +120,12 @@ function toObject(rows: Row[]): Record<string, string> {
 
 function toRows(value: FormDataConvertible): Row[] {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return [];
-    return Object.entries(value).map(([key, text]) => ({ key, value: text == null ? '' : String(text), stored: true }));
+    return Object.entries(value).map(([key, text]) => ({
+        id: (lastRow += 1),
+        key,
+        value: text == null ? '' : String(text),
+        stored: true,
+    }));
 }
 
 /**

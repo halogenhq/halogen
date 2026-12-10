@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import { DialogTitle } from '@/components/ui/dialog';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { SheetContent } from '@/components/patterns/sheet';
+import { Sheet, SheetTitle } from '@/components/ui/sheet';
 import { modalWidth } from '@/lib/modal-width';
 import { useTranslator } from '@/lib/i18n';
 

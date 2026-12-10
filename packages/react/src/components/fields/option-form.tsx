@@ -52,7 +52,9 @@ export function OptionFormDialog({ url, title, onSaved, onClosed }: Props) {
     }, [url]);
 
     return (
+        // A dialog renders in place, so the page's form would hold this one's form: the body holds it instead.
         <ResponsiveDialog
+            container={document.body}
             open={open}
             onOpenChange={(next: boolean) => !busy && setOpen(next)}
             onOpenChangeComplete={(next: boolean) => !next && onClosed()}
@@ -109,7 +111,7 @@ function OptionFormBody({
             noValidate
             onSubmit={(event) => {
                 event.preventDefault();
-                // The modal renders outside the page's form in the document, but its submit bubbles through React's tree.
+                // React carries the submit through its own tree to the page's form, which holds this one only there.
                 event.stopPropagation();
                 store.submit(record ? 'patch' : 'post', url, {
                     // The page reloads nothing but the errors, and keeps its own form as the user left it.

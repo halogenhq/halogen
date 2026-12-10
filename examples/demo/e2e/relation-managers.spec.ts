@@ -73,7 +73,8 @@ test('relation managers on staff and posts', async ({ page, run }) => {
     await edit.getByLabel('Title').fill(renamed);
     await edit.getByRole('button', { name: 'Save changes' }).click();
     await toast(page, 'Saved.').first().waitFor();
-    await expect(panel(page).getByText(renamed), 'the edit saves and the row shows it').toBeVisible();
+    // The cut title's tooltip, which the focus back on the row opens, repeats it.
+    await expect(panel(page).getByText(renamed).first(), 'the edit saves and the row shows it').toBeVisible();
 
     // An editor's Reviews: the tab loads when it opens, and assigns and releases the writer's post.
     const editor = await editStaff(page, 'editor@example.com');

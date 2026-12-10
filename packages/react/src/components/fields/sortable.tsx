@@ -1,10 +1,12 @@
 import { sortable, sortableMessage, type SortableOptions } from '@halogenhq/core/sortable';
-import { usePart, usePrimitive, type PartProps } from '@ui-sdk/react/primitive';
+import { createParts, type PartProps } from '@ui-sdk/react/primitive';
 import { cn } from 'cn';
 import { GripVerticalIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
+
+const parts = createParts(sortable, { root: 'div', item: 'div', handle: 'button' });
 
 type ListProps = Omit<PartProps<'div', { order: string[] }>, 'children' | 'onChange'> & {
     /** The keys of the items, in order. */
@@ -19,7 +21,8 @@ type ListProps = Omit<PartProps<'div', { order: string[] }>, 'children' | 'onCha
 };
 
 /**
- * A list whose items the user reorders, on core's `sortable` primitive and UI SDK's `createReorder`: a pointer drags
+ * A list whose items the user reorders, on core's `sortable` primitive, whose parts `createParts` renders, and UI SDK's
+ * `createReorder`: a pointer drags
  * an item by its handle, and on the handle, Space or Enter picks the item up, the arrow keys, Home and End move it, and
  * Space or Enter drops it, while Escape puts it back. Screen readers hear each step from the panel's catalog, and the
  * handles point to `SortableInstructions`, which describe the keys. `children` draws the items in the order that the
@@ -28,14 +31,18 @@ type ListProps = Omit<PartProps<'div', { order: string[] }>, 'children' | 'onCha
  */
 export function SortableList({ keys, onReorder, labelOf, orientation, children, ...props }: ListProps) {
     const t = useTranslator();
-    const handle = usePrimitive(sortable, {
-        value: keys,
-        onValueChange: onReorder,
-        orientation,
-        label: labelOf,
-        message: sortableMessage(t),
-    });
-    return usePart(handle, 'root', {}, { ...props, children: ({ order }) => children(order) });
+    return (
+        <parts.Root
+            {...props}
+            value={keys}
+            onValueChange={onReorder}
+            orientation={orientation}
+            label={labelOf}
+            message={sortableMessage(t)}
+        >
+            {({ order }: { order: string[] }) => children(order)}
+        </parts.Root>
+    );
 }
 
 /** The keys that move an item, which every handle of a list points to by `id`, for screen readers alone. */
@@ -53,17 +60,15 @@ export function SortableInstructions({ id }: { id: string }) {
  * draws it as another element, such as a table's row.
  */
 export function SortableItem({ value, className, ...props }: { value: string } & PartProps<'div'>) {
-    return usePart(
-        sortable,
-        'item',
-        { value },
-        {
-            ...props,
-            className: cn(
+    return (
+        <parts.Item
+            {...props}
+            value={value}
+            className={cn(
                 'data-dragging:relative data-dragging:z-10 data-dragging:translate-x-(--drag-x) data-dragging:translate-y-(--drag-y) data-dragging:shadow-lg data-moving:outline-2 data-moving:outline-offset-2 data-moving:outline-ring',
                 typeof className === 'string' ? className : undefined,
-            ),
-        },
+            )}
+        />
     );
 }
 
@@ -84,18 +89,16 @@ export function SortableHandle({
     className?: string;
 }) {
     const t = useTranslator();
-    return usePart(
-        sortable,
-        'handle',
-        { value },
-        {
-            'aria-label': t('forms.fields.sortable.handle', { label }),
-            'aria-describedby': instructions,
-            title: t('forms.fields.sortable.handle', { label }),
-            className: cn('cursor-grab active:cursor-grabbing', className),
-            render: <Button variant="ghost" size={size} />,
-            children: <GripVerticalIcon aria-hidden="true" />,
-        },
-        'button',
+    return (
+        <parts.Handle
+            value={value}
+            aria-label={t('forms.fields.sortable.handle', { label })}
+            aria-describedby={instructions}
+            title={t('forms.fields.sortable.handle', { label })}
+            className={cn('cursor-grab touch-none active:cursor-grabbing', className)}
+            render={<Button variant="ghost" size={size} />}
+        >
+            <GripVerticalIcon aria-hidden="true" />
+        </parts.Handle>
     );
 }

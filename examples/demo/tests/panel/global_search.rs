@@ -40,6 +40,9 @@ async fn an_editor_finds_the_magazine_s_records_posts_first(app: Application) ->
         .await
         .assert_global_search();
     assert_eq!(search.resources(), ["posts", "meetups", "venues"]);
+    // Each group is headed as the sidebar names its resource.
+    let headings: Vec<&str> = search.groups().iter().map(|group| group.label.as_str()).collect();
+    assert_eq!(headings, ["Posts", "Meetups", "Venues"]);
     // The excerpt matched: the post is found whatever its title says.
     search
         .assert_global_search_result_url::<PostResource, _>(post.id, ResourcePage::View(&post.id))
@@ -87,6 +90,34 @@ async fn a_writer_finds_only_their_own_posts(app: Application) -> laravel::Resul
         .assert_global_search()
         .assert_global_search_result_url::<PostResource, _>(mine.id, ResourcePage::View(&mine.id))
         .assert_global_search_result_missing::<PostResource>(theirs.id);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_vietnamese_editor_reads_the_details_in_vietnamese(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let minh = create!(User::factory().has(User::publications, &forge).editor() { locale: "vi" }).await?;
+    create!(Post::factory() { user: &minh, title: "Release notes in Vietnamese" })
+        .recycle(&forge)
+        .await?;
+
+    let search = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .global_search("release notes")
+        .acting_as_staff(&minh)
+        .await
+        .assert_global_search();
+    let group = search.groups().iter().find(|group| group.resource == "posts").unwrap();
+    let details: Vec<(&str, &str)> = group.results[0]
+        .details
+        .iter()
+        .map(|detail| (detail.label.as_str(), detail.value.as_str()))
+        .collect();
+    assert_eq!(
+        details,
+        [("Tác giả", minh.name.as_str()), ("Chuyên mục", "Chưa phân loại")]
+    );
     Ok(())
 }
 

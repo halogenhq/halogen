@@ -340,6 +340,16 @@ describe("RepeaterField's modes", () => {
         expect(screen.getByRole('button', { name: 'Add to Members' }).className).toContain('justify-self-end');
     });
 
+    it('names an item without its label yet by its number once, not twice (UX-067)', async () => {
+        await renderForm(
+            { members: [ada, { name: '', lead: false, email: '' }] },
+            {},
+            { ...repeater, itemNumbers: true },
+        );
+        expect(screen.getByRole('group', { name: '1. Ada' })).toBeDefined();
+        expect(screen.getByRole('group', { name: 'Item 2' })).toBeDefined();
+    });
+
     it('deletes an item once the user confirms', async () => {
         const store = await renderForm(
             { members: [ada, grace] },

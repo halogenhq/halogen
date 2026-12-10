@@ -194,7 +194,8 @@ impl SubscriberResource {
                     .label("Confirmed")
                     .default(true),
                 DateFilter::new(Subscriber::created_at).label("Subscribed"),
-                QueryBuilder::new().label("Segment").always_on().constraints((
+                // The section heads the segment; the builder under it names what it holds.
+                QueryBuilder::new().label("Rules").always_on().constraints((
                     TextConstraint::new(Subscriber::email),
                     TextConstraint::new(Subscriber::first_name),
                     TextConstraint::new(Subscriber::last_name),

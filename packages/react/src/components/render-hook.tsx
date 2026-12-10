@@ -1,4 +1,5 @@
 import type { RenderHook as Hook, RenderHookComponent } from '@halogenhq/core';
+import type { Page } from '@inertiajs/core';
 import { usePage, WhenVisible } from '@inertiajs/react';
 import { HostComponent } from '@/components/host-component';
 
@@ -25,14 +26,20 @@ export function RenderHook({ hook }: { hook: Hook }) {
 
 /** The components that render in `hook` on the page shown, which a layout asks for to leave out an empty place. */
 export function useRenderHook(hook: Hook): RenderHookComponent[] {
-    const page = usePage<{ resource?: { slug?: string } }>();
-    const { panel, resource } = page.props;
-    return (panel.renderHooks ?? []).filter((item) => isShown(item, hook, page.component, resource?.slug));
+    return renderHooksOn(usePage()).filter((item) => item.hook === hook);
 }
 
-/** Whether `item` renders in `hook` on the page `component`, of the resource whose slug is `resource`, if any. */
-function isShown(item: RenderHookComponent, hook: Hook, component: string, resource: string | undefined): boolean {
-    if (item.hook !== hook) return false;
+/** The components that render in any hook on `page`. */
+export function renderHooksOn(page: Page): RenderHookComponent[] {
+    const { panel, resource } = page.props as {
+        panel?: { renderHooks?: RenderHookComponent[] };
+        resource?: { slug?: string };
+    };
+    return (panel?.renderHooks ?? []).filter((item) => isShown(item, page.component, resource?.slug));
+}
+
+/** Whether `item` renders on the page `component`, of the resource whose slug is `resource`, if any. */
+function isShown(item: RenderHookComponent, component: string, resource: string | undefined): boolean {
     if (item.pages?.length && !item.pages.includes(component as NonNullable<RenderHookComponent['pages']>[number])) {
         return false;
     }

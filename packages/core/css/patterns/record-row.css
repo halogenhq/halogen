@@ -1,0 +1,46 @@
+/*
+ * A table's record row, which takes the focus as one of the rows' single tab stop and draws its ring on its cells as
+ * inset shadows rather than as its own outline: a pinned cell paints over what the row draws, so each cell draws its
+ * share of the ring above the cells that scroll under it. Every cell draws the top and the bottom, and the first and
+ * the last cells the start and the end, by the reading direction.
+ */
+
+@utility record-row {
+    outline: none;
+
+    &:focus-visible > td {
+        box-shadow:
+            inset 0 2px var(--color-ring),
+            inset 0 -2px var(--color-ring);
+    }
+
+    &:focus-visible > td:first-child {
+        box-shadow:
+            inset 2px 2px var(--color-ring),
+            inset 0 -2px var(--color-ring);
+    }
+
+    &:focus-visible > td:last-child {
+        box-shadow:
+            inset -2px -2px var(--color-ring),
+            inset 0 2px var(--color-ring);
+    }
+
+    &:focus-visible:dir(rtl) > td:first-child {
+        box-shadow:
+            inset -2px -2px var(--color-ring),
+            inset 0 2px var(--color-ring);
+    }
+
+    &:focus-visible:dir(rtl) > td:last-child {
+        box-shadow:
+            inset 2px 2px var(--color-ring),
+            inset 0 -2px var(--color-ring);
+    }
+
+    &:focus-visible > td:first-child:last-child {
+        box-shadow:
+            inset 2px 2px var(--color-ring),
+            inset -2px -2px var(--color-ring);
+    }
+}

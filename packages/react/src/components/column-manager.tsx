@@ -13,7 +13,7 @@ import {
 } from '@halogenhq/core';
 import { cn } from 'cn';
 import { ArrowDownIcon, ArrowUpIcon, Columns3Icon, PinIcon } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -23,6 +23,7 @@ import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Separator } from '@/components/ui/separator';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslator } from '@/lib/i18n';
 
 /** How much an arrow key in a column's width field changes it, in pixels. */
@@ -63,6 +64,8 @@ type Props = {
     managerColumns?: number;
     /** The width that a column renders at, in pixels, which pinning it keeps. */
     measure: (id: string) => number | undefined;
+    /** The column that names each row, which the table keeps after the pinned ones while the viewer doesn't pin it. */
+    title?: string;
     onApply: (layout: TableLayout) => void;
     className?: string;
 };
@@ -72,7 +75,8 @@ type Props = {
  * moved up or down and given a width, and the rows' density. The changes wait in a draft until Apply, so the table
  * doesn't jump at each click, and Reset returns the draft to the table's own layout. It opens as a dropdown, or as a
  * modal for a table with many columns. Every control is a button, a checkbox or a field, so a pointer, a keyboard and a
- * screen reader can each change all of it.
+ * screen reader can each change all of it, and each icon's button shows its name on hover and focus. The columns show
+ * in the table's order, with the title that the table keeps in view after the pinned ones, as kept.
  */
 export function ColumnManager({
     columns,
@@ -81,6 +85,7 @@ export function ColumnManager({
     managerLayout,
     managerColumns = 1,
     measure,
+    title,
     onApply,
     className,
 }: Props) {
@@ -102,7 +107,14 @@ export function ColumnManager({
         </Button>
     );
     const body = (
-        <Draft columns={columns} draft={draft} gridColumns={managerColumns} measure={measure} onChange={setDraft} />
+        <Draft
+            columns={columns}
+            draft={draft}
+            gridColumns={managerColumns}
+            measure={measure}
+            title={title}
+            onChange={setDraft}
+        />
     );
     const buttons = (
         <Buttons
@@ -150,24 +162,33 @@ type DraftProps = {
     draft: TableLayout;
     gridColumns: number;
     measure: (id: string) => number | undefined;
+    title?: string;
     onChange: (layout: TableLayout) => void;
 };
 
-/** The draft's columns, in the order they show, then its density. */
-function Draft({ columns, draft, gridColumns, measure, onChange }: DraftProps) {
+/**
+ * The draft's columns, in the order they show, then its density. The title that the table keeps after the pinned
+ * columns shows there, pinned, and neither pins nor moves.
+ */
+function Draft({ columns, draft, gridColumns, measure, title, onChange }: DraftProps) {
     const t = useTranslator();
     const id = useId();
     const byName = new Map(columns.map((column) => [column.name, column]));
     const names = columns.map((column) => column.name);
-    const ordered = orderedColumns(draft, names);
+    const kept = title !== undefined && names.includes(title) && !draft.pinned.includes(title) ? title : undefined;
+    const ordered = withKept(orderedColumns(draft, names), draft.pinned, kept);
+    const movable = names.filter((name) => name !== kept);
     return (
         <>
             <ul className={cn('grid gap-x-6 gap-y-1', GRID_COLUMNS[gridColumns])} aria-label={t('table.columns')}>
                 {ordered.map((name, index) => {
                     const column = byName.get(name)!;
-                    const pinned = draft.pinned.includes(name);
+                    const isKept = name === kept;
+                    const pinned = isKept || draft.pinned.includes(name);
                     // A pinned column moves among the pinned ones, and any other among the rest.
-                    const group = ordered.filter((other) => draft.pinned.includes(other) === pinned);
+                    const group = ordered.filter(
+                        (other) => other !== kept && draft.pinned.includes(other) === draft.pinned.includes(name),
+                    );
                     const place = group.indexOf(name);
                     return (
                         <li key={name} data-column={name} className="flex items-center gap-2">
@@ -186,33 +207,28 @@ function Draft({ columns, draft, gridColumns, measure, onChange }: DraftProps) {
                                 placeholder={t('table.layout.auto')}
                                 onChange={(width) => onChange(withWidth(draft, name, width))}
                             />
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={t('table.layout.pin', { label: column.label })}
+                            <IconButton
+                                label={t('table.layout.pin', { label: column.label })}
                                 aria-pressed={pinned}
+                                disabled={isKept}
                                 onClick={() => onChange(withPinned(draft, name, !pinned, measure(name)))}
                             >
                                 <PinIcon className={pinned ? 'text-primary-text' : 'text-muted-foreground'} />
-                            </Button>
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={t('table.layout.move_up', { label: column.label })}
-                                disabled={place === 0}
-                                onClick={() => onChange(withMoved(draft, names, name, -1))}
+                            </IconButton>
+                            <IconButton
+                                label={t('table.layout.move_up', { label: column.label })}
+                                disabled={isKept || place === 0}
+                                onClick={() => onChange(withMoved(draft, movable, name, -1))}
                             >
                                 <ArrowUpIcon />
-                            </Button>
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={t('table.layout.move_down', { label: column.label })}
-                                disabled={place === group.length - 1}
-                                onClick={() => onChange(withMoved(draft, names, name, 1))}
+                            </IconButton>
+                            <IconButton
+                                label={t('table.layout.move_down', { label: column.label })}
+                                disabled={isKept || place === group.length - 1}
+                                onClick={() => onChange(withMoved(draft, movable, name, 1))}
                             >
                                 <ArrowDownIcon />
-                            </Button>
+                            </IconButton>
                         </li>
                     );
                 })}
@@ -230,6 +246,35 @@ function Draft({ columns, draft, gridColumns, measure, onChange }: DraftProps) {
                 <ToggleGroupItem value="comfortable">{t('table.layout.comfortable')}</ToggleGroupItem>
             </ToggleGroup>
         </>
+    );
+}
+
+/** The columns in `ordered` with `kept`, when the table keeps one, right after the `pinned` ones. */
+function withKept(ordered: string[], pinned: string[], kept: string | undefined) {
+    if (kept === undefined) return ordered;
+    const rest = ordered.filter((name) => name !== kept);
+    const at = rest.filter((name) => pinned.includes(name)).length;
+    return [...rest.slice(0, at), kept, ...rest.slice(at)];
+}
+
+/**
+ * A button that shows only its icon, named by `label`, which its tooltip shows on hover and focus, disabled ones
+ * included, which keep the focus so that their tooltip shows.
+ */
+function IconButton({
+    label,
+    children,
+    ...props
+}: ComponentProps<typeof Button> & { label: string; children: ReactNode }) {
+    return (
+        <Tooltip type="label">
+            <TooltipTrigger
+                render={<Button variant="ghost" size="icon-sm" aria-label={label} focusableWhenDisabled {...props} />}
+            >
+                {children}
+            </TooltipTrigger>
+            <TooltipContent>{label}</TooltipContent>
+        </Tooltip>
     );
 }
 

@@ -2678,7 +2678,7 @@ export type GlobalSearchResultGroup = {
  */
 resource: string,
 /**
- * The resource's plural model label, as "blog posts".
+ * The resource's navigation label, as its sidebar item names it, as "Blog Posts".
  */
 label: string,
 /**
@@ -2837,6 +2837,11 @@ form: Form,
  * Whether the page submits its form. A page that doesn't shows its form read-only.
  */
 hasSubmit?: boolean,
+/**
+ * The label of the form's submit button, which says what submitting does: "Save changes" when
+ * the page sets none.
+ */
+submitLabel?: string | null,
 /**
  * Why the user may not submit the page's form, which shows above the form, read-only and without
  * its submit button, when the page submits but its `authorize_submit` denies the user.
@@ -10645,8 +10650,9 @@ hiddenWhen?: Expr | null, };
 
 /**
  * Fields fused into one control under one label, such as a postal code and a city: they sit side
- * by side in one box, in its `columns`, each named by its own label for assistive technology
- * alone, and their errors show under the box together.
+ * by side in one box on one row of its `columns`, each named by its own label for assistive
+ * technology alone, and their errors show under the box together. Where one row can't hold them,
+ * they stack as separate fields.
  */
 export type FusedGroup = {
 /**
@@ -10654,8 +10660,9 @@ export type FusedGroup = {
  */
 label: string,
 /**
- * The columns that the fields share, at each size of their container. Without them, the fields share one
- * row.
+ * The columns of the fields' row. A count travels in its container steps, as a grid's does, and
+ * the row keeps the widest of them at every size, since a fused control never steps down.
+ * Without them, each field takes a column of the row.
  */
 columns?: Responsive<number>,
 /**

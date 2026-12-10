@@ -20,8 +20,9 @@ type Props = ErrorProps & {
 /**
  * The page of a visit that failed, such as to a record that doesn't exist or a page the policy denies. A member of the
  * panel sees it inside the panel's layout, under breadcrumbs to the sidebar's item that the URL belongs to; anyone
- * else on a page of its own, which offers a guest the login. A `403` shows the policy's message, and a `410` what
- * expired, both written for the user.
+ * else on a page of its own. A `403` shows the policy's message, and a `410` what expired, both written for the user.
+ * Go back returns where the user came from, and a logged-in user, a member or not, also has a link to the panel's
+ * home, named by what it leads to, which a page opened in a new tab offers alone; a guest is offered the login.
  */
 export default function Error({ error, description: own }: Props) {
     const props = usePage<SharedProps>().props;
@@ -37,9 +38,9 @@ export default function Error({ error, description: own }: Props) {
                     {t('errors.actions.back')}
                 </Button>
             )}
-            {member ? (
+            {props.auth?.user ? (
                 <Button render={<Link href={props.panel.homeUrl ?? props.panel.path} />}>
-                    {t('errors.actions.dashboard')}
+                    {t('errors.actions.go_to', { label: homeLabel(props, t) })}
                 </Button>
             ) : (
                 props.panel?.loginUrl && (
@@ -72,6 +73,16 @@ export default function Error({ error, description: own }: Props) {
             {actions}
         </main>
     );
+}
+
+/**
+ * What the panel's home is called: the navigation's item that it leads to, such as a portal's drafts, the dashboard
+ * when the panel's home is its own, or else the panel.
+ */
+function homeLabel({ panel }: SharedProps, t: ReturnType<typeof useTranslator>) {
+    if (!panel.homeUrl) return t('pages.dashboard.title');
+    const item = navigationItems(panel.navigation ?? []).find((candidate) => candidate.url === panel.homeUrl);
+    return item?.label ?? panel.brandName;
 }
 
 /** A member's error page in the panel's layout, with the sidebar's item of the URL, such as Posts, before the error. */

@@ -28,6 +28,14 @@ describe('pageCards', () => {
         ]);
     });
 
+    it('leaves the AI access, which draws its own card, out of the card of the fields before it (UX-022)', () => {
+        const access = { component: 'AiAccess' } as AnyComponent;
+        expect(pageCards([title, access], 'edit')).toEqual([
+            { framed: false, components: [title] },
+            { framed: true, components: [access] },
+        ]);
+    });
+
     it('frames a main column of sections beside an aside, and tabs in their container', () => {
         const columns = {
             component: 'Flex',

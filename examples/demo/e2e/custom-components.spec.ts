@@ -32,13 +32,17 @@ test("the plugin's custom element, the host's icon and the panel's hooks", async
         ),
         "the notice is the custom element that the plugin's module defines",
     ).toBe(true);
-    expect(
-        await sidebar
-            .getByRole('link', { name: 'Dashboard' })
-            .getByRole('img', { includeHidden: true })
-            .evaluate((icon) => [...icon.children].map((path) => path.getAttribute('d'))),
-        "the dashboard's item draws lucide's anvil, which `Panel::icons` gives it in place of the panel's own",
-    ).toContain('M9 12v5');
+    // The icon draws once its chunk loads.
+    await expect
+        .poll(
+            () =>
+                sidebar
+                    .getByRole('link', { name: 'Dashboard' })
+                    .getByRole('img', { includeHidden: true })
+                    .evaluate((icon) => [...icon.children].map((path) => path.getAttribute('d'))),
+            { message: "the dashboard's item draws lucide's anvil, which `Panel::icons` gives it in place of the panel's own" },
+        )
+        .toContain('M9 12v5');
     await expect(
         page.locator('[data-halogen-layout]').locator('[data-halogen-navigation]'),
         'the layout and its navigation',

@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DataTableTabs } from '@/components/data-table-tabs';
+import { Tabs as TabsRoot, TabsContent } from '@/components/ui/tabs';
 
 afterEach(cleanup);
 
@@ -18,23 +19,20 @@ const tabs = [
 function Tabs({ onChange }: { onChange: (name: string) => void }) {
     const [value, setValue] = useState('all');
     return (
-        <div data-testid="tabs">
-            <DataTableTabs
-                tabs={tabs}
-                value={value}
-                counts={{ drafts: 4 }}
-                label="Posts"
-                tabId={(name) => `tab-${name}`}
-                panelId="panel"
-                onChange={(name) => {
-                    onChange(name);
-                    setValue(name);
-                }}
-            />
-            <div role="tabpanel" id="panel" aria-labelledby={`tab-${value}`}>
+        <TabsRoot
+            data-testid="tabs"
+            value={value}
+            onValueChange={(name) => {
+                if (name === null) return;
+                onChange(name);
+                setValue(name);
+            }}
+        >
+            <DataTableTabs tabs={tabs} counts={{ drafts: 4 }} label="Posts" />
+            <TabsContent value={value}>
                 <p>The {value} posts</p>
-            </div>
-        </div>
+            </TabsContent>
+        </TabsRoot>
     );
 }
 
@@ -50,8 +48,9 @@ describe('DataTableTabs', () => {
         fireEvent.click(drafts);
         expect(onChange).toHaveBeenCalledWith('drafts');
         expect(drafts.getAttribute('aria-selected')).toBe('true');
-        expect(drafts.getAttribute('aria-controls')).toBe('panel');
-        expect(screen.getByRole('tabpanel', { name: /^Drafts/ }).textContent).toBe('The drafts posts');
+        const panel = screen.getByRole('tabpanel', { name: /^Drafts/ });
+        expect(drafts.getAttribute('aria-controls')).toBe(panel.id);
+        expect(panel.textContent).toBe('The drafts posts');
     });
 
     it("follows WAI-ARIA's tabs pattern, with the list as the panel its tabs control", async () => {

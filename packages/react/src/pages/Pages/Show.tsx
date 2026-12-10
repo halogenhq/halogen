@@ -8,7 +8,9 @@ import {
 } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { LockIcon } from 'lucide-react';
+import { Suspense, useMemo } from 'react';
 import { PageHeaderActions } from '@/components/actions/page-header-actions';
+import { chunks, lazyExport } from '@/components/form-chunks';
 import { FormRenderer } from '@/components/form-renderer';
 import { MultiFactorAuthentication } from '@/components/multi-factor-authentication';
 import { WizardActions } from '@/components/layouts/wizard';
@@ -29,13 +31,15 @@ import type { LayoutProps } from '@/types';
 
 type Props = PagesShowProps;
 
+const AiAccessContent = lazyExport(chunks.AiAccess, 'AiAccessContent');
+
 /**
  * A schema page (`#[halogen::page]`): its form, which edits the mounted data, or starts from its fields' defaults,
  * and submits to the page's own URL, the actions in its header, its widgets above and below its content, and its
  * table under the form, whose query lives under `table` in the address and whose visits reload it alone. A page
  * without a submit handler shows its form read-only, as does one that the user may not submit, under the reason. The
  * profile also has the form that changes the user's password, and the user's second factors when the panel has
- * multi-factor authentication. A record page (`#[halogen::page(record)]`), whose slug
+ * multi-factor authentication. The form's AI access, which Save doesn't send, follows them all. A record page (`#[halogen::page(record)]`), whose slug
  * is its path under its record, shows beside the record's sub-navigation, under the record's breadcrumbs.
  */
 export default function Show({
@@ -58,13 +62,21 @@ export default function Show({
     const endpoint: FormEndpoint | undefined = page.hasSubmit ? { method: 'patch', url } : undefined;
     // A page authorizes its form's actions under its own policy, which reads the form's state alone.
     const actions: ActionsEndpoint = { url: `${url}/form-actions`, action: 'update', states: formActions };
-    const store = useFormStore(page.form.components, operation, record ?? undefined, endpoint, undefined, actions);
+    const components = useMemo(
+        () => page.form.components.filter((component) => component.component !== 'AiAccess'),
+        [page.form.components],
+    );
+    const store = useFormStore(components, operation, record ?? undefined, endpoint, undefined, actions);
     useUnsavedChanges(!!endpoint && store.isDirty);
 
     const submit = (label?: string) =>
-        endpoint && <SubmitButton pending={store.processing}>{label ?? t('resources.form.save')}</SubmitButton>;
+        endpoint && (
+            <SubmitButton pending={store.processing}>
+                {label ?? page.submitLabel ?? t('resources.form.save')}
+            </SubmitButton>
+        );
 
-    const form = page.form.components.length > 0 && (
+    const form = components.length > 0 && (
         <form
             noValidate
             onSubmit={(event) => {
@@ -91,7 +103,7 @@ export default function Show({
                         fillsPage
                     />
                 </WizardActions>
-                {endpoint && !hasWizard(page.form.components) && <div className="flex gap-2">{submit()}</div>}
+                {endpoint && !hasWizard(components) && <div className="flex gap-2">{submit()}</div>}
             </FieldGroup>
         </form>
     );
@@ -105,6 +117,11 @@ export default function Show({
                 {form}
                 {isProfile && <UpdatePasswordForm />}
                 {multiFactorAuthentication && <MultiFactorAuthentication state={multiFactorAuthentication} />}
+                {components.length < page.form.components.length && (
+                    <Suspense fallback={null}>
+                        <AiAccessContent />
+                    </Suspense>
+                )}
                 {table && <TableWidget data={table} name="table" prop="table" />}
                 <RenderHook hook="pageFooterWidgetsBefore" />
                 <Widgets widgets={footerWidgets} />

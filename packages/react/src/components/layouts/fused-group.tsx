@@ -1,12 +1,12 @@
-import type { FusedGroup } from '@halogenhq/core';
-import { cn } from 'cn';
+import type { FusedGroup, Responsive } from '@halogenhq/core';
 import type { ReactNode } from 'react';
 import { FieldLegend, FieldSet } from '@/components/ui/field';
 
 /**
- * Fields fused into one control under the group's label: their controls join into one box, each named by its own label
- * for screen readers alone, and their errors show under the box together. Each field still reads its own error from
- * its control, through `aria-describedby`, so the list under the box is for sighted users.
+ * Fields fused into one control under the group's label: their controls join into one box on one row, each named by
+ * its own label for screen readers alone, and their errors show under the box together (the `fused-group` pattern).
+ * Each field still reads its own error from its control, through `aria-describedby`, so the list under the box is for
+ * sighted users.
  */
 export function FusedGroupLayout({
     component,
@@ -25,19 +25,7 @@ export function FusedGroupLayout({
             <FieldLegend variant="label" className="mb-2">
                 {component.label}
             </FieldLegend>
-            <div
-                data-slot="fused-group"
-                className={cn(
-                    // Each control drops its own corners and shadow, and the ones after the first overlap the border
-                    // before them, so that the box shows one border around all of them.
-                    '[&_[data-slot=field-error]]:sr-only',
-                    '[&_[data-slot=input-group]]:rounded-none [&_[data-slot=input-group]]:shadow-none',
-                    '[&_[data-slot=input]]:rounded-none [&_[data-slot=input]]:shadow-none',
-                    '[&_[data-slot=select-trigger]]:rounded-none [&_[data-slot=select-trigger]]:shadow-none',
-                    '[&_[data-slot=grid]]:gap-0 [&_[data-slot=grid]>*+*]:-ms-px [&_[data-slot=grid]>*]:relative [&_[data-slot=grid]>*]:focus-within:z-10',
-                    'overflow-hidden rounded-md shadow-xs',
-                )}
-            >
+            <div data-slot="fused-group" className="fused-group [&_[data-slot=field-error]]:sr-only">
                 {children}
             </div>
             {errors.length > 0 && (
@@ -49,4 +37,13 @@ export function FusedGroupLayout({
             )}
         </FieldSet>
     );
+}
+
+/**
+ * The columns of a fused group's one row at every width: the most that its `columns` names at any size, or one per
+ * field. A fused control never steps down with its container; it stacks instead where one row can't hold it.
+ */
+export function rowColumns(group: FusedGroup): Responsive<number> {
+    const counts = Object.values(group.columns ?? {}).filter((count): count is number => typeof count === 'number');
+    return { default: counts.length > 0 ? Math.max(...counts) : group.children.length };
 }

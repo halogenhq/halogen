@@ -5,7 +5,7 @@ import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../../../crates/halogen/resources/lang/en.json';
-import { ChartWidget } from '@/components/widgets/chart';
+import { barRadius, ChartWidget } from '@/components/widgets/chart';
 
 beforeEach(() => {
     vi.mocked(usePage).mockReturnValue({
@@ -125,5 +125,18 @@ describe('ChartWidget', () => {
             only: ['widget:posts-per-week'],
             data: { 'posts-per-week': { filter: 'year' } },
         });
+    });
+
+    it("rounds only a stack's two ends, so the joins between its series stay square", () => {
+        const sections = [
+            { label: 'News', data: [1, 2] },
+            { label: 'Guides', data: [2, 1] },
+            { label: 'Opinion', data: [0, 1] },
+        ];
+        const stacked: Chart = { ...weekly, datasets: sections, stacked: true };
+        expect([0, 1, 2].map((index) => barRadius(stacked, index))).toEqual([[0, 0, 4, 4], 0, [4, 4, 0, 0]]);
+        expect(barRadius({ ...stacked, horizontal: true }, 0)).toEqual([4, 0, 0, 4]);
+        expect(barRadius({ ...stacked, stacked: false }, 1)).toBe(4);
+        expect(barRadius({ ...weekly, stacked: true }, 0)).toBe(4);
     });
 });

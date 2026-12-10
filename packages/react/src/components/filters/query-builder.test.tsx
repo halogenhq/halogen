@@ -96,7 +96,35 @@ describe('the query builder', () => {
         );
         for (const button of screen.getAllByRole('button', { name: t('table.filters.query_builder.add_rule') }))
             expect(button.hasAttribute('disabled')).toBe(true);
-        // A group two levels down can't hold "or" groups of its own.
+        // The top group holds its "or" groups, and a group two levels down can't hold any of its own.
+        expect(screen.queryAllByRole('button', { name: t('table.filters.query_builder.add_or') })).toHaveLength(0);
+    });
+
+    it('offers an Or block once per group, whose groups start with a rule, under names apart (UX-041)', () => {
+        builder();
+        fireEvent.click(screen.getByRole('button', { name: t('table.filters.query_builder.add_or') }));
+        expect(screen.queryAllByRole('button', { name: t('table.filters.query_builder.add_or') })).toHaveLength(0);
+        expect(screen.getAllByRole('group', { name: 'Email' })).toHaveLength(1);
+        fireEvent.click(screen.getByRole('button', { name: t('table.filters.query_builder.add_alternative') }));
+        expect(screen.getAllByRole('group', { name: 'Email' })).toHaveLength(2);
+        expect(t('table.filters.query_builder.add_alternative')).not.toMatch(/“or”/);
+        fireEvent.click(screen.getByRole('button', { name: t('table.filters.query_builder.remove_groups') }));
         expect(screen.getAllByRole('button', { name: t('table.filters.query_builder.add_or') })).toHaveLength(1);
+    });
+
+    it('keeps a rule and its focus in place as a rule before it goes (U14)', () => {
+        builder({
+            '0': { constraint: 'email', operator: 'contains', value: 'forge' },
+            '1': { constraint: 'confirmed_at', operator: 'is_filled' },
+        });
+        const confirmed = within(screen.getByRole('group', { name: 'Confirmed' })).getAllByRole('combobox')[0];
+        confirmed.focus();
+        fireEvent.click(
+            within(screen.getByRole('group', { name: 'Email' })).getByRole('button', {
+                name: t('table.filters.query_builder.remove_rule'),
+            }),
+        );
+        expect(within(screen.getByRole('group', { name: 'Confirmed' })).getAllByRole('combobox')[0]).toBe(confirmed);
+        expect(document.activeElement).toBe(confirmed);
     });
 });

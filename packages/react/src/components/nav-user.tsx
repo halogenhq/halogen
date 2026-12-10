@@ -122,6 +122,9 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
                     className="min-w-56"
                     side={placement === 'topbar' || overPage ? 'bottom' : 'inline-end'}
                     align="end"
+                    // WebKit lays an open menu out as an item of the top bar's row of actions, which keeps its width
+                    // after the menu closes, so the topbar's menu renders outside the row.
+                    container={placement === 'topbar' ? document.body : undefined}
                 >
                     {placement === 'topbar' && (
                         <>
@@ -195,7 +198,7 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
 function UserAvatar({ user }: { user: PanelUser }) {
     const initials = useInitials();
     return (
-        <Avatar className="size-8 rounded-lg">
+        <Avatar className="size-8 rounded-lg after:rounded-lg">
             {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" className="rounded-lg" />}
             <AvatarFallback className="rounded-lg text-foreground">{initials(user.name)}</AvatarFallback>
         </Avatar>

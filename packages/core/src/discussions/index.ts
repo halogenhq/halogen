@@ -167,25 +167,6 @@ export function draftKey(url: string): string {
     return `halogen:discussion:${url}`;
 }
 
-/** The mention that the user is typing before `caret`: where its `@` stands, and what follows it. */
-export function mentionQuery(text: string, caret: number): { start: number; search: string } | null {
-    const before = text.slice(0, caret);
-    const match = /(^|\s)@([^\s@]{0,50})$/u.exec(before);
-    if (!match) return null;
-    return { start: caret - match[2].length - 1, search: match[2] };
-}
-
-/** `text` with the mention typed from `start` to `caret` replaced by `@name`, and where the caret goes after it. */
-export function insertMention(
-    text: string,
-    start: number,
-    caret: number,
-    name: string,
-): { text: string; caret: number } {
-    const mention = `@${name} `;
-    return { text: text.slice(0, start) + mention + text.slice(caret), caret: start + mention.length };
-}
-
 /** The keys of the users among `picked` whose `@name` is still in `text`, each once. */
 export function mentionedKeys(text: string, picked: readonly DiscussionUser[]): Array<number | string> {
     const keys: Array<number | string> = [];

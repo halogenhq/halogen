@@ -47,4 +47,22 @@ describe('OptionFormDialog', () => {
             files: { target: { resource: 'venues', record: 'toong-hub' }, urls: venue.fileUrls },
         });
     });
+
+    it("keeps its form out of the page's form, which would otherwise submit it natively", async () => {
+        const request = vi.fn(async () => ({ data: JSON.stringify(venue) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        render(
+            <form aria-label="Post">
+                <OptionFormDialog
+                    url="/admin/posts/fields/tags/option-form"
+                    title="Tag"
+                    onSaved={() => {}}
+                    onClosed={() => {}}
+                />
+            </form>,
+        );
+        await waitFor(() => expect(rendered).toHaveBeenCalled());
+        expect(screen.getByRole('dialog').querySelector('form')).not.toBeNull();
+        expect(document.querySelector('form form')).toBeNull();
+    });
 });

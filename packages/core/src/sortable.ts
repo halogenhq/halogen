@@ -38,7 +38,9 @@ type SortableState = { value: string[]; moving: ReorderDraft | null };
  * A list that the user reorders by dragging an item's handle, or from the keyboard on the handle. Its `root` shares
  * the order to draw, which is the order the move shows while an item is up. Each `item` joins the list, and holds
  * `data-dragging` while a pointer drags it and `data-moving` while it is up. Its `handle` takes the press and the
- * keys, and stops the keys it handles from reaching the controls around it, such as a combobox's chips.
+ * keys, and stops the keys it handles from reaching the controls around it, such as a combobox's chips; a renderer
+ * gives it `touch-action: none` as a class, so that a finger drags the item rather than scrolls the page. No action is
+ * an agent's until the agent bridge, which comes after v1 (D53).
  */
 export const sortable = definePrimitive({
     name: 'sortable',
@@ -62,10 +64,12 @@ export const sortable = definePrimitive({
     },
     slots: (slot) => ({
         root: slot<{}, { order: string[] }>({
+            keys: { none: 'Each handle takes the keys that move its item.' },
             state: (state, { api }) => ({ order: api.reorder.order(state) }),
         }),
         item: slot<{ value: string }>({
             props: { value: 'string' },
+            keys: { none: "The item's handle takes the keys that move it." },
             attrs: (state, { api, key }) => ({
                 'data-dragging': api.reorder.dragging(state, key) ? '' : undefined,
                 'data-moving': api.reorder.moving(state, key) ? '' : undefined,
@@ -73,11 +77,13 @@ export const sortable = definePrimitive({
             bind: (el, part) => part.api.reorder.bind(el, part),
         }),
         handle: slot<{ value: string }>({
+            role: 'button',
+            focus: 'native',
+            press: { none: "createReorder's keydown picks the item up and drops it on Space and Enter." },
             props: { value: 'string' },
             attrs: (state, { api, key }) => ({
                 type: 'button',
                 'aria-pressed': String(api.reorder.moving(state, key)),
-                style: 'touch-action:none',
             }),
             on: {
                 keydown: (event, { api, key }) => {
@@ -87,6 +93,7 @@ export const sortable = definePrimitive({
             },
         }),
     }),
+    agent: { actions: [] },
 });
 
 const MESSAGES: Record<ReorderMessage['type'], MessageKey> = {

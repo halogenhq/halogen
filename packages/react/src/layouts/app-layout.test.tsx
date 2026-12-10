@@ -5,6 +5,7 @@ import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../../crates/halogen/resources/lang/en.json';
+import { TenantMenuPlaceholder } from '@/components/app-sidebar';
 import AppLayout from '@/layouts/app-layout';
 
 vi.mock('@inertiajs/react', async (original) => ({
@@ -115,6 +116,11 @@ describe('the sidebar', () => {
         expect(within(screen.getByRole('banner')).queryByRole('button', { name: /The Anvil/ })).toBeNull();
     });
 
+    it("holds the tenant menu's place, as high as its trigger, while its code loads (UX-062)", () => {
+        render(<TenantMenuPlaceholder placement="sidebar" />);
+        expect(document.querySelector('[data-slot="skeleton"]')?.className).toContain('h-12');
+    });
+
     it('shows an item with its active icon while it is current', async () => {
         const { container } = renderLayout('/admin/comments');
         await vi.waitFor(() =>
@@ -191,6 +197,20 @@ describe('the topbar (U9)', () => {
         expect(order[3].closest('header > div')?.lastElementChild?.contains(order[3])).toBe(true);
         expect(order[2].getAttribute('aria-keyshortcuts')).toMatch(/^(Meta|Control)\+K$/);
         expect(screen.getAllByRole('button', { name: /Linh Tran/ })).toHaveLength(1);
+    });
+
+    it("opens the user menu outside the top bar's row, which WebKit would widen by it (UX-007)", async () => {
+        renderLayout('/admin/posts', { userMenu: {} }, member);
+        const banner = screen.getByRole('banner');
+        await act(async () => {
+            fireEvent.click(within(banner).getByRole('button', { name: /Linh Tran/ }));
+        });
+        const menu = await screen.findByRole('menu');
+        expect(banner.contains(menu)).toBe(false);
+        const avatar = within(banner)
+            .getByRole('button', { name: /Linh Tran/ })
+            .querySelector('[data-slot="avatar"]');
+        expect(avatar?.className).toContain('after:rounded-lg');
     });
 
     it('opens the command palette from its search field', async () => {

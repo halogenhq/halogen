@@ -7,9 +7,9 @@ export type PageCard = { framed: boolean; components: AnyComponent[] };
 
 /**
  * The components of a page's form or infolist, as `operation`'s page shows them, in cards: a section, tabs in their
- * container, and a flex or a group every component of which draws its own card, as a main column of sections beside
- * an aside, each stand alone, and each run of the components between them shares a card, so that nothing stands loose
- * on the page.
+ * container, the AI access card, and a flex or a group every component of which draws its own card, as a main column
+ * of sections beside an aside, each stand alone, and each run of the components between them shares a card, so that
+ * nothing stands loose on the page.
  */
 export function pageCards(components: AnyComponent[], operation: Operation): PageCard[] {
     const cards: PageCard[] = [];
@@ -22,8 +22,9 @@ export function pageCards(components: AnyComponent[], operation: Operation): Pag
     return cards;
 }
 
-/** Whether `component` draws its own card on a page (see `pageCards`). */
+/** Whether `component` draws its own card on a page (see `pageCards`): a layout that is one, or the AI access card. */
 function isFramed(component: AnyComponent, operation: Operation): boolean {
+    if (isBuiltin(component) && component.component === 'AiAccess') return true;
     if (!isBuiltin(component) || !isLayout(component)) return false;
     switch (component.component) {
         case 'Section':

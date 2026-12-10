@@ -23,8 +23,11 @@ import TextAlign from '@tiptap/extension-text-align';
 import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import { createFileInputController, FileInput } from '@ui-sdk/react/file-input';
+import { TriggerMenu } from '@ui-sdk/react/trigger-menu';
 import { cn } from 'cn';
 import { lazy, use, useEffect, useMemo, useRef, useState } from 'react';
+import { MentionList } from '@/components/patterns/mention-list';
 import { Suspense } from '@/components/suspense';
 import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
@@ -34,12 +37,13 @@ import { useTranslator } from '@/lib/i18n';
 import { CustomBlock, type BlockEdit } from './custom-block';
 import { AttachedImage, Grid, GridColumn, Lead, Small, TextColorMark } from './extensions';
 import {
-    mentionExtension,
-    mergeTagExtension,
-    SuggestionList,
-    type OpenSuggestion,
-    type SuggestionBridge,
-} from './suggestions';
+    editorTriggers,
+    MentionNode,
+    mergeTagNode,
+    tiptapAdapter,
+    triggerMenuKeys,
+    type TriggerMenuState,
+} from './mentions';
 import { FloatingToolbars, RichEditorToolbar, toolsOf } from './toolbar';
 import { ToolsProvider } from './tools-context';
 import { documentKey, useCollaboration, type CollaborationTarget } from './use-collaboration';
@@ -59,6 +63,9 @@ type Props = FieldProps<RichEditor> & {
     /** The URL of the resource whose form holds the editor, under which it searches mentions and previews blocks. */
     resourceUrl?: string;
 };
+
+/** The attachments' File Input holds no file: each goes to the upload as it is chosen. */
+const NO_FILES: File[] = [];
 
 /** The previews of the images this page attached, by token, which outlive the editor, as a tab that hides it unmounts it. */
 const previews = new Map<string, string>();
@@ -104,8 +111,9 @@ const NO_PLUGINS: AnyExtension[] = [];
  * A rich text editor on TipTap, whose value is HTML, or with `json`, TipTap's JSON document, or `null` when it is empty
  * and the column takes it. The server sanitizes whatever it receives. The toolbar holds `toolbarButtons` in their
  * groups and dropdowns, as one tab stop whose items the arrow keys move between, and stays in view as the page scrolls
- * unless `withoutStickyToolbar`. A floating toolbar shows beside the cursor in its node. Attaching an image uploads it
- * to `{panel}/uploads` as a file upload's file, then inserts it with its token in `data-id`; the form doesn't save
+ * unless `withoutStickyToolbar`. A floating toolbar shows beside the cursor in its node. The attach tool opens UI SDK's
+ * File Input's picker, which refuses a file of another type; each image it takes uploads to `{panel}/uploads` as a file
+ * upload's file, then goes in with its token in `data-id`; the form doesn't save
  * while it uploads. An image the record holds shows from its URL in `urls`, and an upload from this page's preview. The
  * editor suspends until the extensions of its `plugins` load. A `collaborative` editor of a record's live form edits
  * one document with the others there: it syncs with the record's draft of the field, shows their carets, and writes
@@ -145,18 +153,11 @@ function EditorField({
     const written = useRef(value);
     const [uploading, setUploading] = useState(0);
     const [failure, setFailure] = useState<string>();
-    const picker = useRef<HTMLInputElement>(null);
+    const [picker] = useState(createFileInputController);
     const box = useRef<HTMLDivElement>(null);
     const [blockEdit, setBlockEdit] = useState<BlockEdit | null>(null);
-    const [suggestion, setSuggestion] = useState<OpenSuggestion | null>(null);
-    const suggestionRef = useRef<OpenSuggestion | null>(null);
-    const [bridge] = useState<SuggestionBridge>(() => ({
-        show: (next) => {
-            suggestionRef.current = next;
-            setSuggestion(next);
-        },
-        current: () => suggestionRef.current,
-    }));
+    // Whether the Trigger Menu is open, which its keys' extension reads for the editor's life.
+    const [menu] = useState<TriggerMenuState>(() => ({ open: false }));
 
     // The URLs that show the attached images, by path or token: the record's, and this page's previews of uploads.
     const sources = useRef(urls);
@@ -193,8 +194,8 @@ function EditorField({
         collaborative: !!shared,
     } satisfies Settings);
     const ownExtensions = useMemo(
-        () => editorExtensions(JSON.parse(settings) as Settings, plugins, bridge, setBlockEdit, source),
-        [settings, plugins, bridge, source],
+        () => editorExtensions(JSON.parse(settings) as Settings, plugins, menu, setBlockEdit, source),
+        [settings, plugins, menu, source],
     );
     const collaborating = useCollaboration(shared, ownExtensions, auth.user);
     const refusal = collaborating?.refused && shared ? documentKey(shared) : undefined;
@@ -274,10 +275,10 @@ function EditorField({
     // edit and leave a form that the user never touched unsaved.
     useEffect(() => editor?.setEditable(!locked && !waiting, false), [editor, locked, waiting]);
 
-    const attach = async (files: FileList | null) => {
+    const attach = async (files: File[]) => {
         if (!editor || !target) return;
         setFailure(undefined);
-        for (const file of Array.from(files ?? [])) {
+        for (const file of files) {
             const maxSize = component.fileAttachmentsMaxSize;
             if (maxSize != null && file.size > maxSize * 1024) {
                 setFailure(t('forms.fields.file_upload.too_large', { size: maxSize }));
@@ -303,6 +304,20 @@ function EditorField({
         }
     };
 
+    const triggers = useMemo(
+        () =>
+            editorTriggers({
+                url: resourceUrl ? editorUrl(resourceUrl, name) : '',
+                mentions: !!component.mentions,
+                mergeTags: component.mergeTags ?? [],
+            }),
+        [resourceUrl, name, component.mentions, component.mergeTags],
+    );
+    const adapter = useMemo(
+        () => (editor && triggers.length > 0 ? tiptapAdapter(editor) : undefined),
+        [editor, triggers],
+    );
+
     const floating = component.floatingToolbars ?? {};
     const tools = [...new Set([...toolsOf(toolbarButtons), ...Object.values(floating).flat()])];
 
@@ -312,8 +327,9 @@ function EditorField({
             <div ref={box} className="relative">
                 <div
                     className={cn(
-                        'rounded-lg border border-input bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-1 focus-within:ring-ring overflow-clip dark:bg-input/30',
-                        error && 'border-destructive ring-destructive/20 dark:ring-destructive/40',
+                        'rounded-lg border border-input bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 overflow-clip dark:bg-input/30',
+                        error &&
+                            'border-destructive ring-3 ring-destructive/20 dark:border-destructive/50 dark:ring-destructive/40',
                         controlState({ readOnly, disabled }),
                     )}
                 >
@@ -322,7 +338,7 @@ function EditorField({
                             editor={editor}
                             tools={tools}
                             colors={component.textColors ?? []}
-                            onAttach={() => picker.current?.click()}
+                            onAttach={() => picker.open()}
                             blocks={component.customBlocks ?? []}
                             onInsertBlock={(block) => setBlockEdit({ block })}
                             mergeTags={component.mergeTags ?? []}
@@ -339,8 +355,19 @@ function EditorField({
                         <EditorContent editor={editor} />
                     )}
                 </div>
-                {editor && suggestion && (
-                    <SuggestionList suggestion={suggestion} editorElement={editor.view.dom} container={box} />
+                {adapter && !locked && (
+                    <TriggerMenu
+                        editor={adapter}
+                        triggers={triggers}
+                        onOpenChange={(open) => {
+                            menu.open = open;
+                        }}
+                    >
+                        <MentionList
+                            label={t('forms.fields.editor.suggestions')}
+                            empty={t('forms.fields.editor.no_suggestions')}
+                        />
+                    </TriggerMenu>
                 )}
             </div>
             {editor && blockEdit && resourceUrl && (
@@ -371,17 +398,21 @@ function EditorField({
                     />
                 </Suspense>
             )}
-            <input
-                ref={picker}
-                type="file"
-                hidden
-                tabIndex={-1}
+            <FileInput
+                controller={picker}
+                value={NO_FILES}
                 multiple
                 accept={component.fileAttachmentsAcceptedFileTypes.join(',') || 'image/*'}
-                onChange={(event) => {
-                    void attach(event.target.files);
-                    event.target.value = '';
-                }}
+                onValueChange={(_, details) => void attach(details.added)}
+                onReject={(rejected) =>
+                    setFailure(
+                        rejected.length > 0
+                            ? t('forms.fields.file_upload.wrong_type', { label: rejected[0].file.name })
+                            : undefined,
+                    )
+                }
+                announcement={() => null}
+                className="hidden"
             />
             {uploading > 0 && (
                 <p role="status" className="text-sm text-muted-foreground">
@@ -437,7 +468,7 @@ type Settings = {
 function editorExtensions(
     settings: Settings,
     plugins: AnyExtension[],
-    bridge: SuggestionBridge,
+    menu: TriggerMenuState,
     edit: (edit: BlockEdit) => void,
     source: (id: string) => string | undefined,
 ): AnyExtension[] {
@@ -445,8 +476,10 @@ function editorExtensions(
     if (settings.url && settings.blocks.length > 0) {
         declared.push(CustomBlock.configure({ url: settings.url, blocks: settings.blocks, edit }));
     }
-    if (settings.url && settings.mentions) declared.push(mentionExtension(settings.url, bridge));
-    if (settings.mergeTags.length > 0) declared.push(mergeTagExtension(settings.mergeTags, bridge));
+    const mentions = !!settings.url && settings.mentions;
+    if (mentions) declared.push(MentionNode);
+    if (settings.mergeTags.length > 0) declared.push(mergeTagNode(settings.mergeTags));
+    if (mentions || settings.mergeTags.length > 0) declared.push(triggerMenuKeys(menu));
     return [
         StarterKit.configure({
             heading: { levels: [1, 2, 3, 4, 5, 6] },
