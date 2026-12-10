@@ -7,6 +7,7 @@
         "examples/demo/e2e"
     ],
     "scripts": {
+        "prepare": "skills sync -r -a universal --include @ui-sdk/core @tanstack/react-table#table-state -y",
         "check": "npm run neutrality:check && npm run check --workspaces --if-present",
         "neutrality:check": "git grep -n -I -w -i -E 'react|tsx|jsx|vue|svelte' -- crates/halogen/src crates/halogen/tests crates/halogen/resources/views crates/halogen/resources/lang crates/halogen/Cargo.toml crates/halogen-schema crates/halogen-macros packages/core packages/conformance ':!packages/*/.oxlintrc.json'; test $? -eq 1 && test -z \"$(npm ls react react-dom vue svelte --workspace @halogenhq/core --workspace @halogenhq/conformance --parseable)\"",
         "types:check": "npm run types:check --workspaces --if-present",
@@ -17,6 +18,7 @@
         "node": ">=24"
     },
     "devDependencies": {
-        "lucide-static": "1.85.0"
+        "lucide-static": "1.85.0",
+        "skills": "1.10.1"
     }
 }
