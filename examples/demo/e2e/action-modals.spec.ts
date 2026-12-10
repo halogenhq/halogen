@@ -5,7 +5,7 @@
 // and "Schedule instead" opens its own modal over it. Closing a modal returns the focus to its trigger, and in a short
 // window a modal stays within it and scrolls. It creates drafts named for the run, as Linh Tran, the seeded admin,
 // hands one over to An Pham, the seeded author, and publishes it.
-import { expect, logIn, records, test, toast } from './support';
+import { cards, expect, logIn, records, test, toast } from './support';
 
 test("a draft's actions and their modals", async ({ page, run }) => {
     const title = `Handed over ${run}`;
@@ -174,7 +174,10 @@ test("modals share one footer order, and a confirmation's icon sits by its headi
     for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(`/admin/forge/posts?search=${run}`);
-        const row = records(page.getByRole('table', { name: 'Posts', exact: true })).filter({ hasText: title });
+        // A phone lists the posts as cards.
+        const row = records(page.getByRole('table', { name: 'Posts', exact: true }))
+            .or(cards(page, 'Posts'))
+            .filter({ hasText: title });
         await row.getByRole('button', { name: 'Open actions' }).click();
         await page.getByRole('menuitem', { name: 'Change author' }).click();
         const modal = page.getByRole('dialog', { name: 'Hand the post over' });
@@ -190,7 +193,8 @@ test("modals share one footer order, and a confirmation's icon sits by its headi
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/admin/forge/venues');
-    await records(page.getByRole('table', { name: 'Venues', exact: true }))
+    // The venues are a grid of cards.
+    await cards(page, 'Venues')
         .first()
         .getByRole('button', { name: 'Open actions' })
         .click();
