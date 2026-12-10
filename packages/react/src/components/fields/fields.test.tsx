@@ -2,6 +2,7 @@
 import type { FieldBase, FieldProps, MarkdownEditor, RichEditor, Select, SelectOption } from '@halogenhq/core';
 import { EditorView } from '@codemirror/view';
 import type { FormDataConvertible } from '@inertiajs/core';
+import type { Editor } from '@tiptap/react';
 import { http, usePage } from '@inertiajs/react';
 import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -1892,27 +1893,61 @@ describe('RichEditorField', () => {
         ]);
     });
 
-    it('mentions a record that the server finds', async () => {
+    /** Types `text` into the rich editor at its caret, as a person's typing reaches TipTap: as one transaction. */
+    function typeInEditor(editor: HTMLElement, text: string) {
+        act(() => {
+            editor.focus();
+            (editor as HTMLElement & { editor: Editor }).editor.commands.insertContent(text);
+        });
+    }
+
+    it('mentions a record that the server finds, chosen with Enter, in one paragraph', async () => {
         const request = vi.fn(async () => ({ status: 200, data: '[{"value":"7","label":"Ann"}]', headers: {} }));
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        const { onChange } = controlled('<p>@an</p>', (props) => (
+        const { onChange } = controlled('<p>Hi</p>', (props) => (
             <RichEditorField component={letter} resourceUrl="/admin/posts" {...props} />
         ));
         const editor = await screen.findByRole('textbox', { name: 'Body' });
-        act(() => {
-            editor.focus();
-            document.getSelection()?.collapse(editor.querySelector('p')!.firstChild!, 3);
-            document.dispatchEvent(new Event('selectionchange'));
-        });
+        act(() => (editor as HTMLElement & { editor: Editor }).editor.commands.focus('end'));
+        typeInEditor(editor, ' @an');
         const option = await screen.findByRole('option', { name: 'Ann' });
         expect(screen.getByRole('listbox', { name: 'Suggestions' })).toBeTruthy();
-        await act(async () => fireEvent.mouseDown(option));
+        expect(option.closest('[popover]')).toBeTruthy();
+        expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/posts/fields/body/mentions' }));
+        await act(async () => fireEvent.keyDown(editor, { key: 'Enter' }));
         await waitFor(() =>
             expect(onChange).toHaveBeenLastCalledWith(
-                expect.stringContaining('data-type="mention" data-id="7" data-label="Ann"'),
+                expect.stringMatching(
+                    /^<p>Hi <span data-type="mention" data-id="7" data-label="Ann"[^>]*>@Ann<\/span> <\/p>$/,
+                ),
             ),
         );
-        expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/posts/fields/body/mentions' }));
+    });
+
+    it('closes the suggestions on Escape and keeps what was typed', async () => {
+        const { onChange } = controlled('<p></p>', (props) => (
+            <RichEditorField component={letter} resourceUrl="/admin/issues" {...props} />
+        ));
+        const editor = await screen.findByRole('textbox', { name: 'Body' });
+        typeInEditor(editor, '{{fi');
+        expect(await screen.findByRole('option', { name: 'First name' })).toBeTruthy();
+        await act(async () => fireEvent.keyDown(editor, { key: 'Escape' }));
+        await waitFor(() => expect(screen.queryByRole('option', { name: 'First name' })).toBeNull());
+        expect(onChange).toHaveBeenLastCalledWith('<p>{{fi</p>');
+    });
+
+    it('inserts a merge tag typed after {{, matched by its name', async () => {
+        const { onChange } = controlled('<p></p>', (props) => (
+            <RichEditorField component={letter} resourceUrl="/admin/issues" {...props} />
+        ));
+        const editor = await screen.findByRole('textbox', { name: 'Body' });
+        typeInEditor(editor, '{{first_');
+        await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'First name' })));
+        await waitFor(() =>
+            expect(onChange).toHaveBeenLastCalledWith(
+                expect.stringContaining('<span data-type="mergeTag" data-id="first_name">{{ First name }}</span>'),
+            ),
+        );
     });
 
     it('shows attached images from their URLs', () => {

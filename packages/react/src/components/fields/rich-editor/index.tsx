@@ -23,8 +23,10 @@ import TextAlign from '@tiptap/extension-text-align';
 import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import { TriggerMenu } from '@ui-sdk/react/trigger-menu';
 import { cn } from 'cn';
 import { lazy, use, useEffect, useMemo, useRef, useState } from 'react';
+import { MentionList } from '@/components/patterns/mention-list';
 import { Suspense } from '@/components/suspense';
 import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
@@ -34,12 +36,13 @@ import { useTranslator } from '@/lib/i18n';
 import { CustomBlock, type BlockEdit } from './custom-block';
 import { AttachedImage, Grid, GridColumn, Lead, Small, TextColorMark } from './extensions';
 import {
-    mentionExtension,
-    mergeTagExtension,
-    SuggestionList,
-    type OpenSuggestion,
-    type SuggestionBridge,
-} from './suggestions';
+    editorTriggers,
+    MentionNode,
+    mergeTagNode,
+    tiptapAdapter,
+    triggerMenuKeys,
+    type TriggerMenuState,
+} from './mentions';
 import { FloatingToolbars, RichEditorToolbar, toolsOf } from './toolbar';
 import { ToolsProvider } from './tools-context';
 import { documentKey, useCollaboration, type CollaborationTarget } from './use-collaboration';
@@ -148,15 +151,8 @@ function EditorField({
     const picker = useRef<HTMLInputElement>(null);
     const box = useRef<HTMLDivElement>(null);
     const [blockEdit, setBlockEdit] = useState<BlockEdit | null>(null);
-    const [suggestion, setSuggestion] = useState<OpenSuggestion | null>(null);
-    const suggestionRef = useRef<OpenSuggestion | null>(null);
-    const [bridge] = useState<SuggestionBridge>(() => ({
-        show: (next) => {
-            suggestionRef.current = next;
-            setSuggestion(next);
-        },
-        current: () => suggestionRef.current,
-    }));
+    // Whether the Trigger Menu is open, which its keys' extension reads for the editor's life.
+    const [menu] = useState<TriggerMenuState>(() => ({ open: false }));
 
     // The URLs that show the attached images, by path or token: the record's, and this page's previews of uploads.
     const sources = useRef(urls);
@@ -193,8 +189,8 @@ function EditorField({
         collaborative: !!shared,
     } satisfies Settings);
     const ownExtensions = useMemo(
-        () => editorExtensions(JSON.parse(settings) as Settings, plugins, bridge, setBlockEdit, source),
-        [settings, plugins, bridge, source],
+        () => editorExtensions(JSON.parse(settings) as Settings, plugins, menu, setBlockEdit, source),
+        [settings, plugins, menu, source],
     );
     const collaborating = useCollaboration(shared, ownExtensions, auth.user);
     const refusal = collaborating?.refused && shared ? documentKey(shared) : undefined;
@@ -303,6 +299,20 @@ function EditorField({
         }
     };
 
+    const triggers = useMemo(
+        () =>
+            editorTriggers({
+                url: resourceUrl ? editorUrl(resourceUrl, name) : '',
+                mentions: !!component.mentions,
+                mergeTags: component.mergeTags ?? [],
+            }),
+        [resourceUrl, name, component.mentions, component.mergeTags],
+    );
+    const adapter = useMemo(
+        () => (editor && triggers.length > 0 ? tiptapAdapter(editor) : undefined),
+        [editor, triggers],
+    );
+
     const floating = component.floatingToolbars ?? {};
     const tools = [...new Set([...toolsOf(toolbarButtons), ...Object.values(floating).flat()])];
 
@@ -339,8 +349,19 @@ function EditorField({
                         <EditorContent editor={editor} />
                     )}
                 </div>
-                {editor && suggestion && (
-                    <SuggestionList suggestion={suggestion} editorElement={editor.view.dom} container={box} />
+                {adapter && !locked && (
+                    <TriggerMenu
+                        editor={adapter}
+                        triggers={triggers}
+                        onOpenChange={(open) => {
+                            menu.open = open;
+                        }}
+                    >
+                        <MentionList
+                            label={t('forms.fields.editor.suggestions')}
+                            empty={t('forms.fields.editor.no_suggestions')}
+                        />
+                    </TriggerMenu>
                 )}
             </div>
             {editor && blockEdit && resourceUrl && (
@@ -437,7 +458,7 @@ type Settings = {
 function editorExtensions(
     settings: Settings,
     plugins: AnyExtension[],
-    bridge: SuggestionBridge,
+    menu: TriggerMenuState,
     edit: (edit: BlockEdit) => void,
     source: (id: string) => string | undefined,
 ): AnyExtension[] {
@@ -445,8 +466,10 @@ function editorExtensions(
     if (settings.url && settings.blocks.length > 0) {
         declared.push(CustomBlock.configure({ url: settings.url, blocks: settings.blocks, edit }));
     }
-    if (settings.url && settings.mentions) declared.push(mentionExtension(settings.url, bridge));
-    if (settings.mergeTags.length > 0) declared.push(mergeTagExtension(settings.mergeTags, bridge));
+    const mentions = !!settings.url && settings.mentions;
+    if (mentions) declared.push(MentionNode);
+    if (settings.mergeTags.length > 0) declared.push(mergeTagNode(settings.mergeTags));
+    if (mentions || settings.mergeTags.length > 0) declared.push(triggerMenuKeys(menu));
     return [
         StarterKit.configure({
             heading: { levels: [1, 2, 3, 4, 5, 6] },
