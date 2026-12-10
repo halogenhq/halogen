@@ -80,12 +80,13 @@ test("the rich editor's mentions, link form, focus ring and sticky toolbar", asy
 test("the discussion composer's mentions open over the sheet, inside the view", async ({ page }) => {
     await logIn(page, 'editor@example.com');
     await page.goto('/admin/forge/posts/58/edit');
-    await page.getByRole('button', { name: /^Discussion/ }).click();
-    const sheet = page.getByRole('dialog', { name: 'Discussion' });
-    const composer = sheet.getByRole('textbox', { name: 'Message' });
+    // Minh reads the panel in Vietnamese.
+    await page.getByRole('button', { name: /^Thảo luận/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Thảo luận' });
+    const composer = sheet.getByRole('textbox', { name: 'Tin nhắn' });
     await composer.click();
     await composer.pressSequentially('@');
-    const list = page.getByRole('listbox', { name: 'Mention someone' });
+    const list = page.getByRole('listbox', { name: 'Nhắc tới ai đó' });
     await expect(list.getByRole('option').first()).toBeVisible();
     const popup = await popupOf(list);
     expect(popup.open, 'the list opens in the top layer, above the sheet').toBe(true);
