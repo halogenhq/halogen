@@ -75,7 +75,7 @@ export function FileItem({ item, layout, component, handle, children }: ItemProp
         return row(
             'flex min-w-0 flex-col overflow-hidden rounded-md border bg-background',
             <>
-                <Thumbnail preview={item.preview} className="aspect-square w-full rounded-none" />
+                <Thumbnail preview={item.preview} className="aspect-square size-auto w-full rounded-none" />
                 <div className={cn('flex items-center gap-1 p-1', handle ? 'ps-1' : 'ps-2')}>
                     {handle}
                     <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>
@@ -114,7 +114,7 @@ export function PendingItem({ name, layout, action, children }: PendingProps) {
             )}
         >
             {layout === 'grid' ? (
-                <Thumbnail className="aspect-square h-auto w-full" />
+                <Thumbnail className="aspect-square size-auto w-full" />
             ) : (
                 <Thumbnail className={cn(layout === 'avatar' && 'size-24 rounded-full')} />
             )}
