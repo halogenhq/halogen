@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { AliasedIcon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
-import { useIsBelow } from '@/components/patterns/use-breakpoint';
+import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useTranslator } from '@/lib/i18n';
 
 /** An active filter, shown as a chip that removes it. */

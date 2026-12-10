@@ -30,7 +30,7 @@ type Props = {
  * it edits one. Applying sends the values to the server, which validates them with the form's rules and answers the
  * config and the preview, or the errors of the form's fields.
  */
-export default function BlockDialog({ url, resourceUrl, edit, onSaved, onClosed }: Props) {
+export function BlockDialog({ url, resourceUrl, edit, onSaved, onClosed }: Props) {
     const t = useTranslator();
     const [open, setOpen] = useState(true);
     const [form, setForm] = useState<RichEditorBlockForm | null>(null);

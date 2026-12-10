@@ -3,9 +3,9 @@ import { cn } from 'cn';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Icon } from '@/components/icon';
-import { useIsBelow } from '@/components/patterns/use-breakpoint';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useQueryKey } from '@/hooks/use-query-key';
 import { useTranslator } from '@/lib/i18n';
 

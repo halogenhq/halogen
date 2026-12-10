@@ -44,7 +44,7 @@ import { ToolsProvider } from './tools-context';
 import { documentKey, useCollaboration, type CollaborationTarget } from './use-collaboration';
 
 /** A custom block's modal, which loads the form renderer, so it loads as it first opens. */
-const BlockDialog = lazy(() => import('./block-dialog'));
+const BlockDialog = lazy(() => import('./block-dialog').then((module) => ({ default: module.BlockDialog })));
 
 type Props = FieldProps<RichEditor> & {
     /** What an attachment uploads for, which its token binds to. Without it, the editor attaches no file. */
