@@ -104,6 +104,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
     let Declaration {
         resource, model, user, ..
     } = *declaration;
+    let export_plan = format_ident!("{resource}ExportPlan");
     let export_chunk = format_ident!("{resource}ExportChunk");
     let export_finished = format_ident!("{resource}ExportFinished");
     let items = exchange.export.as_ref().map(|_| {
@@ -141,8 +142,33 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
             }
 
             impl ::halogen::export::ExportJobs for #resource {
+                type Plan = #export_plan;
                 type Chunk = #export_chunk;
                 type Finished = #export_finished;
+            }
+
+            /// The job that a queued export starts with, which freezes its records' keys and queues
+            /// the batch that writes them, or, when it fails, tells the user who asked for the export
+            /// and deletes the keys that it froze.
+            #[derive(::core::clone::Clone, ::laravel::queue::Queueable)]
+            pub struct #export_plan {
+                user: #user,
+                export: ::halogen::export::QueuedExport,
+            }
+
+            #[::laravel::queue::job(timeout = ::halogen::export::PLAN_TIMEOUT)]
+            impl #export_plan {
+                async fn handle(self) -> ::laravel::Result<()> {
+                    #resource::new().queue_export_batch(&self.user, self.export).await
+                }
+
+                async fn failed(self, error: &::laravel::Error) -> ::laravel::Result<()> {
+                    let _ = error;
+                    let cleaned = self.export.clean_up().await;
+                    let notification = self.export.fail::<#user>().await?;
+                    (&Notifies(&self.user)).send(notification).await?;
+                    cleaned
+                }
             }
 
             /// A job of a queued export, which writes the rows of one range of the records.
@@ -187,6 +213,40 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
             }
 
             impl #resource {
+                /// Plans `export` once the panel's access rule and the policy's export ability still
+                /// let `user` in, and queues its batch: a job for each range of its records, then the
+                /// callback.
+                async fn queue_export_batch(
+                    &self,
+                    user: &#user,
+                    export: ::halogen::export::QueuedExport,
+                ) -> ::laravel::Result<()> {
+                    export.authorize(user).await?;
+                    ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "export")
+                        .authorize(resource_access(user, ::halogen::ResourceAbility::Export, false))
+                        .await?
+                        .authorize()?;
+                    let export = self.plan_export(user, export).await?;
+                    let jobs: ::std::vec::Vec<#export_chunk> = (0..export.chunks())
+                        .map(|chunk| #export_chunk {
+                            user: ::core::clone::Clone::clone(user),
+                            export: ::core::clone::Clone::clone(&export),
+                            chunk,
+                        })
+                        .collect();
+                    let finished = || #export_finished {
+                        user: ::core::clone::Clone::clone(user),
+                        export: ::core::clone::Clone::clone(&export),
+                    };
+                    ::laravel::queue::batch(jobs)
+                        .name(export.batch_name())
+                        .then(finished())
+                        .catch(finished())
+                        .finally(finished())
+                        .await?;
+                    ::core::result::Result::Ok(())
+                }
+
                 /// `export` with its records frozen: their keys, in the list's order, which one query
                 /// reads, split into ranges of `RANGE_ROWS`, one for each job.
                 async fn plan_export(
@@ -331,24 +391,11 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                 export: ::halogen::export::QueuedExport,
             ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 ::std::boxed::Box::pin(async move {
-                    let export = self.plan_export(user, export).await?;
-                    let jobs: ::std::vec::Vec<#export_chunk> = (0..export.chunks())
-                        .map(|chunk| #export_chunk {
-                            user: ::core::clone::Clone::clone(user),
-                            export: ::core::clone::Clone::clone(&export),
-                            chunk,
-                        })
-                        .collect();
-                    let finished = || #export_finished {
+                    let plan = #export_plan {
                         user: ::core::clone::Clone::clone(user),
-                        export: ::core::clone::Clone::clone(&export),
+                        export,
                     };
-                    ::laravel::queue::batch(jobs)
-                        .name(export.batch_name())
-                        .then(finished())
-                        .catch(finished())
-                        .finally(finished())
-                        .await?;
+                    ::laravel::queue::dispatch(plan).await?;
                     ::core::result::Result::Ok(())
                 })
             }

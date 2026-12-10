@@ -38,6 +38,9 @@ async fn the_mailing_list_is_exported_over_a_queue_batch(app: Application) -> la
             "You'll get a notification with the file once it's ready.",
         )
         .flash("toasts.0.status", "info");
+    app.job(queue.queued_export_plan::<SubscriberResource, _>())
+        .await
+        .assert_succeeded();
     queue.assert_export_queued::<SubscriberResource, _>(1);
     Ok(())
 }
@@ -295,6 +298,9 @@ async fn a_sponsors_report_holds_the_readers_selected_for_it_alone(app: Applicat
         .acting_as_staff(&moderator)
         .await
         .assert_redirect();
+    app.job(queue.queued_export_plan::<SubscriberResource, _>())
+        .await
+        .assert_succeeded();
     queue.assert_export_queued::<SubscriberResource, _>(1);
     Ok(())
 }
@@ -341,6 +347,73 @@ async fn only_admins_and_moderators_export_the_mailing_list(app: Application) ->
         .acting_as_staff(&admin)
         .await
         .assert_redirect();
+    app.job(queue.queued_export_plan::<SubscriberResource, _>())
+        .await
+        .assert_succeeded();
     queue.assert_export_queued::<SubscriberResource, _>(1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_moderator_moved_to_the_editors_desk_before_the_plan_runs_exports_no_reader(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let local = storage::fake("local")?;
+    let mut moderator = staff(Role::Moderator).await?;
+    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" })
+        .recycle(&forge)
+        .await?;
+    let queue = queue::fake();
+
+    app.halogen()
+        .tenant(&forge)
+        .export::<SubscriberResource>()
+        .acting_as_staff(&moderator)
+        .await
+        .assert_redirect();
+    // An editor opens the readers' list but doesn't export it, so the plan reads no reader's key.
+    moderator.update().role(Role::Editor).await?;
+    app.job(queue.queued_export_plan::<SubscriberResource, _>())
+        .await
+        .assert_failed();
+    queue.assert_nothing_batched();
+    let files: Vec<String> = local.all_files("halogen-files").try_collect().await?;
+    assert!(files.is_empty(), "{files:?}");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_plan_that_fails_tells_the_moderator_and_deletes_the_keys_it_froze(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let local = storage::fake("local")?;
+    let mut moderator = staff(Role::Moderator).await?;
+    create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" })
+        .recycle(&forge)
+        .await?;
+    let notifications = notification::fake();
+    let queue = queue::fake();
+
+    app.halogen()
+        .tenant(&forge)
+        .export::<SubscriberResource>()
+        .acting_as_staff(&moderator)
+        .await
+        .assert_redirect();
+    let plan = queue.queued_export_plan::<SubscriberResource, _>();
+    app.job(plan.clone()).await.assert_succeeded();
+    let files: Vec<String> = local.all_files("halogen-files").try_collect().await?;
+    assert!(files.iter().any(|file| file.ends_with(".keys")), "{files:?}");
+    drop(queue);
+
+    // The worker runs the plan again once the moderator moved to the editors' desk, and it fails for good.
+    moderator.update().role(Role::Editor).await?;
+    assert!(plan.dispatch_sync().await.is_err());
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        notification.title == "Export failed"
+            && notification.body.as_deref() == Some("Something went wrong, so the file wasn't written. Try again.")
+    });
+    let files: Vec<String> = local.all_files("halogen-files").try_collect().await?;
+    assert!(files.is_empty(), "the plan's ranges are deleted: {files:?}");
     Ok(())
 }

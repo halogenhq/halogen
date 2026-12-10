@@ -4,12 +4,17 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- **Exports:** a queued export's request queues a job that plans it, which reads the keys of the list's records and queues the batch that writes them, rather than reading every key during the request, whose time limit a list of a million records on MariaDB went past. The plan checks the panel's access rule, the tenant and the policy's `export` ability again, runs for at most `halogen::export::PLAN_TIMEOUT`, 30 minutes, and when it fails sends its user the notification of a failed export and deletes the keys it froze. A test of a queued export under the queue fake runs the plan, which `BatchAssertions::queued_export_plan::<R, _>()` returns, with `app.job(..)` before `assert_export_queued` or `queued_export` find its batch.
+
 ### Removed
 
 - `halogen::columns!(Model)`: `halogen` implements `ModelColumn`, `HasRelation`, `HasUniqueRule`, `HasExistsRule`, `HasQuery`, `HasKey`, `StoredRecords` and `Aggregates` for every `laravel::model::Model`, so a host deletes its `columns!` lines and `make:halogen-resource` writes none.
 
 ### Fixed
 
+- **Forms:** a field heading too narrow for its label and its hint, as an inline label's column can be, wraps the hint under the label, where the hint ran over the control beside it.
 - **Table widgets:** a click on one of the table's tabs opens it, where the widget's default tab from `TableWidget::filter(TAB, ..)` kept the table on that tab; a record action whose modal shows the record, such as an `Approve` with content, reads it from the resource's list and opens, where the dashboard served no modal and the run failed with an error toast; and a record action's run reloads the widget and the navigation's badges alone, where it reloaded the whole dashboard and every widget loaded again from its skeleton.
 
 ## [0.2.0] - 2026-12-10

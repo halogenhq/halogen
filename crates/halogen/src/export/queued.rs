@@ -1,14 +1,17 @@
 //! An export that a queue batch writes on ranges of its records: a job for each range of the list's
 //! order, then a callback that puts the file together and notifies the user who asked for it.
 //!
-//! When the export is queued, `#[halogen::resource]` plans it: one query reads the keys of the
-//! records that the list holds, in its order, and the plan writes them to the export's files disk,
-//! [`RANGE_ROWS`] to a range. That freezes the export's records: each job reads the records of its
-//! own range's keys, a page at a time, and writes them in the order that the plan read. A record
-//! that the list held at the start lands in one range alone, so the file holds it once, however its
-//! values move it in the list's order while the jobs run, and a record added since waits for the next
-//! export. A record deleted since, or one that the user's query scope or the export's filters no
-//! longer let in, is left out.
+//! The request queues a job that plans the export, away from the request's time limit, since it
+//! reads the key of every record that the list holds: one query reads them, in the list's order,
+//! and the plan writes them to the export's files disk, [`RANGE_ROWS`] to a range, then queues the
+//! batch. That freezes the export's records: each job reads the records of its own range's keys, a
+//! page at a time, and writes them in the order that the plan read. A record that the list held at
+//! the start lands in one range alone, so the file holds it once, however its values move it in the
+//! list's order while the jobs run, and a record added since waits for the next export. A record
+//! deleted since, or one that the user's query scope or the export's filters no longer let in, is
+//! left out. The plan runs for at most [`PLAN_TIMEOUT`], and when it fails, as when it runs out of
+//! time, the files disk can't be written or the user may no longer export the list, it tells the user
+//! that the export failed and deletes the ranges that it wrote.
 //!
 //! Each job appends its rows to a part of the file on the export's files disk, as CSV lines or, for
 //! a workbook, as a JSON line for each row, and the callback writes the file from the parts as
@@ -17,17 +20,18 @@
 //! memory. Once every job has run, whether the batch finished, failed or timed out, the parts are
 //! deleted.
 //!
-//! A `Queueable` can't be generic, so `#[halogen::resource]` generates the batch's job and callback
-//! for each resource in the host crate. Each job
-//! checks the panel's access rule and the policy's `export` ability again before it reads its
-//! records. The file sits in a directory of its user's own for the panel, the tenant and the resource
-//! it came from, which only their download through that resource, in that panel and under that
-//! tenant, reaches: the notification that links to it is theirs alone, a user who may no longer list
-//! the resource's records can't reach it through another resource's URL, and one who left the tenant
-//! can't reach it under another that they still belong to.
+//! A `Queueable` can't be generic, so `#[halogen::resource]` generates the plan, the batch's job
+//! and its callback for each resource in the host crate. The plan and each job check the panel's
+//! access rule and the policy's `export` ability again before they read a record. The file sits in
+//! a directory of its user's own for the panel, the tenant and the resource it came from, which only
+//! their download through that resource, in that panel and under that tenant, reaches: the
+//! notification that links to it is theirs alone, a user who may no longer list the resource's
+//! records can't reach it through another resource's URL, and one who left the tenant can't reach it
+//! under another that they still belong to.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use laravel::auth::Authenticatable;
 use laravel::storage::{Bytes, Disk};
@@ -52,11 +56,20 @@ pub(crate) const DIRECTORY: &str = "halogen-files";
 /// How many records each job of a queued export writes, at most, as its plan splits the list.
 pub const RANGE_ROWS: u64 = 10_000;
 
-/// The queue batch of a resource's queued export: a job for each range of its list's order, and the
+/// How long the job that plans a queued export may run, past the queue's default of a minute, since
+/// it reads the key of every record that the list holds and writes them to the files disk. A worker
+/// cancels a plan that runs out, and the user who asked for the export is told that it failed.
+pub const PLAN_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+
+/// The queued work of a resource's export: the job that plans it, which freezes the keys of its
+/// records and queues its batch, then the batch's job for each range of its list's order, and the
 /// callback that writes the file, notifies its user and deletes the jobs' parts. `#[halogen::resource]`
 /// implements it for a resource with `export`, and `halogen::testing` runs them one at a time
-/// ([`BatchAssertions::queued_export`](crate::testing::BatchAssertions::queued_export)).
+/// ([`BatchAssertions::queued_export_plan`](crate::testing::BatchAssertions::queued_export_plan) and
+/// [`BatchAssertions::queued_export`](crate::testing::BatchAssertions::queued_export)).
 pub trait ExportJobs {
+    /// The job that plans the export.
+    type Plan: laravel::queue::Job + Clone;
     /// A job of the batch.
     type Chunk: laravel::queue::Job + Clone;
     /// The batch's callback, for its `then`, `catch` and `finally`.

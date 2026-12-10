@@ -34,3 +34,23 @@ input:has(~ [aria-label^='Choose a date for ']) {
 [data-group-row] span {
     visibility: hidden;
 }
+
+/*
+ * A stat compared with its previous period: its figure and its comparison count back from the moment of the request
+ * across the seed's days, and so follow the hour of the run. Both are hidden, which keeps their place, and held to one
+ * line, whatever their text.
+ */
+dl:has(> dt + dd + dd) > dd {
+    overflow: hidden;
+    visibility: hidden;
+    white-space: nowrap;
+}
+
+/*
+ * The posts' weekly chart, whose bars fall into calendar weeks, and so follow the weekday of the run. Its drawing is
+ * hidden rather than masked, which keeps its place: a phone's bottom sheet over the list shows its edge too. The
+ * drawing is the box before the chart's table of data.
+ */
+section[aria-label='Published per week'] div[aria-hidden='true']:has(+ details) {
+    visibility: hidden;
+}
