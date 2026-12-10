@@ -39,7 +39,8 @@ import {
     type OpenSuggestion,
     type SuggestionBridge,
 } from './suggestions';
-import { FloatingToolbars, RichEditorToolbar, toolsOf, ToolsProvider } from './toolbar';
+import { FloatingToolbars, RichEditorToolbar, toolsOf } from './toolbar';
+import { ToolsProvider } from './tools-context';
 import { documentKey, useCollaboration, type CollaborationTarget } from './use-collaboration';
 
 /** A custom block's modal, which loads the form renderer, so it loads as it first opens. */
