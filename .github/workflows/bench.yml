@@ -4,13 +4,17 @@ name: bench
 # keeps its JSON report as an artifact. A pull request compares itself with main's latest report on the same engine,
 # from the same kind of runner, and fails where it regressed past the tolerances of `report.rs`; the label
 # `accept-bench-regression` lets a change that means to cost more pass, and main's next report becomes the baseline.
-# The numbers go to each job's summary.
+# The numbers go to each job's summary, with the initial JavaScript of each page of the renderer's bundle, which the
+# bench measures in the bundle that this commit's sources build.
 
 on:
   pull_request:
     paths:
       - crates/**
       - examples/demo/**
+      - packages/core/**
+      - packages/react/**
+      - package-lock.json
       - Cargo.lock
       - Cargo.toml
       - .github/workflows/bench.yml
@@ -28,7 +32,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The frontend built from this commit's sources: the committed output lags behind a pull request's, since the build
+  # workflow commits it only after the merge.
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run build:theme && npm run build:halogen
+        working-directory: examples/demo
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-build
+          path: |
+            crates/halogen-react/dist
+            examples/demo/public/build
+          if-no-files-found: error
+          retention-days: 7
+
   bench:
+    needs: frontend
     name: bench on ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -90,6 +118,11 @@ jobs:
       BENCH_OUT: ${{ github.workspace }}/bench/${{ matrix.engine }}.json
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Replace the committed build output with this commit's
+        run: rm -rf crates/halogen-react/dist examples/demo/public/build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: frontend-build
       - run: rustup default stable
       - name: Fetch main's latest report
         if: github.event_name == 'pull_request'
