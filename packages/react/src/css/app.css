@@ -81,6 +81,12 @@
     :is([data-slot='checkbox'], [data-slot='radio'], [data-slot='switch'])::after {
         inset: min(0px, calc((100% - var(--hit)) / 2));
     }
+
+    /* A sidebar item's badge stays in the middle of its taller item, where the registry places it for a mouse's. */
+    :where([data-sidebar='menu-badge']) {
+        top: 50%;
+        translate: 0 -50%;
+    }
 }
 
 /*

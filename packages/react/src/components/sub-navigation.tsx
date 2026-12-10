@@ -1,9 +1,10 @@
 import type { SubNavigationItem, SubNavigationPosition } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
 import { RenderHook } from '@/components/render-hook';
+import { useScrollEdges } from '@/hooks/use-table-scrolling';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -17,12 +18,16 @@ type Props = {
  * The sub-navigation of a record's pages, or of a cluster's resources and pages, beside the content of each of them, at
  * the panel's `subNavigationPosition`, as Filament's positions draw it. At the start, its default, or at the end, it is
  * a column of links beside the content on wide screens; above the content, `top`, it is a row of links. On narrow
- * screens it is always a row above the content, which scrolls sideways. The open page's link is the current page for
- * assistive technology. A page without items shows its content alone.
+ * screens it is always a row above the content, which scrolls sideways and fades at an edge where links scroll out of
+ * view. Its links are navigation items' height, which a coarse pointer grows to 44 px, and the open page's link is the
+ * current page for assistive technology. A page without items shows its content alone.
  */
 export function SubNavigation({ items, children }: Props) {
     const t = useTranslator();
     const position: SubNavigationPosition = usePage().props.panel.subNavigationPosition ?? 'start';
+    const edges = useRef<HTMLDivElement>(null);
+    const [row, setRow] = useState<HTMLDivElement | null>(null);
+    useScrollEdges(edges, row);
     if (!items?.length) return children;
     const column = position !== 'top';
     return (
@@ -36,26 +41,46 @@ export function SubNavigation({ items, children }: Props) {
         >
             <nav aria-label={t('layout.sub_navigation')} className={cn('min-w-0', column && 'lg:w-56 lg:shrink-0')}>
                 <RenderHook hook="subNavigationBefore" />
-                <ul className={cn('flex gap-1 overflow-x-auto', column && 'lg:flex-col lg:overflow-visible')}>
-                    {items.map((item) => (
-                        <li key={item.url} className="shrink-0">
-                            <Link
-                                href={item.url}
-                                aria-current={item.isActive ? 'page' : undefined}
-                                className={cn(
-                                    'flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring',
-                                    item.isActive && 'bg-accent text-accent-foreground',
-                                )}
-                            >
-                                {item.icon && <Icon name={item.icon} aria-hidden="true" className="size-4 shrink-0" />}
-                                {item.label}
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
+                <div
+                    ref={edges}
+                    className={cn(
+                        'group/edges relative',
+                        FADE.start,
+                        FADE.end,
+                        column && 'lg:before:hidden lg:after:hidden',
+                    )}
+                >
+                    <div ref={setRow} className={cn('-m-1 overflow-x-auto p-1', column && 'lg:overflow-visible')}>
+                        <ul className={cn('flex gap-1', column && 'lg:flex-col')}>
+                            {items.map((item) => (
+                                <li key={item.url} className="shrink-0">
+                                    <Link
+                                        href={item.url}
+                                        aria-current={item.isActive ? 'page' : undefined}
+                                        className={cn(
+                                            'flex min-h-nav-item items-center gap-2 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50',
+                                            item.isActive && 'bg-accent text-accent-foreground',
+                                        )}
+                                    >
+                                        {item.icon && (
+                                            <Icon name={item.icon} aria-hidden="true" className="size-4 shrink-0" />
+                                        )}
+                                        {item.label}
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                </div>
                 <RenderHook hook="subNavigationAfter" />
             </nav>
             <div className="min-w-0 flex-1">{children}</div>
         </div>
     );
 }
+
+/** The fade over each edge of the row where links scroll out of view, as `useScrollEdges` marks it. */
+const FADE = {
+    start: 'before:pointer-events-none before:absolute before:inset-y-0 before:start-0 before:z-raised before:w-6 before:bg-linear-to-r before:from-background before:opacity-0 before:transition-opacity before:duration-(--duration-fast) rtl:before:bg-linear-to-l group-data-[scrolled-start]/edges:before:opacity-100',
+    end: 'after:pointer-events-none after:absolute after:inset-y-0 after:end-0 after:z-raised after:w-6 after:bg-linear-to-l after:from-background after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-r group-data-[scrolled-end]/edges:after:opacity-100',
+};

@@ -58,6 +58,25 @@ describe('SubNavigation', () => {
         expect(frame.className.includes('lg:flex-row'), 'a row above the content at the top').toBe(position !== 'top');
     });
 
+    it('fades the edge of its row where links scroll out of view, and sizes its links as navigation items (UX-053, UX-055)', () => {
+        vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(504);
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(358);
+        render(
+            <SubNavigation items={pages}>
+                <p>The tags</p>
+            </SubNavigation>,
+        );
+        const nav = screen.getByRole('navigation', { name: 'Pages' });
+        const edges = nav.querySelector<HTMLElement>('[data-scrolled-end]');
+        expect(edges?.hasAttribute('data-scrolled-start')).toBe(false);
+        expect(edges?.className).toContain('group-data-[scrolled-end]/edges:after:opacity-100');
+        for (const link of within(nav).getAllByRole('link')) {
+            expect(link.className).toMatch(/(^|\s)min-h-nav-item(\s|$)/);
+            expect(link.className).toContain('focus-visible:ring-3');
+        }
+        vi.restoreAllMocks();
+    });
+
     it('shows the content alone on a page outside a record', () => {
         render(
             <SubNavigation items={undefined}>
