@@ -1832,7 +1832,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 export: ::halogen::export::QueuedExport,
             }
 
-            #[::laravel::queue::job]
+            #[::laravel::queue::job(timeout = ::halogen::export::PLAN_TIMEOUT)]
             impl #export_plan {
                 async fn handle(self) -> ::laravel::Result<()> {
                     #resource::new().queue_export_batch(&self.user, self.export).await

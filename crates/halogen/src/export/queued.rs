@@ -9,7 +9,7 @@
 //! the start lands in one range alone, so the file holds it once, however its values move it in the
 //! list's order while the jobs run, and a record added since waits for the next export. A record
 //! deleted since, or one that the user's query scope or the export's filters no longer let in, is
-//! left out.
+//! left out. The plan runs for at most [`PLAN_TIMEOUT`].
 //!
 //! Each job appends its rows to a part of the file on the export's files disk, as CSV lines or, for
 //! a workbook, as a JSON line for each row, and the callback writes the file from the parts as
@@ -29,6 +29,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use laravel::auth::Authenticatable;
 use laravel::storage::{Bytes, Disk};
@@ -52,6 +53,11 @@ pub(crate) const DIRECTORY: &str = "halogen-files";
 
 /// How many records each job of a queued export writes, at most, as its plan splits the list.
 pub const RANGE_ROWS: u64 = 10_000;
+
+/// How long the job that plans a queued export may run, past the queue's default of a minute, since
+/// it reads the key of every record that the list holds and writes them to the files disk. A worker
+/// cancels a plan that runs out.
+pub const PLAN_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 
 /// The queued work of a resource's export: the job that plans it, which freezes the keys of its
 /// records and queues its batch, then the batch's job for each range of its list's order, and the
