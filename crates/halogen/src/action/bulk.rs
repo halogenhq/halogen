@@ -1,3 +1,7 @@
+//! Bulk actions, one concern end to end: the records a run selects, the traits a host implements,
+//! the outcome of each record, the table's list and groups of bulk actions, and the run that loads
+//! the selection in chunks.
+
 use std::any::Any;
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -6,15 +10,16 @@ use std::marker::PhantomData;
 use laravel::auth::Access;
 use serde_json::{Map, Value};
 
+use super::actions::{assert_new, find_record_less, record_less_states};
 use super::builtin::assert_not_builtin;
 use super::definition::{self, RecordFn};
 use super::queued::{QueuedRun, assert_queueable};
 use super::record_less::{RecordLessAction, ResourceAction};
+use super::run::{assert_no_uploads, check_modal, modal_for, throttle, validate};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{
-    ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_new, assert_no_uploads,
-    assert_same_panel, check_modal, find_record_less, modal_for, overlaps, record_less_states, shows_in, throttle,
-    validate, version_text,
+    ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_same_panel, overlaps, shows_in,
+    version_text,
 };
 use crate::form::Form;
 use crate::http::PanelUser;

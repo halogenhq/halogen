@@ -1,5 +1,6 @@
+use super::actions::{Entry, assert_new};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
-use super::{Action, Definition, Entry, RecordAction, UrlAction, assert_new};
+use super::{Action, Definition, RecordAction, UrlAction};
 use crate::Width;
 use crate::resource::ModelResource;
 use crate::schema::{self, DropdownPlacement};

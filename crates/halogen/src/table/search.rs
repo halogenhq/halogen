@@ -1,8 +1,9 @@
 //! What a table's search sends the database (D41), in each [`SearchMode`].
 //!
 //! A search ignores case and accents by default, so that "pho" and "PHỞ" both find "Phở", and a
-//! `without_search_folding()` column matches the exact text. `halogen` builds without a database
-//! driver, so `#[halogen::resource]` compiles each match for the driver of the model's connection.
+//! `without_search_folding()` column matches the exact text. `halogen` names no database driver, and
+//! the host's driver feature completes it, so `#[halogen::resource]` compiles each match for the
+//! driver of the model's connection.
 //!
 //! In [`SearchMode::Contains`], each word is contained in a text column:
 //!

@@ -1,0 +1,1040 @@
+//! The tests of the actions that a resource registers, their states, modals and runs.
+
+use std::pin::pin;
+use std::task::{Context, Poll, Waker};
+
+use laravel::auth::Access;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, json};
+
+use super::input::decode_input;
+use super::result::Redirect;
+use super::*;
+use crate::form::TextInput;
+use crate::resource::{RecordAbility, RecordPage};
+use crate::schema::{self, BuiltinActionName};
+use crate::{Color, Icon};
+
+/// Runs a future that never waits, as these actions and their validation don't.
+fn ready<F: Future>(future: F) -> F::Output {
+    match pin!(future).as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(output) => output,
+        Poll::Pending => panic!("the future waited"),
+    }
+}
+
+#[derive(Clone)]
+struct Note {
+    title: String,
+}
+
+struct Notes;
+
+impl ModelResource for Notes {
+    type Model = Note;
+    type User = ();
+
+    async fn check(_user: &(), note: &Note, ability: RecordAbility) -> laravel::Result<Access> {
+        Ok(match (ability, note.title.as_str()) {
+            (RecordAbility::Delete, "kept") => Access::deny("Kept notes stay."),
+            _ => Access::allow(),
+        })
+    }
+
+    async fn check_create(_user: &()) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    fn index_url() -> laravel::Result<String> {
+        Ok("/notes".into())
+    }
+
+    fn record_url(note: &Note, page: RecordPage) -> laravel::Result<String> {
+        Ok(match page {
+            RecordPage::Edit => format!("/notes/{}/edit", note.title),
+            RecordPage::View => format!("/notes/{}", note.title),
+        })
+    }
+
+    async fn delete(_user: &(), _note: &Note) -> laravel::Result<()> {
+        Ok(())
+    }
+}
+
+struct Publish;
+
+impl ActionName for Publish {
+    const NAME: &'static str = "publish";
+}
+
+#[derive(Serialize, Deserialize)]
+struct PublishInput {
+    note: String,
+}
+
+impl Input for PublishInput {
+    fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
+        decode_input(values, &[])
+    }
+}
+
+impl PublishInput {
+    const NOTE: InputField<Self, String> = InputField::new("note");
+}
+
+impl Action<Notes> for Publish {
+    type Input = PublishInput;
+
+    fn definition(definition: ActionDefinition<Note, PublishInput>) -> ActionDefinition<Note, PublishInput> {
+        definition
+            .requires_confirmation()
+            .schema((TextInput::new(PublishInput::NOTE).required().max_length(10),))
+            .visible(|note| note.title != "hidden")
+            .disabled(|note| note.title == "locked")
+    }
+
+    async fn authorize(_user: &(), note: &Note) -> laravel::Result<Access> {
+        Ok(match note.title.as_str() {
+            "theirs" => Access::deny("Not yours."),
+            _ => Access::allow(),
+        })
+    }
+
+    async fn handle(note: &mut Note, _user: &(), input: PublishInput) -> laravel::Result<ActionResult> {
+        note.title = input.note;
+        Ok(ActionResult::none())
+    }
+}
+
+struct Archive;
+
+impl ActionName for Archive {
+    const NAME: &'static str = "archive";
+}
+
+impl Action<Notes> for Archive {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Note>) -> ActionDefinition<Note> {
+        definition.label("Put away").authorization_tooltip()
+    }
+
+    async fn authorize(_user: &(), _note: &Note) -> laravel::Result<Access> {
+        Ok(Access::deny("Archived notes stay."))
+    }
+
+    async fn handle(_note: &mut Note, _user: &(), _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::none())
+    }
+}
+
+fn note(title: &str) -> Note {
+    Note { title: title.into() }
+}
+
+fn actions() -> Actions<Notes> {
+    Actions::new().add::<Publish>().add::<Archive>()
+}
+
+fn input(value: Value) -> Map<String, Value> {
+    match value {
+        Value::Object(map) => map,
+        _ => unreachable!(),
+    }
+}
+
+#[test]
+fn actions_are_the_table_record_actions() {
+    let schema = serde_json::to_value(actions().to_schema()).unwrap();
+    assert_eq!(schema[0]["name"], json!("publish"));
+    assert_eq!(schema[0]["label"], json!("Publish"));
+    assert_eq!(schema[0]["requiresConfirmation"], json!(true));
+    assert_eq!(schema[0]["schema"][0]["name"], json!("note"));
+    assert_eq!(
+        schema[1],
+        json!({ "name": "archive", "label": "Put away", "requiresConfirmation": false })
+    );
+}
+
+#[test]
+#[should_panic(expected = "the action `publish` is added twice")]
+fn an_action_is_added_once() {
+    let _ = Actions::<Notes>::new().add::<Publish>().add::<Publish>();
+}
+
+#[test]
+fn an_unknown_action_is_not_found() {
+    let actions = actions();
+    assert_eq!(
+        actions.find("unpublish").err().map(|error| error.status().as_u16()),
+        Some(404)
+    );
+}
+
+#[test]
+fn a_record_offers_an_action_that_its_closures_and_policy_allow() {
+    let actions = actions();
+    let (publish, archive) = (actions.find("publish").unwrap(), actions.find("archive").unwrap());
+    let state = |action: &RecordAction<Notes>, title: &str| ready(action.state(&(), &note(title))).unwrap();
+    assert_eq!(state(publish, "mine"), ActionState::Enabled);
+    assert_eq!(state(publish, "hidden"), ActionState::Hidden);
+    assert_eq!(state(publish, "theirs"), ActionState::Hidden);
+    assert_eq!(state(publish, "locked"), ActionState::Disabled { tooltip: None });
+    assert_eq!(
+        state(archive, "mine"),
+        ActionState::Disabled {
+            tooltip: Some("Archived notes stay.".into())
+        }
+    );
+
+    let denial = |title: &str| ready(publish.authorize(&(), &note(title))).err();
+    assert!(denial("mine").is_none());
+    for title in ["hidden", "theirs", "locked"] {
+        assert_eq!(denial(title).map(|error| error.status().as_u16()), Some(403), "{title}");
+    }
+    assert_eq!(denial("theirs").unwrap().to_string(), "Not yours.");
+}
+
+#[test]
+fn a_run_validates_and_decodes_the_input() {
+    let actions = actions();
+    let publish = actions.find("publish").unwrap();
+    let mut record = note("mine");
+    for invalid in [json!({ "note": "far too long" }), json!({})] {
+        let error = ready(publish.run(&(), &mut record, input(invalid), &Relationships::none())).unwrap_err();
+        assert_eq!(error.status().as_u16(), 422);
+    }
+    assert_eq!(record.title, "mine");
+
+    let _ = ready(publish.run(
+        &(),
+        &mut record,
+        input(json!({ "note": "Done", "extra": 1 })),
+        &Relationships::none(),
+    ))
+    .unwrap();
+    assert_eq!(record.title, "Done");
+}
+
+struct Tidy;
+
+impl ActionName for Tidy {
+    const NAME: &'static str = "tidy";
+}
+
+impl ResourceAction<Notes> for Tidy {
+    type Input = PublishInput;
+
+    fn definition(definition: ActionDefinition<(), PublishInput>) -> ActionDefinition<(), PublishInput> {
+        definition
+            .label("Tidy up")
+            .schema((TextInput::new(PublishInput::NOTE).required(),))
+    }
+
+    async fn authorize(_user: &()) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_user: &(), input: PublishInput) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::success(input.note))
+    }
+}
+
+struct Sweep;
+
+impl ActionName for Sweep {
+    const NAME: &'static str = "sweep";
+}
+
+impl ResourceAction<Notes> for Sweep {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition.authorization_tooltip()
+    }
+
+    async fn authorize(_user: &()) -> laravel::Result<Access> {
+        Ok(Access::deny("Nothing to sweep."))
+    }
+
+    async fn handle(_user: &(), _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::none())
+    }
+}
+
+#[test]
+fn a_resource_action_runs_on_no_record_beside_the_record_actions() {
+    let actions = Actions::<Notes>::new()
+        .add::<Archive>()
+        .add_resource_action::<Tidy>()
+        .add_resource_action::<Sweep>();
+    let schema = serde_json::to_value(actions.to_schema()).unwrap();
+    assert_eq!(schema[1]["name"], json!("tidy"));
+    assert_eq!(schema[1]["label"], json!("Tidy up"));
+    assert_eq!(schema[1]["isResourceAction"], json!(true));
+    assert!(schema[0].get("isResourceAction").is_none());
+    assert_eq!(actions.record_action_names(), ["archive"]);
+    assert_eq!(actions.record_less_names(), ["tidy", "sweep"]);
+
+    // The record's states hold the record-less actions' too, as the edit and View pages show both.
+    let states = ready(actions.states(&(), &note("mine"))).unwrap();
+    assert_eq!(states["tidy"], schema::RecordActionState::default());
+    assert_eq!(states["sweep"].tooltip.as_deref(), Some("Nothing to sweep."));
+    assert!(states["sweep"].disabled);
+
+    assert_eq!(
+        actions.find("tidy").err().map(|error| error.status().as_u16()),
+        Some(404)
+    );
+    assert_eq!(
+        actions
+            .find_record_less("archive")
+            .err()
+            .map(|error| error.status().as_u16()),
+        Some(404)
+    );
+    let tidy = actions.find_record_less("tidy").unwrap();
+    let error = ready(tidy.run(&(), input(json!({})), &Relationships::none())).unwrap_err();
+    assert_eq!(error.status().as_u16(), 422);
+    let ran = ready(tidy.run(&(), input(json!({ "note": "Swept" })), &Relationships::none())).unwrap();
+    assert_eq!(ran.notification, ActionResult::success("Swept").notification);
+
+    let sweep = actions.find_record_less("sweep").unwrap();
+    let denial = ready(sweep.authorize(&())).unwrap_err();
+    assert_eq!(
+        (denial.status().as_u16(), denial.to_string()),
+        (403, "Nothing to sweep.".into())
+    );
+}
+
+#[test]
+#[should_panic(expected = "the action `tidy` is added twice")]
+fn a_resource_action_is_added_once() {
+    let _ = Actions::<Notes>::new()
+        .add_resource_action::<Tidy>()
+        .add_resource_action::<Tidy>();
+}
+
+#[test]
+fn the_export_and_the_import_are_placed_as_actions_and_run_at_their_own_endpoints() {
+    let actions = Actions::<Notes>::new().add_import().add_export();
+    let schema = serde_json::to_value(actions.to_schema()).unwrap();
+    assert_eq!(
+        schema,
+        json!([
+            { "name": "import", "label": "Import", "requiresConfirmation": false, "isResourceAction": true },
+            { "name": "export", "label": "Export", "requiresConfirmation": false, "isResourceAction": true },
+        ])
+    );
+    assert!(actions.has_builtin(BuiltinActionName::Export));
+    assert!(!Actions::<Notes>::new().has_builtin(BuiltinActionName::Export));
+    assert_eq!(ready(actions.record_less_states(&())).unwrap().len(), 2);
+    assert_eq!(
+        actions
+            .find_record_less("export")
+            .err()
+            .map(|error| error.status().as_u16()),
+        Some(404)
+    );
+
+    let toolbar = BulkActions::<Notes>::new()
+        .add_export()
+        .add_resource_action::<Tidy>()
+        .add::<DeleteBulkAction>();
+    assert!(toolbar.has_builtin(BuiltinActionName::Export));
+    assert!(toolbar.find_record_less("tidy").is_ok());
+    assert_eq!(
+        toolbar.find("tidy").err().map(|error| error.status().as_u16()),
+        Some(404)
+    );
+    assert_eq!(
+        ready(toolbar.record_less_states(&()))
+            .unwrap()
+            .keys()
+            .collect::<Vec<_>>(),
+        ["export", "tidy"]
+    );
+}
+
+fn view() -> UrlAction<Note> {
+    UrlAction::new("View on blog")
+        .url(|note: &Note| (note.title != "draft").then(|| format!("/blog/{}", note.title)))
+        .open_url_in_new_tab()
+}
+
+fn grouped() -> Actions<Notes> {
+    Actions::new()
+        .add::<Archive>()
+        .group(ActionGroup::new().label("More").add::<Publish>().add_url(view()))
+}
+
+#[test]
+fn a_group_shows_its_actions_in_one_menu() {
+    let schema = serde_json::to_value(grouped().to_schema()).unwrap();
+    assert_eq!(schema[0]["name"], json!("archive"));
+    assert_eq!(schema[1]["label"], json!("More"));
+    assert_eq!(schema[1]["group"][0]["name"], json!("publish"));
+    assert_eq!(schema[1]["group"][1]["name"], json!("view-on-blog"));
+    assert_eq!(schema[1]["group"][1]["shouldOpenUrlInNewTab"], json!(true));
+}
+
+#[test]
+#[should_panic(expected = "the action `publish` is added twice")]
+fn a_grouped_action_is_added_once() {
+    let _ = Actions::<Notes>::new()
+        .add::<Publish>()
+        .group(ActionGroup::new().add::<Publish>());
+}
+
+#[test]
+#[should_panic(expected = "the URL action `view-on-blog` has no URL")]
+fn a_url_action_has_a_url() {
+    let _ = Actions::<Notes>::new().add_url(UrlAction::new("View on blog"));
+}
+
+#[test]
+fn a_url_action_has_no_endpoint() {
+    let actions = grouped();
+    assert!(actions.find("publish").is_ok());
+    assert_eq!(
+        actions.find("view-on-blog").err().map(|error| error.status().as_u16()),
+        Some(404)
+    );
+}
+
+#[test]
+fn each_record_gets_the_state_of_the_actions_it_shows() {
+    let actions = grouped();
+    let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &note(title))).unwrap()).unwrap();
+    assert_eq!(
+        states("mine"),
+        json!({
+            "archive": { "disabled": true, "tooltip": "Archived notes stay." },
+            "publish": {},
+            "view-on-blog": { "url": "/blog/mine" },
+        })
+    );
+    assert_eq!(
+        states("draft"),
+        json!({
+            "archive": { "disabled": true, "tooltip": "Archived notes stay." },
+            "publish": {},
+        })
+    );
+    assert_eq!(
+        states("hidden"),
+        json!({
+            "archive": { "disabled": true, "tooltip": "Archived notes stay." },
+            "view-on-blog": { "url": "/blog/hidden" },
+        })
+    );
+}
+
+struct Edit;
+
+impl ActionName for Edit {
+    const NAME: &'static str = "edit";
+}
+
+impl Action<Notes> for Edit {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Note>) -> ActionDefinition<Note> {
+        definition
+    }
+
+    async fn authorize(_user: &(), _note: &Note) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_note: &mut Note, _user: &(), _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::none())
+    }
+}
+
+#[test]
+#[should_panic(expected = "the action `edit` takes the name of a built-in action")]
+fn an_action_does_not_take_a_builtin_name() {
+    let _ = Actions::<Notes>::new().add::<Edit>();
+}
+
+#[test]
+#[should_panic(expected = "the action `view` takes the name of a built-in action")]
+fn a_url_action_does_not_take_a_builtin_name() {
+    let _ = Actions::<Notes>::new().add_url(UrlAction::new("View").url(|_: &Note| None::<String>));
+}
+
+#[test]
+fn the_builtin_page_actions_open_their_pages() {
+    let actions = Actions::<Notes>::new().add::<EditAction>().add::<ViewAction>();
+    let schema = serde_json::to_value(actions.to_schema()).unwrap();
+    assert_eq!(
+        schema[0],
+        json!({ "name": "edit", "label": "Edit", "icon": "pencil", "requiresConfirmation": false })
+    );
+    assert_eq!(schema[1]["name"], json!("view"));
+
+    let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &note(title))).unwrap()).unwrap();
+    assert_eq!(
+        states("mine"),
+        json!({
+            "edit": { "url": "/notes/mine/edit" },
+            "view": { "url": "/notes/mine" },
+        })
+    );
+
+    let edit = actions.find("edit").unwrap();
+    let (result, _) = ready(edit.run(&(), &mut note("mine"), Map::new(), &Relationships::none())).unwrap();
+    assert_eq!(result.redirect, Some(Redirect::Visit("/notes/mine/edit".into())));
+}
+
+#[test]
+fn a_modal_shows_each_user_the_fields_they_may_see_and_change() {
+    fn nobody(_: &()) -> bool {
+        false
+    }
+    let hidden = Actions::<Notes>::new()
+        .add_with::<Publish>(|definition| definition.schema((TextInput::new(PublishInput::NOTE).visible_to(nobody),)));
+    assert_eq!(
+        serde_json::to_value(hidden.to_schema()).unwrap()[0]["schema"][0]["name"],
+        json!("note")
+    );
+    let schema = serde_json::to_value(ready(hidden.to_schema_for(&())).unwrap()).unwrap();
+    assert_eq!(schema[0]["schema"], json!([]));
+
+    let locked = Actions::<Notes>::new().group(ActionGroup::new().add_with::<Publish>(|definition| {
+        definition.schema((TextInput::new(PublishInput::NOTE).editable_by(nobody),))
+    }));
+    let schema = serde_json::to_value(ready(locked.to_schema_for(&())).unwrap()).unwrap();
+    assert_eq!(schema[0]["group"][0]["schema"][0]["readOnly"], json!(true));
+}
+
+#[test]
+fn a_disabled_page_action_has_no_url() {
+    let actions =
+        Actions::<Notes>::new().add_with::<EditAction>(|definition| definition.disabled(|note| note.title == "locked"));
+    let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &note(title))).unwrap()).unwrap();
+    assert_eq!(states("mine"), json!({ "edit": { "url": "/notes/mine/edit" } }));
+    assert_eq!(states("locked"), json!({ "edit": { "disabled": true } }));
+}
+
+#[test]
+fn view_shows_the_record_in_a_modal_when_asked() {
+    let actions = Actions::<Notes>::new()
+        .add_with::<ViewAction>(|definition| definition.in_modal())
+        .group(ActionGroup::new().add::<EditAction>());
+    let schema = serde_json::to_value(actions.to_schema()).unwrap();
+    assert_eq!(schema[0]["inModal"], json!(true));
+    assert!(schema[1]["group"][0].get("inModal").is_none());
+}
+
+#[test]
+#[should_panic(expected = "the action `publish` can't open in a modal")]
+fn only_view_opens_in_a_modal() {
+    let _ = Actions::<Notes>::new().add_with::<Publish>(|definition| definition.in_modal());
+}
+
+struct RenameSelected;
+
+impl ActionName for RenameSelected {
+    const NAME: &'static str = "rename-selected";
+}
+
+#[derive(Serialize, Deserialize)]
+struct RenameInput {
+    title: String,
+}
+
+impl Input for RenameInput {
+    fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
+        decode_input(values, &[])
+    }
+}
+
+impl RenameInput {
+    const TITLE: InputField<Self, String> = InputField::new("title");
+}
+
+impl BulkAction<Notes> for RenameSelected {
+    type Input = RenameInput;
+
+    fn definition(definition: ActionDefinition<Note, RenameInput>) -> ActionDefinition<Note, RenameInput> {
+        definition
+            .schema((TextInput::new(RenameInput::TITLE).required(),))
+            .visible(|note| note.title != "hidden")
+            .deselect_records_after_completion()
+    }
+
+    async fn authorize(_user: &(), note: &Note) -> laravel::Result<Access> {
+        Ok(match note.title.as_str() {
+            "theirs" => Access::deny("Not yours."),
+            _ => Access::allow(),
+        })
+    }
+
+    async fn handle(note: &mut Note, _user: &(), input: &RenameInput) -> laravel::Result<()> {
+        note.title.clone_from(&input.title);
+        Ok(())
+    }
+}
+
+fn bulk_actions() -> BulkActions<Notes> {
+    BulkActions::new().add::<RenameSelected>().add::<DeleteBulkAction>()
+}
+
+#[test]
+fn bulk_actions_are_the_table_toolbar_actions() {
+    let schema = serde_json::to_value(bulk_actions().to_schema()).unwrap();
+    assert_eq!(schema[0]["name"], json!("rename-selected"));
+    assert_eq!(schema[0]["schema"][0]["name"], json!("title"));
+    assert_eq!(schema[0]["deselectRecordsAfterCompletion"], json!(true));
+    assert!(schema[0].get("queued").is_none());
+    assert_eq!(schema[1]["name"], json!("delete"));
+    assert_eq!(schema[1]["label"], json!("Delete"));
+    assert_eq!(schema[1]["deselectRecordsAfterCompletion"], json!(true));
+}
+
+#[test]
+fn a_bulk_action_group_shows_its_actions_in_one_menu() {
+    let actions = BulkActions::<Notes>::new().group(
+        BulkActionGroup::new()
+            .label("More")
+            .add::<RenameSelected>()
+            .add::<DeleteBulkAction>(),
+    );
+    let schema = serde_json::to_value(actions.to_schema()).unwrap();
+    assert_eq!(schema[0]["label"], json!("More"));
+    assert_eq!(schema[0]["group"][0]["name"], json!("rename-selected"));
+    assert_eq!(schema[0]["group"][1]["name"], json!("delete"));
+    assert!(actions.find("rename-selected").is_ok());
+    assert_eq!(
+        ready(actions.allowed(&(), &note("mine"))).unwrap(),
+        ["rename-selected", "delete"]
+    );
+}
+
+#[test]
+#[should_panic(expected = "the bulk action `delete` is added twice")]
+fn a_grouped_bulk_action_is_added_once() {
+    let _ = BulkActions::<Notes>::new()
+        .add::<DeleteBulkAction>()
+        .group(BulkActionGroup::new().add::<DeleteBulkAction>());
+}
+
+#[test]
+#[should_panic(expected = "the bulk action `rename-selected` is added twice")]
+fn a_bulk_action_is_added_once() {
+    let _ = BulkActions::<Notes>::new()
+        .add::<RenameSelected>()
+        .add::<RenameSelected>();
+}
+
+#[test]
+fn a_record_allows_the_bulk_actions_that_its_closures_and_policy_allow() {
+    let actions = bulk_actions();
+    let allowed = |title: &str| ready(actions.allowed(&(), &note(title))).unwrap();
+    assert_eq!(allowed("mine"), ["rename-selected", "delete"]);
+    assert_eq!(allowed("hidden"), ["delete"]);
+    assert_eq!(allowed("theirs"), ["delete"]);
+    assert_eq!(allowed("kept"), ["rename-selected"]);
+    assert_eq!(
+        actions
+            .find("publish-selected")
+            .err()
+            .map(|error| error.status().as_u16()),
+        Some(404)
+    );
+}
+
+#[test]
+fn a_bulk_run_validates_its_input_once_and_runs_on_each_record() {
+    let actions = bulk_actions();
+    let rename = actions.find("rename-selected").unwrap();
+    let error = ready(rename.prepare(&(), Map::new(), &Relationships::none()))
+        .err()
+        .unwrap();
+    assert_eq!(error.status().as_u16(), 422);
+
+    let run = ready(rename.prepare(&(), input(json!({ "title": "Done" })), &Relationships::none())).unwrap();
+    let mut notes = [note("a"), note("b")];
+    for note in &mut notes {
+        ready(run.run(&(), note)).unwrap();
+    }
+    assert!(notes.iter().all(|note| note.title == "Done"));
+}
+
+struct Rename;
+
+impl ActionName for Rename {
+    const NAME: &'static str = "rename";
+}
+
+impl Action<Notes> for Rename {
+    type Input = PublishInput;
+
+    fn definition(definition: ActionDefinition<Note, PublishInput>) -> ActionDefinition<Note, PublishInput> {
+        definition
+            .schema((TextInput::new(PublishInput::NOTE).required().max_length(10),))
+            .fill(|note: &Note, _: &()| PublishInput {
+                note: note.title.clone(),
+            })
+            .modal_heading_with(|note| format!("Rename {}", note.title))
+            .extra_footer_action::<Duplicate>()
+    }
+
+    async fn authorize(_user: &(), _note: &Note) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(note: &mut Note, _user: &(), input: PublishInput) -> laravel::Result<ActionResult> {
+        note.title = input.note;
+        Ok(ActionResult::none())
+    }
+}
+
+struct Duplicate;
+
+impl ActionName for Duplicate {
+    const NAME: &'static str = "duplicate";
+}
+
+#[derive(Serialize, Deserialize)]
+struct DuplicateInput {
+    title: String,
+}
+
+impl Input for DuplicateInput {
+    fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
+        decode_input(values, &[])
+    }
+}
+
+impl DuplicateInput {
+    const TITLE: InputField<Self, String> = InputField::new("title");
+}
+
+impl Action<Notes> for Duplicate {
+    type Input = DuplicateInput;
+
+    fn definition(definition: ActionDefinition<Note, DuplicateInput>) -> ActionDefinition<Note, DuplicateInput> {
+        definition.schema((TextInput::new(DuplicateInput::TITLE).required(),))
+    }
+
+    async fn authorize(_user: &(), note: &Note) -> laravel::Result<Access> {
+        Ok(match note.title.as_str() {
+            "sealed" => Access::deny("Sealed notes stay single."),
+            _ => Access::allow(),
+        })
+    }
+
+    async fn handle(note: &mut Note, _user: &(), input: DuplicateInput) -> laravel::Result<ActionResult> {
+        note.title = input.title;
+        Ok(ActionResult::none())
+    }
+}
+
+impl FooterAction<PublishInput> for Duplicate {
+    type Resource = Notes;
+
+    fn fill(note: &Note, _user: &(), rename: PublishInput) -> DuplicateInput {
+        DuplicateInput {
+            title: format!("{} of {}", rename.note, note.title),
+        }
+    }
+}
+
+fn renames() -> Actions<Notes> {
+    Actions::new().add::<Rename>()
+}
+
+fn opened(name: &str, title: &str, parent: Option<Value>) -> laravel::Result<schema::ActionModal> {
+    let record = note(title);
+    let attributes = json!({ "title": title });
+    ready(renames().modal(
+        &(),
+        &record,
+        &attributes,
+        name,
+        parent.map(input),
+        &Relationships::none(),
+    ))
+}
+
+#[test]
+fn a_modal_that_depends_on_its_record_says_so_and_offers_its_footer_actions() {
+    let schema = serde_json::to_value(renames().to_schema()).unwrap();
+    assert_eq!(schema[0]["hasRecordModal"], json!(true));
+    assert_eq!(schema[0]["extraFooterActions"][0]["name"], json!("duplicate"));
+    assert_eq!(schema[0]["extraFooterActions"][0]["hasRecordModal"], json!(true));
+    assert_eq!(schema[0]["extraFooterActions"][0]["schema"][0]["name"], json!("title"));
+    assert_eq!(
+        serde_json::to_value(actions().to_schema()).unwrap()[0].get("hasRecordModal"),
+        None
+    );
+}
+
+#[test]
+fn a_modal_opens_with_its_fill_and_heading_for_the_record() {
+    let modal = opened("rename", "draft", None).unwrap();
+    assert_eq!(modal.fill, Some(input(json!({ "note": "draft" }))));
+    assert_eq!(modal.heading.as_deref(), Some("Rename draft"));
+    assert_eq!(modal.description, None);
+}
+
+#[test]
+fn a_footer_action_opens_from_its_parents_valid_input() {
+    let modal = opened("rename.duplicate", "draft", Some(json!({ "note": "Copy" }))).unwrap();
+    assert_eq!(modal.fill, Some(input(json!({ "title": "Copy of draft" }))));
+
+    let status = |result: laravel::Result<schema::ActionModal>| result.err().map(|error| error.status().as_u16());
+    assert_eq!(status(opened("rename.duplicate", "draft", Some(json!({})))), Some(422));
+    assert_eq!(
+        status(opened(
+            "rename.duplicate",
+            "draft",
+            Some(json!({ "note": "far too long" }))
+        )),
+        Some(422)
+    );
+    assert_eq!(
+        status(opened("rename.duplicate", "sealed", Some(json!({ "note": "Copy" })))),
+        Some(403)
+    );
+    assert_eq!(status(opened("rename.unknown", "draft", None)), Some(404));
+    assert_eq!(status(opened("unknown.duplicate", "draft", None)), Some(404));
+}
+
+#[test]
+fn a_footer_action_runs_at_its_parents_endpoint_under_its_own_authorization() {
+    let actions = renames();
+    let duplicate = actions.find("rename.duplicate").unwrap();
+    assert_eq!(duplicate.name(), "duplicate");
+    let mut record = note("draft");
+    let _ = ready(duplicate.run(
+        &(),
+        &mut record,
+        input(json!({ "title": "Copy" })),
+        &Relationships::none(),
+    ))
+    .unwrap();
+    assert_eq!(record.title, "Copy");
+    let denial = ready(duplicate.authorize(&(), &note("sealed"))).unwrap_err();
+    assert_eq!(denial.to_string(), "Sealed notes stay single.");
+}
+
+#[test]
+fn steps_lay_the_modal_out_as_a_wizard_that_a_run_validates_whole() {
+    struct Rewrite;
+
+    impl ActionName for Rewrite {
+        const NAME: &'static str = "rewrite";
+    }
+
+    impl Action<Notes> for Rewrite {
+        type Input = PublishInput;
+
+        fn definition(definition: ActionDefinition<Note, PublishInput>) -> ActionDefinition<Note, PublishInput> {
+            definition
+                .steps([crate::form::Step::new("Note")
+                    .schema((TextInput::new(PublishInput::NOTE).required().max_length(10),))])
+        }
+
+        async fn authorize(_user: &(), _note: &Note) -> laravel::Result<Access> {
+            Ok(Access::allow())
+        }
+
+        async fn handle(note: &mut Note, _user: &(), input: PublishInput) -> laravel::Result<ActionResult> {
+            note.title = input.note;
+            Ok(ActionResult::none())
+        }
+    }
+
+    let actions = Actions::<Notes>::new().add::<Rewrite>();
+    let schema = serde_json::to_value(actions.to_schema()).unwrap();
+    assert_eq!(schema[0]["schema"][0]["component"], json!("Wizard"));
+    assert_eq!(schema[0]["schema"][0]["children"][0]["label"], json!("Note"));
+    let rewrite = actions.find("rewrite").unwrap();
+    let mut record = note("draft");
+    let error = ready(rewrite.run(&(), &mut record, Map::new(), &Relationships::none())).unwrap_err();
+    assert_eq!(error.status().as_u16(), 422);
+    let _ = ready(rewrite.run(
+        &(),
+        &mut record,
+        input(json!({ "note": "Done" })),
+        &Relationships::none(),
+    ))
+    .unwrap();
+    assert_eq!(record.title, "Done");
+}
+
+#[test]
+#[should_panic(expected = "the action `rename`'s `fill` takes a `u8`, but its resource's user is a `()`")]
+fn a_fill_takes_the_resources_user() {
+    struct Misfilled;
+
+    impl ActionName for Misfilled {
+        const NAME: &'static str = "rename";
+    }
+
+    impl Action<Notes> for Misfilled {
+        type Input = PublishInput;
+
+        fn definition(definition: ActionDefinition<Note, PublishInput>) -> ActionDefinition<Note, PublishInput> {
+            definition
+                .schema((TextInput::new(PublishInput::NOTE),))
+                .fill(|note: &Note, _: &u8| PublishInput {
+                    note: note.title.clone(),
+                })
+        }
+
+        async fn authorize(_user: &(), _note: &Note) -> laravel::Result<Access> {
+            Ok(Access::allow())
+        }
+
+        async fn handle(_note: &mut Note, _user: &(), _input: PublishInput) -> laravel::Result<ActionResult> {
+            Ok(ActionResult::none())
+        }
+    }
+
+    let _ = Actions::<Notes>::new().add::<Misfilled>();
+}
+
+struct Pin;
+
+impl ActionName for Pin {
+    const NAME: &'static str = "pin";
+}
+
+impl Action<Notes> for Pin {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Note>) -> ActionDefinition<Note> {
+        definition
+    }
+
+    async fn authorize(_user: &(), note: &Note) -> laravel::Result<Access> {
+        Ok(match note.title.as_str() {
+            "theirs" => Access::deny("Not yours."),
+            "anyone's" => Access::from(false),
+            "gone" => Access::deny_as_not_found(),
+            _ => Access::allow(),
+        })
+    }
+
+    async fn handle(_note: &mut Note, _user: &(), _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::none())
+    }
+}
+
+#[test]
+fn a_record_words_draws_and_badges_the_trigger_of_its_action() {
+    let actions = Actions::<Notes>::new().add_with::<Pin>(|definition| {
+        definition
+            .label("Pin")
+            .label_with(|note| if note.title == "pinned" { "Unpin" } else { "Pin" })
+            .icon_with(|note| {
+                if note.title == "pinned" {
+                    Icon::PinOff
+                } else {
+                    Icon::Pin
+                }
+            })
+            .color_with(|note| {
+                if note.title == "pinned" {
+                    Color::Gray
+                } else {
+                    Color::Primary
+                }
+            })
+            .badge_with(|note| (note.title == "pinned").then(|| crate::Badge::new(1)))
+    });
+    let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &note(title))).unwrap()).unwrap();
+    assert_eq!(
+        states("pinned"),
+        json!({ "pin": { "label": "Unpin", "icon": "pin-off", "color": "gray", "badge": { "label": "1" } } })
+    );
+    assert_eq!(
+        states("mine"),
+        json!({ "pin": { "label": "Pin", "icon": "pin", "color": "primary" } })
+    );
+    assert_eq!(
+        serde_json::to_value(actions.to_schema()).unwrap()[0]["label"],
+        json!("Pin")
+    );
+}
+
+#[test]
+fn a_denial_shows_as_a_toast_or_a_tooltip_with_its_own_message_or_the_fallback() {
+    let notified = Actions::<Notes>::new().add_with::<Pin>(ActionDefinition::authorization_notification);
+    let states = |actions: &Actions<Notes>, title: &str| {
+        serde_json::to_value(ready(actions.states(&(), &note(title))).unwrap()).unwrap()
+    };
+    assert_eq!(
+        states(&notified, "theirs"),
+        json!({ "pin": { "authorizationNotification": "Not yours." } })
+    );
+    assert_eq!(states(&notified, "anyone's"), json!({}));
+    assert_eq!(states(&notified, "gone"), json!({}));
+    assert_eq!(states(&notified, "mine"), json!({ "pin": {} }));
+    let denial = ready(notified.find("pin").unwrap().authorize(&(), &note("theirs"))).unwrap_err();
+    assert_eq!(denial.status().as_u16(), 403);
+
+    let fallback = Actions::<Notes>::new().add_with::<Pin>(|definition| {
+        definition
+            .authorization_tooltip()
+            .authorization_message("Ask an editor.")
+    });
+    assert_eq!(
+        states(&fallback, "anyone's"),
+        json!({ "pin": { "disabled": true, "tooltip": "Ask an editor." } })
+    );
+    assert_eq!(
+        states(&fallback, "theirs"),
+        json!({ "pin": { "disabled": true, "tooltip": "Not yours." } })
+    );
+    let hidden = Actions::<Notes>::new().add_with::<Pin>(ActionDefinition::authorization_tooltip);
+    assert_eq!(states(&hidden, "anyone's"), json!({}));
+}
+
+#[test]
+fn a_group_holds_sections_of_its_own() {
+    let actions = Actions::<Notes>::new().group(
+        ActionGroup::new()
+            .add::<Publish>()
+            .group(ActionGroup::new().label("Danger zone").add::<Archive>())
+            .dropdown_placement(schema::DropdownPlacement::TopEnd)
+            .dropdown_width(crate::Width::Small)
+            .max_height(240),
+    );
+    let schema = serde_json::to_value(actions.to_schema()).unwrap();
+    assert_eq!(schema[0]["group"][0]["name"], json!("publish"));
+    assert_eq!(schema[0]["group"][1]["label"], json!("Danger zone"));
+    assert_eq!(schema[0]["group"][1]["group"][0]["name"], json!("archive"));
+    assert_eq!(schema[0]["dropdownPlacement"], json!("top-end"));
+    assert_eq!(schema[0]["dropdownWidth"], json!("sm"));
+    assert_eq!(schema[0]["maxHeight"], json!(240));
+    assert!(actions.find("archive").is_ok());
+    let states = serde_json::to_value(ready(actions.states(&(), &note("mine"))).unwrap()).unwrap();
+    assert!(states.get("archive").is_some() && states.get("publish").is_some());
+    let shown = serde_json::to_value(ready(actions.to_schema_for(&())).unwrap()).unwrap();
+    assert_eq!(shown[0]["group"][1]["group"][0]["name"], json!("archive"));
+}
+
+#[test]
+#[should_panic(expected = "the action `archive` is added twice")]
+fn a_section_does_not_repeat_its_group() {
+    let _ = ActionGroup::<Notes>::new()
+        .add::<Archive>()
+        .group(ActionGroup::new().add::<Archive>());
+}
+
+#[test]
+fn a_button_group_shows_its_actions_in_a_row() {
+    let schema = serde_json::to_value(
+        Actions::<Notes>::new()
+            .group(ActionGroup::new().button_group().add::<Publish>())
+            .to_schema(),
+    )
+    .unwrap();
+    assert_eq!(schema[0]["buttonGroup"], json!(true));
+}

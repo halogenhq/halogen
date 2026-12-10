@@ -531,8 +531,8 @@ impl FormInput {
     /// The rules are `rules`, then those of every field the page shows, labelled as the form labels
     /// the field, and each item of a repeater is validated with its own fields' (see
     /// [`Repeater`](crate::form::Repeater)). `unique` builds the `unique` rule of a column, such as
-    /// `Rule::unique(Post::slug).ignore(post.id)` for `"slug"`: only the resource can, because
-    /// `halogen` builds without a database. On create, a field whose column is in
+    /// `Rule::unique(Post::slug).ignore(post.id)` for `"slug"`, which the resource builds over its
+    /// model's typed column. On create, a field whose column is in
     /// `required_on_create` is also required, because the insert would fail without it. A row of an
     /// import names in `imported` the columns it writes, even those that the page shows disabled or
     /// read-only, and on edit only those (see [`ImportAction`](crate::import::ImportAction)); the
