@@ -7,7 +7,8 @@ use syn::visit::{self, Visit};
 use syn::{Expr, ExprLit, GenericArgument, Ident, ImplItem, ItemImpl, Lit, LitBool, LitStr, Path, PathArguments, Type};
 
 use crate::args::Args;
-use crate::resource::{self, Context, Mode};
+use crate::resource::mode::Mode;
+use crate::resource::{self, Context};
 
 /// What a relation manager adds to a resource of its related model: the relation it manages, and
 /// the built-in actions whose code depends on the relation's kind.
@@ -342,22 +343,6 @@ fn uses(block: &ItemImpl) -> Uses {
     finder.0
 }
 
-/// The labels of a relation manager: the related model's, with its tab's label as the navigation
-/// label.
-pub fn labels(args: &Args, model: &str) -> TokenStream {
-    let overrides = [
-        ("model_label", &args.model_label),
-        ("plural_model_label", &args.plural_model_label),
-        ("navigation_label", &args.navigation_label),
-    ]
-    .into_iter()
-    .filter_map(|(method, value)| {
-        let method = quote::format_ident!("{method}");
-        value.as_ref().map(|value| quote!(.#method(#value)))
-    });
-    quote!(::halogen::macro_support::Labels::new(#model) #(#overrides)*)
-}
-
 /// A relation manager reaches the owner's related records that its related resource gives the user,
 /// under that resource's policy, which the panel finds by the related model.
 pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mode> {
@@ -633,7 +618,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         (!::halogen::relation_manager::needs_update(run.name())
             || allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.allowed())
     };
-    let bulk_items = resource::bulk_items(
+    let bulk_items = resource::bulk::bulk_items(
         context,
         bulk_allows.clone(),
         quote! {
@@ -1015,7 +1000,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 return ::core::result::Result::Err(::laravel::abort(403));
             }
         },
-        run_bulk_action: resource::bulk_run(database_transactions, user, &bulk_allows),
+        run_bulk_action: resource::bulk::bulk_run(database_transactions, user, &bulk_allows),
         // Edit and View open the manager's modals; Delete and the actions that unlink a record run on
         // the record read again and locked inside the run's transaction, under their own abilities;
         // the host's actions also need the related policy's `update`.

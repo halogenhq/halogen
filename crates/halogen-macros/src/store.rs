@@ -12,7 +12,9 @@ use syn::spanned::Spanned;
 use syn::{ImplItem, ItemImpl};
 
 use crate::args::StoreArgs;
-use crate::resource::{HOOKS, edit_distance, self_type};
+use crate::resource::hooks::{HOOKS, edit_distance};
+use crate::resource::labels::Names;
+use crate::resource::self_type;
 
 /// The functions of the `impl` that a store-backed resource reads by name.
 const STORE_HOOKS: [&str; 8] = [
@@ -405,24 +407,12 @@ fn check_functions(block: &ItemImpl) -> syn::Result<()> {
 /// The resource's names: derived from the record's type unless given, under its cluster's slug when
 /// it joins one.
 fn labels(args: &StoreArgs) -> TokenStream {
-    let overrides = [
-        ("model_label", &args.model_label),
-        ("plural_model_label", &args.plural_model_label),
-        ("navigation_label", &args.navigation_label),
-        ("slug", &args.slug),
-    ]
-    .into_iter()
-    .filter_map(|(method, value)| {
-        let method = format_ident!("{method}");
-        value.as_ref().map(|value| quote!(.#method(#value)))
-    });
-    let labels = quote!(::halogen::store::row_labels::<ResourceModel>() #(#overrides)*);
-    match &args.cluster {
-        Some(cluster) => quote_spanned!(cluster.span()=> {
-            let labels = #labels;
-            let slug = ::std::format!("{}/{}", <#cluster as ::halogen::Cluster>::SLUG, labels.slug);
-            labels.slug(&slug)
-        }),
-        None => labels,
-    }
+    let names = Names {
+        model_label: &args.model_label,
+        plural_model_label: &args.plural_model_label,
+        navigation_label: &args.navigation_label,
+        slug: Some(&args.slug),
+    };
+    let base = quote!(::halogen::store::row_labels::<ResourceModel>());
+    crate::resource::labels::labels(base, names, args.cluster.as_ref())
 }

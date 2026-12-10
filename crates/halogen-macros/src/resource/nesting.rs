@@ -1,0 +1,283 @@
+//! A nested resource, whose pages live under a record of its parent resource.
+
+use proc_macro2::TokenStream;
+use quote::{quote, quote_spanned};
+use syn::spanned::Spanned;
+
+use super::Context;
+use crate::args::Args;
+
+/// What differs between a resource and a nested resource (`parent = ..`): how it reaches its records
+/// (`Scope`, `scoped`), its URLs, and for a nested resource, the resource bound to a parent record,
+/// `Nested`, which implements `Resource` beside the resource itself.
+pub(super) struct Nesting {
+    /// `Scope`, the `current_scope` of the resource, `scoped`, and a nested resource's `Nested`.
+    pub(super) scope_items: TokenStream,
+    /// The resource's typed URL helpers.
+    pub(super) urls: TokenStream,
+    /// `ModelResource`'s `index_url` and `record_url`.
+    pub(super) record_urls: TokenStream,
+    /// The methods of the resource's own `impl Resource` that only a nested resource has.
+    pub(super) resource_methods: TokenStream,
+    /// The checks that `new` runs on a nested resource.
+    pub(super) boot_checks: TokenStream,
+    /// The `impl Resource` of the resource bound to a parent record.
+    pub(super) bound: Option<NestedImpl>,
+}
+
+/// The `impl Resource` of a nested resource bound to its parent record, `Nested`.
+pub struct NestedImpl {
+    pub impl_header: TokenStream,
+    pub slug: TokenStream,
+    pub schema: TokenStream,
+    pub write_target: TokenStream,
+    /// The methods of its `impl Resource` that the resource's own has too, as `parent_model`.
+    pub methods: TokenStream,
+}
+
+pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
+    let Context {
+        resource,
+        model,
+        user,
+        labels,
+        ..
+    } = *context;
+    let (Some(parent), Some(relation)) = (&args.parent, &args.parent_relationship) else {
+        // A simple resource's list opens its create and edit modals.
+        let (page_url, simple) = match args.simple {
+            true => (quote!(simple_url), quote!(true)),
+            false => (quote!(url), quote!(false)),
+        };
+        return Nesting {
+            scope_items: quote! {
+                /// A resource reaches its records through its `query` alone.
+                #[derive(Clone, Copy, Default)]
+                struct Scope<'a>(::core::marker::PhantomData<&'a ()>);
+
+                impl #resource {
+                    fn current_scope(&self) -> Scope<'_> {
+                        Scope(::core::marker::PhantomData)
+                    }
+                }
+
+                /// The records that the user, or a guest with `None`, may reach through the resource.
+                fn scoped<'u>(
+                    user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
+                    scope: Scope<'_>,
+                ) -> ::laravel::db::Builder<ResourceModel> {
+                    let _ = scope;
+                    narrow(ResourceModel::query(), user.into())
+                }
+            },
+            urls: quote! {
+                /// The URL of one of the resource's pages in the panel `Admin`, as in
+                /// `PostResource::url(ResourcePage::Edit(&post.id))`.
+                pub fn url(page: ::halogen::ResourcePage<'_, RouteKey>) -> ::laravel::Result<::std::string::String> {
+                    Self::url_in::<::halogen::Admin>(page)
+                }
+
+                /// The URL of one of the resource's pages in the panel `W`, as in
+                /// `PostResource::url_in::<Write>(ResourcePage::Edit(&post.id))`.
+                pub fn url_in<W: ::halogen::PanelId>(
+                    page: ::halogen::ResourcePage<'_, RouteKey>,
+                ) -> ::laravel::Result<::std::string::String> {
+                    page.#page_url::<#user, W>(&#labels.slug)
+                }
+
+                /// The URL of the create page, starting the fields that `fill` sets with its values, as in
+                /// `CommentResource::create_url_with(|data| data.set(Comment::post_id, post.id))`. The page
+                /// leaves out a value for a field that the user may not see or change.
+                pub fn create_url_with(
+                    fill: impl ::core::ops::FnOnce(&mut ::halogen::form::FormData<#model>),
+                ) -> ::laravel::Result<::std::string::String> {
+                    let mut data = ::halogen::form::FormData::new();
+                    fill(&mut data);
+                    ::core::result::Result::Ok(::halogen::macro_support::fill_url(
+                        ::halogen::ResourcePage::<RouteKey>::Create.url::<#user, ::halogen::Admin>(&#labels.slug)?,
+                        data,
+                    ))
+                }
+
+                /// The URL of the list that opens the modal of the record action `A` on the record whose
+                /// route key is `key`, as in `PostResource::action_url::<Publish>(&post.id)`: the list
+                /// opens it once the server authorizes it as it would the run, and opens nothing for an
+                /// action without a modal, so that a link never runs one.
+                pub fn action_url<A: ::halogen::Action<Self>>(key: &RouteKey) -> ::laravel::Result<::std::string::String> {
+                    ::core::result::Result::Ok(::halogen::macro_support::action_url(
+                        ::halogen::ResourcePage::<RouteKey>::Index.url::<#user, ::halogen::Admin>(&#labels.slug)?,
+                        A::NAME,
+                        key,
+                    ))
+                }
+            },
+            record_urls: quote! {
+                fn index_url() -> ::laravel::Result<::std::string::String> {
+                    ::halogen::macro_support::current_url::<#user, RouteKey>(
+                        ::halogen::ResourcePage::Index,
+                        &#labels.slug,
+                        #simple,
+                    )
+                }
+
+                fn record_url(
+                    record: &ResourceModel,
+                    page: ::halogen::macro_support::RecordPage,
+                ) -> ::laravel::Result<::std::string::String> {
+                    let key = ::halogen::macro_support::parse_key::<RouteKey>(&route_key(&to_json(record)?)?)?;
+                    let page = match page {
+                        ::halogen::macro_support::RecordPage::Edit => ::halogen::ResourcePage::Edit(&key),
+                        ::halogen::macro_support::RecordPage::View => ::halogen::ResourcePage::View(&key),
+                    };
+                    ::halogen::macro_support::current_url::<#user, RouteKey>(page, &#labels.slug, #simple)
+                }
+            },
+            resource_methods: TokenStream::new(),
+            boot_checks: TokenStream::new(),
+            bound: None,
+        };
+    };
+    let parent_model = quote_spanned!(parent.span()=> <#parent as ::halogen::ModelResource>::Model);
+    let parent_model_method = quote! {
+        fn parent_model(&self) -> ::core::option::Option<::core::any::TypeId> {
+            ::core::option::Option::Some(::core::any::TypeId::of::<ParentModel>())
+        }
+    };
+    Nesting {
+        scope_items: quote! {
+            type ParentModel = #parent_model;
+            type ParentKey = <ParentModel as ::laravel::routing::RouteModel>::Key;
+
+            impl ::halogen::NestedResource for #resource {
+                type Parent = #parent;
+            }
+
+            /// A nested resource reaches the records of its `query` that belong to the parent record
+            /// that binds it, and none while no record binds it.
+            #[derive(Clone, Copy, Default)]
+            struct Scope<'a>(::core::option::Option<&'a ParentModel>);
+
+            impl #resource {
+                fn current_scope(&self) -> Scope<'_> {
+                    Scope(::core::option::Option::None)
+                }
+            }
+
+            /// The resource bound to a record of its parent's, whose records it reaches, under the
+            /// parent record's path.
+            struct Nested {
+                resource: ::std::sync::Arc<#resource>,
+                parent: ParentModel,
+                slug: ::std::string::String,
+                breadcrumbs: ::std::vec::Vec<::halogen::schema::Breadcrumb>,
+            }
+
+            impl ::core::ops::Deref for Nested {
+                type Target = #resource;
+
+                fn deref(&self) -> &#resource {
+                    &self.resource
+                }
+            }
+
+            impl Nested {
+                fn current_scope(&self) -> Scope<'_> {
+                    Scope(::core::option::Option::Some(&self.parent))
+                }
+            }
+
+            /// The records that the user, or a guest with `None`, may reach through the resource, under
+            /// its parent record.
+            fn scoped<'u>(
+                user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
+                scope: Scope<'_>,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                let query = narrow(ResourceModel::query(), user.into());
+                match scope.0 {
+                    ::core::option::Option::Some(parent) => {
+                        let key = <ParentModel as ::laravel::model::Model>::META.key;
+                        query.filter(::laravel::model::Relation::exists_where(
+                            ResourceModel::#relation,
+                            key.eq(::core::clone::Clone::clone(key.get(parent))),
+                        ))
+                    }
+                    ::core::option::Option::None => reaches_nothing(query),
+                }
+            }
+        },
+        urls: quote! {
+            /// The URL of one of the resource's pages under the parent record whose route key is
+            /// `parent`, as in `AgendaItemResource::url(&meetup.id, ResourcePage::Edit(&item.id))`.
+            pub fn url(
+                parent: &ParentKey,
+                page: ::halogen::ResourcePage<'_, RouteKey>,
+            ) -> ::laravel::Result<::std::string::String> {
+                let index = <#parent as ::halogen::ModelResource>::index_url()?;
+                ::core::result::Result::Ok(page.nested_url(&index, parent, &#labels.slug))
+            }
+        },
+        record_urls: quote! {
+            /// The list under the parent record that binds the resource in the current request.
+            fn index_url() -> ::laravel::Result<::std::string::String> {
+                let labels = #labels;
+                let parent = ::halogen::macro_support::nested_parent(&labels.slug)?;
+                let index = <#parent as ::halogen::ModelResource>::index_url()?;
+                ::core::result::Result::Ok(
+                    ::halogen::ResourcePage::<RouteKey>::Index.nested_url(&index, parent.as_str(), &labels.slug),
+                )
+            }
+
+            /// The record's page under the parent record that binds the resource in the current request.
+            fn record_url(
+                record: &ResourceModel,
+                page: ::halogen::macro_support::RecordPage,
+            ) -> ::laravel::Result<::std::string::String> {
+                let labels = #labels;
+                let parent = ::halogen::macro_support::nested_parent(&labels.slug)?;
+                let index = <#parent as ::halogen::ModelResource>::index_url()?;
+                let key = route_key(&to_json(record)?)?;
+                let page = match page {
+                    ::halogen::macro_support::RecordPage::Edit => ::halogen::ResourcePage::Edit(key.as_str()),
+                    ::halogen::macro_support::RecordPage::View => ::halogen::ResourcePage::View(key.as_str()),
+                };
+                ::core::result::Result::Ok(page.nested_url(&index, parent.as_str(), &labels.slug))
+            }
+        },
+        resource_methods: quote! {
+            #parent_model_method
+
+            fn nest(
+                self: ::std::sync::Arc<Self>,
+                parent: ::halogen::ParentRecord,
+            ) -> ::laravel::Result<::std::sync::Arc<dyn ::halogen::Resource<#user>>> {
+                let slug = ::std::format!("{}/{}", parent.path, self.labels.slug);
+                ::core::result::Result::Ok(::std::sync::Arc::new(Nested {
+                    parent: parent.record.downcast()?,
+                    resource: self,
+                    slug,
+                    breadcrumbs: parent.breadcrumbs,
+                }))
+            }
+        },
+        boot_checks: quote! {
+            problems.extend(::halogen::macro_support::nested_problems(
+                ::core::stringify!(#resource),
+                &(#labels).slug,
+                &form,
+                &table,
+            ));
+        },
+        bound: Some(NestedImpl {
+            impl_header: quote!(impl ::halogen::Resource<#user> for Nested),
+            slug: quote!(&self.slug),
+            schema: quote!({
+                let mut schema = resource_schema(self);
+                schema.slug = ::core::clone::Clone::clone(&self.slug);
+                schema.breadcrumbs = ::core::clone::Clone::clone(&self.breadcrumbs);
+                schema
+            }),
+            write_target: quote!(Nested),
+            methods: parent_model_method,
+        }),
+    }
+}
