@@ -1,33 +1,28 @@
 import {
     colorClass,
-    describeError,
     failed,
     resourceCacheTag,
     shownFields,
     type Action,
-    type ActionModal as RecordModal,
-    type Alignment,
     type Component,
     type FormStoreValues,
-    type Notification,
     type OptionLabels,
-    type Translator,
 } from '@halogenhq/core';
 import { actionUploadTarget } from '@halogenhq/core/upload';
-import { HttpResponseError, type Page } from '@inertiajs/core';
-import { http, router, usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
-import { LoaderCircleIcon, TriangleExclamationPointIcon } from 'lucide-react';
+import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { alignmentOf, ModalIcon, modalText } from '@/components/actions/action-modal-header';
 import { body, runOptimistic, runUrl, type RunOptions } from '@/components/actions/action-runner';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
 import { FormRenderer } from '@/components/form-renderer';
-import { Icon } from '@/components/icon';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { hasWizard } from '@/components/resource-form';
+import { PendingLabel, SubmitButton } from '@/components/submit-button';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -36,31 +31,18 @@ import {
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
-    AlertDialogMedia,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { PendingLabel, SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { FieldGroup } from '@/components/ui/field';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { type Loaded, useRecordModal } from '@/hooks/use-record-modal';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';
-import { toast } from '@/lib/toast';
-
-/**
- * The classes of the modal's `modalAlignment`, for its header and for its buttons. Without one, a small modal is
- * centered, and any other keeps its header at the start and its buttons at the end.
- */
-const ALIGNMENTS: Record<Alignment, { header: string; footer: string }> = {
-    start: { header: 'items-start text-start', footer: 'justify-start' },
-    center: { header: 'items-center text-center', footer: 'justify-center' },
-    end: { header: 'items-end text-end', footer: 'justify-end' },
-};
-const UNALIGNED = { header: '', footer: 'justify-end' };
 
 export type ActionModalProps = {
     action: Action;
@@ -90,9 +72,6 @@ export type ActionModalProps = {
     parentInput?: FormStoreValues;
 };
 
-/** What the modal shows of its record, once the page has sent it, for an action whose modal depends on the record. */
-type Loaded = { loading: boolean; modal?: RecordModal };
-
 type ModalProps = ActionModalProps & { loaded: Loaded };
 
 /**
@@ -115,81 +94,6 @@ export function ActionModal(props: ActionModalProps) {
     const shown = { ...props, open: open && !(options.authorize && loaded.loading), loaded };
     const form = Boolean(action.schema?.length || action.modalContent || action.extraFooterActions?.length);
     return form ? <FormModal {...shown} /> : <ConfirmationModal {...shown} />;
-}
-
-/**
- * The record's modal of the action whose endpoint `url` names the record and the action, when the modal `loads` it, as a
- * partial reload of the page: the list, or the record's edit or View page, each time the modal opens, as the record may
- * have changed since, or the edit page for a row of one of its relation managers. A footer action's sends its parent's
- * input along.
- */
-function useRecordModal(
-    loads: boolean,
-    url: string,
-    open: boolean,
-    parentInput: FormStoreValues | undefined,
-    onFailed: () => void,
-): Loaded {
-    const page = usePage();
-    const t = useTranslator();
-    const [loaded, setLoaded] = useState<Loaded>({ loading: loads });
-
-    useEffect(() => {
-        if (!loads || !open) return;
-        setLoaded({ loading: true });
-        const path = new URL(url, window.location.href).pathname;
-        const [, key, name] = /\/([^/]+)\/actions\/([^/]+)$/.exec(path) ?? [];
-        if (!key || !name) return;
-        const query = new URLSearchParams({ action: decodeURIComponent(name), record: decodeURIComponent(key) });
-        // A relation manager's row action names its manager, whose record the page then finds.
-        const [, relation] = /\/relations\/([^/]+)\/[^/]+\/actions\/[^/]+$/.exec(path) ?? [];
-        if (relation) query.set('relation', decodeURIComponent(relation));
-        if (parentInput) query.set('input', JSON.stringify(parentInput));
-        const controller = new AbortController();
-        // Inertia's client, which sends the XSRF token and runs the app's request handlers.
-        http.getClient()
-            .request({
-                method: 'get',
-                url: `${new URL(page.url, window.location.href).pathname}?${query}`,
-                headers: {
-                    'X-Inertia': 'true',
-                    ...(page.version ? { 'X-Inertia-Version': page.version } : {}),
-                    'X-Inertia-Partial-Component': page.component,
-                    'X-Inertia-Partial-Data': 'actionModal',
-                },
-                signal: controller.signal,
-            })
-            .then((response) => {
-                // A page without the modal, such as the one that invalid parent input goes back to, failed.
-                const { actionModal } = (JSON.parse(response.data) as Page<{ actionModal?: RecordModal }>).props;
-                if (!actionModal) throw new Error('The page sent no modal.');
-                setLoaded({ loading: false, modal: actionModal });
-            })
-            .catch((failure: unknown) => {
-                if (controller.signal.aborted) return;
-                void toast(refusal(t, failure));
-                onFailed();
-            });
-        return () => controller.abort();
-    }, [url, open]);
-
-    return loaded;
-}
-
-/** The danger toast of a modal that the page didn't send: the policy's message of a `403`, or its status's. */
-function refusal(t: Translator, failure: unknown): Notification {
-    const status = failure instanceof HttpResponseError ? failure.response.status : 0;
-    let message: string | undefined;
-    if (failure instanceof HttpResponseError) {
-        try {
-            const page = JSON.parse(failure.response.data) as Page<{ error?: { message?: string } }>;
-            message = page.props.error?.message;
-        } catch {
-            message = undefined;
-        }
-    }
-    const { title, description } = describeError(t, status);
-    return { status: 'danger', title, body: status === 403 && message ? message : description };
 }
 
 /**
@@ -623,37 +527,6 @@ function filled(components: Component[], fill: Record<string, unknown>): Record<
     );
 }
 
-/** The classes that align the modal's header and buttons (see `ALIGNMENTS`). */
-function alignmentOf(action: Action) {
-    if (action.modalAlignment) return ALIGNMENTS[action.modalAlignment];
-    return action.modalWidth === 'sm' ? ALIGNMENTS.center : UNALIGNED;
-}
-
-/**
- * The icon beside the modal's heading: its `modalIcon`, or a danger action's warning sign, in its `modalIconColor` or
- * the action's colour. Any other action shows none unless it sets one, so that only a destructive step warns. A
- * confirmation shows it as the alert dialog's media, beside its heading and description.
- */
-function ModalIcon({ action, media = false }: { action: Action; media?: boolean }) {
-    if (!action.modalIcon && action.color !== 'danger') return null;
-    const color = action.modalIconColor ?? action.color;
-    const className = cn('shrink-0 rounded-full', color ? colorClass(color, 'subtle') : 'bg-muted');
-    const icon = action.modalIcon ? (
-        <Icon name={action.modalIcon} className="size-5" />
-    ) : (
-        <TriangleExclamationPointIcon className="size-5" />
-    );
-    return media ? (
-        <AlertDialogMedia className={className} aria-hidden>
-            {icon}
-        </AlertDialogMedia>
-    ) : (
-        <span className={cn('inline-flex size-10 items-center justify-center', className)} aria-hidden>
-            {icon}
-        </span>
-    );
-}
-
 /**
  * Runs an optimistic action, which has no input, and closes its modal as the run starts, since the page shows the
  * outcome at once (see `runOptimistic`).
@@ -667,22 +540,4 @@ function optimistically({ url, slug, options, onOpenChange }: ActionModalProps) 
 function succeeded({ options, onOpenChange }: ActionModalProps) {
     onOpenChange(false);
     options.onSuccess?.();
-}
-
-/**
- * The modal's heading, description and submit label: the page's wording, then the record's, then the action's. Without
- * them, the heading names the action and the record it runs on, a form's modal describes nothing that the heading
- * doesn't say (a confirmation asks whether to go on), and the button says what the action does, by its label.
- */
-function modalText(action: Action, options: RunOptions, t: Translator, modal?: RecordModal) {
-    const label = actionLabel(action, t, options.selection !== undefined);
-    return {
-        heading:
-            options.heading ??
-            modal?.heading ??
-            action.modalHeading ??
-            (options.record ? t('actions.modal.heading_record', { label, record: options.record }) : label),
-        description: options.description ?? modal?.description ?? action.modalDescription,
-        submit: action.modalSubmitActionLabel ?? options.submit ?? actionLabel(action, t),
-    };
 }
