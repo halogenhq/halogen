@@ -808,7 +808,7 @@
     "table.filters.query_builder.empty": "No rules yet. A rule keeps the records that match it.",
     "table.filters.query_builder.add_rule": "Add rule",
     "table.filters.query_builder.add_or": "Add “or” groups",
-    "table.filters.query_builder.add_group": "Add “or” group",
+    "table.filters.query_builder.add_alternative": "Add another group",
     "table.filters.query_builder.or": "Or",
     "table.filters.query_builder.remove_rule": "Remove rule",
     "table.filters.query_builder.remove_groups": "Remove “or” groups",

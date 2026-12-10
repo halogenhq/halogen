@@ -61,6 +61,28 @@ const RELATIONSHIP_OPERATORS: Record<string, MessageKey> = {
 /** The input of each kind of value that a rule types. */
 const INPUT_TYPES = { text: 'text', number: 'number', date: 'date', month: 'month', year: 'number' } as const;
 
+/**
+ * The key of each rule, Or block and group that the builder shows, which an edit carries from what it replaces, so that
+ * a control keeps its place and its focus as the items before it come and go.
+ */
+const keys = new WeakMap<object, string>();
+let lastKey = 0;
+
+function keyOf(item: object) {
+    let key = keys.get(item);
+    if (key === undefined) {
+        key = String((lastKey += 1));
+        keys.set(item, key);
+    }
+    return key;
+}
+
+/** `next`, under the key of `previous`, which it replaces. */
+function replacing<T extends object>(previous: object, next: T): T {
+    keys.set(next, keyOf(previous));
+    return next;
+}
+
 type Context = {
     builder: QueryBuilderProps;
     /** The whole tree, whose rules `maxRules` counts. */
@@ -77,9 +99,10 @@ function builderOf(filter: FilterProps['filter']): QueryBuilderProps {
 }
 
 /**
- * A query builder: rules on its constraints, all of which must hold, and groups of rules of which any must, nested up
- * to its `maxDepth` and counted up to its `maxRules`. The filter's value holds the rules that say enough to filter,
- * while the builder keeps the others as the user writes them.
+ * A query builder: rules on its constraints, all of which must hold, and an Or block of groups of rules of which any
+ * must, nested up to its `maxDepth` and counted up to its `maxRules`. Each group adds its rules and its one Or block,
+ * and each block adds and removes its groups. The filter's value holds the rules that say enough to filter, while the
+ * builder keeps the others as the user writes them.
  */
 export function QueryBuilderFilter({ filter, value, onChange, labelId }: FilterProps) {
     const t = useTranslator();
@@ -121,15 +144,21 @@ function GroupEditor({ group, depth, context, onChange }: GroupProps) {
     const full = !canAddRule(builder, context.root);
     const replace = (index: number, item: Rule | OrGroups | null) =>
         onChange(
-            item ? group.map((current, at) => (at === index ? item : current)) : group.filter((_, at) => at !== index),
+            replacing(
+                group,
+                item
+                    ? group.map((current, at) => (at === index ? replacing(current, item) : current))
+                    : group.filter((_, at) => at !== index),
+            ),
         );
+    const nests = canNest(builder, depth) && !group.some(isOr);
 
     return (
         <div className="flex flex-col gap-2">
             {group.map((item, index) =>
                 isOr(item) ? (
                     <OrEditor
-                        key={index}
+                        key={keyOf(item)}
                         groups={item}
                         depth={depth}
                         context={context}
@@ -137,7 +166,7 @@ function GroupEditor({ group, depth, context, onChange }: GroupProps) {
                     />
                 ) : (
                     <RuleEditor
-                        key={index}
+                        key={keyOf(item)}
                         rule={item}
                         constraints={builder.constraints}
                         onChange={(next) => replace(index, next)}
@@ -151,18 +180,18 @@ function GroupEditor({ group, depth, context, onChange }: GroupProps) {
                         variant="outline"
                         size="sm"
                         disabled={full}
-                        onClick={() => onChange([...group, newRule(first)])}
+                        onClick={() => onChange(replacing(group, [...group, newRule(first)]))}
                     >
                         <PlusIcon />
                         {t('table.filters.query_builder.add_rule')}
                     </Button>
-                    {canNest(builder, depth) && (
+                    {nests && (
                         <Button
                             type="button"
                             variant="ghost"
                             size="sm"
                             disabled={full}
-                            onClick={() => onChange([...group, { or: [[newRule(first)], []] }])}
+                            onClick={() => onChange(replacing(group, [...group, { or: [[newRule(first)]] }]))}
                         >
                             <PlusIcon />
                             {t('table.filters.query_builder.add_or')}
@@ -181,19 +210,24 @@ function GroupEditor({ group, depth, context, onChange }: GroupProps) {
 
 type OrProps = { groups: OrGroups; depth: number; context: Context; onChange: (groups: OrGroups | null) => void };
 
-/** Groups of rules of which any must hold, each a group of its own one level deeper. */
+/**
+ * Groups of rules of which any must hold, each a group of its own one level deeper, which a new group joins with a rule
+ * to fill in.
+ */
 function OrEditor({ groups, depth, context, onChange }: OrProps) {
     const t = useTranslator();
+    const first = context.builder.constraints[0];
+    const full = !canAddRule(context.builder, context.root);
     const replace = (index: number, group: Group | null) => {
         const next = group
-            ? groups.or.map((current, at) => (at === index ? group : current))
+            ? groups.or.map((current, at) => (at === index ? replacing(current, group) : current))
             : groups.or.filter((_, at) => at !== index);
         onChange(next.length ? { or: next } : null);
     };
     return (
         <div className="flex flex-col gap-2 rounded-md border border-dashed p-2">
             {groups.or.map((group, index) => (
-                <div key={index} className="flex flex-col gap-2">
+                <div key={keyOf(group)} className="flex flex-col gap-2">
                     {index > 0 && (
                         <span className="text-xs font-medium text-muted-foreground uppercase">
                             {t('table.filters.query_builder.or')}
@@ -221,9 +255,15 @@ function OrEditor({ groups, depth, context, onChange }: OrProps) {
                 </div>
             ))}
             <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="ghost" size="sm" onClick={() => onChange({ or: [...groups.or, []] })}>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={full}
+                    onClick={() => onChange({ or: [...groups.or, [newRule(first)]] })}
+                >
                     <PlusIcon />
-                    {t('table.filters.query_builder.add_group')}
+                    {t('table.filters.query_builder.add_alternative')}
                 </Button>
                 <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>
                     {t('table.filters.query_builder.remove_groups')}
@@ -260,7 +300,7 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
                     if (next && name !== rule.constraint) onChange(newRule(next));
                 }}
             >
-                <SelectTrigger aria-label={t('table.filters.query_builder.constraint')} className="min-w-32">
+                <SelectTrigger aria-label={t('table.filters.query_builder.constraint')} className="min-w-32 flex-1">
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -281,7 +321,7 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
                     onChange(same ? { ...rule, operator } : { constraint: rule.constraint, operator });
                 }}
             >
-                <SelectTrigger aria-label={t('table.filters.query_builder.operator')} className="min-w-32">
+                <SelectTrigger aria-label={t('table.filters.query_builder.operator')} className="min-w-32 flex-1">
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -304,6 +344,7 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
                         type={INPUT_TYPES[kind]}
                         inputMode={kind === 'number' || kind === 'year' ? 'decimal' : undefined}
                         aria-label={t('table.filters.query_builder.value')}
+                        placeholder={t('table.filters.query_builder.value')}
                         className="w-auto min-w-32 flex-1"
                         value={typeof rule.value === 'string' ? rule.value : ''}
                         onValueChange={(value) => onChange({ ...rule, value })}
