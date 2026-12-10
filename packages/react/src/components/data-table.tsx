@@ -117,12 +117,12 @@ const DataTableCards = lazy(() =>
     })),
 );
 const RowExpansion = lazy(() =>
-    import('@/components/data-table-row').then((module) => ({
+    import('@/components/data-table-expansion').then((module) => ({
         default: module.RowExpansion,
     })),
 );
 const ExpandToggle = lazy(() =>
-    import('@/components/data-table-row').then((module) => ({
+    import('@/components/data-table-expansion').then((module) => ({
         default: module.ExpandToggle,
     })),
 );
