@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DateFilter } from '@/components/filters/date-filter';
+import { FilterSelect } from '@/components/filters/filter-select';
 
 afterEach(cleanup);
 
@@ -48,5 +49,29 @@ describe('DateFilter', () => {
         expect(today.getAttribute('data-selected')).toBe('');
         expect(today.className).toMatch(/(^|\s)data-\[selected\]:bg-inset(\s|$)/);
         expect(today.className).not.toMatch(/(^|\s)data-selected:/);
+    });
+});
+
+describe('FilterSelect, multiple', () => {
+    const stage: Filter = { component: 'SelectFilter', name: 'stage', label: 'Stage', multiple: true };
+    const options = [
+        { value: 'draft', label: 'Draft' },
+        { value: 'published', label: 'Published' },
+    ];
+
+    it("checks a chosen option's checkbox through the attribute that UI SDK writes (U1)", async () => {
+        render(
+            <Filtered
+                filter={stage}
+                initial={['draft']}
+                control={(props) => <FilterSelect {...props} options={options} />}
+            />,
+        );
+        fireEvent.click(screen.getByRole('combobox'));
+        const draft = await screen.findByRole('option', { name: 'Draft' });
+        expect(draft.getAttribute('data-selected')).toBe('');
+        const mark = draft.querySelector('[aria-hidden="true"]')!;
+        expect(mark.className).toMatch(/(^|\s)in-data-\[selected\]:bg-primary(\s|$)/);
+        expect(mark.className).not.toMatch(/(^|\s)in-data-selected:/);
     });
 });
