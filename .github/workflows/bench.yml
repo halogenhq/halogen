@@ -14,7 +14,9 @@ on:
       - examples/demo/**
       - packages/core/**
       - packages/react/**
+      - package.json
       - package-lock.json
+      - .node-version
       - Cargo.lock
       - Cargo.toml
       - .github/workflows/bench.yml
