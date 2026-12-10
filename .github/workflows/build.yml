@@ -45,8 +45,9 @@ jobs:
       # Every workspace's build, the React renderer's into crates/halogen-react/dist among them.
       - run: npm run build
       # The demo's theme compiles the renderer's stylesheet with the demo's components, and its asset module bundles
-      # them.
-      - run: npm run build:theme && npm run build:halogen
+      # them. The asset module's build keeps its directory, which holds the theme too, so a chunk that the sources no
+      # longer make would stay behind: both build into an empty public/build, which holds nothing else.
+      - run: rm -rf public/build && npm run build:theme && npm run build:halogen
         working-directory: examples/demo
       - name: Commit the build output
         run: |
