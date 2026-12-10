@@ -19,7 +19,7 @@ vi.mock('@inertiajs/react', async (original) => ({
 }));
 
 beforeEach(() => {
-    for (const visit of ['visit', 'reload', 'delete'] as const) {
+    for (const visit of ['visit', 'reload', 'delete', 'replace'] as const) {
         vi.spyOn(router, visit).mockImplementation(() => {});
     }
 });
@@ -123,10 +123,31 @@ describe('AiAccess', () => {
         await waitFor(() => expect(router.visit).toHaveBeenCalledWith('/admin/confirm-password'));
     });
 
-    it('opens New token again on the page that the confirm page returns to', () => {
-        page.url = '/admin/forge/profile?new_token=1';
+    it('opens New token again on the page that the confirm page returns to, and drops its query from the URL', async () => {
+        page.url = '/admin/forge/profile?tab=security&new_token=1';
         render(<AiAccess state={state()} />);
         expect(screen.getByRole('heading', { name: 'New token' })).toBeTruthy();
+        await waitFor(() =>
+            expect(router.replace).toHaveBeenCalledExactlyOnceWith({
+                url: '/admin/forge/profile?tab=security',
+                preserveScroll: true,
+                preserveState: true,
+            }),
+        );
+    });
+
+    it('keeps the URL of a page that the user left before the query was dropped', async () => {
+        page.url = '/admin/forge/profile?new_token=1';
+        const { unmount } = render(<AiAccess state={state()} />);
+        unmount();
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(router.replace).not.toHaveBeenCalled();
+    });
+
+    it('leaves the URL alone on a profile that asks for no New token', () => {
+        render(<AiAccess state={state()} />);
+        expect(screen.queryByRole('heading', { name: 'New token' })).toBeNull();
+        expect(router.replace).not.toHaveBeenCalled();
     });
 
     it("lists another user's tokens without New token, and revokes one once confirmed", async () => {

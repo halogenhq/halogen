@@ -23,9 +23,12 @@ test('the sixth failed login keeps the form and names the wait', async ({ page }
     await page.goto('/admin/login');
     const email = page.getByLabel('Email address');
 
+    // Each failed attempt moves the focus to the email field, which the next attempt waits for: a password typed
+    // before the focus moves would land in the email.
     for (let failed = 0; failed < 5; failed++) {
         await attempt(page, 'wrong-password');
         await expect(page.getByText('These credentials do not match our records.')).toBeVisible();
+        await expect(email).toBeFocused();
     }
 
     await attempt(page, 'wrong-password');
