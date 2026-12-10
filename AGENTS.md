@@ -25,7 +25,7 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 | Area | Command |
 |---|---|
 | Rust | `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `RUSTDOCFLAGS='-D warnings' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres` |
-| Frontend | `npm ci` at the root, which installs every workspace (`packages/*`, the demo and its E2E) from the root lock file; then `npm run check` (the neutrality gate, then each workspace's `check`), `types:check`, `test` and `build` at the root, or one workspace's with `--workspace @halogenhq/react` |
+| Frontend | `npm ci` at the root, which installs every workspace (`packages/*`, the demo and its E2E) from the root lock file; then `npm run check` (the neutrality gate, knip, cargo-machete, which `cargo install cargo-machete` installs, then each workspace's `check`), `types:check`, `test` and `build` at the root, or one workspace's with `--workspace @halogenhq/react` |
 | Demo | `cargo test -p halogen-demo` with `DATABASE_URL` pointing at Postgres, or another engine with its feature (`examples/demo/README.md`). `refresh_database` gives each test its own database. |
 
 Rebuild and commit `crates/halogen-react/dist` and the demo's theme (`npm --prefix examples/demo run build:theme`) whenever `packages/core` or `packages/react` changes; CI fails when they drift.
