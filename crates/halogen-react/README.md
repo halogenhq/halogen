@@ -36,7 +36,7 @@ The crate's tests run `halogen::testing::assert_renderer_conforms::<React>()`, w
 
 ## Building the bundle
 
-`dist/` is built from `packages/react` in Halogen's repository with `npm run build`, under the base `/vendor/halogen-react/`, and committed with the change that alters it. With `APP_DEBUG` on, the panel reads the bundle from this directory while it exists, so a watching build shows without rebuilding the Rust application.
+`dist/` is built from `packages/react` in Halogen's repository with `npm run build`, under the base `/vendor/halogen-react/`. Halogen's CI builds it on `main` after each change to the renderer's sources and commits it, and a release is published from a commit whose bundle was built from that commit's own sources. With `APP_DEBUG` on, the panel reads the bundle from this directory while it exists, so a watching build shows without rebuilding the Rust application.
 
 ## License
 
