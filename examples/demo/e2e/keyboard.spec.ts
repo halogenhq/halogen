@@ -1,8 +1,9 @@
 // Keyboard-first work: the command palette that ⌘K or Ctrl+K opens, with the pages that a moderator may list and the
 // records that the staff member opened last, which their logout forgets; `Approve` on the focused row of the Comments
 // queue by its `A`, then Enter; the queue's rows, which the arrow keys move along and Space and `x` select; and the
-// sheet that `?` opens, which lists them and whose switch turns single-key shortcuts off. It files pending comments
-// from readers named for the run, and approves one.
+// sheet that `?` opens, which lists them and whose switch turns single-key shortcuts off; and the focused row's ring,
+// which the Categories list draws above its pinned cells. It files pending comments from readers named for the run,
+// and approves one.
 import type { Page } from '@playwright/test';
 
 import { expect, logIn, records, test, toast } from './support';
@@ -52,7 +53,9 @@ test('the palette offers the pages a moderator may list, and the records opened 
     await page.goto('/admin/forge');
     await page.getByRole('main').waitFor();
     await page.keyboard.press('ControlOrMeta+k');
-    await palette(page).getByRole('option', { name: new RegExp(`^${reader}`) }).click();
+    await palette(page)
+        .getByRole('option', { name: new RegExp(`^${reader}`) })
+        .click();
     await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
 
     await page.getByRole('button', { name: 'Linh Tran' }).click();
@@ -124,12 +127,35 @@ test('a moderator moves along the queue by keyboard and selects rows with Space 
     await expect(rows(page).first(), '↑ moves it back').toBeFocused();
     await page.keyboard.press('x');
     await expect(rows(page).first().getByRole('checkbox'), 'x selects the focused row').toBeChecked();
-    await expect(page.getByRole('region', { name: 'Selected comments' }).getByRole('status')).toHaveText(
-        '2 selected',
-    );
+    await expect(page.getByRole('region', { name: 'Selected comments' }).getByRole('status')).toHaveText('2 selected');
 
     await page.keyboard.press('Shift+Slash');
     const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
     await expect(sheet.getByText('Rows of the table'), 'the sheet lists the keys of the rows').toBeVisible();
     await expect(sheet.getByText('Select the row')).toBeVisible();
+});
+
+test("the focused row's ring shows on every side, above the pinned cells", async ({ page }) => {
+    await logIn(page);
+    await page.goto('/admin/forge/categories');
+    const first = records(page.getByRole('table', { name: 'Categories' })).first();
+    await first.getByRole('checkbox').focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowUp');
+    await expect(first, 'the row takes the focus from the keyboard').toBeFocused();
+    const shadows = await first.evaluate((row) =>
+        Array.from(row.children, (cell) => ({
+            pinned: getComputedStyle(cell).position === 'sticky',
+            shadow: getComputedStyle(cell).boxShadow,
+        })),
+    );
+    expect(
+        shadows.filter((cell) => cell.pinned).length,
+        'the checkbox, the name and the actions are pinned',
+    ).toBeGreaterThan(0);
+    for (const [index, cell] of shadows.entries()) {
+        expect(cell.shadow, `cell ${index + 1} draws its share of the ring`).toContain('inset');
+    }
+    expect(shadows[0].shadow, 'the first cell draws the start side').toMatch(/2px 2px 0px 0px inset/);
+    expect(shadows.at(-1)!.shadow, 'the last cell draws the end side').toMatch(/-2px -2px 0px 0px inset/);
 });
