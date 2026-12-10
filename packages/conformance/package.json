@@ -1,6 +1,6 @@
 {
     "name": "@halogenhq/conformance",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "private": true,
     "license": "MIT",
     "files": [
@@ -30,7 +30,7 @@
         "check": "oxfmt --check && oxlint --deny-warnings"
     },
     "dependencies": {
-        "@halogenhq/core": "0.1.0"
+        "@halogenhq/core": "0.2.0"
     },
     "devDependencies": {
         "@inertiajs/core": "^3.11.0",

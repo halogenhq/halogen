@@ -8,7 +8,7 @@
         "watch:halogen": "vite build --config vite.halogen.config.ts --watch"
     },
     "devDependencies": {
-        "@halogenhq/react": "0.1.0",
+        "@halogenhq/react": "0.2.0",
         "@tailwindcss/cli": "^4.3.5",
         "@tiptap/core": "^3.35.2",
         "@tiptap/extension-collaboration": "^3.35.2",

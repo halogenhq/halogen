@@ -26,8 +26,8 @@ passkeys = ["dep:webauthn-rs", "dep:uuid"]
 search = ["halogen-macros/search"]
 
 [dependencies]
-halogen-macros = { path = "../halogen-macros", version = "0.1.0" }
-halogen-schema = { path = "../halogen-schema", version = "0.1.0" }
+halogen-macros = { path = "../halogen-macros", version = "0.2.0" }
+halogen-schema = { path = "../halogen-schema", version = "0.2.0" }
 # `database` without a driver, as laravel-rust's packages guide has a package depend on it: the host's driver
 # feature completes it, so Halogen names no driver.
 laravel-rust = { workspace = true, features = ["database"] }
