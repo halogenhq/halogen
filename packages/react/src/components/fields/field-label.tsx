@@ -41,7 +41,8 @@ type Props = {
  *
  * The heading's row is one label line high whatever it holds: the mark adds no height, and the slots and the hint,
  * whose icons and action buttons may be taller, center on the line rather than grow it, so that the controls of a row
- * of fields start at one height.
+ * of fields start at one height. A row too narrow for its label and its hint, as an inline label's column can be,
+ * wraps the hint under the label rather than over the control beside it.
  */
 export function FieldHeading({ component, id, legendId, className }: Props) {
     const { label, hint, hintHtml, hintIcon, hintIconTooltip, hintColor, hiddenLabel, hintActions, afterLabel } =
@@ -143,7 +144,7 @@ function useLiveIndicators(id: string, label: string) {
 }
 
 /** A heading's row, one label line high at least. */
-const ROW = 'flex min-h-5 items-center gap-2';
+const ROW = 'flex min-h-5 flex-wrap items-center gap-2';
 
 const ASTERISK = '*';
 
