@@ -62,7 +62,7 @@ The macro declares `CustomerResource`. Register it with `.resource::<CustomerRes
 
 ## The model and its typed columns
 
-Builders bind to values such as `Customer::name`. Declare them with `halogen::columns!(Customer);` below the model. Their types constrain the components: a toggle can't bind to a text column, and a customer's form can't bind to a product's column.
+A resource's model is a Laravel for Rust `#[model]` struct. Builders bind to its column constants, such as `Customer::name`, and to its relations, such as `Customer::orders`, with no other declaration. Their types constrain the components: a toggle can't bind to a text column, and a customer's form can't bind to a product's column.
 
 Records use the model's route key in URLs. Shop's orders use `number`, so an order opens at `/admin/orders/10263/edit`. A key that can't be parsed answers `404`.
 

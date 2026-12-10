@@ -129,8 +129,6 @@ pub struct Customer {
     pub orders: HasMany<Order>,
 }
 
-halogen::columns!(Customer);
-
 /// The whole team looks after the customers, and only an admin deletes one.
 pub struct CustomerPolicy;
 
@@ -352,8 +350,6 @@ pub struct Order {
     pub items: HasMany<OrderItem>,
 }
 
-halogen::columns!(Order);
-
 /// A line of an order: a product, how many of it, and the price the customer paid for
 /// each.
 #[model]
@@ -371,8 +367,6 @@ pub struct OrderItem {
     #[belongs_to]
     pub product: BelongsTo<Product>,
 }
-
-halogen::columns!(OrderItem);
 
 /// The whole team takes and ships orders, and only an admin deletes one.
 pub struct OrderPolicy;
@@ -417,7 +411,7 @@ impl OrderFactory {
 # fn main() {}
 ```
 
-Keep the product's enum, policy, factory and `halogen::columns!(Product)` call. Replace its model declaration with this one, adding the `HasMany` and `OrderItem` imports:
+Keep the product's enum, policy and factory. Replace its model declaration with this one, adding the `HasMany` and `OrderItem` imports:
 
 ```rust,standalone_crate {title="src/models/product.rs"}
 # use app::*;
@@ -464,7 +458,7 @@ pub struct Product {
 # fn main() {}
 ```
 
-Declare `mod order;` in `src/models/mod.rs` and export `Order`, `OrderFactory`, `OrderItem`, `OrderPolicy` and `OrderStatus`. Run `cargo check`. The customer, order, item and product relations compile together.
+Declare `mod order;` in `src/models/mod.rs` and export `Order`, `OrderFactory`, `OrderItem`, `OrderPolicy` and `OrderStatus`. Run `cargo check`. The customer, order, item and product relations compile together, and each relation, such as `Order::customer` or `Order::items`, is ready for the resources' selects and columns.
 
 ## The database contains customers and sales
 

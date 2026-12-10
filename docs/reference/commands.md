@@ -62,7 +62,7 @@ Creates the admin panel in a Laravel for Rust application; [Installation](../get
 - `tests/panel_boots.rs` for the [boot check](boot-errors.md);
 - the application's `make:halogen-user` command.
 
-Existing files are retained. The installer prints edits it cannot make safely.
+Existing files are kept. The installer prints edits it can't make safely.
 
 | Flag | Also writes |
 |---|---|
@@ -92,7 +92,7 @@ Creates a user through the command generated for the application's `User` model.
 | `--password <PASSWORD>` | The password. Without it, the command asks and hides what you type. |
 | `--verified` | Marks the address as verified. Present when `User` has an `email_verified_at` column. |
 
-If a required column cannot be filled, such as Shop's `role`, installation prints the command source for you to complete instead of writing it.
+If a required column can't be filled, such as Shop's `role`, installation prints the command source for you to complete instead of writing it.
 
 ## `make:halogen-resource`
 
@@ -100,7 +100,7 @@ If a required column cannot be filled, such as Shop's `role`, installation print
 laravel make:halogen-resource Product --generate
 ```
 
-Creates a resource, policy and panel registration for the model. It adds `halogen::columns!(Product);`, exports `ProductResource` from `src/admin/resources/products.rs` and retains an existing policy. With no model or `--all`, it prompts for a model.
+Creates a resource, policy and panel registration for the model. It exports `ProductResource` from `src/admin/resources/products.rs` and keeps an existing policy. The model file stays as it is. With no model or `--all`, it prompts for a model.
 
 | Argument or flag | Does |
 |---|---|
@@ -302,7 +302,7 @@ Prunes every panel's retained files and storage records:
 |---|---|
 | Temporary uploads | Unclaimed for 24 hours |
 | Export and import files, and imported-row tracking | Older than `exports_retention`, default one week |
-| Activity entries | Older than `activity_log_retention`; retained indefinitely when unset |
+| Activity entries | Older than `activity_log_retention`; kept indefinitely when unset |
 | Record discussions | The associated record has been deleted |
 | Collaborative drafts | Idle beyond `collaboration_draft_retention`, default 30 days |
 | Personal access tokens and OAuth codes and tokens | Expired or revoked more than one day ago |
@@ -328,7 +328,7 @@ fn schedule(schedule: &mut Schedule) {
 cargo run -- halogen:mcp
 ```
 
-Serves the read-only development MCP server named `halogen` over stdio in the booted application. Tools expose version-matched docs, resource and policy metadata, page schemas and the doctor report. They do not read records.
+Serves the read-only development MCP server named `halogen` over stdio in the booted application. Tools expose version-matched docs, resource and policy metadata, page schemas and the doctor report. They don't read records.
 
 Tools are restricted to `APP_ENV=local` or `testing`; other environments list none and return an explanatory error. [Building with coding agents](../getting-started/coding-agents.md) covers registration.
 

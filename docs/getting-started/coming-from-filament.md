@@ -32,7 +32,7 @@ Constructors use `new`; options use snake case, such as `max_length` and `hidden
 
 ## Typed model columns
 
-`halogen::columns!(Product)` connects Laravel for Rust's model columns to Halogen's builders. A column carries its model and value type. The compiler rejects a component whose accepted type doesn't match, as this example demonstrates:
+Laravel for Rust's `#[model]` attribute declares a typed constant for each column, such as `Product::name`. Halogen's builders take those columns for any model, with nothing else to declare. A column carries its model and value type, and the compiler rejects a component whose accepted type doesn't match:
 
 ```rust,compile_fail,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -95,7 +95,7 @@ A wrong column type, an action tied to another resource or a missing policy meth
 
 `halogen:doctor` compares declarations against the database. It reports problems such as missing unique indexes and nullable columns represented by non-optional model fields. Runtime checks still decide whether a particular request is authorized and its submitted values are valid.
 
-Tests send HTTP requests through the panel's routes. Helpers retain familiar assertion names in snake case, including `assert_can_see_table_records` and `assert_notified`. `assert_resource_smoke` walks a resource's pages and writes for a role. [Testing](../testing/index.md) covers these helpers.
+Tests send HTTP requests through the panel's routes. Helpers keep familiar assertion names in snake case, including `assert_can_see_table_records` and `assert_notified`. `assert_resource_smoke` walks a resource's pages and writes for a role. [Testing](../testing/index.md) covers these helpers.
 
 ## Ecosystem and development costs
 
@@ -103,7 +103,7 @@ Filament offers a PHP plugin and theme ecosystem and an edit-and-reload workflow
 
 ## Why it works this way
 
-Shared vocabulary makes existing panel knowledge useful. Typed columns and action types let the Rust compiler check relationships that string declarations leave until runtime. The schema separates those declarations from rendering, while policies and validation remain on the server.
+Shared vocabulary makes existing panel knowledge useful. Typed columns and action types let the Rust compiler check relationships that string declarations leave until runtime. The schema separates those declarations from rendering, while policies and validation stay on the server.
 
 That separation gives you Inertia navigation and a renderer supplied by a crate. It also makes the Rust build and the renderer's schema contract part of the development workflow.
 

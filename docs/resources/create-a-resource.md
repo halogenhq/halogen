@@ -32,7 +32,7 @@ Created src/admin/relation_managers/orders.rs.
 Created tests/customers_resource.rs, whose first run writes the schema's snapshot for you to review and commit.
 ```
 
-It follows `mod` declarations and public re-exports from `src/lib.rs` to find `Customer`. It adds typed columns with `halogen::columns!`, creates and exports a policy if one doesn't exist, and writes and registers the resource.
+It follows `mod` declarations and public re-exports from `src/lib.rs` to find `Customer`, creates and exports a policy if one doesn't exist, and writes and registers the resource. The model file stays as it is: the resource binds to the columns that `#[model]` declares.
 
 With `--generate`, it also creates resource tests and managers for has-many and many-to-many relations to application models. Written files are formatted using your rustfmt configuration.
 
