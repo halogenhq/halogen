@@ -41,7 +41,7 @@ P21's spec, not yet written, must include its additions from section 5 of the pa
 | Release | What it is | Status |
 |---|---|---|
 | 0.1.0 | The first preview: the crates and npm packages on laravel-rust `^0.2` (PR #57, tag `v0.1.0`) | published 2026-12-08 |
-| 0.2 | The preview on laravel-rust 0.3, with everything merged since 0.1.0 (`CHANGELOG.md`'s Unreleased) | after wave S, in wave T |
+| 0.2.0 | The preview on laravel-rust `^0.3`, with everything merged since 0.1.0 (`CHANGELOG.md`'s `[0.2.0]`) | ready to publish |
 | 1.0 | Every v1 phase complete and verified (P21) | after wave Z and the gate |
 
 **0.2** is cut from `main` once wave S has merged and the tasks below are done, because 0.1.0 requires laravel-rust `^0.2` and doesn't build in an application on 0.3, which the skeleton uses since 2026-12-08. It needs:
@@ -53,7 +53,7 @@ P21's spec, not yet written, must include its additions from section 5 of the pa
 | The screenshot baselines re-recorded on the shell under the tenant, so that `visual.spec` gates again | P36 T36.6 | done |
 | U53 resolved or documented: a collaborative draft's state past 64 KB on MySQL and MariaDB | P61 T61.7 | done |
 | The published, public reality in writing: D8 (done), and AGENTS.md's "private repository" line and its `cargo doc` command, which lacks the driver feature | D8, AGENTS.md | done |
-| `CHANGELOG.md`'s Unreleased becomes `[0.2.0]`, `upgrade.md`'s 0.2 section covers every breaking change, then the crates and npm packages are published, the npm side with the maintainer's two-factor code | the release | todo |
+| `CHANGELOG.md`'s Unreleased becomes `[0.2.0]`, `upgrade.md`'s 0.2 section covers every breaking change, then the crates and npm packages are published, the npm side with the maintainer's two-factor code | the release (branch `release/0.2.0`) | ready to publish |
 
 ## Order
 
