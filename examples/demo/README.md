@@ -157,7 +157,7 @@ The workspace in the root `package.json` resolves `@halogenhq/react` and `@halog
 - `resources/js/halogen/`: the components (`components/`) and the Calendar (`pages/`) in TSX, beside their prop types, which ts-rs generates from the Rust structs.
 - `vite.halogen.config.ts`: the asset module's build, from the React renderer's template.
 - `resources/lang/halogen/vi.json`: the panels' Vietnamese messages, every one of Halogen's, and `resources/lang/portal/` and `resources/lang/newsroom/`: the `Portal` and `Newsroom` catalogs' English and Vietnamese messages.
-- `resources/views/`: the magazine's login page, the post's preview, the meetup card that both the preview and the editor draw, and the issue's mail.
+- `resources/views/`: the magazine's pages outside the panels, in their layout (`layouts/site.html`): its home and error pages, which the root view (`app.html`) renders on the server, and its login page; the post's preview, the meetup card that both the preview and the editor draw, and the issue's mail.
 - `tests/`: the feature tests, in one crate for each area of the domain, all sharing `tests/support`, whose staff work for The Forge and whose `forge()` and `anvil()` give the two titles:
   - `posts`, `comments`, `taxonomy`, `events`, `audience`, `staff` and `media`, each covering its part of the magazine, the pages of its records included;
   - `pages`: the two dashboards, Settings and the Calendar;

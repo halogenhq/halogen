@@ -72,6 +72,16 @@ async fn the_host_pages_keep_their_own_inertia_stack(app: Application) {
 }
 
 #[laravel::test]
+async fn a_page_outside_the_panels_that_doesnt_exist_says_so(app: Application) {
+    let missing = app.get("/nope").await;
+    missing.assert_not_found();
+    let html = missing.text();
+    assert!(html.contains("<h1 id=\"error-heading\">Not found</h1>"), "{html}");
+    assert!(html.contains("<style>"), "the page has the magazine's look: {html}");
+    assert!(!html.contains("Halogen demo"), "{html}");
+}
+
+#[laravel::test]
 async fn the_embedded_bundle_is_served(app: Application) {
     app.get("/vendor/halogen-react/app.js")
         .await
