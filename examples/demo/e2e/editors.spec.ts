@@ -29,9 +29,12 @@ test("the rich editor's mentions, link form, focus ring and sticky toolbar", asy
 
     await editor.click();
     expect(
-        await editor.evaluate(
-            (element) => getComputedStyle(element.closest('[class*="focus-within:ring-3"]')!).boxShadow,
-        ),
+        // Once the ring's transition ends.
+        await editor.evaluate(async (element) => {
+            const frame = element.closest('[class*="focus-within:ring-3"]')!;
+            await Promise.all(frame.getAnimations().map((animation) => animation.finished));
+            return getComputedStyle(frame).boxShadow;
+        }),
         "the editor's frame draws the registry's 3 px focus ring (UX-029)",
     ).toMatch(/0px 0px 0px 3px/);
 

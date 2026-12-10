@@ -57,14 +57,19 @@ test("the dates' rings and ranges", async ({ page }) => {
     await expect(filters.getByRole('textbox', { name: 'To' })).toHaveAttribute('aria-invalid', 'true');
 
     await page.goto('/admin/forge/meetups/6/edit');
+    /** The control's ring once its transition ends. */
+    const ring = (control: Locator) =>
+        control.evaluate(async (input) => {
+            await Promise.all(input.getAnimations().map((animation) => animation.finished));
+            return getComputedStyle(input).boxShadow;
+        });
     const date = page.getByRole('textbox', { name: 'Starts at' });
     await date.focus();
-    const halo = await date.evaluate((input) => getComputedStyle(input).boxShadow);
-    const title = page.getByRole('textbox', { name: 'Title' });
+    const halo = await ring(date);
+    // The meetup's own title, which comes before its agenda items' titles.
+    const title = page.getByRole('textbox', { name: 'Title', exact: true }).first();
     await title.focus();
-    expect(halo, "a date's focus ring is a text input's").toBe(
-        await title.evaluate((input) => getComputedStyle(input).boxShadow),
-    );
+    expect(halo, "a date's focus ring is a text input's").toBe(await ring(title));
     const clocks = await page
         .getByRole('combobox', { name: /^Time of / })
         .or(page.getByRole('group', { name: /^Time of / }))
