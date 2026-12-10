@@ -124,3 +124,39 @@ test('a modal in a short window stays within it and scrolls to its buttons', asy
     await cancel.click();
     await expect(modal).toHaveCount(0);
 });
+
+// The page header's rules reach only its toolbar: the Discussion button beside it keeps its own width with the
+// toolbar's gap, and a confirmation that opens in place among the header's children keeps its own layout.
+test("the page header's rules leave its other buttons and open confirmations alone", async ({ page, run }) => {
+    const title = `Header ${run}`;
+    await logIn(page);
+    await page.goto('/admin/forge/posts/create');
+    await page.getByLabel('Title', { exact: true }).fill(title);
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await toast(page, 'Post created').waitFor();
+
+    const discussion = page.getByRole('button', { name: /^Discussion/ });
+    const actions = page.getByRole('group', { name: 'Page actions' });
+    for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        expect(
+            await discussion.evaluate((button) => getComputedStyle(button).flexGrow),
+            `the Discussion button keeps its own width at ${width}`,
+        ).toBe('0');
+        const button = (await discussion.boundingBox())!;
+        const group = (await actions.boundingBox())!;
+        const gap = group.x - (button.x + button.width);
+        expect(gap, `a gap parts it from the actions at ${width}`).toBeGreaterThanOrEqual(8);
+    }
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await actions.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    const confirmation = page.getByRole('alertdialog');
+    await expect(confirmation).toBeVisible();
+    expect(
+        await confirmation.evaluate((element) => getComputedStyle(element).justifyContent),
+        "the header's rules don't reach the open confirmation",
+    ).toBe('normal');
+    await confirmation.getByRole('button', { name: 'Cancel' }).click();
+});

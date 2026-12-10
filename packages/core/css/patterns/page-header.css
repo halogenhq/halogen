@@ -55,13 +55,17 @@
 
 /*
  * The header's actions: the whole width under the title, and beside it a share of the row that never depends on how
- * many actions fit, so that the toolbar inside measures the room the header gives it rather than its own content.
+ * many actions fit, so that the toolbar inside measures the room the header gives it rather than its own content. Only
+ * the toolbar grows: a button beside it, such as a discussion's, keeps its own width. A confirmation opens in place
+ * among these children, so the rules name the toolbar's group and never reach open `[popover]` content.
  */
 @utility page-header-actions {
     display: flex;
+    align-items: center;
+    gap: 0.5rem;
     min-width: 0;
 
-    & > * {
+    & > [role='group'] {
         flex: 1 1 auto;
         min-width: 0;
     }
@@ -70,7 +74,7 @@
         flex: 1 1 40%;
         justify-content: flex-end;
 
-        & > * {
+        & > [role='group'] {
             justify-content: flex-end;
         }
     }
