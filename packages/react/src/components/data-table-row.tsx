@@ -1,13 +1,34 @@
 import type { EntryStates, Infolist, ResourcesIndexProps } from '@halogenhq/core';
+import { rows, type RowsOptions } from '@halogenhq/core/rows';
 import type { Page } from '@inertiajs/core';
 import { http, usePage } from '@inertiajs/react';
+import { createParts, type PartProps } from '@ui-sdk/react/primitive';
 import { cn } from 'cn';
 import { ChevronRightIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { Skeleton } from '@/components/ui/skeleton';
+import { TableBody, TableRow } from '@/components/ui/table';
+import { useRowNavigation } from '@/hooks/use-row-navigation';
 import { useTranslator } from '@/lib/i18n';
+
+const parts = createParts(rows, { root: 'tbody', row: 'tr' });
+
+/**
+ * The body of a table whose rows the keyboard moves along, on core's `rows`: one tab stop, ↑ and ↓ along the rows,
+ * Home and End to the first and the last, Enter to follow a row's link, and Space or `x` to select it through
+ * `onRowToggle`. The shortcut sheet lists the keys while it shows.
+ */
+export function RecordRows(props: RowsOptions & PartProps<'tbody'>) {
+    useRowNavigation();
+    return <parts.Root render={<TableBody />} {...props} />;
+}
+
+/** A record's row in `RecordRows`, keyed by the record's `value`, at `index` among the rows the table shows. */
+export function RecordRow(props: { value: string; index: number } & PartProps<'tr'>) {
+    return <parts.Row render={<TableRow />} {...props} />;
+}
 
 type ExpansionProps = {
     id: string;

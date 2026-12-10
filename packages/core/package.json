@@ -87,6 +87,11 @@
             "types": "./dist/stepper.d.ts",
             "import": "./dist/stepper.js"
         },
+        "./rows": {
+            "@halogenhq/source": "./src/rows.ts",
+            "types": "./dist/rows.d.ts",
+            "import": "./dist/rows.js"
+        },
         "./table": {
             "@halogenhq/source": "./src/table.ts",
             "types": "./dist/table.d.ts",
