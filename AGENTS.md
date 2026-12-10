@@ -109,11 +109,18 @@ Rebuild and commit `crates/halogen-react/dist` and the demo's theme (`npm --pref
 
 Load the skill for an area from `.agents/skills/` before working in it. Claude Code finds them through the `.claude/skills` symlink.
 
+Halogen's own skills and the vendored framework ones are committed files. A skill that a dependency ships is never copied or fetched from its repository: it comes from the installed package, so it always matches the version the code runs on.
+
+- **How it's installed:** the root `prepare` script, which `npm ci` and `npm install` run, is `skills sync -r -a universal --include <packages> -y`, with the `skills` CLI pinned in the root `package.json`. It links each packaged skill into `.agents/skills/<name>` and records the package and its version in `skills-lock.json`.
+- **How it's updated:** bump the package, run `npm install`, and commit `skills-lock.json` with the bump. CI's `npm ci` runs the same sync with a frozen lock and fails when the lock is stale.
+- **How one is added:** only a skill its project's own maintainers publish, added to the `--include` list in the same change as its row below. Never edit a linked skill, and never install a community one.
+
 | Skill | Area |
 |---|---|
 | `writing-laravel-rust-packages` | `crates/halogen` and `crates/halogen-react`: provider, renderer, routes, middleware, Inertia, assets, auth |
 | `halogen-components` | Fields, columns, filters, actions and resources end to end |
 | `halogen-frontend` | `packages/core`, `packages/react`, `packages/conformance`, the root workspace and `crates/halogen-react/dist` |
+| `ui-sdk` | Any new or changed primitive, keyboard behaviour or interactive control in `packages/react` or `packages/core` on `@ui-sdk/core` and `@ui-sdk/react`: choosing UI SDK's component, building what it doesn't ship from its behaviours, testing keys, focus and ARIA, and reporting a suspected UI SDK bug. Shipped by `@ui-sdk/core` (linked) |
 | `testing-halogen` | Unit, trybuild, demo feature and E2E tests |
 | `writing-halogen-docs` | The docs in `docs/`: the outline, page templates, style, compiled samples in `examples/shop/src/docs`, and extending Shop for a page |
 | `writing-laravel-rust-apps` | Laravel for Rust docs lookup and application patterns (`examples/demo`) |

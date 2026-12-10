@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "ui-sdk": {
+      "computedHash": "1528778f4a86bf0550a44ccb18d69b2ecbbaef0f6ca528e5a23bbd77f2a7c87e",
+      "skillPath": "skills/ui-sdk/SKILL.md",
+      "source": "@ui-sdk/core",
+      "sourceType": "node_modules",
+      "version": "0.1.0-beta.24"
+    }
+  },
+  "version": 2
+}
