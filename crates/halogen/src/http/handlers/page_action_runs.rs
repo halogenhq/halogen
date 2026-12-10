@@ -13,7 +13,7 @@ use crate::{ActionResult, Notification, Panel};
 /// with the modal's input as the JSON body, under the page's policy and the action's `authorize`,
 /// in the panel's database transaction when it has one (see [`PanelPage::transaction`]), then shows
 /// the action's toast and goes where it leads, or back (see [`respond`]).
-pub async fn store<P: PanelPage, I: PanelId>(
+pub(crate) async fn store<P: PanelPage, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     Params(Segments(action)): Params<Segments<String>>,

@@ -18,7 +18,7 @@ use crate::args::Args;
 /// their records (`Scope`, `scoped`), whose policy decides what a user may do (`allows`), their
 /// actions, and the bodies of the `Resource` methods that depend on them. Each statement of a
 /// `Resource` method runs with `scope`, the `Scope` of `self`, in hand.
-pub struct Mode {
+pub(crate) struct Mode {
     /// The items of the expansion's `const` block that only this kind has.
     pub items: TokenStream,
     /// The methods of `impl Resource` that only this kind has, such as a resource's `url`.

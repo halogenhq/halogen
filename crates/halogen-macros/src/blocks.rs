@@ -9,7 +9,7 @@ const TAGGING: &str = "`halogen::Blocks` needs `#[serde(tag = \"type\", content 
 
 /// `#[derive(halogen::Blocks)]`: a typed `Block` per variant, which a builder's `block` takes, and the
 /// decoding of a block through the `FormValue` of the struct its variant holds.
-pub fn expand(item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let ident = &input.ident;
     let vis = &input.vis;

@@ -23,7 +23,7 @@ use crate::{Admin, Notification, Panel, PanelId, Resource};
 /// request that expects JSON gets a `402`. The panel puts it on every route under a tenant but the
 /// billing page, the logout, the user's account and profile, the tenant's profile and the tenant
 /// menu's actions.
-pub struct RequireTenantSubscription<U, P: PanelId = Admin> {
+pub(crate) struct RequireTenantSubscription<U, P: PanelId = Admin> {
     panel: Panel<U, P>,
     /// Whether the route is a resource's, whose own requirement the middleware reads from the route's
     /// `{resource}`.

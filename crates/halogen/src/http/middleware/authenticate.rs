@@ -14,7 +14,7 @@ use crate::{Admin, Panel, PanelId};
 /// [`ACTOR`] and [`PANEL`], which the jobs and workflows that the request starts inherit. A `403` to
 /// the user, from the access rule or from the route, dispatches [`AuthorizationDenied`], as does a
 /// denied write that goes back to its form with the denial as a toast.
-pub struct Authenticate<U, P: PanelId = Admin>(pub Panel<U, P>);
+pub(crate) struct Authenticate<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 /// The hidden context value that marks a request whose `403` a handler answered otherwise, such as a
 /// denied write that goes back to its page with a toast.
@@ -83,7 +83,7 @@ impl<U: PanelUser, P: PanelId> Middleware for Authenticate<U, P> {
 /// [`guest_access`](Panel::guest_access) opens to guests: the resources' lists and View pages, whose
 /// handlers authorize a guest under the resource's policy. A logged-in user goes through
 /// [`Authenticate`], the panel's access rule included.
-pub struct AllowGuests<U, P: PanelId = Admin>(pub Authenticate<U, P>);
+pub(crate) struct AllowGuests<U, P: PanelId = Admin>(pub Authenticate<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for AllowGuests<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {

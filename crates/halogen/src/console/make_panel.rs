@@ -17,7 +17,7 @@ const APP: &str = "src/app.rs";
 /// renderer that `HalogenServiceProvider` names, then declare the module and register the panel in
 /// `src/app.rs`, as `halogen:install` does the admin panel.
 #[command("make:halogen-panel")]
-pub async fn make_panel(
+pub(super) async fn make_panel(
     renderer: Inject<PanelRenderer>,
     /// The panel's ID type, such as `Write`, whose snake case names its module and its path.
     name: String,

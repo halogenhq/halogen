@@ -59,7 +59,7 @@ struct StoreExport {
 /// long enough for it to change.
 ///
 /// [`ExportBulkAction`]: crate::export::ExportBulkAction
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(slug)): Params<Segments<String>>,
@@ -134,7 +134,7 @@ fn stream_key(token: &str) -> String {
     format!("halogen.exports.stream:{token}")
 }
 
-pub mod streams {
+pub(crate) mod streams {
     use crate::PanelId;
     use crate::tenancy::Segments;
     use laravel::cache;
@@ -151,7 +151,7 @@ pub mod streams {
     /// for the user who started the export: a second visit, another user's or one through another
     /// resource's URL is a `404`. The records are read again, in the user's scope, under the policy's
     /// export ability, and the panel's access rule is checked before the first byte.
-    pub async fn show<U: PanelUser, I: PanelId>(
+    pub(crate) async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, token))): Params<Segments<(String, String)>>,
@@ -186,7 +186,7 @@ pub mod streams {
     }
 }
 
-pub mod files {
+pub(crate) mod files {
     use crate::PanelId;
     use crate::panel::AnyPanel;
     use crate::tenancy::Segments;
@@ -209,7 +209,7 @@ pub mod files {
     /// of the notification that the export sent. The file sits in the user's own directory for the
     /// resource, so that another user's file is a `404`, as is one of a resource whose records the user
     /// may no longer export, even through the URL of a resource whose records they may.
-    pub async fn show<U: PanelUser, I: PanelId>(
+    pub(crate) async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, file))): Params<Segments<(String, String)>>,

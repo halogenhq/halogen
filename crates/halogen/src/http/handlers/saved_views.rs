@@ -32,7 +32,7 @@ const PARTIAL_COMPONENT: &str = "x-inertia-partial-component";
 #[laravel::input]
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase")]
-pub struct StoreSavedView {
+pub(crate) struct StoreSavedView {
     /// The view's name.
     #[validate(required, max_length(255))]
     name: String,
@@ -52,7 +52,7 @@ pub struct StoreSavedView {
 #[laravel::input]
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase")]
-pub struct UpdateSavedView {
+pub(crate) struct UpdateSavedView {
     /// The view's new name.
     #[validate(required, max_length(255))]
     name: Sometimes<String>,
@@ -68,7 +68,7 @@ pub struct UpdateSavedView {
 
 /// Saves the list's state as one of the user's views: `POST {panel}/{resource}/saved-views` with
 /// `{ name, query, layout, shared, isDefault }`. Sharing it takes the policy's `share_views`.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(slug)): Params<Segments<String>>,
@@ -93,7 +93,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
 /// Renames one of the user's views, saves the list's state into it, shares it or stops, or marks it
 /// as their default or not: `PATCH {panel}/{resource}/saved-views/{id}` with what changes of
 /// `{ name, query, layout, shared, isDefault }`.
-pub async fn update<U: PanelUser, I: PanelId>(
+pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, id))): Params<Segments<(String, String)>>,
@@ -123,7 +123,7 @@ pub async fn update<U: PanelUser, I: PanelId>(
 }
 
 /// Deletes one of the user's views: `DELETE {panel}/{resource}/saved-views/{id}`.
-pub async fn destroy<U: PanelUser, I: PanelId>(
+pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, id))): Params<Segments<(String, String)>>,

@@ -46,7 +46,7 @@ where
 
 #[laravel::input]
 #[validate(anyone)]
-pub struct NewPassword {
+pub(crate) struct NewPassword {
     #[validate(required)]
     token: String,
     #[validate(required, password, confirmed)]
@@ -54,7 +54,9 @@ pub struct NewPassword {
 }
 
 /// The form that asks for the login of the account to reset, `GET {panel}/forgot-password`.
-pub async fn show_forgot_password<Q: RequestPasswordReset, I: PanelId>(panel: Inject<Panel<Q::User, I>>) -> Page {
+pub(crate) async fn show_forgot_password<Q: RequestPasswordReset, I: PanelId>(
+    panel: Inject<Panel<Q::User, I>>,
+) -> Page {
     inertia::render(
         PageComponent::AuthRequestPasswordReset,
         props! {
@@ -71,7 +73,7 @@ pub async fn show_forgot_password<Q: RequestPasswordReset, I: PanelId>(panel: In
 /// the panel denies, a second request within a minute of a link and an email that fails to queue get
 /// the same answer as a link sent, as Filament folds `RESET_THROTTLED` into `RESET_LINK_SENT`; the
 /// failure is reported. Over the address's limit, the login field names the seconds to wait.
-pub async fn send_reset_link<Q, I: PanelId>(
+pub(crate) async fn send_reset_link<Q, I: PanelId>(
     panel: Inject<Panel<Q::User, I>>,
     passwords: Passwords<Q::User>,
     mut request: Request,
@@ -119,7 +121,7 @@ where
 /// The form that sets a new password, `GET {panel}/reset-password/{token}`, which the link in the
 /// email opens with the login in its query string. A link that was used, replaced, sent for another
 /// login or is older than 60 minutes, or whose user the panel denies, shows as expired.
-pub async fn show_reset_password<R: ResetPassword, I: PanelId>(
+pub(crate) async fn show_reset_password<R: ResetPassword, I: PanelId>(
     panel: Inject<Panel<R::User, I>>,
     passwords: Passwords<R::User>,
     Params(token): Params<String>,
@@ -153,7 +155,7 @@ pub async fn show_reset_password<R: ResetPassword, I: PanelId>(
 /// once, and the reset logs the user out of their other sessions. A token that doesn't work, or
 /// whose user the panel denies, is an error on the login field, and the password stays. Over the
 /// limit of the address or of the login, the login field names the seconds to wait.
-pub async fn reset_password<R: ResetPassword, I: PanelId>(
+pub(crate) async fn reset_password<R: ResetPassword, I: PanelId>(
     panel: Inject<Panel<R::User, I>>,
     passwords: Passwords<R::User>,
     mut request: Request,

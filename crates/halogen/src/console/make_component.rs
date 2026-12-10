@@ -30,7 +30,7 @@ const PACKAGE: &str = "package.json";
 /// renderer, or with `--element`, a field, column, entry, widget or render hook written as a custom
 /// element, which every renderer hosts.
 #[command("make:halogen-component")]
-pub async fn make_component(
+pub(super) async fn make_component(
     renderer: Inject<PanelRenderer>,
     /// The component, such as `MapPicker`.
     name: String,

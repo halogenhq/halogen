@@ -14,7 +14,7 @@ use crate::panel::AnyPanel;
 use crate::plugin::Versioned;
 use crate::{Admin, AssetModule, Panel, PanelId, i18n, navigation, render_hook, schema};
 
-pub struct HandleInertiaRequests<U, P: PanelId = Admin>(pub Panel<U, P>);
+pub(crate) struct HandleInertiaRequests<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, P> {
     fn root_view(&self, page: &RootPage<'_>) -> laravel::Result<Html> {

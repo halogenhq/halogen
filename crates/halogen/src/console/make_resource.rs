@@ -14,7 +14,7 @@ use crate::boot::RESERVED_SLUGS;
 /// Create a Halogen resource for a model, or with `--all`, for every model that has none. With
 /// `--simple`, its list creates and edits the records in modals.
 #[command("make:halogen-resource")]
-pub async fn make_resource(
+pub(super) async fn make_resource(
     /// The model, such as `Post`. Without it, `--model` or `--all`, the command asks for one.
     #[arg(value_name = "MODEL")]
     name: Option<String>,

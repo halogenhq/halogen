@@ -9,7 +9,7 @@ use crate::{Admin, Panel, PanelId};
 /// `<html lang dir>` are written, its formatting locale, in which numbers and dates are written, and
 /// its time zone, in which the panel shows and reads dates, and keeps them in the request's context,
 /// with the panel's name, where the jobs that the request dispatches find them too.
-pub struct SetLocale<U, P: PanelId = Admin>(pub Panel<U, P>);
+pub(crate) struct SetLocale<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for SetLocale<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {

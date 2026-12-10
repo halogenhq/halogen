@@ -12,7 +12,7 @@ use crate::resource::{self, Context};
 
 /// What a relation manager adds to a resource of its related model: the relation it manages, and
 /// the built-in actions whose code depends on the relation's kind.
-pub struct Manager {
+pub(crate) struct Manager {
     /// The model that owns the related records: `User` in `User::posts`.
     pub owner: Path,
     /// The relation: `posts`.
@@ -31,7 +31,7 @@ pub struct Manager {
 }
 
 #[derive(Default)]
-pub struct Uses {
+pub(crate) struct Uses {
     pub attach: Option<Span>,
     pub detach: Option<Span>,
     pub associate: Option<Span>,
@@ -40,7 +40,7 @@ pub struct Uses {
 
 const USAGE: &str = "expected `#[halogen::relation_manager(relationship = User::posts)]`";
 
-pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let block: ItemImpl = syn::parse2(item)?;
     let manager = resource::self_type(&block, "#[halogen::relation_manager]", "PostsRelationManager")?;
     let model = table_model(&block, manager)?;
@@ -345,7 +345,7 @@ fn uses(block: &ItemImpl) -> Uses {
 
 /// A relation manager reaches the owner's related records that its related resource gives the user,
 /// under that resource's policy, which the panel finds by the related model.
-pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mode> {
+pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mode> {
     let Context {
         resource,
         model,

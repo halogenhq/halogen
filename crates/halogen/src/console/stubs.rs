@@ -86,7 +86,7 @@ const STUBS: [(&str, &str); 40] = [
 /// Copy the templates of the `make:halogen-*` generators, Halogen's and the panel's renderer's, to
 /// `stubs/halogen`, where the generators read them from instead of their own.
 #[command("halogen:stubs")]
-pub async fn publish_stubs(
+pub(super) async fn publish_stubs(
     renderer: Inject<PanelRenderer>,
     /// Overwrite the templates that `stubs/halogen` has already.
     #[arg(short = 'F', long)]

@@ -26,7 +26,7 @@ pub(super) struct Nesting {
 }
 
 /// The `impl Resource` of a nested resource bound to its parent record, `Nested`.
-pub struct NestedImpl {
+pub(crate) struct NestedImpl {
     pub target: TokenStream,
     pub slug: TokenStream,
     pub schema: TokenStream,

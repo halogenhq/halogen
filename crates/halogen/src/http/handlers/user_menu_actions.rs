@@ -19,7 +19,7 @@ use crate::tenancy::Segments;
 /// `404`, a denied one a `403`, invalid input a `422` with the fields' errors, and a run over the
 /// action's rate limit a `429`. A Precognition request (D29) validates the input and runs nothing,
 /// answering `204` when it is valid.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(action)): Params<Segments<String>>,

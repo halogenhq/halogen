@@ -12,7 +12,7 @@ use super::stubs::render;
 /// Create an action of a resource's rows, of its table's selection, or of a page's header, with its
 /// test.
 #[command("make:halogen-action")]
-pub async fn make_action(
+pub(super) async fn make_action(
     /// The action, such as `Publish`.
     name: String,
     /// The resource whose rows, or with `--bulk`, whose selected records the action runs on, such as

@@ -9,7 +9,7 @@ use syn::{Expr, ExprCall, ExprMethodCall, Ident, ItemFn, Path};
 /// `Select::relationship(Post::user_id, User::name)`. Layouts are searched too, since they hold
 /// their fields in the same expression. A `TextEntry::new(Post::created_at)` binds no column: it
 /// writes nothing, and the form gives the page its value.
-pub struct BoundColumns {
+pub(crate) struct BoundColumns {
     /// The columns, in order and without repeats.
     pub columns: Vec<Ident>,
     /// The relationships, one per foreign key column.
@@ -24,7 +24,7 @@ pub struct BoundColumns {
 }
 
 /// A `belongs_to_many(Post::tags, Tag::name)` call.
-pub struct ManyRelationship {
+pub(crate) struct ManyRelationship {
     /// The relation, which names the field: `tags`.
     pub relation: Ident,
     /// The related model: `Tag`.
@@ -33,7 +33,7 @@ pub struct ManyRelationship {
 
 /// A `relationship(Post::user_id, User::name)` call, or a filter's
 /// `relationship(Post::user, User::name)`.
-pub struct Relationship {
+pub(crate) struct Relationship {
     /// The foreign key column, `user_id`, or a filter's relation, `user`.
     pub key: Ident,
     /// The related model: `User`.
@@ -42,7 +42,7 @@ pub struct Relationship {
     pub title: Ident,
 }
 
-pub fn bound_columns(model: &Path, form: &syn::ImplItemFn) -> BoundColumns {
+pub(crate) fn bound_columns(model: &Path, form: &syn::ImplItemFn) -> BoundColumns {
     let mut finder = Finder::new(model);
     finder.visit_block(&form.block);
     finder.found
@@ -50,7 +50,7 @@ pub fn bound_columns(model: &Path, form: &syn::ImplItemFn) -> BoundColumns {
 
 /// What `table()` passes to `columns(..)`: what the list page shows. A filter binds a column too,
 /// but the page receives no value of it.
-pub struct ShownColumns {
+pub(crate) struct ShownColumns {
     /// The model's columns, in order and without repeats, with those that a column shows as its
     /// description, as in `TextColumn::new(Post::title).description(Post::body)`.
     pub columns: Vec<Ident>,
@@ -60,14 +60,14 @@ pub struct ShownColumns {
 
 /// A relation column, such as `TextColumn::relationship(Post::user, User::name)` or
 /// `TextColumn::count(Post::comments)`.
-pub struct RelationColumn {
+pub(crate) struct RelationColumn {
     /// The relation: `user`.
     pub relation: Ident,
     pub value: RelationValue,
 }
 
 /// What a relation column shows of the records that its relation relates.
-pub enum RelationValue {
+pub(crate) enum RelationValue {
     /// `relationship(Post::user, User::name)`: a column of the related record.
     Column(RelatedColumn),
     /// `count(Post::comments)`.
@@ -81,7 +81,7 @@ pub enum RelationValue {
 }
 
 /// A column of the related model, as in `User::name`.
-pub struct RelatedColumn {
+pub(crate) struct RelatedColumn {
     /// The related model: `User`.
     pub model: Path,
     /// The column: `name`.
@@ -91,7 +91,7 @@ pub struct RelatedColumn {
 impl RelationColumn {
     /// The column's name, which its row field holds, as laravel-rust names aggregates: `user__name`,
     /// `comments_count`, `comments_exists`, `comments_sum_votes` or `comments_avg_rating`.
-    pub fn key(&self) -> String {
+    pub(crate) fn key(&self) -> String {
         let relation = self.relation.unraw();
         match &self.value {
             RelationValue::Column(related) => format!("{relation}__{}", related.column.unraw()),
@@ -103,16 +103,16 @@ impl RelationColumn {
     }
 
     /// The row field that holds the column's value.
-    pub fn ident(&self) -> Ident {
+    pub(crate) fn ident(&self) -> Ident {
         format_ident!("{}", self.key(), span = self.relation.span())
     }
 
-    pub fn span(&self) -> Span {
+    pub(crate) fn span(&self) -> Span {
         self.relation.span()
     }
 }
 
-pub fn shown_columns(model: &Path, table: &syn::ImplItemFn) -> ShownColumns {
+pub(crate) fn shown_columns(model: &Path, table: &syn::ImplItemFn) -> ShownColumns {
     let mut shown = Shown {
         model,
         shown: ShownColumns {
@@ -127,7 +127,7 @@ pub fn shown_columns(model: &Path, table: &syn::ImplItemFn) -> ShownColumns {
 /// A relation that `infolist()` shows through a relationship entry: `user` in
 /// `TextEntry::relationship(Post::user, User::name)`, or `comments` in
 /// `RepeatableEntry::relationship(Post::comments)`.
-pub struct EntryRelation {
+pub(crate) struct EntryRelation {
     pub relation: Ident,
     /// The related model's column that a text entry shows, or none for the records that a
     /// repeatable entry repeats its entries for.
@@ -136,7 +136,7 @@ pub struct EntryRelation {
 
 impl EntryRelation {
     /// The name of the entry's value, as a relation column's: `user__name`, or `comments`.
-    pub fn key(&self) -> String {
+    pub(crate) fn key(&self) -> String {
         let relation = self.relation.unraw();
         match &self.column {
             Some(related) => format!("{relation}__{}", related.column.unraw()),
@@ -147,7 +147,7 @@ impl EntryRelation {
 
 /// The relationship entries of `infolist()`, in order and without repeats. An entry of a repeatable
 /// entry's items, whose relation is the related model's, isn't one.
-pub fn entry_relations(model: &Path, infolist: &syn::ImplItemFn) -> Vec<EntryRelation> {
+pub(crate) fn entry_relations(model: &Path, infolist: &syn::ImplItemFn) -> Vec<EntryRelation> {
     let mut entries = EntryRelations {
         finder: Finder::new(model),
         found: Vec::new(),
@@ -266,7 +266,7 @@ fn is_filter_relationship(call: &ExprCall) -> bool {
 
 /// Whether `call` builds a query builder's relationship constraint, as in
 /// `RelationshipConstraint::new(Post::comments)`, whose argument is a relation.
-pub fn is_relationship_constraint(call: &ExprCall) -> bool {
+pub(crate) fn is_relationship_constraint(call: &ExprCall) -> bool {
     let Expr::Path(function) = &*call.func else {
         return false;
     };
@@ -404,7 +404,7 @@ impl<'ast> Visit<'ast> for Finder<'_> {
 }
 
 /// Whether `call` builds a has-many repeater, as in `Repeater::has_many(Post::comments)`.
-pub fn is_has_many(call: &ExprCall) -> bool {
+pub(crate) fn is_has_many(call: &ExprCall) -> bool {
     matches!(
         &*call.func,
         Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "has_many")
@@ -413,7 +413,7 @@ pub fn is_has_many(call: &ExprCall) -> bool {
 
 /// The call that a chain of method calls starts with, as `Repeater::has_many(Post::comments)` in
 /// `Repeater::has_many(Post::comments).schema(..).order_column(..)`.
-pub fn chain_root(call: &ExprMethodCall) -> Option<&ExprCall> {
+pub(crate) fn chain_root(call: &ExprMethodCall) -> Option<&ExprCall> {
     let mut receiver = &*call.receiver;
     loop {
         match receiver {

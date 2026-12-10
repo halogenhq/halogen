@@ -8,7 +8,7 @@ use syn::{Fields, ItemStruct, Path, Type};
 const COLUMNS: [&str; 5] = ["id", "user_id", "data", "read_at", "created_at"];
 
 /// `#[halogen::database_notification(user = User)]` on the model of the notifications table.
-pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let user = parse_user(args)?;
     let model: ItemStruct = syn::parse2(item)?;
     let (user_key, read_at) = column_types(&model)?;

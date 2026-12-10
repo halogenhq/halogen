@@ -418,7 +418,7 @@ pub(crate) async fn ready<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) 
 /// ability, and the panel's defaults that are unsafe outside local development. It reports and
 /// fails only with `--strict`.
 #[command("halogen:doctor")]
-pub async fn doctor(
+pub(crate) async fn doctor(
     panels: Inject<Panels>,
     /// Exit with a failure when there is a problem.
     #[arg(long)]

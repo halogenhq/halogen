@@ -311,7 +311,7 @@ pub(crate) fn add_invalid_choice<M: 'static>(errors: &mut InvalidInput, form: &F
 
 /// The option for a related record: its key, as text, and its `title`. `record` is the record as
 /// JSON and `key` the name of its key column.
-pub fn option_of(record: &Value, key: &str, title: &str) -> SelectOption {
+pub(crate) fn option_of(record: &Value, key: &str, title: &str) -> SelectOption {
     let text = |value: &Value| match value {
         Value::String(text) => text.clone(),
         Value::Null => String::new(),

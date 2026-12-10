@@ -532,7 +532,6 @@ fn number(value: Option<&FilterValue>) -> Option<Value> {
         .parse()
         .ok()
         .filter(|number: &f64| number.is_finite())?;
-    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     let whole = (number.fract() == 0.0 && number.abs() < 2f64.powi(53)).then_some(number as i64);
     Some(match whole {
         Some(whole) => Value::Number(whole.into()),

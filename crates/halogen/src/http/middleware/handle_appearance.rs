@@ -6,10 +6,10 @@ use crate::branding::Theme;
 use crate::schema::ThemeMode;
 
 /// The cookie that keeps the user menu's Light, Dark or System choice, which the browser writes.
-pub const COOKIE: &str = "appearance";
+pub(crate) const COOKIE: &str = "appearance";
 /// The cookie of the system's color scheme, `dark` or `light`, as the bundle last found it, which
 /// the browser writes for the System choice where it sends no client hint, as Firefox and Safari do.
-pub const SCHEME_COOKIE: &str = "prefers_color_scheme";
+pub(crate) const SCHEME_COOKIE: &str = "prefers_color_scheme";
 /// The client hint of the system's color scheme, `"dark"` or `"light"`, for the System choice.
 const HINT: &str = "sec-ch-prefers-color-scheme";
 const DARK: &str = "halogen.dark";
@@ -20,7 +20,7 @@ const APPEARANCE: &str = "halogen.appearance";
 /// cookie, or else the panel's default mode, which alone counts without the theme switcher. The
 /// System choice follows the browser's client hint, which the panel asks for on the next requests,
 /// or else the scheme that the bundle found on an earlier page.
-pub struct HandleAppearance(pub Theme);
+pub(crate) struct HandleAppearance(pub Theme);
 
 impl Middleware for HandleAppearance {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
@@ -81,13 +81,13 @@ fn mode_name(mode: ThemeMode) -> &'static str {
 }
 
 /// Whether the request's page renders dark.
-pub fn is_dark() -> bool {
+pub(crate) fn is_dark() -> bool {
     laravel::context::get_hidden(DARK).unwrap_or(false)
 }
 
 /// The theme that the request's user chose, `light`, `dark` or `system`, which the bundle starts
 /// from.
-pub fn appearance() -> String {
+pub(crate) fn appearance() -> String {
     laravel::context::get_hidden(APPEARANCE).unwrap_or_else(|| "system".to_owned())
 }
 

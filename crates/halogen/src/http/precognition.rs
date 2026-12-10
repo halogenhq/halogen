@@ -34,7 +34,7 @@ pub(crate) fn throttle() -> Throttle {
 
 /// Marks a Precognition request for the save that it reaches, and throttles it: a wizard's steps and
 /// live validation send one as the user goes, which a save never does.
-pub struct HandlePrecognitiveRequests;
+pub(crate) struct HandlePrecognitiveRequests;
 
 impl Middleware for HandlePrecognitiveRequests {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {

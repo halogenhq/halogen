@@ -24,7 +24,7 @@ const FIELDS: &str = "`id: Ulid`, `user_id: Option<..>` of the user's key type, 
                       `changes: Json<Vec<halogen::events::FieldChange>>` and `created_at: Timestamp`";
 
 /// `#[halogen::activity_log(user = User)]` on the model of the activity log's table.
-pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let user = parse_user(args)?;
     let model: ItemStruct = syn::parse2(item)?;
     let (user_key, created_at) = column_types(&model)?;
@@ -173,7 +173,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
 
 /// The items of a resource's expansion that answer `ResourceActivityLog::activity_subject`: the policy's
 /// `view_activity`, or `view` that stands for a missing one, as `share_views` is picked.
-pub fn resource_items(policy: &Path, user: &Path) -> TokenStream {
+pub(crate) fn resource_items(policy: &Path, user: &Path) -> TokenStream {
     quote! {
         mod view_activity_policy {
             #[derive(Clone, Copy)]
@@ -240,7 +240,7 @@ pub fn resource_items(policy: &Path, user: &Path) -> TokenStream {
 }
 
 /// The methods of a resource's activity log capability, through which the log reads its records.
-pub fn resource_methods(user: &Path) -> TokenStream {
+pub(crate) fn resource_methods(user: &Path) -> TokenStream {
     quote! {
         fn activity_subject<'a>(
             &'a self,

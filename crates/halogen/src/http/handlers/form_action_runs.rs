@@ -19,7 +19,7 @@ use crate::tenancy::Segments;
 /// page, and the form's state, by field, as the browser holds it.
 #[derive(Deserialize, Validate)]
 #[validate(anyone)]
-pub struct FormActionRun {
+pub(crate) struct FormActionRun {
     action: Save,
     #[serde(default)]
     key: Option<String>,
@@ -34,7 +34,7 @@ pub struct FormActionRun {
 /// key is `key` within the resource's query scope, then as the page shows the action. A key outside the
 /// scope is a `404`, as is an action that the page doesn't show, and a hidden, disabled or denied
 /// action a `403`.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, action))): Params<Segments<(String, String)>>,
@@ -79,7 +79,7 @@ pub(super) async fn states<U: PanelUser>(
         .await
 }
 
-pub mod pages {
+pub(crate) mod pages {
     use crate::PanelId;
     use crate::tenancy::Segments;
     use std::collections::BTreeMap;
@@ -99,7 +99,7 @@ pub mod pages {
     /// sends.
     #[derive(Deserialize, Validate)]
     #[validate(anyone)]
-    pub struct PageFormActionRun {
+    pub(crate) struct PageFormActionRun {
         #[serde(default)]
         state: Map<String, Value>,
     }
@@ -108,7 +108,7 @@ pub mod pages {
     /// the page's policy and its `authorize_submit`, whose denial is a `403` with its message, and answers
     /// as a resource's form does (see [`store`](super::store)). A page that doesn't submit shows its form
     /// read-only, which runs no form action.
-    pub async fn store<P: Page, I: PanelId>(
+    pub(crate) async fn store<P: Page, I: PanelId>(
         panel: Inject<Panel<P::User, I>>,
         Authenticated(user): Authenticated<P::User>,
         Params(Segments(action)): Params<Segments<String>>,

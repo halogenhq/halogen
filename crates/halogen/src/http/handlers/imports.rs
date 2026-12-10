@@ -20,7 +20,7 @@ const START_LIMIT: Limit = Limit::per_minute(5);
 /// A CSV file or an Excel workbook to import, and which of its columns each of the import's reads.
 #[laravel::input]
 #[validate(authenticated)]
-pub struct StoreImport {
+pub(crate) struct StoreImport {
     #[validate(required, file, extensions("csv", "txt", "xlsx"))]
     file: UploadedFile,
     /// The header of the file's column that each of the import's columns reads, by name. A blank one
@@ -40,7 +40,7 @@ pub struct StoreImport {
 /// The policy's `import`, or else its `create`, must let the user import, before anything else is
 /// read: each row is then authorized as the create or the update that it is. Each user starts at most
 /// five imports a minute.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(slug)): Params<Segments<String>>,
@@ -122,7 +122,7 @@ fn megabytes(bytes: u64) -> u64 {
     (bytes >> 20).max(1)
 }
 
-pub mod example {
+pub(crate) mod example {
     use crate::PanelId;
     use crate::tenancy::Segments;
     use laravel::http::Download;
@@ -137,7 +137,7 @@ pub mod example {
     /// examples, every cell kept from running as a formula: `GET {panel}/{resource}/import/example`,
     /// the dialog's "Download example CSV". The policy's import ability decides who may download it,
     /// as it does who may import.
-    pub async fn show<U: PanelUser, I: PanelId>(
+    pub(crate) async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments(slug)): Params<Segments<String>>,
@@ -159,7 +159,7 @@ pub mod example {
     }
 }
 
-pub mod failures {
+pub(crate) mod failures {
     use crate::PanelId;
     use crate::tenancy::Segments;
     use laravel::prelude::*;
@@ -178,7 +178,7 @@ pub mod failures {
     /// that another user's is a `404`, as is one of a resource whose records the user may no longer
     /// import, even through the URL of a resource whose records they may, and one written under
     /// another tenant or panel, even one that they still reach.
-    pub async fn show<U: PanelUser, I: PanelId>(
+    pub(crate) async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, import))): Params<Segments<(String, String)>>,

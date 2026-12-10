@@ -28,7 +28,7 @@ const STORE_HOOKS: [&str; 8] = [
     "view_header_actions",
 ];
 
-pub fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStream> {
+pub(crate) fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStream> {
     let args = StoreArgs::parse(args)?;
     let resource = self_type(&block, "#[halogen::resource]", "MediaResource")?.clone();
     check_functions(&block)?;

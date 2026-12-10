@@ -13,7 +13,7 @@ use crate::{Panel, PanelId};
 /// The protected resource's metadata, `GET /.well-known/oauth-protected-resource{panel}/mcp`: the
 /// MCP server's URL, the panel's authorization server when it turned OAuth on, the four scopes and
 /// the `Authorization` header as the one way to send a token.
-pub async fn show<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -> laravel::Result<Response> {
+pub(crate) async fn show<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -> laravel::Result<Response> {
     let mcp = panel.mcp.as_ref().ok_or_else(|| laravel::abort(404))?;
     let issuer = (mcp.has_oauth && panel.oauth.is_some()).then(|| panel.root_url(""));
     let metadata = protected_resource_metadata(&mcp_url(&panel), issuer.as_deref(), panel.brand());
@@ -23,7 +23,7 @@ pub async fn show<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -> larav
 /// A call to the panel's MCP server, `POST {panel}/mcp`, which the resource server authenticates
 /// first. The server's tools answer an authenticated call once the panel serves them; until then it
 /// is `501 Not Implemented`.
-pub async fn store<U: PanelUser, I: PanelId>(
+pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     request: Request,
 ) -> laravel::Result<Response> {

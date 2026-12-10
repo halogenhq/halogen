@@ -11,7 +11,7 @@ use crate::{Admin, Panel, PanelId};
 /// laravel-rust's `RequireVerifiedEmail` would send the user to the application's notice page instead.
 /// A `GET` that isn't a prefetch is kept as the page to return to once the address is verified, and a
 /// request that expects JSON gets a `403`.
-pub struct RequireVerifiedEmail<U, P: PanelId = Admin>(pub Panel<U, P>);
+pub(crate) struct RequireVerifiedEmail<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for RequireVerifiedEmail<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {

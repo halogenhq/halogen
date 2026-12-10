@@ -11,7 +11,7 @@ use super::stub;
 /// Let a model's resource export its list: a CSV file of the records that its search, filters and
 /// sort select, or an Excel workbook.
 #[command("make:halogen-exporter")]
-pub async fn make_exporter(
+pub(super) async fn make_exporter(
     /// The model whose resource exports, such as `Post`.
     #[arg(value_name = "MODEL")]
     name: Option<String>,

@@ -8,7 +8,7 @@ const SHAPE: &str = "`halogen::Row` derives on a struct with named fields, one o
 
 /// `#[derive(halogen::Row)]`: a typed key per field, which a table of the rows takes as its columns,
 /// and the field marked `#[row(key)]`, which tells the rows apart.
-pub fn expand(item: TokenStream) -> syn::Result<TokenStream> {
+pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let ident = &input.ident;
     if !input.generics.params.is_empty() {
