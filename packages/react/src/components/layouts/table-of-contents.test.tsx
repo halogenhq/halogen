@@ -1,0 +1,18 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
+import { TableOfContents } from '@/components/layouts/table-of-contents';
+
+afterEach(cleanup);
+
+it('marks itself as the section links that the sticky offset adds, at their height, with targets that reach it (UX-006, UX-019, UX-053, UX-029)', () => {
+    render(<TableOfContents headings={['Content', 'Publishing']} />);
+    const nav = screen.getByRole('navigation', { name: 'Contents' });
+    expect(nav.hasAttribute('data-section-links')).toBe(true);
+    expect(nav.className).toContain('h-(--section-links-height)');
+    for (const link of within(nav).getAllByRole('link')) {
+        expect(link.className).toContain('pointer-coarse:min-h-(--section-links-height)');
+        expect(link.className).toContain('focus-visible:ring-3');
+        expect(link.className).not.toContain('focus-visible:outline-2');
+    }
+});

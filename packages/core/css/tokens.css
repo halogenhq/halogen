@@ -30,6 +30,8 @@
     --field-gap-y: 1.5rem;
     --field-gap-x: 1rem;
     --topbar-height: 3.5rem;
+    /* A form's section links, which stick under the top bar. */
+    --section-links-height: 2.5rem;
     --sidebar-width-open: 16rem;
     --sidebar-width-rail: 3rem;
     --content-width: 80rem;
@@ -234,8 +236,25 @@
  * What sticks under the top bar reads its height (`top-topbar`, or `--topbar-height` in a script), which is nothing in a
  * panel without one: the shell marks its root then.
  */
-[data-halogen-layout][data-without-topbar] {
+:root:has([data-halogen-layout][data-without-topbar]) {
     --topbar-height: 0px;
+}
+
+/*
+ * The sticky layers over the page's content: `--sticky-offset` is the height of those at its top, the top bar and a
+ * form's section links while the page has them, under which the next sticky layer, such as an editor's toolbar, sticks
+ * (`top-(--sticky-offset)`); `--sticky-offset-bottom` is the height of the action bar at its bottom, while the page has
+ * one (`sticky-action-bar.css`). The document scrolls a control it focuses, or a section a link leads to, clear of them
+ * by these paddings, so that no sticky layer hides the focus (WCAG 2.4.11).
+ */
+:root {
+    --sticky-offset: var(--topbar-height);
+    --sticky-offset-bottom: 0px;
+    scroll-padding-block: calc(var(--sticky-offset) + 0.5rem) calc(var(--sticky-offset-bottom) + 0.5rem);
+}
+
+:root:has([data-section-links]) {
+    --sticky-offset: calc(var(--topbar-height) + var(--section-links-height));
 }
 
 [data-halogen-density='comfortable'] {
@@ -268,6 +287,7 @@
         --hit: 2.75rem;
         --row-h: 3.25rem;
         --nav-item-h: 2.75rem;
+        --section-links-height: 2.75rem;
     }
 }
 
