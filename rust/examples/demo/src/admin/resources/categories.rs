@@ -1,7 +1,7 @@
 use halogen::Icon;
 use halogen::action::{ActionGroup, Actions, ClientAction, DeleteAction, EditAction, ViewAction};
 use halogen::form::{ColorPicker, Derive, Form, RuleKind, Select, TextInput};
-use halogen::table::{ColorColumn, Table, TextColumn};
+use halogen::table::{ColorColumn, SortDirection, Table, TextColumn};
 
 use crate::admin::navigation::Desk;
 use crate::models::{Category, CategoryPolicy, Publication};
@@ -64,7 +64,8 @@ impl CategoryResource {
 
     /// The section's accent shows as its swatch, and a designer copies it into the website's theme.
     /// The magazine has a handful of sections, so the list shows them all on one page, and the
-    /// browser sorts and searches them without asking the server.
+    /// browser sorts and searches them without asking the server. The list keeps the order of the
+    /// website's menu, which the editors change by dragging a section's row.
     fn table(table: Table<Category>) -> Table<Category> {
         table
             .columns((
@@ -74,6 +75,8 @@ impl CategoryResource {
                 TextColumn::count(Category::posts).label("Posts").sortable(),
             ))
             .client_side()
+            .default_sort(Category::position, SortDirection::Asc)
+            .reorderable(Category::position)
     }
 
     /// A category shows little, so its row opens it in a modal rather than on its own page, as its
