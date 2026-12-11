@@ -1,4 +1,400 @@
 {
     "description": "The cases that a language doesn't build yet, each as { \"language\", \"declaration\", \"phase\" }, the phase being the one that will build it. A language's coverage test fails on a case that it neither builds nor lists here, and on an entry for a case that it builds.",
-    "missing": []
+    "missing": [
+        {
+            "language": "go",
+            "declaration": "forms/text-input",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/textarea",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/select",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/toggle",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/date-time-picker",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/date-time-picker-wall-time",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/checkbox",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/live-fields",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/conditions",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/select-parents",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/checkbox-list",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/radio",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/hidden",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/toggle-buttons",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/tags-input",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/key-value",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/color-picker",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/text-details",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/money-input",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/choice-details",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/time-picker",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/date-time-picker-calendar",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/time-picker-steps",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/date-range-picker",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/slider",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/code-editor",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/file-upload",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/file-upload-handling",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/rich-editor",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/rich-editor-tools",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/rich-editor-content",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/rich-editor-collaborative",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/markdown-editor",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/markdown-editor-attachments",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/repeater",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/builder",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/list-items",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/list-modes",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/form-layouts",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/layout-options",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/section-actions",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/form-actions",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/field-state",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/field-presentation",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/ai-access",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "infolists/text-entry",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "infolists/icon-entry",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "infolists/image-entry",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "infolists/key-value-entry",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "infolists/repeatable-entry",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "infolists/infolist-layouts",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "infolists/entry-presentation",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/text-column",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/icon-column",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/column-details",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/image-column",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/column-presentation",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/filters",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/filter-layouts",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/filter-forms",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/tables",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "actions/record-actions",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "actions/action-presentation",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "actions/toolbar-actions",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/table-layout",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/table-pagination",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/saved-views",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/table-chrome",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/table-cards",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/table-query",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/table-options",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "actions/relation-manager-actions",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/select-choices",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/tree-select",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "widgets/chart-widgets",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/table-counts",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/editable-columns",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "forms/one-time-code-input",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "resources/soft-deletes",
+            "phase": "P70"
+        }
+    ]
 }
