@@ -1,36 +1,32 @@
 ---
-title: One panel, three doors
-description: How browser pages, MCP and the HTTP API share resource rules while controlling exposure, credentials, confirmation and response formats independently.
+title: One panel, three interfaces
+description: Compare browser pages, MCP and the HTTP API as interfaces to the same authorized resource operations.
 type: explanation
 related:
   - integrations/mcp-server
   - integrations/http-api
   - integrations/access
   - concepts/writes
-  - testing/mcp
 prerequisites:
   - concepts/authorization
 roadmap: [P55, P59]
 ---
 
-A panel's browser pages, MCP server and HTTP API give different clients access to its resources. They share the resource's access rules and write lifecycle, while each interface controls its exposure, authentication and responses. This lets a script or an AI client act within a user's rights without maintaining another set of resource rules.
+Browser pages, MCP and the HTTP API reach the same resource rules through different transports. A panel can serve people, AI clients and scripts without maintaining separate versions of its policies, validation and writes.
 
-## Interfaces and defaults
+## Clients and exposure
 
-| | Browser pages | MCP server | HTTP API |
+| Interface | Authentication | Resource exposure | Feedback |
 |---|---|---|---|
-| Client | A person using the panel | An AI client acting for a user | A script or service acting for a user |
-| Path | `/admin/...` | `/admin/mcp` | `/admin/api/...` |
-| Authentication | Session | Personal token or OAuth access token | Personal token or OAuth access token |
-| Panel declaration | UI enabled by default | `Panel::mcp(Mcp::new())` | `Panel::api(Api::new())` |
-| Resource exposure | Declared pages and operations | Policy-authorized reads by default | Nothing by default |
-| Error presentation | Field errors and toasts | Tool errors naming failed inputs | `application/problem+json` |
+| Browser pages | Session | Registered pages and operations | Field errors, redirects and toasts |
+| MCP | Personal token or OAuth access token | Policy-authorized reads by default | Tool results, input errors and confirmation |
+| HTTP API | Personal token or OAuth access token | Explicit opt-in, including reads | Representations and problem details |
 
-The machine interfaces authenticate bearer credentials without relying on the browser's session or CSRF token. A panel can use `Panel::without_ui()` to serve MCP, the API or both without page, login or asset routes.
+The conventional paths are `/admin/...`, `/admin/mcp` and `/admin/api/...`. Tenant panels place their tenant segment before the interface. An API-only or agent-only panel can use `without_ui` to omit page, login and asset routes.
 
-## Panel and resource declarations
+## Declarations at each boundary
 
-The panel enables the interfaces and registers its resources:
+Enable the interface on the panel and register its resources:
 
 ```rust,ignore {title="src/admin/mod.rs"}
 use halogen::Panel;
@@ -52,7 +48,8 @@ pub fn panel() -> Panel<User> {
 }
 ```
 
-Each resource then declares its exposure. These order declarations permit MCP reads and `MarkAsShipped`, and API reads:
+
+Exposure is independent for each interface. Orders can expose MCP reads and the shipping action while offering API reads alone:
 
 ```rust,ignore {title="src/admin/resources/orders.rs"}
 use halogen::api::ApiAccess;
@@ -81,7 +78,8 @@ impl OrderResource {
 }
 ```
 
-The customer resource can withhold its records from MCP:
+
+The MCP action must also be declared by the resource. Exposure doesn't create an action implementation. To keep customers out of MCP, declare:
 
 ```rust,ignore {title="src/admin/resources/customers.rs"}
 use halogen::mcp::McpAccess;
@@ -102,51 +100,38 @@ impl CustomerResource {
 }
 ```
 
-`mcp` and `api` belong beside `form` and `table` in the resource impl. Customers need no API declaration to remain absent there, because the API default is `ApiAccess::none()`.
 
-## Shared access and data boundaries
+The API remains closed without an `api` declaration. Enabling MCP doesn't implicitly open API routes.
 
-A request's permitted operations are the intersection of the user's rights, the credential's scopes and the resource's exposure through that interface. Credentials can narrow access by operation, resource and tenant. They cannot grant an operation the user's policy denies.
+## Rights, credentials and data
 
-Tenant and resource scopes apply before record authorization. Tenant panels mount their machine endpoints beneath `/admin/{tenant}/mcp` and `/admin/{tenant}/api/...`; a record outside the identified tenant or resource scope is not found.
+An operation must fit the user's policy rights, the credential's scopes and the resource's exposure. A credential narrows access; it cannot grant something the user is denied. Tenant and resource scopes constrain record lookup before record-level authorization.
 
-Default list representations use table projection; single-record representations use View-page projection. Field authorization narrows both. `without_fields` can withhold a column from one interface even when the user can see it on a page. MCP also excludes withheld fields from search, filters, sorting and aggregation so those operations cannot disclose their values.
+List representations use declared table values, and single-record representations follow View projection. Field authorization still applies. Per-interface withheld fields also stay out of MCP search, sorting, filtering and aggregation, where a match could otherwise reveal them.
 
-Creates, updates and deletes reuse [the resource write lifecycle](writes.md). Actions keep their typed input and authorization. Write events record the origin, allowing the activity timeline to identify a change made through an AI client or the API. Requests are limited per credential and user, with a smaller write limit, and denials produce security events.
+The browser uses its session and request-forgery protection. Machine requests authenticate their bearer credential rather than borrowing a browser session. OAuth tokens have a resource audience; a token issued for another resource isn't accepted as a panel token.
 
-## Confirmation and concurrent writes
+All writes reuse the resource's lifecycle. Events identify the origin, so an activity timeline can distinguish an AI client's change from a page save.
 
-Browser actions use the panel's confirmation modal. MCP requires user confirmation for deletion and actions marked destructive or requiring confirmation. The server returns a form elicitation with state signed and bound to the user, tool and arguments. Acceptance retries the same operation; decline or cancellation ends it. Without form elicitation, URL elicitation sends the user to the panel's modal. A client supporting neither is refused.
+## Confirmation and concurrent changes
 
-The API treats its request as the operation's confirmation and uses HTTP preconditions to guard concurrent writes:
+A browser action can open a confirmation modal. MCP destructive operations use confirmation bound to the user, operation and arguments. Form elicitation lets the client collect approval; URL elicitation can take the user to the panel. A client unable to obtain required confirmation is refused.
 
-| Interface | Concurrency value | Stale result |
-|---|---|---|
-| Pages | The form's loaded version | Redirect with conflict data for merging |
-| MCP | The version from `get-record` | Tool error with current permitted values |
-| API | `If-Match` carrying the record's `ETag` | `412 Precondition Failed` with the current representation |
+The HTTP API treats its write request as confirmation and uses HTTP preconditions. An update needing a version requires `If-Match`; a missing precondition returns `428`, and a stale value returns `412`.
 
-API updates, deletes and actions requiring a version return `428 Precondition Required` when `If-Match` is absent. A stale operation writes nothing.
-
-## Descriptions for clients
-
-MCP provides eight resource tools: `describe-resources`, `list-records`, `get-record`, `search-records`, `create-record`, `update-record`, `delete-record` and `run-action`. Resource descriptions supply fields, filters, operations and input schemas on demand. The [composed-screen tool](../integrations/assistant.md#open-a-composed-screen) uses a closed catalog resolved under access checks.
-
-Record content is returned as untrusted application data. Tool descriptions come from application declarations, and resource tools do not execute SQL, code or URLs supplied by record content.
-
-The API describes its exposed operations with OpenAPI 3.1, using the same generated input schemas. Its problem responses identify failed inputs with JSON Pointers. The transport differs; the application rules behind it stay in the resource.
+MCP uses the version returned by record retrieval and reports stale permitted values as a tool error. Pages use the loaded form version and conflict feedback. Different response formats preserve the same obligation to avoid a stale write.
 
 ## Why it works this way
 
-Reusing resource operations keeps policy, projection and validation fixes in one place. Separate implementations for scripts and AI clients would each need to reproduce those checks.
+One persistence boundary keeps security and validation fixes shared. Separate exposure settings let you open a script workflow without making every page operation remotely available.
 
-Exposure remains independent. MCP's default reads operate under client consent and credential scopes; the API requires explicit resource exposure, including reads. Enabling one interface grants nothing to the other.
+A fixed MCP tool set describes resources on demand rather than growing a tool per resource. HTTP clients use resource routes, OpenAPI and preconditions. These are transport choices around the application's record operations.
 
-Generic MCP tools keep the tool set fixed as resources grow. HTTP clients instead use resource routes, standard preconditions and problem details. Filament applications commonly provide these integrations through application routes or plugins; Halogen defines them at the panel's resource boundary.
+Filament applications can build machine interfaces through routes and plugins. Halogen declares them alongside resource capabilities so scopes and field projection remain part of the same design. See the integration guides for credentials, response details and client setup.
 
 ## See also
 
 - How-to: [Serve an MCP server](../integrations/mcp-server.md)
 - How-to: [Serve an HTTP API](../integrations/http-api.md)
-- How-to: [Give AI clients access](../integrations/access.md)
-- Testing: [Test the MCP server, the API and the assistant](../testing/mcp.md)
+- How-to: [Give clients access](../integrations/access.md)
+- Testing: [Test machine interfaces](../testing/mcp.md)

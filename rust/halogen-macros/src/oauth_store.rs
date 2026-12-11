@@ -52,10 +52,10 @@ fn parse_args(args: TokenStream) -> syn::Result<Args> {
     .parse2(args)?;
     Ok(Args {
         user: user.unwrap_or_else(|| syn::parse_quote!(crate::models::User)),
-        consents: consents.unwrap_or_else(|| syn::parse_quote!(crate::models::OAuthConsent)),
-        codes: codes.unwrap_or_else(|| syn::parse_quote!(crate::models::OAuthAuthorizationCode)),
-        tokens: tokens.unwrap_or_else(|| syn::parse_quote!(crate::models::OAuthToken)),
-        identities: identities.unwrap_or_else(|| syn::parse_quote!(crate::models::OAuthIdentity)),
+        consents: consents.unwrap_or_else(|| syn::parse_quote!(crate::models::OauthConsent)),
+        codes: codes.unwrap_or_else(|| syn::parse_quote!(crate::models::OauthAuthorizationCode)),
+        tokens: tokens.unwrap_or_else(|| syn::parse_quote!(crate::models::OauthToken)),
+        identities: identities.unwrap_or_else(|| syn::parse_quote!(crate::models::OauthIdentity)),
     })
 }
 
@@ -101,7 +101,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
     };
 
     let to_client = quote! {
-        |row: #clients| #oauth::OAuthClient {
+        |row: #clients| #oauth::OauthClient {
             id: ::std::string::ToString::to_string(&row.id),
             client_id: row.client_id,
             name: row.name,
@@ -112,7 +112,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
         }
     };
     let to_token = quote! {
-        |row: #tokens| #oauth::OAuthToken {
+        |row: #tokens| #oauth::OauthToken {
             id: ::std::string::ToString::to_string(&row.id),
             client: ::std::string::ToString::to_string(&row.oauth_client_id),
             grant: row.scopes.0,
@@ -128,7 +128,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
             #some(row) => {
                 let user = #token_user;
                 let token = #to_token;
-                #ok(user.map(|user| #oauth::OAuthCredential { user, token: token(row) }))
+                #ok(user.map(|user| #oauth::OauthCredential { user, token: token(row) }))
             }
             #none => #ok(#none),
         }
@@ -142,14 +142,14 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
     Ok(quote! {
         #model
 
-        impl #oauth::OAuthStore<#user> for #clients {
-            async fn client(client_id: &str) -> ::laravel::Result<::core::option::Option<#oauth::OAuthClient>> {
+        impl #oauth::OauthStore<#user> for #clients {
+            async fn client(client_id: &str) -> ::laravel::Result<::core::option::Option<#oauth::OauthClient>> {
                 let row = #clients::query().filter(#clients::client_id.eq(client_id)).first().await?;
                 #ok(row.map(#to_client))
             }
 
-            async fn save_client(row: #oauth::OAuthClientRow) -> ::laravel::Result<#oauth::OAuthClient> {
-                let #oauth::OAuthClientRow { client_id, name, client_uri, logo_uri, redirect_uris, is_registered } = row;
+            async fn save_client(row: #oauth::OauthClientRow) -> ::laravel::Result<#oauth::OauthClient> {
+                let #oauth::OauthClientRow { client_id, name, client_uri, logo_uri, redirect_uris, is_registered } = row;
                 let redirect_uris = ::laravel::db::Json(redirect_uris);
                 let existing = #clients::query().filter(#clients::client_id.eq(client_id.as_str())).first().await?;
                 let saved = match existing {
@@ -283,8 +283,8 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
                 }))
             }
 
-            async fn create_token(user: &#user, row: #oauth::OAuthTokenRow) -> ::laravel::Result<#oauth::OAuthToken> {
-                let #oauth::OAuthTokenRow {
+            async fn create_token(user: &#user, row: #oauth::OauthTokenRow) -> ::laravel::Result<#oauth::OauthToken> {
+                let #oauth::OauthTokenRow {
                     client, token_hash, refresh_token_hash, grant, resource, expires_at, refresh_expires_at,
                 } = row;
                 let user_id = #user_key;
@@ -301,14 +301,14 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
 
             async fn find_token(
                 token_hash: &str,
-            ) -> ::laravel::Result<::core::option::Option<#oauth::OAuthCredential<#user>>> {
+            ) -> ::laravel::Result<::core::option::Option<#oauth::OauthCredential<#user>>> {
                 let row = #tokens::query().filter(#tokens::token_hash.eq(token_hash)).first().await?;
                 #credential
             }
 
             async fn find_refresh_token(
                 refresh_token_hash: &str,
-            ) -> ::laravel::Result<::core::option::Option<#oauth::OAuthCredential<#user>>> {
+            ) -> ::laravel::Result<::core::option::Option<#oauth::OauthCredential<#user>>> {
                 let row = #tokens::query()
                     .filter(#tokens::refresh_token_hash.eq(refresh_token_hash))
                     .first()
@@ -330,8 +330,8 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
             async fn rotate_token(
                 id: &str,
                 user: &#user,
-                row: #oauth::OAuthTokenRow,
-            ) -> ::laravel::Result<::core::option::Option<#oauth::OAuthToken>> {
+                row: #oauth::OauthTokenRow,
+            ) -> ::laravel::Result<::core::option::Option<#oauth::OauthToken>> {
                 let key = ::halogen::macro_support::parse_key::<<#tokens as ::laravel::model::Model>::Key>(id)?;
                 let meta = <#tokens as ::laravel::model::Model>::META;
                 let connection = match meta.connection {
@@ -351,7 +351,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
                         if revoked == 0 {
                             return #ok(#none);
                         }
-                        let created = <Self as #oauth::OAuthStore<#user>>::create_token(user, row).await?;
+                        let created = <Self as #oauth::OauthStore<#user>>::create_token(user, row).await?;
                         #ok(#some(created))
                     })
                     .await
@@ -450,7 +450,7 @@ mod tests {
 
     fn model() -> TokenStream {
         quote!(
-            pub struct OAuthClient {
+            pub struct OauthClient {
                 pub id: Ulid,
                 pub client_id: String,
                 pub name: String,
@@ -468,20 +468,20 @@ mod tests {
     fn implements_the_store_over_the_default_models() {
         let tokens = expand(quote!(user = User), model()).unwrap().to_string();
         assert!(
-            tokens.contains(":: halogen :: ai :: oauth :: OAuthStore < User > for OAuthClient"),
+            tokens.contains(":: halogen :: ai :: oauth :: OauthStore < User > for OauthClient"),
             "{tokens}"
         );
         assert!(
-            tokens.contains("crate :: models :: OAuthConsent :: query ()"),
+            tokens.contains("crate :: models :: OauthConsent :: query ()"),
             "{tokens}"
         );
-        assert!(tokens.contains("crate :: models :: OAuthToken :: query ()"), "{tokens}");
+        assert!(tokens.contains("crate :: models :: OauthToken :: query ()"), "{tokens}");
         assert!(
-            tokens.contains("enterprise :: EnterpriseIdentityStore < User > for OAuthClient"),
+            tokens.contains("enterprise :: EnterpriseIdentityStore < User > for OauthClient"),
             "{tokens}"
         );
         assert!(
-            tokens.contains("crate :: models :: OAuthIdentity :: query ()"),
+            tokens.contains("crate :: models :: OauthIdentity :: query ()"),
             "{tokens}"
         );
     }
@@ -491,7 +491,7 @@ mod tests {
         let tokens = expand(quote!(user = Member, tokens = AiToken), model())
             .unwrap()
             .to_string();
-        assert!(tokens.contains("OAuthStore < Member >"), "{tokens}");
+        assert!(tokens.contains("OauthStore < Member >"), "{tokens}");
         assert!(tokens.contains("AiToken :: query ()"), "{tokens}");
     }
 
@@ -500,7 +500,7 @@ mod tests {
         let error = expand(
             quote!(user = User),
             quote!(
-                pub struct OAuthClient {
+                pub struct OauthClient {
                     pub id: Ulid,
                     pub client_id: String,
                 }

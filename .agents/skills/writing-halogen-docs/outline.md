@@ -529,8 +529,6 @@ Define everything both editions share, with no Rust or Go code. One canonical UR
 These outline pages have no file yet: the landing pages that no old page fed, and the halves of split pages whose content waits in their first destination or in git. They are missing from their `meta.json` until written. Writing one adds its file, its `meta.json` entry and its Shop attachment, and takes it off this list; the docs test fails until all four agree.
 
 ```text
-getting-started/development
-tutorial/orders
 panels/breadcrumbs
 panels/configuration
 pages/index

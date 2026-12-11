@@ -121,6 +121,8 @@ pub(crate) fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStr
         !args.without_edit_page,
         !args.without_view_page,
     );
+    // The derived slug comes from the store's row type, which the macro can't see, so the boot checks it.
+    crate::resource::labels::check_slug(args.slug.as_ref(), None)?;
     let labels = labels(&args);
 
     // Spanned at the policy, so that a policy that lacks a method is one error there.

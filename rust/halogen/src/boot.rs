@@ -416,7 +416,9 @@ impl BootChecks {
 
     /// The slugs that the panel's own paths take, with `own`, its login pages' and its Activity
     /// page's, those that two resources or pages share, and those of a segment that isn't in kebab case,
-    /// as the contract's naming rule makes every wire ID.
+    /// as the contract's naming rule makes every wire ID. The macros refuse a declared slug at compile
+    /// time; this catches those that only the running panel knows: a custom page's or a dashboard's
+    /// `SLUG`, a page's slug in `page_with`, and a store-backed resource's from its row type.
     fn slug_problems(&self, own: &[&str]) -> Vec<String> {
         let mut problems = Vec::new();
         for (index, (owner, slug)) in self.slugs.iter().enumerate() {
@@ -426,7 +428,7 @@ impl BootChecks {
             if !slug.is_empty() && !slug.split('/').all(names::is_kebab) {
                 problems.push(format!(
                     "{owner}'s slug `{slug}` isn't in kebab case, lowercase ASCII letters and digits joined by dashes: \
-                     declare one that is, as `slug = \"..\"`"
+                     give it one that is"
                 ));
             }
             let owners: Vec<&str> = self
@@ -1139,18 +1141,19 @@ mod tests {
     #[test]
     fn a_slug_outside_kebab_case_is_a_problem() {
         let checks = slugs(&[
-            ("HttpLogResource", "Http_Logs"),
+            ("ReportsPage", "Http_Logs"),
             ("SettingsCluster", "settings"),
             ("SeoPage", "settings/seo"),
-            ("CafeResource", "settings/café"),
+            ("MediaFileResource", "media/cafés"),
+            ("Dashboard", ""),
         ]);
         assert_eq!(
             checks.slug_problems(&["login"]),
             [
-                "HttpLogResource's slug `Http_Logs` isn't in kebab case, lowercase ASCII letters and digits joined by \
-                 dashes: declare one that is, as `slug = \"..\"`",
-                "CafeResource's slug `settings/café` isn't in kebab case, lowercase ASCII letters and digits joined by \
-                 dashes: declare one that is, as `slug = \"..\"`",
+                "ReportsPage's slug `Http_Logs` isn't in kebab case, lowercase ASCII letters and digits joined by \
+                 dashes: give it one that is",
+                "MediaFileResource's slug `media/cafés` isn't in kebab case, lowercase ASCII letters and digits \
+                 joined by dashes: give it one that is",
             ]
         );
     }

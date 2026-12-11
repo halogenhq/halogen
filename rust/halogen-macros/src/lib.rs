@@ -787,7 +787,7 @@ pub fn access_token(args: TokenStream, item: TokenStream) -> TokenStream {
 /// ```ignore
 /// #[model(table = "halogen_oauth_clients")]
 /// #[halogen::oauth_store(user = User)]
-/// pub struct OAuthClient {
+/// pub struct OauthClient {
 ///     pub id: Ulid,
 ///     pub client_id: String,
 ///     pub name: String,
@@ -801,10 +801,10 @@ pub fn access_token(args: TokenStream, item: TokenStream) -> TokenStream {
 ///
 /// Panel::new(AdminPolicy::view_panel)
 ///     .mcp(Mcp::new().oauth())
-///     .oauth_store::<OAuthClient>()
+///     .oauth_store::<OauthClient>()
 /// ```
 ///
-/// The macro implements `halogen::ai::oauth::OAuthStore<User>` for the model, with typed queries
+/// The macro implements `halogen::ai::oauth::OauthStore<User>` for the model, with typed queries
 /// that filter a user's consents by the user's key and find a code or a token by its SHA-256 alone,
 /// and that rotate a refresh token in one transaction on the tokens model's connection, and
 /// `halogen::ai::oauth::enterprise::EnterpriseIdentityStore<User>`, which finds the user of an
@@ -815,7 +815,7 @@ pub fn access_token(args: TokenStream, item: TokenStream) -> TokenStream {
 ///
 /// - `user`: the panel's user model, `crate::models::User` by default.
 /// - `consents`, `codes`, `tokens` and `identities`: the models of the other tables,
-///   `crate::models::OAuthConsent`, `OAuthAuthorizationCode`, `OAuthToken` and `OAuthIdentity` by
+///   `crate::models::OauthConsent`, `OauthAuthorizationCode`, `OauthToken` and `OauthIdentity` by
 ///   default.
 #[proc_macro_attribute]
 pub fn oauth_store(args: TokenStream, item: TokenStream) -> TokenStream {
