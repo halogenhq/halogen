@@ -1,0 +1,135 @@
+package table
+
+import (
+	"errors"
+	"fmt"
+	"reflect"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+// IconColumn shows a column's value as an icon: a check or a cross for a
+// bool column, or an icon by value.
+type IconColumn struct {
+	column[*IconColumn]
+
+	boolean    bool
+	trueIcon   schema.Icon
+	falseIcon  schema.Icon
+	trueColor  schema.Color
+	falseColor schema.Color
+	icons      []schema.ValueIcon
+	colors     []schema.ValueColor
+	size       schema.IconSize
+}
+
+// NewIconColumn returns a column that shows the column of field, a pointer
+// to a field of the probe that the resource's table function receives, as
+// an icon:
+//
+//	table.NewIconColumn(&p.Published).Boolean()
+func NewIconColumn[V any](field *V) *IconColumn {
+	c := &IconColumn{}
+	c.column = newColumn(c, field)
+
+	return c
+}
+
+// Boolean shows a bool column's value as a check in the success color, or a
+// cross in the danger color.
+func (c *IconColumn) Boolean() *IconColumn {
+	c.boolean = true
+
+	return c
+}
+
+// TrueIcon sets the icon of a true value in place of the check.
+func (c *IconColumn) TrueIcon(icon schema.Icon) *IconColumn {
+	c.boolean, c.trueIcon = true, icon
+
+	return c
+}
+
+// FalseIcon sets the icon of a false value in place of the cross.
+func (c *IconColumn) FalseIcon(icon schema.Icon) *IconColumn {
+	c.boolean, c.falseIcon = true, icon
+
+	return c
+}
+
+// TrueColor sets the color of a true value's icon.
+func (c *IconColumn) TrueColor(color schema.Color) *IconColumn {
+	c.boolean, c.trueColor = true, color
+
+	return c
+}
+
+// FalseColor sets the color of a false value's icon.
+func (c *IconColumn) FalseColor(color schema.Color) *IconColumn {
+	c.boolean, c.falseColor = true, color
+
+	return c
+}
+
+// Icons shows an icon by value, as table.ValueIcon("draft", "pencil") gives
+// it.
+func (c *IconColumn) Icons(icons ...schema.ValueIcon) *IconColumn {
+	c.icons = append(c.icons, icons...)
+
+	return c
+}
+
+// Colors colors the icons by value, as table.ValueColor("published",
+// schema.ColorSuccess) gives it.
+func (c *IconColumn) Colors(colors ...schema.ValueColor) *IconColumn {
+	c.colors = append(c.colors, colors...)
+
+	return c
+}
+
+// Size sets the icons' size.
+func (c *IconColumn) Size(size schema.IconSize) *IconColumn {
+	c.size = size
+
+	return c
+}
+
+func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
+	field, base, err := c.resolve(probe)
+	if err != nil {
+		return bound{}, err
+	}
+	var problems []error
+	isBool := field.Type.Kind() == reflect.Bool || field.Type.Kind() == reflect.Pointer && field.Type.Elem().Kind() == reflect.Bool
+	if c.boolean && !isBool {
+		problems = append(problems, fmt.Errorf("the %s column shows a %s as yes or no, which only a bool column holds", field.Column, field.Type))
+	}
+	if c.boolean && len(c.icons) > 0 {
+		problems = append(problems, fmt.Errorf("the %s column shows yes or no and icons by value: keep one", field.Column))
+	}
+	if !c.boolean && len(c.icons) == 0 {
+		problems = append(problems, fmt.Errorf("the %s column shows no icon: call Boolean or Icons", field.Column))
+	}
+	for _, icon := range c.icons {
+		problems = append(problems, checkValues(field.Column, icon.Value))
+	}
+	for _, color := range c.colors {
+		problems = append(problems, checkValues(field.Column, color.Value))
+	}
+	icon := &schema.IconColumn{
+		ColumnBase: base,
+		TrueIcon:   c.trueIcon,
+		FalseIcon:  c.falseIcon,
+		TrueColor:  c.trueColor,
+		FalseColor: c.falseColor,
+		Icons:      c.icons,
+		Colors:     c.colors,
+		Size:       c.size,
+	}
+	if c.boolean {
+		icon.Boolean = new(true)
+	}
+
+	return bound{base: &icon.ColumnBase, builtin: schema.BuiltinColumn{IconColumn: icon}}, errors.Join(problems...)
+}

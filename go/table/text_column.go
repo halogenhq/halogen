@@ -1,16 +1,43 @@
 package table
 
 import (
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"reflect"
+	"strings"
+	"time"
+
+	"go.laravel.com/date"
+
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
-// TextColumn shows a column's value as text.
+// TextColumn shows a column's value as text: as it is, as a date, a sum of
+// money or a number in the page's locale, as a badge, or as a list.
 type TextColumn struct {
-	field      any
-	label      string
-	sortable   bool
-	searchable bool
+	column[*TextColumn]
+
+	description any
+	wrap        bool
+	lineClamp   int
+	badge       bool
+	colors      []schema.ValueColor
+	labels      []schema.ValueLabel
+	format      schema.DateFormat
+	placeholder string
+	numeric     *schema.NumberFormat
+	prefix      string
+	suffix      string
+	list        bool
+	limitList   int
+	limit       int
+	copyable    bool
+	color       schema.Color
+	icon        schema.Icon
+	tooltip     string
+	defaultText any
 }
 
 // NewTextColumn returns a column that shows the column of field, a pointer
@@ -20,47 +47,255 @@ type TextColumn struct {
 //
 // Its label derives from the column's name, "Name" for name.
 func NewTextColumn[V any](field *V) *TextColumn {
-	return &TextColumn{field: field}
-}
-
-// Label sets the column's header in place of the one its column's name gives.
-func (c *TextColumn) Label(label string) *TextColumn {
-	c.label = label
+	c := &TextColumn{}
+	c.column = newColumn(c, field)
 
 	return c
 }
 
-// Sortable lets the column's header sort the table by it, ?sort=name, or
-// ?sort=-name from the highest value down.
-func (c *TextColumn) Sortable() *TextColumn {
-	c.sortable = true
+// Description shows the value of the column of field, another field of the
+// probe, under the cell's text, such as a post's excerpt under its title.
+func (c *TextColumn) Description(field any) *TextColumn {
+	c.description = field
 
 	return c
 }
 
-// Searchable makes the table's search, ?search=, look in the column.
-func (c *TextColumn) Searchable() *TextColumn {
-	c.searchable = true
+// Wrap wraps the cell's text onto more lines rather than cutting it.
+func (c *TextColumn) Wrap() *TextColumn {
+	c.wrap = true
 
 	return c
 }
 
-func (c *TextColumn) bind(probe *bind.Probe) (*schema.TextColumn, error) {
-	field, err := probe.Resolve(c.field)
+// LineClamp cuts the wrapped text after lines lines.
+func (c *TextColumn) LineClamp(lines int) *TextColumn {
+	c.lineClamp = lines
+
+	return c
+}
+
+// Badge shows the value as a badge, in the color that Colors gives it.
+func (c *TextColumn) Badge() *TextColumn {
+	c.badge = true
+
+	return c
+}
+
+// Colors colors the cells by their value, as table.ValueColor("published",
+// schema.ColorSuccess) gives it.
+func (c *TextColumn) Colors(colors ...schema.ValueColor) *TextColumn {
+	c.colors = append(c.colors, colors...)
+
+	return c
+}
+
+// Labels shows a label in place of each value that labels name, as
+// table.ValueLabel("published", "Live") gives it.
+func (c *TextColumn) Labels(labels ...schema.ValueLabel) *TextColumn {
+	c.labels = append(c.labels, labels...)
+
+	return c
+}
+
+// DateTime shows an instant's date and time in the page's locale and the
+// panel's time zone.
+func (c *TextColumn) DateTime() *TextColumn {
+	c.format = schema.DateFormatDateTime
+
+	return c
+}
+
+// Date shows a date, or an instant's date, in the page's locale.
+func (c *TextColumn) Date() *TextColumn {
+	c.format = schema.DateFormatDate
+
+	return c
+}
+
+// Since shows how long ago an instant was, such as "3 days ago".
+func (c *TextColumn) Since() *TextColumn {
+	c.format = schema.DateFormatSince
+
+	return c
+}
+
+// Placeholder sets the text of a cell without a value.
+func (c *TextColumn) Placeholder(placeholder string) *TextColumn {
+	c.placeholder = placeholder
+
+	return c
+}
+
+// Money shows a number as a sum of currency, an ISO 4217 code such as
+// "USD", in the page's locale, aligned to the cell's end.
+func (c *TextColumn) Money(currency string) *TextColumn {
+	if len(currency) != 3 || strings.ToUpper(currency) != currency {
+		c.problems = append(c.problems, fmt.Errorf("the currency %q isn't an ISO 4217 code, such as \"EUR\"", currency))
+	}
+	c.numeric = &schema.NumberFormat{Currency: new(currency)}
+
+	return c
+}
+
+// Numeric shows a number with decimalPlaces decimals in the page's locale,
+// aligned to the cell's end.
+func (c *TextColumn) Numeric(decimalPlaces int) *TextColumn {
+	c.numeric = &schema.NumberFormat{DecimalPlaces: new(decimalPlaces)}
+
+	return c
+}
+
+// Prefix shows text before the value.
+func (c *TextColumn) Prefix(prefix string) *TextColumn {
+	c.prefix = prefix
+
+	return c
+}
+
+// Suffix shows text after the value, such as a unit.
+func (c *TextColumn) Suffix(suffix string) *TextColumn {
+	c.suffix = suffix
+
+	return c
+}
+
+// List shows a list column's items one under the other.
+func (c *TextColumn) List() *TextColumn {
+	c.list = true
+
+	return c
+}
+
+// LimitList shows a list's first count items, and how many more it holds.
+func (c *TextColumn) LimitList(count int) *TextColumn {
+	c.list, c.limitList = true, count
+
+	return c
+}
+
+// Limit cuts the text after characters characters, with an ellipsis.
+func (c *TextColumn) Limit(characters int) *TextColumn {
+	c.limit = characters
+
+	return c
+}
+
+// Copyable adds a button that copies the value to the clipboard.
+func (c *TextColumn) Copyable() *TextColumn {
+	c.copyable = true
+
+	return c
+}
+
+// Color sets the color of every cell's text.
+func (c *TextColumn) Color(color schema.Color) *TextColumn {
+	c.color = color
+
+	return c
+}
+
+// Icon shows an icon before every cell's text.
+func (c *TextColumn) Icon(icon schema.Icon) *TextColumn {
+	c.icon = icon
+
+	return c
+}
+
+// Tooltip sets the tooltip of every cell.
+func (c *TextColumn) Tooltip(tooltip string) *TextColumn {
+	c.tooltip = tooltip
+
+	return c
+}
+
+// Default sets the value a cell shows when the record has none.
+func (c *TextColumn) Default(value any) *TextColumn {
+	c.defaultText = value
+
+	return c
+}
+
+func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
+	field, base, err := c.resolve(probe)
 	if err != nil {
-		return nil, err
+		return bound{}, err
 	}
-	label := c.label
-	if label == "" {
-		label = field.Label()
+	var problems []error
+	text := &schema.TextColumn{
+		ColumnBase: base,
+		Colors:     c.colors,
+		Labels:     c.labels,
+		Format:     c.format,
+		Numeric:    c.numeric,
+		Color:      c.color,
+		Icon:       c.icon,
+	}
+	if c.description != nil {
+		description, err := probe.Resolve(c.description)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("the %s column's description: %w", field.Column, err))
+		} else {
+			text.Description = new(description.Column)
+		}
+	}
+	if c.format != "" && !isMoment(field.Type) {
+		problems = append(problems, fmt.Errorf("the %s column shows a %s as a date, which only a time.Time or a date.Date column holds", field.Column, field.Type))
+	}
+	if c.numeric != nil && text.Alignment == "" {
+		text.Alignment = schema.AlignmentEnd
+	}
+	for _, color := range c.colors {
+		problems = append(problems, checkValues(field.Column, color.Value))
+	}
+	for _, label := range c.labels {
+		problems = append(problems, checkValues(field.Column, label.Value))
+	}
+	for value, set := range map[**bool]bool{
+		&text.Wrap:     c.wrap,
+		&text.Badge:    c.badge,
+		&text.List:     c.list,
+		&text.Copyable: c.copyable,
+	} {
+		if set {
+			*value = new(true)
+		}
+	}
+	for value, set := range map[**string]string{
+		&text.Placeholder: c.placeholder,
+		&text.Prefix:      c.prefix,
+		&text.Suffix:      c.suffix,
+		&text.Tooltip:     c.tooltip,
+	} {
+		if set != "" {
+			*value = new(set)
+		}
+	}
+	if c.lineClamp > 0 {
+		text.LineClamp = new(c.lineClamp)
+	}
+	if c.limitList > 0 {
+		text.LimitList = new(int64(c.limitList))
+	}
+	if c.limit > 0 {
+		text.Limit = new(int64(c.limit))
+	}
+	if c.defaultText != nil {
+		encoded, err := json.Marshal(c.defaultText)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("the %s column's default: %w", field.Column, err))
+		}
+		text.Default = encoded
 	}
 
-	return &schema.TextColumn{
-		ColumnBase: schema.ColumnBase{
-			Name:       field.Column,
-			Label:      label,
-			Sortable:   c.sortable,
-			Searchable: c.searchable,
-		},
-	}, nil
+	return bound{base: &text.ColumnBase, badge: c.badge, builtin: schema.BuiltinColumn{TextColumn: text}}, errors.Join(problems...)
+}
+
+// isMoment reports whether a column of type t holds an instant or a date.
+func isMoment(t reflect.Type) bool {
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+
+	return t == reflect.TypeFor[time.Time]() || t == reflect.TypeFor[date.Date]()
 }
