@@ -71,6 +71,11 @@ func (p *Probe) Model() string {
 	return p.value.Elem().Type().Name()
 }
 
+// Type returns the probe's model type.
+func (p *Probe) Type() reflect.Type {
+	return p.value.Elem().Type()
+}
+
 // Resolve returns the column that ptr, a pointer to a field of the probe,
 // names. It fails on a pointer outside the probe, to a field that is no
 // column (a db:"-" field, or a relation's model:"..." field), or to a column

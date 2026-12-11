@@ -13,6 +13,8 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
+
+	"halogenhq.dev/halogen/internal/bind"
 )
 
 //go:embed views
@@ -34,6 +36,7 @@ type Panel[U auth.Authenticatable] struct {
 	encryptHistory       bool
 	databaseTransactions bool
 	languages            languages[U]
+	formDefaults         bind.FormDefaults
 
 	// What Register sets up.
 	web      *laravel.Middleware
@@ -125,6 +128,58 @@ func (p *Panel[U]) DatabaseTransactions() *Panel[U] {
 	p.databaseTransactions = true
 
 	return p
+}
+
+// FormDefaults sets the settings that the panel gives the fields of its
+// forms, which a field's own setters override, such as pickers without
+// seconds:
+//
+//	panel.FormDefaults(halogen.NewFormDefaults().WithoutSeconds())
+//
+// Each request gets its panel's, so a resource that two panels share takes
+// each one's.
+func (p *Panel[U]) FormDefaults(defaults *FormDefaults) *Panel[U] {
+	p.formDefaults = defaults.settings
+
+	return p
+}
+
+// FormDefaults are the settings that a panel's forms give their fields: a
+// text field trims its value, a picker shows its seconds, and a field waits
+// for the form's submit to be validated, unless they say otherwise.
+type FormDefaults struct {
+	settings bind.FormDefaults
+}
+
+// NewFormDefaults returns the settings that a panel has unless it sets
+// others.
+func NewFormDefaults() *FormDefaults {
+	return &FormDefaults{}
+}
+
+// WithoutTrim keeps the whitespace at the start and end of a text field's
+// value, unless the field's Trim trims it.
+func (d *FormDefaults) WithoutTrim() *FormDefaults {
+	d.settings.WithoutTrim = true
+
+	return d
+}
+
+// WithoutSeconds leaves the seconds out of the date and time pickers, unless
+// a picker's Seconds shows them.
+func (d *FormDefaults) WithoutSeconds() *FormDefaults {
+	d.settings.WithoutSeconds = true
+
+	return d
+}
+
+// LiveValidation validates each field on the server once the user leaves
+// it after changing it, unless the field's WithoutLiveValidation says
+// otherwise.
+func (d *FormDefaults) LiveValidation() *FormDefaults {
+	d.settings.LiveValidation = true
+
+	return d
 }
 
 // Register installs the panel in an application: its routes, under its own

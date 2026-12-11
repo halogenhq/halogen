@@ -14,7 +14,7 @@ import (
 // the form's own route, and the form submits on the last step. The page keeps
 // the open step's key, the slug of its label, in the step query string.
 type Wizard struct {
-	placed[*Wizard]
+	layout[*Wizard]
 
 	steps         []*Step
 	skippableOn   []halogen.Operation
@@ -91,6 +91,7 @@ func (w *Wizard) bindWithin(probe *bind.Probe, outer visibility) (schema.Compone
 			problems = append(problems, err)
 			continue
 		}
+		gate(&child, step, shown)
 		children = append(children, child)
 		inputs = append(inputs, bound...)
 	}
@@ -114,7 +115,7 @@ func (w *Wizard) bindWithin(probe *bind.Probe, outer visibility) (schema.Compone
 // Step is one step of a [Wizard], which lays its components out in its own
 // columns, or else in the form's. A step that its conditions hide is skipped.
 type Step struct {
-	shown[*Step]
+	pane[*Step]
 
 	label       string
 	description string

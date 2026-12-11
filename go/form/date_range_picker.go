@@ -2,6 +2,7 @@ package form
 
 import (
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"go.laravel.com/validation"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -19,18 +21,21 @@ import (
 // and times, from its start to its end: a control over two pickers, each of
 // which writes its own column.
 type DateRangePicker struct {
-	start, end  *DateTimePicker
-	label       string
-	helperText  string
-	columnSpan  *schema.Responsive[schema.ColumnSpan]
-	columnStart *schema.Responsive[int]
-	columnOrder *schema.Responsive[int]
+	start, end    *DateTimePicker
+	label         string
+	labelKey      *i18n.Label
+	helperText    string
+	helperTextKey *i18n.Label
+	columnSpan    *schema.Responsive[schema.ColumnSpan]
+	columnStart   *schema.Responsive[int]
+	columnOrder   *schema.Responsive[int]
 }
 
 // NewDateRangePicker returns a range over the columns of start and end,
 // pointers to fields of the probe that the resource's form function
 // receives, which hold the same kind of moment. The end may not come before
-// the start, and a range of columns that aren't nullable requires both:
+// the start, a range of columns that aren't nullable requires both, and
+// one of nullable columns requires each end while the other is filled:
 //
 //	form.NewDateRangePicker(&m.StartsAt, &m.EndsAt).Label("When").MinutesStep(15)
 func NewDateRangePicker[S, E Moment](start *S, end *E) *DateRangePicker {
@@ -42,16 +47,18 @@ func (d *DateRangePicker) pickers() []*DateTimePicker {
 	return []*DateTimePicker{d.start, d.end}
 }
 
-// Label sets the range's label, which names its group of inputs.
-func (d *DateRangePicker) Label(label string) *DateRangePicker {
-	d.label = label
+// Label sets the range's label, which names its group of inputs: words, or
+// a catalog's label, which reads in the request's locale.
+func (d *DateRangePicker) Label[T i18n.Words](label T) *DateRangePicker {
+	d.label, d.labelKey = wordsOf(label)
 
 	return d
 }
 
-// HelperText sets the text under the inputs.
-func (d *DateRangePicker) HelperText(text string) *DateRangePicker {
-	d.helperText = text
+// HelperText sets the text under the inputs: words, or a catalog's label,
+// which reads in the request's locale.
+func (d *DateRangePicker) HelperText[T i18n.Words](text T) *DateRangePicker {
+	d.helperText, d.helperTextKey = wordsOf(text)
 
 	return d
 }
@@ -79,6 +86,24 @@ func (d *DateRangePicker) WithoutSeconds() *DateRangePicker {
 	for _, picker := range d.pickers() {
 		picker.WithoutSeconds()
 	}
+
+	return d
+}
+
+// Seconds picks the seconds of both ends too, even when the panel's
+// FormDefaults leave them out.
+func (d *DateRangePicker) Seconds() *DateRangePicker {
+	for _, picker := range d.pickers() {
+		picker.Seconds()
+	}
+
+	return d
+}
+
+// AfterDate requires a start after date, as [DateTimePicker.AfterDate]
+// does.
+func (d *DateRangePicker) AfterDate(date RelativeDate) *DateRangePicker {
+	d.start.AfterDate(date)
 
 	return d
 }
@@ -183,6 +208,14 @@ func (d *DateRangePicker) ColumnSpanFull() *DateRangePicker {
 	return d
 }
 
+// ResponsiveColumnSpan spans columns of the form's grid by the container's
+// size, as ColumnSpan does at every size.
+func (d *DateRangePicker) ResponsiveColumnSpan(span schema.Responsive[schema.ColumnSpan]) *DateRangePicker {
+	d.columnSpan = &span
+
+	return d
+}
+
 // ColumnStart starts the range at a column of the form's grid.
 func (d *DateRangePicker) ColumnStart(start schema.Responsive[int]) *DateRangePicker {
 	d.columnStart = &start
@@ -262,6 +295,12 @@ func (d *DateRangePicker) bind(probe *bind.Probe) (schema.Component, []bind.Inpu
 	}
 	end := &inputs[1]
 	end.Rules = append(slices.Clone(end.Rules), endsFromStart{start: columns[0].Column, label: inputs[0].Attribute})
+	for i, input := range inputs {
+		other := inputs[1-i]
+		if isNullable(input.Field.Type) {
+			inputs[i].Rules = append(slices.Clone(input.Rules), requiredWith{other: other.Field.Column, label: other.Attribute})
+		}
+	}
 	first := inputs[0]
 	rangePicker := &schema.DateRangePicker{
 		Children:    children,
@@ -279,6 +318,80 @@ func (d *DateRangePicker) bind(probe *bind.Probe) (schema.Component, []bind.Inpu
 	component, err := schema.ComponentOf(schema.BuiltinComponent{DateRangePicker: rangePicker})
 
 	return component, inputs, err
+}
+
+// bindWithin binds the range inside layouts whose visibility is outer, as
+// a field binds, with the texts that each request reads in its locale, and
+// each end's seconds by the panel's FormDefaults where it sets none.
+func (d *DateRangePicker) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
+	component, inputs, err := d.bind(probe)
+	if err != nil {
+		return component, inputs, err
+	}
+	if d.labelKey != nil || d.helperTextKey != nil {
+		label, helperText := d.labelKey, d.helperTextKey
+		outer.adjusting.mark(&component, bind.Adjustment{Props: func(ctx context.Context) (map[string]any, error) {
+			props := map[string]any{}
+			if label != nil {
+				props["label"] = label.Message(ctx)
+			}
+			if helperText != nil {
+				props["helperText"] = helperText.Message(ctx)
+			}
+			return props, nil
+		}})
+	}
+	if err := d.markEnds(&component, outer); err != nil {
+		return component, inputs, err
+	}
+
+	return shownWithin(component, inputs, outer)
+}
+
+// markEnds marks the ends of component, the bound range, whose seconds
+// follow the panel's FormDefaults.
+func (d *DateRangePicker) markEnds(component *schema.Component, outer visibility) error {
+	if !d.start.followsSeconds() {
+		return nil
+	}
+	var children []schema.Component
+	if err := json.Unmarshal(component.Props["children"], &children); err != nil {
+		return err
+	}
+	for i := range children {
+		outer.adjusting.mark(&children[i], bind.Adjustment{Props: func(ctx context.Context) (map[string]any, error) {
+			if bind.FormDefaultsOf(ctx).WithoutSeconds {
+				return map[string]any{"withoutSeconds": true}, nil
+			}
+			return nil, nil
+		}})
+	}
+	encoded, err := json.Marshal(children)
+	component.Props["children"] = encoded
+
+	return err
+}
+
+// requiredWith is the rule that a range's nullable end is filled while the
+// other end, the field other, is, as Laravel's required_with is, on the
+// server alone.
+type requiredWith struct {
+	other string
+	label string
+}
+
+// Validate fails on an empty end beside a filled one.
+func (r requiredWith) Validate(_ context.Context, field validation.Field) error {
+	if !field.Empty() || field.Other(r.other).Empty() {
+		return nil
+	}
+
+	return &validation.Failure{Rule: string(RuleKindRequired), Message: "The :attribute field is required when :values is present.", Replace: map[string]string{"values": r.label}}
+}
+
+// Implicit runs the rule on an empty end.
+func (requiredWith) Implicit() bool {
+	return true
 }
 
 // endsFromStart is the rule that a range's end isn't before its start, the

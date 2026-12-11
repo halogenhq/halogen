@@ -24,6 +24,7 @@ type Form struct {
 	columns         schema.Responsive[int]
 	maxWidth        schema.Width
 	tableOfContents bool
+	disabledWhen    *Expression
 }
 
 // Component is a part of a form: a field, such as a [TextInput], a layout
@@ -76,13 +77,27 @@ func (f *Form) TableOfContents() *Form {
 	return f
 }
 
+// DisabledWhen locks the form while expression holds over the record that
+// the edit page opens, such as an issue once it is sent: the page shows
+// every field read-only and offers no save, and an update writes none of
+// them. The create page, which has no record yet, never locks it.
+//
+//	form.New(...).DisabledWhen(form.Field(&i.Status).Eq(models.IssueStatusSent))
+func (f *Form) DisabledWhen(expression *Expression) *Form {
+	f.disabledWhen = expression
+
+	return f
+}
+
 // BindForm resolves the form's fields over probe, the value that the
 // resource's form function received. The panel calls it when it registers,
 // and fails with every field that isn't a column. Two fields may share a
 // column when no page writes it through both, such as a post's author that
 // a hidden field fills on create and a read-only select shows on edit.
 func (f *Form) BindForm(probe *bind.Probe) (bind.Form, error) {
-	components, inputs, err := bindChildren(probe, visibility{}, "the form", f.components)
+	adjusting := &adjusting{}
+	components, inputs, err := bindChildren(probe, visibility{adjusting: adjusting}, "the form", f.components)
+	adjustments, components, placeErr := adjusting.placed(components)
 	bound := bind.Form{
 		Schema: schema.Form{
 			Columns:         f.columns,
@@ -90,9 +105,18 @@ func (f *Form) BindForm(probe *bind.Probe) (bind.Form, error) {
 			MaxWidth:        f.maxWidth,
 			TableOfContents: flagOn(f.tableOfContents),
 		},
-		Inputs: inputs,
+		Inputs:      inputs,
+		Adjustments: adjustments,
 	}
-	problems := []error{err}
+	problems := []error{err, placeErr}
+	if f.disabledWhen != nil {
+		expr, err := f.disabledWhen.resolve(probe)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("the form's DisabledWhen: %w", err))
+		} else {
+			bound.DisabledWhen = &expr
+		}
+	}
 	for i, input := range inputs {
 		for _, other := range inputs[:i] {
 			if other.Field.Column == input.Field.Column && slices.ContainsFunc(saves, func(operation schema.Operation) bool {

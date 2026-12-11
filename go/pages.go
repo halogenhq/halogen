@@ -5,12 +5,15 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"net/http"
+	"strconv"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/schema"
@@ -107,6 +110,9 @@ func (pg *resourcePages[U]) recordModal(r *web.Request) *inertia.Prop {
 			return blank, err
 		}
 		blank.Record = &attributes
+		if blank.LockedForm, err = lockedFormOf(r, pg.resource, record); err != nil {
+			return blank, err
+		}
 		blank.OptionLabels, err = pg.optionLabels(r, record)
 
 		return blank, err
@@ -237,7 +243,7 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	resourceProp, err := pg.schemaProp(r)
+	resourceProp, err := pg.recordSchemaProp(r, record)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -344,9 +350,17 @@ func (pg *resourcePages[U]) failed(r *web.Request, err error) *web.Response {
 	status := web.StatusOf(err)
 	message := web.PublicMessage(r, err)
 	_, precognitive := precognitionOf(r)
+	tooMany, throttled := errors.AsType[*rate.TooManyAttemptsError](err)
 	switch {
 	case status == http.StatusUnprocessableEntity || precognitive:
 		return web.Fail(err)
+	case throttled:
+		seconds := strconv.FormatInt(int64(max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)), 10)
+		NewNotification(pg.panel.trans(r, "actions.throttled.title", nil)).
+			Body(pg.panel.trans(r, "actions.throttled.body", map[string]string{"seconds": seconds})).
+			Status(StatusDanger).
+			Send(r)
+		return web.Back()
 	case status == http.StatusNotFound:
 		message = pg.panel.trans(r, "resources.missing", nil)
 	case status >= http.StatusInternalServerError:
@@ -382,6 +396,45 @@ func (pg *resourcePages[U]) schemaProp(r *web.Request) (*inertia.Prop, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return onceSchema(declared)
+}
+
+// recordSchemaProp returns the edit page's schema prop: the resource's
+// schema, with the form that locks record when its form's DisabledWhen
+// holds over it.
+func (pg *resourcePages[U]) recordSchemaProp(r *web.Request, record any) (*inertia.Prop, error) {
+	declared, err := pg.resource.Declared(r)
+	if err != nil {
+		return nil, err
+	}
+	locked, err := lockedFormOf(r, pg.resource, record)
+	if err != nil {
+		return nil, err
+	}
+	if locked != nil {
+		declared.Form = *locked
+	}
+
+	return onceSchema(declared)
+}
+
+// lockedFormOf returns the form that locks record's edit page for the user
+// on ctx, or nil when the resource's form doesn't lock it.
+func lockedFormOf(ctx context.Context, resource AnyResource, record any) (*schema.Form, error) {
+	locking, ok := resource.(interface {
+		lockedForm(ctx context.Context, record any) (*schema.Form, error)
+	})
+	if !ok {
+		return nil, nil
+	}
+
+	return locking.lockedForm(ctx, record)
+}
+
+// onceSchema returns declared as a once prop under a key that changes with
+// it.
+func onceSchema(declared schema.Resource) (*inertia.Prop, error) {
 	encoded, err := json.Marshal(declared, json.Deterministic(true))
 	if err != nil {
 		return nil, err

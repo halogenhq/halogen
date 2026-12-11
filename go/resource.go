@@ -90,6 +90,8 @@ type Resource[M any, U auth.Authenticatable] struct {
 	routeKey     string
 	declared     schema.Resource
 	inputs       []bind.Input
+	adjustments  []bind.Adjustment
+	disabledWhen *schema.Expr
 	sortable     []string
 	searchable   []string
 	pageSizes    []int
@@ -495,6 +497,7 @@ func (r *Resource[M, U]) boot() []error {
 	}
 
 	r.inputs, r.sortable, r.searchable, r.pageSizes = form.Inputs, table.Sortable, table.Searchable, table.PageSizes
+	r.adjustments, r.disabledWhen = form.Adjustments, form.DisabledWhen
 	r.filters, r.tabs, r.cursor, r.counts = table.Filters, table.Tabs, table.Cursor, table.Counts
 	// The default sort's columns are the table's to sort by, as its sortable
 	// columns are.
@@ -630,17 +633,70 @@ func (r *Resource[M, U]) NavigationItem(base string) schema.NavigationItem {
 }
 
 // Declared returns the resource's schema as the user on ctx sees it:
-// without the fields that their VisibleFor hides, and with those that their
-// EditableFor locks read-only.
+// without the fields and the layouts that their VisibleFor hides, with the
+// fields that their EditableFor locks read-only, and with the texts and the
+// settings that the request gives the form, such as its labels in the
+// request's locale.
 func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) {
 	access, err := bind.ResolveAccess(ctx, r.inputs)
 	if err != nil {
 		return schema.Resource{}, err
 	}
 	declared := r.declared
-	declared.Form, err = bind.Defaults(ctx, r.inputs, access.Form(declared.Form))
+	declared.Form, err = r.formFor(ctx, access)
 
 	return declared, err
+}
+
+// formFor returns the resource's form for the request on ctx, as access,
+// the user's, shows its fields.
+func (r *Resource[M, U]) formFor(ctx context.Context, access bind.Access) (schema.Form, error) {
+	form, err := bind.Adjust(ctx, r.adjustments, r.declared.Form)
+	if err != nil {
+		return schema.Form{}, err
+	}
+
+	return bind.Defaults(ctx, r.inputs, access.Form(form))
+}
+
+// lockedForm returns the form of record's edit page for the user on ctx
+// while the form's DisabledWhen holds over the record, with every field
+// read-only and no save, or nil when it doesn't lock the record.
+func (r *Resource[M, U]) lockedForm(ctx context.Context, record any) (*schema.Form, error) {
+	stored, err := wireRecord(record)
+	if err != nil {
+		return nil, err
+	}
+	locked, err := r.isDisabledFor(stored)
+	if err != nil || !locked {
+		return nil, err
+	}
+	access, err := bind.ResolveAccess(ctx, r.inputs)
+	if err != nil {
+		return nil, err
+	}
+	form, err := r.formFor(ctx, access.LockAll(r.inputs))
+	form.Locked = new(true)
+
+	return &form, err
+}
+
+// isDisabledFor reports whether the form's DisabledWhen holds over stored,
+// the record that the edit page opens, as the browser reads its values.
+func (r *Resource[M, U]) isDisabledFor(stored schema.ResourceRecord) (bool, error) {
+	if r.disabledWhen == nil {
+		return false, nil
+	}
+	values := make(map[string]any, len(stored))
+	for column, value := range stored {
+		var decoded any
+		if err := json.Unmarshal(value, &decoded); err != nil {
+			return false, err
+		}
+		values[column] = decoded
+	}
+
+	return r.disabledWhen.Evaluate(values), nil
 }
 
 // fieldAccess returns what the user on ctx may do with the form's fields.

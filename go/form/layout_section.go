@@ -12,7 +12,7 @@ import (
 // it is Collapsible. It lays its components out in its own columns, or else
 // in the form's.
 type Section struct {
-	placed[*Section]
+	layout[*Section]
 
 	heading          string
 	description      string
@@ -166,7 +166,7 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 // Fieldset is a labelled group of components in a border, laid out in its
 // own columns: two, unless it sets others.
 type Fieldset struct {
-	placed[*Fieldset]
+	layout[*Fieldset]
 
 	label         string
 	columns       schema.Responsive[int]

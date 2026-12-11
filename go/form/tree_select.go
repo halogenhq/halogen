@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"slices"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -25,7 +24,7 @@ type TreeSelect struct {
 
 	expanded     bool
 	ignoreRecord bool
-	source       func(probe *bind.Probe, column bind.Field, ignoreRecord bool) (selectSource, error)
+	source       func(probe *bind.Probe, column bind.Field) (selectSource, error)
 	node         func() (func(ctx context.Context, key any) (any, bool, error), error)
 }
 
@@ -43,7 +42,7 @@ type TreeSelect struct {
 func NewTreeSelect[V, R any](field *V, relation **R, titleColumn, parentColumn string) *TreeSelect {
 	t := &TreeSelect{}
 	t.field = newField(t, field)
-	t.source = func(probe *bind.Probe, column bind.Field, ignoreRecord bool) (selectSource, error) {
+	t.source = func(probe *bind.Probe, column bind.Field) (selectSource, error) {
 		found, err := probe.Relation(relation)
 		if err != nil {
 			return selectSource{}, err
@@ -51,16 +50,19 @@ func NewTreeSelect[V, R any](field *V, relation **R, titleColumn, parentColumn s
 		if found.Kind != "belongs_to" || found.ForeignKey != column.Column {
 			return selectSource{}, fmt.Errorf("the %s tree select writes a belongs_to relationship's foreign key, which %s's %s isn't", column.Column, probe.Model(), found.Name)
 		}
+		if t.ignoreRecord && reflect.TypeFor[R]() != probe.Type() {
+			return selectSource{}, fmt.Errorf("the %s tree select leaves out the record being edited, which isn't among its options of another model, %s: drop IgnoreRecord", column.Column, reflect.TypeFor[R]())
+		}
 		records, err := bind.NewRecords[R](titleColumn)
 		if err != nil {
 			return selectSource{}, err
 		}
-		options, err := treeOptions[R](titleColumn, parentColumn, ignoreRecord)
+		options, err := treeOptions[R](titleColumn, parentColumn, t.ignoreRecord)
 		if err != nil {
 			return selectSource{}, err
 		}
 		relationship := &schema.Relationship{TitleAttribute: titleColumn, Preload: new(true)}
-		if ignoreRecord {
+		if t.ignoreRecord {
 			relationship.IgnoreRecord = new(true)
 		}
 
@@ -79,9 +81,10 @@ func NewTreeSelect[V, R any](field *V, relation **R, titleColumn, parentColumn s
 	return t
 }
 
-// IgnoreRecord leaves the record being edited out of the options, and
-// refuses a save that puts it under itself or under a record below it, as
-// a section can't sit inside itself.
+// IgnoreRecord leaves the record being edited out of the options, with the
+// records under it, so that a record can't sit under itself or under one of
+// its own, such as a category under its subcategory, and refuses a save that
+// puts it there. The related model must be the form's own.
 func (t *TreeSelect) IgnoreRecord() *TreeSelect {
 	t.ignoreRecord = true
 
@@ -102,7 +105,7 @@ func (t *TreeSelect) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 		return schema.Component{}, nil, err
 	}
 	var problems []error
-	source, err := t.source(probe, column, t.ignoreRecord)
+	source, err := t.source(probe, column)
 	if err != nil {
 		problems = append(problems, err)
 	}
@@ -134,13 +137,20 @@ func (t *TreeSelect) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 
 // treeOptions returns how the options of a tree of R's records are found:
 // each record shown by its titleColumn, under the record whose key its
-// parentColumn holds, in the title's order, without the record being
-// edited when ignoreRecord.
+// parentColumn holds, in the title's order, without the record that the
+// query edits when ignoreRecord. An option under a record that the options
+// leave out names it as its parent all the same, so that the renderer leaves
+// it out too.
 func treeOptions[R any](titleColumn, parentColumn string, ignoreRecord bool) (func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error), error) {
 	t := reflect.TypeFor[R]()
 	key, err := model.KeyField(t)
 	if err != nil {
 		return nil, err
+	}
+	routed := key.Index
+	routeKey := ""
+	if named, ok := any(new(R)).(interface{ RouteKeyName() string }); ok {
+		routeKey = named.RouteKeyName()
 	}
 	var title, parent []int
 	for _, field := range db.Fields(t) {
@@ -149,6 +159,9 @@ func treeOptions[R any](titleColumn, parentColumn string, ignoreRecord bool) (fu
 			title = field.Index
 		case parentColumn:
 			parent = field.Index
+		}
+		if routeKey != "" && field.Column == routeKey {
+			routed = field.Index
 		}
 	}
 	if title == nil || parent == nil {
@@ -164,31 +177,28 @@ func treeOptions[R any](titleColumn, parentColumn string, ignoreRecord bool) (fu
 		if err != nil {
 			return nil, err
 		}
-		if ignoreRecord && query.Record != "" {
-			found = slices.DeleteFunc(found, func(record R) bool {
-				key, err := model.RouteKey(&record, "")
-				return err == nil && fmt.Sprint(key) == query.Record
-			})
-		}
-		options := make([]schema.SelectOption, len(found))
-		keys := make([]string, len(found))
+		options := make([]schema.SelectOption, 0, len(found))
 		for i := range found {
 			record := reflect.ValueOf(&found[i]).Elem()
-			keys[i] = fmt.Sprint(record.FieldByIndex(key.Index).Interface())
-			options[i] = schema.SelectOption{Value: keys[i], Label: fmt.Sprint(record.FieldByIndex(title).Interface())}
-		}
-		for i := range found {
-			above := reflect.ValueOf(&found[i]).Elem().FieldByIndex(parent)
+			if ignoreRecord && query.Record != "" && fmt.Sprint(record.FieldByIndex(routed).Interface()) == query.Record {
+				continue
+			}
+			option := schema.SelectOption{
+				Value: fmt.Sprint(record.FieldByIndex(key.Index).Interface()),
+				Label: fmt.Sprint(record.FieldByIndex(title).Interface()),
+			}
+			above := record.FieldByIndex(parent)
 			if above.Kind() == reflect.Pointer {
 				if above.IsNil() {
+					options = append(options, option)
 					continue
 				}
 				above = above.Elem()
 			}
-			// A parent out of the options, or the record itself, leaves it at the root.
-			if text := fmt.Sprint(above.Interface()); text != keys[i] && slices.Contains(keys, text) {
-				options[i].Parent = new(text)
+			if !above.IsZero() {
+				option.Parent = new(fmt.Sprint(above.Interface()))
 			}
+			options = append(options, option)
 		}
 		return options, nil
 	}, nil

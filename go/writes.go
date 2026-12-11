@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/event"
 	"go.laravel.com/model"
+	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -435,6 +436,15 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 			return written{}, err
 		}
 	}
+	if operation == OperationEdit {
+		locked, err := r.isDisabledFor(stored)
+		if err != nil {
+			return written{}, err
+		}
+		if locked {
+			access = access.LockAll(r.inputs)
+		}
+	}
 	var defaults map[int]jsontext.Value
 	if operation == OperationCreate {
 		if defaults, err = r.defaults(req, input); err != nil {
@@ -451,7 +461,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 		var invalid validation.Errors
 		for _, column := range unsettled {
 			if field, ok := r.input(column, operation); ok && (!precognitive || precognition.validates(column)) {
-				invalid.Add(column, fmt.Sprintf("The %s field's expressions never settle.", field.Attribute))
+				invalid.Add(column, fmt.Sprintf("The %s field's expressions never settle.", field.AttributeIn(req)))
 			}
 		}
 		return written{}, &web.InputError{Fields: invalid}
@@ -493,7 +503,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 			}
 			own = append(own, rules...)
 		}
-		rules = append(rules, fieldRules{field: wire.Elem().Field(i).Addr().Interface(), rules: withMessages(own, field.Messages), label: field.Attribute})
+		rules = append(rules, fieldRules{field: wire.Elem().Field(i).Addr().Interface(), rules: withMessages(own, field.Messages), label: field.AttributeIn(req)})
 		if sent || operation == OperationCreate {
 			inputs = append(inputs, i)
 		}
@@ -512,6 +522,9 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 	if precognitive {
 		return written{}, errPrecognitionValid
 	}
+	if err := checkCurrentPasswords(req, validated, input); err != nil {
+		return written{}, err
+	}
 	for _, i := range defaulted {
 		if err := json.Unmarshal(defaults[i], wire.Elem().Field(i).Addr().Interface()); err != nil {
 			return written{}, fmt.Errorf("halogen: the default of the %s resource's %s field: %w", r.labels.Slug, r.inputs[i].Field.Column, err)
@@ -523,6 +536,8 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 		field, value := r.inputs[i], wire.Elem().Field(i)
 		column := result.scratch.Elem().FieldByIndex(field.Field.Index)
 		switch {
+		case field.CurrentPassword:
+			continue
 		case field.Link != nil:
 			result.links = append(result.links, linked{field: field.Field.Column, link: field.Link, keys: value.Interface().([]string)})
 			continue
@@ -537,6 +552,37 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 	}
 
 	return result, nil
+}
+
+// currentPasswordLimit is how many current passwords a user may try a
+// minute in a panel.
+var currentPasswordLimit = rate.PerMinute(5)
+
+// checkCurrentPasswords checks each filled field of fields that takes the
+// user's current password against their hash, five tries a minute under
+// the user's counter in the panel, and fails on the field of a wrong one. A
+// user over the limit gets the limit's error, whose page answers with a
+// toast.
+func checkCurrentPasswords(req *web.Request, fields []bind.Input, input map[string]any) error {
+	var invalid validation.Errors
+	for _, field := range fields {
+		password, _ := input[field.Field.Column].(string)
+		if !field.CurrentPassword || password == "" {
+			continue
+		}
+		if _, err := rate.Attempt(req, "halogen.password:"+panelOf(req)+"|"+auth.ID(req), currentPasswordLimit); err != nil {
+			return err
+		}
+		if !auth.CheckPassword(req, password) {
+			// Laravel for Go's wording of its own current password rule.
+			invalid.Add(field.Field.Column, "The password is incorrect.")
+		}
+	}
+	if len(invalid) == 0 {
+		return nil
+	}
+
+	return &web.InputError{Fields: invalid}
 }
 
 // wireOf returns a scratch value that a request's input binds to: a struct
@@ -561,9 +607,10 @@ func wireOf(inputs []bind.Input, operation Operation) reflect.Value {
 }
 
 // clean has req clean the values of the fields that operation's page
-// writes, as each field cleans its text, before anything reads them.
+// writes, as each field cleans its text, before anything reads them: a
+// field's value, or each item of a list's, as a tags input's.
 func (r *Resource[M, U]) clean(req *web.Request, operation Operation) {
-	cleaners := map[string]func(any) any{}
+	cleaners := map[string]func(context.Context, any) any{}
 	for _, input := range r.inputs {
 		if input.Clean != nil && input.Writes(operation) {
 			cleaners[input.Field.Column] = input.Clean
@@ -573,8 +620,9 @@ func (r *Resource[M, U]) clean(req *web.Request, operation Operation) {
 		return
 	}
 	req.Transform(func(key string, value any) any {
-		if clean, ok := cleaners[key]; ok {
-			return clean(value)
+		column, _, _ := strings.Cut(key, ".")
+		if clean, ok := cleaners[column]; ok {
+			return clean(req, value)
 		}
 
 		return value
@@ -660,7 +708,7 @@ func (r *Resource[M, U]) checkDependentOptions(ctx context.Context, inputs []bin
 			if custom, ok := field.Messages["in"]; ok {
 				message = custom
 			}
-			invalid.Add(field.Field.Column, strings.ReplaceAll(message, ":attribute", field.Attribute))
+			invalid.Add(field.Field.Column, strings.ReplaceAll(message, ":attribute", field.AttributeIn(ctx)))
 		}
 	}
 	if len(invalid) > 0 {

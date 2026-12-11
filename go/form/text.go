@@ -1,29 +1,35 @@
 package form
 
-import "strings"
+import (
+	"context"
+	"strings"
+
+	"halogenhq.dev/halogen/internal/bind"
+)
 
 // textCleaning is how a text field cleans its text before the form
 // validates it: without the characters that it strips, and without the
-// whitespace at its start and end unless it keeps it.
+// whitespace at its start and end unless it keeps it, as it says or else as
+// the panel's FormDefaults do.
 type textCleaning[F any] struct {
-	self      F
-	keepSpace bool
-	strip     []string
+	self  F
+	trim  *bool
+	strip []string
 }
 
 // Trim removes the whitespace at the start and end of the text before the
-// form validates it, which a text field does unless told otherwise, so this
-// only undoes WithoutTrim.
+// form validates it, which a text field does unless its panel's
+// FormDefaults say WithoutTrim.
 func (c *textCleaning[F]) Trim() F {
-	c.keepSpace = false
+	c.trim = new(true)
 
 	return c.self
 }
 
-// WithoutTrim keeps the whitespace at the start and end of the text, which
-// a text field trims unless told otherwise.
+// WithoutTrim keeps the whitespace at the start and end of the text,
+// whatever the panel's FormDefaults say.
 func (c *textCleaning[F]) WithoutTrim() F {
-	c.keepSpace = true
+	c.trim = new(false)
 
 	return c.self
 }
@@ -37,20 +43,24 @@ func (c *textCleaning[F]) StripCharacters(characters ...string) F {
 	return c.self
 }
 
-// cleaner returns what the field makes of a submitted value: a text without
-// the characters it strips and, unless it keeps it or is a password's, the
-// whitespace at its ends. A nullable column's text that nothing is left of
-// is nil, as the browser sends an empty one.
-func (c *textCleaning[F]) cleaner(nullable, password bool) func(value any) any {
-	trim := !c.keepSpace && !password
-	if !trim && len(c.strip) == 0 {
+// cleaner returns what the field makes of a submitted text for the request
+// on ctx: without the characters it strips and, when it trims, the
+// whitespace at its ends, which a password's never loses. A nullable
+// column's text that nothing is left of is nil, as the browser sends an
+// empty one.
+func (c *textCleaning[F]) cleaner(nullable, password bool) func(ctx context.Context, value any) any {
+	if (password || (c.trim != nil && !*c.trim)) && len(c.strip) == 0 {
 		return nil
 	}
-	strip := c.strip
+	strip, own := c.strip, c.trim
 
-	return func(value any) any {
+	return func(ctx context.Context, value any) any {
 		text, ok := value.(string)
 		if !ok {
+			return value
+		}
+		trim := !password && (own == nil && !bind.FormDefaultsOf(ctx).WithoutTrim || own != nil && *own)
+		if !trim && len(strip) == 0 {
 			return value
 		}
 		for _, characters := range strip {
