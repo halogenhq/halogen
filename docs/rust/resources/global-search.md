@@ -10,7 +10,6 @@ related:
 prerequisites:
   - resources
 filament: Global search
-roadmap: [P12]
 ---
 
 Let users find records, and anything else your application can search, from any panel page through the command palette.
@@ -369,22 +368,58 @@ Debounce defaults to 500 milliseconds and can't exceed five seconds. An empty li
 
 ## Include nested records
 
-Declare search attributes on the nested resource:
+Declare searchable attributes on a [nested resource](nested-resources.md) as on any other:
 
-```rust,ignore {title="src/admin/resources/order_items.rs"}
+```rust,standalone_crate {title="src/admin/resources/order_items.rs"}
+# use app::*;
+use halogen::form::{Form, TextInput};
+use halogen::i18n::Label;
+use halogen::table::{Table, TextColumn};
+use laravel::db::Builder;
+
+use crate::admin::resources::OrderResource;
+use crate::models::{OrderItem, OrderItemPolicy, Product};
+
 #[halogen::resource(
     model = OrderItem,
     policy = OrderItemPolicy,
     parent = OrderResource,
     parent_relationship = OrderItem::order,
+    navigation_label = "Items",
     globally_searchable_attributes = [(OrderItem::product, Product::name)]
 )]
 impl OrderItemResource {
-    // ...
+    fn modify_global_search_query(
+        query: Builder<OrderItem>,
+        _search: &str,
+    ) -> Builder<OrderItem> {
+        query.with(OrderItem::product)
+    }
+
+    fn global_search_result_title(item: &OrderItem) -> String {
+        item.product.name.clone()
+    }
+
+    fn global_search_result_details(item: &OrderItem) -> Vec<(Label, String)> {
+        vec![("Order".into(), format!("#{}", item.order.number))]
+    }
+
+    fn form(form: Form<OrderItem>) -> Form<OrderItem> {
+        form.components((TextInput::new(OrderItem::quantity).required().min_value(1),))
+    }
+
+    fn table(table: Table<OrderItem>) -> Table<OrderItem> {
+        table.columns((
+            TextColumn::relationship(OrderItem::product, Product::name).label("Product"),
+        ))
+    }
 }
+# fn main() {}
 ```
 
-Nested search joins the parent's scope and needs the parent's View access. An inaccessible or missing parent excludes its children, and links keep the matching parent's path.
+The search finds the records under the parent records that the user reaches through the parent's resource, the panel's resource of the parent model, in its tenant and query scope. A result's parent must pass the check that every nested page makes: the parent's policy lets the user view it, or update it when the parent's resource has no View page. A record whose parent fails it is left out, and the child's own view or update check follows, as for any result.
+
+The search loads each result's parent record, so the details read it without another query, and the result links under it, as in `/admin/orders/10263/order-items/4/edit`.
 
 ## Test inclusion and exclusion
 
@@ -418,10 +453,11 @@ async fn the_team_finds_an_order_by_its_customer(
 }
 ```
 
-Use the missing-result and missing-group assertions for denied users. A listed record may still be absent from search when its record ability or a searchable column's visibility is denied, and slow queries also leave groups out, so read the logs before widening access. `assert_global_search_provider_results("handbook", &["Shipping rates"])` checks a provider's group by its titles, and a plugin's tests stand in for a provider with `FakeGlobalSearchProvider`, which answers with fixed results and records each search.
+Use the missing-result and missing-group assertions for denied users. A listed record may still be absent from search when its record ability or a searchable column's visibility is denied, and slow queries also leave groups out, so read the logs before widening access. The URL assertion compares the end of the result's link, from the resource's slug on, so it checks a nested record's page without its parent's part; read the group's results to check the parent's. `assert_global_search_provider_results("handbook", &["Shipping rates"])` checks a provider's group by its titles, and a plugin's tests stand in for a provider with `FakeGlobalSearchProvider`, which answers with fixed results and records each search.
 
 ## See also
 
 - Reference: [Resource definition](definition.md)
+- How-to: [Nest a resource under its parent](nested-resources.md)
 - Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

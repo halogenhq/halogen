@@ -219,7 +219,7 @@ const CAPABILITIES: [Capability; 13] = [
     Capability::of(
         "global_search",
         "ResourceGlobalSearch",
-        &["global_search_sort", "search"],
+        &["global_search_sort", "search", "search_nested"],
     )
     .optional(),
     Capability {

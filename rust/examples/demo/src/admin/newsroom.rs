@@ -21,4 +21,6 @@ pub enum Newsroom {
     Online,
     #[key("search.date")]
     Date,
+    #[key("search.meetup")]
+    Meetup,
 }
