@@ -714,6 +714,10 @@
       "phase": "P70"
     },
     {
+      "page": "tables/client-side",
+      "phase": "P70"
+    },
+    {
       "page": "tables/color-column",
       "phase": "P70"
     },
@@ -823,6 +827,10 @@
     },
     {
       "page": "tables/text-column",
+      "phase": "P70"
+    },
+    {
+      "page": "tables/text-formatting",
       "phase": "P70"
     },
     {

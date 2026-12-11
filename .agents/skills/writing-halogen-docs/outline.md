@@ -535,8 +535,6 @@ pages/index
 forms/form-state
 forms/validation-rules
 layouts/index
-tables/client-side
-tables/text-formatting
 users-and-access/password-reset
 users-and-access/email-verification
 tenancy/set-up
