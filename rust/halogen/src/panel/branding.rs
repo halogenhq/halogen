@@ -14,6 +14,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Names the panel in the sidebar and the page titles. It defaults to the application's name,
     /// `APP_NAME`, as the panel reads it from the configuration when it registers.
     pub fn brand_name(mut self, brand_name: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("brand_name");
         self.brand_name = Some(brand_name.into());
         self
     }
@@ -21,24 +22,28 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Shows the logo at `url`, such as `/images/logo.svg`, instead of the brand name in the sidebar and
     /// on the login page. The brand name stays its text alternative and the page titles' suffix.
     pub fn brand_logo(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("brand_logo");
         self.branding.logo = Some(url.into());
         self
     }
 
     /// Shows the logo at `url` in dark mode instead of the [`brand_logo`](Self::brand_logo).
     pub fn dark_mode_brand_logo(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("dark_mode_brand_logo");
         self.branding.dark_mode_logo = Some(url.into());
         self
     }
 
     /// The logo's height, a CSS length such as `2rem`. It defaults to `1.5rem`.
     pub fn brand_logo_height(mut self, height: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("brand_logo_height");
         self.branding.logo_height = Some(height.into());
         self
     }
 
     /// The icon that browsers show in the panel's tabs, at `url`, such as `/favicon.svg`.
     pub fn favicon(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("favicon");
         self.branding.favicon = Some(url.into());
         self
     }
@@ -46,6 +51,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Replaces some of the theme's colors, such as the primary color, each derived from one brand
     /// color into its light and dark shades.
     pub fn colors(mut self, colors: Colors) -> Self {
+        self.checks.sets("colors");
         self.branding.colors = colors;
         self
     }
@@ -67,6 +73,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// [`Renderer::STYLESHEET`]: crate::Renderer::STYLESHEET
     pub fn theme(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("theme");
         let theme = HostTheme::new(url.into());
         if let Some(problem) = theme.problem() {
             self.checks.problem(problem);

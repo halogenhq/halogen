@@ -72,6 +72,9 @@ pub(crate) struct BootChecks {
     /// plugins', as `(owner, component, props)`: those of its custom fields, columns and entries, and
     /// of its render hooks whose props are set once.
     props: Vec<(String, String, Value)>,
+    /// The settings of one value that the builder set, each with the plugin that set it first, or
+    /// `None` for the host.
+    settings: Vec<(&'static str, Option<&'static str>)>,
 }
 
 /// What the plugin that is registering has added so far.
@@ -231,6 +234,31 @@ impl BootChecks {
 
     /// Notes a problem of the panel's own configuration.
     pub(crate) fn problem(&mut self, problem: String) {
+        self.problems.push(problem);
+    }
+
+    /// Notes that the builder sets `setting`, a setting of one value such as `density`, which a plugin
+    /// may set only when neither the host nor another plugin did: plugins register after the host's
+    /// builder, so the plugin's value would replace the host's.
+    pub(crate) fn sets(&mut self, setting: &'static str) {
+        let plugin = self.plugin.as_ref().map(|plugin| plugin.id);
+        let Some((_, first)) = self.settings.iter().find(|(other, _)| *other == setting) else {
+            self.settings.push((setting, plugin));
+            return;
+        };
+        if plugin.is_none() || *first == plugin {
+            return;
+        }
+        let problem = match first {
+            None => format!(
+                "it sets `{setting}`, which the panel sets as well: keep one, by dropping the panel's or by \
+                 configuring the plugin without its own"
+            ),
+            Some(other) => format!(
+                "it sets `{setting}`, which the `{other}` plugin sets as well: keep one, by configuring one plugin \
+                 without its own"
+            ),
+        };
         self.problems.push(problem);
     }
 
@@ -568,7 +596,7 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
                     .and_then(|theme| theme.file_problem(&config.app)),
             );
         }
-        problems.extend(self.multi_factor_authentication_problem());
+        problems.extend(self.multi_factor_authentication_problems());
         problems.extend(self.ai_problems());
         problems.extend(self.tenancy_problems());
         problems.extend(crate::tenancy::ownership::panel_problems(self));

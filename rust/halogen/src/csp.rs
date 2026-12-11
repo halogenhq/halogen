@@ -86,7 +86,7 @@ enum Reports {
 /// that the renderer adds as it runs, UI SDK's among them, read the nonce from the page's
 /// `<meta property="csp-nonce">`. Only `style` attributes, which the components set to place and
 /// size what they show, keep `'unsafe-inline'`.
-/// Add the origins that the host's own content needs with
+/// Add the origins that the host's own content needs, and a plugin's, with
 /// [`Panel::content_security_policy`](crate::Panel::content_security_policy):
 ///
 /// ```ignore
@@ -179,6 +179,28 @@ impl ContentSecurityPolicy {
                     .strip_prefix(source)
                     .is_some_and(|rest| rest.starts_with(['/', '?', '#']))
         })
+    }
+
+    /// Whether the policy allows every source that `earlier` allows.
+    pub(crate) fn keeps_sources_of(&self, earlier: &Self) -> bool {
+        earlier.sources.iter().all(|(directive, sources)| {
+            let kept = self.sources.get(directive);
+            sources
+                .iter()
+                .all(|source| kept.is_some_and(|kept| kept.contains(source)))
+        })
+    }
+
+    /// The settings of one value that differ from `earlier`'s: where the reports go, and whether the
+    /// policy only reports.
+    pub(crate) fn changed_settings(&self, earlier: &Self) -> Vec<&'static str> {
+        [
+            (self.reports != earlier.reports).then_some("ContentSecurityPolicy::report_to"),
+            (self.is_report_only != earlier.is_report_only).then_some("ContentSecurityPolicy::report_only"),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
 
     /// Whether the policy reports to the panel's own route, which the panel then registers.

@@ -69,7 +69,30 @@ pub struct MultiFactorAuthentication<U> {
 /// A provider of the host's or a plugin's own, with the actions that manage it.
 pub(crate) struct HostedProvider<U> {
     pub(crate) provider: Arc<dyn MultiFactorAuthenticationProvider<U>>,
-    pub(crate) actions: Vec<MenuAction<U>>,
+    pub(crate) actions: Arc<[MenuAction<U>]>,
+}
+
+impl<U> Clone for HostedProvider<U> {
+    fn clone(&self) -> Self {
+        Self {
+            provider: Arc::clone(&self.provider),
+            actions: Arc::clone(&self.actions),
+        }
+    }
+}
+
+impl<U> Clone for MultiFactorAuthentication<U> {
+    fn clone(&self) -> Self {
+        Self {
+            providers: self.providers.clone(),
+            app: self.app.clone(),
+            email: self.email.clone(),
+            #[cfg(feature = "passkeys")]
+            passkeys: self.passkeys.clone(),
+            required: self.required.clone(),
+            hosted: self.hosted.clone(),
+        }
+    }
 }
 
 impl<U> std::fmt::Debug for MultiFactorAuthentication<U> {
@@ -143,7 +166,7 @@ impl<U: Authenticatable> MultiFactorAuthentication<U> {
     pub fn provider(mut self, provider: impl MultiFactorAuthenticationProvider<U>) -> Self {
         let provider: Arc<dyn MultiFactorAuthenticationProvider<U>> = Arc::new(provider);
         self.hosted.push(HostedProvider {
-            actions: provider.actions(ProviderActions::new()).actions,
+            actions: provider.actions(ProviderActions::new()).actions.into(),
             provider: Arc::clone(&provider),
         });
         self.providers.push(provider);
@@ -237,7 +260,7 @@ impl<U: PanelUser> MultiFactorAuthentication<U> {
         let mut providers = Vec::with_capacity(self.hosted.len());
         for hosted in &self.hosted {
             let mut actions = Vec::new();
-            for action in &hosted.actions {
+            for action in hosted.actions.iter() {
                 actions.extend(action.to_schema_for(user).await?);
             }
             let id = hosted.provider.id();
@@ -371,6 +394,12 @@ impl<U: HasAppAuthentication> AppManagement<U> for AppAuthentication<U> {
 /// which the user type's bounds allow.
 pub(crate) struct EmailManagement<U> {
     pub(crate) enable: for<'a> fn(&'a mut U) -> BoxFuture<'a, ()>,
+}
+
+impl<U> Clone for EmailManagement<U> {
+    fn clone(&self) -> Self {
+        Self { enable: self.enable }
+    }
 }
 
 /// What the profile's management of passkeys needs of a panel's

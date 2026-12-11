@@ -22,6 +22,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// [`translations`](Self::translations), or the panel fails to boot. `<html lang dir>` follows the
     /// locale, and the catalog's `layout.direction` message sets the direction, `ltr` or `rtl`.
     pub fn locale(mut self, locale: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("locale");
         self.locale = locale.into();
         self
     }
@@ -40,6 +41,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     where
         F: Fn(&Request, Option<&U>) -> Option<String> + Send + Sync + 'static,
     {
+        self.checks.sets("locale_with");
         self.locale_resolver = Some(Arc::new(resolve));
         self
     }
@@ -90,6 +92,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     where
         F: for<'a> Fn(&'a U, &'a str) -> BoxFuture<'a, ()> + Send + Sync + 'static,
     {
+        self.checks.sets("on_locale_changed");
         self.locale_changed = Some(Arc::new(save));
         self
     }
@@ -128,6 +131,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// The panel fails to boot when `zone` isn't a zone of the IANA database.
     pub fn timezone(mut self, zone: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("timezone");
         let zone = zone.into();
         if let Some(problem) = i18n::zone_problem(&zone) {
             self.checks.problem(format!("the panel's time zone: {problem}"));
@@ -149,6 +153,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     where
         F: Fn(&U) -> Option<String> + Send + Sync + 'static,
     {
+        self.checks.sets("timezone_with");
         self.timezone_resolver = Some(Arc::new(resolve));
         self
     }
@@ -164,6 +169,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// The panel fails to boot when `locale` isn't a BCP 47 language tag, such as `vi_VN`.
     pub fn formatting_locale(mut self, locale: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("formatting_locale");
         let locale = locale.into();
         if let Some(problem) = i18n::tag_problem(&locale) {
             self.checks.problem(format!("the panel's formatting locale: {problem}"));
@@ -184,6 +190,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     where
         F: Fn(&Request, Option<&U>) -> Option<String> + Send + Sync + 'static,
     {
+        self.checks.sets("formatting_locale_with");
         self.formatting_locale_resolver = Some(Arc::new(resolve));
         self
     }

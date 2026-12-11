@@ -314,13 +314,30 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
     }
 
     /// What keeps the panel's multi-factor authentication from working: a panel without a
-    /// [`profile`](Self::profile) has nowhere to turn a provider on.
-    pub(crate) fn multi_factor_authentication_problem(&self) -> Option<String> {
-        (self.multi_factor_authentication.is_some() && self.profile.is_none()).then(|| {
-            "it has multi-factor authentication but no profile, where users turn it on and off: add one with \
-             `.profile::<EditProfile>()`"
-                .to_owned()
-        })
+    /// [`profile`](Self::profile) has nowhere to turn a provider on, and the challenge can't tell two
+    /// providers of one ID apart, the host's and a plugin's among them.
+    pub(crate) fn multi_factor_authentication_problems(&self) -> Vec<String> {
+        let Some(multi_factor_authentication) = &self.multi_factor_authentication else {
+            return Vec::new();
+        };
+        let mut problems: Vec<String> = multi_factor_authentication
+            .duplicate_ids()
+            .into_iter()
+            .map(|id| {
+                format!(
+                    "its multi-factor authentication has two providers with the ID `{id}`, which the challenge \
+                     can't tell apart: give each its own"
+                )
+            })
+            .collect();
+        if self.profile.is_none() {
+            problems.push(
+                "it has multi-factor authentication but no profile, where users turn it on and off: add one with \
+                 `.profile::<EditProfile>()`"
+                    .to_owned(),
+            );
+        }
+        problems
     }
 
     /// Whether `page` is the user's [`profile`](Self::profile).

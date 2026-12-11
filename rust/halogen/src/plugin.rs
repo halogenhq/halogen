@@ -56,7 +56,8 @@
 //! final, so that each one receives its section. Its boot then fails, naming the plugin, when the
 //! plugin was built for another schema version, or one of its asset modules for another version
 //! than the plugin says, when two plugins share an ID, when one of its slugs is another resource's
-//! or page's, and when it renders a component that none of its asset modules lists.
+//! or page's, when it renders a component that none of its asset modules lists, and when it sets a
+//! setting of one value, such as the density, that the host or another plugin set.
 //! [`assert_plugin_conforms`](crate::testing::assert_plugin_conforms) runs the same checks in a
 //! test. Once booted, the plugin's pages, handlers, hooks and jobs read the value that the
 //! request's panel added with [`plugin`].
@@ -140,7 +141,13 @@ pub trait Plugin<U, P: PanelId = Admin>: Send + Sync + 'static {
     }
 
     /// Adds the plugin's resources, pages, navigation items, render hooks and asset modules to
-    /// `panel`, with the panel's own builder methods.
+    /// `panel`, with the panel's own builder methods, after the host's builder. A plugin adds to the
+    /// host's settings with the setters that add, such as
+    /// [`navigation_group`](Panel::navigation_group),
+    /// [`multi_factor_authentication_provider`](Panel::multi_factor_authentication_provider) and
+    /// [`content_security_policy`](Panel::content_security_policy), and sets a setting of one value,
+    /// such as [`density`](Panel::density), only where the host leaves it: the panel fails to boot,
+    /// naming the plugin, when the host or another plugin set it too.
     fn register(&self, panel: Panel<U, P>, config: &Self::Config) -> Panel<U, P>;
 
     /// Runs once the application boots, after the panel's boot check passed, with the panel as its

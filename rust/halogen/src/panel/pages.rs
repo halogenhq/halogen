@@ -40,6 +40,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// `create_page_redirect` hook overrides it, and "Create & create another" returns to the create
     /// page.
     pub fn resource_create_page_redirect(mut self, page: RedirectPage) -> Self {
+        self.checks.sets("resource_create_page_redirect");
         self.create_page_redirect = page;
         self
     }
@@ -48,6 +49,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// [`resource_create_page_redirect`](Self::resource_create_page_redirect) sets the create page's.
     /// A resource's own `edit_page_redirect` hook overrides it.
     pub fn resource_edit_page_redirect(mut self, page: RedirectPage) -> Self {
+        self.checks.sets("resource_edit_page_redirect");
         self.edit_page_redirect = page;
         self
     }
@@ -183,6 +185,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// The panel fails to boot as with [`page`](Self::page).
     pub fn profile<P: Page<User = U>>(mut self) -> Self {
+        self.checks.sets("profile");
         self = self.page::<P>();
         self.profile = Some(Profile {
             page: TypeId::of::<P>(),
@@ -256,6 +259,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// which [`home_url_with`](Self::home_url_with) takes. The panel fails to boot when a dashboard
     /// is its home page.
     pub fn home_url(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.checks.sets("home_url");
         self.home_url = Some(HomeUrl::Url(url.into()));
         self
     }
@@ -275,6 +279,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     where
         F: Fn(&U) -> laravel::Result<String> + Send + Sync + 'static,
     {
+        self.checks.sets("home_url");
         self.home_url = Some(HomeUrl::Callback(Arc::new(url)));
         self
     }

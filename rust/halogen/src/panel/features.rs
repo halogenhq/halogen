@@ -38,6 +38,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// [`database_notifications_polling_interval`](Self::database_notifications_polling_interval)
     /// sets another interval.
     pub fn database_notifications<S: DatabaseNotificationStore<U>>(mut self) -> Self {
+        self.checks.sets("database_notifications");
         self.database_notifications = Some(store::of::<S, U>());
         self
     }
@@ -46,6 +47,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// [`database_notifications`](Self::database_notifications). It defaults to 30 seconds. The panel
     /// fails to boot when `interval` is shorter than a millisecond.
     pub fn database_notifications_polling_interval(mut self, interval: Duration) -> Self {
+        self.checks.sets("database_notifications_polling_interval");
         if interval.as_millis() == 0 {
             self.checks
                 .problem("the database notifications can't poll more often than every millisecond".to_owned());
@@ -57,6 +59,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Reloads the unread count of the users' [`database_notifications`](Self::database_notifications)
     /// only with each page, never on a timer.
     pub fn without_database_notifications_polling(mut self) -> Self {
+        self.checks.sets("database_notifications_polling_interval");
         self.database_notifications_polling_interval = None;
         self
     }
@@ -64,6 +67,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Where the bell of the users' [`database_notifications`](Self::database_notifications) sits:
     /// in the header above the page, its place unless set, or in the sidebar, above the user menu.
     pub fn database_notifications_position(mut self, position: DatabaseNotificationsPosition) -> Self {
+        self.checks.sets("database_notifications_position");
         self.database_notifications_position = position;
         self
     }
@@ -83,6 +87,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// it. A record's View page shows its timeline to the users whom its policy's `view_activity`, or
     /// else its `view`, allows. A resource that `without_activity_log` leaves out records nothing.
     pub fn activity_log<S: ActivityLogStore<U>>(mut self) -> Self {
+        self.checks.sets("activity_log");
         let (page, retention) = self
             .activity_log
             .take()
@@ -105,6 +110,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         F: Ability<U, (), M> + 'static,
         M: 'static,
     {
+        self.checks.sets("activity_log_page");
         match &mut self.activity_log {
             Some(log) => log.page = Some(BoxAbility::new(ability)),
             None => self.checks.problem(
@@ -124,6 +130,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// When `retention` isn't positive, so that the panel fails to build.
     #[track_caller]
     pub fn activity_log_retention(mut self, retention: Span) -> Self {
+        self.checks.sets("activity_log_retention");
         assert!(
             retention.is_positive(),
             "the activity log's retention `{retention}` isn't positive"
@@ -149,6 +156,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// unless set, as Filament's. The panel fails to boot when `debounce` is over 5 seconds, which
     /// no typing waits for.
     pub fn global_search_debounce(mut self, debounce: Duration) -> Self {
+        self.checks.sets("global_search_debounce");
         if debounce > Duration::from_secs(5) {
             self.checks
                 .problem("the global search can't wait more than 5 seconds for the typing to stop".to_owned());
@@ -196,6 +204,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// The panel fails to boot without one, since the palette is how the keyboard reaches the panel's
     /// pages.
     pub fn global_search_key_bindings(mut self, bindings: impl IntoIterator<Item = KeyBinding>) -> Self {
+        self.checks.sets("global_search_key_bindings");
         let bindings: Vec<KeyBinding> = bindings.into_iter().collect();
         if bindings.is_empty() {
             self.checks
@@ -230,6 +239,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// Others apply a shared view or save a copy of their own, and only its owner changes it.
     pub fn saved_views<S: SavedViewStore<U>>(mut self) -> Self {
+        self.checks.sets("saved_views");
         self.saved_views = Some(saved_view_store::of::<S, U>());
         self
     }
@@ -239,6 +249,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// `halogen:install --collaboration` writes. The panel fails to boot with a collaborative field
     /// and no drafts.
     pub fn collaboration_drafts<S: CollaborationDraftStore>(mut self) -> Self {
+        self.checks.sets("collaboration_drafts");
         let retention = self.collaboration_drafts.take().map(|drafts| drafts.retention);
         let mut drafts = Drafts::of::<S>();
         drafts.retention = retention.unwrap_or(drafts.retention);
@@ -256,6 +267,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// When `retention` isn't positive, so that the panel fails to build.
     #[track_caller]
     pub fn collaboration_draft_retention(mut self, retention: Span) -> Self {
+        self.checks.sets("collaboration_draft_retention");
         assert!(
             retention.is_positive(),
             "the collaborative drafts' retention `{retention}` isn't positive"
@@ -274,6 +286,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// model `S`, which `#[halogen::access_token]` declares and `halogen:install --ai` writes.
     /// `halogen:prune` deletes the tokens that expired or were revoked more than a day ago.
     pub fn access_tokens<S: AccessTokenStore<U>>(mut self) -> Self {
+        self.checks.sets("access_tokens");
         self.access_tokens = Some(AccessTokens::of::<S>());
         self
     }
@@ -286,6 +299,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// credential with MCP's `401` challenge rather than the login page. The protected resource's
     /// metadata answers at `/.well-known/oauth-protected-resource{panel}/mcp`.
     pub fn mcp(mut self, mcp: Mcp) -> Self {
+        self.checks.sets("mcp");
         self.mcp = Some(mcp);
         self
     }
@@ -297,6 +311,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// which its grant finds a user through. `halogen:prune` deletes the codes and tokens that expired
     /// or were revoked more than a day ago.
     pub fn oauth_store<S: OauthStore<U> + EnterpriseIdentityStore<U>>(mut self) -> Self {
+        self.checks.sets("oauth_store");
         self.oauth = Some(Oauth::of::<S>());
         self
     }
@@ -304,6 +319,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Where the toasts show: the top or bottom edge of the page, at its start, center or end, which
     /// follow the writing direction. They show at the bottom end unless set.
     pub fn notifications_position(mut self, position: NotificationsPosition) -> Self {
+        self.checks.sets("notifications_position");
         self.notifications_position = position;
         self
     }
