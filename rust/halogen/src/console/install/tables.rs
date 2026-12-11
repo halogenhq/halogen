@@ -248,7 +248,7 @@ pub(super) fn oauth_models(key: &UserKey) -> [(&'static str, &'static str, Strin
     [
         (
             "oauth_client",
-            "OAuthClient",
+            "OauthClient",
             "use laravel::db::Json;
 use laravel::model::model;
 use laravel::str::Ulid;
@@ -260,7 +260,7 @@ use crate::models::User;
 /// the server's store.
 #[model(table = \"halogen_oauth_clients\")]
 #[halogen::oauth_store(user = User)]
-pub struct OAuthClient {
+pub struct OauthClient {
     pub id: Ulid,
     pub client_id: String,
     pub name: String,
@@ -276,7 +276,7 @@ pub struct OAuthClient {
         ),
         (
             "oauth_consent",
-            "OAuthConsent",
+            "OauthConsent",
             format!(
                 "use halogen::ai::Grant;
 use laravel::db::Json;
@@ -286,7 +286,7 @@ use laravel::time::Timestamp;
 
 /// What a user, or their organization's identity provider, lets an OAuth client do as them.
 #[model(table = \"halogen_oauth_consents\")]
-pub struct OAuthConsent {{
+pub struct OauthConsent {{
     pub id: Ulid,
     pub user_id: {ty},
     pub oauth_client_id: Ulid,
@@ -300,7 +300,7 @@ pub struct OAuthConsent {{
         ),
         (
             "oauth_authorization_code",
-            "OAuthAuthorizationCode",
+            "OauthAuthorizationCode",
             format!(
                 "use halogen::ai::Grant;
 use laravel::db::Json;
@@ -310,7 +310,7 @@ use laravel::time::Timestamp;
 
 /// An authorization code, which its client exchanges once for tokens.
 #[model(table = \"halogen_oauth_authorization_codes\")]
-pub struct OAuthAuthorizationCode {{
+pub struct OauthAuthorizationCode {{
     pub id: Ulid,
     pub user_id: {ty},
     pub oauth_client_id: Ulid,
@@ -328,7 +328,7 @@ pub struct OAuthAuthorizationCode {{
         ),
         (
             "oauth_token",
-            "OAuthToken",
+            "OauthToken",
             format!(
                 "use halogen::ai::Grant;
 use laravel::db::Json;
@@ -338,7 +338,7 @@ use laravel::time::Timestamp;
 
 /// An OAuth access token and its refresh token, with which a client acts as its user.
 #[model(table = \"halogen_oauth_tokens\")]
-pub struct OAuthToken {{
+pub struct OauthToken {{
     pub id: Ulid,
     pub user_id: {ty},
     pub oauth_client_id: Ulid,
@@ -358,7 +358,7 @@ pub struct OAuthToken {{
         ),
         (
             "oauth_identity",
-            "OAuthIdentity",
+            "OauthIdentity",
             format!(
                 "use laravel::model::model;
 use laravel::str::{ids};
@@ -367,7 +367,7 @@ use laravel::time::Timestamp;
 /// A user of an organization's identity provider, by its issuer, tenant and subject, linked to the
 /// panel's user whom its grants act as.
 #[model(table = \"halogen_oauth_identities\")]
-pub struct OAuthIdentity {{
+pub struct OauthIdentity {{
     pub id: Ulid,
     pub user_id: {ty},
     pub issuer: String,

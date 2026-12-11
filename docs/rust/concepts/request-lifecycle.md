@@ -1,66 +1,65 @@
 ---
 title: How a panel handles a request
-description: How a panel request passes middleware, access checks and record scopes before returning Inertia props to its renderer.
+description: Follow a visit through panel middleware, access checks, scoped record lookup and Inertia prop resolution.
 type: explanation
 related:
   - concepts/authorization
   - concepts/writes
   - concepts/schema-and-renderers
   - panels/middleware
-  - reference/routes
 ---
 
-A panel request starts with a URL and ends with either a page, a redirect or an error. Its order of checks explains why an order can be absent from a list, why a direct link can return `404`, and why a save can return to the form. Follow a Shop staff member opening `/admin/orders/10263/edit`.
+A request to `/admin/orders/10263/edit` has to establish who is asking, which order is reachable and whether editing is permitted. That sequence explains the difference between a login redirect, a missing record and a policy denial.
 
-## Routes and middleware
+## Routes and the panel stack
 
-The panel registers routes beneath `/admin` with its own middleware stack. Requests use that stack rather than your application's `web` group.
+The panel registers routes through the application's `routing().routes()`. It supplies its own middleware rather than using the application's `web` group. The common stack handles cookies, sessions, locale, appearance, Inertia and request-forgery checks. Your `Panel::middleware` runs inside that environment.
 
-The common middleware runs compression, encrypted cookies, the session, locale selection, appearance, Inertia and request-forgery protection, followed by middleware registered with `Panel::middleware`. On protected routes, `Authenticate` resolves the user and checks the panel's access rule. A guest is redirected to login with the intended URL remembered; a signed-in user denied by `AdminPolicy::view_panel` receives `403`. `Panel::auth_middleware` runs after authentication.
+On protected routes, `Authenticate` resolves the panel user and evaluates the panel access rule. A guest goes to login, with the intended URL remembered for an ordinary page visit. An authenticated user denied entry receives `403`. Additional `Panel::auth_middleware` runs after entry is allowed.
 
-The remaining gates enforce email verification, a second-factor challenge, required second-factor setup and password confirmation where configured. Their own challenge pages are exempt from the gates that lead to them.
+Configured email verification, multi-factor authentication and password confirmation introduce their own gates. Their challenge routes must remain reachable so users can satisfy those requirements. Shared props and authentication reuse the panel access answer within one request; a later request asks again.
 
-## The tenant and the record
+## Tenant and record lookup
 
-A tenant panel identifies the tenant from its URL or domain before serving tenant records. An absent tenant and a tenant the user cannot access both return `404`. The identified tenant enters the request's hidden context, which constrains resource queries.
+A tenant panel identifies its tenant before resolving tenant records. Both an inaccessible tenant and a missing tenant return `404`. The tenant enters hidden request context and constrains resource queries.
 
-The edit handler finds order `10263` using the model's route key, within the tenant boundary and the resource's `query` scope. A malformed key or a record outside that scope returns `404`. For a record it can find, the handler asks `OrderPolicy::update` before serving the edit page.
+The handler resolves `10263` through the order's route key, within tenant ownership and the resource's `query` scope. Invalid keys and unreachable records return `404`. Only a reachable record reaches `OrderPolicy::update` for the edit request.
 
-These checks run on each request. Navigation and row buttons carry the server's answers for display, but sending a request by hand still reaches the same policy and scope. The panel access rule is memoized within the request, so shared props and authentication reuse its answer.
+Navigation and buttons reflect earlier server answers. They aren't evidence that a later operation is authorized. A request made directly to the URL still passes the same scope and policy checks.
 
-## Props and the response
+## Page data and drawing
 
-The handler builds the resource's [schema](schema-and-renderers.md), the permitted record values, action states, heading and breadcrumbs. Shared props supply the panel shell, user and translations. Expensive props use closures so partial visits can leave their work out.
+The handler supplies permitted record values, the visible resource schema, action states, headings and breadcrumbs. Shared props describe branding, navigation and the signed-in user. Closures defer database work until Inertia resolves the requested props.
 
-The initial page response is HTML containing the Inertia page data and loading the renderer's bundle. Inertia navigation requests receive JSON page data. A page name such as `Halogen/Resources/Edit` selects the [renderer](schema-and-renderers.md) component that draws it. History is encrypted by default, and logout clears its encryption key.
+The first visit returns HTML containing the Inertia page. Later Inertia visits return page JSON. `Halogen/Resources/Edit` identifies the renderer page that draws the form. The schema describes controls; record props carry their values.
 
 ```text
-request ─► panel routes ─► common middleware ─► authentication and access
-        ─► auth middleware ─► gates ─► tenant identification
-        ─► scoped record lookup and policy ─► props ─► Inertia ─► renderer
+route → common middleware → authentication and panel access
+      → authenticated middleware and configured gates
+      → tenant → scoped record → policy → props → renderer
 ```
 
-The sequence is routing, common middleware, authentication, configured gates, tenant identification, the handler's checks, prop resolution and rendering.
+In order: match the route, run middleware, establish access, resolve the tenant and record, authorize the operation, resolve props and draw the page. The [wire reference](../../shared/schema.md) describes the payload separately from this server sequence.
 
 ## Writes and partial visits
 
-Saving the order sends a `PATCH` to `/admin/orders/10263`. It passes the same request checks before the resource runs [the life of a write](writes.md). Validation, hooks, version checks and the write determine the result; the handler returns a redirect and feedback for the user.
+Saving sends `PATCH /admin/orders/10263`. It repeats access and record checks before validation and the [write lifecycle](writes.md). A successful save redirects with feedback. Validation errors return the form's field errors without a write.
 
-If an ordinary Inertia save fails the CSRF check after a session expires, the default error-notification behavior redirects back with an expiry toast. The form stays in place. JSON and Precognition requests retain the request-forgery error response.
+A partial reload asks for named props. Reloading notification state can leave the orders query unevaluated. Tab counts can arrive after the list, and widgets can wait until visible. Reusing a schema through an Inertia `once` prop saves transfer work while request authorization still runs.
 
-A partial reload names the props it needs. Reloading the bell's unread count leaves the orders query unevaluated. Tab counts are deferred until after the list arrives, and widgets can load when visible. The resource schema uses an Inertia `once` prop keyed by its visible content, allowing the browser to reuse it between resource pages. [Performance](performance.md) explains these costs.
+An expired ordinary Inertia submission can return to its form with session-expiry feedback. JSON and Precognition requests retain their error response. History encryption protects cached page data in a secure browser context, and logout clears its key.
 
 ## Why it works this way
 
-Owning the middleware stack gives the panel a defined place for sessions, Inertia, request-forgery protection and your middleware. Adding the application's `web` stack would also add its Inertia middleware; two instances can answer each other's version checks with repeated `409` responses.
+Owning the stack puts panel sessions, Inertia and CSRF handling in a defined order. Installing another Inertia middleware through `web` can produce repeated `409` version responses. Add application middleware through the panel's documented entry points.
 
-Inertia keeps routing, redirects, validation and authorization in server handlers while providing browser navigation without full document loads. Filament's Livewire components use a different request lifecycle; Halogen reconstructs the page from the request, session and database rather than a server component's retained state.
+Inertia keeps routes and validation on the server while supporting SPA navigation. PHP Filament's Livewire components have a different request model. Halogen reconstructs decisions from the current request and database, which also gives tests a request boundary they can exercise.
 
-Scoping before record authorization hides whether an unreachable record exists. A policy denial for a reachable record remains a distinct `403`.
+Scoping before policy checks avoids revealing whether an unreachable key exists. A denied operation on a reachable record can still report the policy failure.
 
 ## See also
 
-- Concept: [Authorization](authorization.md)
-- Concept: [The life of a write](writes.md)
-- How-to: [Add middleware and change requests](../panels/middleware.md)
+- How-to: [Add panel middleware](../panels/middleware.md)
+- Explanation: [Policies and record scopes](authorization.md)
 - Reference: [Routes and query strings](../reference/routes.md)
+- Testing: [Test resources](../testing/resources.md)

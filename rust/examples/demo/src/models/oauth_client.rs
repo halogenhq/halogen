@@ -9,7 +9,7 @@ use crate::models::User;
 /// registered, which holds the store of the panel's OAuth server.
 #[model(table = "halogen_oauth_clients")]
 #[halogen::oauth_store(user = User)]
-pub struct OAuthClient {
+pub struct OauthClient {
     pub id: Ulid,
     pub client_id: String,
     pub name: String,

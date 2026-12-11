@@ -1,38 +1,29 @@
 ---
 title: Halogen for Filament developers
-description: Carry Filament concepts into Rust with typed columns, explicit policy contracts, Inertia pages and a renderer supplied by a crate.
+description: Map familiar panel concepts to typed columns, resource capabilities, policies and Inertia pages.
 type: explanation
 related:
   - reference/filament-map
   - concepts/type-safety
   - concepts/authorization
-  - concepts/schema-and-renderers
-  - getting-started/alternatives
+  - tutorial
 ---
 
-Halogen uses Filament 6's names for shared admin-panel concepts, including resources, fields, columns and actions. The declarations are Rust builders over typed model columns. If you already build Filament panels, the main differences are the types, the authorization contracts and the renderer.
+Halogen uses Filament's vocabulary for panels, resources, fields, columns and actions. The declaration mechanism follows Rust and Laravel for Rust. Familiar concepts help you find the right feature, but PHP method spelling doesn't establish a Rust API.
 
-## Familiar concepts in Rust form
+## Familiar concepts and typed declarations
 
-A resource describes a model's form, table and pages. Actions express operations on its records; widgets contribute dashboard content. These concepts have Rust declarations:
-
-| Filament declaration | Halogen declaration |
+| Filament concept | Halogen declaration |
 |---|---|
-| `TextInput::make('name')` | `TextInput::new(Product::name)` |
-| Resource class with `form()` and `table()` | `#[halogen::resource]` on an `impl ProductResource` block |
-| `Select::make('customer_id')->relationship('customer', 'name')` | `Select::relationship(Order::customer_id, Customer::name)` |
-| Navigation group string or enum | `navigation_group = Department::Sales` |
-| Enum implementations for labels, colors and icons | Derives such as `halogen::HasLabel`, `HasColor`, `HasIcon` and `HasOptions` |
-| Action callback and form schema | A type implementing `Action<OrderResource>` with a typed `Input` |
-| `recordActions()` and `toolbarActions()` | Resource functions `record_actions` and `toolbar_actions` |
-| `getEloquentQuery()` | Resource function `query(query, user)` |
-| `make:filament-resource` | `make:halogen-resource` |
+| Panel | `Panel<User>` registered as an application provider |
+| Resource | `#[halogen::resource]` over a model and policy |
+| Field name | Typed column such as `Product::name` |
+| Constructor | `new`, or a named constructor for a variant |
+| Record action | A type implementing `Action<Resource>` |
+| Infolist | Typed entries composed on a View page |
+| Plugin | Server registration plus its browser assets where needed |
 
-Constructors use `new`; options use snake case, such as `max_length` and `hidden_on(Operation::Edit)`. The [Filament to Halogen](../reference/filament-map.md) reference maps the remaining names.
-
-## Typed model columns
-
-Laravel for Rust's `#[model]` attribute declares a typed constant for each column, such as `Product::name`. Halogen's builders take those columns for any model, with nothing else to declare. A column carries its model and value type, and the compiler rejects a component whose accepted type doesn't match:
+A field's model and value type remain available at the builder call. The compiler rejects a boolean control bound to text:
 
 ```rust,compile_fail,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -58,57 +49,50 @@ impl ProductResource {
 # fn main() {}
 ```
 
-```text
-error[E0277]: a boolean component can't show a column of type `String`
-   |
-   |         form.components((Toggle::new(Product::name),))
-   |                          ----------- ^^^^^^^^^^^^^ this column isn't `bool`
-   |
-   = note: `Toggle`, `Checkbox`, `Radio::boolean`, `ToggleButtons::boolean` and `IconColumn::boolean` take a `bool` column
-```
 
-Options also depend on the column's type. `max_length` is available for a text input over text, but not for one over an integer. Renaming a model column breaks the declarations that still refer to its old name. [What the compiler and the boot check catch](../concepts/type-safety.md) describes the boundary between type checks and configuration checks.
+The diagnostic identifies the incompatible column type. Fix the binding or choose a suitable control rather than casting a field name. Read the [Filament name map](../reference/filament-map.md) when translating a task.
 
-## Explicit authorization contracts
+## Setters describe their arguments
 
-A Halogen resource calls its policy's `view_any`, `create`, `update` and `delete` methods directly. Omitting a required method fails compilation. Each method returns a boolean or Laravel for Rust's `Access`, which can carry a denial reason.
+A fixed option uses its name, such as `max_length(32)`. A flag uses a no-argument setter, and an opt-out begins with `without_`. Variation uses one suffix per input kind:
 
-Filament's resource authorization permits a missing policy or method unless strict authorization is enabled. Its bulk deletion uses `deleteAny` unless individual authorization is requested. Halogen's bulk deletion checks each selected record's `delete` ability and skips denied records.
+| Form | Meaning |
+|---|---|
+| `hidden_on(Operation::Edit)` | A particular operation |
+| `visible_when(expression)` | A serialized expression |
+| `default_with(closure)` | Server computation |
+| `visible_for(ability)` | Policy authorization |
+| `visible_from(ContainerSize::Md)` | Container-size behaviour |
 
-Custom actions require an `authorize` implementation. The server calls it when the action runs, and each page supplies action states for the renderer's buttons. A button's visibility doesn't replace authorization on the request.
+Lifecycle callbacks use names such as `before_save` and `after_state_updated`. Laravel validation names retain their validation meaning. Constructors beginning with `with_` construct a value; they aren't general setter aliases.
 
-Panel entry is a separate policy method passed to `Panel::new`. The installer's default closes the panel outside local development and tests. [Authorization](../concepts/authorization.md) explains the checks and query scopes that determine which records a user can reach.
+## Policies and scopes
 
-## Inertia pages and a renderer
+Resource declarations require their policy methods. Missing checks aren't treated as permission. Actions require authorization, and bulk operations ask for each selected record rather than assuming one row's answer covers the selection.
 
-Filament's pages use Livewire. Halogen sends a versioned schema through Inertia props, and a renderer draws the page. Inertia visits handle navigation between panel pages within one browser application.
+Record queries apply tenant ownership and resource scope before record authorization. An unreachable record returns `404`. Field authorization removes values as well as controls; hiding a control with a display expression isn't the same access rule.
 
-The `halogen-react` crate embeds the prebuilt React renderer. Your binary serves its scripts and styles. You need a frontend build when you add a theme or components of your own.
+Your application owns roles and abilities. Shop's `Role::{Admin, Staff}` distinguishes catalog maintenance from order work without a separate panel permissions store.
 
-Conditions such as `visible_when(field(Product::featured).is_true())` are schema data evaluated in the browser and checked on the server. Custom component props start as Rust structs and can be exported to TypeScript. Components can target the panel's renderer or use custom elements that every renderer hosts.
+## Browser and extension work
 
-The boot check rejects a renderer built for an incompatible schema version. [Renderers and the frontend](../concepts/schema-and-renderers.md) describes the division between Rust, shared browser logic and the renderer.
+The panel is an Inertia application drawn by its renderer. PHP Filament's Blade and Livewire component lifecycle doesn't carry over to a Halogen page. Resource visits resolve server props, and later interactions send requests through the panel's routes.
 
-## Compile, boot and request checks
+The renderer crate embeds its browser bundle, so normal Rust declarations don't require building a frontend. A custom renderer component, theme or asset module does. Custom page props are declared on the server; browser implementation belongs to the shared frontend guides.
 
-A wrong column type, an action tied to another resource or a missing policy method fails compilation. Configuration problems that types can't express are checked at boot: duplicate resource slugs, missing relationship resources and required columns omitted from create forms. The generated `panel_boots` test runs these checks too.
-
-`halogen:doctor` compares declarations against the database. It reports problems such as missing unique indexes and nullable columns represented by non-optional model fields. Runtime checks still decide whether a particular request is authorized and its submitted values are valid.
-
-Tests send HTTP requests through the panel's routes. Helpers keep familiar assertion names in snake case, including `assert_can_see_table_records` and `assert_notified`. `assert_resource_smoke` walks a resource's pages and writes for a role. [Testing](../testing/index.md) covers these helpers.
-
-## Ecosystem and development costs
-
-Filament offers a PHP plugin and theme ecosystem and an edit-and-reload workflow. Halogen requires Rust compilation and ships one renderer, React. A Filament plugin that meets your needs is a reason to weigh the ecosystems before porting. [Halogen and its alternatives](alternatives.md) discusses the trade-offs.
+The neutral contract under `contract/v1` defines wire values. Core's TypeScript is generated from that contract rather than from Rust structs. The same wire can serve both backend editions.
 
 ## Why it works this way
 
-Shared vocabulary makes existing panel knowledge useful. Typed columns and action types let the Rust compiler check relationships that string declarations leave until runtime. The schema separates those declarations from rendering, while policies and validation stay on the server.
+Typed model columns move incompatible bindings into compilation. Boot checks then inspect registration and cross-feature combinations, while request checks use live users and values. That differs from string-based declaration checks during runtime.
 
-That separation gives you Inertia navigation and a renderer supplied by a crate. It also makes the Rust build and the renderer's schema contract part of the development workflow.
+Halogen borrows names to reduce conceptual translation, but follows native language conventions for mechanisms. It also accepts compilation and frontend-extension costs that a PHP team should weigh against Filament's ecosystem.
+
+Use the tutorial to learn the complete workflow rather than translating a resource one method at a time. Test a denied request directly as well as checking the button the user sees.
 
 ## See also
 
-- Tutorial: [Introduction](../tutorial/index.md)
+- Tutorial: [Manage products and categories](../tutorial/products.md)
+- Explanation: [Types and checks](../concepts/type-safety.md)
 - How-to: [Write an action](../actions/write-an-action.md)
-- Concept: [The schema](../concepts/schema-and-renderers.md)
+- Testing: [Test authorization](../testing/authorization.md)

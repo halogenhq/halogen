@@ -1,7 +1,8 @@
 //! [`RecordAction`]: an action that a resource registered, with its type erased, and its state,
 //! schema and run on a record.
 
-use std::any::TypeId;
+use std::any::{TypeId, type_name};
+use std::borrow::Cow;
 use std::marker::PhantomData;
 
 use serde_json::{Map, Value};
@@ -28,6 +29,9 @@ use crate::{NotificationAction, schema};
 /// [`Actions::add_url`]: super::Actions::add_url
 pub struct RecordAction<R: ModelResource> {
     pub(super) schema: schema::Action,
+    /// The action's type, or the call that built a URL action from its label, which a duplicate
+    /// ID's panic names.
+    source: Cow<'static, str>,
     /// The trigger's label, which each request words in its locale.
     label: Option<Label>,
     visible: Option<Box<RecordFn<R::Model>>>,
@@ -160,6 +164,7 @@ impl<R: ModelResource> RecordAction<R> {
         });
         Self {
             schema,
+            source: Cow::Borrowed(type_name::<A>()),
             label,
             visible: definition.visible,
             disabled: definition.disabled,
@@ -182,6 +187,7 @@ impl<R: ModelResource> RecordAction<R> {
     pub(super) fn from_url(action: UrlAction<R::Model>) -> Self {
         assert_not_builtin::<UrlAction<R::Model>>(&action.name);
         let schema = action.to_schema();
+        let source = Cow::Owned(action.source());
         let label = action.trigger_label();
         let url = action.url.unwrap_or_else(|| {
             panic!(
@@ -191,6 +197,7 @@ impl<R: ModelResource> RecordAction<R> {
         });
         Self {
             schema,
+            source,
             label,
             visible: action.visible,
             disabled: None,
@@ -213,6 +220,12 @@ impl<R: ModelResource> RecordAction<R> {
     /// The action's wire name, such as `publish`.
     pub fn name(&self) -> &str {
         &self.schema.name
+    }
+
+    /// The action's wire name and its source: its type, or the call that built a URL action from its
+    /// label.
+    pub(super) fn id(&self) -> (&str, &str) {
+        (&self.schema.name, &self.source)
     }
 
     /// The field of the action's input that receives the route keys of the table's selected

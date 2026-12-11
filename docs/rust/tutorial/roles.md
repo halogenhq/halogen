@@ -1,25 +1,27 @@
 ---
 title: Decide who does what
-description: Restrict catalog writes to admins, then check the staff's visible controls and the server's authorization responses.
+description: Reserve catalog writes for admins while staff retain read access, and inspect the denied cases in the browser.
 type: tutorial
 related:
   - concepts/authorization
   - resources/authorization
-  - users-and-access/policies
+  - testing/authorization
   - tutorial/customers
 prerequisites:
   - tutorial/products
 ---
 
-Reserve catalog changes for admins while staff continue to read products and categories. After applying the policies, check Sam's lists, direct page requests and a save made after a role changes.
+Restrict catalog maintenance to admins. Sam can still browse products and categories, while Olivia can create, change and delete them.
+
+![Shop's product form, which the catalog policy reserves for admins.](../../../art/product-light.webp)
 
 ## Before you start
 
-Finish [Manage products](products.md), ending with products and categories that both team roles can manage.
+Finish [Manage products and categories](products.md) and keep both seeded accounts. This chapter changes policy implementations, not the resource's column declarations.
 
 ## Category writes require an admin
 
-In `src/models/category.rs`, keep the model and factory. Replace its policy with this declaration and add `keeps_catalog`. Change the auth import to `laravel::auth::{Access, policy}`:
+Replace `CategoryPolicy` with this complete policy implementation in `src/models/category.rs`, retaining the model and factory:
 
 ```rust,standalone_crate {title="src/models/category.rs"}
 # use app::*;
@@ -60,11 +62,12 @@ pub fn keeps_catalog(user: &User) -> Access {
 # fn main() {}
 ```
 
-Export `keeps_catalog` with the category's types from `src/models/mod.rs`. Run `cargo check`: the category policy allows reads for both roles and returns the denial reason for staff writes.
 
-## Product writes use the same rule
+The policy keeps the category list readable. Writes use the team's role instead of relying on which controls the browser shows. [Policies and record scopes](../concepts/authorization.md) explains that server boundary.
 
-Keep the product model, status enum and factory in `src/models/product.rs`. Replace its policy, update the auth import and import `keeps_catalog`:
+## Product writes require an admin
+
+Replace `ProductPolicy` in the product model file:
 
 ```rust,standalone_crate {title="src/models/product.rs"}
 # use app::*;
@@ -97,45 +100,30 @@ impl ProductPolicy {
 # fn main() {}
 ```
 
-Log in as `staff@example.com` with `password`. Open **Products** and **Categories**. Both lists retain search, sorting and filters, but show no create, edit or delete controls for Sam. Log in as Olivia to check that admins retain them. [Authorization](../concepts/authorization.md) describes the checks behind these controls.
 
-## Direct page requests are refused
+Export `keeps_catalog` from `src/models/mod.rs` with `pub use category::keeps_catalog;`, alongside the existing model exports. Keep the enum, model and factory in the product file. Run `cargo check` to catch missing policy methods before revisiting the panel. Both resource declarations continue naming their existing policy types.
 
-As Sam, enter the products create URL:
+## Staff can read the catalog but cannot change it
 
-```text
-/admin/products/create
-```
+Sign in as Sam at `staff@example.com`. Open **Products** and **Categories**. Search, sort and inspect the listed values; create and edit operations are unavailable under the policy answers.
 
-The panel returns its Forbidden page with “You don't have permission to open this page.” Open `/admin/products/aria-wireless-headphones/edit` as well. The edit denial displays the policy's reason: “Only an admin changes the catalog.”
+Request `/admin/products/create` directly. The denied create returns `403` even when its URL is entered by hand. For category modals, a direct write is refused by the same policy even if a stale browser still offers the earlier control.
 
-Shop's panel access rule from [Set up the shop](set-up.md) admits both roles; the resource policies restrict their operations after entry. [Policy methods](../users-and-access/policies.md) covers the available checks.
+Sign in as Olivia and repeat the tasks. The admin can create and edit catalog records. These observations check the presentation; the [testing chapter](tests.md) checks requests and role denials.
 
-## An open form cannot bypass a changed role
+## The rule has a defined scope
 
-Log in as Olivia and open a product's edit form. In a terminal, change her role in Shop's development database:
+These policies govern catalog resources. They don't prevent staff from working with customers and orders, which receive their own policies. Panel entry remains open to both team roles.
 
-```shell
-psql postgres://postgres@127.0.0.1/shop -c "UPDATE users SET role = 'staff' WHERE email = 'admin@example.com'"
-```
-
-Return to the form, change the stock and press **Save changes**. The server refuses the save and displays “Only an admin changes the catalog.” The edit page is also forbidden when the response returns to it.
-
-Restore Olivia's role:
-
-```shell
-psql postgres://postgres@127.0.0.1/shop -c "UPDATE users SET role = 'admin' WHERE email = 'admin@example.com'"
-```
-
-For MySQL or SQLite, execute the same updates through that engine's client against Shop's database. Reload the edit page: Olivia can edit again, and the refused stock change was not saved.
+Keep business operations such as shipping in a named policy ability rather than assuming `update` means every action is allowed. The [shipping chapter](actions.md) uses the order's current status to decide whether it can ship.
 
 ## What you built
 
-- A shared `keeps_catalog` rule with a readable denial reason.
-- Product and category policies that reserve writes for admins.
-- Staff lists with the allowed reading controls.
-- Checks of direct requests and a save after a role change.
+- Admin-only category maintenance.
+- Admin-only product maintenance.
+- Staff read access and direct-request denial checks.
+- Separate panel-entry and resource-operation rules.
 
 ## Next
 
-[Add categories, customers and orders](customers.md)
+[Manage customers](customers.md)

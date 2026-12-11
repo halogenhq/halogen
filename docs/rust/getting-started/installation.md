@@ -1,62 +1,28 @@
 ---
-title: Installation
-description: Install Halogen and its renderer, configure panel access, create a user and log in to a Laravel for Rust application.
+title: Install Halogen
+description: Add Halogen and its renderer to a Laravel for Rust application, register the panel and sign in.
 type: how-to
 related:
+  - getting-started/development
   - getting-started/quickstart
-  - users-and-access/panel-access
+  - concepts/request-lifecycle
   - reference/commands
-  - reference/optional-features
-  - tutorial/set-up
+prerequisites:
+  - getting-started/compatibility
 ---
 
-Install Halogen at `/admin` in a Laravel for Rust application, then create a user who can enter the panel.
+Install Halogen into an existing Laravel for Rust application to serve a panel at `/admin`. You need the [supported toolchain](compatibility.md), a configured database driver and a user model with authentication.
 
-Before you start: create an application with the [Laravel for Rust installation guide](https://laravel.com/rust/docs/0.x/installation) and configure its database. For a Shop walkthrough, follow [Set up the shop](../tutorial/set-up.md).
+## Add the dependencies and command provider
 
-## Check the requirements
-
-Use these minimum toolchain and framework requirements:
-
-```toml {title="Cargo.toml"}
-[package]
-rust-version = "1.99"
-
-[dependencies]
-laravel-rust = { version = "0.3", features = ["database-postgres"] }
-```
-
-Select your application's database driver: `database-postgres`, `database-mysql` or `database-sqlite`. Halogen supports PostgreSQL, MySQL, MariaDB and SQLite. PostgreSQL table search needs the `unaccent` extension; [Search a table](../tables/search.md) shows its migration.
-
-The installer expects the starter application's `app` library, `User` model in `src/models/user.rs`, and session authentication in `src/app.rs`. Generators format their output with rustfmt; install it with `rustup component add rustfmt`.
-
-The starter application's `laravel dev` runs Vite and needs Node. `laravel serve` runs the Rust server alone. Halogen's renderer provides prebuilt panel assets. Node is needed when you [Write a custom theme](../extending/themes.md) or [Write a component for every renderer](../extending/custom-elements.md).
-
-## Add the crates
+Add the panel and renderer together:
 
 ```shell
 cargo add halogen halogen-react
 ```
 
-`halogen` provides Rust declarations and the HTTP layer. `halogen-react` draws the schema and embeds browser assets in your binary. Keep both crates on the same release.
 
-Halogen enables Laravel for Rust's `database` feature and names no driver. The application's driver feature completes it, as the framework's [packages guide](https://laravel.com/rust/docs/0.x/packages) describes. Your models need nothing beyond `#[model]`: Halogen's builders take the typed columns of every Laravel for Rust model.
-
-Before 1.0, minor releases may change public APIs. Pin a minor line through Cargo requirements:
-
-```toml {title="Cargo.toml"}
-[dependencies]
-halogen = "0.2"
-halogen-react = "0.2"
-```
-
-Read the [Upgrade guide](../upgrade/index.md) when raising those requirements, then run `cargo update -p halogen -p halogen-react`.
-
-Excel support, custom components, generators and passkeys are enabled by default. Search-engine integration is opt-in. [Cargo features](../reference/optional-features.md) lists the flags and dependencies.
-
-## Register Halogen's commands
-
-Add this provider inside the application's existing builder in `src/app.rs`. Its renderer type tells the installer which renderer to put on the panel:
+In the application's existing provider registration, add the command provider. Keep its migrations, authentication and routing configuration:
 
 ```rust,standalone_crate {title="src/app.rs"}
 use laravel::Application;
@@ -72,40 +38,35 @@ pub fn configure() -> ApplicationBuilder {
 # fn main() {}
 ```
 
-Keep existing migrations, authentication, routes and middleware while adding the provider. The panel registers these commands itself after installation, so the separate provider is optional once the panel exists. `halogen:doctor` and `halogen:prune` require a registered panel.
 
-## Install the panel
+This provider supplies Halogen's installer before a panel exists. After installation, the panel supplies its own commands and renderer. Keep the application driver feature enabled; Halogen's database capability is driver-neutral.
+
+## Generate the panel
 
 ```shell
 laravel halogen:install
 ```
 
-The installer writes the panel in `src/admin/mod.rs`, a dashboard without widgets in `src/admin/dashboard.rs`, and an empty resources module. It also writes:
 
-- `src/policies/admin.rs`, with the panel access rule, exported through `src/policies/mod.rs`;
-- declarations for `admin` and `policies` in `src/lib.rs`, and `providers.add(admin::panel());` in `src/app.rs`;
-- `tests/panel_boots.rs`, which checks panel configuration;
-- `src/console/make_halogen_user.rs`, an application command that creates panel users through its `User` model.
+The installer writes the panel module, dashboard, panel access policy and boot test. It declares modules and registers the panel when it can make those edits safely. Read its printed instructions for any registration it leaves to you.
 
-Existing files are preserved. The installer adds module declarations and provider registration where it can, then formats the files. When it can't make an edit safely, it prints code for you to insert. Rerunning an option preserves its existing models and migrations.
+Keep `providers.add(admin::panel());` in the application configuration and remove the temporary `HalogenServiceProvider` registration. The panel declaration selects `.renderer::<halogen_react::React>()`.
 
-Choose storage and agent support with these options:
+| Installer option | Storage or support supplied |
+|---|---|
+| `--notifications` | Database notification model and migration |
+| `--saved-views` | Saved-view model and migration |
+| `--activity-log` | Activity-entry model and migration |
+| `--discussions` | Discussion-message model and migration |
+| `--collaboration` | Collaborative-draft model and migration |
+| `--ai` | Personal-token and OAuth storage |
+| `--agents` | Agent skill in `.agents/skills/halogen/SKILL.md` |
 
-| Option | What it scaffolds | Configuration guide |
-|---|---|---|
-| `--notifications` | Database notification model and migration | [Database notifications](../notifications/database.md) |
-| `--saved-views` | Saved-view model and migration | [Save and share views](../tables/saved-views.md) |
-| `--activity-log` | Activity-entry model and migration | [Keep an activity log](../resources/activity-log.md) |
-| `--discussions` | Discussion-message model and migration | [Discuss records and pages](../realtime/discussions.md) |
-| `--collaboration` | Collaborative-draft model and migration | [Write rich text together](../realtime/collaborative-editing.md) |
-| `--ai` | Personal access token and OAuth storage models and migrations | [Give AI clients access](../integrations/access.md) |
-| `--agents` | `.agents/skills/halogen/SKILL.md` | [Building with coding agents](coding-agents.md) |
+Storage options print the corresponding panel configuration. Choose the features you need rather than adding unused tables. The [command reference](../reference/commands.md) owns the full option list.
 
-Storage options print the panel configuration to add. User keys follow `User::id`'s type. Notifications and saved views cascade when their user is deleted. Activity entries and discussion messages keep history with a nullable user key. Collaborative drafts belong to a record field rather than a user.
+## Define panel entry
 
-## Choose who may enter
-
-When `User` has `email_verified_at`, the installer supplies this policy:
+With `email_verified_at` on the user, the generated policy requires verified email and a local or testing environment:
 
 ```rust,standalone_crate {title="src/policies/admin.rs"}
 # use app::*;
@@ -129,9 +90,8 @@ impl AdminPolicy {
 # fn main() {}
 ```
 
-It admits verified users only under `APP_ENV=local` or `testing`. Without that column, the generated rule checks the environment alone. Both forms refuse everyone in production until you define the application's rule.
 
-For Shop's `Role` column from [Set up the shop](../tutorial/set-up.md#every-user-has-a-role), an admin-only policy is:
+Without that column, the generated rule checks the environment alone. Both forms deny production entry until you supply the application's rule. For a Shop application whose users carry `Role`, an admin-only variant is:
 
 ```rust,standalone_crate {title="src/policies/admin.rs"}
 # use app::*;
@@ -149,66 +109,50 @@ impl AdminPolicy {
 # fn main() {}
 ```
 
-Panel access decides who enters. Resource policies decide what each admitted user can do with records. [Decide who may use a panel](../users-and-access/panel-access.md) explains those boundaries.
 
-## Create a user
+A panel access rule controls entry. Resource policies separately control reading and changing records. Follow [panel access](../users-and-access/panel-access.md) when your accounts include people outside the team.
+
+## Create a user and sign in
+
+Migrate before querying the user table:
 
 ```shell
 laravel migrate
 laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --verified
 ```
 
-Run migrations before the command queries users. The command prompts for missing values and hides password input; `--password` supplies it without prompting. Email must be valid and unique. The password must pass the application's password rule, whose default minimum is eight characters.
 
-`--name` requires a name column; `--verified` requires `email_verified_at`. For other required columns, the installer names them and prints command code for you to complete. You can instead seed users as [Set up the shop](../tutorial/set-up.md#the-team-can-log-in) does.
-
-## Log in
+The command prompts for a password and omitted values. `--verified` needs an `email_verified_at` column. Additional required user columns need a completed application command or seeder; the installer reports those requirements. Shop uses a team seeder for its required role.
 
 ```shell
 laravel dev
 ```
 
-Open `/admin` at the printed address. It redirects to `/admin/login`; successful login opens the dashboard. Continue with the [Quickstart](quickstart.md) to add a products resource.
+
+Open `/admin` at the address printed by development startup. A guest reaches `/admin/login`; successful authentication opens the dashboard. Continue with [Build your first resource](quickstart.md) for records to manage.
 
 ## Troubleshooting
 
-### The login page says the credentials don't match
+### Credentials are refused
 
-“These credentials do not match our records.” can mean the password is wrong or the panel access rule refuses the user. Check `AdminPolicy::view_panel`. With the generated rule, check `APP_ENV` and `email_verified_at` too.
+A wrong password and a panel access denial can produce the same credentials message. Check the configured environment, verified email and `AdminPolicy::view_panel` before changing the password.
 
-### Nobody can log in outside development
-
-The generated policy closes the panel outside local development and tests. Define the application's access rule under [Choose who may enter](#choose-who-may-enter).
-
-### The app refuses to start: no renderer draws its pages
+### The renderer is missing
 
 ```text
 no renderer draws its pages: choose one with `.renderer::<R>()`, where `R` is the type that a renderer crate exports
 ```
 
-Add `.renderer::<halogen_react::React>()` to the panel and include `halogen-react` in the application dependencies.
 
-### The renderer was built for another schema version
+Add the renderer crate and select its exported renderer type on the panel. A schema-version mismatch instead requires compatible `halogen` and renderer releases.
 
-A schema mismatch reports the renderer's version and the panel's expected version:
+### A generator cannot find the model
 
-```text
-the renderer `react` (React) was built for schema version 2, but this Halogen's is version 1: update it to a release built for version 1
-```
-
-Set `halogen` and `halogen-react` to the same release and update them together.
-
-### A list's search fails on PostgreSQL
-
-“function unaccent(text) does not exist” means the database lacks the search extension. Run the migration from [Search a table](../tables/search.md).
-
-### A generator can't find a model
-
-“There's no `#[model] struct Product` in the modules of src/lib.rs” means the generator can't reach the model through module declarations. Declare its module or supply its file with `--path`.
+Declare the model's module from the application's library root, or pass the generator its supported model path. A struct in an undeclared file isn't reachable application source.
 
 ## See also
 
-- How-to: [Create a resource](../resources/create-a-resource.md)
-- How-to: [Smoke-test every resource](../testing/smoke-tests.md)
+- How-to: [Run and develop a panel](development.md)
+- Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)
 - Reference: [Console commands](../reference/commands.md)
-- Concept: [Authorization](../concepts/authorization.md)
+- Testing: [Smoke-test resources](../testing/smoke-tests.md)

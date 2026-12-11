@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::oauth_consents::server;
-use crate::ai::oauth::{OAuthClientRow, OAuthError, host_of};
+use crate::ai::oauth::{OauthClientRow, OauthError, host_of};
 use crate::http::PanelUser;
 use crate::{Panel, PanelId};
 
@@ -45,7 +45,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         || registration.redirect_uris.len() > MAX_REDIRECT_URIS
         || !registration.redirect_uris.iter().all(|uri| is_redirect_uri(uri))
     {
-        return Ok(OAuthError::new(
+        return Ok(OauthError::new(
             "invalid_redirect_uri",
             "a client registers one to ten redirect URIs, each HTTPS or HTTP on the loopback address, without a fragment",
         )
@@ -85,7 +85,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         .map(|name| name.trim().chars().take(100).collect())
         .unwrap_or_else(|| host_of(&registration.redirect_uris[0]));
     let client = oauth
-        .register(OAuthClientRow {
+        .register(OauthClientRow {
             client_id: String::new(),
             name,
             client_uri: https(registration.client_uri),
@@ -107,7 +107,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
 }
 
 fn invalid_metadata(description: &str) -> Response {
-    OAuthError::new("invalid_client_metadata", description).into_response()
+    OauthError::new("invalid_client_metadata", description).into_response()
 }
 
 /// Whether `uri` may be a registered client's redirect URI: HTTPS, or HTTP on the loopback address,

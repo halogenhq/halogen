@@ -15,7 +15,7 @@ use laravel::rate_limit::{self, Limit};
 use super::oauth_consents::server;
 use crate::ai::Grant;
 use crate::ai::oauth::enterprise::{self, AssertionRequest, JWT_BEARER};
-use crate::ai::oauth::{AuthorizationRequest, OAuthError};
+use crate::ai::oauth::{AuthorizationRequest, OauthError};
 use crate::ai::resource_server::mcp_url;
 use crate::http::PanelUser;
 use crate::{Panel, PanelId};
@@ -35,7 +35,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         Err(error) => return Ok(error.into_response()),
     };
     let Some(client_id) = params.get("client_id") else {
-        return Ok(OAuthError::invalid_client("the request has no `client_id`").into_response());
+        return Ok(OauthError::invalid_client("the request has no `client_id`").into_response());
     };
     if let Err(too_many) = rate_limit::attempt(&format!("halogen.oauth-token.client:{client_id}"), CLIENT_LIMIT).await?
     {
@@ -70,25 +70,25 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
                         .exchange_code(&client, code, redirect_uri, verifier, &resource)
                         .await
                 }
-                Some(_) => Err(OAuthError::new(
+                Some(_) => Err(OauthError::new(
                     "invalid_target",
                     "the `resource` isn't this panel's MCP server",
                 )),
-                None => Err(OAuthError::invalid_request("the request has no `resource`")),
+                None => Err(OauthError::invalid_request("the request has no `resource`")),
             },
-            _ => Err(OAuthError::invalid_request(
+            _ => Err(OauthError::invalid_request(
                 "the request needs `code`, `redirect_uri` and `code_verifier`",
             )),
         },
         Some("refresh_token") => match (params.get("refresh_token"), asked_resource) {
-            (None, _) => Err(OAuthError::invalid_request("the request has no `refresh_token`")),
-            (Some(_), Some(asked)) if asked != resource => Err(OAuthError::new(
+            (None, _) => Err(OauthError::invalid_request("the request has no `refresh_token`")),
+            (Some(_), Some(asked)) if asked != resource => Err(OauthError::new(
                 "invalid_target",
                 "the `resource` isn't this panel's MCP server",
             )),
             (Some(refresh_token), _) => match params.get("scope").map(str::parse::<Grant>).transpose() {
                 Ok(scope) => oauth.refresh(&client, refresh_token, scope, &resource).await,
-                Err(_) => Err(OAuthError::new(
+                Err(_) => Err(OauthError::new(
                     "invalid_scope",
                     "the `scope` names a scope that the panel doesn't have",
                 )),
@@ -115,16 +115,16 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
                             )
                             .await
                     }
-                    Err(refusal) => Err(OAuthError::new(refusal.error.as_str(), refusal.reason)),
+                    Err(refusal) => Err(OauthError::new(refusal.error.as_str(), refusal.reason)),
                 }
             }
-            None => Err(OAuthError::invalid_request("the request has no `assertion`")),
+            None => Err(OauthError::invalid_request("the request has no `assertion`")),
         },
-        Some(_) => Err(OAuthError::new(
+        Some(_) => Err(OauthError::new(
             "unsupported_grant_type",
             "the server issues tokens for authorization codes, refresh tokens and identity providers' assertions",
         )),
-        None => Err(OAuthError::invalid_request("the request has no `grant_type`")),
+        None => Err(OauthError::invalid_request("the request has no `grant_type`")),
     };
     Ok(match answer {
         Ok(tokens) => tokens.into_response(),
@@ -148,10 +148,10 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
             Ok(client) => client,
             Err(error) => return Ok(error.into_response()),
         },
-        None => return Ok(OAuthError::invalid_client("the request has no `client_id`").into_response()),
+        None => return Ok(OauthError::invalid_client("the request has no `client_id`").into_response()),
     };
     let Some(token) = params.get("token") else {
-        return Ok(OAuthError::invalid_request("the request has no `token`").into_response());
+        return Ok(OauthError::invalid_request("the request has no `token`").into_response());
     };
     oauth.revoke(&client, token).await?;
     Ok(([(header::CACHE_CONTROL, "no-store")], StatusCode::OK).into_response())
@@ -160,18 +160,18 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
 /// The form body of a token or revocation request, each parameter once. A client that sends a
 /// secret, in the body or as HTTP Basic, isn't one that the server knows, since every client is
 /// public.
-fn form(request: &Request) -> Result<AuthorizationRequest, OAuthError> {
+fn form(request: &Request) -> Result<AuthorizationRequest, OauthError> {
     if request.header(header::AUTHORIZATION).is_some() {
-        return Err(OAuthError::invalid_client(
+        return Err(OauthError::invalid_client(
             "the server's clients are public and send no secret",
         ));
     }
     let body = request.content().map(|body| body.as_ref()).unwrap_or_default();
-    let body = std::str::from_utf8(body).map_err(|_| OAuthError::invalid_request("the body isn't a form"))?;
+    let body = std::str::from_utf8(body).map_err(|_| OauthError::invalid_request("the body isn't a form"))?;
     let params =
-        AuthorizationRequest::parse(body).map_err(|_| OAuthError::invalid_request("a parameter is repeated"))?;
+        AuthorizationRequest::parse(body).map_err(|_| OauthError::invalid_request("a parameter is repeated"))?;
     if params.get("client_secret").is_some() {
-        return Err(OAuthError::invalid_client(
+        return Err(OauthError::invalid_client(
             "the server's clients are public and send no secret",
         ));
     }

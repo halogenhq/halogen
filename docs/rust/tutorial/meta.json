@@ -6,6 +6,7 @@
     "products",
     "roles",
     "customers",
+    "orders",
     "actions",
     "view-page",
     "dashboard",

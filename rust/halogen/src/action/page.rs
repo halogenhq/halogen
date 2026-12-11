@@ -1,5 +1,6 @@
 //! The actions in a page's header, schema or custom, which run on no record.
 
+use std::any::type_name;
 use std::future::Future;
 use std::marker::PhantomData;
 
@@ -110,7 +111,7 @@ impl<P: PanelPage> PageActions<P> {
         configure: impl FnOnce(ActionDefinition<(), A::Input>) -> ActionDefinition<(), A::Input>,
     ) -> Self {
         let action = typed::<A, P>(configure);
-        assert_new(self.actions_in(None), action.name());
+        assert_new(self.actions_in(None), &action);
         self.entries.push((None, Entry::Action(Box::new(action))));
         self
     }
@@ -122,7 +123,7 @@ impl<P: PanelPage> PageActions<P> {
     /// When the page has an action of the same name as one of the group's.
     pub fn group(mut self, group: PageActionGroup<P>) -> Self {
         for action in group.actions() {
-            assert_new(self.actions_in(None), action.name());
+            assert_new(self.actions_in(None), action);
         }
         self.entries.push((None, Entry::Group(group)));
         self
@@ -141,7 +142,7 @@ impl<P: PanelPage> PageActions<P> {
         for (inner, entry) in actions(Self::new()).entries {
             assert_same_panel(inner, panel);
             for action in entry.actions() {
-                assert_new(self.actions_in(Some(panel)), action.name());
+                assert_new(self.actions_in(Some(panel)), action);
             }
             self.entries.push((Some(panel), entry));
         }
@@ -280,7 +281,7 @@ impl<P: PanelPage> PageActionGroup<P> {
         configure: impl FnOnce(ActionDefinition<(), A::Input>) -> ActionDefinition<(), A::Input>,
     ) -> Self {
         let action = typed::<A, P>(configure);
-        assert_new(self.actions(), action.name());
+        assert_new(self.actions(), &action);
         self.entries.push(Entry::Action(Box::new(action)));
         self
     }
@@ -293,7 +294,7 @@ impl<P: PanelPage> PageActionGroup<P> {
     /// When the group has an action of the same name as one of the section's.
     pub fn group(mut self, section: PageActionGroup<P>) -> Self {
         for action in section.actions() {
-            assert_new(self.actions(), action.name());
+            assert_new(self.actions(), action);
         }
         self.entries.push(Entry::Group(section));
         self
@@ -383,10 +384,11 @@ fn items_for<'a, P: PanelPage>(
 }
 
 #[track_caller]
-fn assert_new<U: Send + Sync + 'static>(actions: Vec<&RecordLessAction<U>>, name: &str) {
-    assert!(
-        actions.iter().all(|action| action.name() != name),
-        "the action `{name}` is added twice",
+fn assert_new<U: Send + Sync + 'static>(actions: Vec<&RecordLessAction<U>>, action: &RecordLessAction<U>) {
+    super::actions::assert_new(
+        "action",
+        actions.into_iter().map(|other| (other.name(), other.source())),
+        (action.name(), action.source()),
     );
 }
 
@@ -400,7 +402,11 @@ fn typed<A: PageAction<P>, P: PanelPage>(
     configure: impl FnOnce(ActionDefinition<(), A::Input>) -> ActionDefinition<(), A::Input>,
 ) -> RecordLessAction<P::User> {
     assert_not_builtin::<A>(A::NAME);
-    let (action, form) = RecordLessAction::defined(A::NAME, configure(A::definition(ActionDefinition::new())));
+    let (action, form) = RecordLessAction::defined(
+        A::NAME,
+        type_name::<A>(),
+        configure(A::definition(ActionDefinition::new())),
+    );
     if let Some(field) = form
         .iter()
         .flat_map(Form::fields)

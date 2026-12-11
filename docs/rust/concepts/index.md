@@ -1,106 +1,54 @@
 ---
-title: Core concepts
-description: The parts of a panel, their responsibilities, and the concepts behind its requests, schema, authorization and writes.
+title: How Halogen fits together
+description: Understand the parts of a panel and the boundaries between declarations, requests, records and rendering.
 type: explanation
 related:
   - concepts/request-lifecycle
-  - concepts/schema-and-renderers
   - concepts/authorization
-  - resources/create-a-resource
+  - concepts/schema-and-renderers
 ---
 
-A Halogen panel gives your application's users pages for reading and changing records. You declare those pages in Rust; a renderer turns their schema into a single-page app. These concepts explain where the declarations end, where the browser begins, and which checks protect the data between them.
+Halogen connects your application's records to pages your team can use. A resource declares a form, a table and record operations; its panel supplies routes, access and navigation. Start with the boundary you need to understand, then follow its guide to implement the behaviour.
 
-## The pieces of a panel
+## The parts and their owners
 
-| Piece | Its responsibility | In Shop |
+| Part | Responsibility | Shop example |
 |---|---|---|
-| Panel | Login, routes, navigation and shared settings | The team’s `/admin` panel |
-| Resource | Pages for a model, with a policy, form and table | `CustomerResource` |
-| Field and table column | An input and a displayed cell bound to typed columns | `Customer::name` |
-| Filter and tab | A named way to narrow a list | Pending orders |
-| Action | An authorized operation with typed input | `MarkAsShipped` |
-| Infolist and entry | A read-only arrangement of record values | An order’s View page |
-| Page and widget | A screen and the summaries it contains | `ShopDashboard` and `ShopOverview` |
-| Schema and renderer | The page description and the code that draws it | JSON and `halogen-react` |
+| Panel | Application area with its access rule, renderer and registered pages | `/admin` |
+| Resource | Record workflow over a model or record store | `OrderResource` |
+| Field | Input bound to a typed model column | Order number |
+| Column | A cell displayed in a table | Customer name |
+| Layout component | Arrangement of fields or entries | Order details section |
+| Action | Authorized operation with typed input | `MarkAsShipped` |
+| Infolist | Read-only arrangement of entries | An order's View page |
+| Widget | Summary or chart inside a page | Weekly revenue |
+| Renderer | Browser implementation of the schema | `halogen_react::React` |
 
-```text
-Rust resource ─► schema in Inertia props ─► renderer ─► page
-      ▲                                                │
-      └──── request: policy, scope, validation, write ──┘
-```
-
-Rust builds the schema, Inertia carries it, and the renderer draws it. A user's next interaction sends a request back to the server, where the resource checks access and performs the read or write.
-
-## A resource and its panel
-
-A resource binds its form and table to one model and names the policy that authorizes its operations:
-
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-
-use crate::models::{Customer, CustomerPolicy};
-
-#[halogen::resource(
-    model = Customer,
-    policy = CustomerPolicy,
-    record_title_attribute = Customer::name
-)]
-impl CustomerResource {
-    fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
-            TextInput::new(Customer::name).required().max_length(255),
-            TextInput::new(Customer::email).email().required().unique(),
-            TextInput::new(Customer::country).required().max_length(100),
-        ))
-    }
-
-    fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((
-            TextColumn::new(Customer::name).searchable().sortable(),
-            TextColumn::new(Customer::country).sortable(),
-        ))
-    }
-}
-# fn main() {}
-```
-
-Registering the resource makes its pages part of the panel:
-
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use halogen_react::React;
-
-use crate::admin::resources::CustomerResource;
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .resource::<CustomerResource>()
-}
-# fn main() {}
-```
-
-The customers list lives at `/admin/customers`. Its search, sorting and record operations use the resource's declarations. The policy determines which operations each user can reach.
-
-The compiler checks column types and policy requirements. The boot check catches invalid combinations of declarations. Each request checks the user's access and looks up records within the resource's scope. Buttons reflect those decisions; the server makes them again when a request arrives.
+A model owns stored data. A resource determines how the panel uses it. Registering a model alone doesn't expose records or create panel routes.
 
 ## Guides
 
-- [How a panel handles a request](request-lifecycle.md): routes, middleware, checks and responses.
-- [Authorization](authorization.md): policies, scopes and denials.
-- [The life of a write](writes.md): validation, hooks, transactions and events.
-- [Renderers and the frontend](schema-and-renderers.md): the prebuilt panel and your own frontend code.
-- [One panel, three doors](three-doors.md): browser pages, MCP and the HTTP API.
-- [Performance](performance.md): request work, database costs and bundle budgets.
+- [How a panel handles a request](request-lifecycle.md) follows a visit through middleware, scopes and policies.
+- [Declarations, the schema and the renderer](schema-and-renderers.md) explains the server and browser boundary.
+- [Types, boot checks and request checks](type-safety.md) locates each guarantee.
+- [Policies and record scopes](authorization.md) separates finding records from authorizing operations.
+- [The life of a write](writes.md) follows validation, persistence and events.
+- [One panel, three interfaces](three-doors.md) compares pages, MCP and the HTTP API.
+- [Where a panel spends its time](performance.md) explains database, transfer and browser costs.
+- [Security boundaries and responsibilities](security.md) identifies the application's obligations.
 
 ## Reference
 
-- [The schema](schema-and-renderers.md): the data exchanged with a renderer.
-- [What the compiler and the boot check catch](type-safety.md): configuration mistakes and their diagnostics.
-- [Create a resource](../resources/create-a-resource.md): the guide to declaring your own pages.
+Use the [shared schema reference](../../shared/schema.md) for wire definitions and [resource definition](../resources/definition.md) for declaration options. The [panel configuration reference](../reference/configuration.md) owns panel defaults.
+
+## Why it works this way
+
+Halogen uses Laravel for Rust's models, policies and services rather than requiring a second application stack. Its versioned schema separates server decisions from browser drawing. The same contract serves the Rust and Go editions; each edition expresses declarations in its own language.
+
+Read [Laravel foundations](../getting-started/new-to-laravel.md) before building if those framework services are unfamiliar. Use [testing](../testing/index.md) to check the resulting workflow.
+
+## See also
+
+- Tutorial: [Build the Shop](../tutorial/index.md)
+- How-to: [Define and register a resource](../resources/create-a-resource.md)
+- Testing: [Test authorization](../testing/authorization.md)

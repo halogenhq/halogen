@@ -1,3 +1,5 @@
+use std::any::type_name;
+
 use super::actions::{Entry, assert_new};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{Action, Definition, RecordAction, UrlAction};
@@ -70,7 +72,11 @@ impl<R: ModelResource> ActionGroup<R> {
     ///
     /// As [`Actions::add_with`](super::Actions::add_with) does.
     pub fn add_with<A: Action<R>>(mut self, configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self {
-        assert_new(self.actions().into_iter().map(RecordAction::name), A::NAME);
+        assert_new(
+            "action",
+            self.actions().into_iter().map(RecordAction::id),
+            (A::NAME, type_name::<A>()),
+        );
         self.entries
             .push(Entry::Action(Box::new(RecordAction::new::<A>(configure))));
         self
@@ -82,7 +88,11 @@ impl<R: ModelResource> ActionGroup<R> {
     ///
     /// As [`Actions::add_url`](super::Actions::add_url) does.
     pub fn add_url(mut self, action: UrlAction<R::Model>) -> Self {
-        assert_new(self.actions().into_iter().map(RecordAction::name), &action.name);
+        assert_new(
+            "action",
+            self.actions().into_iter().map(RecordAction::id),
+            (&action.name, &action.source()),
+        );
         self.entries
             .push(Entry::Action(Box::new(RecordAction::from_url(action))));
         self
@@ -97,7 +107,7 @@ impl<R: ModelResource> ActionGroup<R> {
     /// When the group has an action of the same name as one of the section's.
     pub fn group(mut self, section: ActionGroup<R>) -> Self {
         for action in section.actions() {
-            assert_new(self.actions().into_iter().map(RecordAction::name), action.name());
+            assert_new("action", self.actions().into_iter().map(RecordAction::id), action.id());
         }
         self.entries.push(Entry::Group(section));
         self
