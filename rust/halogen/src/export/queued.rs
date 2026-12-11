@@ -20,14 +20,16 @@
 //! Neither holds the rows in memory. Once every job has run, whether the batch finished, failed or
 //! timed out, the parts are deleted.
 //!
-//! A `Queueable` can't be generic, so `#[halogen::resource]` generates the plan, the batch's job
-//! and its callback for each resource in the host crate. The plan and each job check the panel's
-//! access rule and the policy's `export` ability again before they read a record. The file sits in
-//! a directory of its user's own for the panel, the tenant and the resource it came from, which only
-//! their download through that resource, in that panel and under that tenant, reaches: the
-//! notification that links to it is theirs alone, a user who may no longer list the resource's
-//! records can't reach it through another resource's URL, and one who left the tenant can't reach it
-//! under another that they still belong to.
+//! A `Queueable` can't be generic, so `#[halogen::resource]` and `#[halogen::relation_manager]`
+//! generate the plan, the batch's job and its callback for each resource and manager in the host
+//! crate. The plan and each job check the panel's access rule and the policy's `export` ability again
+//! before they read a record, and a relation manager's bind the manager to its owner again, as the
+//! owner's edit page does. The file sits in a directory of its user's own for the panel, the tenant
+//! and the resource it came from, or the manager and its owner record, which only their download
+//! through that resource or manager, in that panel and under that tenant, reaches: the notification
+//! that links to it is theirs alone, a user who may no longer list the resource's records can't reach
+//! it through another resource's URL, and one who left the tenant can't reach it under another that
+//! they still belong to.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -44,6 +46,7 @@ use super::{ExportAction, ExportRequest, ExportedColumn, Sheet};
 use crate::form::disk;
 use crate::http::PanelUser;
 use crate::origin::Origin;
+use crate::relation_manager::{Managed, reach};
 use crate::schema::Status;
 use crate::{Notification, NotificationAction};
 
@@ -94,6 +97,9 @@ pub struct QueuedExport {
     /// callback enter.
     #[serde(default)]
     origin: Origin,
+    /// The relation manager whose records it exports, of a record of `resource`, for a manager's.
+    #[serde(default)]
+    manager: Option<Managed>,
 }
 
 impl QueuedExport {
@@ -104,6 +110,7 @@ impl QueuedExport {
         columns: Vec<ExportedColumn>,
         format: &str,
         disk: Option<String>,
+        manager: Option<Managed>,
     ) -> Self {
         Self {
             id: laravel::str::ulid().to_string(),
@@ -115,12 +122,45 @@ impl QueuedExport {
             ranges: 0,
             disk,
             origin: Origin::current(),
+            manager,
         }
+    }
+
+    /// The export's ID, a ULID, which names its file.
+    pub fn id(&self) -> &str {
+        &self.id
     }
 
     /// The directory of the export's files: its user's under the panel and the tenant that they asked in.
     fn directory(&self) -> String {
         origin_owner(&self.owner, &self.origin)
+    }
+
+    /// What the export's files are kept and reached under: the resource's slug, or a relation
+    /// manager's path under its owner record.
+    fn place(&self) -> String {
+        place(&self.resource, self.manager.as_ref())
+    }
+
+    /// Plans the export as `user`, the job that [`ResourceExports::queue_export`] queues: enters the
+    /// panel and the tenant of the request that asked for it, reaches its resource, or its relation
+    /// manager bound to the owner again, and freezes its records and dispatches its batch there.
+    ///
+    /// [`ResourceExports::queue_export`]: crate::ResourceExports::queue_export
+    pub async fn plan<U: PanelUser>(self, user: &U) -> laravel::Result<()> {
+        let panel = self.origin.authorize(user).await?;
+        let resource = reach(&panel, user, &self.resource, self.manager.as_ref()).await?;
+        let exports = resource.exports().ok_or_else(|| laravel::abort(404))?;
+        exports.queue_export_batch(user, self).await
+    }
+
+    /// Writes the part of the job `chunk` as `user`, as [`plan`](Self::plan) reaches the export's
+    /// resource or relation manager.
+    pub async fn write_chunk<U: PanelUser>(&self, user: &U, chunk: u64) -> laravel::Result<()> {
+        let panel = self.origin.authorize(user).await?;
+        let resource = reach(&panel, user, &self.resource, self.manager.as_ref()).await?;
+        let exports = resource.exports().ok_or_else(|| laravel::abort(404))?;
+        exports.export_chunk(user, self, chunk).await
     }
 
     /// What the user asked of the export: the list's query, whose search, filters, tab and sort
@@ -177,16 +217,13 @@ impl QueuedExport {
         self.disk()?.json(&self.keys_path(chunk)).await
     }
 
-    /// The name of the batch, `halogen.export.{resource}`, which `halogen::testing` asserts on.
+    /// The name of the batch, `halogen.export.{resource}`, or `halogen.export.{resource}.{relation}`
+    /// for a relation manager's, which `halogen::testing` asserts on.
     pub fn batch_name(&self) -> String {
-        format!("halogen.export.{}", self.resource)
-    }
-
-    /// Enters the panel and the tenant of the request that asked for the export, which a job does
-    /// first, then fails with a `403` when the panel's access rule no longer lets `user` in, or they
-    /// no longer belong to the tenant.
-    pub async fn authorize<U: PanelUser>(&self, user: &U) -> laravel::Result<()> {
-        self.origin.authorize(user).await.map(drop)
+        match &self.manager {
+            Some(manager) => format!("halogen.export.{}.{}", self.resource, manager.relation),
+            None => format!("halogen.export.{}", self.resource),
+        }
     }
 
     /// Writes the part of the job `chunk`: the rows of the records of `pages`, as they come. `record`
@@ -249,11 +286,11 @@ impl QueuedExport {
             .format(&self.format)
             .ok_or_else(|| laravel::Error::msg(format!("the export no longer offers the format `{}`", self.format)))?;
         let name = format!("{}.{}", self.id, format.extension());
-        let path = file_path(&self.directory(), &self.resource, &name);
+        let path = file_path(&self.directory(), &self.place(), &name);
         let rows = self.rows(disk.clone());
         disk.write_stream(&path, format.write(self.columns.clone(), Box::pin(rows)))
             .await?;
-        let url = panel.url(&format!("/{}/exports/{name}", self.resource));
+        let url = panel.url(&format!("/{}/exports/{name}", self.place()));
         // A new tab, since the panel's own links are Inertia visits, which can't save a file.
         Ok(Notification::new(panel.trans("exports.completed.title", &[]))
             .body(panel.trans_choice("exports.completed.body", written))
@@ -276,7 +313,7 @@ impl QueuedExport {
     /// Deletes the jobs' parts, once every job has run, whether the export finished or not.
     pub async fn clean_up(&self) -> laravel::Result<()> {
         self.disk()?
-            .delete_directory(&work_directory(&self.directory(), &self.resource, &self.id))
+            .delete_directory(&work_directory(&self.directory(), &self.place(), &self.id))
             .await
     }
 
@@ -305,21 +342,21 @@ impl QueuedExport {
     fn keys_path(&self, chunk: u64) -> String {
         format!(
             "{}/{chunk:06}.keys",
-            work_directory(&self.directory(), &self.resource, &self.id)
+            work_directory(&self.directory(), &self.place(), &self.id)
         )
     }
 
     fn part_path(&self, chunk: u64) -> String {
         format!(
             "{}/{chunk:06}.part",
-            work_directory(&self.directory(), &self.resource, &self.id)
+            work_directory(&self.directory(), &self.place(), &self.id)
         )
     }
 
     fn rows_path(&self, chunk: u64) -> String {
         format!(
             "{}/{chunk:06}.rows",
-            work_directory(&self.directory(), &self.resource, &self.id)
+            work_directory(&self.directory(), &self.place(), &self.id)
         )
     }
 }
@@ -341,6 +378,16 @@ pub(crate) fn owner<U: Authenticatable>(user: &U) -> String {
 /// reach, finds nothing.
 pub(crate) fn origin_owner(owner: &str, origin: &Origin) -> String {
     format!("{owner}/{}", hex(&origin.place()))
+}
+
+/// What the files that a user exports or imports through the resource `resource` are kept under:
+/// its slug, or through its relation manager `manager`, the manager's path under its owner record, so
+/// that a download through another owner's manager finds nothing.
+pub(crate) fn place(resource: &str, manager: Option<&Managed>) -> String {
+    match manager {
+        Some(manager) => manager.path(resource),
+        None => resource.to_owned(),
+    }
 }
 
 /// The path of the file `name` that `owner` exported or imported through the resource `resource`, on
@@ -377,11 +424,28 @@ mod tests {
             ranges: 3,
             disk: None,
             origin: Origin::default(),
+            manager: None,
         };
         assert_eq!(export.chunks(), 3);
         assert_eq!(export.batch_name(), "halogen.export.posts");
         // Queued outside a request, the export's place among the panels and tenants is empty, in hex `20`.
         assert_eq!(export.keys_path(2), "halogen-files/3432/20/706f737473/01J/000002.keys");
+        let managed = QueuedExport {
+            resource: "staff".into(),
+            manager: Some(Managed::new("7", "posts")),
+            ..export
+        };
+        assert_eq!(managed.batch_name(), "halogen.export.staff.posts");
+        assert_eq!(managed.place(), "staff/7/relations/posts");
+        assert_ne!(
+            managed.keys_path(2),
+            QueuedExport {
+                manager: Some(Managed::new("8", "posts")),
+                ..managed.clone()
+            }
+            .keys_path(2),
+            "another owner's export keeps its own files"
+        );
     }
 
     #[test]

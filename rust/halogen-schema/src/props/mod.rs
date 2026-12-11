@@ -125,21 +125,21 @@ pub struct TenantItem {
     pub url: String,
 }
 
-/// A run of a queued action that the user started, as the pages show its progress.
+/// A run of a queued action or an import that the user started, as the pages show its progress.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct QueuedRun {
-    /// The run's batch.
+    /// The run's batch, or the import's ID.
     pub id: String,
-    /// The action's label, such as "Unsubscribe".
+    /// The action's label, such as "Unsubscribe", or the import's, such as "Import Subscribers".
     pub label: String,
-    /// How many records it runs on.
+    /// How many records or rows it runs on.
     pub records: u64,
     /// How much of it has run, from 0 to 100.
     pub progress: u8,
     /// Whether every job of the run has run.
     pub is_finished: bool,
-    /// Whether the user cancelled it.
+    /// Whether the user cancelled it, or an import's run failed.
     pub is_cancelled: bool,
     /// The URL that cancels it, with a `DELETE`.
     pub cancel_url: String,

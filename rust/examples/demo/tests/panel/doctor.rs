@@ -1,8 +1,9 @@
 //! `halogen:doctor` and the readiness route, which the deploy checks before a release takes
 //! traffic: The Forge's tables match its resources, each title's lists and checks read indexes after
-//! the title's column, a migration that drops the index of the posts' writer, a title's unique slugs
-//! or the table of notifications is caught, and the report lists the panel's plugins, for a person
-//! and as JSON, with what a plugin's bug report asks for.
+//! the title's column, a migration that drops the index of the posts' writer, a title's unique slugs,
+//! the table of notifications or a table that the subscribers import writes through is caught, and
+//! the report lists the panel's plugins, for a person and as JSON, with what a plugin's bug report
+//! asks for.
 
 use app::admin::resources::PostResource;
 use app::models::User;
@@ -97,6 +98,48 @@ async fn a_missing_table_of_notifications_is_flagged(app: Application) -> larave
         .await
         .assert_successful()
         .assert_error_output_contains("The database has no table of notifications");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_missing_imported_rows_table_is_flagged(app: Application) -> laravel::Result<()> {
+    // The audience desk's subscribers import and the partners' posts import record each row they write, which a
+    // chunk that runs again skips. Both write on the default connection, whose table is reported once.
+    laravel::db::default_connection()?
+        .schema()
+        .drop("imported_rows")
+        .await?;
+
+    let doctor = app.command("halogen:doctor").await;
+    doctor
+        .assert_successful()
+        .assert_error_output_contains("The database has no imported_rows table, which the `")
+        .assert_error_output_contains(
+            "import records its written rows in: run `halogen:install --imports` and migrate.",
+        );
+    assert_eq!(doctor.error_output().matches("no imported_rows table").count(), 1);
+    Ok(())
+}
+
+/// The Forge with its workflows in the database, as production keeps the imports' runs.
+fn with_database_workflows() -> Application {
+    app::testing::configure()
+        .with_env("WORKFLOW_STORE", "database")
+        .create()
+}
+
+#[laravel::test(app = with_database_workflows)]
+async fn a_missing_workflow_table_is_flagged(app: Application) -> laravel::Result<()> {
+    laravel::db::default_connection()?
+        .schema()
+        .drop("workflow_runs")
+        .await?;
+
+    app.command("halogen:doctor")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("The database has no `workflow_runs` table, which the imports' workflow runs in")
+        .assert_error_output_missing("`workflow_steps`");
     Ok(())
 }
 

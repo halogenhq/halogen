@@ -1,6 +1,6 @@
-//! The list's export and import (P17), which a relation manager's table doesn't offer: the hooks
+//! The list's export and import (P17), and a relation manager's over its owner's records: the hooks
 //! that configure them, the export's runs, queued in jobs over the records that its plan froze, and
-//! the ability that the policy grants to use either.
+//! the ability that the policy, or a manager's related resource's, grants to use either.
 
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
@@ -21,12 +21,6 @@ impl Exchange {
     pub(super) fn of(declaration: &Declaration) -> syn::Result<Self> {
         let model_name = declaration.model_name;
         let list_action = |name: &str, action: &str| match declaration.function(name) {
-            Some(function) if declaration.manager.is_some() => Err(syn::Error::new_spanned(
-                &function.sig.ident,
-                format!(
-                    "a relation manager's table offers no {name}: declare `{name}` in the related model's resource"
-                ),
-            )),
             Some(function) if function.sig.asyncness.is_some() => Err(syn::Error::new_spanned(
                 function.sig.asyncness,
                 format!(
@@ -70,7 +64,7 @@ impl Exchange {
     }
 
     /// `can`, whether the user may use the export or the import: the resource offers it, and the
-    /// policy's ability lets the user in.
+    /// policy's ability, or a manager's related resource's, lets the user in.
     pub(super) fn ability_method(&self, user: &syn::Path) -> Option<TokenStream> {
         (self.export.is_some() || self.import.is_some()).then(|| {
             quote! {
@@ -86,7 +80,8 @@ impl Exchange {
                             ::halogen::ResourceAbility::Import => self.import.is_some(),
                         };
                         let is_update_only = self.import.as_ref().is_some_and(::halogen::import::ImportAction::is_update_only);
-                        ::core::result::Result::Ok(is_offered && resource_access(user, ability, is_update_only).await?.allowed())
+                        let scope = self.current_scope();
+                        ::core::result::Result::Ok(is_offered && exchange_access(user, scope, ability, is_update_only).await?.allowed())
                     })
                 }
             }
@@ -164,7 +159,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
             #[::laravel::queue::job(timeout = ::halogen::export::PLAN_TIMEOUT)]
             impl #export_plan {
                 async fn handle(self) -> ::laravel::Result<()> {
-                    #resource::new().queue_export_batch(&self.user, self.export).await
+                    self.export.plan(&self.user).await
                 }
 
                 async fn failed(self, error: &::laravel::Error) -> ::laravel::Result<()> {
@@ -187,7 +182,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
             #[::laravel::queue::job]
             impl #export_chunk {
                 async fn handle(self) -> ::laravel::Result<()> {
-                    #resource::new().export_chunk(&self.user, &self.export, self.chunk).await
+                    self.export.write_chunk(&self.user, self.chunk).await
                 }
             }
 
@@ -224,48 +219,14 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
             }
 
             impl #resource {
-                /// Plans `export` once the panel's access rule and the policy's export ability still
-                /// let `user` in, and queues its batch: a job for each range of its records, then the
-                /// callback.
-                async fn queue_export_batch(
-                    &self,
-                    user: &#user,
-                    export: ::halogen::export::QueuedExport,
-                ) -> ::laravel::Result<()> {
-                    export.authorize(user).await?;
-                    ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "export")
-                        .authorize(resource_access(user, ::halogen::ResourceAbility::Export, false))
-                        .await?
-                        .authorize()?;
-                    let export = self.plan_export(user, export).await?;
-                    let jobs: ::std::vec::Vec<#export_chunk> = (0..export.chunks())
-                        .map(|chunk| #export_chunk {
-                            user: ::core::clone::Clone::clone(user),
-                            export: ::core::clone::Clone::clone(&export),
-                            chunk,
-                        })
-                        .collect();
-                    let finished = || #export_finished {
-                        user: ::core::clone::Clone::clone(user),
-                        export: ::core::clone::Clone::clone(&export),
-                    };
-                    ::laravel::queue::batch(jobs)
-                        .name(export.batch_name())
-                        .then(finished())
-                        .catch(finished())
-                        .finally(finished())
-                        .await?;
-                    ::core::result::Result::Ok(())
-                }
-
                 /// `export` with its records frozen: their keys, in the list's order, which one query
                 /// reads, split into ranges of `RANGE_ROWS`, one for each job.
                 async fn plan_export(
                     &self,
                     user: &#user,
                     export: ::halogen::export::QueuedExport,
+                    scope: Scope<'_>,
                 ) -> ::laravel::Result<::halogen::export::QueuedExport> {
-                    let scope = self.current_scope();
                     let table = self.table.for_user(::core::option::Option::Some(user)).await?;
                     let mut request = ::core::clone::Clone::clone(export.request());
                     request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
@@ -276,55 +237,6 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                         .select_column(key)
                         .cursor::<<ResourceModel as ::laravel::model::Model>::Key>();
                     export.freeze(keys).await
-                }
-
-                /// Writes the rows of the queued export's job `chunk`, the records of its range, once
-                /// the panel's access rule and the policy's export ability still let `user` in, with
-                /// the columns they see.
-                async fn export_chunk(
-                    &self,
-                    user: &#user,
-                    export: &::halogen::export::QueuedExport,
-                    chunk: u64,
-                ) -> ::laravel::Result<()> {
-                    export.authorize(user).await?;
-                    let ::core::option::Option::Some(action) = &self.export else {
-                        return ::core::result::Result::Err(::laravel::abort(404));
-                    };
-                    let scope = self.current_scope();
-                    let slug = ::halogen::ResourceIdentity::<#user>::slug(self);
-                    let trace = ::halogen::macro_support::Trace::new(slug, "export");
-                    trace
-                        .authorize(resource_access(user, ::halogen::ResourceAbility::Export, false))
-                        .await?
-                        .authorize()?;
-                    let table = self.table.for_user(::core::option::Option::Some(user)).await?;
-                    let sheet = export.sheet(action.sheet(&table))?;
-                    let shown: ::std::vec::Vec<::std::string::String> =
-                        sheet.names().into_iter().map(::std::string::String::from).collect();
-                    let mut request = ::core::clone::Clone::clone(export.request());
-                    request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
-                    let matching = self.exported(&table, &request, user, scope).await?;
-                    let trash = related_trash(::core::option::Option::Some(user)).await?;
-                    let titles = ::std::sync::Arc::new(::std::sync::Mutex::new(RelatedTitles::default()));
-                    let pages = frozen_pages(
-                        matching,
-                        export.keys(chunk).await?,
-                        (::core::clone::Clone::clone(&shown), trash),
-                        (::std::string::String::from(slug), ::std::sync::Arc::clone(&titles)),
-                    );
-                    export
-                        .write_part(chunk, sheet, pages, move |model: &ResourceModel| {
-                            let shown: ::std::vec::Vec<&str> = shown.iter().map(::std::string::String::as_str).collect();
-                            let titles = titles.lock().unwrap_or_else(::std::sync::PoisonError::into_inner);
-                            let mut record = to_json(model)?;
-                            let values = relation_values(model, &record, &shown, &titles)?;
-                            if let Value::Object(attributes) = &mut record {
-                                attributes.extend(values);
-                            }
-                            ::core::result::Result::Ok(record)
-                        })
-                        .await
                 }
 
                 /// The records that `request` exports: those that its query's search, filters and
@@ -363,7 +275,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                     let scope = self.current_scope();
                     let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "export");
                     trace
-                        .authorize(resource_access(user, ::halogen::ResourceAbility::Export, false))
+                        .authorize(exchange_access(user, scope, ::halogen::ResourceAbility::Export, false))
                         .await?
                         .authorize()?;
                     let table = self.table.for_user(::core::option::Option::Some(user)).await?;
@@ -393,6 +305,86 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                         ::core::result::Result::Ok(record)
                     });
                     ::core::result::Result::Ok(::core::option::Option::Some(export))
+                })
+            }
+
+            fn queue_export_batch<'a>(
+                &'a self,
+                user: &'a #user,
+                export: ::halogen::export::QueuedExport,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move {
+                    let scope = self.current_scope();
+                    ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "export")
+                        .authorize(exchange_access(user, scope, ::halogen::ResourceAbility::Export, false))
+                        .await?
+                        .authorize()?;
+                    let export = self.plan_export(user, export, scope).await?;
+                    let jobs: ::std::vec::Vec<#export_chunk> = (0..export.chunks())
+                        .map(|chunk| #export_chunk {
+                            user: ::core::clone::Clone::clone(user),
+                            export: ::core::clone::Clone::clone(&export),
+                            chunk,
+                        })
+                        .collect();
+                    let finished = || #export_finished {
+                        user: ::core::clone::Clone::clone(user),
+                        export: ::core::clone::Clone::clone(&export),
+                    };
+                    ::laravel::queue::batch(jobs)
+                        .name(export.batch_name())
+                        .then(finished())
+                        .catch(finished())
+                        .finally(finished())
+                        .await?;
+                    ::core::result::Result::Ok(())
+                })
+            }
+
+            fn export_chunk<'a>(
+                &'a self,
+                user: &'a #user,
+                export: &'a ::halogen::export::QueuedExport,
+                chunk: u64,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move {
+                    let ::core::option::Option::Some(action) = &self.export else {
+                        return ::core::result::Result::Err(::laravel::abort(404));
+                    };
+                    let scope = self.current_scope();
+                    let slug = ::halogen::ResourceIdentity::<#user>::slug(self);
+                    let trace = ::halogen::macro_support::Trace::new(slug, "export");
+                    trace
+                        .authorize(exchange_access(user, scope, ::halogen::ResourceAbility::Export, false))
+                        .await?
+                        .authorize()?;
+                    let table = self.table.for_user(::core::option::Option::Some(user)).await?;
+                    let sheet = export.sheet(action.sheet(&table))?;
+                    let shown: ::std::vec::Vec<::std::string::String> =
+                        sheet.names().into_iter().map(::std::string::String::from).collect();
+                    let mut request = ::core::clone::Clone::clone(export.request());
+                    request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
+                    let matching = self.exported(&table, &request, user, scope).await?;
+                    let trash = related_trash(::core::option::Option::Some(user)).await?;
+                    let titles = ::std::sync::Arc::new(::std::sync::Mutex::new(RelatedTitles::default()));
+                    let pages = frozen_pages(
+                        matching,
+                        export.keys(chunk).await?,
+                        (::core::clone::Clone::clone(&shown), trash),
+                        (::std::string::String::from(slug), ::std::sync::Arc::clone(&titles)),
+                    );
+                    export
+                        .write_part(chunk, sheet, pages, move |model: &ResourceModel| {
+                            let shown: ::std::vec::Vec<&str> = shown.iter().map(::std::string::String::as_str).collect();
+                            let titles = titles.lock().unwrap_or_else(::std::sync::PoisonError::into_inner);
+                            let mut record = to_json(model)?;
+                            let values = relation_values(model, &record, &shown, &titles)?;
+                            if let Value::Object(attributes) = &mut record {
+                                attributes.extend(values);
+                            }
+                            ::core::result::Result::Ok(record)
+                        })
+                        .await
                 })
             }
 
@@ -451,9 +443,11 @@ mod tests {
             assert!(items.contains("async fn plan_export"), "{items}");
             let methods = methods.unwrap().to_string();
             assert!(methods.contains("fn queue_export"), "{methods}");
+            assert!(methods.contains("fn export_chunk"), "{methods}");
+            assert!(items.contains("self . export . plan (& self . user)"), "{items}");
             let ability = exchange.ability_method(declaration.user).unwrap().to_string();
             assert!(
-                ability.contains("resource_access (user , ability , is_update_only)"),
+                ability.contains("exchange_access (user , scope , ability , is_update_only)"),
                 "{ability}"
             );
         });

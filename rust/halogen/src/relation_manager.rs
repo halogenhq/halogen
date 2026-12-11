@@ -41,12 +41,14 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::str::Str;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::action::RecordLessAction;
 use crate::form::OPTIONS_LIMIT;
 use crate::http::PanelUser;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
+use crate::panel::AnyPanel;
 use crate::resource::{BoxFuture, ModelResource, RecordOptions, Resource};
 use crate::schema::{self, ActionItem, BuiltinActionName, Icon, SelectOption, names};
 use crate::{Badge, Width};
@@ -87,6 +89,19 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
     /// toolbar, whose runs tell their user how they went in a database notification, which the
     /// panel's boot asks for.
     fn queued_actions(&self) -> Vec<String>;
+
+    /// The import that the manager's `fn import` configures, which the panel's boot reads for the
+    /// largest file it takes, and `halogen:doctor` for the table that records its rows. None by
+    /// default.
+    fn importer(&self) -> Option<&crate::import::Importer> {
+        None
+    }
+
+    /// Whether the manager's `fn export` can queue, which needs the panel's database notifications.
+    /// False by default.
+    fn has_queued_export(&self) -> bool {
+        false
+    }
 
     /// The manager of `owner`'s related records, which `related`, the related model's resource,
     /// scopes and authorizes. `owner` is the owner's record, which its resource found and authorized
@@ -210,6 +225,88 @@ impl Owner {
     pub fn downcast<M: 'static>(self) -> laravel::Result<M> {
         self.0.downcast().map(|record| *record).map_err(|_| laravel::abort(500))
     }
+}
+
+/// The relation manager of work that runs off the request, such as a queued action's run or a queued
+/// export: the relation, such as `posts`, of the owner record whose route key is `owner`, which the
+/// work binds the manager to again, as the owner's edit page does.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Managed {
+    pub(crate) owner: String,
+    pub(crate) relation: String,
+}
+
+impl Managed {
+    /// The manager of `relation` of the owner record whose route key is `owner`.
+    pub(crate) fn new(owner: &str, relation: &str) -> Self {
+        Self {
+            owner: owner.to_owned(),
+            relation: relation.to_owned(),
+        }
+    }
+
+    /// The path of the manager's routes under its owner's resource `slug`:
+    /// `{slug}/{owner}/relations/{relation}`.
+    pub(crate) fn path(&self, slug: &str) -> String {
+        format!(
+            "{slug}/{}/relations/{}",
+            crate::resource::key_segment(&self.owner),
+            self.relation
+        )
+    }
+}
+
+/// A resource, or a relation manager bound to its owner record, that work off the request reaches.
+pub(crate) enum Reached<'a, U> {
+    Resource(&'a dyn Resource<U>),
+    Manager(Box<dyn BoundRelation<U> + 'a>),
+}
+
+impl<'a, U> std::ops::Deref for Reached<'a, U> {
+    type Target = dyn Resource<U> + 'a;
+
+    fn deref(&self) -> &Self::Target {
+        match self {
+            Self::Resource(resource) => *resource,
+            Self::Manager(manager) => &**manager,
+        }
+    }
+}
+
+/// The panel's resource whose slug is `slug`, or with `manager`, that resource's relation manager
+/// bound to its owner record as the owner's edit page binds it for `user`: the owner's policy and the
+/// related resource's authorize it again.
+///
+/// # Errors
+///
+/// A `404` for a resource, a manager or an owner that is gone, and a `403` when `user` may no longer
+/// reach the owner or list the related records.
+pub(crate) async fn reach<'a, U: PanelUser>(
+    panel: &'a AnyPanel<U>,
+    user: &U,
+    slug: &str,
+    manager: Option<&Managed>,
+) -> laravel::Result<Reached<'a, U>> {
+    Ok(match manager {
+        Some(managed) => Reached::Manager(
+            crate::http::handlers::relation_managers::bind(panel, user, slug, &managed.owner, &managed.relation)
+                .await?,
+        ),
+        None => Reached::Resource(&**panel.find(slug)?),
+    })
+}
+
+/// The built-in Export and Import that a relation manager with `fn export` and `fn import` shows in
+/// its header, to the users whom `exports` and `imports` tell.
+pub fn exchange_actions(exports: bool, imports: bool) -> Vec<ActionItem> {
+    [
+        (exports, BuiltinActionName::Export),
+        (imports, BuiltinActionName::Import),
+    ]
+    .into_iter()
+    .filter(|(shown, _)| *shown)
+    .map(|(_, name)| ActionItem::from(RecordLessAction::<()>::builtin_schema(name)))
+    .collect()
 }
 
 /// A query of a resource's model, with its type erased, which

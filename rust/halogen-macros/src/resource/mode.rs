@@ -392,6 +392,17 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             }
         }
 
+        /// What the policy says of exporting or importing the records that `scope` reaches.
+        async fn exchange_access(
+            user: &#user,
+            scope: Scope<'_>,
+            ability: ::halogen::ResourceAbility,
+            is_update_only: bool,
+        ) -> ::laravel::Result<::laravel::auth::Access> {
+            let _ = scope;
+            resource_access(user, ability, is_update_only).await
+        }
+
         // The policy checks return a named type, so that a missing policy method is one error
         // rather than one more for each use of its result.
 
@@ -686,6 +697,17 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             #resource_methods
             #trash_methods
             #abilities_method
+
+            fn policy_allows<'a>(
+                &'a self,
+                user: &'a #user,
+                ability: ::halogen::ResourceAbility,
+                is_update_only: bool,
+            ) -> ::halogen::macro_support::BoxFuture<'a, bool> {
+                ::std::boxed::Box::pin(async move {
+                    ::core::result::Result::Ok(resource_access(user, ability, is_update_only).await?.allowed())
+                })
+            }
 
             fn delete_model<'a>(
                 &'a self,

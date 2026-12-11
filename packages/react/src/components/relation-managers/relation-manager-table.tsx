@@ -8,12 +8,14 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
+import { recordsTotal } from '@halogenhq/core/table';
 import { http, usePage } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
+import { useResourceActions } from '@/components/actions/header-actions';
 import { DataTable } from '@/components/data-table';
 import { RelationManagerForm } from '@/components/relation-managers/relation-manager-form';
 import { useTranslator } from '@/lib/i18n';
@@ -51,7 +53,8 @@ type Opened = {
 /**
  * A relation manager's table: the owner's related records in a data table whose state lives under the relation's
  * name in the page's query string, with the header's actions above it, beside the manager's heading when it has one. Create, Edit and View open the manager's form
- * in a modal, View read-only; Attach and Associate open a search of the records to link; a row's Delete, Detach and
+ * in a modal, View read-only; Attach and Associate open a search of the records to link; Export and Import open their
+ * dialogs over the owner's related records, under the manager's URL; a row's Delete, Detach and
  * Dissociate confirm first, and the host's actions open their own modals. The selection's actions run under the
  * manager's URL. Each write comes back to the page with the manager's table alone.
  */
@@ -100,6 +103,8 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
     });
 
     const header = readOnly ? [] : actionsOf(resource.table.headerActions);
+    const exchange = useResourceActions(resource, runner, url);
+    const total = recordsTotal(table.records, resource.table.countLimit);
 
     return (
         <div className="flex flex-col gap-3">
@@ -108,7 +113,20 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                     {heading}
                     <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
                         {header.map((action) =>
-                            builtinName(action) === 'create' ? (
+                            builtinName(action) === 'export' || builtinName(action) === 'import' ? (
+                                <ActionTrigger
+                                    key={action.name}
+                                    action={action}
+                                    state={{}}
+                                    view="button"
+                                    running={false}
+                                    onRun={(trigger) =>
+                                        builtinName(action) === 'export'
+                                            ? exchange.exportSelection({ count: total ?? undefined })
+                                            : exchange.run(action, trigger)
+                                    }
+                                />
+                            ) : builtinName(action) === 'create' ? (
                                 <ActionTrigger
                                     key={action.name}
                                     action={action}
@@ -144,6 +162,7 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                 embedded={{ namespace: name, prop, recordUrl: relatedUrl, runnerFor, url, runner }}
             />
             {rowRunner.modal}
+            {exchange.dialog}
             {opened && (
                 <RelationManagerForm
                     key={opened.record ? recordKey(resource, opened.record) : ''}

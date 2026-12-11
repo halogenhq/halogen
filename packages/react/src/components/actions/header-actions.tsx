@@ -261,11 +261,12 @@ export type ResourceActionRunner = {
  * `runner`, and the export's and the import's dialogs. The export's dialog chooses the columns and the kind of file of
  * the records that the list's search, filters, tab and sort select, or of the selected ones. The export is a write, so
  * that no cross-site page can start one: the server sends the browser to a one-time link that downloads the file and
- * leaves the page as it is, or back with a toast when the export is queued or refused.
+ * leaves the page as it is, or back with a toast when the export is queued or refused. A relation manager's export and
+ * import run under its own URL, `url`.
  */
-export function useResourceActions(resource: Resource, runner: ActionRunner): ResourceActionRunner {
+export function useResourceActions(resource: Resource, runner: ActionRunner, url?: string): ResourceActionRunner {
     const { panel } = usePage().props;
-    const base = `${panel.path}/${resource.slug}`;
+    const base = url ?? `${panel.path}/${resource.slug}`;
     // Whether the import's dialog is open, or `undefined` until it first opens.
     const [importing, setImporting] = useState<boolean>();
     // The records of the export's open dialog, `null` once it closes, or `undefined` until it first opens.

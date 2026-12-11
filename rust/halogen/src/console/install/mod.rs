@@ -43,6 +43,8 @@ const COLLABORATION_MIGRATION: &str = "_create_halogen_collaboration_drafts_tabl
 const ACCESS_TOKEN_MODEL: &str = "src/models/access_token.rs";
 const ACCESS_TOKENS_MIGRATION: &str = "_create_halogen_access_tokens_table.rs";
 const OAUTH_MIGRATION: &str = "_create_halogen_oauth_tables.rs";
+const WORKFLOW_MIGRATION: &str = "_create_workflow_tables.rs";
+const IMPORTED_ROWS_MIGRATION: &str = "_create_imported_rows_table.rs";
 const CONSOLE: &str = "src/console/mod.rs";
 const USER_COMMAND: &str = "src/console/make_halogen_user.rs";
 const PANEL_TEST: &str = "tests/panel_boots.rs";
@@ -111,6 +113,10 @@ pub(super) async fn install(
     /// Also write the model and the migration of the collaborative fields' drafts.
     #[arg(long)]
     collaboration: bool,
+    /// Also write the migrations of the workflow tables that run the imports and of the
+    /// `imported_rows` table that records each import's written rows.
+    #[arg(long)]
+    imports: bool,
     /// Also write the models and the migrations of the users' personal access tokens and of the
     /// panel's OAuth server, with which AI clients act as them.
     #[arg(long)]
@@ -128,6 +134,7 @@ pub(super) async fn install(
         activity_log,
         discussions,
         collaboration,
+        imports,
         ai,
         agents,
     };
@@ -155,6 +162,8 @@ pub(crate) struct Options {
     pub(crate) discussions: bool,
     /// The table of the collaborative fields' drafts.
     pub(crate) collaboration: bool,
+    /// The workflow tables and the `imported_rows` table of the imports.
+    pub(crate) imports: bool,
     /// The tables of the users' personal access tokens and of the panel's OAuth server.
     pub(crate) ai: bool,
     /// The agent skill.
@@ -193,6 +202,9 @@ pub(crate) fn scaffold(base: &Path, renderer: &PanelRenderer, options: Options) 
     }
     if options.collaboration {
         project.collaboration(&mut notes)?;
+    }
+    if options.imports {
+        project.imports(&mut notes)?;
     }
     if options.ai {
         project.access_tokens(user.as_deref(), &mut notes)?;

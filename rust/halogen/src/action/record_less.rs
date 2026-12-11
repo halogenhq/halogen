@@ -131,6 +131,11 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         action
     }
 
+    /// The schema of the built-in `export` or `import`, as a relation manager's header shows it.
+    pub(crate) fn builtin_schema(name: BuiltinActionName) -> schema::Action {
+        Self::builtin(name).localized_schema()
+    }
+
     /// The URL action `action` of the resource `R`, which opens a page rather than running.
     ///
     /// # Panics

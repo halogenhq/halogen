@@ -1,5 +1,5 @@
 //! The managers under a staff record (P9): a writer's Posts, created as theirs, published from their
-//! rows and paged without a count, their Reviews, assigned, read in a modal and released, paged by
+//! rows, paged without a count and exported for their fee review, their Reviews, assigned, read in a modal and released, paged by
 //! cursor, and their Beats, whose rows show each beat's join row. Each keeps to its related resource's
 //! scope and policy, and authorizes the staff record as its page does.
 
@@ -97,7 +97,7 @@ async fn a_managers_table_loads_when_its_tab_asks_for_it(app: Application) -> la
         .iter()
         .map(|action| &action["name"])
         .collect();
-    assert_eq!(header, ["create"]);
+    assert_eq!(header, ["create", "export"]);
     reload.equals(
         &format!("{}.resource.table.headerActions.0.label", posts.prop()),
         "New post",
@@ -886,5 +886,71 @@ async fn a_beats_row_shows_its_join_row_and_an_attach_adds_one(app: Application)
         rows,
         [("News", true, Some(civil::date(2024, 3, 1))), ("Releases", false, None)]
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_admin_exports_one_writers_posts_with_their_fees(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let editor = staff(Role::Editor).await?;
+    let writer = staff(Role::Author).await?;
+    let other = staff(Role::Author).await?;
+    let mut paid = draft(&writer, "Paid feature").await?;
+    paid.update().fee(Some(1_500_000)).await?;
+    draft(&writer, "Short note").await?;
+    draft(&other, "Someone else's").await?;
+    let posts = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, PostsRelationManager>(writer.id);
+
+    // The header offers the export beside Create.
+    let page = posts.page().acting_as_staff(&admin).await;
+    let page = page.assert_halogen();
+    let names: Vec<&str> = page
+        .prop(&format!("{}.resource.table.headerActions", posts.prop()))
+        .and_then(Value::as_array)
+        .expect("the header's actions")
+        .iter()
+        .filter_map(|action| action["name"].as_str())
+        .collect();
+    assert_eq!(names, ["create", "export"]);
+
+    // The file holds the writer's posts alone, searched as the table is, with the fee of each.
+    let download = async |user: &User, posts: &TestRelationManager<'_, User, PostsRelationManager>| {
+        let started = posts.export().acting_as_staff(user).header("x-inertia", "true").await;
+        started.assert_status(409);
+        let link = started.header("x-inertia-location").expect("the link").to_owned();
+        assert!(link.contains("/admin/forge/staff/exports/streams/"), "{link}");
+        let file = app.get(link.as_str()).acting_as_staff(user).await;
+        file.assert_ok().assert_download("posts.csv");
+        file.text()
+    };
+    let file = download(&admin, &posts).await;
+    assert!(file.contains("Paid feature") && file.contains("Short note"), "{file}");
+    assert!(!file.contains("Someone else's"), "{file}");
+    assert!(file.contains("Fee") && file.contains("1500000"), "{file}");
+    let file = download(&admin, &posts.clone().search("Paid")).await;
+    assert!(file.contains("Paid feature") && !file.contains("Short note"), "{file}");
+
+    // An editor's file leaves the fees out, which the table doesn't show them.
+    let file = download(&editor, &posts).await;
+    assert!(file.contains("Paid feature") && !file.contains("Fee"), "{file}");
+
+    // Another writer's record exports their posts, never this one's.
+    let theirs = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, PostsRelationManager>(other.id);
+    let file = download(&admin, &theirs).await;
+    assert!(
+        file.contains("Someone else's") && !file.contains("Paid feature"),
+        "{file}"
+    );
+
+    // A writer exports nothing from a colleague's record, which they can't edit.
+    let colleague = staff(Role::Author).await?;
+    posts.export().acting_as_staff(&colleague).await.assert_forbidden();
     Ok(())
 }
