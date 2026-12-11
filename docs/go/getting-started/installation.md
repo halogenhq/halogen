@@ -25,7 +25,7 @@ List Halogen's commands in your application's options, in `bootstrap/app.go`. `c
 
 ::include[../../../go/examples/shop/bootstrap/app.go#getting-started/installation/2]{meta='title="bootstrap/app.go"'}
 
-Keep the existing migrations, seeders, routes and middleware. The `Commands` entry stays after installation: it gives the application `halogen:install`, `make:halogen-resource` and `make:halogen-user`, and the panel doesn't add them itself. `console` here is `halogenhq.dev/halogen/console`; import it under another name if the file already uses Laravel for Go's `go.laravel.com/console`.
+Keep the existing migrations, seeders, routes and middleware. The `Commands` entry stays after installation: it gives the application `halogen:install`, `make:halogen-resource` and `make:halogen-user`, and the panel doesn't add them itself, since an application may hold several panels and Laravel for Go refuses two packages' commands of one name. `console` here is `halogenhq.dev/halogen/console`; import it under another name if the file already uses Laravel for Go's `go.laravel.com/console`.
 
 ## Generate the panel
 
@@ -49,7 +49,7 @@ The generated access ability admits signed-in users while `APP_ENV` is `local` o
 
 ::include[../../../go/examples/shop/docs/getting-started/installation/policies/admin.go#getting-started/installation/5]{meta='title="policies/admin.go"'}
 
-Pass it to `halogen.NewPanel` in place of `viewPanel()`, as `halogen.NewPanel("admin", policies.ViewPanel())`. A panel access rule controls entry. Resource policies separately control reading and changing records. Follow [panel access](../users-and-access/panel-access.md) when your accounts include people outside the team.
+Pass it to `halogen.NewPanel` in place of `viewPanel()`, as `halogen.NewPanel("admin", policies.ViewPanel())`. A panel access rule controls entry, at login and on every page of the panel. Resource policies separately control reading and changing records. Follow [panel access](../users-and-access/panel-access.md) when your accounts include people outside the team.
 
 ## Create a user and sign in
 
@@ -72,7 +72,7 @@ Open `/admin` at the address that `laravel dev` prints. A guest reaches `/admin/
 
 ### Credentials are refused
 
-A missing account and a wrong password receive the same message, **These credentials do not match our records.** The login checks the credentials alone: a user whom the access ability refuses signs in, then receives `403` on every page of the panel. When that happens, check `APP_ENV` and the ability that `halogen.NewPanel` takes before changing the password.
+A missing account, a wrong password and a user whom the panel's access ability refuses receive the same message at login, **These credentials do not match our records.** Check `APP_ENV` and the ability that `halogen.NewPanel` takes before changing the password.
 
 ### The renderer is missing
 

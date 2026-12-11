@@ -25,7 +25,7 @@ Pass it as the required second argument of `halogen.NewPanel`, after the panel's
 
 ::include[../../../go/examples/shop/docs/users-and-access/panel-access/admin/panel.go#users-and-access/panel-access/2]{meta='title="admin/panel.go"'}
 
-List the panel in `laravel.Options.Packages`, beside the renderer that it names. The panel runs the ability on every protected request, after it has found a signed-in user. A guest goes to the login page, where a missing account and a wrong password receive the same credential error, **These credentials do not match our records.** A signed-in user whom the ability refuses receives `403` on every page of the panel. A `nil` ability fails the panel's boot check, and the application doesn't start:
+List the panel in `laravel.Options.Packages`, beside the renderer that it names. The panel checks the ability during password login and on every protected request, once it has found a signed-in user. At login, a missing account, a wrong password and a refused admission receive the same credential error, so the login page tells no one which accounts exist: **These credentials do not match our records.** A signed-in user whom the ability refuses on a protected request receives `403`. A `nil` ability fails the panel's boot check, and the application doesn't start:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel has no access ability: pass NewPanel the ability that lets its users in
@@ -37,7 +37,7 @@ Return `auth.Deny` with a message when a refusal needs one:
 
 ::include[../../../go/examples/shop/docs/users-and-access/panel-access/reason/admin.go#users-and-access/panel-access/3]{meta='title="policies/admin.go"'}
 
-`auth.Allow` turns a condition into `nil` or a denial with the default message, **This action is unauthorized.** `auth.DenyWithStatus` refuses with another status and `auth.DenyAsNotFound` with `404`. Each resource's policy still runs after panel admission; admission doesn't allow every operation.
+`auth.Allow` turns a condition into `nil` or a denial with the default message, **This action is unauthorized.** `auth.DenyWithStatus` refuses with another status and `auth.DenyAsNotFound` with `404`. The message reaches a signed-in user whom a protected request refuses; at login, a refusal reads as the credential error. Each resource's policy still runs after panel admission; admission doesn't allow every operation.
 
 ## Keep development admission explicit
 
