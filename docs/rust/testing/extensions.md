@@ -15,7 +15,7 @@ Check the contracts your server extensions implement before you test what they d
 
 ## Check a plugin
 
-`assert_plugin_conforms::<U, P, R>()` boots the plugin `P` in an `Admin` panel of its own, without tenants, with the renderer `R` and the plugin's default config section. It fails when the plugin or one of its asset modules was built for another schema version, when the panel's boot check reports a problem, such as a component that no asset module lists, and when the schema of a resource or a render hook doesn't read back as the types the renderer is generated from. It needs no application, so it runs as a plain `#[test]`:
+`assert_plugin_conforms::<U, P, R>()` boots the plugin `P`, built with its `Default`, in an `Admin` panel of its own, without tenants, with the renderer `R` and the plugin's default config section. It fails when the plugin or one of its asset modules was built for another schema version, when the panel's boot check reports a problem, such as a component that no asset module lists, and when the schema of a resource or a render hook doesn't read back as the types the renderer is generated from. It needs no application, so it runs as a plain `#[test]`:
 
 ```rust,no_run,test_harness {title="tests/stock_alerts_plugin.rs"}
 use app::admin::plugins::StockAlerts;
@@ -29,7 +29,7 @@ fn stock_alerts_conforms() {
 }
 ```
 
-Run it once for each renderer the plugin claims. It doesn't run the plugin's async `boot` or read the application's public files: [`assert_panel_boots`](smoke-tests.md) checks the application's configured panel, which a feature test boots.
+Run it once for each renderer the plugin claims. It doesn't run the plugin's async `boot` or its `services`, and doesn't read the application's public files: [`assert_panel_boots`](smoke-tests.md) checks the application's configured panel, with the values its `plugin_with` calls set, which a feature test boots.
 
 ## Check a plugin in a panel of its own ID and tenant
 
@@ -77,7 +77,7 @@ The maintenance banner is a plugin of any panel, `Plugin<U, P>` for every `P: Pa
 
 A plugin generic over the application's user, as [Package and publish a plugin](../plugins/publish.md#make-it-generic-over-the-applications-user) builds it, has no user model to test with. `halogen::testing::FixtureUser` stands in: your tests implement the plugin's user trait for it, as an application implements it for its own `User`, and send each request `acting_as` one.
 
-`plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` builds the application of a plugin crate's tests, as laravel-rust's [packages guide](https://laravel.com/rust/docs/0.x/packages#testing-packages) builds a package's: the `testing` environment, the panel as its provider, the session guard over fixture users and `refresh_database` on an in-memory SQLite database, which each test migrates afresh from the migrations your plugin's provider adds. Enable laravel-rust's `database-sqlite` feature in the crate's dev-dependencies. The function returns the `ApplicationBuilder`, so a test adds what its plugin needs, and a crate that tests on PostgreSQL too replaces `DATABASE_URL` with `with_env`:
+`plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` builds the application of a plugin crate's tests, as laravel-rust's [packages guide](https://laravel.com/rust/docs/0.x/packages#testing-packages) builds a package's: the `testing` environment, the panel as its provider, the session guard over fixture users and `refresh_database` on an in-memory SQLite database. The panel runs the plugin's `config` and `services` as an application's panel does, so each test migrates afresh from the migrations that your plugin's `services` adds. Enable laravel-rust's `database-sqlite` feature in the crate's dev-dependencies. The function returns the `ApplicationBuilder`, so a test adds what its plugin needs, and a crate that tests on PostgreSQL too replaces `DATABASE_URL` with `with_env`:
 
 ```rust,no_run,test_harness {title="tests/common/mod.rs"}
 # mod maintenance_banner {
@@ -122,7 +122,7 @@ async fn the_banner_shows_above_the_dashboard(app: Application) {
 }
 ```
 
-The fixture user's provider finds no user by its key, so every request names its user with `acting_as`, and no test signs in with a password.
+The fixture user's provider finds no user by its key, so every request names its user with `acting_as`, and no test signs in with a password. A test of a value the application configures in code adds the plugin with `plugin_with` instead.
 
 ## Check a custom component's props
 

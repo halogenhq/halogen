@@ -77,9 +77,9 @@ impl UserProvider for FixtureUsers {
 /// The application of a plugin crate's feature tests, as laravel-rust's packages guide builds a
 /// package's: the `testing` environment at `base_path`, `panel` registered as its provider, the
 /// session guard over [`FixtureUser`]s, and [`refresh_database`](ApplicationBuilder::refresh_database)
-/// on an in-memory SQLite database, which each test migrates afresh. The plugin's provider adds its
-/// migrations, as a host's `migrate` runs them, and its crate enables laravel-rust's `database-sqlite`
-/// in its dev-dependencies.
+/// on an in-memory SQLite database, which each test migrates afresh. The panel runs the plugin's
+/// [`services`](crate::Plugin::services), which adds its migrations as a host's panel does, and the
+/// plugin's crate enables laravel-rust's `database-sqlite` in its dev-dependencies.
 ///
 /// The result is the builder, so a test adds what its plugin needs, and a crate that tests on
 /// PostgreSQL as well sets its own `DATABASE_URL` with [`with_env`](ApplicationBuilder::with_env):

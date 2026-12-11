@@ -12,7 +12,7 @@ prerequisites:
   - plugins/build
 ---
 
-A published plugin is a crate that any application adds to its panels: its declarations, its settings, its built assets and its tests travel together, and it knows nothing of the application's models. Build and test the feature inside an application with [Build a plugin](build.md) first, then package it as this page does.
+A published plugin is a crate that any application adds to its panels. Its declarations, its settings, its built assets and its tests travel together, and it knows nothing of the application's models. The application installs it with `cargo add` and one line on each panel, with no service provider to register. Build and test the feature inside an application with [Build a plugin](build.md) first, then package it as this page does.
 
 ## Generate the crate
 
@@ -20,7 +20,7 @@ A published plugin is a crate that any application adds to its panels: its decla
 laravel make:halogen-plugin MaintenanceBanner --crate --element
 ```
 
-The command creates `packages/maintenance-banner` with a Cargo manifest, the library's declaration and embedded custom-element assets. It prints the path dependency, the provider and the panel registration to add to the application you develop it in, so its configuration and its deployed files are exercised together.
+The command writes `packages/maintenance-banner`: a Cargo manifest, the library with the plugin, its config section and the `config` hook that discovers it, the embedded custom-element assets in `dist`, and a conformance test. It prints the `cargo add --path packages/maintenance-banner` command and the `.plugin::<maintenance_banner::MaintenanceBanner>()` line that add it to the application you develop it in, so its settings and its embedded files run together. Without `--element`, the plugin's module holds framework components, and the command also prints the `cargo add` that gives the crate the panel's renderer.
 
 ## Make it a plugin of any panel
 
@@ -33,7 +33,7 @@ use halogen::{
     AssetModule, CustomElements, HookComponent, Panel, PanelId, Plugin, RenderHook,
 };
 use laravel::auth::Authenticatable;
-use laravel::config::Section;
+use laravel::config::{Config, Env, Section};
 use serde::Serialize;
 
 const MODULE: &str = "maintenance-banner.js";
@@ -68,6 +68,10 @@ impl<U: Authenticatable + Serialize, P: PanelId> Plugin<U, P> for MaintenanceBan
     // This version describes the prebuilt assets embedded in the crate.
     const SCHEMA: u32 = 1;
     type Config = MaintenanceBannerConfig;
+
+    fn config(&self, config: &mut Config, env: &Env) {
+        config.discover(env!("CARGO_CRATE_NAME"), env);
+    }
 
     fn register(
         &self,
@@ -182,28 +186,15 @@ One browser contract can serve several backend packages. Keep their plugin ID, c
 
 ## Discover the plugin's settings
 
-The library supplies a provider that discovers its configuration:
+A plugin crate's config sections live in its own crate, where the application's discovery doesn't look, so the plugin discovers them in its `config` hook with `config.discover(env!("CARGO_CRATE_NAME"), env)`, as the banner above does. The panel calls `config` before the application's config files run, so the application can still change a section's values in its own `with_config`. A missing required setting fails startup with the section's name, and `register` and `boot` receive the resolved values.
 
-```rust,standalone_crate {title="packages/maintenance-banner/src/lib.rs"}
-use laravel::config::{Config, Env};
-use laravel::foundation::ServiceProvider;
+What the plugin brings to the application beyond its panels goes in its `services` hook. The announcements plugin above has a model, so its crate implements `services` too: it adds the crate's migrations with `app.migrations().add(migrations())`, and `app.discover(env!("CARGO_CRATE_NAME"))` registers its listeners, commands and services, as laravel-rust's [packages guide](https://laravel.com/rust/docs/0.x/packages#migrations) documents for a package. The application's `migrate` runs them among its own.
 
-/// The application registers this provider in `with_providers`.
-pub struct MaintenanceBannerServiceProvider;
-
-impl ServiceProvider for MaintenanceBannerServiceProvider {
-    fn config(&self, config: &mut Config, env: &Env) {
-        config.discover(env!("CARGO_CRATE_NAME"), env);
-    }
-}
-# fn main() {}
-```
-
-The application registers the provider, then the plugin on each panel. A missing required setting fails startup with the section's name. Discovery belongs to the provider; `Plugin::register` receives the resolved values. A plugin with models adds its migrations in the same provider, with `app.migrations().add(migrations())`, as laravel-rust's [packages guide](https://laravel.com/rust/docs/0.x/packages#migrations) documents.
+The panel calls both hooks once for the plugin's ID, however many of the application's panels add it, so the application registers no provider of the plugin's. [Plugin registration and lifecycle](reference.md#installation) gives the hooks' order and signatures.
 
 ## Ship the bundle in the crate
 
-Commit the embedded output and include it in the Cargo archive. An explicit package include list must cover the source, `dist`, the README and the license. Inspect the archive with `cargo package --list` before publishing.
+Commit the embedded output and include it in the Cargo archive. An explicit package include list must cover the source, `dist`, the migrations, the README and the license. Inspect the archive with `cargo package --list` before publishing.
 
 Plain JavaScript elements ship as they are. Built renderer components must include every emitted chunk and keep the shared import map's externals. Publish an npm package when consumers need its frontend exports, with compatible core and renderer peer dependencies.
 
@@ -230,7 +221,7 @@ The crate tests itself without an application of its own, through `halogen::test
 
 - `assert_plugin_conforms::<U, P, R>()` boots the plugin in an admin panel of its own and checks its schema versions, its asset modules' components and the round-trip of its resources' and render hooks' schemas, once for each renderer the plugin claims.
 - `assert_plugin_conforms_in::<P, R, _, _>(panel)` runs the same checks in a panel of another ID, with a tenant, or with the application's resources that a plugin generic over them needs.
-- `plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` builds the application of the crate's feature tests on an in-memory SQLite database, with `FixtureUser` as the user, which the tests implement the plugin's user trait for.
+- `plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` builds the application of the crate's feature tests on an in-memory SQLite database, with `FixtureUser` as the user, which the tests implement the plugin's user trait for. The panel runs the plugin's `config` and `services` as an application's does, so each test migrates the plugin's own tables.
 
 [Test server extensions and stores](../testing/extensions.md#test-a-plugin-crate) shows each of them. Run the tests on SQLite and PostgreSQL in CI, with the dependency versions you support. Validate serialized props against their `.schema.json`; browser behavior uses [frontend conformance](../../shared/frontend-conformance.md).
 
@@ -243,7 +234,7 @@ cargo publish --dry-run
 cargo publish
 ```
 
-The README covers installation, the provider and panel registration, the settings, schema compatibility, the supported renderers and, for a plugin generic over the user, the trait an application implements. Keep the plugin ID stable and say which backend editions have packages. [Install and configure a plugin](install.md) is the consumer's side.
+The README covers installation, the panel registration with the plugin's setters, the settings and their environment variables, schema compatibility, the supported renderers and, for a plugin generic over the user, the trait an application implements. Keep the plugin ID stable and say which backend editions have packages. [Install and configure a plugin](install.md) is the consumer's side.
 
 ## See also
 
