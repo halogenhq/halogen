@@ -1,0 +1,119 @@
+package migrations
+
+import (
+	"context"
+
+	"go.laravel.com/db"
+	"go.laravel.com/schema"
+)
+
+func createActivityLogTable(ctx context.Context) error {
+	return schema.Create(ctx, "activity_log", func(table *schema.Blueprint) {
+		table.ULID("id").Primary()
+		table.ForeignID("user_id").Nullable().Constrained().NullOnDelete()
+		table.String("panel")
+		table.String("resource").Nullable()
+		table.String("record_key").Nullable()
+		table.String("event")
+		table.String("batch").Nullable()
+		table.String("tenant").Nullable()
+		table.JSON("changes")
+		table.Timestamp("created_at")
+
+		table.Index("panel", "resource", "record_key", "created_at")
+		table.Index("user_id", "created_at")
+		table.Index("batch")
+	})
+}
+
+func createNotificationsTable(ctx context.Context) error {
+	return schema.Create(ctx, "notifications", func(table *schema.Blueprint) {
+		table.ULID("id").Primary()
+		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.JSON("data")
+		table.Timestamp("read_at").Nullable()
+		table.Timestamp("created_at")
+
+		table.Index("user_id", "created_at", "id")
+		table.Index("user_id", "read_at")
+	})
+}
+
+func createSavedViewsTable(ctx context.Context) error {
+	return schema.Create(ctx, "saved_views", func(table *schema.Blueprint) {
+		table.ULID("id").Primary()
+		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.String("panel")
+		table.String("resource")
+		table.String("name")
+		table.JSON("state")
+		table.Boolean("shared").Default(false)
+		table.Boolean("is_default").Default(false)
+		table.Timestamps()
+
+		table.Index("user_id")
+		table.Index("panel", "resource", "user_id")
+	})
+}
+
+// createImportedRowsTable creates the rows that each running import has
+// written, which each write records in its own transaction, so that a chunk
+// of the import that runs again after its worker stopped skips them.
+func createImportedRowsTable(ctx context.Context) error {
+	return schema.Create(ctx, "imported_rows", func(table *schema.Blueprint) {
+		table.String("import_id").Length(26)
+		table.BigInteger("line")
+
+		table.Primary("import_id", "line")
+	})
+}
+
+func createCollaborationDraftsTable(ctx context.Context) error {
+	err := schema.Create(ctx, "halogen_collaboration_drafts", func(table *schema.Blueprint) {
+		table.ULID("id").Primary()
+		// MySQL and MariaDB index a key of 3072 bytes and name an index in 64
+		// characters at most.
+		table.String("panel").Length(64)
+		table.String("resource").Length(128)
+		table.String("record_key")
+		table.String("field")
+		table.Binary("state")
+		table.BigInteger("version")
+		table.Timestamps()
+
+		table.Unique("panel", "resource", "record_key", "field").Name("halogen_collaboration_drafts_record_field_unique")
+		table.Index("panel", "updated_at")
+	})
+	if err != nil {
+		return err
+	}
+
+	// A binary column is a blob on MySQL and MariaDB, which holds 64 KB, and a
+	// long article's state with its history outgrows it.
+	if dialect := db.From(ctx).Dialect(); dialect == db.MySQL || dialect == db.MariaDB {
+		_, err = db.Exec(ctx, "ALTER TABLE halogen_collaboration_drafts MODIFY state longblob NOT NULL")
+	}
+
+	return err
+}
+
+func createDiscussionMessagesTable(ctx context.Context) error {
+	return schema.Create(ctx, "halogen_discussion_messages", func(table *schema.Blueprint) {
+		table.ULID("id").Primary()
+		// MySQL and MariaDB index a key of 3072 bytes and name an index in 64
+		// characters at most.
+		table.String("panel").Length(64)
+		table.String("context_type").Length(128)
+		table.String("context_key")
+		table.ULID("parent_id").Nullable()
+		table.ForeignID("user_id").Nullable().Constrained().NullOnDelete()
+		table.Text("body")
+		table.JSON("mentions")
+		table.Timestamp("edited_at").Nullable()
+		table.Timestamp("deleted_at").Nullable()
+		table.Timestamp("created_at")
+
+		table.Index("panel", "context_type", "context_key", "id").Name("halogen_discussion_messages_context_index")
+		table.Index("parent_id")
+	})
+}

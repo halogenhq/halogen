@@ -1,0 +1,119 @@
+package models
+
+import (
+	"context"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+)
+
+// Stage is where a post is in the editorial workflow, before it's published.
+type Stage string
+
+// The stages of a post.
+const (
+	// StagePitch is an idea the writer proposes, which an editor commissions
+	// or turns down.
+	StagePitch    Stage = "pitch"
+	StageDraft    Stage = "draft"
+	StageInReview Stage = "in_review"
+	// StageReady is reviewed and ready to publish.
+	StageReady Stage = "ready"
+)
+
+// Visibility is who may read a published post on the website.
+type Visibility string
+
+// Who may read a published post.
+const (
+	// VisibilityPublic is anyone on the website.
+	VisibilityPublic Visibility = "public"
+	// VisibilityMembers is readers who are signed in.
+	VisibilityMembers Visibility = "members"
+	// VisibilityPrivate is only the staff.
+	VisibilityPrivate Visibility = "private"
+)
+
+// Post is an article of the magazine, from pitch to publication. The slug is
+// never a form field: the hooks keep it in sync with the title.
+type Post struct {
+	ID int64 `json:"id"`
+	// PublicationID is the title that the post belongs to.
+	PublicationID int64 `json:"publication_id"`
+	// UserID is the writer.
+	UserID int64 `json:"user_id"`
+	// ReviewerID is the staff member who reviews the post before it's
+	// published.
+	ReviewerID *int64 `json:"reviewer_id"`
+	CategoryID *int64 `json:"category_id"`
+	// SubcategoryID is a child of the post's category.
+	SubcategoryID *int64 `json:"subcategory_id"`
+	// Title is the headline, which is also the page's h1.
+	Title string `json:"title"`
+	Slug  string `json:"slug"`
+	// SEOTitle is the title search engines show, which follows the headline
+	// until an editor shortens it.
+	SEOTitle *string `json:"seo_title" db:"seo_title"`
+	// Excerpt is the teaser under the headline, which a post needs before
+	// it's ready.
+	Excerpt *string `json:"excerpt"`
+	// Content is the article as HTML, with its images on the private local
+	// disk.
+	Content *string `json:"content"`
+	// Cover is the path of the cover photo on the private local disk: photos
+	// are licensed, so previews are signed.
+	Cover *string `json:"cover"`
+	// CoverLicensed is whether the magazine holds the rights to the cover,
+	// which nobody uploads without.
+	CoverLicensed bool       `json:"cover_licensed" db:",default"`
+	Stage         Stage      `json:"stage" db:",default"`
+	Published     bool       `json:"published" db:",default"`
+	PublishedAt   *time.Time `json:"published_at"`
+	// ExpiresOn is the last day the website shows the post, such as a
+	// time-limited offer's.
+	ExpiresOn  *date.Date `json:"expires_on"`
+	Visibility Visibility `json:"visibility" db:",default"`
+	// CommentsEnabled is whether readers may comment, which the database
+	// turns on for a post that leaves it out.
+	CommentsEnabled *bool `json:"comments_enabled" db:",default"`
+	// Featured is pinned to the top of the home page by an editor.
+	Featured bool `json:"featured" db:",default"`
+	// ReadingTime is in minutes.
+	ReadingTime *int32 `json:"reading_time"`
+	// Fee is what the magazine pays a freelance writer for the post, in VND,
+	// which only admins see. Staff writers' posts carry none.
+	Fee *int64 `json:"fee"`
+	// CanonicalURL is where a syndicated post first ran, which only the
+	// posts import sets.
+	CanonicalURL *string `json:"canonical_url" db:"canonical_url"`
+	// LockVersion counts the saves, so that a writer's save that an editor's
+	// overtook is a conflict, even within the same second.
+	LockVersion int64     `json:"lock_version" db:",default"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+
+	Publication *Publication `json:"publication,omitzero" model:"belongs_to"`
+	User        *User        `json:"user,omitzero" model:"belongs_to"`
+	Reviewer    *User        `json:"reviewer,omitzero" model:"belongs_to,foreign_key=reviewer_id"`
+	Category    *Category    `json:"category,omitzero" model:"belongs_to"`
+	Subcategory *Category    `json:"subcategory,omitzero" model:"belongs_to,foreign_key=subcategory_id"`
+	Comments    []Comment    `json:"comments,omitzero" model:"has_many"`
+	Tags        []Tag        `json:"tags,omitzero" model:"belongs_to_many"`
+}
+
+// Creating keeps the new post's slug to its title.
+func (p *Post) Creating(context.Context) error {
+	p.Slug = Slug(p.Title)
+
+	return nil
+}
+
+// Updating keeps the post's slug to a new title.
+func (p *Post) Updating(_ context.Context, values db.Values) error {
+	if title, ok := values["title"].(string); ok {
+		values["slug"] = Slug(title)
+	}
+
+	return nil
+}

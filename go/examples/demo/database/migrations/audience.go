@@ -1,0 +1,68 @@
+package migrations
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+)
+
+func createSubscribersTable(ctx context.Context) error {
+	return schema.Create(ctx, "subscribers", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("publication_id").Constrained().CascadeOnDelete()
+		table.String("email")
+		table.String("first_name")
+		table.String("last_name").Nullable()
+		table.String("status").Default("pending")
+		table.JSON("interests").Default("[]")
+		table.String("locale").Length(5).Default("en")
+		table.String("source").Default("website")
+		table.Timestamp("confirmed_at").Nullable()
+		table.Timestamps()
+
+		// A reader subscribes to each title's newsletter apart.
+		table.Unique("publication_id", "email")
+		// A title's readers by the Status filter in the list's order, then by
+		// the list's other sorts and filters.
+		table.Index("publication_id", "status", "created_at")
+		table.Index("publication_id", "created_at")
+		table.Index("publication_id", "first_name")
+		table.Index("publication_id", "last_name")
+		table.Index("publication_id", "confirmed_at")
+	})
+}
+
+func createIssuesTable(ctx context.Context) error {
+	return schema.Create(ctx, "issues", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("publication_id").Constrained().CascadeOnDelete()
+		table.Integer("number")
+		table.String("subject")
+		table.String("preheader").Nullable()
+		table.Text("intro").Nullable()
+		table.JSON("sections").Default("[]")
+		table.Boolean("track_opens").Default(true)
+		table.String("status").Default("draft")
+		table.Timestamp("send_at").Nullable()
+		table.Timestamp("sent_at").Nullable()
+		table.Timestamps()
+
+		// Each title numbers its own newsletter's issues.
+		table.Unique("publication_id", "number")
+		// A title's issues in the order of the Issues list's sorts.
+		table.Index("publication_id", "send_at")
+		table.Index("publication_id", "sent_at")
+	})
+}
+
+func createSettingsTable(ctx context.Context) error {
+	return schema.Create(ctx, "settings", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("site_name")
+		table.String("tagline").Nullable()
+		table.String("contact_email")
+		table.Boolean("comments_enabled_by_default").Default(true)
+		table.Text("structured_data").Nullable()
+		table.Timestamps()
+	})
+}

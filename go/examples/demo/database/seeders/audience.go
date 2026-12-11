@@ -1,0 +1,247 @@
+package seeders
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"demo/models"
+)
+
+var firstNames = []string{
+	"Anh", "Binh", "Chau", "Dao", "Giang", "Hieu", "Huong", "Khanh", "Linh", "Long", "Mai", "Nam", "Nhung", "Phuc",
+	"Quynh", "Tam", "Thao", "Trang", "Viet", "Yen",
+}
+
+var lastNames = []string{
+	"Nguyen", "Tran", "Le", "Pham", "Hoang", "Huynh", "Phan", "Vu", "Vo", "Dang", "Bui", "Do", "Ho", "Ngo", "Duong",
+	"Ly", "Tan", "Lim", "Wong", "Singh", "Kumar", "Silva", "Garcia", "Muller", "Smith",
+}
+
+// issue is an issue of the seed: its subject, preheader and editor's note.
+type issue struct {
+	subject   string
+	preheader string
+	intro     string
+}
+
+var issues = []issue{
+	{"Rust 1.92 lands", "Plus: a year of Rust in production", "The release we've been waiting for is here."},
+	{"Faster queries, fewer indexes", "Our PostgreSQL workshop, written up", "Bring a slow query to our next workshop."},
+	{"Forms everyone can fill in", "Accessible React, step by step", "Accessibility is a feature. Here's how to ship it."},
+	{"Admin panels, type-safe", "Watch the stream again", "Thanks to everyone who joined us online."},
+	{"WebAssembly beyond the browser", "Next week in Hanoi", "Our next meetup is about the server side of WebAssembly."},
+	{"The year in review", "Our best stories of the year", "A draft of the year's last issue."},
+}
+
+// anvilIssues are The Anvil's issues, numbered from 1 as The Forge's are.
+var anvilIssues = []issue{
+	{
+		"Rust on the ESP32", "Plus: six RISC-V boards on our bench",
+		"Our first issue, for everyone who builds the hardware and the code on it.",
+	},
+	{"Firmware that updates itself", "Over the air, and back again", "A draft of our second issue."},
+}
+
+// audience seeds the audience desk: The Forge's 500 subscribers across
+// statuses, editions and languages, six issues of its newsletter (four sent,
+// one scheduled, one draft), the editors' thread on the scheduled one, and
+// the publication's settings; then The Anvil's 60 readers, whose addresses
+// also read The Forge, and its two issues, one sent and one draft.
+func audience(ctx context.Context) error {
+	forge, err := title(ctx, "forge")
+	if err != nil {
+		return err
+	}
+	anvil, err := title(ctx, "anvil")
+	if err != nil {
+		return err
+	}
+
+	if err := model.InsertMany(ctx, subscribers(ctx, forge.ID, 500)); err != nil {
+		return err
+	}
+	var next *models.Issue
+	for i, is := range issues {
+		number := int32(i + 1)
+		status := models.IssueStatusDraft
+		written := -(7 - int(number))
+		var sentAt, sendAt *time.Time
+		switch {
+		case number <= 4:
+			status = models.IssueStatusSent
+			sentAt = new(at(ctx, -28*(5-int(number)), 1, 0))
+			written = -28*(5-int(number)) - 3
+		case number == 5:
+			status = models.IssueStatusScheduled
+			sendAt = new(at(ctx, 3, 1, 0))
+		}
+		// Each note greets its reader by name.
+		intro := `<p>Hi <span data-type="mergeTag" data-id="first_name">{{ First name }}</span>,</p><p>` + is.intro + `</p>`
+		created := models.Issue{
+			PublicationID: forge.ID,
+			Number:        number,
+			Subject:       is.subject,
+			Preheader:     &is.preheader,
+			Intro:         &intro,
+			Sections:      db.NewJSON(sections(is.subject)),
+			TrackOpens:    new(number != 3),
+			Status:        status,
+			SendAt:        sendAt,
+			SentAt:        sentAt,
+			CreatedAt:     at(ctx, written, 1, 0),
+		}
+		if err := model.Create(ctx, &created); err != nil {
+			return err
+		}
+		if status == models.IssueStatusScheduled {
+			next = &created
+		}
+	}
+	if err := planningThread(ctx, next); err != nil {
+		return err
+	}
+
+	if err := model.InsertMany(ctx, subscribers(ctx, anvil.ID, 60)); err != nil {
+		return err
+	}
+	for i, is := range anvilIssues {
+		sent := i == 0
+		created := models.Issue{
+			PublicationID: anvil.ID,
+			Number:        int32(i + 1),
+			Subject:       is.subject,
+			Preheader:     &is.preheader,
+			Intro:         new("<p>" + is.intro + "</p>"),
+			Sections:      db.NewJSON(sections(is.subject)),
+			Status:        models.IssueStatusDraft,
+			CreatedAt:     at(ctx, -1, 1, 0),
+		}
+		if sent {
+			created.Status = models.IssueStatusSent
+			created.SentAt = new(at(ctx, -14, 1, 0))
+			created.CreatedAt = at(ctx, -17, 1, 0)
+		}
+		if err := model.Create(ctx, &created); err != nil {
+			return err
+		}
+	}
+
+	settings := models.Setting{
+		SiteName:                 "The Forge",
+		Tagline:                  new("Software, written well."),
+		ContactEmail:             "newsroom@example.com",
+		CommentsEnabledByDefault: new(true),
+		StructuredData: new(`{"@context":"https://schema.org","@type":"NewsMediaOrganization",` +
+			`"name":"The Forge","url":"https://theforge.example"}`),
+	}
+
+	return model.Create(ctx, &settings)
+}
+
+// planningThread seeds the editors' thread on the next issue, which leads
+// with the Hanoi meetup.
+func planningThread(ctx context.Context, next *models.Issue) error {
+	admin, err := member(ctx, "test@example.com")
+	if err != nil {
+		return err
+	}
+	editor, err := member(ctx, "editor@example.com")
+	if err != nil {
+		return err
+	}
+	key := strconv.FormatInt(next.ID, 10)
+	lead, err := message(ctx, "issues", key, admin.ID,
+		"The Hanoi meetup is confirmed. @Minh Nguyen, can we lead with its WebAssembly story?",
+		[]int64{editor.ID}, "", at(ctx, -2, 2, 0))
+	if err != nil {
+		return err
+	}
+	_, err = message(ctx, "issues", key, editor.ID,
+		"Yes. I'll move the sponsor below it and keep the year in review for the last issue.",
+		[]int64{}, lead, at(ctx, -2, 4, 0))
+
+	return err
+}
+
+// subscribers returns count readers of a title: most are subscribed, the
+// rest pending, unsubscribed or bounced, and they joined over the last year,
+// the newest last.
+func subscribers(ctx context.Context, publication int64, count int) []models.Subscriber {
+	rows := make([]models.Subscriber, count)
+	for index := range rows {
+		first, last := firstNames[index%20], lastNames[index/20]
+		status := models.SubscriberStatusSubscribed
+		switch {
+		case index%10 == 1:
+			status = models.SubscriberStatusUnsubscribed
+		case index%10 == 3:
+			status = models.SubscriberStatusPending
+		case index%10 == 7 && index%4 == 3:
+			status = models.SubscriberStatusBounced
+		}
+		editions := index%15 + 1
+		interests := []string{}
+		for bit, edition := range models.Editions {
+			if editions&(1<<bit) != 0 {
+				interests = append(interests, edition.Key)
+			}
+		}
+		joined := at(ctx, -365+(index*365)/500, index%14+1, index%60)
+		row := models.Subscriber{
+			PublicationID: publication,
+			Email:         fmt.Sprintf("%s.%s@example.net", strings.ToLower(first), strings.ToLower(last)),
+			FirstName:     first,
+			Status:        status,
+			Interests:     db.NewJSON(interests),
+			Locale:        "vi",
+			Source:        "website",
+			CreatedAt:     joined,
+		}
+		if index%17 != 0 {
+			row.LastName = &last
+		}
+		if index%3 == 0 {
+			row.Locale = "en"
+		}
+		switch index % 7 {
+		case 0:
+			row.Source = "import"
+		case 1:
+			row.Source = "panel"
+		}
+		if status != models.SubscriberStatusPending {
+			row.ConfirmedAt = new(joined.Add(2 * time.Hour))
+		}
+		rows[index] = row
+	}
+
+	return rows
+}
+
+// sections returns an issue's blocks: a heading, two stories and a sponsor.
+func sections(subject string) []models.IssueSection {
+	return []models.IssueSection{
+		{Type: models.IssueSectionHeading, Data: models.HeadingBlock{Content: subject}},
+		{Type: models.IssueSectionStory, Data: models.StoryBlock{
+			Title:   subject + ": the full story",
+			Summary: "The week's lead story, from the magazine.",
+			URL:     "https://theforge.example/posts",
+		}},
+		{Type: models.IssueSectionStory, Data: models.StoryBlock{
+			Title:   "From the community",
+			Summary: "What readers built, asked and shared.",
+			URL:     "https://theforge.example/community",
+		}},
+		{Type: models.IssueSectionSponsor, Data: models.SponsorBlock{
+			Name:  "Anvil Cloud",
+			URL:   "https://anvil.example",
+			Blurb: "Hosting for teams who ship on Fridays.",
+		}},
+	}
+}

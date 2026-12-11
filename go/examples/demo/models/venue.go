@@ -1,0 +1,53 @@
+package models
+
+import (
+	"time"
+
+	"go.laravel.com/db"
+)
+
+// Amenity is what a venue offers the meetups held there.
+type Amenity string
+
+// The amenities of a venue.
+const (
+	AmenityWifi           Amenity = "wifi"
+	AmenityStepFreeAccess Amenity = "step_free_access"
+	AmenityProjector      Amenity = "projector"
+	AmenityParking        Amenity = "parking"
+)
+
+// Location is where a venue is on the map.
+type Location struct {
+	Lat float64 `json:"lat"`
+	Lng float64 `json:"lng"`
+}
+
+// Venue is a place where the magazine holds its meetups, in Vietnam or
+// Singapore.
+type Venue struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	// Address is the street address.
+	Address string `json:"address"`
+	City    string `json:"city"`
+	// CountryCode is ISO 3166 alpha-2: VN, SG or TH.
+	CountryCode string  `json:"country_code"`
+	PostalCode  *string `json:"postal_code"`
+	Phone       *string `json:"phone"`
+	Website     *string `json:"website"`
+	// Capacity is how many people the room holds.
+	Capacity  int32              `json:"capacity"`
+	Amenities db.JSON[[]Amenity] `json:"amenities"`
+	// Details is what organisers need on the night, such as the Wi-Fi
+	// network, the door code and a contact.
+	Details db.JSON[map[string]string] `json:"details"`
+	// Photos are the paths of the venue's photos on the public disk, the
+	// first leading.
+	Photos    db.JSON[[]string]  `json:"photos"`
+	Location  *db.JSON[Location] `json:"location"`
+	CreatedAt time.Time          `json:"created_at"`
+	UpdatedAt time.Time          `json:"updated_at"`
+
+	Meetups []Meetup `json:"meetups,omitzero" model:"has_many"`
+}
