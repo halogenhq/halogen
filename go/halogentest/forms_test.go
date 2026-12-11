@@ -175,6 +175,41 @@ func TestALiveFieldsChangeSendsTheFormsStateAndReadsWhatItsHookSet(t *testing.T)
 	}
 }
 
+func TestAFormActionSendsTheFormsStateAndReadsWhatItDid(t *testing.T) {
+	var sent map[string]any
+	browser := webtest.New(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/admin/stories/form-actions/publish-now" {
+			http.NotFound(w, r)
+			return
+		}
+		sent = nil
+		if err := json.UnmarshalRead(r.Body, &sent); err != nil {
+			t.Fatal(err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"state":{"published":true},"notification":{"status":"success","title":"Published"},"redirect":"/admin/stories/5"}`))
+	}))
+
+	stories := ResourceAt("/admin/stories")
+	stories.FormAction("publish-now", map[string]any{"title": "Rust"}).Record(5).Send(t, browser).
+		AssertSet("published", true).
+		AssertNotSet("title").
+		AssertNotification(schema.StatusSuccess, "Published").
+		AssertRedirect("/admin/stories/5")
+	want := map[string]any{"action": "update", "key": "5", "state": map[string]any{"title": "Rust"}}
+	if !reflect.DeepEqual(sent, want) {
+		t.Errorf("the run sends %v, not %v", sent, want)
+	}
+
+	stories.FormAction("publish-now", nil).Send(t, browser)
+	if sent["action"] != "create" || sent["key"] != nil {
+		t.Errorf("a run on the create form sends %v", sent)
+	}
+	if status := stories.FormAction("waive-fee", nil).Send(t, browser).Response.Status; status != http.StatusNotFound {
+		t.Errorf("a refused run answers %d, which a test reads", status)
+	}
+}
+
 func TestAWriteFromAFormPageIsAnInertiaVisitAndAJSONOneOtherwise(t *testing.T) {
 	var headers []http.Header
 	browser := webtest.New(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -3,47 +3,7 @@
     "missing": [
         {
             "language": "go",
-            "declaration": "forms/rich-editor",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/rich-editor-tools",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/rich-editor-content",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "forms/rich-editor-collaborative",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/markdown-editor",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/markdown-editor-attachments",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/repeater",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/builder",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/list-items",
             "phase": "P70"
         },
         {

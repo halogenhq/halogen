@@ -56,6 +56,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		}).
 		Version(func(p *models.Post) *int64 { return &p.LockVersion }).
 		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
+		MutateBeforeFill(fillReadingTime).
 		MutateBeforeCreate(func(_ context.Context, data *halogen.FormData[models.Post]) error {
 			publishNow(data)
 			return nil
@@ -114,6 +115,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 							HelperText("The teaser under the headline, which a post needs before it's ready.").
 							BelowContent(form.NewCharacterCountSlot()).
 							ColumnSpanFull(),
+						contentEditor(p),
 						// Covers are licensed: the local disk is private, and the
 						// previews use signed URLs that expire. The website's cover
 						// slot is 16:9 and 640 pixels wide.

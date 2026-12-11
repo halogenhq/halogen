@@ -76,6 +76,7 @@ type field[F any] struct {
 	// stores joined, which its default is a value of.
 	defaultWire       reflect.Type
 	unique            bool
+	distinct          bool
 	uniqueWhere       any
 	rules             []validation.Rule
 	columnRules       []func(probe *bind.Probe) (validation.Rule, error)
@@ -393,6 +394,17 @@ func (f *field[F]) Unique() F {
 	return f.self
 }
 
+// Distinct requires a value that no other item of the repeater or builder
+// holding the field has, such as a speaker's GitHub handle. The error marks
+// the later of two items alike. A toggle or checkbox may be on in one item at
+// most, and each option of a multiple choice may be chosen in one item at
+// most. Blank values don't count.
+func (f *field[F]) Distinct() F {
+	f.distinct = true
+
+	return f.self
+}
+
 // Rules adds Laravel for Go's validation rules, which run on the value that
 // the request sends for the field after the field's own:
 //
@@ -599,6 +611,7 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		Default:      base.Default,
 		DefaultFunc:  defaultFunc,
 		Unique:       f.unique,
+		Distinct:     f.distinct,
 		UniqueWhere:  f.uniqueWhere,
 		VisibleFor:   f.visibleFor,
 		EditableFor:  f.editableFor,

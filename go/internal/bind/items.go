@@ -1,0 +1,109 @@
+package bind
+
+import (
+	"reflect"
+	"strings"
+
+	"go.laravel.com/db"
+
+	"halogenhq.dev/halogen/richcontent"
+)
+
+// Items are the items of a list field, a repeater's or a builder's: the
+// forms that they fill, which a write validates each item with, by its own
+// values, and reports its errors under its path, such as speakers.1.name or
+// sections.2.data.title.
+type Items struct {
+	// Kinds are the kinds of item: a repeater's one, which names no block,
+	// or a builder's types of block, in order.
+	Kinds []ItemKind
+	// Blocks is whether each item is a builder's block, { "type", "data" },
+	// whose data the form of its type fills.
+	Blocks bool
+	// MaxItemsForProcessing is how many items a write reads at most, past
+	// which it fails with a 413 before any item is read, or 0 for any.
+	MaxItemsForProcessing int
+}
+
+// ItemKind is a kind of item of a list: the form that its values fill.
+type ItemKind struct {
+	// Block is the type of a builder's block, "" for a repeater's item.
+	Block string
+	// Label is the block's label, which an error over the list names.
+	Label string
+	// MaxItems is how many blocks of the type the list takes at most, or 0
+	// for any.
+	MaxItems int
+	// Inputs are the fields of the kind's form.
+	Inputs []Input
+}
+
+// Kind returns the kind of item that block names, "" for a repeater's.
+func (i *Items) Kind(block string) (*ItemKind, bool) {
+	for k := range i.Kinds {
+		if i.Kinds[k].Block == block {
+			return &i.Kinds[k], true
+		}
+	}
+
+	return nil, false
+}
+
+// Item is an item of a list once its values passed its form's rules: its
+// kind, and its values bound to the wire of its kind's inputs, a pointer to
+// a struct of a field per input, of which the item writes Written.
+type Item struct {
+	Kind    *ItemKind
+	Wire    reflect.Value
+	Written []int
+}
+
+// ItemProbeOf returns a probe of an item of a list, a struct of type t
+// that a JSON column holds, whose value ProbeValue gives the list's form
+// function. Its fields are named by their JSON names, as the item's values
+// are, since an item is no row of a table.
+func ItemProbeOf(t reflect.Type) *Probe {
+	var fields []db.Field
+	if t.Kind() == reflect.Struct {
+		for _, field := range reflect.VisibleFields(t) {
+			if !field.IsExported() || field.Anonymous {
+				continue
+			}
+			name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+			switch name {
+			case "-":
+				continue
+			case "":
+				name = field.Name
+			}
+			fields = append(fields, db.Field{Column: name, Index: field.Index})
+		}
+	}
+
+	return &Probe{value: reflect.New(t), fields: fields}
+}
+
+// ProbeValue returns the value of probe, a probe of an I, which its fields
+// point into.
+func ProbeValue[I any](probe *Probe) *I {
+	return probe.value.Interface().(*I)
+}
+
+// Content is what a rich editor's field holds beside its value: the rules
+// that its saves keep, with its custom blocks, the records its mentions
+// search, and where its attachments go.
+type Content struct {
+	Rules     *richcontent.Rules
+	Mentions  *Mentions
+	Disk      string
+	Directory string
+}
+
+// Mentions are the records that a rich editor's mentions search: the
+// model, whose resource in the panel serves them, the column that labels
+// each, and the columns that the search reads.
+type Mentions struct {
+	Model      reflect.Type
+	Title      string
+	Searchable []string
+}

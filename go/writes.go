@@ -453,6 +453,9 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 	if err != nil {
 		return written{}, err
 	}
+	if err := validate.ItemsForProcessing(r.inputs, input); err != nil {
+		return written{}, err
+	}
 	access, err := bind.ResolveAccess(req, r.inputs)
 	if err != nil {
 		return written{}, err
@@ -496,7 +499,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 
 	wire := validate.Wire(r.inputs, operation)
 	var rules []validation.FieldRules
-	var inputs, defaulted []int
+	var inputs, defaulted, listed []int
 	var validated []bind.Input
 	for i, field := range r.inputs {
 		column := field.Field.Column
@@ -507,6 +510,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 			continue
 		}
 		validated = append(validated, field)
+		listed = append(listed, i)
 		_, sent := input[column]
 		if _, ok := defaults[i]; ok {
 			defaulted = append(defaulted, i)
@@ -535,7 +539,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 			inputs = append(inputs, i)
 		}
 	}
-	if err := req.ValidateInto(wire.Interface(), rules...); err != nil {
+	if err := validate.Items(req, r.inputs, listed, wire, operation, req.ValidateInto(wire.Interface(), rules...)); err != nil {
 		// The binder reports a value of the wrong type whatever the rules,
 		// and binds every field, which the rules of the named fields may
 		// read.

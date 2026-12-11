@@ -140,6 +140,14 @@ type Input struct {
 	// OptionForms are the option forms that a relationship select offers,
 	// which the panel grants each user as the related resource allows.
 	OptionForms OptionForms
+	// Items, when set, makes the field a list of items, a repeater's or a
+	// builder's, each of which the write validates with its own form.
+	Items *Items
+	// Distinct is whether no two items of the list that holds the field may
+	// hold the same value.
+	Distinct bool
+	// Content is a rich editor's rules, blocks and mentions.
+	Content *Content
 }
 
 // Link is a belongs-to-many relationship whose related records a field
