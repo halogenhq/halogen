@@ -179,7 +179,6 @@ impl BootChecks {
     pub(crate) fn custom_page<P: CustomPage>(&mut self, page: &RegisteredPage<P>) {
         let name = short_name::<P>();
         self.slugs.push((self.owner(name), P::SLUG.to_owned()));
-        self.kebab_slug(name, P::SLUG);
         self.renders(name.to_owned(), P::COMPONENT.to_owned(), true);
         if is_blank(P::TITLE) {
             self.problems
@@ -213,10 +212,7 @@ impl BootChecks {
             true => self
                 .slugs
                 .extend(["", "actions", "fields"].map(|slug| (owner.clone(), slug.to_owned()))),
-            false => {
-                self.slugs.push((owner, D::SLUG.to_owned()));
-                self.kebab_slug(name, D::SLUG);
-            }
+            false => self.slugs.push((owner, D::SLUG.to_owned())),
         }
         self.custom_widgets(name, dashboard.widgets());
         let schema = dashboard.schema();
@@ -418,26 +414,22 @@ impl BootChecks {
         }
     }
 
-    /// Notes the `PanelPage::SLUG` of the custom page or the dashboard `name` when it isn't in kebab
-    /// case, as the contract's naming rule makes every wire ID. The macros refuse the slugs of
-    /// resources, schema pages and clusters at compile time, and a host writes these by hand.
-    fn kebab_slug(&mut self, name: &str, slug: &str) {
-        if !slug.is_empty() && !names::is_kebab(slug) {
-            self.problems.push(format!(
-                "{}'s slug `{slug}` isn't in kebab case, lowercase ASCII letters and digits joined by dashes: \
-                 give it one that is, as `const SLUG: &'static str = \"..\"`",
-                self.owner(name),
-            ));
-        }
-    }
-
     /// The slugs that the panel's own paths take, with `own`, its login pages' and its Activity
-    /// page's, and those that two resources or pages share.
+    /// page's, those that two resources or pages share, and those of a segment that isn't in kebab case,
+    /// as the contract's naming rule makes every wire ID. The macros refuse a declared slug at compile
+    /// time; this catches those that only the running panel knows: a custom page's or a dashboard's
+    /// `SLUG`, a page's slug in `page_with`, and a store-backed resource's from its row type.
     fn slug_problems(&self, own: &[&str]) -> Vec<String> {
         let mut problems = Vec::new();
-        for (index, (_, slug)) in self.slugs.iter().enumerate() {
+        for (index, (owner, slug)) in self.slugs.iter().enumerate() {
             if self.slugs[..index].iter().any(|(_, other)| other == slug) {
                 continue;
+            }
+            if !slug.is_empty() && !slug.split('/').all(names::is_kebab) {
+                problems.push(format!(
+                    "{owner}'s slug `{slug}` isn't in kebab case, lowercase ASCII letters and digits joined by dashes: \
+                     give it one that is"
+                ));
             }
             let owners: Vec<&str> = self
                 .slugs
@@ -1147,18 +1139,21 @@ mod tests {
     }
 
     #[test]
-    fn a_hand_written_slug_outside_kebab_case_is_a_problem() {
-        let mut checks = BootChecks::default();
-        for slug in ["Http_Logs", "reports", "café", ""] {
-            checks.kebab_slug("ReportsPage", slug);
-        }
+    fn a_slug_outside_kebab_case_is_a_problem() {
+        let checks = slugs(&[
+            ("ReportsPage", "Http_Logs"),
+            ("SettingsCluster", "settings"),
+            ("SeoPage", "settings/seo"),
+            ("MediaFileResource", "media/cafés"),
+            ("Dashboard", ""),
+        ]);
         assert_eq!(
-            checks.problems,
+            checks.slug_problems(&["login"]),
             [
                 "ReportsPage's slug `Http_Logs` isn't in kebab case, lowercase ASCII letters and digits joined by \
-                 dashes: give it one that is, as `const SLUG: &'static str = \"..\"`",
-                "ReportsPage's slug `café` isn't in kebab case, lowercase ASCII letters and digits joined by dashes: \
-                 give it one that is, as `const SLUG: &'static str = \"..\"`",
+                 dashes: give it one that is",
+                "MediaFileResource's slug `media/cafés` isn't in kebab case, lowercase ASCII letters and digits \
+                 joined by dashes: give it one that is",
             ]
         );
     }
