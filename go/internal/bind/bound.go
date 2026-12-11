@@ -80,6 +80,14 @@ type Input struct {
 	// Options, when set, finds the options of a select that loads them from
 	// the field-options endpoint.
 	Options func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error)
+	// NarrowsFor is the user type that a relationship select's function
+	// over the related model's query takes, which the resource checks when
+	// it boots.
+	NarrowsFor reflect.Type
+	// Holds, for a relationship select that narrows its options, reports
+	// whether each of keys is a record of base, the related resource's
+	// scope or nil, that the select's function keeps for the user on ctx.
+	Holds func(ctx context.Context, base any, keys []any) (bool, error)
 	// Parents are the columns of the fields whose values a select's options
 	// follow, in order, which a write checks its choice against.
 	Parents []string

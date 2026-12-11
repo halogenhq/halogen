@@ -69,8 +69,6 @@ type scopedResource interface {
 	AnyResource
 	modelType() reflect.Type
 	scopedQuery(ctx context.Context) any
-	// holds reports whether the user may reach the record whose key is key.
-	holds(ctx context.Context, key any) (bool, error)
 	// holdsAll reports whether the user may reach each record of keys, which
 	// are distinct.
 	holdsAll(ctx context.Context, keys []any) (bool, error)
@@ -85,12 +83,6 @@ func (r *Resource[M, U]) modelType() reflect.Type {
 // ctx's request, a *model.Builder[M].
 func (r *Resource[M, U]) scopedQuery(ctx context.Context) any {
 	return r.scoped(ctx)
-}
-
-// holds reports whether the user may reach the record whose key is key in
-// ctx's request.
-func (r *Resource[M, U]) holds(ctx context.Context, key any) (bool, error) {
-	return r.scoped(ctx).Where(r.keyColumn, "=", key).Exists(ctx)
 }
 
 // holdsAll reports whether the user may reach each record of keys, which

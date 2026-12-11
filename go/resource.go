@@ -314,6 +314,9 @@ func (r *Resource[M, U]) boot() []error {
 		if input.Field.Column == "version" && !r.withoutVersionCheck {
 			problems = append(problems, fmt.Errorf("its form has a field named version, the key that a save's version takes: rename its column, or opt out with WithoutVersionCheck"))
 		}
+		if user := reflect.TypeFor[U](); input.NarrowsFor != nil && input.NarrowsFor != user {
+			problems = append(problems, fmt.Errorf("its %s field's QueryFunc narrows the options for a *%s, but the panel's users are %s: write it over *%s", input.Field.Column, input.NarrowsFor.Name(), user.Name(), user.Name()))
+		}
 		if _, ok := input.UniqueWhere.(func(*model.Builder[M]) *model.Builder[M]); input.UniqueWhere != nil && !ok {
 			problems = append(problems, fmt.Errorf("its %s field's UniqueWhere narrows a query of another model than %s: write it over *model.Builder[%s]", input.Field.Column, modelType.Name(), modelType.Name()))
 		}

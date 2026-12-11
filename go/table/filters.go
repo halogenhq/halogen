@@ -277,7 +277,7 @@ func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *Selec
 		if found.Kind != "belongs_to" {
 			return relationshipFilter{}, fmt.Errorf("the %s relationship is a %s, which a select filter can't keep yet: it keeps a belongs_to", found.Name, found.Kind)
 		}
-		records, err := bind.NewRecords[R](titleColumn)
+		records, err := bind.NewRecords(bind.Choices[R]{Title: titleColumn})
 		if err != nil {
 			return relationshipFilter{}, err
 		}

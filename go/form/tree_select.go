@@ -49,7 +49,7 @@ func NewTreeSelect[V, R any](field *V, relation **R, titleColumn, parentColumn s
 		if found.Kind != "belongs_to" || found.ForeignKey != column.Column {
 			return selectSource{}, fmt.Errorf("the %s tree select writes a belongs_to relationship's foreign key, which %s's %s isn't", column.Column, probe.Model(), found.Name)
 		}
-		records, err := bind.NewRecords[R](titleColumn)
+		records, err := bind.NewRecords(bind.Choices[R]{Title: titleColumn})
 		if err != nil {
 			return selectSource{}, err
 		}
