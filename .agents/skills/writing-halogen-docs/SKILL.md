@@ -127,7 +127,7 @@ Alt text is one sentence ending with a period, describing what the rendered prev
 
 The docs column follows Fumadocs' layout ranges: 286px at its narrowest below `md`, 433px from `md` to `xl`, 661px from `xl`, and at most 898px. The site takes each preview's poster and reserved height at the narrowest column of each range, and the frame's 1.5rem padding and any card padding leave less room for container queries. An option visible only from a 48rem or 56rem container, or the `md` viewport, shows at best in the widest columns and never in a poster, so it gets no preview. This includes section asides, wide filter placement and vertical tabs. Keep the sample for the option without a preview marker; do not label the narrow fallback as if it showed the option.
 
-Scenes have serialized data rather than live model instances. Record-dependent `computed`, `icon_using`, `default_using` and similar closures do not run. A `default` doesn't show on a model's Edit form. A form's expressions read only the fields present in that form; a `visible_when` referencing an absent field hides its component as it does on Edit. A sample whose option needs those unavailable values stays unmarked.
+Scenes have serialized data rather than live model instances. Record-dependent `computed`, `icon_with`, `default_with` and similar closures do not run. A `default` doesn't show on a model's Edit form. A form's expressions read only the fields present in that form; a `visible_when` referencing an absent field hides its component as it does on Edit. A sample whose option needs those unavailable values stays unmarked.
 
 Visits are cancelled and only select-option requests have local answers. Saves, server hooks, hovered tooltips, open dropdowns and validation interactions need another form of evidence, such as light and dark screenshots. Action scenes explicitly open their modal; that supported kind does not make arbitrary interactions previewable. Every scene needs some text because the renderer test waits for it; a lone icon has no preview.
 
@@ -311,7 +311,9 @@ update:
 
 ### Names and length
 
-Use Filament 6 shared names in Rust form, excluding deprecated names: Panel, Resource, Page, Cluster, Field, Column, Filter, Action, Bulk action, Infolist, Entry, Widget, Relation manager, Render hook, Plugin, Theme, Tenant, Global search, Simple resource and Nested resource. Constructors use `new`, options snake_case, actions types, predicates `is_`/`has_`/`can_`/`should_`, and opt-outs `without_`.
+Use Filament 6 shared names in Rust form, excluding deprecated names: Panel, Resource, Page, Cluster, Field, Column, Filter, Action, Bulk action, Infolist, Entry, Widget, Relation manager, Render hook, Plugin, Theme, Tenant, Global search, Simple resource and Nested resource. Constructors use `new`, and `with_` starts only a constructor. Options are snake_case and actions are types. Predicates start with `is_`, `has_`, `can_` or `should_`, and opt-outs with `without_`.
+
+A setter's suffix names what it takes: `hidden_on(Operation::Edit)` an operation, `visible_when(..)` an expression, `default_with(|order: &Order| ..)` a closure, `visible_for(..)` a policy's ability and `visible_from(ContainerSize::Md)` a container size. Lifecycle hooks start with `on_`, `before_` or `after_`, as `after_state_updated` does. Laravel's validation names, such as `required_with`, keep Laravel's meaning. The `halogen-components` skill's [vocabulary](../halogen-components/references/vocabulary.md) holds the whole grammar; a page names each option exactly as the builder spells it.
 
 Qualify an option's first mention in code font (`TextInput::max_length`), then shorten to `max_length`. The type is `Select`; the concept is “a select” or “the field”. Define vocabulary in the glossary:
 

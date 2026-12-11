@@ -109,7 +109,7 @@ cargo test -p halogen-shop --test docs_previews
 
 Scene comparison is semantic JSON comparison. The test writes missing/changed scenes under rust/examples/shop/previews, removes obsolete files and fails on drift. Its `missing` check walks named fields, columns and entries through layouts against top-level record keys, using the Edit/View record or first list record. Named containers own nested values: inspect their items and later list rows yourself. Empty lists/Create forms, action inputs, widgets and notification toasts skip this value check. Add missing values to the model's Sample; don't alter the docs builder to conceal them.
 
-Review generated and deleted scenes, correct sample data and rerun cleanly. Commit scenes with their pages. Serialization can't prove appearance, callbacks or server interaction. Record-dependent `computed`, `default_using` and `icon_using` closures don't run. An Edit default can't illustrate Create behavior, and expressions need the fields they read in the form. Omit a preview marker when its option can't appear. A different illustrative sample requires a complete page rewrite.
+Review generated and deleted scenes, correct sample data and rerun cleanly. Commit scenes with their pages. Serialization can't prove appearance, callbacks or server interaction. Record-dependent `computed`, `default_with` and `icon_with` closures don't run. An Edit default can't illustrate Create behavior, and expressions need the fields they read in the form. Omit a preview marker when its option can't appear. A different illustrative sample requires a complete page rewrite.
 
 ### Renderer checks and screenshots
 
