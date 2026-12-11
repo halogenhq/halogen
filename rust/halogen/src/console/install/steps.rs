@@ -486,19 +486,32 @@ impl Project<'_> {
 
 /// `manifest` with halogen in its `[dev-dependencies]`, from the same source as in its
 /// `[dependencies]` and with the `contract-checks` feature, or none when its halogen isn't one line
-/// that this reads: a version, or an inline table without features.
+/// that this reads (a version, or an inline table without features) or when its dev-dependencies
+/// already name halogen, whose declaration `cargo add --dev` merges the feature into instead.
 pub(super) fn dev_dependency_with_contract_checks(manifest: &str) -> Option<String> {
     let mut table = "";
     let mut spec = None;
-    for line in manifest.lines() {
-        let line = line.trim();
+    let mut dev_table_end = None;
+    let mut end = 0;
+    for raw in manifest.split_inclusive('\n') {
+        end += raw.len();
+        let line = raw.trim();
         if line.starts_with('[') {
-            table = line;
-        } else if table == "[dependencies]"
-            && let Some((name, value)) = line.split_once('=')
-            && name.trim() == "halogen"
+            table = line.split('#').next().unwrap_or_default().trim();
+            match table {
+                "[dev-dependencies]" => dev_table_end = Some(end),
+                "[dev-dependencies.halogen]" => return None,
+                _ => {}
+            }
+        } else if let Some((name, value)) = line.split_once('=')
+            && let name = name.trim()
+            && (name == "halogen" || name.starts_with("halogen."))
         {
-            spec = Some(value.trim());
+            match table {
+                "[dependencies]" if name == "halogen" => spec = Some(value.trim()),
+                "[dev-dependencies]" => return None,
+                _ => {}
+            }
         }
     }
     let spec = spec?;
@@ -510,10 +523,12 @@ pub(super) fn dev_dependency_with_contract_checks(manifest: &str) -> Option<Stri
     };
     let line = format!("halogen = {dev}\n");
     let mut edited = String::with_capacity(manifest.len() + line.len() + 20);
-    match manifest.find("\n[dev-dependencies]\n") {
-        Some(at) => {
-            let after = at + "\n[dev-dependencies]\n".len();
+    match dev_table_end {
+        Some(after) => {
             edited.push_str(&manifest[..after]);
+            if !edited.ends_with('\n') {
+                edited.push('\n');
+            }
             edited.push_str(&line);
             edited.push_str(&manifest[after..]);
         }

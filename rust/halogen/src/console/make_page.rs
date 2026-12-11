@@ -179,9 +179,15 @@ pub(crate) fn make(
         Kind::Custom | Kind::Profile | Kind::Registration | Kind::TenantRegistration | Kind::TenantProfile => None,
     };
     let test = test_stub.map(|_| format!("tests/{snake}_page.rs"));
-    for file in [Some(&file), custom.then_some(&component), test.as_ref()]
-        .into_iter()
-        .flatten()
+    let schema = format!("resources/js/halogen/{kebab}.schema.json");
+    for file in [
+        Some(&file),
+        custom.then_some(&component),
+        custom.then_some(&schema),
+        test.as_ref(),
+    ]
+    .into_iter()
+    .flatten()
     {
         project.refuse_existing(file, force)?;
     }
@@ -288,7 +294,6 @@ pub(crate) fn make(
         };
         project.write(&component, &render(&template, &values))?;
         notes.push(Note::Done(format!("Created {component}.")));
-        let schema = format!("resources/js/halogen/{kebab}.schema.json");
         project.write(&schema, &render(&project.stub("component.schema.json.stub"), &values))?;
         notes.push(Note::Done(format!("Created {schema}.")));
         module.register(
@@ -422,6 +427,25 @@ mod tests {
         .unwrap();
         assert_eq!(project.read("src/admin/mod.rs").matches("SalesReportsPage").count(), 1);
         assert_eq!(project.read(EXTENSIONS).matches("'SalesReports'").count(), 1);
+    }
+
+    #[test]
+    fn a_custom_page_keeps_the_props_schema_of_a_component_of_its_name() {
+        let project = Scratch::new("schema-collision");
+        project.write(
+            "resources/js/halogen/rating.schema.json",
+            r#"{ "title": "RatingProps" }"#,
+        );
+
+        assert_eq!(
+            make(&project.0, &Module::Elements, "Rating", Kind::Custom, None, None, false).unwrap_err(),
+            "resources/js/halogen/rating.schema.json already exists. Pass --force to overwrite it."
+        );
+        assert!(!project.0.join("src/admin/pages/rating.rs").exists());
+        assert_eq!(
+            project.read("resources/js/halogen/rating.schema.json"),
+            r#"{ "title": "RatingProps" }"#
+        );
     }
 
     #[test]

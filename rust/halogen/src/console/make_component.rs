@@ -326,7 +326,8 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
     let project = Project { base };
     let file = format!("src/admin/components/{snake}.rs");
     let component = module.file("components", &kebab);
-    for file in [&file, &component] {
+    let schema = format!("resources/js/halogen/{kebab}.schema.json");
+    for file in [&file, &component, &schema] {
         project.refuse_existing(file, force)?;
     }
 
@@ -357,7 +358,6 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
     };
     project.write(&file, &render(&project.stub(rust_stub), &values))?;
     notes.push(Note::Done(format!("Created {file}.")));
-    let schema = format!("resources/js/halogen/{kebab}.schema.json");
     project.write(&schema, &render(&project.stub("component.schema.json.stub"), &values))?;
     notes.push(Note::Done(format!("Created {schema}.")));
     let components = "src/admin/components/mod.rs";
@@ -617,6 +617,25 @@ mod tests {
         let panel = project.read(PANEL);
         make(&project.0, &Module::Extensions(&renderer), "Rating", Kind::Entry, false).unwrap();
         assert_eq!(project.read(PANEL), panel);
+    }
+
+    #[test]
+    fn a_component_keeps_the_props_schema_of_a_page_of_its_name() {
+        let project = Scratch::new("schema-collision");
+        project.write(
+            "resources/js/halogen/reports.schema.json",
+            r#"{ "title": "ReportsProps" }"#,
+        );
+
+        assert_eq!(
+            make(&project.0, &Module::Elements, "Reports", Kind::Field, false).unwrap_err(),
+            "resources/js/halogen/reports.schema.json already exists. Pass --force to overwrite it."
+        );
+        assert!(!project.0.join("src/admin/components/reports.rs").exists());
+        assert_eq!(
+            project.read("resources/js/halogen/reports.schema.json"),
+            r#"{ "title": "ReportsProps" }"#
+        );
     }
 
     #[test]

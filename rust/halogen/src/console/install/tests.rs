@@ -690,4 +690,19 @@ fn the_dev_dependency_keeps_the_source_of_halogen() {
     );
     assert_eq!(dev("[dependencies]\nhalogen.workspace = true\n"), None);
     assert_eq!(dev("[dev-dependencies]\nhalogen = \"0.3\"\n"), None);
+    assert_eq!(
+        dev("[package]\nname = \"forge\"\n[dependencies]\nhalogen = \"0.3\"\n[dev-dependencies]\nhalogen = \"0.3\"\n"),
+        None
+    );
+    assert_eq!(
+        dev("[dependencies]\nhalogen = \"0.3\"\n\n[dev-dependencies.halogen]\nversion = \"0.3\"\n"),
+        None
+    );
+    assert_eq!(
+        dev("[dependencies]\nhalogen = \"0.3\"\n\n[dev-dependencies] # test only\nserde_json = \"1\"").as_deref(),
+        Some(
+            "[dependencies]\nhalogen = \"0.3\"\n\n[dev-dependencies] # test only\n\
+             halogen = { version = \"0.3\", features = [\"contract-checks\"] }\nserde_json = \"1\""
+        )
+    );
 }
