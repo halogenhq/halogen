@@ -426,6 +426,10 @@
       "phase": "P70"
     },
     {
+      "page": "layouts/index",
+      "phase": "P70"
+    },
+    {
       "page": "layouts/section-and-fieldset",
       "phase": "P70"
     },
@@ -454,11 +458,19 @@
       "phase": "P70"
     },
     {
+      "page": "pages/index",
+      "phase": "P70"
+    },
+    {
       "page": "pages/schema-pages",
       "phase": "P70"
     },
     {
       "page": "panels/branding",
+      "phase": "P70"
+    },
+    {
+      "page": "panels/breadcrumbs",
       "phase": "P70"
     },
     {
@@ -471,6 +483,10 @@
     },
     {
       "page": "panels/command-palette",
+      "phase": "P70"
+    },
+    {
+      "page": "panels/configuration",
       "phase": "P70"
     },
     {
@@ -834,6 +850,14 @@
       "phase": "P70"
     },
     {
+      "page": "tenancy/ownership",
+      "phase": "P70"
+    },
+    {
+      "page": "tenancy/set-up",
+      "phase": "P70"
+    },
+    {
       "page": "tenancy/tenant-pages",
       "phase": "P70"
     },
@@ -966,6 +990,10 @@
       "phase": "P70"
     },
     {
+      "page": "users-and-access/email-verification",
+      "phase": "P70"
+    },
+    {
       "page": "users-and-access/guest-access",
       "phase": "P70"
     },
@@ -991,6 +1019,10 @@
     },
     {
       "page": "users-and-access/password-confirmation",
+      "phase": "P70"
+    },
+    {
+      "page": "users-and-access/password-reset",
       "phase": "P70"
     },
     {
