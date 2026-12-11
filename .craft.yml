@@ -13,9 +13,10 @@ changelog:
 versioning:
   policy: manual
 
-# Writes the version into the three npm packages, the internal dependencies on them and the lock file, then into the
-# Cargo workspace's `workspace.package.version`, the crates' requirements on each other and Cargo.lock (cargo-edit's
-# `cargo set-version`). Craft's own bump writes only the repository root's manifests, and the Cargo workspace is rust/.
+# Writes the version into the three npm packages, the internal dependencies on them (the demo's and its Redirects
+# plugin's among them) and the lock file, then into the Cargo workspace's `workspace.package.version`, the crates'
+# requirements on each other and Cargo.lock (cargo-edit's `cargo set-version`). Craft's own bump writes only the
+# repository root's manifests, and the Cargo workspace is rust/.
 preReleaseCommand: >-
   bash -c 'set -eu
   && npm version "$CRAFT_NEW_VERSION" --no-git-tag-version --no-workspaces-update
@@ -24,6 +25,8 @@ preReleaseCommand: >-
   --workspace @halogenhq/react --workspace @halogenhq/conformance
   && npm pkg set "devDependencies.@halogenhq/conformance=$CRAFT_NEW_VERSION" --workspace @halogenhq/react
   && npm pkg set "devDependencies.@halogenhq/react=$CRAFT_NEW_VERSION" --workspace halogen-demo
+  && npm pkg set "devDependencies.@halogenhq/core=$CRAFT_NEW_VERSION"
+  "devDependencies.@halogenhq/conformance=$CRAFT_NEW_VERSION" --workspace halogen-redirects
   && npm install --package-lock-only --ignore-scripts
   && cargo set-version --manifest-path rust/Cargo.toml --workspace --exclude halogen-demo --exclude halogen-shop
   "$CRAFT_NEW_VERSION"'
