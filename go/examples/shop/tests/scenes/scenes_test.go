@@ -22,6 +22,7 @@ import (
 	codeeditor "shop/docs/forms/code-editor/admin"
 	keyvalue "shop/docs/forms/key-value/admin"
 	slider "shop/docs/forms/slider/admin"
+	toggle "shop/docs/forms/toggle/admin"
 	"shop/models"
 	"shop/policies"
 )
@@ -44,6 +45,10 @@ var scenes = map[string]func() resource{
 	"forms/key-value/3":      product(keyvalue.FixedSpecificationsForm),
 	"forms/slider/1":         func() resource { return slider.Customers() },
 	"forms/slider/4":         product(slider.StockLevelsForm),
+	"forms/toggle/1":         func() resource { return toggle.Products() },
+	"forms/toggle/5":         product(toggle.StarredForm),
+	"forms/toggle/6":         product(toggle.ColoredForm),
+	"forms/toggle/7":         product(toggle.LabelAboveForm),
 }
 
 // resource is what a scene reads of a sample's resource.
