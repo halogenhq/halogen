@@ -43,7 +43,7 @@ const USAGE: &str = "expected `#[halogen::relation_manager(relationship = User::
 
 pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let block: ItemImpl = syn::parse2(item)?;
-    let manager = resource::self_type(&block, "#[halogen::relation_manager]", "PostsRelationManager")?;
+    let (manager, _) = resource::generic_self_type(&block, "#[halogen::relation_manager]", "PostsRelationManager")?;
     let model = table_model(&block, manager)?;
     let (args, manager) = parse(args, model, &block)?;
     resource::generate(args, block, Some(manager))
@@ -251,7 +251,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
     let args = Args {
         model,
         policy: None,
-        user: user.unwrap_or_else(|| syn::parse_quote!(crate::models::User)),
+        user,
         slug: None,
         model_label,
         plural_model_label,
@@ -618,6 +618,11 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         },
         title_option.clone(),
     );
+    // The panel's resource of the related model, typed by the user, which nothing else in its calls
+    // would infer for a manager generic over the user.
+    let related_resource = quote! {
+        ::halogen::relation_manager::related_resource::<#user>(::core::any::TypeId::of::<ResourceModel>()).await?
+    };
     let items = quote! {
         type OwnerModel = #owner;
 
@@ -649,11 +654,11 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 record: &ResourceModel,
                 ability: ::halogen::RecordAbility,
             ) -> ::laravel::Result<::laravel::auth::Access> {
-                related_resource().await?.authorization().access(user, record, ability).await
+                #related_resource.authorization().access(user, record, ability).await
             }
 
             async fn check_create(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
-                ::core::result::Result::Ok(::laravel::auth::Access::from(related_resource().await?.authorization().can_create(user).await?))
+                ::core::result::Result::Ok(::laravel::auth::Access::from(#related_resource.authorization().can_create(user).await?))
             }
 
             /// A manager's records open in its modals rather than on pages of their own.
@@ -669,14 +674,9 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             }
 
             async fn delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
-                let related = related_resource().await?;
+                let related = #related_resource;
                 delete_record(related.identity().slug(), user, ::core::clone::Clone::clone(record), ::core::option::Option::None).await
             }
-        }
-
-        /// The panel's resource of the related model.
-        async fn related_resource() -> ::laravel::Result<::std::sync::Arc<dyn ::halogen::Resource<#user>>> {
-            ::halogen::relation_manager::related_resource::<#user>(::core::any::TypeId::of::<ResourceModel>()).await
         }
 
         impl ::halogen::relation_manager::ManagesRelation<#user> for #resource {
@@ -750,12 +750,20 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         }
 
         /// The owner record and the related model's resource, through which a manager reaches its
-        /// records.
-        #[derive(Clone, Copy)]
+        /// records. It is `Copy` by hand rather than by derive, which would bound a manager's user
+        /// parameter by `Copy` too.
         struct Scope<'a> {
             owner: &'a OwnerModel,
             related: &'a dyn ::halogen::Resource<#user>,
         }
+
+        impl ::core::clone::Clone for Scope<'_> {
+            fn clone(&self) -> Self {
+                *self
+            }
+        }
+
+        impl ::core::marker::Copy for Scope<'_> {}
 
         // The relation's query: a model query for a relation through a foreign key, and the query
         // that a `ManyToMany` derefs to for a `#[belongs_to_many]` relation, told apart as `Lookup` is.

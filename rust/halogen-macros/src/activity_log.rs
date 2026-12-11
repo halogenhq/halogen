@@ -199,7 +199,7 @@ pub(crate) fn resource_items(policy: &Path, user: &Path) -> TokenStream {
             ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>;
         }
 
-        impl<A, M: 'static> PickViewActivity<M> for A
+        impl<A, M: 'static> PickViewActivity<(M,)> for A
         where
             A: for<'r> ::laravel::auth::Ability<#user, &'r ResourceModel, M> + 'static,
         {

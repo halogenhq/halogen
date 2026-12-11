@@ -30,10 +30,11 @@ pub(super) fn delete_record_write(
     lifecycle: &Lifecycle,
     model_delete: TokenStream,
 ) -> TokenStream {
+    let user = declaration.user;
     let model_delete = match declaration.manager {
         None => model_delete,
         Some(_) => quote!(
-            related_resource()
+            ::halogen::relation_manager::related_resource::<#user>(::core::any::TypeId::of::<ResourceModel>())
                 .await?
                 .writes()
                 .ok_or_else(|| ::laravel::abort(500))?

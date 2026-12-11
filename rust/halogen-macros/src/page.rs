@@ -1,6 +1,6 @@
 use halogen_schema::names;
 use proc_macro2::{Span, TokenStream};
-use quote::{quote, quote_spanned};
+use quote::{ToTokens, quote, quote_spanned};
 use syn::meta::ParseNestedMeta;
 use syn::parse::Parser;
 use syn::spanned::Spanned;
@@ -10,7 +10,8 @@ use syn::{
 };
 
 use crate::action::derived_id;
-use crate::resource::self_type;
+use crate::resource::generic_self_type;
+use crate::resource::generics::{declared_user, unit_struct};
 
 const USAGE: &str = "expected `#[halogen::page(policy = SettingsPolicy::view)]`";
 
@@ -19,7 +20,8 @@ struct Args {
     /// The policy method that authorizes the page: a schema page's is required, and a record page's
     /// takes the record.
     policy: Option<Path>,
-    user: Path,
+    /// The `user` argument, which a page generic over the user takes from its parameter.
+    user: Option<Path>,
     /// The resource whose records a record page shows, which `record` marks.
     resource: Option<Path>,
     slug: Option<LitStr>,
@@ -178,7 +180,7 @@ impl Args {
         }
         Ok(Self {
             policy,
-            user: user.unwrap_or_else(|| syn::parse_quote!(crate::models::User)),
+            user,
             resource,
             slug,
             title,
@@ -196,11 +198,30 @@ impl Args {
 }
 
 /// Expands `#[halogen::page]`: declares the page's unit struct and implements `halogen::Page` for it
-/// with the block's `components`, and its `mount` and `submit` when it has them.
+/// with the block's `components`, and its `mount` and `submit` when it has them. A page generic over
+/// the host's user, as `impl<U: BoardUser> BoardPage<U>` is, declares its struct with the block's
+/// generics, and each impl declares the parameter.
 pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
-    let args = Args::parse(args)?;
+    let mut args = Args::parse(args)?;
     let block: ItemImpl = syn::parse2(item)?;
-    let page = self_type(&block, "#[halogen::page]", "SettingsPage")?;
+    let (page, user_parameter) = generic_self_type(&block, "#[halogen::page]", "SettingsPage")?;
+    let user = declared_user(args.user.as_ref(), user_parameter.as_ref())?;
+    let Some(parameter) = &user_parameter else {
+        let impls = impls(&args, &block, page, &user)?;
+        return Ok(quote!(#block pub struct #page; #impls));
+    };
+    // The page's own arguments name the parameter as the block declares it, as
+    // `resource = BoardResource<U>`, and the impls as the generated code does.
+    for path in [&mut args.policy, &mut args.resource].into_iter().flatten() {
+        *path = syn::parse2(parameter.internal_names(path.to_token_stream()))?;
+    }
+    let impls = parameter.forward(&[page], impls(&args, &block, page, &user)?)?;
+    let declared = unit_struct(page, Some(parameter));
+    Ok(quote!(#block #declared #impls))
+}
+
+/// The impls of `page`, the type that `block` declares, whose user is `user`.
+fn impls(args: &Args, block: &ItemImpl, page: &syn::Ident, user: &Path) -> syn::Result<TokenStream> {
     let function = |name: &str| {
         block.items.iter().find_map(|item| match item {
             ImplItem::Fn(function) if function.sig.ident == name => Some(function),
@@ -350,10 +371,6 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
             ));
         }
         return Ok(quote! {
-            #block
-
-            pub struct #page;
-
             impl ::halogen::RecordPage for #page {
                 type Resource = #resource;
                 type Data = #data;
@@ -503,7 +520,6 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
         .policy
         .as_ref()
         .expect("`Args::parse` requires a schema page's policy");
-    let user = &args.user;
     let authorize = quote_spanned! {policy.span()=>
         fn authorize(
             user: &Self::User,
@@ -513,10 +529,6 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
     };
 
     Ok(quote! {
-        #block
-
-        pub struct #page;
-
         impl ::halogen::PanelPage for #page {
             type User = #user;
 
@@ -650,6 +662,75 @@ mod tests {
             "{tokens}"
         );
         assert!(tokens.contains(":: laravel :: db :: transaction"), "{tokens}");
+    }
+
+    #[test]
+    fn a_page_generic_over_the_user_forwards_its_parameter() {
+        let tokens = expand(
+            quote!(policy = BoardPolicy::view),
+            quote!(
+                impl<U: BoardUser> BoardPage<U> {
+                    fn components(form: Form<Settings>) -> Form<Settings> {
+                        form
+                    }
+
+                    async fn mount(user: &U) -> laravel::Result<Settings> {
+                        Ok(Settings::default())
+                    }
+                }
+            ),
+        )
+        .unwrap()
+        .to_string();
+        for expected in [
+            "pub struct BoardPage < U : BoardUser > (:: core :: marker :: PhantomData < fn () -> U >) ;",
+            "impl < HalogenU : BoardUser > :: halogen :: PanelPage for BoardPage < HalogenU >",
+            "type User = HalogenU ;",
+            "impl < HalogenU : BoardUser > :: halogen :: Page for BoardPage < HalogenU >",
+            "BoardPage :: < HalogenU > :: components (form)",
+            "BoardPage :: < HalogenU > :: mount (user) . await",
+        ] {
+            assert!(tokens.contains(expected), "{expected} in {tokens}");
+        }
+
+        let record = expand(
+            quote!(resource = BoardResource<U>, record),
+            quote!(
+                impl<U: BoardUser> BoardHeadingPage<U> {
+                    fn components(form: Form<Heading>) -> Form<Heading> {
+                        form
+                    }
+
+                    async fn mount(user: &U, board: &Board) -> laravel::Result<Heading> {
+                        Ok(Heading::default())
+                    }
+                }
+            ),
+        )
+        .unwrap()
+        .to_string();
+        assert!(
+            record.contains("impl < HalogenU : BoardUser > :: halogen :: RecordPage for BoardHeadingPage < HalogenU >"),
+            "{record}"
+        );
+        assert!(
+            record.contains("type Resource = BoardResource < HalogenU >"),
+            "{record}"
+        );
+
+        let user = expand(
+            quote!(policy = BoardPolicy::view, user = User),
+            quote!(
+                impl<U: BoardUser> BoardPage<U> {
+                    fn components(form: Form<()>) -> Form<()> {
+                        form
+                    }
+                }
+            ),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(user.contains("takes its user from its parameter `U`"), "{user}");
     }
 
     #[test]
