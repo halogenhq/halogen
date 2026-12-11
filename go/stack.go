@@ -1,10 +1,16 @@
 package halogen
 
 import (
+	"context"
+	"errors"
+	"maps"
+	"net/http"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/middleware"
+	"go.laravel.com/urls"
 	"go.laravel.com/web"
 )
 
@@ -13,9 +19,10 @@ import (
 // inertia.Middleware, and one Inertia middleware inside another answers a
 // stale asset version with a 409 forever. So the panel registers its routes
 // with Registrar.Bare and composes its stack from the parts of a session:
-// the cookies' encryption, the session and the CSRF check, then the user's
-// guard, Inertia with the panel's own shared props and root view, and
-// Halogen's toasts.
+// the cookies' encryption and the session, then the user's guard, Inertia
+// with the panel's own shared props and root view, Halogen's toasts, and
+// the CSRF check, inside Inertia so that a page whose session expired goes
+// back with a toast.
 //
 // The session's store is the one that SESSION_DRIVER chose, which Laravel
 // for Go builds privately and puts only in the web stack's StartSession,
@@ -31,50 +38,133 @@ import (
 const errorPage = "Halogen/Error"
 
 // sessionStack returns the parts of a session from the application's final
-// web stack, in its order: EncryptCookies, StartSession and
-// ValidateCSRFToken, as the application configured them.
-func sessionStack(m *laravel.Middleware) web.Stack {
-	var stack web.Stack
+// web stack, in its order, EncryptCookies and StartSession, and its
+// ValidateCSRFToken apart, as the application configured them.
+func sessionStack(m *laravel.Middleware) (session web.Stack, csrf web.Middleware) {
 	for _, part := range m.Web {
 		switch part.(type) {
 		case middleware.EncryptCookies, *middleware.EncryptCookies,
-			middleware.StartSession, *middleware.StartSession,
-			middleware.ValidateCSRFToken, *middleware.ValidateCSRFToken:
-			stack = append(stack, part)
+			middleware.StartSession, *middleware.StartSession:
+			session = append(session, part)
+		case middleware.ValidateCSRFToken, *middleware.ValidateCSRFToken:
+			csrf = part
 		}
+	}
+
+	return session, csrf
+}
+
+// panelKey is the context key of the path of the panel that a request is
+// for, which its write events name.
+type panelKey struct{}
+
+// stack returns the panel's middleware stack, around every route of the
+// panel: the application's session, the user's guard, Inertia, the root
+// view's data, the request's toasts and the CSRF check.
+func (p *Panel[U]) stack() web.Stack {
+	session, csrf := sessionStack(p.web)
+	stack := append(session,
+		auth.Session[U]{Username: p.loginField},
+		inertia.Middleware{
+			RootView:       p.viewNamespace() + "::app",
+			Share:          p.share,
+			Version:        func(*web.Request) string { return p.version },
+			ErrorPage:      errorPage,
+			EncryptHistory: p.encryptHistory,
+		},
+		web.MiddlewareFunc(p.rootView),
+		web.MiddlewareFunc(collectToasts),
+	)
+	if csrf != nil {
+		stack = append(stack, web.MiddlewareFunc(p.expirePage(csrf)))
 	}
 
 	return stack
 }
 
-// stack returns the panel's middleware stack, around every route of the
-// panel: the application's session, the user's guard, Inertia, the root
-// view's data and the request's toasts.
-func (p *Panel[U]) stack() web.Stack {
-	return append(sessionStack(p.web),
-		auth.Session[U]{Username: p.loginField},
-		inertia.Middleware{
-			RootView:  p.viewNamespace() + "::app",
-			Share:     p.share,
-			Version:   func(*web.Request) string { return p.version },
-			ErrorPage: errorPage,
-		},
-		web.MiddlewareFunc(p.rootView),
-		web.MiddlewareFunc(collectToasts),
-	)
+// rootView gives the root view what it reads beside the page, the
+// renderer's vendor namespace and the chunks that its entry imports, and
+// the request the panel's path.
+func (p *Panel[U]) rootView(r *web.Request, next web.Next) *web.Response {
+	namespace := vendorNamespace(p.renderer)
+	preloads := make([]string, len(p.preloads))
+	for i, file := range p.preloads {
+		// The URL that the entry's own import resolves to, with no ?id=, so
+		// that the browser fetches each chunk once.
+		preloads[i] = urls.To(r, "vendor/"+namespace+"/"+file)
+	}
+	inertia.ViewData(r, "assets", namespace)
+	inertia.ViewData(r, "preloads", preloads)
+
+	return next(r.WithContext(context.WithValue(r.Context(), panelKey{}, p.path)))
 }
 
-// rootView gives the root view what it reads beside the page: the
-// renderer's vendor namespace and the panel's locale.
-func (p *Panel[U]) rootView(r *web.Request, next web.Next) *web.Response {
-	inertia.ViewData(r, "assets", vendorNamespace(p.renderer))
-	inertia.ViewData(r, "locale", locale)
+// expirePage runs the application's CSRF check, and answers an Inertia
+// visit that it refuses, as from a page whose session expired, by going
+// back with a toast that says nothing was saved, as Rust's PageExpired does.
+// Any other request, and a precognitive one, keeps the framework's 403,
+// with the X-CSRF-Error header that tells it from a denial.
+func (p *Panel[U]) expirePage(csrf web.Middleware) func(r *web.Request, next web.Next) *web.Response {
+	return func(r *web.Request, next web.Next) *web.Response {
+		res := csrf.Handle(r, next)
+		cause := res.Cause()
+		if !errors.Is(cause, middleware.ErrCSRFTokenMismatch) {
+			return res
+		}
+		if r.Header.Get("X-Inertia") != "" && r.Header.Get("Precognition") == "" {
+			NewNotification(p.trans("errors.expired", nil)).Status(StatusDanger).Send(r)
+
+			return web.Back()
+		}
+		// Inertia renders the error page from this response, which keeps its
+		// headers but not those that the error adds as the kernel renders it.
+		if failure, ok := errors.AsType[interface {
+			error
+			Header() http.Header
+		}](cause); ok {
+			maps.Copy(res.Header, failure.Header())
+		}
+
+		return res
+	}
+}
+
+// authenticate lets a logged-in user through, and sends a guest to the
+// panel's login page, keeping the page that a GET visit asked for, which
+// the login returns them to. A request that expects JSON gets a 401.
+func (p *Panel[U]) authenticate(r *web.Request, next web.Next) *web.Response {
+	if auth.Check(r) {
+		return next(r)
+	}
+	if r.ExpectsJSON() {
+		return web.Fail(auth.ErrUnauthenticated)
+	}
+	if r.Method == http.MethodGet && !r.IsPrefetch() && r.HasSession() {
+		r.Session().Put(p.intendedKey(), r.FullURL())
+	}
+
+	return web.Redirect(urls.To(r, p.path+"/login"))
+}
+
+// intendedKey is the session key of the page that a guest asked for, which
+// is the panel's own until Laravel for Go lets middleware set its intended
+// URL (LG13).
+func (p *Panel[U]) intendedKey() string {
+	return "halogen." + p.id + ".intended"
+}
+
+// guest lets a guest through to the login pages, and sends a logged-in user
+// to the panel.
+func (p *Panel[U]) guest(r *web.Request, next web.Next) *web.Response {
+	if auth.Check(r) {
+		return web.Redirect(urls.To(r, p.path))
+	}
 
 	return next(r)
 }
 
 // admit lets the users in whom the panel's access ability allows, after
-// auth.Authenticate has sent a guest to log in.
+// authenticate has sent a guest to log in.
 func (p *Panel[U]) admit(r *web.Request, next web.Next) *web.Response {
 	if err := auth.Authorize(r, p.access); err != nil {
 		return web.Fail(err)

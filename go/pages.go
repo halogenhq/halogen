@@ -1,12 +1,16 @@
 package halogen
 
 import (
+	"context"
+	"encoding/json/v2"
 	"errors"
+	"net/http"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
@@ -19,6 +23,7 @@ const (
 	pageIndex  = "Halogen/Resources/Index"
 	pageCreate = "Halogen/Resources/Create"
 	pageEdit   = "Halogen/Resources/Edit"
+	pageView   = "Halogen/Resources/View"
 )
 
 // resourcePages answers a resource's routes in a panel.
@@ -28,7 +33,10 @@ type resourcePages[U auth.Authenticatable] struct {
 }
 
 // index answers the resource's list: the page of records that the query
-// string asks for.
+// string asks for, with what the user may do with each, and for a simple
+// resource the modal that creates and edits its records, which the list
+// asks for as it opens, or at once when the URL names it with ?create or
+// ?edit={key}.
 func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	resource := pg.resource
 	if err := resource.AuthorizeViewAny(r); err != nil {
@@ -55,28 +63,66 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	page := schema.ResourcesIndexProps{
+		Records:       schema.Records{Paginator: &listing.Records},
+		Query:         query,
+		Can:           can,
+		CanCreate:     canCreate,
+		ActionStates:  map[string]schema.RecordActionState{},
+		HeaderActions: []schema.ActionItem{},
+		HeaderWidgets: []schema.Widget{},
+		FooterWidgets: []schema.Widget{},
+	}
+	lazy := inertia.Props{"resource": pg.schemaProp()}
+	if resource.IsSimple() {
+		page.Simple = new(true)
+		lazy["recordModal"] = pg.recordModal(r)
+	}
 
-	return inertia.Render(pageIndex, inertia.Props{
-		"resource":      resource.Declared(),
-		"records":       listing.Records,
-		"query":         query,
-		"can":           can,
-		"canCreate":     canCreate,
-		"actionStates":  map[string]schema.RecordActionState{},
-		"headerActions": []schema.ActionItem{},
-		"headerWidgets": []schema.Widget{},
-		"footerWidgets": []schema.Widget{},
-	})
+	return render(pageIndex, page, lazy)
 }
 
-// create answers the resource's create page.
+// recordModal returns the prop of a simple resource's modal: blank for a
+// create, or the record that it edits.
+func (pg *resourcePages[U]) recordModal(r *web.Request) *inertia.Prop {
+	values := r.URL.Query()
+	key, edits := values.Get("edit"), values.Has("edit")
+	modal := func(context.Context) (schema.RecordModal, error) {
+		blank := schema.RecordModal{OptionLabels: schema.OptionLabels{}, FileURLs: schema.FileURLs{}}
+		if !edits {
+			return blank, pg.resource.AuthorizeCreate(r)
+		}
+		record, err := pg.resource.Find(r, key)
+		if err != nil {
+			return blank, err
+		}
+		if err := pg.resource.Authorize(r, schema.RecordAbilityUpdate, record); err != nil {
+			return blank, err
+		}
+		attributes, err := pg.resource.Attributes(record)
+		blank.Record = &attributes
+
+		return blank, err
+	}
+	if edits || values.Has("create") {
+		return inertia.Lazy(modal)
+	}
+
+	return inertia.Optional(modal)
+}
+
+// create answers the resource's create page, which a simple resource has
+// none of.
 func (pg *resourcePages[U]) create(r *web.Request) *web.Response {
+	if pg.resource.IsSimple() {
+		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
+	}
 	if _, err := pg.writes(r, nil, ""); err != nil {
 		return web.Fail(err)
 	}
 
 	return inertia.Render(pageCreate, inertia.Props{
-		"resource":      pg.resource.Declared(),
+		"resource":      pg.schemaProp(),
 		"actionStates":  map[string]schema.RecordActionState{},
 		"formActions":   map[string]schema.RecordActionState{},
 		"headerActions": []schema.ActionItem{},
@@ -84,25 +130,65 @@ func (pg *resourcePages[U]) create(r *web.Request) *web.Response {
 	})
 }
 
-// store creates a record from the create page's form, and goes to its edit
-// page with a toast that says so.
+// store creates a record from the form, with a toast that says so, and
+// goes to its edit page, or back to the list of a simple resource.
 func (pg *resourcePages[U]) store(r *web.Request) *web.Response {
 	writes, err := pg.writes(r, nil, "")
 	if err != nil {
-		return web.Fail(err)
+		return pg.failed(r, err)
 	}
-	record, err := writes.Store(r)
+	var record any
+	err = pg.panel.transaction(r, func(r *web.Request) error {
+		record, err = writes.Store(r)
+		return err
+	})
+	if err != nil {
+		return pg.failed(r, err)
+	}
+	pg.saved(r, "resources.notifications.created")
+	if pg.resource.IsSimple() {
+		return web.Back()
+	}
+
+	return pg.redirectToEdit(r, record)
+}
+
+// show answers a record's View page, which shows its form read-only.
+func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
+	record, err := pg.resource.Find(r, r.PathValue("record"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	pg.saved(r, "resources.notifications.created")
+	if err := pg.resource.Authorize(r, schema.RecordAbilityView, record); err != nil {
+		return web.Fail(err)
+	}
+	attributes, err := pg.resource.Attributes(record)
+	if err != nil {
+		return web.Fail(err)
+	}
+	headerActions, err := pg.headerActions(r, record)
+	if err != nil {
+		return web.Fail(err)
+	}
 
-	return pg.redirectToEdit(record)
+	return render(pageView, schema.ResourcesViewProps{
+		Record:           attributes,
+		CanView:          true,
+		ActionStates:     map[string]schema.RecordActionState{},
+		EntryURLs:        map[string]string{},
+		HeaderActions:    headerActions,
+		HeaderWidgets:    []schema.Widget{},
+		FooterWidgets:    []schema.Widget{},
+		RelationManagers: []schema.RelationManagerTab{},
+	}, inertia.Props{"resource": pg.schemaProp()})
 }
 
-// edit answers a record's edit page.
+// edit answers a record's edit page, which a simple resource has none of.
 func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
-	record, err := pg.resource.Find(r, "record")
+	if pg.resource.IsSimple() {
+		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
+	}
+	record, err := pg.resource.Find(r, r.PathValue("record"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -113,58 +199,67 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	headerActions := []schema.ActionItem{}
-	canDelete, err := isAllowed(pg.resource.Authorize(r, schema.RecordAbilityDelete, record))
+	headerActions, err := pg.headerActions(r, record)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if canDelete {
-		headerActions = append(headerActions, schema.ActionItem{Action: pg.deleteAction()})
+	canView, err := isAllowed(pg.resource.Authorize(r, schema.RecordAbilityView, record))
+	if err != nil {
+		return web.Fail(err)
 	}
 
-	return inertia.Render(pageEdit, inertia.Props{
-		"resource":         pg.resource.Declared(),
-		"record":           attributes,
-		"canView":          false,
-		"actionStates":     map[string]schema.RecordActionState{},
-		"formActions":      map[string]schema.RecordActionState{},
-		"headerActions":    headerActions,
-		"headerWidgets":    []schema.Widget{},
-		"footerWidgets":    []schema.Widget{},
-		"entryUrls":        map[string]string{},
-		"fileUrls":         schema.FileURLs{},
-		"optionLabels":     schema.OptionLabels{},
-		"relationManagers": []schema.RelationManagerTab{},
-	})
+	return render(pageEdit, schema.ResourcesEditProps{
+		Record:           attributes,
+		CanView:          canView,
+		ActionStates:     map[string]schema.RecordActionState{},
+		FormActions:      map[string]schema.RecordActionState{},
+		HeaderActions:    headerActions,
+		HeaderWidgets:    []schema.Widget{},
+		FooterWidgets:    []schema.Widget{},
+		EntryURLs:        map[string]string{},
+		FileURLs:         schema.FileURLs{},
+		OptionLabels:     schema.OptionLabels{},
+		RelationManagers: []schema.RelationManagerTab{},
+	}, inertia.Props{"resource": pg.schemaProp()})
 }
 
-// update writes the edit page's form to its record, and goes back to the
-// record's edit page, at its route key as the save leaves it, with a toast
-// that says so.
+// update writes the form to its record, with a toast that says so, and goes
+// to the record's edit page, at its route key as the save leaves it, or
+// back to the list of a simple resource. A save that another save overtook
+// writes nothing, and goes back to its page with the conflict flash, which
+// the form merges, and no toast.
 func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
-	record, err := pg.resource.Find(r, "record")
+	record, err := pg.resource.Find(r, r.PathValue("record"))
 	if err != nil {
-		return web.Fail(err)
+		return pg.failed(r, err)
 	}
 	writes, err := pg.writes(r, record, schema.RecordAbilityUpdate)
 	if err != nil {
-		return web.Fail(err)
+		return pg.failed(r, err)
 	}
-	if err := writes.Update(r, record); err != nil {
-		return web.Fail(err)
+	err = pg.panel.transaction(r, func(r *web.Request) error { return writes.Update(r, record) })
+	if conflict, ok := errors.AsType[*ConflictError](err); ok {
+		inertia.Flash(r, "conflict", conflict.Conflict)
+		return web.Back()
+	}
+	if err != nil {
+		return pg.failed(r, err)
 	}
 	pg.saved(r, "resources.notifications.saved")
+	if pg.resource.IsSimple() {
+		return web.Back()
+	}
 
-	return pg.redirectToEdit(record)
+	return pg.redirectToEdit(r, record)
 }
 
-// action runs a record's action: delete, the one action that the spike's
-// resources have, which goes to the list.
+// action runs a record's action: delete, the one action that the panel's
+// resources have yet, which goes to the list.
 func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	if r.PathValue("action") != "delete" {
 		return web.Fail(auth.DenyAsNotFound())
 	}
-	record, err := pg.resource.Find(r, "record")
+	record, err := pg.resource.Find(r, r.PathValue("record"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -172,12 +267,58 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := writes.Delete(r, record); err != nil {
+	if err := pg.panel.transaction(r, func(r *web.Request) error { return writes.Delete(r, record) }); err != nil {
 		return web.Fail(err)
 	}
 	NewNotification(pg.panel.trans("resources.deleted", nil)).Send(r)
 
-	return web.RedirectRoute(pg.panel.routeName(pg.resource.Labels().Slug, "index"))
+	return web.RedirectRoute(pg.panel.routeName(pg.resource.Labels().Slug, "index"), routeParams(r)...)
+}
+
+// failed answers a write that failed: invalid input as the framework answers
+// it, and any other failure, such as a denial, a record that no longer
+// exists or a server's error, by going back with a toast that says nothing
+// was saved, rather than leaving the page for an error page.
+func (pg *resourcePages[U]) failed(r *web.Request, err error) *web.Response {
+	status := web.StatusOf(err)
+	message := web.PublicMessage(r, err)
+	switch {
+	case status == http.StatusUnprocessableEntity:
+		return web.Fail(err)
+	case status == http.StatusNotFound:
+		message = pg.panel.trans("resources.missing", nil)
+	case status >= http.StatusInternalServerError:
+		r.Report(err)
+		message = pg.panel.trans("resources.failed", nil)
+	}
+	NewNotification(message).Status(StatusDanger).Send(r)
+
+	return web.Back()
+}
+
+// transaction runs write in a database transaction in a panel with database
+// transactions, or else as it is.
+func (p *Panel[U]) transaction(r *web.Request, write func(r *web.Request) error) error {
+	if !p.databaseTransactions {
+		return write(r)
+	}
+
+	return db.Transaction(r, func(ctx context.Context) error { return write(r.WithContext(ctx)) })
+}
+
+// schemaProp returns the resource's schema as a once prop, which the
+// browser keeps from page to page under a key that changes with the schema:
+// the list, the create and the record pages send the same schema, so a
+// visit between them sends it once.
+func (pg *resourcePages[U]) schemaProp() *inertia.Prop {
+	declared := pg.resource.Declared()
+	encoded, err := json.Marshal(declared, json.Deterministic(true))
+	if err != nil {
+		// The schema's types always write.
+		panic(err)
+	}
+
+	return inertia.Once(declared).As("halogen.schema." + declared.Slug + "." + contentHash(encoded))
 }
 
 // writes returns the resource's writes when the user may do ability with
@@ -206,14 +347,15 @@ func (pg *resourcePages[U]) canCreate(r *web.Request) (bool, error) {
 	return isAllowed(pg.resource.AuthorizeCreate(r))
 }
 
-// abilities returns what the user may do with record in the list: update and
-// delete it, for a resource that writes.
+// abilities returns what the user may do with record in the list: view it,
+// and update and delete it, for a resource that writes.
 func (pg *resourcePages[U]) abilities(r *web.Request, record any) ([]schema.RecordAbility, error) {
-	abilities := []schema.RecordAbility{}
-	if _, ok := pg.resource.(ResourceWrites); !ok {
-		return abilities, nil
+	checked := []schema.RecordAbility{schema.RecordAbilityView}
+	if _, ok := pg.resource.(ResourceWrites); ok {
+		checked = append(checked, schema.RecordAbilityUpdate, schema.RecordAbilityDelete)
 	}
-	for _, ability := range []schema.RecordAbility{schema.RecordAbilityUpdate, schema.RecordAbilityDelete} {
+	abilities := []schema.RecordAbility{}
+	for _, ability := range checked {
 		allowed, err := isAllowed(pg.resource.Authorize(r, ability, record))
 		if err != nil {
 			return nil, err
@@ -226,17 +368,26 @@ func (pg *resourcePages[U]) abilities(r *web.Request, record any) ([]schema.Reco
 	return abilities, nil
 }
 
-// deleteAction returns the edit page's delete action, which asks the user
-// to confirm.
-func (pg *resourcePages[U]) deleteAction() *schema.Action {
-	return &schema.Action{
+// headerActions returns the record page's header actions: Delete, which
+// asks the user to confirm, when they may delete the record.
+func (pg *resourcePages[U]) headerActions(r *web.Request, record any) ([]schema.ActionItem, error) {
+	actions := []schema.ActionItem{}
+	if _, ok := pg.resource.(ResourceWrites); !ok {
+		return actions, nil
+	}
+	canDelete, err := isAllowed(pg.resource.Authorize(r, schema.RecordAbilityDelete, record))
+	if err != nil || !canDelete {
+		return actions, err
+	}
+
+	return append(actions, schema.ActionItem{Action: &schema.Action{
 		Name:                 "delete",
 		Label:                pg.panel.trans("actions.delete", nil),
 		Icon:                 "trash",
 		Color:                schema.ColorDanger,
 		RequiresConfirmation: true,
 		ModalWidth:           schema.WidthMD,
-	}
+	}}), nil
 }
 
 // saved sends the toast of a save, message with the resource's model label.
@@ -246,13 +397,13 @@ func (pg *resourcePages[U]) saved(r *web.Request, message string) {
 }
 
 // redirectToEdit goes to record's edit page.
-func (pg *resourcePages[U]) redirectToEdit(record any) *web.Response {
+func (pg *resourcePages[U]) redirectToEdit(r *web.Request, record any) *web.Response {
 	key, err := pg.resource.RouteKey(record)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return web.RedirectRoute(pg.panel.routeName(pg.resource.Labels().Slug, "edit"), "record", key)
+	return web.RedirectRoute(pg.panel.routeName(pg.resource.Labels().Slug, "edit"), routeParams(r, "record", key)...)
 }
 
 // isAllowed reports whether an authorization check allows, for what a page

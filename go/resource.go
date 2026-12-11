@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -13,7 +14,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
-	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -35,7 +35,7 @@ type TableSchema interface {
 // Policy is what the users of type U may do with the records of a model M:
 // an ability for each of a resource's operations, as the application's
 // policies write them. An ability that a policy leaves out allows everyone
-// whom the panel lets in.
+// whom the panel lets in, but View, which falls back to Update.
 type Policy[M any, U auth.Authenticatable] struct {
 	ViewAny func() auth.Ability[U]
 	Create  func() auth.Ability[U]
@@ -44,31 +44,45 @@ type Policy[M any, U auth.Authenticatable] struct {
 	Delete  func(record *M) auth.Ability[U]
 }
 
-// Resource is a model's pages in a panel: its list, and its create and edit
-// pages, for the users of type U. Its slug and labels derive from the
-// model's name by the contract's naming rule, "products" and "product" for
-// Product, unless it sets its own.
+// Resource is a model's pages in a panel: its list, its View page, and its
+// create and edit pages, for the users of type U. Its slug and labels derive
+// from the model's name by the contract's naming rule, "products" and
+// "product" for Product, unless it sets its own.
 //
 // Go infers neither type parameter from the resource's setters, so a
 // resource names both:
 //
 //	halogen.NewResource[models.Product, models.User]()
 type Resource[M any, U auth.Authenticatable] struct {
-	labels Labels
-	policy Policy[M, U]
-	form   func(probe *bind.Probe, p *M) (bind.Form, error)
-	table  func(probe *bind.Probe, p *M) (bind.Table, error)
+	labels              Labels
+	policy              Policy[M, U]
+	form                func(probe *bind.Probe, p *M) (bind.Form, error)
+	table               func(probe *bind.Probe, p *M) (bind.Table, error)
+	query               func(query *model.Builder[M], user *U) *model.Builder[M]
+	owner               func(probe *bind.Probe, p *M) (bind.Field, error)
+	shared              bool
+	simple              bool
+	version             func(probe *bind.Probe, p *M) (bind.Field, error)
+	withoutVersionCheck bool
+	beforeCreate        func(ctx context.Context) error
+	afterCreate         func(ctx context.Context, record *M) error
+	beforeSave          func(ctx context.Context, record *M) error
+	afterSave           func(ctx context.Context, record *M) error
 
 	// What Boot resolves, once.
-	booted     bool
-	bootErr    error
-	keyColumn  string
-	routeKey   string
-	declared   schema.Resource
-	inputs     []bind.Input
-	sortable   []string
-	searchable []string
-	pageSizes  []int
+	booted       bool
+	bootErr      error
+	keyColumn    string
+	routeKey     string
+	declared     schema.Resource
+	inputs       []bind.Input
+	sortable     []string
+	searchable   []string
+	pageSizes    []int
+	indexColumns []string
+	ownerField   *bind.Field
+	versionField *bind.Field
+	updatedAt    *bind.Field
 }
 
 // NewResource returns the resource of the model M for the users of type U.
@@ -113,6 +127,104 @@ func (r *Resource[M, U]) Policy(policy Policy[M, U]) *Resource[M, U] {
 	return r
 }
 
+// QueryFunc sets the resource's scope: the query that every read and write
+// of its records keeps to, which narrow returns from the resource's query
+// for user, such as the posts that a writer wrote:
+//
+//	resource.QueryFunc(func(query *model.Builder[models.Post], user *models.User) *model.Builder[models.Post] {
+//		return query.Where("author_id", "=", user.ID)
+//	})
+//
+// A record outside the scope is a 404, as if it didn't exist.
+func (r *Resource[M, U]) QueryFunc(narrow func(query *model.Builder[M], user *U) *model.Builder[M]) *Resource[M, U] {
+	r.query = narrow
+
+	return r
+}
+
+// Simple makes the resource create and edit its records in its list's
+// modal, as Filament's simple resources do, with no create or edit page:
+// a write goes back to the list.
+func (r *Resource[M, U]) Simple() *Resource[M, U] {
+	r.simple = true
+
+	return r
+}
+
+// TenantOwnershipRelationship names the column that holds the tenant of
+// each record, in a panel with tenants, by a pointer into p, a probe of the
+// model, such as func(p *models.Post) *int64 { return &p.PublicationID }:
+// the resource lists and finds the records of the request's tenant alone,
+// and a record that it creates belongs to that tenant.
+func (r *Resource[M, U]) TenantOwnershipRelationship[K any](field func(p *M) *K) *Resource[M, U] {
+	r.owner = func(probe *bind.Probe, p *M) (bind.Field, error) { return probe.Resolve(field(p)) }
+
+	return r
+}
+
+// WithoutTenantScope shares the resource's records across the tenants of a
+// panel with tenants, such as the staff who work for every title.
+func (r *Resource[M, U]) WithoutTenantScope() *Resource[M, U] {
+	r.shared = true
+
+	return r
+}
+
+// Version names the integer column that holds each record's version, which
+// every save increments, by a pointer into p, a probe of the model. A save
+// that carries an older version than the record's writes nothing, and the
+// form merges the other save's values. Without it, a record's version is its
+// updated_at, when the model has one, or else a hash of the edit page's
+// fields, which misses a change to a column that the form doesn't show.
+func (r *Resource[M, U]) Version[V ~int | ~int32 | ~int64](field func(p *M) *V) *Resource[M, U] {
+	r.version = func(probe *bind.Probe, p *M) (bind.Field, error) { return probe.Resolve(field(p)) }
+
+	return r
+}
+
+// WithoutVersionCheck lets a save write over a record whatever version it
+// carries.
+func (r *Resource[M, U]) WithoutVersionCheck() *Resource[M, U] {
+	r.withoutVersionCheck = true
+
+	return r
+}
+
+// BeforeCreate sets the hook that runs before the resource creates a
+// record, once its form is valid. An error halts the create.
+func (r *Resource[M, U]) BeforeCreate(hook func(ctx context.Context) error) *Resource[M, U] {
+	r.beforeCreate = hook
+
+	return r
+}
+
+// AfterCreate sets the hook that runs once the resource created record. An
+// error halts the request, and rolls the create back in a panel with
+// database transactions.
+func (r *Resource[M, U]) AfterCreate(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
+	r.afterCreate = hook
+
+	return r
+}
+
+// BeforeSave sets the hook that runs before the resource saves record, once
+// its form is valid, with the record as it is stored. An error halts the
+// save.
+func (r *Resource[M, U]) BeforeSave(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
+	r.beforeSave = hook
+
+	return r
+}
+
+// AfterSave sets the hook that runs once the resource saved record. An
+// error halts the request, and rolls the save back in a panel with database
+// transactions.
+func (r *Resource[M, U]) AfterSave(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
+	r.afterSave = hook
+
+	return r
+}
+
 // Form sets the resource's create and edit form, which build returns over p,
 // a probe of the model whose fields its fields point to:
 //
@@ -149,8 +261,8 @@ func (r *Resource[M, U]) Boot() error {
 }
 
 func (r *Resource[M, U]) boot() []error {
-	model := reflect.TypeFor[M]()
-	key, err := keyColumn(model)
+	modelType := reflect.TypeFor[M]()
+	key, err := keyColumn(modelType)
 	if err != nil {
 		return []error{err}
 	}
@@ -176,6 +288,35 @@ func (r *Resource[M, U]) boot() []error {
 	if !IsKebab(r.labels.Slug) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: set one with Slug, such as %q", r.labels.Slug, Kebab(r.labels.Slug)))
 	}
+	if r.owner != nil && r.shared {
+		problems = append(problems, fmt.Errorf("it both names its tenant's column and shares its records across tenants: keep TenantOwnershipRelationship or WithoutTenantScope"))
+	}
+	if r.owner != nil {
+		field, err := r.owner(probe, p)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("its tenant's column: %w", err))
+		} else {
+			r.ownerField = &field
+		}
+	}
+	if r.version != nil {
+		field, err := r.version(probe, p)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("its version's column: %w", err))
+		} else {
+			r.versionField = &field
+		}
+	}
+	for _, field := range db.Fields(modelType) {
+		if field.Column == "updated_at" {
+			r.updatedAt = &bind.Field{Column: field.Column, Index: field.Index}
+		}
+	}
+	for _, input := range form.Inputs {
+		if input.Field.Column == "version" && !r.withoutVersionCheck {
+			problems = append(problems, fmt.Errorf("its form has a field named version, the key that a save's version takes: rename its column, or opt out with WithoutVersionCheck"))
+		}
+	}
 
 	r.inputs, r.sortable, r.searchable, r.pageSizes = form.Inputs, table.Sortable, table.Searchable, table.PageSizes
 	r.declared = schema.Resource{
@@ -187,8 +328,26 @@ func (r *Resource[M, U]) boot() []error {
 		Form:               form.Schema,
 		Table:              table.Schema,
 	}
+	r.indexColumns = indexColumns(r.routeKey, table.Schema)
 
 	return problems
+}
+
+// indexColumns returns the attributes that the list sends of each record:
+// its route key, and the table's columns with the columns of their
+// descriptions.
+func indexColumns(routeKey string, table schema.Table) []string {
+	columns := []string{routeKey}
+	for _, column := range table.Columns {
+		for _, prop := range []string{"name", "description"} {
+			var name string
+			if value, ok := column.Props[prop]; ok && json.Unmarshal(value, &name) == nil && !slices.Contains(columns, name) {
+				columns = append(columns, name)
+			}
+		}
+	}
+
+	return columns
 }
 
 // keyColumn returns the column of the model's ID.
@@ -227,6 +386,18 @@ func (r *Resource[M, U]) RouteKey(record any) (string, error) {
 	return fmt.Sprint(key), nil
 }
 
+// IsSimple reports whether the resource creates and edits its records in
+// its list's modal.
+func (r *Resource[M, U]) IsSimple() bool {
+	return r.simple
+}
+
+// HasTenantOwnership reports whether the resource names its tenant's column
+// or shares its records across tenants.
+func (r *Resource[M, U]) HasTenantOwnership() bool {
+	return r.owner != nil || r.shared
+}
+
 // NavigationItem returns the resource's item in the navigation of the panel
 // whose resources are under base, such as /admin.
 func (r *Resource[M, U]) NavigationItem(base string) schema.NavigationItem {
@@ -238,6 +409,20 @@ func (r *Resource[M, U]) NavigationItem(base string) schema.NavigationItem {
 // Declared returns the resource's schema.
 func (r *Resource[M, U]) Declared() schema.Resource {
 	return r.declared
+}
+
+// scoped returns the query of the records that the user may reach in ctx's
+// request: the records of its tenant, within the resource's scope.
+func (r *Resource[M, U]) scoped(ctx context.Context) *model.Builder[M] {
+	builder := model.Query[M]()
+	if tenant, ok := tenantOf(ctx); ok && r.ownerField != nil {
+		builder = builder.Where(r.ownerField.Column, "=", tenant.key)
+	}
+	if r.query != nil {
+		builder = r.query(builder, auth.User[U](ctx))
+	}
+
+	return builder
 }
 
 // Query returns the list's query that req's query string asks for: search,
@@ -272,11 +457,12 @@ func (r *Resource[M, U]) Query(req *web.Request) schema.TableQuery {
 	return query
 }
 
-// Index returns the page of records that query asks for: those whose
-// searchable columns contain the search, in the sort's order and then the
-// ID's, so that a page holds the same records each time.
+// Index returns the page of records that query asks for, within the
+// resource's scope: those whose searchable columns contain the search, in
+// the sort's order and then the ID's, so that a page holds the same records
+// each time, each with its route key and the table's columns alone.
 func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listing, error) {
-	builder := model.Query[M]()
+	builder := r.scoped(req)
 	if query.Search != nil && len(r.searchable) > 0 {
 		pattern := "%" + *query.Search + "%"
 		builder = builder.WhereGroup(func(group *model.Builder[M]) *model.Builder[M] {
@@ -308,10 +494,11 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 	if err := json.Unmarshal(encoded, &listing.Records); err != nil {
 		return Listing{}, err
 	}
-	for _, record := range listing.Records.Data {
+	for i, record := range listing.Records.Data {
 		if err := toWire(record); err != nil {
 			return Listing{}, err
 		}
+		listing.Records.Data[i] = project(record, r.indexColumns)
 	}
 	for i := range paginator.Items() {
 		listing.Rows = append(listing.Rows, &paginator.Items()[i])
@@ -320,9 +507,23 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 	return listing, nil
 }
 
-// Find returns the record whose route key is the route parameter param.
-func (r *Resource[M, U]) Find(req *web.Request, param string) (any, error) {
-	record, err := model.Query[M]().FromRouteBy(req, param, r.routeKey)
+// project returns the attributes of record that columns name, those that it
+// holds.
+func project(record schema.ResourceRecord, columns []string) schema.ResourceRecord {
+	projected := schema.ResourceRecord{}
+	for _, column := range columns {
+		if value, ok := record[column]; ok {
+			projected[column] = value
+		}
+	}
+
+	return projected
+}
+
+// Find returns the record whose route key is key, within the resource's
+// scope.
+func (r *Resource[M, U]) Find(ctx context.Context, key string) (any, error) {
+	record, err := r.scoped(ctx).FromRouteBy(routeValue{ctx, key}, "record", r.routeKey)
 	if err != nil {
 		return nil, err
 	}
@@ -330,83 +531,51 @@ func (r *Resource[M, U]) Find(req *web.Request, param string) (any, error) {
 	return &record, nil
 }
 
-// Attributes returns the record's attributes, by their columns, with a key
-// past JavaScript's exact integers as its text.
+// routeValue is a route key as model.FromRouteBy reads a route parameter,
+// parsed into its column's type.
+type routeValue struct {
+	context.Context
+	key string
+}
+
+// PathValue returns the route key, whichever parameter asks for it.
+func (v routeValue) PathValue(string) string {
+	return v.key
+}
+
+// Attributes returns the record as its edit and View pages receive it: its
+// route key and its form's fields, by their columns, a key past
+// JavaScript's exact integers as its text, and its version.
 func (r *Resource[M, U]) Attributes(record any) (schema.ResourceRecord, error) {
-	return wireRecord(record)
-}
-
-// Store validates the request's input against the form's fields that the
-// create page writes, and creates a record of them. A column that the form
-// doesn't write takes its field's zero value, or the database's default when
-// the model tags the field db:",default", as model.Create writes a record.
-func (r *Resource[M, U]) Store(req *web.Request) (any, error) {
-	record := new(M)
-	if _, err := r.fill(req, record, OperationCreate); err != nil {
-		return nil, err
-	}
-
-	return record, model.Create(req, record)
-}
-
-// Update validates the request's input against the form's fields that the
-// edit page writes, and writes them to record.
-func (r *Resource[M, U]) Update(req *web.Request, record any) error {
-	values, err := r.fill(req, record.(*M), OperationEdit)
+	attributes, err := r.editAttributes(record.(*M))
 	if err != nil {
-		return err
-	}
-
-	return model.Update(req, record.(*M), values)
-}
-
-// Delete deletes record.
-func (r *Resource[M, U]) Delete(ctx context.Context, record any) error {
-	return model.Delete(ctx, record.(*M))
-}
-
-// fill validates the request's input and sets record's fields that
-// the form writes on operation, from a scratch record that the input binds
-// to: a field that the form doesn't write, such as the ID or a column of no
-// field, never reaches record, whatever the request sends. It returns the
-// values it set, by their columns.
-func (r *Resource[M, U]) fill(req *web.Request, record *M, operation Operation) (db.Values, error) {
-	scratch := reflect.ValueOf(new(M))
-	var rules []validation.FieldRules
-	var written []bind.Input
-	for _, input := range r.inputs {
-		if !input.Writes(operation) {
-			continue
-		}
-		written = append(written, input)
-		rules = append(rules, fieldRules{field: input.Field.In(scratch), rules: input.RulesOn(operation), label: strings.ToLower(input.Label)})
-	}
-	if err := req.ValidateInto(scratch.Interface(), rules...); err != nil {
 		return nil, err
 	}
+	version, err := r.versionOf(record.(*M), attributes)
+	if err != nil {
+		return nil, err
+	}
+	encoded, err := json.Marshal(version)
+	if err != nil {
+		return nil, err
+	}
+	attributes["version"] = jsontext.Value(encoded)
 
-	target := reflect.ValueOf(record).Elem()
-	values := db.Values{}
-	for _, input := range written {
-		value := scratch.Elem().FieldByIndex(input.Field.Index)
-		target.FieldByIndex(input.Field.Index).Set(value)
-		values[input.Field.Column] = value.Interface()
+	return attributes, nil
+}
+
+// editAttributes returns the record's route key and its form's fields.
+func (r *Resource[M, U]) editAttributes(record *M) (schema.ResourceRecord, error) {
+	all, err := wireRecord(record)
+	if err != nil {
+		return nil, err
+	}
+	columns := []string{r.routeKey}
+	for _, input := range r.inputs {
+		columns = append(columns, input.Field.Column)
 	}
 
-	return values, nil
-}
-
-// fieldRules are a form field's validation rules, as Laravel's validator
-// takes them.
-type fieldRules struct {
-	field any
-	rules []validation.Rule
-	label string
-}
-
-// FieldSpec returns the field's pointer, rules and label.
-func (f fieldRules) FieldSpec() (ptr any, rules []validation.Rule, label, invalid string) {
-	return f.field, f.rules, f.label, ""
+	return project(all, columns), nil
 }
 
 // AuthorizeViewAny returns nil when the user may list the resource's
@@ -423,11 +592,15 @@ func (r *Resource[M, U]) AuthorizeCreate(ctx context.Context) error {
 
 // Authorize returns nil when the user may view, update or delete record, or
 // the policy's denial, with the status and message that the policy gives it.
+// A policy without View lets the users view the records they may update.
 func (r *Resource[M, U]) Authorize(ctx context.Context, ability schema.RecordAbility, record any) error {
 	var of func(*M) auth.Ability[U]
 	switch ability {
 	case schema.RecordAbilityView:
 		of = r.policy.View
+		if of == nil {
+			of = r.policy.Update
+		}
 	case schema.RecordAbilityUpdate:
 		of = r.policy.Update
 	case schema.RecordAbilityDelete:

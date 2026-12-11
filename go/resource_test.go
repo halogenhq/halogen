@@ -68,14 +68,12 @@ func TestAResourceAnswersWithThePolicysOwnDenial(t *testing.T) {
 	resource := entries(t, halogen.Policy[entry, user]{Update: hidden, Delete: hidden})
 	ctx := auth.WithUser(context.Background(), &user{ID: 1})
 
-	for _, ability := range []schema.RecordAbility{schema.RecordAbilityUpdate, schema.RecordAbilityDelete} {
+	// A policy without View lets a user view the records they may update.
+	for _, ability := range []schema.RecordAbility{schema.RecordAbilityView, schema.RecordAbilityUpdate, schema.RecordAbilityDelete} {
 		var denial *auth.Denial
 		err := resource.Authorize(ctx, ability, &entry{ID: 1})
 		if !errors.As(err, &denial) || denial.StatusCode() != http.StatusNotFound {
 			t.Errorf("%s answers %v, not the policy's 404", ability, err)
 		}
-	}
-	if err := resource.Authorize(ctx, schema.RecordAbilityView, &entry{ID: 1}); err != nil {
-		t.Errorf("a policy without view denies it: %v", err)
 	}
 }
