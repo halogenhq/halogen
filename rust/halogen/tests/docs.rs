@@ -874,26 +874,6 @@ fn outline() -> Vec<OutlineSection> {
     sections
 }
 
-/// The outline's pending pages, as `forms/form-state` or `shared/pages`: pages of the outline that aren't
-/// written yet, listed in the `text` block under its "Pending pages" heading.
-fn pending_pages() -> BTreeSet<String> {
-    let outline = fs::read_to_string(skill_dir().join("outline.md")).unwrap();
-    let section = outline.split_once("\n## Pending pages\n").unwrap().1;
-    let block = section
-        .split_once("```text\n")
-        .unwrap()
-        .1
-        .split_once("\n```")
-        .unwrap()
-        .0;
-    block
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .map(str::to_owned)
-        .collect()
-}
-
 fn meta_json(folder: &Path) -> (String, Vec<String>) {
     let meta = fs::read_to_string(folder.join("meta.json")).unwrap_or_default();
     let meta: serde_json::Value = serde_json::from_str(&meta).unwrap_or_default();
@@ -927,30 +907,23 @@ fn edition_sidebar(sections: &[OutlineSection], has: impl Fn(&OutlineSection) ->
     pages
 }
 
-/// The Rust edition and the shared set are the outline's pages: each page is written or pending, each
-/// `meta.json` lists the written pages in the outline's order and groups, and each page's type is the
-/// outline's.
+/// The Rust edition and the shared set are the outline's pages: each page is written, each `meta.json`
+/// lists them in the outline's order and groups, and each page's type is the outline's.
 #[test]
 fn the_outline_the_pages_and_the_sidebars_agree() {
-    let (sections, pending) = (outline(), pending_pages());
+    let sections = outline();
     let mut problems = Vec::new();
-    let mut outlined = BTreeSet::new();
     for section in &sections {
         let dir = section.dir(&rust_dir());
         for page in &section.pages {
             let name = format!("{}/{}", section.folder, page.slug);
             let file = dir.join(format!("{}.md", page.slug));
-            match (file.is_file(), pending.contains(&name)) {
-                (true, true) => problems.push(format!(
-                    "outline.md: `{name}` is written; take it off the pending pages"
-                )),
-                (false, false) => problems.push(format!("outline.md: write `{name}` or list it as pending")),
-                _ => {}
+            if !file.is_file() {
+                problems.push(format!("outline.md: write `{name}`"));
             }
             if file.is_file() && read_page(&file).0.get("type") != Some(&page.kind) {
                 problems.push(format!("{}: its type is the outline's, {}", relative(&file), page.kind));
             }
-            outlined.insert(name);
         }
         let (title, listed) = meta_json(&dir);
         if title != section.title {
@@ -964,11 +937,6 @@ fn the_outline_the_pages_and_the_sidebars_agree() {
         if listed != expected {
             problems.push(format!("{}/meta.json: list {expected:?}", relative(&dir)));
         }
-    }
-    for name in pending.difference(&outlined) {
-        problems.push(format!(
-            "outline.md: the pending page `{name}` is no page of the outline"
-        ));
     }
     let (title, listed) = meta_json(&rust_dir());
     let expected = edition_sidebar(&sections, |_| true);

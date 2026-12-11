@@ -18,7 +18,7 @@ Each band below groups sections in the editions' sidebar, and each section has a
 - **From** names the pages at commit `1ae687901` whose content feeds the page, by their paths under `docs/` at that commit. Read them with `git show 1ae687901:docs/<page>.md`; the last table says where each one's content sits. Every page is written again from a blank file, so a source is material, never text to keep.
 - **Purpose** is the page's scope.
 
-`rust/halogen/tests/docs.rs` reads this file: the bands, the section headings (`` ### Title · `folder` ``), the first four columns of each table and the pending pages below. It fails when a page of the Rust edition or the shared set isn't in this outline, when an outline page is neither written nor pending, when a page's type isn't its row's, and when a `meta.json` doesn't list the written pages in this order and these groups. So a page added, moved, renamed or retitled changes this file, the page, its `meta.json` and its Shop attachment in the same change, with this file rewritten whole under SKILL.md.
+`rust/halogen/tests/docs.rs` reads this file: the bands, the section headings (`` ### Title · `folder` ``), and the first four columns of each table. It fails when a page of the Rust edition or the shared set isn't in this outline, when an outline page isn't written, when a page's type isn't its row's, and when a `meta.json` doesn't list the written pages in this order and these groups. So a page added, moved, renamed or retitled changes this file, the page, its `meta.json` and its Shop attachment in the same change, with this file rewritten whole under SKILL.md.
 
 ## Start
 
@@ -523,13 +523,6 @@ Define everything both editions share, with no Rust or Go code. One canonical UR
 | `changelog` | Changelog | reference | Project |  | `project/changelog` | `CHANGELOG.md`, rendered. |
 | `contributing` | Contribute to Halogen | how-to | Project |  | `project/versions`, `project/contributing` | How to contribute: the repository's layout, the workflow, the docs' rules and who owns what. Each edition's toolchain is its Server reference page. |
 | `security-policy` | Report a vulnerability | reference | Project |  | `project/security-policy` |  |
-
-## Pending pages
-
-These outline pages have no file yet: the landing pages that no old page fed, and the halves of split pages whose content waits in their first destination or in git. They are missing from their `meta.json` until written. Writing one adds its file, its `meta.json` entry and its Shop attachment, and takes it off this list; the docs test fails until all four agree.
-
-```text
-```
 
 ## Old pages and where their content is
 
