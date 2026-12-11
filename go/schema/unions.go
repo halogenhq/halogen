@@ -50,6 +50,11 @@ type BuiltinComponent struct {
 	ToggleButtons   *ToggleButtons
 	TreeSelect      *TreeSelect
 
+	Builder        *Builder
+	MarkdownEditor *MarkdownEditor
+	Repeater       *Repeater
+	RichEditor     *RichEditor
+
 	Callout       *Callout
 	EmptyState    *EmptyState
 	Fieldset      *Fieldset
@@ -118,6 +123,14 @@ func (b BuiltinComponent) MarshalJSONTo(enc *jsontext.Encoder) error {
 		return encodeTagged(enc, "ToggleButtons", b.ToggleButtons)
 	case b.TreeSelect != nil:
 		return encodeTagged(enc, "TreeSelect", b.TreeSelect)
+	case b.Builder != nil:
+		return encodeTagged(enc, "Builder", b.Builder)
+	case b.MarkdownEditor != nil:
+		return encodeTagged(enc, "MarkdownEditor", b.MarkdownEditor)
+	case b.Repeater != nil:
+		return encodeTagged(enc, "Repeater", b.Repeater)
+	case b.RichEditor != nil:
+		return encodeTagged(enc, "RichEditor", b.RichEditor)
 	case b.Callout != nil:
 		return encodeTagged(enc, "Callout", b.Callout)
 	case b.EmptyState != nil:
@@ -216,6 +229,18 @@ func (b *BuiltinComponent) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "TreeSelect":
 		*b = BuiltinComponent{TreeSelect: new(TreeSelect)}
 		return decodeTagged(value, b.TreeSelect)
+	case "Builder":
+		*b = BuiltinComponent{Builder: new(Builder)}
+		return decodeTagged(value, b.Builder)
+	case "MarkdownEditor":
+		*b = BuiltinComponent{MarkdownEditor: new(MarkdownEditor)}
+		return decodeTagged(value, b.MarkdownEditor)
+	case "Repeater":
+		*b = BuiltinComponent{Repeater: new(Repeater)}
+		return decodeTagged(value, b.Repeater)
+	case "RichEditor":
+		*b = BuiltinComponent{RichEditor: new(RichEditor)}
+		return decodeTagged(value, b.RichEditor)
 	case "Callout":
 		*b = BuiltinComponent{Callout: new(Callout)}
 		return decodeTagged(value, b.Callout)
