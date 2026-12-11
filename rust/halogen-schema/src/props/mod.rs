@@ -35,11 +35,11 @@ pub use auth::{
 };
 pub use pages::{DashboardProps, ErrorProps, PageError, PagesShowProps};
 pub use resources::{
-    ActivityIndexProps, BulkActionNames, FileUrls, FilterValue, OptionLabel, OptionLabels, RecordAbilities,
-    RecordAbility, RecordActionStates, RecordGroup, RecordKeyedProps, RecordModal, RecordUrls, RecordVersions,
-    RelationManagerTab, RelationManagerTable, RelationManagerTables, ResourcesCreateProps, ResourcesEditProps,
-    ResourcesIndexProps, ResourcesRelatedProps, ResourcesViewProps, SavedView, SavedViews, SortLevel, TableLayout,
-    TableQuery, TableState,
+    ActivityIndexProps, BulkActionNames, ColumnSummaries, FileUrls, FilterValue, OptionLabel, OptionLabels,
+    RecordAbilities, RecordAbility, RecordActionStates, RecordGroup, RecordKeyedProps, RecordModal, RecordUrls,
+    RecordVersions, RelationManagerTab, RelationManagerTable, RelationManagerTables, ResourcesCreateProps,
+    ResourcesEditProps, ResourcesIndexProps, ResourcesRelatedProps, ResourcesViewProps, SavedView, SavedViews,
+    SortLevel, TableLayout, TableQuery, TableState, TableSummaries,
 };
 
 use crate::{DatabaseNotification, NavigationBadge, Panel, PanelUser};

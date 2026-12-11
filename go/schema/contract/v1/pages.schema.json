@@ -2307,6 +2307,14 @@
                             "$ref": "./schema.schema.json#/$defs/Resource"
                         }
                     ]
+                },
+                "summaries": {
+                    "description": "The summaries of the columns that summarize their values, when any does.",
+                    "allOf": [
+                        {
+                            "$ref": "./records.schema.json#/$defs/TableSummaries"
+                        }
+                    ]
                 }
             },
             "required": [
@@ -2705,6 +2713,16 @@
                                 }
                             ]
                         },
+                        "lazyStates": {
+                            "additionalProperties": {
+                                "$ref": "./records.schema.json#/$defs/ResourceRecord"
+                            },
+                            "description": "The values of the table's lazy columns, by the route key of each record of the page and then by\ncolumn name, which the page asks for once the table shows: `null` for a table without lazy\ncolumns.",
+                            "type": [
+                                "object",
+                                "null"
+                            ]
+                        },
                         "query": {
                             "description": "The table's search, sort, group, filters, tab and page.",
                             "allOf": [
@@ -2798,6 +2816,17 @@
                                 "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
                             },
                             "type": "array"
+                        },
+                        "summaries": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/TableSummaries"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The summaries of the columns that summarize their values: none for a table without any."
                         },
                         "tabCounts": {
                             "additionalProperties": {

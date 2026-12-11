@@ -72,6 +72,22 @@ pub struct ResourcesIndexProps {
         with = "serde_with::rust::double_option"
     )]
     pub groups: Option<Option<Vec<RecordGroup>>>,
+    /// The summaries of the columns that summarize their values: none for a table without any.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub summaries: Option<Option<TableSummaries>>,
+    /// The values of the table's lazy columns, by the route key of each record of the page and then by
+    /// column name, which the page asks for once the table shows: none for a table without lazy
+    /// columns.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub lazy_states: Option<Option<BTreeMap<String, ResourceRecord>>>,
     /// The table's search, sort, group, filters, tab and page.
     #[serde(default)]
     pub query: TableQuery,
@@ -557,6 +573,9 @@ pub struct RelationManagerTable {
     /// The groups of the page's records, in order, when the query groups them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub groups: Option<Vec<RecordGroup>>,
+    /// The summaries of the columns that summarize their values, when any does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summaries: Option<TableSummaries>,
     /// The table's search, sort, group, filters, tab and page.
     pub query: TableQuery,
 }
@@ -679,6 +698,24 @@ pub struct RecordGroup {
     /// The group's summaries, by column name, which the columns' summarizers fill.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub summaries: BTreeMap<String, Value>,
+}
+
+/// The values of a table's summaries, by column name and then by the summarizer's kind: a sum, an
+/// average or a count as a number, or as text for a `Decimal` or a whole number past what a
+/// JavaScript number holds, and a range as its `min` and `max`. A summary of no values is `null`.
+pub type ColumnSummaries = BTreeMap<String, BTreeMap<String, Value>>;
+
+/// The summaries of a list's columns: over the records of the page, when they aren't all the
+/// matching records, and over all the records that the query matches.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TableSummaries {
+    /// The summaries of the page's records, which a list with one page, or one that scrolls on
+    /// without pages, has none of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<ColumnSummaries>,
+    /// The summaries of all the records that the list's search, filters and tab match.
+    pub all: ColumnSummaries,
 }
 
 /// A filter's value in the query string: one for `filter[name]`, a list for a repeated

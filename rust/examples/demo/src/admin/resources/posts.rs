@@ -14,8 +14,8 @@ use halogen::import::{ImportAction, ImportColumn};
 use halogen::rich_content::Mentions;
 use halogen::table::{
     Alignment, ColumnGroup, ColumnManagerLayout, ContainerSize, FilterValue, FiltersGrid, FiltersLayout, FontFamily,
-    FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode, SelectFilter, Sort, Tab,
-    Table, TernaryFilter, TextColumn, TextSize,
+    FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode, SelectFilter, Sort, Sum,
+    Tab, Table, TernaryFilter, TextColumn, TextSize,
 };
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{
@@ -583,10 +583,12 @@ impl PostResource {
                     .visible_from(ContainerSize::Xl3)
                     .toggleable_hidden_by_default(),
                 // Staff writers' posts carry no fee, and show 0 ₫, written as the staff member's
-                // language writes đồng.
+                // language writes đồng. Admins budget the freelance fees of the posts a filter keeps,
+                // and of each stage of the plan.
                 TextColumn::new(Post::fee)
                     .money("VND")
                     .default(0)
+                    .summarize(Sum::new().label("Fees"))
                     .visible_for(PostPolicy::view_fee),
                 TextColumn::count(Post::comments).label("Comments").numeric(0),
                 // Covers are landscape, as the website crops them.

@@ -282,6 +282,14 @@
             "corpus": "v1/table-query.json"
         },
         {
+            "declaration": "tables/summaries",
+            "corpus": "v1/summaries.json"
+        },
+        {
+            "declaration": "tables/lazy-column-state",
+            "corpus": "v1/lazy-column-state.json"
+        },
+        {
             "declaration": "tables/table-options",
             "corpus": "v1/table-options.json"
         },

@@ -154,7 +154,7 @@ pub(super) fn pages(
             resource: &#resource,
             records: &[ResourceModel],
             shown: &[&str],
-            row: impl Fn(&ResourceModel, Value) -> #index_row,
+            row: impl Fn(&ResourceModel, Value) -> (#index_row, ::core::option::Option<::halogen::json::Map<::std::string::String, Value>>),
             scope: Scope<'_>,
         ) -> ::laravel::Result<(
             ::std::vec::Vec<#index_row>,
@@ -167,6 +167,7 @@ pub(super) fn pages(
                 >,
                 ::std::collections::BTreeMap<::std::string::String, ::std::vec::Vec<::std::string::String>>,
                 ::std::collections::BTreeMap<::std::string::String, Value>,
+                ::std::collections::BTreeMap<::std::string::String, ::halogen::json::Map<::std::string::String, Value>>,
             ),
         )> {
             let mut rows = ::std::vec::Vec::with_capacity(records.len());
@@ -175,6 +176,7 @@ pub(super) fn pages(
             let mut states = ::std::collections::BTreeMap::new();
             let mut bulk = ::std::collections::BTreeMap::new();
             let mut versions = ::std::collections::BTreeMap::new();
+            let mut lazy_states = ::std::collections::BTreeMap::new();
             for model in records {
                 let mut record = to_json(model)?;
                 let key = route_key(&record)?;
@@ -203,10 +205,14 @@ pub(super) fn pages(
                         versions.insert(key.clone(), version);
                     }
                 }
+                let (row, lazy) = row(model, record);
+                if let ::core::option::Option::Some(lazy) = lazy {
+                    lazy_states.insert(key.clone(), lazy);
+                }
                 can.insert(key, abilities(user, model, scope).await?);
-                rows.push(row(model, record));
+                rows.push(row);
             }
-            ::core::result::Result::Ok((rows, (can, urls, states, bulk, versions)))
+            ::core::result::Result::Ok((rows, (can, urls, states, bulk, versions, lazy_states)))
         }
     }
 }
@@ -235,7 +241,11 @@ pub(super) fn sorting(
             let query = client_query(table, query);
             let shown: ::std::vec::Vec<&str> = table.iter_columns().map(::halogen::table::Column::name).collect();
             #index_names
-            let row = |model: &ResourceModel, record: Value| #index_row_of;
+            // A page that asks for the lazy columns' values reads them beside each row.
+            let loads_lazy_states = narrowing.lazy_states() == ::halogen::table::LazyStates::Loaded;
+            let row = |model: &ResourceModel, record: Value| {
+                (#index_row_of, loads_lazy_states.then(|| table.lazy_states(model)))
+            };
             let (matching, search_capped) = filtered(table, &query, user, scope).await?;
             let matching = eager(narrowing.narrow(matching), &shown);
             let sort = Sort::of(table, &query)?;
@@ -243,36 +253,49 @@ pub(super) fn sorting(
             let per_page = narrowing.limit().unwrap_or_else(|| table.per_page(query.per_page));
             // The framework serializes the paginator, around the projected records.
             let mut scroll = ::core::option::Option::None;
-            let (mut records, groups, (can, record_urls, record_actions, bulk_actions, record_versions)) = match table.pagination_mode() {
+            let (mut records, (mut groups, group_values), paged, (can, record_urls, record_actions, bulk_actions, record_versions, lazy_states)) = match table.pagination_mode() {
                 _ if narrowing.limit().is_some() => {
                     let page = simple_page(&builder, per_page, ::core::option::Option::None).await?;
                     let groups = record_groups(table, &query, page.items())?;
                     let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
                     let mut rows = rows.into_iter();
-                    (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, states)
+                    (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, false, states)
                 }
                 ::halogen::table::PaginationMode::Default => {
                     let page = numbered_page(&matching, &sort, per_page, query.page, query.total, table.counts_up_to()).await?;
                     let groups = record_groups(table, &query, page.items())?;
+                    let paged = page.previous_page_url().is_some() || page.next_page_url().is_some();
                     let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
                     let mut rows = rows.into_iter();
-                    (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, states)
+                    (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, paged, states)
                 }
                 ::halogen::table::PaginationMode::Simple => {
                     let page = simple_page(&builder, per_page, query.page).await?;
                     let groups = record_groups(table, &query, page.items())?;
+                    let paged = page.previous_page_url().is_some() || page.next_page_url().is_some();
                     let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
                     let mut rows = rows.into_iter();
-                    (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, states)
+                    (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, paged, states)
                 }
+                // A list that scrolls on holds no page to summarize apart from all its records.
                 ::halogen::table::PaginationMode::Cursor | ::halogen::table::PaginationMode::Infinite => {
                     let page = cursor_page(builder, per_page, query.cursor.clone()).await?;
                     scroll = ::core::option::Option::Some(::laravel::inertia::ProvidesScrollMetadata::scroll_metadata(&page));
                     let groups = record_groups(table, &query, page.items())?;
                     let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
                     let mut rows = rows.into_iter();
-                    (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, states)
+                    (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, false, states)
                 }
+            };
+            let summaries = match narrowing.should_summarize() && table.has_summaries() {
+                true => {
+                    let page_keys: ::core::option::Option<::std::vec::Vec<&str>> =
+                        paged.then(|| can.keys().map(::std::string::String::as_str).collect());
+                    ::core::option::Option::Some(
+                        summaries(table, &query, &matching, page_keys, groups.as_mut(), group_values).await?,
+                    )
+                }
+                false => ::core::option::Option::None,
             };
             let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
             ::halogen::macro_support::resolve_image_urls(table, &mut records, route_key, &can).await?;
@@ -285,6 +308,8 @@ pub(super) fn sorting(
                 bulk_actions,
                 record_versions,
                 groups,
+                summaries,
+                lazy_states: (loads_lazy_states && table.has_lazy_columns()).then_some(lazy_states),
                 filter_indicators: table.filter_indicators(&query.filters),
                 scroll,
                 search_capped,
@@ -329,14 +354,18 @@ pub(super) fn sorting(
         }
 
         /// The groups of a page's `records` when `query` groups them: each run of records with one
-        /// value of the group's column, where it starts on the page and how many it holds.
+        /// value of the group's column, where it starts on the page and how many it holds, with
+        /// the value of each.
         fn record_groups(
             table: &::halogen::table::Table<ResourceModel>,
             query: &::halogen::macro_support::TableQuery,
             records: &[ResourceModel],
-        ) -> ::laravel::Result<::core::option::Option<::std::vec::Vec<::halogen::schema::props::RecordGroup>>> {
+        ) -> ::laravel::Result<(
+            ::core::option::Option<::std::vec::Vec<::halogen::schema::props::RecordGroup>>,
+            ::std::vec::Vec<Value>,
+        )> {
             let ::core::option::Option::Some(group) = table.group_order(query) else {
-                return ::core::result::Result::Ok(::core::option::Option::None);
+                return ::core::result::Result::Ok((::core::option::Option::None, ::std::vec::Vec::new()));
             };
             let values = records
                 .iter()
@@ -344,7 +373,64 @@ pub(super) fn sorting(
                     ::core::result::Result::Ok(to_json(record)?.get(group.column).cloned().unwrap_or(Value::Null))
                 })
                 .collect::<::laravel::Result<::std::vec::Vec<Value>>>()?;
-            ::core::result::Result::Ok(table.record_groups(query, values))
+            let groups = table.record_groups(query, ::core::clone::Clone::clone(&values));
+            let firsts = groups
+                .iter()
+                .flatten()
+                .map(|group| values[group.start as usize].clone())
+                .collect();
+            ::core::result::Result::Ok((groups, firsts))
+        }
+
+        /// The summaries of the table's columns over the `matching` records, over the page's,
+        /// whose route keys `page_keys` lists when the page is one of several, and over the
+        /// matching records of each of `groups`, whose values `group_values` holds, which they
+        /// carry. A group whose value doesn't bind as its column's type has no summaries.
+        async fn summaries(
+            table: &::halogen::table::Table<ResourceModel>,
+            query: &::halogen::macro_support::TableQuery,
+            matching: &::laravel::db::Builder<ResourceModel>,
+            page_keys: ::core::option::Option<::std::vec::Vec<&str>>,
+            groups: ::core::option::Option<&mut ::std::vec::Vec<::halogen::schema::props::RecordGroup>>,
+            group_values: ::std::vec::Vec<Value>,
+        ) -> ::laravel::Result<::halogen::schema::props::TableSummaries> {
+            let all = table.summarize(::core::clone::Clone::clone(matching)).await?;
+            let page = match page_keys {
+                ::core::option::Option::Some(keys) => {
+                    let keys: ::std::vec::Vec<RouteKey> = keys
+                        .into_iter()
+                        .filter_map(|key| ::halogen::macro_support::decode_key(&Value::from(key)))
+                        .collect();
+                    let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                    let on_page = ::core::clone::Clone::clone(matching).filter(column(route_key_name).is_in(keys));
+                    ::core::option::Option::Some(table.summarize(on_page).await?)
+                }
+                ::core::option::Option::None => ::core::option::Option::None,
+            };
+            if let (::core::option::Option::Some(groups), ::core::option::Option::Some(group_column)) =
+                (groups, table.summarized_group(query))
+            {
+                let values = ::laravel::task::map(group_values, 4, |value| async move {
+                    let condition = match value {
+                        Value::Null => ::core::option::Option::Some(column(group_column).is_null()),
+                        value => literal(group_column, value).map(|value| column(group_column).eq(value)),
+                    };
+                    match condition {
+                        ::core::option::Option::Some(condition) => {
+                            table.summarize(::core::clone::Clone::clone(matching).filter(condition)).await
+                        }
+                        ::core::option::Option::None => ::core::result::Result::Ok(::core::default::Default::default()),
+                    }
+                })
+                .await?;
+                for (group, values) in groups.iter_mut().zip(values) {
+                    group.summaries = values
+                        .into_iter()
+                        .map(|(name, kinds)| (name, Value::Object(kinds.into_iter().collect())))
+                        .collect();
+                }
+            }
+            ::core::result::Result::Ok(::halogen::schema::props::TableSummaries { page, all })
         }
 
         /// The records in the order of the table's group and sort, or of their key without one (see `Sort`).

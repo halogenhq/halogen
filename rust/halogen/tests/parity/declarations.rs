@@ -36,10 +36,11 @@ use halogen::schema::{
     SelectPosition,
 };
 use halogen::table::{
-    CheckboxColumn, ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle, FiltersGrid, FiltersSection,
-    FontFamily, FontWeight, IconColumn, IconSize, ImageColumn, Panel, QueryBuilder, QueryFilter, RecordActionsPosition,
-    RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint, SelectFilter, Split, Stack, Table,
-    TableDensity, TernaryFilter, TextColumn, TextConstraint, TextInputColumn, TextSize, ToggleColumn, TrashedFilter,
+    Average, CheckboxColumn, ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle, FiltersGrid,
+    FiltersSection, FontFamily, FontWeight, IconColumn, IconSize, ImageColumn, Panel, QueryBuilder, QueryFilter, Range,
+    RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectColumn, SelectConstraint, SelectFilter,
+    Split, Stack, Sum, Table, TableDensity, TernaryFilter, TextColumn, TextConstraint, TextInputColumn, TextSize,
+    ToggleColumn, TrashedFilter,
 };
 use halogen::testing::dashboard_schema;
 use halogen::widgets::{
@@ -3650,6 +3651,107 @@ fn table_chrome() -> Vec<Value> {
     ]
 }
 
+fn lazy_column_state() -> Vec<Value> {
+    let table = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::title),
+            TextColumn::computed("reach", |_: &Post| "Trending").lazy(),
+        ))
+        .to_schema();
+    vec![with_props(
+        list(
+            "a lazy column's value, which the page's lazy states hold apart from the row, and a placeholder for a row that waits for its own",
+            table,
+            posts(),
+            vec![role("columnheader", "Reach"), text("Trending")],
+        ),
+        json!({ "lazyStates": { "1": { "reach": "Trending" } } }),
+    )]
+}
+
+fn summaries() -> Vec<Value> {
+    let footer = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::title),
+            TextColumn::new(Post::fee)
+                .money("USD")
+                .summarize((Sum::new().label("Total fees"), Average::new())),
+            TextColumn::new(Post::reading_time)
+                .numeric(0)
+                .suffix(" min")
+                .summarize(Range::new()),
+        ))
+        .to_schema();
+    let grouped = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::title),
+            TextColumn::new(Post::fee).money("USD").summarize(Sum::new()),
+        ))
+        .groups([halogen::table::Group::new(Post::status).label("Status")])
+        .to_schema();
+    vec![
+        with_props(
+            list(
+                "a footer that sums and averages the page's fees apart from all the records', and ranges their reading times",
+                footer,
+                posts(),
+                vec![
+                    role_named("rowheader", "table.summary.page"),
+                    role_named_with("rowheader", "table.summary.all", json!({ "label": "posts" })),
+                    text("Total fees"),
+                    text("$3,750.50"),
+                    text("$1,875.25"),
+                    text("7 min to 12 min"),
+                ],
+            ),
+            json!({
+                "summaries": {
+                    "page": {
+                        "fee": { "sum": 1250.5, "average": 1250.5 },
+                        "reading_time": { "range": { "min": 7, "max": 7 } },
+                    },
+                    "all": {
+                        "fee": { "sum": 3750.5, "average": 1875.25 },
+                        "reading_time": { "range": { "min": 7, "max": 12 } },
+                    },
+                },
+            }),
+        ),
+        with_props(
+            list(
+                "a group's row of summaries under its records, over all of the group's records",
+                grouped,
+                posts(),
+                vec![
+                    role("rowheader", "Published"),
+                    role("rowheader", "Draft"),
+                    text("$0.00"),
+                ],
+            ),
+            json!({
+                "query": { "group": { "name": "status", "descending": true } },
+                "groups": [
+                    {
+                        "key": "published",
+                        "title": "Published",
+                        "start": 0,
+                        "count": 1,
+                        "summaries": { "fee": { "sum": 1250.5 } },
+                    },
+                    {
+                        "key": "draft",
+                        "title": "Draft",
+                        "start": 1,
+                        "count": 1,
+                        "summaries": { "fee": { "sum": 0 } },
+                    },
+                ],
+                "summaries": { "all": { "fee": { "sum": 1250.5 } } },
+            }),
+        ),
+    ]
+}
+
 fn table_query() -> Vec<Value> {
     let grouped = Table::<Post>::new()
         .columns((
@@ -4383,6 +4485,8 @@ pub fn declarations() -> Vec<Declaration> {
         ("tables/table-chrome", table_chrome),
         ("tables/table-cards", table_cards),
         ("tables/table-query", table_query),
+        ("tables/summaries", summaries),
+        ("tables/lazy-column-state", lazy_column_state),
         ("tables/table-options", table_options),
         ("actions/relation-manager-actions", relation_manager_actions),
         ("forms/select-choices", select_choices),

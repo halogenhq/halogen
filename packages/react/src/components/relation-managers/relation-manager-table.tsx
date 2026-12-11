@@ -139,6 +139,7 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                 recordVersions={table.recordVersions ?? undefined}
                 query={table.query}
                 groups={table.groups}
+                summaries={table.summaries}
                 embedded={{ namespace: name, prop, recordUrl: relatedUrl, runnerFor, url, runner }}
             />
             {rowRunner.modal}

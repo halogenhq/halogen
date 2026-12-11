@@ -15,6 +15,7 @@ pub(crate) mod saved_view;
 pub(crate) mod search;
 pub(crate) mod sort;
 mod source;
+mod summaries;
 mod tab;
 #[cfg(test)]
 mod tests;
@@ -51,9 +52,11 @@ pub use filters::trashed_filter::{Trashed, TrashedFilter};
 pub use group::{Group, GroupOrder, GroupSpec, IntoGroups};
 pub use layout::{ColumnGroup, IntoLayoutComponents, LayoutComponent, Panel, Part, Split, Stack};
 pub use pagination::{MAX_CLIENT_SIDE_RECORDS, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
+pub use query::LazyStates;
 pub use search::{MAX_ENGINE_RESULTS, MAX_RELATED_MATCHES, SearchMode};
 pub use sort::{MAX_SORT_LEVELS, Sort, SortDirection, SortTarget, level_param, sort_param};
 pub use source::{Row, RowField, SourcePage, SourceQuery, TableSource, source_problems};
+pub use summaries::{Average, Count, IntoSummarizers, Range, RangeValues, Ranged, Sum, Summarizer, Summary};
 pub use tab::{Is, Tab};
 
 pub use crate::model_column::{RelationKey, RelationValue};
@@ -126,6 +129,16 @@ pub trait TableColumn<M>: Send + Sync + 'static {
     /// Renders `value`, the record's value of the column, as the row carries it, such as a Markdown
     /// column's text as sanitized HTML.
     fn render_value(&self, _value: &mut Value) {}
+
+    /// The summaries of the column's values that the table's footer and group rows show.
+    fn summaries(&self) -> &[Summary] {
+        &[]
+    }
+
+    /// Whether the list computes the column's value apart from its rows, once the table shows.
+    fn is_lazy(&self) -> bool {
+        false
+    }
 }
 
 /// A filter of a `Table<M>`.
@@ -193,6 +206,14 @@ impl<M: 'static> TableColumn<M> for Box<dyn TableColumn<M>> {
 
     fn render_value(&self, value: &mut Value) {
         (**self).render_value(value);
+    }
+
+    fn summaries(&self) -> &[Summary] {
+        (**self).summaries()
+    }
+
+    fn is_lazy(&self) -> bool {
+        (**self).is_lazy()
     }
 }
 

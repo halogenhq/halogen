@@ -16,6 +16,7 @@ export const RECORD_PROPS = [
     'recordVersions',
     'filterIndicators',
     'searchCapped',
+    'summaries',
 ];
 
 /** The filter key under which the query carries the open tab, which the query string names `tab`. */

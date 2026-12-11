@@ -40,7 +40,7 @@ use crate::resource::{
     ResourceSchema, ResourceTenancy, ResourceWrites,
 };
 use crate::schema::{self, BuiltinActionName, Icon, Version, Width};
-use crate::table::{RecordUrl, Row, SortDirection, SourceQuery, Table, TableSource};
+use crate::table::{LazyStates, RecordUrl, Row, SortDirection, SourceQuery, Table, TableSource};
 use crate::trace::Trace;
 use crate::{ModelResource, RecordAbility, Resource, ResourcePage};
 
@@ -511,6 +511,8 @@ impl<R: StoreResource> StoreParts<R> {
             bulk_actions: BTreeMap::new(),
             record_versions: BTreeMap::new(),
             groups: None,
+            summaries: None,
+            lazy_states: None,
             filter_indicators: table.filter_indicators(&query.filters),
             scroll: None,
             search_capped: false,
@@ -519,7 +521,7 @@ impl<R: StoreResource> StoreParts<R> {
             let key = record_key(record)?;
             let mut row = project(&to_json(record)?, &shown);
             if let Value::Object(row) = &mut row {
-                row.extend(table.computed_states(record));
+                row.extend(table.computed_states(record, LazyStates::Inline));
             }
             match table.record_url_of(record) {
                 RecordUrl::Page => {}

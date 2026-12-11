@@ -112,9 +112,58 @@ pub struct TextColumn {
     /// Whether a click on the cell does nothing, rather than what a click on its row does.
     #[serde(default, skip_serializing_if = "is_false")]
     pub without_click: bool,
+    /// The summaries of the column that the table's footer and its group rows show, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub summarizers: Vec<Summarizer>,
+    /// Whether the value is one that the server computes apart from the record, which the cell shows a
+    /// placeholder for until the page's `lazyStates` holds it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub lazy: bool,
 }
 
 builtin_column!(TextColumn);
+
+/// A summary of a [`TextColumn`]'s values, whose value the list page's `summaries` carry under its
+/// `kind`, for the page, for all the matching records and for each group.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Summarizer {
+    /// What the summary computes, which also names its value.
+    pub kind: SummaryKind,
+    /// What the summary's value is headed by, rather than the kind's own word.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// The BCP 47 locale that writes the summary's value, as in `"vi-VN"`, rather than the column's
+    /// or the panel's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locale: Option<String>,
+}
+
+/// What a [`Summarizer`] computes over the values of its column.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SummaryKind {
+    /// The sum of the values.
+    Sum,
+    /// The average of the values that aren't empty.
+    Average,
+    /// How many records have a value.
+    Count,
+    /// The smallest and the largest value.
+    Range,
+}
+
+impl SummaryKind {
+    /// The kind's name, under which the list page's `summaries` carry its value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Sum => "sum",
+            Self::Average => "average",
+            Self::Count => "count",
+            Self::Range => "range",
+        }
+    }
+}
 
 /// The size of a [`TextColumn`]'s text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

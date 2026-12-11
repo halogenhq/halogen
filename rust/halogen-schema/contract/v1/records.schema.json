@@ -14,6 +14,64 @@
             "description": "The names of the bulk actions that each record of the list's page allows, by route key. A\nrecord without any can't be selected.",
             "type": "object"
         },
+        "ColumnSummaries": {
+            "title": "ColumnSummaries",
+            "description": "The values of a table's summaries, by column name and then by the summarizer's kind: a sum, an\naverage or a count as a number, or as text for a `Decimal` or a whole number past what a\nJavaScript number holds, and a range as its `min` and `max`. A summary of no values is `null`.",
+            "type": "object",
+            "additionalProperties": {
+                "type": "object",
+                "properties": {
+                    "average": {
+                        "description": "The average of the values that aren't empty.",
+                        "type": [
+                            "number",
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "count": {
+                        "description": "How many records have a value.",
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                    },
+                    "range": {
+                        "description": "The smallest and the largest value, as the records carry them.",
+                        "type": "object",
+                        "properties": {
+                            "max": {
+                                "type": [
+                                    "number",
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "min": {
+                                "type": [
+                                    "number",
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "min",
+                            "max"
+                        ],
+                        "additionalProperties": false
+                    },
+                    "sum": {
+                        "description": "The sum of the values.",
+                        "type": [
+                            "number",
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "additionalProperties": false
+            }
+        },
         "FileUrls": {
             "title": "FileUrls",
             "additionalProperties": {
@@ -151,6 +209,33 @@
             "additionalProperties": true,
             "description": "A record's attributes, by column name, as the record's pages and tables receive them (D11). The columns are the host's, so the object is open: an extension point. A key past `2^53 - 1` arrives as a string.",
             "type": "object"
+        },
+        "TableSummaries": {
+            "title": "TableSummaries",
+            "description": "The summaries of a list's columns: over the records of the page, when they aren't all the\nmatching records, and over all the records that the query matches.",
+            "type": "object",
+            "properties": {
+                "all": {
+                    "description": "The summaries of all the records that the list's search, filters and tab match.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/ColumnSummaries"
+                        }
+                    ]
+                },
+                "page": {
+                    "description": "The summaries of the page's records, which a list with one page, or one that scrolls on\nwithout pages, has none of.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/ColumnSummaries"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "all"
+            ],
+            "additionalProperties": false
         }
     }
 }

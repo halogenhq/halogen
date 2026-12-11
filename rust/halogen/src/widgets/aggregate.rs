@@ -101,8 +101,8 @@ pub struct Aggregate {
     pub function: Function,
     /// The column it computes over, or `*` for a count.
     pub column: &'static str,
-    /// The kind of number its value is: an integer for a count, a float for an average, and the
-    /// column's own kind for a sum, a smallest or a largest value.
+    /// The kind of number its value is: an integer for a count, a float for an average but a
+    /// `Decimal` one, and the column's own kind for a sum, a smallest or a largest value.
     pub number: Number,
 }
 
@@ -123,16 +123,17 @@ impl Aggregate {
         Self {
             function,
             column: column.name(),
-            number: match function {
-                Function::Avg => Number::Float,
-                _ => <C::Value as Summable>::NUMBER,
+            number: match (function, <C::Value as Summable>::NUMBER) {
+                (Function::Avg, Number::Decimal) => Number::Decimal,
+                (Function::Avg, _) => Number::Float,
+                (_, number) => number,
             },
         }
     }
 }
 
 /// The rows of a [`Trend`]'s bucket, as [`Aggregates::trend`] reads them.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TrendRow {
     /// The bucket's first moment, in UTC.
     pub start: civil::DateTime,
@@ -141,6 +142,9 @@ pub struct TrendRow {
     /// How many of the bucket's rows have a value, which weighs an average when a week adds up
     /// its days.
     pub count: f64,
+    /// The exact sum of the bucket's values when the trend averages a `Decimal` column, which a
+    /// week adds up with its other days' before it divides by their count; `None` otherwise.
+    pub sum: Option<Decimal>,
 }
 
 /// The related model's column that labels a [`Partition`]'s groups, as
@@ -223,6 +227,14 @@ impl<M: Model> Aggregates for M {
 
     fn aggregate(query: Option<Builder<M>>, aggregate: Aggregate, within: Option<Within>) -> BoxFuture<'static, Value> {
         let table = M::META.table;
+        if is_exact_average(aggregate) {
+            let column = col(format!("{table}.{}", aggregate.column));
+            let rows = match query {
+                Some(query) => dated(table, query, within).unordered().select_column(column.clone()),
+                None => dated(table, table_rows::<M>(), within),
+            };
+            return Box::pin(async move { Ok(aggregate.number.to_json(exact_average(rows, column).await?)) });
+        }
         match query {
             Some(query) => aggregate_rows(table, dated(table, query, within), aggregate),
             None => aggregate_rows(table, dated(table, table_rows::<M>(), within), aggregate),
@@ -242,9 +254,11 @@ impl<M: Model> Aggregates for M {
         let date_column = date;
         let date = col(format!("{table}.{date}"));
         let column = col(format!("{table}.{}", aggregate.column));
+        let exact = is_exact_average(aggregate);
         let (value, count) = match aggregate.function {
             Function::Count => (col("*").count(), col("*").count()),
             Function::Sum => (column.clone().sum(), column.count()),
+            Function::Avg if exact => (column.clone().sum(), column.count()),
             Function::Avg => (column.clone().avg(), column.count()),
             Function::Min => (column.clone().min(), column.count()),
             Function::Max => (column.clone().max(), column.count()),
@@ -267,13 +281,37 @@ impl<M: Model> Aggregates for M {
                 .filter(date.clone().ge(from))
                 .filter(date.clone().lt(to))
                 .select_column(date.clone());
-            match aggregate.number {
-                Number::Float => buckets::<f64>(query, interval, time, date, value, count, |value| value).await,
-                Number::Integer | Number::Decimal => {
-                    let number = |value: Decimal| value.to_f64().unwrap_or_default();
-                    buckets::<Decimal>(query, interval, time, date, value, count, number).await
-                }
-            }
+            let rows = match aggregate.number {
+                Number::Float => buckets::<f64>(query, interval, time, date, value, count)
+                    .await?
+                    .into_iter()
+                    .map(|(start, value, count)| TrendRow {
+                        start,
+                        value: value.unwrap_or_default(),
+                        count: count as f64,
+                        sum: None,
+                    })
+                    .collect(),
+                Number::Integer | Number::Decimal => buckets::<Decimal>(query, interval, time, date, value, count)
+                    .await?
+                    .into_iter()
+                    .map(|(start, value, count)| match exact {
+                        true => TrendRow {
+                            start,
+                            value: to_f64(decimal_average(value.clone(), count)),
+                            count: count as f64,
+                            sum: Some(value.unwrap_or_default()),
+                        },
+                        false => TrendRow {
+                            start,
+                            value: to_f64(value),
+                            count: count as f64,
+                            sum: None,
+                        },
+                    })
+                    .collect(),
+            };
+            Ok(rows)
         })
     }
 
@@ -288,12 +326,14 @@ impl<M: Model> Aggregates for M {
         let label = col(format!("{}.{}", labels.table, labels.column));
         let related = col(format!("{}.{}", labels.table, labels.key));
         let target = col(format!("{table}.{}", aggregate.column));
-        let value = match aggregate.function {
-            Function::Count => col("*").count(),
-            Function::Sum => target.sum(),
-            Function::Avg => target.avg(),
-            Function::Min => target.min(),
-            Function::Max => target.max(),
+        let exact = is_exact_average(aggregate);
+        let (value, count) = match aggregate.function {
+            Function::Count => (col("*").count(), col("*").count()),
+            Function::Sum => (target.clone().sum(), target.count()),
+            Function::Avg if exact => (target.clone().sum(), target.count()),
+            Function::Avg => (target.clone().avg(), target.count()),
+            Function::Min => (target.clone().min(), target.count()),
+            Function::Max => (target.clone().max(), target.count()),
         };
         Box::pin(async move {
             let query = query
@@ -302,13 +342,22 @@ impl<M: Model> Aggregates for M {
                 .join(labels.table, related.eq(key.clone()))
                 .group_by([key, label.clone()])
                 .order_by(label.clone().asc());
-            match aggregate.number {
-                Number::Float => groups::<f64>(query, label, value, |value| value).await,
-                Number::Integer | Number::Decimal => {
-                    let number = |value: Decimal| value.to_f64().unwrap_or_default();
-                    groups::<Decimal>(query, label, value, number).await
-                }
-            }
+            let groups = match aggregate.number {
+                Number::Float => groups::<f64>(query, label, value, count)
+                    .await?
+                    .into_iter()
+                    .map(|(label, value, _)| (label, value.unwrap_or_default()))
+                    .collect(),
+                Number::Integer | Number::Decimal => groups::<Decimal>(query, label, value, count)
+                    .await?
+                    .into_iter()
+                    .map(|(label, value, count)| match exact {
+                        true => (label, to_f64(decimal_average(value, count))),
+                        false => (label, to_f64(value)),
+                    })
+                    .collect(),
+            };
+            Ok(groups)
         })
     }
 }
@@ -320,6 +369,37 @@ fn dated<Q>(table: &str, query: Builder<Q>, within: Option<Within>) -> Builder<Q
     };
     let date = col(format!("{table}.{date}"));
     query.filter(date.clone().ge(from)).filter(date.lt(to))
+}
+
+/// Whether `aggregate` averages a `Decimal` column, which Halogen divides itself: laravel-rust's
+/// `avg` casts to a float, which holds about 15 significant digits of an amount.
+fn is_exact_average(aggregate: Aggregate) -> bool {
+    aggregate.function == Function::Avg && aggregate.number == Number::Decimal
+}
+
+/// The average of a `Decimal` column whose `count` values add up to `sum`, divided in `Decimal` and
+/// rounded half-even to the sum's scale, which is the column's on PostgreSQL and MySQL. SQLite
+/// stores a decimal as an integer or a float, so there the scale is the stored values'. None
+/// without a value, so that no division is by zero.
+pub(crate) fn decimal_average(sum: Option<Decimal>, count: i64) -> Option<Decimal> {
+    let sum = sum.filter(|_| count > 0)?;
+    let scale = sum.fractional_digit_count().max(0);
+    Some((&sum / Decimal::from(count)).round(scale))
+}
+
+/// The exact average of `column`'s values among `query`'s rows, from their sum and their count, which
+/// one query reads.
+async fn exact_average(query: Builder, column: Expr) -> laravel::Result<Option<Decimal>> {
+    let row: Option<(Option<Decimal>, Option<i64>)> = query
+        .select((column.clone().sum().alias("total"), column.count().alias("rows")))
+        .first()
+        .await?;
+    Ok(row.and_then(|(sum, count)| decimal_average(sum, count.unwrap_or_default())))
+}
+
+/// The float that a chart plots for `value`, 0 without one.
+fn to_f64(value: Option<Decimal>) -> f64 {
+    value.and_then(|value| value.to_f64()).unwrap_or_default()
 }
 
 /// The value of `aggregate` over `query`'s rows of the model's `table`.
@@ -359,7 +439,7 @@ fn time_part(driver: Driver, table: &str, column: &str, part: &str) -> Expr {
 
 /// The rows of a trend's `query`, one per bucket of `interval` by its first moment: the calendar
 /// date, its hour and minute, or its year and month, which `Expr::date`, `year` and `month` read
-/// alike on every driver.
+/// alike on every driver, each with the aggregate's value and its count of rows.
 async fn buckets<T: Decode + Send + 'static>(
     query: Builder,
     interval: Interval,
@@ -367,8 +447,7 @@ async fn buckets<T: Decode + Send + 'static>(
     date: Expr,
     value: Expr,
     count: Expr,
-    number: fn(T) -> f64,
-) -> laravel::Result<Vec<TrendRow>> {
+) -> laravel::Result<Vec<(civil::DateTime, Option<T>, i64)>> {
     // Each bucket's parts, then the aggregate's value and its count of rows.
     type Rows<K, T> = Vec<(K, Option<T>, Option<i64>)>;
     type TwoPartRows<K, T> = Vec<(K, i64, Option<T>, Option<i64>)>;
@@ -447,28 +526,24 @@ async fn buckets<T: Decode + Send + 'static>(
     };
     Ok(rows
         .into_iter()
-        .map(|(start, value, count)| TrendRow {
-            start,
-            value: value.map_or(0.0, number),
-            count: count.unwrap_or_default() as f64,
-        })
+        .map(|(start, value, count)| (start, value, count.unwrap_or_default()))
         .collect())
 }
 
-/// The label and the value of each group of a partition's `query`.
+/// The label, the value and the count of rows of each group of a partition's `query`.
 async fn groups<T: Decode + Send + 'static>(
     query: Builder,
     label: Expr,
     value: Expr,
-    number: fn(T) -> f64,
-) -> laravel::Result<Vec<(String, f64)>> {
-    let rows: Vec<(Option<String>, Option<T>)> = query
-        .select((label.alias("label"), value.alias("aggregate")))
+    count: Expr,
+) -> laravel::Result<Vec<(String, Option<T>, i64)>> {
+    let rows: Vec<(Option<String>, Option<T>, Option<i64>)> = query
+        .select((label.alias("label"), value.alias("aggregate"), count.alias("rows")))
         .get()
         .await?;
     Ok(rows
         .into_iter()
-        .map(|(label, value)| (label.unwrap_or_default(), value.map_or(0.0, number)))
+        .map(|(label, value, count)| (label.unwrap_or_default(), value, count.unwrap_or_default()))
         .collect())
 }
 
@@ -520,7 +595,8 @@ impl Stat {
         StatAggregate::of(Function::Sum, column)
     }
 
-    /// The average of `column` over the model's records.
+    /// The average of `column` over the model's records: a float, but a `Decimal` column's is
+    /// divided exactly and rounded half-even to the column's scale, and sent as text.
     pub fn avg<M: Aggregates, C>(column: C) -> StatAggregate<M>
     where
         C: ModelColumn<M>,
@@ -942,6 +1018,12 @@ fn combine<'a>(function: Function, rows: impl Iterator<Item = &'a TrendRow>) -> 
         Function::Count | Function::Sum => rows.iter().map(|row| row.value).sum(),
         Function::Min => rows.iter().map(|row| row.value).fold(f64::INFINITY, f64::min),
         Function::Max => rows.iter().map(|row| row.value).fold(f64::NEG_INFINITY, f64::max),
+        // A `Decimal` column's days add up their exact sums, which divide once.
+        Function::Avg if rows.iter().all(|row| row.sum.is_some()) => {
+            let sum: Decimal = rows.iter().filter_map(|row| row.sum.as_ref()).sum();
+            let count = rows.iter().map(|row| row.count as i64).sum();
+            to_f64(decimal_average(Some(sum), count))
+        }
         Function::Avg => {
             let count: f64 = rows.iter().map(|row| row.count).sum();
             match count {
@@ -1100,7 +1182,16 @@ mod tests {
     }
 
     fn row(start: civil::DateTime, value: f64, count: f64) -> TrendRow {
-        TrendRow { start, value, count }
+        TrendRow {
+            start,
+            value,
+            count,
+            sum: None,
+        }
+    }
+
+    fn decimal(text: &str) -> Decimal {
+        text.parse().unwrap()
     }
 
     fn labels(values: &[TrendValue]) -> Vec<String> {
@@ -1168,6 +1259,42 @@ mod tests {
         assert_eq!(combine(Function::Min, rows.iter()), 4.0);
         assert_eq!(combine(Function::Max, rows.iter()), 10.0);
         assert_eq!(combine(Function::Sum, rows.iter()), 14.0);
+    }
+
+    #[test]
+    fn a_weeks_average_of_a_decimal_column_divides_its_days_exact_sums_once() {
+        let day = |day, sum: &str, count: f64| TrendRow {
+            sum: Some(decimal(sum)),
+            ..row(datetime(2026, 12, day, 0, 0, 0, 0), 0.0, count)
+        };
+        let rows = [day(1, "0.10", 1.0), day(2, "0.20", 2.0), day(3, "0", 0.0)];
+        assert_eq!(combine(Function::Avg, rows.iter()), 0.1);
+    }
+
+    #[test]
+    fn a_decimal_average_is_rounded_half_even_to_the_scale_of_its_sum() {
+        assert_eq!(decimal_average(Some(decimal("10.00")), 3), Some(decimal("3.33")));
+        assert_eq!(decimal_average(Some(decimal("0.05")), 2), Some(decimal("0.02")));
+        assert_eq!(decimal_average(Some(decimal("0.07")), 2), Some(decimal("0.04")));
+        assert_eq!(decimal_average(Some(decimal("7")), 2), Some(decimal("4")));
+        assert_eq!(decimal_average(Some(decimal("-10.00")), 4), Some(decimal("-2.50")));
+    }
+
+    #[test]
+    fn a_decimal_average_past_what_a_float_holds_keeps_every_digit() {
+        let sum = decimal("18014398509481985.98");
+        assert_eq!(decimal_average(Some(sum), 2), Some(decimal("9007199254740992.99")));
+        assert_eq!(
+            Number::Decimal.to_json(decimal_average(Some(decimal("18014398509481985.98")), 2)),
+            serde_json::json!("9007199254740992.99")
+        );
+    }
+
+    #[test]
+    fn a_decimal_average_of_no_rows_is_none_rather_than_a_division_by_zero() {
+        assert_eq!(decimal_average(Some(decimal("0")), 0), None);
+        assert_eq!(decimal_average(None, 0), None);
+        assert_eq!(decimal_average(None, 3), None);
     }
 
     #[test]
@@ -1257,7 +1384,7 @@ mod tests {
     }
 
     #[test]
-    fn an_average_is_a_float_and_a_count_a_whole_number() {
+    fn an_average_is_a_float_but_a_decimal_columns_and_a_count_a_whole_number() {
         use crate::model_column::fixtures::Post;
 
         assert_eq!(Aggregate::count().number, Number::Integer);
@@ -1266,7 +1393,7 @@ mod tests {
         assert_eq!(Aggregate::of(Function::Sum, Post::PRICE).number, Number::Decimal);
         assert_eq!(Aggregate::of(Function::Min, Post::RATING).number, Number::Float);
         assert_eq!(Aggregate::of(Function::Avg, Post::VIEWS).number, Number::Float);
-        assert_eq!(Aggregate::of(Function::Avg, Post::PRICE).number, Number::Float);
+        assert_eq!(Aggregate::of(Function::Avg, Post::PRICE).number, Number::Decimal);
     }
 
     #[test]

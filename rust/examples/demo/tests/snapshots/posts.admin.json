@@ -905,7 +905,13 @@
         "numeric": {
           "currency": "VND"
         },
-        "default": 0
+        "default": 0,
+        "summarizers": [
+          {
+            "kind": "sum",
+            "label": "Fees"
+          }
+        ]
       },
       {
         "component": "TextColumn",

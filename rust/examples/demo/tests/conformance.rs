@@ -82,6 +82,7 @@ cases! {
     lists_sort_and_pages => "lists/sort-and-pages",
     lists_per_page => "lists/per-page",
     lists_filters => "lists/filters",
+    lists_summaries => "lists/summaries",
     writes_create => "writes/create",
     writes_validation => "writes/validation",
     writes_edit => "writes/edit",

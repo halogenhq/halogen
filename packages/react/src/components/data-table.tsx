@@ -29,6 +29,7 @@ import {
     type ResourceRecord,
     type SavedViews,
     type TableQuery,
+    type TableSummaries,
 } from '@halogenhq/core';
 import {
     GROUP,
@@ -222,6 +223,8 @@ type Props = {
     query: TableQuery;
     /** The groups of the page's records, in order, when the query groups them. */
     groups?: RecordGroup[] | null;
+    /** The summaries of the columns that summarize their values, over the page's records and all the matching ones. */
+    summaries?: TableSummaries | null;
     /** The chips of the custom filters that the query sets, by filter name, as their `indicators` give them. */
     filterIndicators?: Record<string, FilterIndicator[]> | null;
     /** How many records each tab with a badge keeps, by name, once the deferred prop arrives. */
@@ -299,6 +302,7 @@ function ListTable({
     headerActions = NO_ACTIONS,
     query,
     groups,
+    summaries,
     filterIndicators,
     tabCounts,
     searchCapped = false,
@@ -1025,6 +1029,7 @@ function ListTable({
                         groupProps={groupProps}
                         isCollapsed={isCollapsed}
                         empty={empty}
+                        summaries={summaries}
                     />
                 ),
             )}
