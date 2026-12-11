@@ -110,6 +110,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go/go.mod
+          # go.mod names no patch, and a cached older one fails govulncheck on the standard library.
+          check-latest: true
           cache-dependency-path: go/**/go.sum
       # Shop and The Forge require the module from its directory, so each leg moves all three to the same Laravel for Go.
       - name: Use the latest Laravel for Go
