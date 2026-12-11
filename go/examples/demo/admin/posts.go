@@ -9,10 +9,13 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -110,6 +113,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 							Icon("send").
 							Compact().
 							Collapsible().
+							HeaderActions(action.NewFormAction(PublishNow{})).
 							Schema(
 								form.NewToggle(&p.Published).
 									OnIcon("eye").
@@ -169,7 +173,135 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				table.NewSort(&p.Stage, table.SortDirectionAsc),
 				table.NewSort(&p.PublishedAt, table.SortDirectionDesc),
 			)
-		})
+		}).
+		// An editor publishes a post from its row, and opens the original
+		// of a syndicated one.
+		RecordActions(
+			action.NewRecordAction(Publish{}),
+			action.NewActionGroup(openOriginal(), action.NewEditAction(), action.NewDeleteAction()),
+		).
+		ToolbarActions(action.NewBulkAction(PublishSelected{}), action.NewDeleteBulkAction()).
+		// The editor publishes and opens the original of the post they're
+		// reading or editing, as from its row.
+		EditHeaderActions(action.NewRecordAction(Publish{}), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
+		ViewHeaderActions(action.NewRecordAction(Publish{}), openOriginal(), action.NewEditAction())
+}
+
+// PublishInput is when readers see a post that Publish publishes.
+type PublishInput struct {
+	// PublishedAt is now, unless set.
+	PublishedAt *time.Time `json:"published_at"`
+}
+
+// Publish publishes a post, at once or at the time its modal sets, from the
+// posts list and from the post's pages. An editor publishes the post they
+// reviewed: the run carries the post's version as the page showed it, and
+// a post that its writer changed since is refused with "The post changed
+// since you opened it", publishing nothing.
+type Publish struct{}
+
+// Definition shows the action on the posts that aren't published yet.
+func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *action.Definition[models.Post, PublishInput] {
+	return d.Icon("send").
+		Color(schema.ColorSuccess).
+		RequiresConfirmation().
+		Schema(func(in *PublishInput) []form.Component {
+			return []form.Component{
+				form.NewDateTimePicker(&in.PublishedAt).
+					Label("Publish at").
+					MinDate(date.Date{Year: 2019, Month: time.April, Day: 1}).
+					HelperText("Leave it empty to publish now."),
+			}
+		}).
+		VisibleFunc(func(post *models.Post) bool { return !post.Published }).
+		RequiresVersion()
+}
+
+// Authorize lets an editor publish any post, and an author their own.
+func (Publish) Authorize(ctx context.Context, user *models.User, post *models.Post) error {
+	return policies.PublishPost(post)(ctx, user)
+}
+
+// Handle publishes post, with a toast that stays until the user closes it.
+func (Publish) Handle(ctx context.Context, post *models.Post, _ *models.User, input PublishInput) (*action.Result, error) {
+	publishedAt := date.Now(ctx).UTC()
+	if input.PublishedAt != nil {
+		publishedAt = *input.PublishedAt
+	}
+	if err := model.Update(ctx, post, db.Values{"stage": models.StageReady, "published": true, "published_at": publishedAt}); err != nil {
+		return nil, err
+	}
+
+	return action.Notify(halogen.NewNotification("Published.").Body(post.Title).Persistent()), nil
+}
+
+// PublishSelected publishes the selected posts at once, at most ten times a
+// minute, as the editor saw them in the list. A post that is already
+// published, or that the user may not publish, is rejected, and so is one
+// that its review hasn't made ready and one that its writer changed since
+// the editor selected it.
+type PublishSelected struct{}
+
+// Definition asks the editor to confirm, and clears the selection after.
+func (PublishSelected) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
+	return d.Icon("send").
+		RequiresConfirmation().
+		ModalDescription("Readers see the selected posts that are ready at once.").
+		DeselectRecordsAfterCompletion().
+		RateLimit(rate.PerMinute(10)).
+		VisibleFunc(func(post *models.Post) bool { return !post.Published }).
+		RequiresVersion()
+}
+
+// Authorize lets an editor publish any post, and an author their own.
+func (PublishSelected) Authorize(ctx context.Context, user *models.User, post *models.Post) error {
+	return policies.PublishPost(post)(ctx, user)
+}
+
+// Handle publishes post, once its review made it ready.
+func (PublishSelected) Handle(ctx context.Context, post *models.Post, _ *models.User, _ struct{}) error {
+	if post.Stage != models.StageReady {
+		return action.Skip("not ready")
+	}
+
+	return model.Update(ctx, post, db.Values{"published": true, "published_at": date.Now(ctx).UTC()})
+}
+
+// PublishNow turns a post's Published switch on and dates it now, from the
+// header of its Publishing section, so that a writer done with a post
+// needn't set both fields by hand. The save publishes it.
+type PublishNow struct{}
+
+// Definition shows the action as a link.
+func (PublishNow) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
+	return d.Label("Publish now").Icon("send").Link()
+}
+
+// Authorize lets the staff who publish posts run it.
+func (PublishNow) Authorize(ctx context.Context, user *models.User, _ *models.Post) error {
+	return policies.PublishPosts()(ctx, user)
+}
+
+// Handle sets the form's Published and its date.
+func (PublishNow) Handle(ctx context.Context, state *form.State, p *models.Post, _ *models.User) (*action.Result, error) {
+	state.Set(&p.Published, true)
+	state.Set(&p.PublishedAt, new(date.Now(ctx).UTC()))
+
+	return action.None(), nil
+}
+
+// openOriginal opens the page where a syndicated post first ran, in a new
+// tab, on the posts that the posts import gave a canonical URL.
+func openOriginal() *action.URLAction[models.Post] {
+	return action.NewURLAction[models.Post]("Open original").
+		Icon("external-link").
+		URLFunc(func(post *models.Post) string {
+			if post.CanonicalURL == nil {
+				return ""
+			}
+			return *post.CanonicalURL
+		}).
+		OpenURLInNewTab()
 }
 
 // uniqueSlug refuses a post whose address another post of its title has.

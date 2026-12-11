@@ -10,10 +10,10 @@ It is a nested module that uses the module in this repository (`replace halogenh
 |---|---|
 | `bootstrap/app.go` | The application: SQLite or PostgreSQL, the migrations, the seed, and the packages, which are the React renderer and the admin panel |
 | `models` | The whole domain, as the Rust edition's models and enums: the staff (`User` with its `Role`, the titles each works for, and the language and time zone each reads the panel in) and the titles (`Publication`); the newsroom's `Category`, `Tag`, `Post` (whose hooks keep its slug in step with its headline, and whose `Stage` and `Visibility` label, color and describe themselves) and `Comment`; the events desk's `Venue`, `Meetup` and `AgendaItem`; the audience desk's `Subscriber` and `Issue`; the `Setting` row, the website's `Redirect` and the lists' `SavedView`. `Slug` writes a slug the way Laravel's `Str::slug` does |
-| `policies` | What each `Role` may do in the panel, with the posts, the sections and the tags, and with the post form's fields, as the Rust edition's policies say it |
+| `policies` | What each `Role` may do in the panel: with the posts and their publishing, the sections and the tags, and with the post form's fields, as the Rust edition's policies say it |
 | `database/migrations` | Every table of the Rust edition, in its order and with its indexes: the domain's tables, the framework's sessions, cache, queue and workflow tables, Halogen's activity log, notifications, saved views, imported rows, collaborative drafts and discussions, and the search indexes on each engine |
 | `database/seeders` | The seed: the Rust edition's rows in its order, with dates at fixed offsets from the day it runs |
-| `admin` | The admin panel at `/admin`, with each title's pages under its slug, such as `/admin/forge`, its Vietnamese messages in `admin/lang/halogen/vi.json`, the same file as the Rust edition's, and the posts, the sections and the tags |
+| `admin` | The admin panel at `/admin`, with each title's pages under its slug, such as `/admin/forge`, its Vietnamese messages in `admin/lang/halogen/vi.json`, the same file as the Rust edition's, and the posts with their actions, the sections and the tags |
 | `tests` | The test client on the seed, with the fixed application key that the seed's encrypted columns decrypt under; the HTTP cases' runner in `tests/conformance`; and the feature tests by area, in `tests/panel`, `tests/posts` and `tests/taxonomy` |
 
 ## Logins
@@ -53,7 +53,12 @@ The tests run on SQLite in memory, or on PostgreSQL when `DATABASE_URL` names a 
 
 The conformance runner in `tests/conformance` sends every case of `conformance/http` outside `smoke/` through `halogentest`'s runner, to the host of the application's URL, as a browser on the panel sends them. It acts as the seeded staff member who first took the case's persona (`halogentest.ActAsFirst`) and checks every page against the contract. `tests/conformance/known-missing.json` lists each case that the Go edition doesn't pass yet, with the phase that makes it pass. The runner skips a listed case while it fails, fails a listed case that passes, and fails every other case that doesn't pass.
 
-The feature tests sit in the area where their feature lives: `tests/panel` reads the panel in each staff member's language and time zone, and checks that the Vietnamese messages word every message of Halogen's; `tests/posts` reads the post form's layout, its defaults and rules and its tags, as a contributor and as an editor or an admin, and saves posts with their tags: the write events that name the tags, a save that the post's hooks refuse, which links nothing, and two saves from one version that change only the tags; and `tests/taxonomy` creates sections whose names the top-level ones keep to themselves, with their accents. Two of the saves run on a panel that `tests/posts` adds beside the admin panel, without the panel's transactions and with a post's `updated_at` as its version, as a hostile configuration and a race need.
+The feature tests sit in the area where their feature lives:
+
+- `tests/panel` reads the panel in each staff member's language and time zone, and checks that the Vietnamese messages word every message of Halogen's.
+- `tests/posts` reads the post form's layout, its defaults, its rules and its tags, as a contributor and as an editor or an admin. It saves posts with their tags: the write events that name the tags, a save that the post's hooks refuse, which links nothing, and two saves from one version that change only the tags. Two of those saves run on a panel that the test adds beside the admin panel, without the panel's transactions and with a post's `updated_at` as its version, as a hostile configuration and a race need.
+- `tests/posts` also runs the posts' actions through `halogentest`'s action calls and assertions: Publish from the version that the edit page showed, which a save since then refuses; the rows that offer Publish and Publish selected to an editor and hide them from a contributor; and Publish selected's outcome on each selected post. Each run's action event is asserted on Laravel's event fake.
+- `tests/taxonomy` creates sections whose names the top-level ones keep to themselves, with their accents.
 
 ## Coverage map
 
@@ -78,7 +83,7 @@ The feature tests sit in the area where their feature lives: `tests/panel` reads
 | `Translations("vi", ..)`, embedded from `admin/lang/halogen/vi.json`, and `LocaleFunc` | The panel; `tests/panel` | The newsroom is in Hanoi: the panel speaks the staff member's `locale`, or else the first language of a guest's `Accept-Language`, through `language.ParseAcceptLanguage`, and a Vietnamese persona reads no English of Halogen's |
 | The request's locale as its formatting locale (`panel.formattingLocale`), which every number, amount and date of the renderer takes | The post form's fee, which a staff member whose locale is `vi` reads as "2.500.000 ₫" and an English one as "₫2,500,000"; `tests/panel` | A fee is typed and read as the staff member's language writes it |
 | `Timezone("Asia/Ho_Chi_Minh")`, `TimezoneFunc` | The panel, and Dung Hoang's `Europe/Berlin`; `tests/panel` | The posts' dates and the publication date's picker read in Hanoi time from any browser, while the board member in Berlin reads them in his own zone |
-| `DatabaseTransactions()` | The panel; `tests/posts` | Every write commits with its hooks, its tags and its events, or not at all |
+| `DatabaseTransactions()` | The panel; `tests/posts` | Every write and every action's run commits with its hooks, its tags and its events, or not at all |
 | Tenants: each title's pages under its slug, the titles a staff member works for, every title for an admin, and the first title they joined as the one the panel opens | `admin/panel.go`, `models.User`'s `Tenants`, `CanAccessTenant` and `DefaultTenant` | The publisher runs two titles, and a writer for one never reaches the other |
 | Records owned by their title | `admin/posts.go`, `admin/categories.go`, `admin/tags.go` (`TenantOwnershipRelationship` on `publication_id`) | Each title has its own posts, sections and tags |
 | Simple resources, created and edited in the list's modal | `admin/tags.go`, `admin/categories.go` | A tag is a name and its hashtag, and a section is a name, its slug and its accent, so neither needs a page of its own |
@@ -95,6 +100,21 @@ The feature tests sit in the area where their feature lives: `tests/panel` reads
 | Version tokens and the conflict flash | `admin/posts.go` (`Version` on `lock_version`) | An editor and a writer co-edit a post, and neither overwrites the other's save |
 | A ternary filter and a multiple select filter | the posts' published and stage filters | Editors list the drafts, or what is live |
 | The posts' list, by key, headline, slug, stage and dates | `admin/posts.go` | The list cases sort, search and page it |
+
+### The posts' actions
+
+| Feature | Place | Why it belongs there |
+|---|---|---|
+| A record action as a type, with an icon, a color, a confirmation and a modal's field, shown on the records that a function keeps (`action.NewRecordAction`, `Schema`, `VisibleFunc`) | Publish, on each unpublished post's row and in the header of its edit and View pages, with its "Publish at" picker; the case `actions/record-action`, `tests/posts` | An editor publishes a writer's post at once, or at the time the modal sets |
+| An action that the policy authorizes for each record, hidden from a user it denies, whose run answers the policy's own words | Publish (`policies.PublishPost`); the case `actions/denied-action`, `tests/posts` | An editor publishes any post and an author their own, while a contributor's post waits for an editor |
+| A run from the version that the page showed (`RequiresVersion`), refused once a save has moved it | Publish; `tests/posts` | An editor publishes the post they reviewed, never a version that its writer changed since |
+| A toast that stays until the user closes it (`Notification.Persistent`) | Publish's "Published.", with the post's headline | The editor reads which post went out before moving on |
+| A bulk action that authorizes and runs on each selected record in its own transaction, skips a record with a reason, and reports each record's outcome (`action.NewBulkAction`, `action.Skip`, the flash's `bulkOutcome`) | Publish selected, in the posts' toolbar; the case `actions/bulk-action`, `tests/posts` | An editor publishes the ready posts of a selection, and the toast says how many were skipped |
+| A rate limit on an action's runs (`RateLimit(rate.PerMinute(10))`) | Publish selected | Publishing many posts at once is rare, and a stuck button mustn't flood the website |
+| A URL action on the records that have a URL, opened in a new tab (`action.NewURLAction`, `URLFunc`, `OpenURLInNewTab`) | Open original, on the syndicated posts that the import gave a canonical URL, in their row's menu and their pages' headers; the case `actions/url-action` | An editor checks the original of a partner's article |
+| A group of actions in a row's menu (`action.NewActionGroup`) | Open original, Edit and Delete on each post's row | The rarer actions stay a click away, beside the row's Publish |
+| The built-in Edit, View, Delete and bulk Delete (`action.NewEditAction`, `NewViewAction`, `NewDeleteAction`, `NewDeleteBulkAction`), authorized by the resource's policy | The posts' rows, toolbar and pages (`policies.DeletePost`) | A writer deletes an unpublished post of their own, and an editor any unpublished post |
+| A form action in a section's header that sets fields of the form's state (`action.NewFormAction`, `Section.HeaderActions`, `form.State.Set`) | Publish now, beside the post form's Publishing heading | An author or an editor turns Published on and dates it now in one click, and the save publishes the post |
 
 ### The post form
 
@@ -133,10 +153,12 @@ These are what the Rust edition's panel has and the Go edition doesn't place yet
 - **The reindex that every save of a post starts** (`ReindexPost`, which writes its entry in the post's history): the post's `AfterSave`, with the activity log, T70.33.
 - **The post's reviewer** (`QueryFunc` over verified staff, `SearchableColumns`, `OptionLabelFunc`, shown while the post is in review or ready): `admin/posts.go`, T70.5.
 - **A new tag from the post's tags select** (`CreateOptionForm`): `admin/posts.go`, T70.5.
+- **The posts' other actions**: Submit for review, the Editorial group's Feature and Copy category to the selected posts, Preview post, Add comment, Schedule post as Publish's extra footer action, Publish's key binding and its modal's description that names the post: `admin/posts.go`, with the rest of T70.9 (selection actions, footer actions, key bindings and a modal's description over the record). Change author waits for the staff resource's wave of P70.
+- **Publish's "View post" button and the author's notification** (a toast's actions, and a database notification with its broadcast): `admin/posts.go`, T70.18.
+- **The posts' import, export and partner feed** (the list's header actions, the toolbar's export and the feed's sync): `admin/posts.go`, T70.19 and the resource actions of T70.9.
 - **The post's content** (the rich editor, its toolbar, attachments, custom blocks, mentions and collaboration): `admin/posts.go`, T70.14 and T70.37.
 - **The post's cover and its licence** (`FileUpload`, and `Checkbox.Accepted` while a cover is set): `admin/posts.go`, T70.13.
 - **The post's created date and word count as entries in its form**: `admin/posts.go`, T70.15.
-- **Publish now beside the Publishing heading** (a section's header actions): `admin/posts.go`, T70.9.
 - **The section's parent** (`NewTreeSelect` without the section itself and those under it, with the server's ancestry check under row locks): `admin/categories.go`, T70.5.
 - **A live field that the server fills** (`AfterStateUpdated`, a meetup's capacity from its venue): the meetups resource, T70.42.
 - **A field's default computed for the user** (`DefaultFunc`, an issue's send time on the next Monday morning): the issues resource, T70.42.
