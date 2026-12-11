@@ -258,6 +258,11 @@ func (p *Panel[U]) problems() []error {
 			continue
 		}
 		booted[resource] = true
+		if checked, ok := resource.(interface{ requiredColumnsProblem() error }); ok {
+			if err := checked.requiredColumnsProblem(); err != nil {
+				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource: %w", p.id, slug, err))
+			}
+		}
 		if slugs[slug] {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel has two resources with the slug %s: give one another with Slug", p.id, slug))
 		}
