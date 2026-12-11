@@ -118,6 +118,10 @@
       "phase": "P70"
     },
     {
+      "page": "deployment/index",
+      "phase": "P70"
+    },
+    {
       "page": "deployment/observability",
       "phase": "P70"
     },
@@ -586,11 +590,35 @@
       "phase": "P70"
     },
     {
+      "page": "reference/boot-actions",
+      "phase": "P70"
+    },
+    {
+      "page": "reference/boot-configuration",
+      "phase": "P70"
+    },
+    {
       "page": "reference/boot-errors",
       "phase": "P70"
     },
     {
+      "page": "reference/boot-forms",
+      "phase": "P70"
+    },
+    {
+      "page": "reference/boot-resources",
+      "phase": "P70"
+    },
+    {
+      "page": "reference/boot-tables",
+      "phase": "P70"
+    },
+    {
       "page": "reference/commands",
+      "phase": "P70"
+    },
+    {
+      "page": "reference/compile-errors",
       "phase": "P70"
     },
     {
@@ -894,6 +922,10 @@
       "phase": "P70"
     },
     {
+      "page": "testing/assistant",
+      "phase": "P70"
+    },
+    {
       "page": "testing/authorization",
       "phase": "P70"
     },
@@ -915,6 +947,10 @@
     },
     {
       "page": "testing/forms",
+      "phase": "P70"
+    },
+    {
+      "page": "testing/http-api",
       "phase": "P70"
     },
     {

@@ -533,15 +533,6 @@ tables/client-side
 tables/text-formatting
 plugins/index
 plugins/install
-testing/http-api
-testing/assistant
-deployment/index
-reference/boot-configuration
-reference/boot-resources
-reference/boot-forms
-reference/boot-tables
-reference/boot-actions
-reference/compile-errors
 ```
 
 ## Old pages and where their content is
