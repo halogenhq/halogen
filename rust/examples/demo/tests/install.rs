@@ -750,9 +750,9 @@ fn with_tables() -> Application {
 }
 
 /// `--generate` on the magazine's own venues and meetups, whose tables the test's database migrated: the lengths,
-/// unique indexes and long text come from the tables.
+/// unique indexes and long text come from the tables, and the list and JSON columns get their fields or a note.
 #[laravel::test(app = with_tables)]
-async fn generate_reads_the_tables(app: Application) {
+async fn generate_reads_the_tables_and_fills_the_list_and_json_columns_in(app: Application) {
     let skeleton = Skeleton::new("tables");
     for (file, contents) in [
         (
@@ -776,25 +776,43 @@ async fn generate_reads_the_tables(app: Application) {
         false => format!(".max_length({length})"),
     };
 
-    // The name and the country code are `varchar(255)` and `varchar(2)`.
-    app.command("make:halogen-resource Venue -G").await.assert_successful();
+    // The name and the country code are `varchar(255)` and `varchar(2)`; the amenities are four options, the
+    // details a map of text, and the location the map picker's JSON, which the generator leaves out.
+    app.command("make:halogen-resource Venue -G")
+        .await
+        .assert_successful()
+        .assert_error_output_contains(
+            "No form field for `location`: the generator writes a rich editor only for prose",
+        );
     let venues = unwrapped("src/admin/resources/venues.rs");
     for line in [
         format!("TextInput::new(Venue::name).required(){},", max_length(255)),
         format!("TextInput::new(Venue::country_code).required(){},", max_length(2)),
         format!("TextInput::new(Venue::postal_code){},", max_length(255)),
+        "CheckboxList::new(Venue::amenities).enum_options(),".to_owned(),
+        "KeyValue::new(Venue::details),".to_owned(),
     ] {
         has(&venues, &line);
     }
 
-    // The cancellation's reason is `text`, which the form edits in a textarea and the list leaves out.
-    app.command("make:halogen-resource Meetup -G").await.assert_successful();
+    // The cancellation's reason is `text`, which the form edits in a textarea and the list leaves out, and the
+    // description is the editor's document.
+    app.command("make:halogen-resource Meetup -G")
+        .await
+        .assert_successful()
+        .assert_error_output_contains(
+            "No form field for `speakers`: the generator writes no field for a list of `Speaker`",
+        );
     let meetups = unwrapped("src/admin/resources/meetups.rs");
-    has(
-        &meetups,
-        &format!("TextInput::new(Meetup::title).required(){},", max_length(255)),
-    );
-    has(&meetups, "Textarea::new(Meetup::cancellation_reason),");
+    for line in [
+        format!("TextInput::new(Meetup::title).required(){},", max_length(255)),
+        "Textarea::new(Meetup::cancellation_reason),".to_owned(),
+        "CheckboxList::new(Meetup::audiences).enum_options(),".to_owned(),
+        "RichEditor::new(Meetup::description),".to_owned(),
+        "KeyValue::new(Meetup::slide_names),".to_owned(),
+    ] {
+        has(&meetups, &line);
+    }
     assert!(
         !meetups.contains("TextColumn::new(Meetup::cancellation_reason)"),
         "{meetups}"

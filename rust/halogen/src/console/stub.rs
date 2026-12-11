@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use laravel::str::Str;
 
-use super::model::{Enum, Kind, Model, Table};
+use super::model::{Enum, Kind, Model, PROSE, Table};
 use super::stubs::render;
 use crate::model_column::label_for;
 
@@ -253,6 +253,10 @@ impl Body {
                     .push(format!("TextInput::new({column}).password().revealable(){required}"));
             } else if let Some(relation) = relations.iter().find(|relation| &relation.column == name) {
                 self.relationship(model_name, relation, &column, required);
+            } else if field.kind == Kind::OtherList {
+                if let Some(enumeration) = field.enumeration.as_ref().filter(|enumeration| enumeration.has_options) {
+                    self.enum_list(enumeration, &column);
+                }
             } else if let Some(enumeration) = &field.enumeration {
                 self.enumeration(enumeration, &column, required, writable);
             } else if writable && field.kind == Kind::Text && table.is_long_text(name) {
@@ -275,6 +279,22 @@ impl Body {
                     &format!("{required}{checks}"),
                     writable,
                 );
+            }
+        }
+    }
+
+    /// Checkboxes of the enum's options, or past a handful, a select of several of them. The list
+    /// shows neither, since a badge of the list's values would show their serde names.
+    fn enum_list(&mut self, enumeration: &Enum, column: &str) {
+        match enumeration.variants.len() {
+            0..=CHECKBOXES => {
+                self.form_imports.insert("CheckboxList");
+                self.fields.push(format!("CheckboxList::new({column}).enum_options()"));
+            }
+            _ => {
+                self.form_imports.insert("Select");
+                self.fields
+                    .push(format!("Select::new({column}).multiple().enum_options()"));
             }
         }
     }
@@ -409,6 +429,14 @@ impl Body {
                 }
                 table_imports.insert("TextColumn");
                 columns.push(format!("TextColumn::new({column}).badge()"));
+            }
+            Kind::TextMap if writable => {
+                form_imports.insert("KeyValue");
+                fields.push(format!("KeyValue::new({column})"));
+            }
+            Kind::Document if writable && PROSE.contains(&name) => {
+                form_imports.insert("RichEditor");
+                fields.push(format!("RichEditor::new({column})"));
             }
             _ => {}
         }
@@ -562,6 +590,9 @@ fn list<S: AsRef<str>>(items: &BTreeSet<S>) -> String {
 
 /// The largest tuple of fields, columns or filters that the builders take.
 const MAX_TUPLE: usize = 16;
+
+/// The most options of a list of enums that checkboxes show, past which a multiple select does.
+const CHECKBOXES: usize = 6;
 
 /// `.method((..))` on its own line, repeated for each `MAX_TUPLE` items, since each call adds to
 /// the ones before it.
@@ -757,6 +788,58 @@ impl TagResource {
         ] {
             assert!(code.contains(line), "{line} in {code}");
         }
+    }
+
+    #[test]
+    fn lists_of_enums_maps_and_documents_get_their_fields_without_columns() {
+        let mut model = Model::parse(
+            "struct Venue { id: i64, #[default] amenities: Json<Vec<Amenity>>, #[default] audiences: \
+             Json<Vec<Audience>>, #[default] details: Json<BTreeMap<String, String>>, description: Option<Value>, \
+             location: Option<Value> }",
+            "Venue",
+        )
+        .unwrap();
+        for (field, name, variants) in [(1, "Amenity", 4), (2, "Audience", 7)] {
+            model.fields[field].enumeration = Some(Enum {
+                name: name.to_owned(),
+                module: "crate::models".to_owned(),
+                variants: (0..variants).map(|variant| format!("V{variant}")).collect(),
+                has_options: true,
+            });
+        }
+        let resource = Resource {
+            model: &model,
+            module: "crate::models",
+            policy_module: "crate::models",
+            generate: true,
+            table: None,
+            relations: &[],
+            record_title_attribute: None,
+            view: false,
+            simple: false,
+            managers: &[],
+        };
+        let code = resource.render(builtin("resource.rs.stub"));
+        assert!(
+            code.contains("use halogen::form::{CheckboxList, Form, KeyValue, RichEditor, Select};"),
+            "{code}"
+        );
+        assert!(code.contains("use crate::models::{Venue, VenuePolicy};"), "{code}");
+        for line in [
+            "CheckboxList::new(Venue::amenities).enum_options(),",
+            "Select::new(Venue::audiences).multiple().enum_options(),",
+            "KeyValue::new(Venue::details),",
+            "RichEditor::new(Venue::description),",
+        ] {
+            assert!(code.contains(line), "{line} in {code}");
+        }
+        for name in ["amenities", "audiences", "details", "description", "location"] {
+            assert!(
+                !code.contains(&format!("Column::new(Venue::{name})")),
+                "{name} in {code}"
+            );
+        }
+        assert!(!code.contains("Venue::location"), "{code}");
     }
 
     #[test]

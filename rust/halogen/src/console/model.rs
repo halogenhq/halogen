@@ -36,9 +36,10 @@ pub(super) struct Field {
     /// A relationship, such as `#[belongs_to] user: BelongsTo<User>`, rather than a column.
     pub relation: Option<Relation>,
     /// The last segment of the column's type without its `Option`, such as `Stage` for
-    /// `Option<Stage>`.
+    /// `Option<Stage>`, or of a list's item type, such as `Audience` for `Json<Vec<Audience>>`.
     pub type_name: String,
-    /// The crate's enum that the column's type names, which [`find`] reads from the crate.
+    /// The crate's enum that the column's type, or its list's item type, names, which [`find`] reads
+    /// from the crate.
     pub enumeration: Option<Enum>,
 }
 
@@ -67,10 +68,21 @@ pub(super) enum Kind {
     Float,
     /// A list of text, as `Json<Vec<String>>`, which a tags input writes.
     List,
+    /// A list of another type, as `Json<Vec<Audience>>`, whose item type the field's `type_name`
+    /// names, which checkboxes or a multiple select write when it is an enum with options.
+    OtherList,
+    /// A map of text to text, as `Json<BTreeMap<String, String>>`, which a key-value field writes.
+    TextMap,
+    /// A JSON `Value`, which a rich editor writes when the column holds prose, such as `description`.
+    Document,
     /// A `PasswordHash`, which a form writes as a password and never shows.
     PasswordHash,
     Other,
 }
+
+/// The names of the JSON columns that hold a rich editor's document, rather than other JSON, such as
+/// a map's location.
+pub(super) const PROSE: [&str; 6] = ["body", "content", "description", "intro", "summary", "bio"];
 
 /// What the database says of a model's table, which `--generate` reads for what the model's Rust
 /// types don't say.
@@ -185,6 +197,7 @@ impl Field {
             None => (&field.ty, false),
         };
         let ident = last_ident(ty).unwrap_or_default();
+        let item = list_item(ty).and_then(last_ident);
         let kind = match ident.as_str() {
             "String" => Kind::Text,
             "bool" => Kind::Boolean,
@@ -193,11 +206,18 @@ impl Field {
             "Time" => Kind::Time,
             "i16" | "i32" | "i64" => Kind::Integer,
             "f32" | "f64" => Kind::Float,
-            "Vec" | "Json" if is_text_list(ty) => Kind::List,
+            "Vec" | "Json" if item.as_deref() == Some("String") => Kind::List,
+            "Vec" | "Json" if item.is_some() => Kind::OtherList,
+            "Json" if is_text_map(ty) => Kind::TextMap,
+            "Value" => Kind::Document,
             "PasswordHash" => Kind::PasswordHash,
             _ => Kind::Other,
         };
         let is_token = name == "token" || name.ends_with("_token") || ident.ends_with("Token");
+        let type_name = match kind {
+            Kind::OtherList => item.unwrap_or_default(),
+            _ => ident.clone(),
+        };
         Some(Self {
             kind,
             nullable,
@@ -205,7 +225,7 @@ impl Field {
             hidden: is_token || ident == "PasswordHash" || field.attrs.iter().any(is_serde_skip),
             relation: field.attrs.iter().find_map(|attr| relation(attr, ty)),
             name,
-            type_name: ident,
+            type_name,
             enumeration: None,
         })
     }
@@ -347,7 +367,11 @@ pub(super) fn find(base: &Path, krate: &Crate, name: &str, path: Option<&Path>) 
     };
     let source = fs::read_to_string(base.join(&file)).map_err(|error| format!("Can't read {file}: {error}"))?;
     let mut model = Model::parse(&source, name).map_err(|error| format!("{file}: {error}"))?;
-    for field in model.fields.iter_mut().filter(|field| field.kind == Kind::Other) {
+    for field in model
+        .fields
+        .iter_mut()
+        .filter(|field| matches!(field.kind, Kind::Other | Kind::OtherList))
+    {
         field.enumeration = krate.find_enum(&field.type_name).cloned();
     }
     Ok(Found { model, module })
@@ -613,10 +637,27 @@ fn option_inner(ty: &Type) -> Option<&Type> {
     generic_of(ty, "Option")
 }
 
-/// `Vec<String>` or `Json<Vec<String>>`.
-fn is_text_list(ty: &Type) -> bool {
-    let list = generic_of(ty, "Json").unwrap_or(ty);
-    generic_of(list, "Vec").is_some_and(|item| last_ident(item).as_deref() == Some("String"))
+/// `T` in `Vec<T>` or `Json<Vec<T>>`.
+fn list_item(ty: &Type) -> Option<&Type> {
+    generic_of(generic_of(ty, "Json").unwrap_or(ty), "Vec")
+}
+
+/// `Json<BTreeMap<String, String>>`.
+fn is_text_map(ty: &Type) -> bool {
+    let Some(Type::Path(map)) = generic_of(ty, "Json") else {
+        return false;
+    };
+    let Some(segment) = map.path.segments.last().filter(|segment| segment.ident == "BTreeMap") else {
+        return false;
+    };
+    let PathArguments::AngleBracketed(args) = &segment.arguments else {
+        return false;
+    };
+    args.args.len() == 2
+        && args.args.iter().all(|arg| match arg {
+            GenericArgument::Type(ty) => last_ident(ty).as_deref() == Some("String"),
+            _ => false,
+        })
 }
 
 /// The table that `#[model]` gives the struct `name`: an underscore before each capital but the
@@ -791,6 +832,24 @@ mod tests {
                 foreign_key: Some("mentor_id".into()),
             })
         );
+    }
+
+    #[test]
+    fn lists_maps_and_json_documents_have_kinds_of_their_own() {
+        let source = "struct Venue { amenities: Json<Vec<Amenity>>, details: Json<BTreeMap<String, String>>, \
+                      notes: Option<Json<BTreeMap<String, String>>>, description: Option<Value>, counts: \
+                      Json<BTreeMap<String, i32>>, speakers: Json<Vec<Speaker>> }";
+        let venue = Model::parse(source, "Venue").unwrap();
+        let amenities = field(&venue, "amenities");
+        assert_eq!(
+            (amenities.kind, amenities.type_name.as_str()),
+            (Kind::OtherList, "Amenity")
+        );
+        assert_eq!(field(&venue, "details").kind, Kind::TextMap);
+        assert_eq!(field(&venue, "notes").kind, Kind::TextMap);
+        assert_eq!(field(&venue, "description").kind, Kind::Document);
+        assert_eq!(field(&venue, "counts").kind, Kind::Other);
+        assert_eq!(field(&venue, "speakers").type_name, "Speaker");
     }
 
     #[test]

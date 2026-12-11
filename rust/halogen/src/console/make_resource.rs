@@ -4,7 +4,7 @@ use std::path::Path;
 use laravel::console::{Console, command};
 use laravel::str::Str;
 
-use super::model::{self, Crate, Found, Kind, Model, Table};
+use super::model::{self, Crate, Found, Kind, Model, PROSE, Table};
 use super::project::{Flags, Note, Project, report};
 use super::stub::{self, MANAGED, Relation, RelationManager, Resource};
 use super::stubs::render;
@@ -252,10 +252,8 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
     project.write(&resource_file, &code)?;
     notes.push(Note::Done(format!("Created {resource_file}.")));
     if generate {
-        for field in skipped(parsed) {
-            notes.push(Note::Warn(format!(
-                "No form field for `{field}`: Halogen can't edit its type yet, so add one by hand if you need it."
-            )));
+        for (field, why) in skipped(parsed) {
+            notes.push(Note::Warn(format!("No form field for `{field}`: {why}.")));
         }
     }
     project.register(&module, &resource, &mut notes)?;
@@ -478,18 +476,35 @@ impl Project<'_> {
     }
 }
 
-/// The model's columns that a generated form has no field for.
-fn skipped(model: &Model) -> Vec<&str> {
+/// The model's columns that a generated form has no field for, each with why.
+fn skipped(model: &Model) -> Vec<(&str, String)> {
+    let by_hand = "Halogen can't edit its type yet, so add one by hand if you need it";
     model
         .fields
         .iter()
         .filter(|f| !f.hidden && f.relation.is_none() && !MANAGED.contains(&f.name.as_str()))
-        .filter(|f| match f.kind {
-            Kind::Boolean => f.nullable,
-            Kind::Other => f.enumeration.is_none(),
-            _ => false,
+        .filter_map(|f| {
+            let why = match (f.kind, &f.enumeration) {
+                (Kind::Boolean, _) if f.nullable => by_hand.to_owned(),
+                (Kind::Other, None) => by_hand.to_owned(),
+                (Kind::OtherList, None) => format!(
+                    "the generator writes no field for a list of `{}`, so add one by hand, such as a `Repeater` of its \
+                     fields",
+                    f.type_name
+                ),
+                (Kind::OtherList, Some(enumeration)) if !enumeration.has_options => format!(
+                    "derive `HasOptions` on `{}`, whose options checkboxes or a multiple select show, then generate \
+                     again",
+                    enumeration.name
+                ),
+                (Kind::Document, _) if !PROSE.contains(&f.name.as_str()) => "the generator writes a rich editor only \
+                                                                             for prose, such as a `description`, so \
+                                                                             add the field that edits its JSON by hand"
+                    .to_owned(),
+                _ => return None,
+            };
+            Some((f.name.as_str(), why))
         })
-        .map(|f| f.name.as_str())
         .collect()
 }
 
@@ -751,12 +766,13 @@ mod tests {
     }
 
     #[test]
-    fn the_table_sizes_and_checks_the_fields() {
+    fn the_table_sizes_and_checks_the_fields_and_the_json_columns_are_named() {
         let project = Scratch::new("tables");
         project.write(
             "src/models/tag.rs",
-            "#[model(table = \"labels\")]\npub struct Tag {\n    pub id: i64,\n    pub name: String,\n    pub notes: \
-             Option<String>,\n}\n",
+            "#[derive(Clone, Copy, Serialize, Deserialize)]\npub enum Shade {\n    Light,\n    Dark,\n}\n\n#[model(table = \
+             \"labels\")]\npub struct Tag {\n    pub id: i64,\n    pub name: String,\n    pub notes: Option<String>,\n    \
+             pub shades: Json<Vec<Shade>>,\n    pub location: Option<Value>,\n    pub body: Option<Value>,\n}\n",
         );
         let table = Table {
             types: BTreeMap::from([
@@ -772,16 +788,28 @@ mod tests {
             ..GENERATE
         };
 
-        make(&project.0, "Tag", &options).unwrap();
+        let notes = make(&project.0, "Tag", &options).unwrap();
         let resource = project.read("src/admin/resources/tags.rs");
         for line in [
             "TextInput::new(Tag::name).required().max_length(60).unique(),",
             "Textarea::new(Tag::notes),",
+            "RichEditor::new(Tag::body),",
             "TextColumn::new(Tag::name).sortable().searchable(),",
         ] {
             assert!(resource.contains(line), "{line} in {resource}");
         }
         assert!(!resource.contains("TextColumn::new(Tag::notes)"), "{resource}");
+        for warning in [
+            "No form field for `shades`: derive `HasOptions` on `Shade`, whose options checkboxes or a multiple select \
+             show, then generate again.",
+            "No form field for `location`: the generator writes a rich editor only for prose, such as a `description`, \
+             so add the field that edits its JSON by hand.",
+        ] {
+            assert!(
+                notes.contains(&Note::Warn(warning.to_owned())),
+                "{warning} in {notes:?}"
+            );
+        }
     }
 
     #[test]

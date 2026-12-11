@@ -1,6 +1,6 @@
 ---
 title: Define and register a resource
-description: Generate a model’s resource, inspect its components and policy, and run the generated tests.
+description: Generate a model’s resource from its columns and table, review its components and policy, and run the generated tests.
 type: how-to
 related:
   - resources/definition
@@ -15,7 +15,7 @@ roadmap: [P41]
 
 Generate and register a resource so the team can list, create, read and edit your model's records.
 
-Before you start, complete [installation](../getting-started/installation.md) and define a Laravel for Rust `#[model]`. [Resources](index.md) explains the workflow the declaration supplies.
+Before you start, complete [installation](../getting-started/installation.md), define a Laravel for Rust `#[model]` and run its migration. [Resources](index.md) explains the workflow the declaration supplies.
 
 ## Generate the files
 
@@ -23,16 +23,19 @@ Before you start, complete [installation](../getting-started/installation.md) an
 laravel make:halogen-resource Customer --generate
 ```
 
-The command reports its output paths:
+The command reports what it wrote and what it left for you:
 
 ```text
 Created src/admin/resources/customers.rs.
+No form field for `addresses`: the generator writes no field for a list of `Address`, so add one by hand, such as a `Repeater` of its fields.
 Added CustomerResource to the panel in src/admin/mod.rs.
 Created src/admin/relation_managers/orders.rs.
 Created tests/customers_resource.rs, whose first run writes the schema's snapshot for you to review and commit.
 ```
 
-It traverses modules and public re-exports from `src/lib.rs`, exports the resource and registers it when it can locate the panel chain. An absent policy is generated too. `--generate` also writes resource tests and managers for supported application-model relations. Files follow your rustfmt configuration.
+The command finds the model through the modules and public re-exports of `src/lib.rs`, exports the resource and registers it when it can locate the panel chain. It writes a policy when the model has none. With `--generate`, it chooses the components from the model's Rust types and its table, and writes the resource's tests and a relation manager for each relation it supports. Files follow your rustfmt configuration.
+
+`--generate` runs in your application, so it reads the model's table through the model's connection: the one `#[model(connection = "..")]` names, or the default. The table is the one `#[model(table = "..")]` names, or the one `#[model]` gives the struct. The model file is never changed.
 
 :::warning
 Generated policies allow panel users to list, create, update and delete records. Restrict those abilities before deploying.
@@ -40,10 +43,10 @@ Generated policies allow panel users to list, create, update and delete records.
 
 ## Review the declaration [#read-what-it-wrote]
 
-Inspect generated fields and validation rather than treating database metadata as the business rules:
+This is what `--generate` writes for Shop's `Customer` on PostgreSQL. Read the fields and their rules as a starting point, since the table's metadata isn't the business's rules:
 
 ```rust,ignore {title="src/admin/resources/customers.rs"}
-use halogen::form::{Form, TextInput};
+use halogen::form::{CheckboxList, DateTimePicker, Form, TagsInput, TextInput};
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{Table, TextColumn};
 
@@ -62,6 +65,12 @@ impl CustomerResource {
             TextInput::new(Customer::email).email().required().max_length(255).unique(),
             TextInput::new(Customer::phone).max_length(32),
             TextInput::new(Customer::country).required().max_length(100),
+            TextInput::new(Customer::region).max_length(100),
+            DateTimePicker::new(Customer::birthday),
+            CheckboxList::new(Customer::newsletters).enum_options(),
+            TextInput::new(Customer::discount),
+            TagsInput::new(Customer::tags),
+            CheckboxList::new(Customer::contact_channels).enum_options(),
         ))
     }
 
@@ -72,6 +81,7 @@ impl CustomerResource {
             TextColumn::new(Customer::email).sortable().searchable(),
             TextColumn::new(Customer::phone).sortable().searchable(),
             TextColumn::new(Customer::country).sortable().searchable(),
+            TextColumn::new(Customer::region).sortable().searchable(),
             TextColumn::new(Customer::created_at)
                 .date_time()
                 .sortable()
@@ -80,6 +90,9 @@ impl CustomerResource {
                 .date_time()
                 .sortable()
                 .toggleable(),
+            TextColumn::new(Customer::birthday).date().sortable(),
+            TextColumn::new(Customer::discount).numeric(0).sortable(),
+            TextColumn::new(Customer::tags).badge(),
         ))
     }
 
@@ -89,21 +102,30 @@ impl CustomerResource {
 }
 ```
 
-Nonoptional columns without defaults become required fields. Managed keys and timestamps aren't writable. Database lengths and unique indexes supply rules. The record title prefers `name`, `title`, `label`, `email`, then `slug`, before the first text column.
+A column that is neither an `Option` nor `#[default]` becomes a required field. The key, the timestamps and `deleted_at` aren't writable. The record title prefers `name`, `title`, `label`, `email`, then `slug`, before the first text column.
+
+The table adds what the Rust types don't say:
+
+- **Length.** A `varchar(n)` or `char(n)` column gives its text input `max_length(n)`. PostgreSQL names them `character varying(n)` and `character(n)`; SQLite's `varchar` keeps no length, so its fields have none.
+- **Unique values.** A unique index on the column alone gives its text or number input `unique()`. The primary key and an index over several columns, such as `(customer_id, email)`, give none.
+- **Long text.** A `text` column, or MySQL's and MariaDB's `mediumtext` and `longtext`, gets a `Textarea`, and the list leaves it out.
 
 | Model data | Generated form | Generated list |
 |---|---|---|
-| Text | Text input, email input or textarea for long text | Searchable text; long text omitted. |
-| Boolean | Toggle | Boolean icon and ternary filter. |
-| Date/time | Date-time or time picker | Formatted sortable text. |
-| Integer or float | Numeric text input | Numeric sortable text. |
-| String list | Tags input | Badges. |
-| Enum | Select | Labelled badges and select filter. |
+| `String` | Text input, an email input for `email`, or a textarea for long text | Sortable, searchable text; long text omitted. |
+| `bool` | Toggle | Boolean icon and ternary filter. |
+| `Timestamp` or `Date` | Date-time picker | Formatted, sortable text. |
+| `Time` | Time picker | Sortable text. |
+| Integer or float | Text input | Numeric, sortable text. |
+| `Json<Vec<String>>` | Tags input | Badges. |
+| Enum | Select of its options | Labelled badges and a select filter. |
+| `Json<Vec<E>>` of a `HasOptions` enum | Checkbox list of its options, or a multiple select past six options | Omitted. |
+| `Json<BTreeMap<String, String>>` | Key-value field | Omitted. |
+| `Value` named `body`, `content`, `description`, `intro`, `summary` or `bio` | Rich editor | Omitted. |
 | Belongs-to key | Relationship select | Relationship filter. |
-| Password hash | Password input, required on Create | Omitted. |
-| Supported JSON | Checkbox list, rich editor or key-value field | Depends on its contents. |
+| `PasswordHash` | Password input, required on Create | Omitted. |
 
-Unsupported data types are reported. Configure `Decimal` prices with compatible fields and money columns yourself. Without `--generate`, form and table builders start empty.
+The command names each column it writes no field for, with what to do: a list of a struct, such as `Customer::addresses`, takes a `Repeater` you write; a list of an enum without `HasOptions` gets its field once the enum derives it; and other JSON, such as a map's coordinates, takes the field that edits it. Without `--generate`, the form and table builders start empty.
 
 ## Register and open the resource
 
@@ -139,11 +161,11 @@ Generate resources for all models lacking one:
 laravel make:halogen-resource --all --generate
 ```
 
-`--all` reports skipped models and route collisions. It can't accompany a model argument, `--path` or `--record-title-attribute`.
+`--all` reads each model's table as a single resource does, and reports the models it skipped and the slugs that collide with the panel's own routes. It can't accompany a model argument, `--path` or `--record-title-attribute`.
 
 | Flag | Purpose |
 |---|---|
-| `--generate`, `-G` | Populate components and write tests. |
+| `--generate`, `-G` | Choose the components from the model and its table, and write tests. |
 | `--record-title-attribute email` | Select the title column. |
 | `--view` | Add a separate view policy ability. |
 | `--simple` | Create and edit in list modals. |
@@ -181,17 +203,21 @@ src/admin/resources/customers.rs already exists. Pass --force to overwrite it.
 
 Use `--force` only when replacing the reported files is intended.
 
+### Fields without lengths or unique checks
+
+When the database has no table for the model, or the command can't read it, the command says so and writes the fields from the Rust types alone, without lengths, unique checks or textareas. Run the migration, check the connection's `DATABASE_URL`, then generate again with `--force`.
+
 ### Unsupported column
 
 ```text
 No form field for `price`: Halogen can't edit its type yet, so add one by hand if you need it.
 ```
 
-Choose components that accept the model's column type.
-
+Choose components that accept the model's column type, such as a `TextInput` with `money()` for a `Decimal`.
 
 ## See also
 
 - Reference: [Console commands](../reference/commands.md)
+- How-to: [Customize the generators](../extending/generators.md)
 - Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)
