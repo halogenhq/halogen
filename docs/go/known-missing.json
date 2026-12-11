@@ -673,7 +673,8 @@
     },
     {
       "page": "resources/linking",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "resources have no URL helpers, such as a record's URL in a panel or a create URL with values filled in (T70.45)"
     },
     {
       "page": "resources/list-page",
@@ -693,7 +694,8 @@
     },
     {
       "page": "resources/relation-managers",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "relation managers have no rules, mutations, locks, version checks, notifications or replaced writes, and Go Shop has no suppliers for its attach samples (T70.11)"
     },
     {
       "page": "resources/replacing-writes",
@@ -738,7 +740,8 @@
     },
     {
       "page": "tables/column-basics",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "columns have no card setters, Grow, WrapHeader, URLFunc, URLToRelated, vertical alignment or nulls ordering (T70.10)"
     },
     {
       "page": "tables/custom-data",
@@ -746,7 +749,8 @@
     },
     {
       "page": "tables/date-filter",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "its samples read a Placed date filter on Go Shop's orders, which their table doesn't have"
     },
     {
       "page": "tables/editable-cells",
@@ -754,11 +758,13 @@
     },
     {
       "page": "tables/empty-state",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "tables have no EmptyStateAction and no custom empty state (T70.10, render hooks with T70.15)"
     },
     {
       "page": "tables/filter-basics",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "filters have no Name or AlwaysVisible setter, and a hidden column doesn't take its filters (T70.10)"
     },
     {
       "page": "tables/filter-layout",
@@ -770,7 +776,8 @@
     },
     {
       "page": "tables/icon-column",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "IconColumn has no ColorFunc, IconFunc, TooltipFunc or icon sizes (T70.10)"
     },
     {
       "page": "tables/image-column",
@@ -798,7 +805,8 @@
     },
     {
       "page": "tables/relationship-columns",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "its samples read Go Shop's categories' ProductsCount and customers' OrdersCount, which its models don't have"
     },
     {
       "page": "tables/reordering",
@@ -818,7 +826,8 @@
     },
     {
       "page": "tables/select-filter",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "SelectFilter has no EnumOptions, QueryFunc for relationship choices or OptionLabelFunc (T70.10)"
     },
     {
       "page": "tables/sort",
@@ -834,11 +843,13 @@
     },
     {
       "page": "tables/text-column",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "TextColumn has no Action, ColorFunc, DescriptionFunc, IconFunc, TooltipFunc, SearchableIndividually, WithoutGlobalSearch, WithoutSearchFolding, WithoutClick, collation or TextSize (T70.10)"
     },
     {
       "page": "tables/text-formatting",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "TextColumn has no Bulleted, Separator, ExpandableLimitedList, HTML, DivideBy, date styles or date tooltips (T70.10)"
     },
     {
       "page": "tables/text-input-column",
@@ -890,7 +901,8 @@
     },
     {
       "page": "testing/authorization",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "halogentest has no schema snapshot per role, as Rust's assert_schema_snapshot (T70.24)"
     },
     {
       "page": "testing/browser-tests",

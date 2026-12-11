@@ -60,7 +60,7 @@ A resource's writes run between its hooks. `MutateBeforeFill` changes the values
 
 Each Halogen concept has one name in every language, and Go spells the grammar around it as Effective Go and Laravel for Go do:
 
-- **Packages** mirror the Rust modules, each a short lowercase word: `halogen` (the panel, the resource, the capability interfaces, the naming rule and the shared enums), `form`, `table`, and as Go parity ports them `entries`, `action`, `widgets`, `export` and `imports`, beside `schema`, `react`, `lang` and `halogentest`.
+- **Packages** mirror the Rust modules, each a short lowercase word: `halogen` (the panel, the resource, the capability interfaces, the naming rule and the shared enums), `form`, `table` and `action`, and as Go parity ports them `entries`, `widgets`, `export` and `imports`, beside `schema`, `react`, `lang` and `halogentest`.
 - **Constructors** are `NewX` in their area's package and return `*X`, whose type keeps the concept's name: `form.NewTextInput(&p.Name)` returns a `*form.TextInput`, and `halogen.NewPanel` a `*halogen.Panel`. Builders chain through pointer receivers that return the same pointer.
 - **Setters** are named by what they take, in one family per setting: `X(value)` or `X()` for a flag, `WithoutX()` to turn off a default, `XOn(halogen.OperationEdit)`, `XWhen(expression)` for an expression evaluated in the browser and on the server, `XFunc(func)` for a function the server runs, `XFor(ability)` for a policy ability and `XFrom(size)` for a container size. No setter takes a `bool`. A builder's setter owns the concept's name, so an interface that reads the value does so through another method, such as `Labels()`.
 - **Callbacks** for a moment are `OnX`, `BeforeX` or `AfterX`. A callback that does I/O or reads the request takes `ctx context.Context` first and returns an `error`; a formatter over the record takes neither.
@@ -71,17 +71,18 @@ Each Halogen concept has one name in every language, and Go spells the grammar a
 | Path | Contents |
 |---|---|
 | `go.mod` | The module `halogenhq.dev/halogen`, on Go 1.27 and `go.laravel.com` at the lowest version it supports |
-| `*.go` | The package `halogen`: the panel, its middleware stack, routes, tenants and pages, the resource with its writes, hooks and capability interfaces, the renderer interface, toasts, events and the naming rule |
+| `*.go` | The package `halogen`: the panel, its middleware stack, routes, tenants and pages, the resource with its writes, hooks, action runs, relation managers and capability interfaces, the renderer interface, toasts, events and the naming rule |
 | `views/` | The panel's root view, embedded |
 | `form/`, `table/` | The form's fields and layouts, and the table's columns, filters and tabs |
-| `internal/` | What the packages share and keep to themselves: resolving a probe's field pointers to columns, the bound form and table, field access and states, the grid and Markdown |
+| `action/` | The actions as Go types: record, bulk, form, URL and client actions, groups, the built-in actions and the actions of a relation manager |
+| `internal/` | What the packages share and keep to themselves: resolving a probe's field pointers to columns, the bound form and table, field access and states, the validation of a form's input, the grid and Markdown |
 | `i18n/` | The catalogs per locale, from the panel and the host |
 | `console/` | The `make:halogen-*` and `halogen:*` commands |
 | `schema/` | The contract's types on `encoding/json/v2`, with `schema.Nullable[T]` for a field that may be absent or `null`, and the contract suite |
 | `schema/contract/v1` | The contract, a copy of the repository's `contract/v1` that the package embeds |
 | `react/` | The React renderer, whose `dist/` is a copy of the bundle that `packages/react` builds, embedded with `//go:embed all:dist` |
 | `lang/` | The `en` catalog, a copy of `packages/core/lang/en.json`, embedded |
-| `halogentest/` | The test kit: the HTTP case runner over `conformance/http`, the builder parity runner with Go's declarations in `parity/`, the smoke test of a resource, the write and security events' assertions, and the contract's validation of every response a test reads |
+| `halogentest/` | The test kit: the HTTP case runner over `conformance/http`, the builder parity runner with Go's declarations in `parity/`, the smoke test of a resource, the action calls, the table, form page and relation manager assertions, the write, security and action events' assertions, and the contract's validation of every response a test reads |
 | `examples/shop/` | Go Shop, a module of its own with `replace halogenhq.dev/halogen => ../..`, so it stays out of this module's zip |
 | `examples/demo/` | The Forge in Go, a module of its own in the same way, which [its README](examples/demo/README.md) describes |
 | `tools/` | The tools module, with golangci-lint and govulncheck |
@@ -119,7 +120,7 @@ The Go edition runs the conformance suites that the Rust edition runs, from the 
 - **The contract suite** (`go test ./schema`) validates every corpus file and every presence case against the embedded contract with santhosh-tekuri/jsonschema v6, and round-trips each to equal JSON, so a field that may be absent or `null` keeps its three states.
 - **Builder parity** (`go test ./halogentest/parity`) builds each declaration of `conformance/parity/cases.json` that Go implements, through `halogentest.ReadParity`, and compares what it emits with the frozen corpus file. A case Go doesn't build yet has an entry for Go in `conformance/parity/known-missing.json`, with the phase that will build it.
 - **The naming rule** passes `conformance/vectors/names.json`, so a model's name gives the same slug and labels in both languages.
-- **The HTTP cases** run through `halogentest.ReadHTTPCases`, which acts as the seeded staff member of each case's role and validates every page and JSON response against the contract. The Forge in Go runs every case outside `smoke/`, and Go Shop runs Shop's smoke cases, `conformance/http/smoke`, on SQLite and PostgreSQL; each lists the cases it doesn't pass yet in its `known-missing.json`.
+- **The HTTP cases** run through `halogentest.ReadHTTPCases`, which acts as the seeded staff member of each case's role and validates every page and JSON response against the contract. The Forge in Go runs every case outside `smoke/` and lists each one that it doesn't pass yet, with its phase, in `examples/demo/tests/conformance/known-missing.json`. Go Shop runs Shop's smoke cases, `conformance/http/smoke`, on SQLite and PostgreSQL, and passes every one.
 - **The smoke test** of a resource, `halogentest.AssertResourceSmoke`, walks its list with each sort, filter and tab, its pages and its writes as a user whom its policy allows everything, and refuses each denied user what the policy denies them, checking every page against the contract.
 
 ## Versions
