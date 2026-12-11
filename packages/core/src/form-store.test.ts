@@ -12,6 +12,7 @@ import {
     keepLater,
     mergeConflict,
     mergeSaved,
+    movedPaths,
     numberValue,
     resolveForm,
     runTransform,
@@ -506,6 +507,98 @@ describe('withStateValue', () => {
         expect(withStateValue(fields, values, 'speakers.1.bio', 'x')).toBeUndefined();
         expect(withStateValue(fields, values, 'sections.0.title', 'x')).toBeUndefined();
         expect(withStateValue(fields, values, 'subtitle', 'x')).toBeUndefined();
+    });
+});
+
+describe("resolveForm over a list's items", () => {
+    const speakers = field('Repeater', {
+        name: 'speakers',
+        children: [
+            field('TextInput', { name: 'name' }),
+            field('TextInput', { name: 'role' }),
+            field('TextInput', { name: 'bio' }),
+        ],
+    } as Partial<FieldComponent>);
+    const sections = field('Builder', {
+        name: 'sections',
+        blocks: [
+            {
+                name: 'talk',
+                label: 'Talk',
+                children: [field('TextInput', { name: 'title' }), field('TextInput', { name: 'slides' })],
+            },
+        ],
+    } as Partial<FieldComponent>);
+    const values = {
+        speakers: [
+            { name: 'Ada', role: 'Host', bio: 'Engines' },
+            { name: 'Grace', role: 'Speaker', bio: 'Compilers' },
+        ],
+        sections: [{ type: 'talk', data: { title: 'Async Rust', slides: 'https://example.com/async.pdf' } }],
+    };
+
+    it("leaves out the fields of an item that a patch hides or disables, and keeps the other items' whole", () => {
+        const patches = {
+            'speakers.1.role': { disabled: true },
+            'speakers.1.bio': { hidden: true },
+            'sections.0.data.slides': { hidden: true },
+            'speakers.0.name': { required: true },
+        };
+        expect(resolveForm([speakers, sections], values, 'edit', patches).values).toEqual({
+            speakers: [{ name: 'Ada', role: 'Host', bio: 'Engines' }, { name: 'Grace' }],
+            sections: [{ type: 'talk', data: { title: 'Async Rust' } }],
+        });
+    });
+
+    it('submits the items as they are without a patch under them', () => {
+        expect(resolveForm([speakers, sections], values, 'edit', { title: { hidden: true } }).values).toEqual(values);
+    });
+});
+
+describe('movedPaths', () => {
+    const patches = {
+        'speakers.0.bio': { hidden: true },
+        'speakers.1.role': { disabled: true },
+        'speakers.1.talks.0.title': { required: true },
+        speakersNote: { hidden: true },
+        title: { hidden: true },
+    };
+
+    it('moves the entries of each item to its new index, as a reorder does', () => {
+        expect(movedPaths(patches, 'speakers', [1, 0])).toEqual({
+            'speakers.1.bio': { hidden: true },
+            'speakers.0.role': { disabled: true },
+            'speakers.0.talks.0.title': { required: true },
+            speakersNote: { hidden: true },
+            title: { hidden: true },
+        });
+    });
+
+    it('moves the entries of the items after an insert, and gives the new item none', () => {
+        expect(movedPaths(patches, 'speakers', [0, -1, 1])).toEqual({
+            'speakers.0.bio': { hidden: true },
+            'speakers.2.role': { disabled: true },
+            'speakers.2.talks.0.title': { required: true },
+            speakersNote: { hidden: true },
+            title: { hidden: true },
+        });
+    });
+
+    it('drops the entries of a deleted item, and moves those of the items after it', () => {
+        expect(movedPaths(patches, 'speakers', [1])).toEqual({
+            'speakers.0.role': { disabled: true },
+            'speakers.0.talks.0.title': { required: true },
+            speakersNote: { hidden: true },
+            title: { hidden: true },
+        });
+    });
+
+    it("moves the entries of a list in an item's block by the list's whole path", () => {
+        const nested = { 'sections.2.data.speakers.0.bio': { hidden: true }, 'sections.0.data.title': {} };
+        expect(movedPaths(nested, 'sections.2.data.speakers', [-1, 0])).toEqual({
+            'sections.2.data.speakers.1.bio': { hidden: true },
+            'sections.0.data.title': {},
+        });
     });
 });
 

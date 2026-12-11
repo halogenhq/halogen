@@ -71,6 +71,7 @@ export function RepeaterField(props: Props) {
     const full = maxItems != null && items.length >= maxItems;
     const can = listAbilities(component, disabled, full);
     const edit = listEdits(items, keys, (next, nextKeys) => {
+        store.moveItems(component.name, nextKeys.map((key) => keys.indexOf(key)));
         setKeys(nextKeys);
         onChange(next);
     });

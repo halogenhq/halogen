@@ -63,6 +63,12 @@ export type FormStore = {
     updateState?: (name: string, wait?: number) => void;
     /** Sends the change of the live field `name` that waits, if one does. */
     flushState?: (name: string) => void;
+    /**
+     * Tells the store that the items of the list field `list` moved, as a reorder, an insert, a clone or a delete
+     * does: the item at each index `i` is the one that was at `from[i]`, or a new one at `-1`. The `patches` under the
+     * list's items follow them (see `movedPaths`), and so does what an answer to a request sent before says of them.
+     */
+    moveItems: (list: string, from: number[]) => void;
     /** The values the form would submit now, which the conditions of a layout or a callout read. */
     submitted: FormStoreValues;
     /** The server's errors, and the error of each field whose conditions never settle. */
@@ -319,7 +325,9 @@ function same(a: unknown, b: unknown) {
 /**
  * The fields' states over `values` on `operation`'s page, and the values the form submits with them: a field that is
  * locked there, or that conditions or the live fields' `patches` hide or disable, submits nothing, as the server
- * ignores it. A patch adds to what the conditions make of a field: it hides, requires or disables it on top of them.
+ * ignores it, and neither does a field of a list's item that a patch hides or disables by its path, as
+ * `speakers.1.role`. A patch adds to what the conditions make of a field: it hides, requires or disables it on top of
+ * them.
  */
 export function resolveForm(
     fields: FormField[],
@@ -330,8 +338,9 @@ export function resolveForm(
     const locked = fields
         .filter((field) => isLocked(field, operation) || patches[field.name]?.hidden || patches[field.name]?.disabled)
         .map(({ name }) => name);
+    const shown = withoutPatchedItemFields(fields, values, operation, patches);
     const resolved = resolveFields(fields, (excluded) => {
-        const submitted = { ...values };
+        const submitted = { ...shown };
         for (const name of [...locked, ...excluded]) delete submitted[name];
         return submitted;
     });
@@ -393,6 +402,61 @@ export function itemPatches(patches: Record<string, FieldPatch>, path: string): 
         Object.entries(patches).flatMap(([key, patch]) =>
             key.startsWith(prefix) ? [[key.slice(prefix.length), patch]] : [],
         ),
+    );
+}
+
+/**
+ * `values` without the fields of its lists' items that `patches` hide or disable by their paths, as `speakers.1.role`
+ * or a block's `sections.2.data.title`, deeper for a list in the items.
+ */
+function withoutPatchedItemFields(
+    fields: FormField[],
+    values: FormStoreValues,
+    operation: Operation,
+    patches: Record<string, FieldPatch>,
+): FormStoreValues {
+    if (!Object.keys(patches).some((path) => path.includes('.'))) return values;
+    const shown = { ...values };
+    for (const field of fields) {
+        const list = values[field.name];
+        if (!isBuiltin(field) || !Array.isArray(list)) continue;
+        const without = (children: AnyComponent[], item: FormStoreValues, path: string) => {
+            const own = itemPatches(patches, path);
+            const kept = withoutPatchedItemFields(shownFields(children, operation), item, operation, own);
+            return Object.fromEntries(
+                Object.entries(kept).filter(([name]) => !own[name]?.hidden && !own[name]?.disabled),
+            ) as FormStoreValues;
+        };
+        if (field.component === 'Repeater') {
+            shown[field.name] = list.map((item, index) =>
+                isObject(item) ? without(field.children, item, `${field.name}.${index}`) : item,
+            );
+        } else if (field.component === 'Builder') {
+            shown[field.name] = list.map((item, index) => {
+                if (!isObject(item) || !isObject(item.data)) return item;
+                const block = field.blocks.find(({ name }) => name === item.type);
+                return block ? { ...item, data: without(block.children, item.data, `${field.name}.${index}.data`) } : item;
+            });
+        }
+    }
+    return shown;
+}
+
+/**
+ * `entries`, keyed by paths in the form, after the items of the list at `list`, as `speakers` or
+ * `sections.2.data.speakers`, moved: the item at each index `i` is the one that was at `from[i]`, or a new one at `-1`.
+ * The entries under an item follow it to its new index, and those of an item that the list no longer holds go.
+ */
+export function movedPaths<T>(entries: Record<string, T>, list: string, from: number[]): Record<string, T> {
+    const prefix = `${list}.`;
+    const to = new Map(from.flatMap((old, index) => (old < 0 ? [] : [[old, index] as const])));
+    return Object.fromEntries(
+        Object.entries(entries).flatMap(([path, entry]): [string, T][] => {
+            if (!path.startsWith(prefix)) return [[path, entry]];
+            const [index, ...rest] = path.slice(prefix.length).split('.');
+            const moved = to.get(Number(index));
+            return moved === undefined ? [] : [[[`${list}.${moved}`, ...rest].join('.'), entry]];
+        }),
     );
 }
 

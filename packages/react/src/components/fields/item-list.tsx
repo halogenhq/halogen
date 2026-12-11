@@ -361,8 +361,9 @@ export function ItemButton({
  * under its path. Its fields `write` the item back into the list, with the values of the fields that derive theirs
  * from the one written and still follow it, as those whose value is the one they would derive. A disabled list
  * disables them all. A wizard among the children validates its steps' fields under their paths, such as
- * `members.0.name`, and a live field sends the form's state under its own, which the server answers by that path. The
- * list's extra item actions run on the item: they set its fields, or copy one of its values.
+ * `members.0.name`, and a live field sends the form's state under its own, which the server answers by that path, as
+ * a list among the children moves its items' patches under it. The list's extra item actions run on the item: they
+ * set its fields, or copy one of its values.
  */
 export function itemStore(
     store: FormStore,
@@ -401,6 +402,7 @@ export function itemStore(
         patches,
         updateState: updateState && ((name, wait) => updateState(prefix + name, wait)),
         flushState: flushState && ((name) => flushState(prefix + name)),
+        moveItems: (list, from) => store.moveItems(prefix + list, from),
         submitted: values,
         errors: { ...Object.fromEntries(unsettled.map((name) => [name, t('forms.unsettled')])), ...errors },
         setValue,
