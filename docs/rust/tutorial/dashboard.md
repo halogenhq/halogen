@@ -1,29 +1,27 @@
 ---
 title: Build the shop's dashboard
-description: Add 30-day statistics, a weekly revenue chart and an order-status chart to Shop's dashboard.
+description: Summarize scoped sales with comparison statistics, daily trends, weekly revenue and recent orders by status.
 type: tutorial
 related:
   - widgets/dashboards
   - widgets/stats
   - widgets/charts
-  - widgets/write-a-widget
-  - tutorial/tests
+  - testing/pages-and-widgets
 prerequisites:
   - tutorial/view-page
-  - widgets
 ---
 
-Fill the dashboard with the team's sales figures: revenue, orders, customer signups and average order value, followed by weekly revenue and order statuses. Each widget uses the resource's query scope for the signed-in user.
+Fill the home page with sales statistics and charts. The dashboard compares recent revenue, order counts and customer signups, then displays weekly revenue and orders by status.
 
-![Shop's dashboard with four statistics, daily sparklines, weekly revenue and orders by status](../../../art/dashboard-light.webp)
+![Shop's dashboard with four statistics, daily sparklines and two charts.](../../../art/dashboard-light.webp)
 
 ## Before you start
 
-Finish [Show an order](view-page.md), ending with order details and an items manager; keep the dashboard created in [Set up the shop](set-up.md).
+Finish [Show an order](view-page.md). Keep the empty ShopDashboard created during setup and the seeded sales records.
 
-## The dashboard shows 30-day statistics
+## The overview compares two periods
 
-Declare `pub mod widgets;` in `src/admin/mod.rs`. Write the overview widget:
+Declare `pub mod widgets;` in the admin module. Write and export the overview widget:
 
 ```rust,standalone_crate {title="src/admin/widgets/shop_overview.rs"}
 # use app::*;
@@ -116,7 +114,8 @@ fn daily(trend: &[TrendValue]) -> impl Iterator<Item = f64> {
 # fn main() {}
 ```
 
-Declare `mod shop_overview;` and export `ShopOverview` in `src/admin/widgets/mod.rs`. Register it on the dashboard with `eager()` so its figures arrive with the page:
+
+Declare `mod shop_overview;` and `pub use shop_overview::ShopOverview;` in `src/admin/widgets/mod.rs`. Register the overview on the dashboard:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -144,11 +143,14 @@ impl Dashboard for ShopDashboard {
 # fn main() {}
 ```
 
-Open `/admin`. Four cards show **Revenue**, **New orders**, **New customers** and **Average order**. Each compares the last 30 days with the preceding 30 days and draws a daily sparkline. The order queries exclude cancelled orders; customer signups use `Customer::created_at`.
 
-## Revenue appears by week
+Open `/admin`. Revenue, order count, signup count and average order compare the last 30 days with the preceding period. Sparklines use daily buckets. Order queries exclude Cancelled; signup queries count customers independently.
 
-Write the chart widget:
+The overview arrives eagerly with the page. Its queries use the widget context's resource scope, which matters when a later application restricts users or tenants.
+
+## Revenue appears in weekly buckets
+
+Write and export the revenue chart:
 
 ```rust,standalone_crate {title="src/admin/widgets/revenue_per_week.rs"}
 # use app::*;
@@ -191,7 +193,8 @@ impl Widget for RevenuePerWeek {
 # fn main() {}
 ```
 
-Declare `mod revenue_per_week;` and export `RevenuePerWeek` in the widgets module. Add it after the overview:
+
+Add `mod revenue_per_week;` and its public export. Replace the dashboard declaration with this complete registration:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -221,11 +224,12 @@ impl Dashboard for ShopDashboard {
 # fn main() {}
 ```
 
-Reload the dashboard and scroll to **Revenue per week**. The area chart loads when visible and shows 16 weekly buckets. Its vertical axis uses whole dollars; hover over a week to read its revenue. Cancelled orders contribute nothing to this chart.
 
-## The dashboard groups recent orders by status
+Scroll to **Revenue per week**. The area chart loads when visible and displays 16 weekly buckets with a USD axis. Cancelled orders contribute no revenue. The [charts reference](../widgets/charts.md) describes dataset and axis options.
 
-Write the status chart:
+## Recent orders appear by status
+
+Write and export the status chart:
 
 ```rust,standalone_crate {title="src/admin/widgets/orders_by_status.rs"}
 # use app::*;
@@ -267,7 +271,8 @@ impl Widget for OrdersByStatus {
 # fn main() {}
 ```
 
-Declare `mod orders_by_status;` and export `OrdersByStatus` in the widgets module. Complete the dashboard registration:
+
+Declare `mod orders_by_status;` and its public export, then complete the dashboard:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -298,16 +303,19 @@ impl Dashboard for ShopDashboard {
 # fn main() {}
 ```
 
-Reload `/admin`. **Orders by status** shows a slice for each status among orders placed in the last 30 days. The charts sit side by side on a wide screen and stack on a narrow screen. Ship a recent open order from the list and return: its count moves to **Shipped**.
 
-Log in as Sam. Both roles can list all of Shop's orders and customers, so they receive the same figures. Each chart loads its own data; an error appears in that widget's place while the other widgets remain visible.
+Reload `/admin`. **Orders by status** groups orders placed in the last 30 days. Ship a recent open order and revisit the dashboard to check that its status count moves.
+
+Both roles see the same figures because their resource scopes admit the same orders and customers. The chart's data request is separate from the overview; a widget failure is presented at that widget rather than requiring an unrelated chart to fail too.
+
+Keep aggregate query cost in mind as store history grows. Deferred rendering changes when work runs, while indexes and query design determine its database cost. [Performance](../concepts/performance.md) explains that distinction.
 
 ## What you built
 
-- A stats overview with 30-day comparisons and daily trends.
-- An area chart of revenue across 16 weeks.
-- A doughnut chart of recent orders by status.
-- A dashboard with scoped queries and separate widget loading.
+- A scoped overview with 30-day comparisons.
+- Daily trend sparklines for the overview.
+- A 16-week revenue chart.
+- Recent orders grouped by status with independent widget loading.
 
 ## Next
 
