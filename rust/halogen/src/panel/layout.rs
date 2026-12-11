@@ -32,12 +32,13 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     }
 
     /// Adds a link to the sidebar besides the resources', such as to a page of the application, or the
-    /// item of a resource or a page, [`NavigationItem::resource`] or [`NavigationItem::page`], in place
-    /// of the one that it adds itself, as to nest it under another with
-    /// [`parent_item`](NavigationItem::parent_item). The panel fails to boot when the item has no
-    /// [`url`](NavigationItem::url), when it names a resource or a page that the panel doesn't
-    /// register, or one that another item names, and when its parent isn't an item of the panel in
-    /// the same group, or is itself under another.
+    /// item of a resource, a page or the Activity page, [`NavigationItem::resource`],
+    /// [`NavigationItem::page`] or [`NavigationItem::activity`], in place of the one that it adds
+    /// itself, as to nest it under another with [`parent_item`](NavigationItem::parent_item) or put it
+    /// in a group. The panel fails to boot when the item has no [`url`](NavigationItem::url), when it
+    /// names a resource or a page that the panel doesn't register, or one that another item names,
+    /// when its parent isn't an item of the panel in the same group, or is itself under another, and
+    /// when it leads to an Activity page that the panel doesn't have, or that another item leads to.
     pub fn navigation_item(mut self, item: NavigationItem<U>) -> Self {
         if !item.has_url() {
             self.checks.problem(

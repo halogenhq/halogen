@@ -11,20 +11,23 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use laravel::auth::Authenticatable;
 use serde::Serialize;
 use serde_json::Value;
 
 use super::ActivityReach;
 use super::store::{ActivityQuery, StoredActivity, UserActivity};
 use super::timeline::{self, Narrowing, SECURITY, WRITES};
-use crate::Resource;
 use crate::http::PanelUser;
+use crate::http::handlers::activity;
 use crate::panel::AnyPanel;
 use crate::resource::key_segment;
 use crate::schema;
 use crate::table::{
     Constraint, DateFilter, Row, RowField, SelectFilter, SourcePage, SourceQuery, Table, TableSource, TextColumn,
 };
+use crate::tenancy::route_params_in;
+use crate::{Admin, PanelId, Resource};
 
 /// How many entries the source reads at a time while it fills a page.
 const CHUNK: u64 = 100;
@@ -141,6 +144,92 @@ async fn listed<'a, U: PanelUser>(panel: &'a AnyPanel<U>, user: &U) -> laravel::
         }
     }
     Ok(listed)
+}
+
+/// The URL of the panel's Activity page with the filters that it opens with, such as the entries of
+/// one staff member, which their View page links to:
+///
+/// ```ignore
+/// UrlAction::new("Activity").url_with(|member: &User| ActivityUrl::new().actor(member).url().ok())
+/// ```
+pub struct ActivityUrl<U: Authenticatable> {
+    actors: Vec<U::Id>,
+    record: Option<(String, String)>,
+}
+
+impl<U: Authenticatable> std::fmt::Debug for ActivityUrl<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ActivityUrl")
+            .field("record", &self.record)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<U: PanelUser> ActivityUrl<U> {
+    /// The page, as it opens by default.
+    pub fn new() -> Self {
+        Self {
+            actors: Vec::new(),
+            record: None,
+        }
+    }
+
+    /// Shows the entries of `user`, as the page's Actor filter does. Each call adds a user.
+    pub fn actor(mut self, user: &U) -> Self {
+        self.actors.push(user.auth_id());
+        self
+    }
+
+    /// Shows the entries of the record whose key is `key`, of the resource whose slug is `slug`, as
+    /// the record's timeline links to them.
+    pub(crate) fn record(mut self, slug: &str, key: &str) -> Self {
+        self.record = Some((slug.to_owned(), key.to_owned()));
+        self
+    }
+
+    /// The page's query string, with the brackets of its filters' keys left as they are.
+    pub(crate) fn query(&self) -> laravel::Result<String> {
+        let mut pairs = Vec::new();
+        for actor in &self.actors {
+            let key = super::key_text(&serde_json::to_value(actor)?);
+            pairs.push(format!("filter[user_id][]={}", key_segment(&key)));
+        }
+        if let Some((slug, key)) = &self.record {
+            pairs.push(format!("filter[resource][]={}", key_segment(slug)));
+            pairs.push(format!("search={}", key_segment(key)));
+        }
+        Ok(pairs.join("&"))
+    }
+
+    /// The page's absolute URL, in the panel that the request's tenant, if any, is a tenant of.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the panel has no Activity page.
+    pub fn url(self) -> laravel::Result<String> {
+        self.url_in::<Admin>()
+    }
+
+    /// The page's absolute URL in the panel `W`, as `ActivityUrl::new().actor(&member).url_in::<Write>()`.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the panel `W` has no Activity page.
+    pub fn url_in<W: PanelId>(self) -> laravel::Result<String> {
+        let page = laravel::url::route(activity::index::<U, W>, route_params_in::<W>())?;
+        let query = self.query()?;
+        Ok(match query.is_empty() {
+            true => page,
+            false => format!("{page}?{query}"),
+        })
+    }
+}
+
+impl<U: PanelUser> Default for ActivityUrl<U> {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 /// The log's entries for the Activity page, as one viewer may see them.
@@ -363,6 +452,34 @@ mod tests {
         assert!(!is_under(&entry(None), Some("forge")));
         assert!(is_under(&entry(Some("anvil")), None));
         assert!(is_under(&entry(None), None));
+    }
+
+    #[derive(Clone, Serialize)]
+    struct Member(&'static str);
+
+    impl Authenticatable for Member {
+        type Id = String;
+
+        fn auth_id(&self) -> String {
+            self.0.to_owned()
+        }
+
+        fn auth_password(&self) -> Option<&laravel::hash::PasswordHash> {
+            None
+        }
+
+        fn remember_token(&self) -> Option<&str> {
+            None
+        }
+    }
+
+    #[test]
+    fn the_url_presets_the_filters_with_their_brackets_as_they_are() {
+        let url = ActivityUrl::new().actor(&Member("01J9 Z")).actor(&Member("7"));
+        assert_eq!(url.query().unwrap(), "filter[user_id][]=01J9%20Z&filter[user_id][]=7");
+        let url = ActivityUrl::<Member>::new().record("posts", "a b/c");
+        assert_eq!(url.query().unwrap(), "filter[resource][]=posts&search=a%20b%2Fc");
+        assert_eq!(ActivityUrl::<Member>::new().query().unwrap(), "");
     }
 
     #[test]

@@ -101,10 +101,12 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     }
 
     /// Lists the [`activity_log`](Self::activity_log)'s entries on the panel's Activity page, at
-    /// `{panel}/activity`, with an item in the navigation, for the users whom `ability`, a policy
-    /// method without a record such as `AdminPolicy::view_activity`, allows. The page leaves out the
-    /// entries of the records that the user may not `view`. The panel fails to boot when it keeps no
-    /// activity log.
+    /// `{panel}/activity`, for the users whom `ability`, a policy method without a record such as
+    /// `AdminPolicy::view_activity`, allows. The page leaves out the entries of the records that the
+    /// user may not `view`. Its item follows the navigation's other items, in the group without a
+    /// label, unless [`NavigationItem::activity`](crate::NavigationItem::activity) places it, and
+    /// [`ActivityUrl`](crate::activity_log::ActivityUrl) links to it with its filters set. The panel
+    /// fails to boot when it keeps no activity log.
     pub fn activity_log_page<F, M>(mut self, ability: F) -> Self
     where
         F: Ability<U, (), M> + 'static,

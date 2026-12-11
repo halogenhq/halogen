@@ -9,7 +9,6 @@ related:
   - concepts/security
 prerequisites:
   - concepts/writes
-roadmap: [P53]
 ---
 
 Keep a record of who changed shop data and expose only the history each reader is authorized to see.
@@ -18,7 +17,7 @@ Read [The life of a write](../concepts/writes.md) before attaching the log. A re
 
 ## Define log storage
 
-`halogen:install --activity-log` generates the model and migration. Its storage attribute checks required columns and the optional user key at compilation:
+`halogen:install --activity-log` generates the model and migration. Its storage attribute checks the required columns and the optional user key at compilation:
 
 ```rust,standalone_crate {title="src/models/activity_entry.rs"}
 # use app::*;
@@ -48,7 +47,7 @@ pub struct ActivityEntry {
 # fn main() {}
 ```
 
-Entries store actor, panel, resource slug, primary key, event, bulk batch, tenant, changes and event time. The migration indexes record timelines, actors and batches. A deleted actor can leave a null user reference.
+Entries store the actor, panel, resource slug, primary key, event, bulk batch, tenant, changes and event time. The migration indexes record timelines, actors and batches. A deleted actor can leave a null user reference.
 
 ## Register storage and access
 
@@ -95,7 +94,7 @@ Write entries participate in the resource transaction. A rollback removes both d
 
 ## Authorize record history
 
-A timeline loads its first 20 entries when visible and more on scroll. The resource's optional `view_activity` ability controls access, defaulting to view:
+A timeline loads its first 20 entries when visible and more on scroll. The resource's optional `view_activity` ability controls access, defaulting to `view`:
 
 ```rust,standalone_crate {title="src/models/order.rs"}
 # use app::*;
@@ -115,17 +114,30 @@ impl OrderPolicy {
 # fn main() {}
 ```
 
-Changes are projected through fields visible to the reader, including restrictions applied after an entry was stored. Hidden fields contribute no historical values. Secret changes display **changed**, and long content can fold behind **Show the change**.
+Changes are projected through the fields visible to the reader, including restrictions applied after an entry was stored. Hidden fields contribute no historical values. Secret changes display **changed**, and long content can fold behind **Show the change**. A reader who may open the Activity page also finds a link from the timeline to the record's entries there.
 
 ## Expose the Activity page
 
 The page's ability controls its navigation item and route. Resource entries also require list access, record view and scope. Filters offer actors, resources, events and dates; record-key search uses the primary key. Default pages contain 25 entries, with 50 and 100 available and no total count.
 
-Place the Activity navigation item explicitly when needed:
+The page's item follows the panel's other items, in the group without a label. Place it in a group of yours with `NavigationItem::activity`:
 
-```rust,ignore {title="src/admin/mod.rs"}
+```rust,standalone_crate {title="src/admin/mod.rs"}
+# use app::*;
 use halogen::{NavigationItem, Panel};
 use halogen_react::React;
+# use laravel::auth::policy;
+
+use crate::admin::Department;
+use crate::models::{ActivityEntry, User};
+use crate::policies::AdminPolicy;
+# pub struct ActivityPolicy;
+# #[policy]
+# impl ActivityPolicy {
+#     pub fn view_activity(user: &User) -> bool {
+#         user.is_admin()
+#     }
+# }
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
@@ -134,9 +146,55 @@ pub fn panel() -> Panel<User> {
         .activity_log_page(ActivityPolicy::view_activity)
         .navigation_item(NavigationItem::activity().group(Department::Sales).sort(3))
 }
+# fn main() {}
 ```
 
-Reads scan chunks and apply record checks. Deep pages can scan preceding entries, so page number isn't a constant-cost offset. Non-record security entries are visible to anyone allowed onto Activity; restrict that ability accordingly.
+The item keeps the page's label, icon and ability unless it sets its own icon, group or sort, and it takes the place of the item that the panel adds. The panel fails to boot when the item has no page to lead to, or when another item leads there too:
+
+```text
+the navigation item `NavigationItem::activity()` leads to the Activity page, which the panel doesn't have: open it with `activity_log_page`
+two navigation items lead to the Activity page: keep one
+```
+
+Reads scan chunks and apply record checks. Deep pages can scan preceding entries, so a page number isn't a constant-cost offset. Non-record security entries are visible to anyone allowed onto Activity; restrict that ability accordingly.
+
+## Link to one member's entries
+
+`ActivityUrl` builds the page's URL with its filters set, such as the entries of one staff member:
+
+```rust,standalone_crate {title="src/admin/mod.rs"}
+# use app::*;
+use halogen::activity_log::ActivityUrl;
+use halogen::{Icon, NavigationItem, Panel};
+use halogen_react::React;
+# use laravel::auth::policy;
+
+use crate::models::{ActivityEntry, User};
+use crate::policies::AdminPolicy;
+# pub struct ActivityPolicy;
+# #[policy]
+# impl ActivityPolicy {
+#     pub fn view_activity(user: &User) -> bool {
+#         user.is_admin()
+#     }
+# }
+
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
+        .activity_log::<ActivityEntry>()
+        .activity_log_page(ActivityPolicy::view_activity)
+        .navigation_item(
+            NavigationItem::new("My changes")
+                .url_with(|user: &User| ActivityUrl::new().actor(user).url())
+                .icon(Icon::ScrollText)
+                .visible_for(ActivityPolicy::view_activity),
+        )
+}
+# fn main() {}
+```
+
+`actor` presets the page's Actor filter, and each call adds a user. `url` gives the page's absolute URL under the request's tenant, and `url_in::<W>()` the URL in the panel `W`; both fail when the panel has no Activity page. Show the link only to the users whom the page's ability allows, since the page answers anyone else with `403`. A record page links to a member's entries the same way, from a [URL action](../actions/url-actions.md) whose closure receives the member.
 
 ## Record background work
 
@@ -176,11 +234,11 @@ impl RequestProductIndex {
 # fn main() {}
 ```
 
-Dispatched jobs inherit hidden actor/panel context. Supply the tenant key too when the event belongs to a tenant. Existing records are checked through current scope and policy; deleted-record history relies on its stored tenant key for isolation.
+Dispatched jobs inherit the hidden actor and panel context. Supply the tenant key too when the event belongs to a tenant. Existing records are checked through the current scope and policy; a deleted record's history relies on its stored tenant key for isolation.
 
 ## Prune and verify history
 
-Without retention, entries remain indefinitely. A positive retention span limits them; invalid spans panic. Schedule pruning:
+Without retention, entries remain indefinitely. A positive retention span limits them; an invalid span panics. Schedule pruning:
 
 ```rust,standalone_crate {title="src/schedule.rs"}
 use laravel::schedule::{self, Schedule};
@@ -192,7 +250,7 @@ fn schedule(schedule: &mut Schedule) {
 # fn main() {}
 ```
 
-Pruning failures are reported while file cleanup continues, and the command returns failure. Assert stored event, actor and changes with the test kit:
+Pruning failures are reported while file cleanup continues, and the command returns failure. Assert the stored event, actor and changes with the test kit:
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -222,11 +280,11 @@ async fn a_new_country_is_in_the_orders_history(app: Application) -> laravel::Re
 }
 ```
 
-These assertions inspect stored changes before reader projection. Test timeline and Activity access separately so the log's existence doesn't imply unauthorized visibility.
-
+These assertions inspect stored changes before reader projection. Test timeline and Activity access separately, so that the log's existence doesn't imply unauthorized visibility.
 
 ## See also
 
 - Testing: [Test events, notifications and realtime](../testing/events-and-notifications.md)
+- How-to: [Organize the navigation](../panels/navigation.md)
 - Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

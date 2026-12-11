@@ -16,6 +16,9 @@ use crate::resource::BoxAbility;
 use crate::schema::{self, Icon};
 use crate::{HasLabel, Resource};
 
+/// The path of the panel's Activity page under the panel, or under its tenant.
+pub(super) const ACTIVITY_PATH: &str = "/activity";
+
 /// What tells this run of the application from the others, so that a deploy, which may change
 /// which items a user sees, sends each user's sidebar and user menu again.
 static RUN: LazyLock<u64> = LazyLock::new(|| RandomState::new().hash_one("halogen.navigation"));
@@ -186,6 +189,7 @@ async fn item_entry<U: PanelUser>(
         return Ok(None);
     }
     let entry = match item.registered() {
+        None if item.is_activity() => activity_entry(panel, user).await?,
         Some(registered) => match find(panel, registered.id) {
             Some(Found::Resource(resource)) => resource_entry(panel, user, resource, Some(registered.id)).await?,
             Some(Found::Page(page)) => page_entry(panel, user, page).await?,
@@ -278,19 +282,27 @@ pub(crate) async fn navigation<U: PanelUser>(
     for item in panel.navigation_items.iter().filter(|item| item.registered().is_none()) {
         entries.extend(item_entry(panel, user, item).await?);
     }
-    entries.extend(activity_entry(panel, user).await?);
+    if !panel.navigation_items.iter().any(NavigationItem::is_activity) {
+        entries.extend(activity_entry(panel, user).await?);
+    }
     Ok(group(&panel.navigation_groups, entries))
+}
+
+/// Whether the panel has an Activity page that `user` may open, or a guest when `user` is `None`,
+/// whom it is closed to.
+pub(super) async fn can_open_activity<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<bool> {
+    let (Some(ability), Some(user)) = (panel.activity_log.as_ref().and_then(|log| log.page.as_ref()), user) else {
+        return Ok(false);
+    };
+    Ok(ability.check(user).await?.allowed())
 }
 
 /// The item of the panel's Activity page, for the users whom its ability allows.
 async fn activity_entry<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<Option<Entry>> {
-    let (Some(ability), Some(user)) = (panel.activity_log.as_ref().and_then(|log| log.page.as_ref()), user) else {
-        return Ok(None);
-    };
-    if !ability.check(user).await?.allowed() {
+    if !can_open_activity(panel, user).await? {
         return Ok(None);
     }
-    let url = panel.url("/activity");
+    let url = panel.url(ACTIVITY_PATH);
     Ok(Some(Entry {
         group: None,
         target: None,
@@ -358,12 +370,24 @@ fn nest(entries: Vec<Entry>) -> Vec<Entry> {
 }
 
 /// What keeps the panel's navigation from showing as set: a shell whose parts leave each other no
-/// room, and an item that names a resource or a page that the panel doesn't register, or one that
+/// room, an item that names a resource or a page that the panel doesn't register, or one that
 /// another item names, or a parent that isn't an item of the panel in the item's group, or that is
-/// itself under another (see [`Panel::navigation_item`]).
+/// itself under another, and an Activity item of a panel without the page, or beside another (see
+/// [`Panel::navigation_item`]).
 pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = panel.shell.problems();
     let items = &panel.navigation_items;
+    let activity_items = items.iter().filter(|item| item.is_activity()).count();
+    if activity_items > 0 && panel.activity_log.as_ref().is_none_or(|log| log.page.is_none()) {
+        problems.push(
+            "the navigation item `NavigationItem::activity()` leads to the Activity page, which the panel doesn't \
+             have: open it with `activity_log_page`"
+                .to_owned(),
+        );
+    }
+    if activity_items > 1 {
+        problems.push("two navigation items lead to the Activity page: keep one".to_owned());
+    }
     for (index, item) in items.iter().enumerate() {
         if let Some(registered) = item.registered() {
             if find(panel, registered.id).is_none() {
@@ -382,9 +406,11 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
         let Some(parent) = item.parent else {
             continue;
         };
-        let name = item
-            .registered()
-            .map_or_else(|| item.label.text(), |registered| registered.name.to_owned());
+        let name = match item.registered() {
+            Some(registered) => registered.name.to_owned(),
+            None if item.is_activity() => "NavigationItem::activity()".to_owned(),
+            None => item.label.text(),
+        };
         if item.registered().is_some_and(|registered| registered.id == parent.id) {
             problems.push(format!("the navigation item `{name}` is its own parent"));
             continue;

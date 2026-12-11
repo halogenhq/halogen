@@ -1,7 +1,8 @@
 use halogen::action::{
     ActionGroup, Actions, BulkActionGroup, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, EditAction,
-    SaveSectionAction, ViewAction,
+    SaveSectionAction, UrlAction, ViewAction,
 };
+use halogen::activity_log::ActivityUrl;
 use halogen::entries::TextEntry;
 use halogen::form::{
     CheckboxList, FileUpload, FileVisibility, Form, FormData, Operation, Section, Select, Tab, Tabs, TextInput,
@@ -19,6 +20,7 @@ use crate::admin::pages::{AccessPage, ContactDetailsPage};
 use crate::admin::relation_managers::{PostsRelationManager, ReviewsRelationManager};
 use crate::invitations;
 use crate::models::{Category, Post, PostPolicy, Role, User, UserPolicy};
+use crate::policies::AdminPolicy;
 
 /// The zones that the magazine's staff work in away from the Hanoi newsroom, whose own zone is the
 /// panel's.
@@ -252,6 +254,18 @@ impl StaffResource {
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
         actions.group(BulkActionGroup::new().add::<DeleteBulkAction>())
+    }
+
+    /// Admins and the board read what a colleague changed on the Activity page, filtered by them.
+    fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+            .add_url(
+                UrlAction::new("Activity")
+                    .icon(Icon::Activity)
+                    .url_with(|member: &User| ActivityUrl::new().actor(member).url().ok())
+                    .visible_for(AdminPolicy::view_activity),
+            )
+            .add::<EditAction>()
     }
 
     /// A writer's posts and the posts they review, in tabs under the form; read-only on the View page.

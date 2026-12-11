@@ -170,6 +170,22 @@ fn an_item_under_a_parent_that_the_panel_does_not_register_is_a_problem() {
 }
 
 #[test]
+fn an_activity_item_needs_the_page_and_no_other_activity_item() {
+    let panel = Panel::new(crate::any_user::<User>).navigation_item(NavigationItem::activity());
+    let found = problems(&panel);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].contains("which the panel doesn't have: open it with `activity_log_page`"));
+    let twice = Panel::new(crate::any_user::<User>)
+        .navigation_item(NavigationItem::activity())
+        .navigation_item(NavigationItem::activity());
+    assert!(
+        problems(&twice)
+            .iter()
+            .any(|problem| problem == "two navigation items lead to the Activity page: keep one")
+    );
+}
+
+#[test]
 fn a_builder_group_added_twice_keeps_its_first_settings_and_both_items() {
     let builder = NavigationBuilder::<User>::new()
         .group(

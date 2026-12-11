@@ -1,6 +1,7 @@
-//! The sidebar: the magazine's four desks with their sorted items, the panel's own items, Categories
-//! under Posts (T50.7), the Website cluster's one item (T50.3), the resources left out of it, the items each role may see (T23.1), the
-//! Calendar's badge and the sidebar's collapsed state (T23.6).
+//! The sidebar: the magazine's four desks with their sorted items, the panel's own items, the Activity
+//! page's item under Administration (T53.5), Categories under Posts (T50.7), the Website cluster's one
+//! item (T50.3), the resources left out of it, the items each role may see (T23.1), the Calendar's
+//! badge and the sidebar's collapsed state (T23.6).
 
 use app::admin::resources::TagResource;
 use app::models::Role;
@@ -37,42 +38,44 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
     let dashboard = app.get("/admin/forge").acting_as_staff(&masthead.admin).await;
     let page = dashboard.assert_halogen();
 
-    // The Activity page's item takes no desk, so it leads the sidebar on its own.
+    // Admins and the board review the day's changes from the Administration desk.
     assert_eq!(
         sidebar(&page),
         json!([
-            [null, ["Activity"]],
             ["Newsroom", [["Posts", ["Categories"]], "New post", "Comments", "Media"]],
             ["Events", ["Meetups", "Venues", "Calendar"]],
             ["Audience", ["Overview", "Subscribers", "Issues"]],
-            ["Administration", ["Staff", "Website", "Analytics", "Search Console"]],
+            [
+                "Administration",
+                ["Staff", "Website", "Analytics", "Activity", "Search Console"]
+            ],
         ])
     );
-    page.equals(
-        "panel.navigation.0.items.0.url",
-        "http://localhost/admin/forge/activity",
-    )
-    .equals("panel.navigation.0.items.0.icon", "activity")
-    .equals("panel.navigation.1.icon", "newspaper")
-    .equals("panel.navigation.1.collapsible", true)
-    .equals("panel.navigation.2.collapsible", true)
-    .equals("panel.navigation.3.collapsible", true)
-    .missing("panel.navigation.3.collapsed")
-    .equals("panel.navigation.4.collapsible", true)
-    .equals("panel.navigation.4.collapsed", true)
-    .equals("panel.navigation.1.items.0.sort", 1)
-    .equals("panel.navigation.1.items.0.children.0.url", "/admin/forge/categories")
-    .equals("panel.navigation.1.items.0.children.0.icon", "folder")
-    .equals(
-        "panel.navigation.1.items.1.url",
-        "http://localhost/admin/forge/posts/create",
-    )
-    .missing("panel.navigation.1.items.1.shouldOpenUrlInNewTab")
-    .equals("panel.navigation.4.items.1.url", "/admin/forge/website")
-    .equals("panel.navigation.4.items.1.icon", "globe")
-    .equals("panel.navigation.4.items.2.url", "https://analytics.theforge.example")
-    .equals("panel.navigation.4.items.2.icon", "chart-line")
-    .equals("panel.navigation.4.items.2.shouldOpenUrlInNewTab", true);
+    page.equals("panel.navigation.0.icon", "newspaper")
+        .equals("panel.navigation.0.collapsible", true)
+        .equals("panel.navigation.1.collapsible", true)
+        .equals("panel.navigation.2.collapsible", true)
+        .missing("panel.navigation.2.collapsed")
+        .equals("panel.navigation.3.collapsible", true)
+        .equals("panel.navigation.3.collapsed", true)
+        .equals("panel.navigation.0.items.0.sort", 1)
+        .equals("panel.navigation.0.items.0.children.0.url", "/admin/forge/categories")
+        .equals("panel.navigation.0.items.0.children.0.icon", "folder")
+        .equals(
+            "panel.navigation.0.items.1.url",
+            "http://localhost/admin/forge/posts/create",
+        )
+        .missing("panel.navigation.0.items.1.shouldOpenUrlInNewTab")
+        .equals("panel.navigation.3.items.1.url", "/admin/forge/website")
+        .equals("panel.navigation.3.items.1.icon", "globe")
+        .equals("panel.navigation.3.items.2.url", "https://analytics.theforge.example")
+        .equals("panel.navigation.3.items.2.icon", "chart-line")
+        .equals("panel.navigation.3.items.2.shouldOpenUrlInNewTab", true)
+        .equals(
+            "panel.navigation.3.items.3.url",
+            "http://localhost/admin/forge/activity",
+        )
+        .equals("panel.navigation.3.items.3.icon", "activity");
     Ok(())
 }
 
