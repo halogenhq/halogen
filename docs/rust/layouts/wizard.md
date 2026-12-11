@@ -13,7 +13,7 @@ prerequisites:
 filament: Wizard
 ---
 
-`Wizard` splits a form into ordered steps. Each step is validated on the server before the next one opens, and the last step submits the whole form.
+`Wizard` splits a form into ordered steps. The server validates each step before the next one opens, and the last step submits the whole form.
 
 ## Usage
 
@@ -105,7 +105,7 @@ The open step is kept in `?step=`, under the key that the contract derives from 
 | [Placement](#placement) | `column_span / column_span_full / column_start / column_order` | Responsive values | Place the wizard. |
 | [Visibility](#visibility) | `hidden_on / visible_when / hidden_when / visible_for` | Operation, expression or ability | Skip hidden steps and restrict their fields. |
 
-Use [Field basics](../forms/field-basics.md) for the options of the fields inside, and [section visibility](section-and-fieldset.md#visibility) for the restrictions they take on.
+[Field basics](../forms/field-basics.md) covers the options of the fields inside, and [section visibility](section-and-fieldset.md#visibility) the restrictions they take on.
 
 ## Navigation
 
@@ -224,11 +224,11 @@ fn form(form: Form<Order>) -> Form<Order> {
 # fn main() {}
 ```
 
-What the hook sets and changes reaches the page as a live field's `after_state_updated` does (see [Live fields](../forms/live-fields.md)): the values of the fields the user may change, and how the page shows the fields they see. The page takes them before it opens the next step, and keeps a value the user typed since **Next** was pressed. Nothing is written: the final submit validates every field again.
+The hook's values and changes reach the page as a live field's `after_state_updated` does (see [Live fields](../forms/live-fields.md)): the values of the fields the user may change, and how the page shows the fields they see. The page takes them before it opens the next step, and keeps a value the user typed after pressing **Next**. Nothing is written: the final submit validates every field again.
 
 To fail the step, the hook returns an `InvalidInput` on the step's fields, such as `Err(InvalidInput::new().with("customer_id", "…").into())`, and the step shows it as it shows their rules' errors.
 
-The hook runs on the Precognition request that validates exactly the step's fields that the page shows the user, which is what **Next** sends. A step of one field whose live validation runs as the user leaves it runs the hook then as well. Only a resource's create and edit forms run it: the panel refuses to boot with one in an action's modal or a page's form. A hook that takes another user type than the panel's is a server error.
+The hook runs on the Precognition request that validates exactly the step's fields that the page shows the user, which is what **Next** sends. A step of one field whose live validation runs as the user leaves it runs the hook then as well. Only a resource's create and edit forms run it, on their own wizard: the panel refuses to boot with one in an action's modal, a page's form or the form of a repeater's or a builder's items. A hook that takes another user type than the panel's is a server error.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.after_validation).
 

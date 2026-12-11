@@ -290,8 +290,8 @@ impl<M: 'static> Step<dyn FormComponent<M>> {
     /// shows the user, which "Next" sends: a step of one field that validates as the user leaves it
     /// runs it then too. `hook` sets only the fields that the user may change, and the save
     /// validates every field again. Only the create and edit forms of a resource and a relation
-    /// manager run it: the panel refuses to boot with it in an action's modal or a page's form. A
-    /// user of another type than `hook` takes is a server error.
+    /// manager run it: the panel refuses to boot with it in an action's modal, a page's form or the
+    /// form of a list's items. A user of another type than `hook` takes is a server error.
     pub fn after_validation<U, F>(mut self, hook: F) -> Self
     where
         U: Send + Sync + 'static,

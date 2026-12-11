@@ -190,9 +190,10 @@ impl<M, I: 'static> Repeater<M, I> {
     ///
     /// When a field of the item form is `unique`, which only a model's column can be, or shows a
     /// form action, which runs on a form's own state, when it is a has-many repeater or a select
-    /// with option forms, which only a form's own fields can be, when its expressions read one
-    /// another in a cycle, or when it uploads files in the items of a has-many repeater, which are
-    /// records of their own, so that the panel fails to boot. Also
+    /// with option forms, which only a form's own fields can be, when a step of its wizard has an
+    /// [`after_validation`](crate::form::Step::after_validation), which only a form's own wizard
+    /// runs, when its expressions read one another in a cycle, or when it uploads files in the items
+    /// of a has-many repeater, which are records of their own, so that the panel fails to boot. Also
     /// when the repeater's [`table`](Self::table) has another number of columns than the form has
     /// components, or one of its [`extra_item_actions`](Self::extra_item_actions) names a field
     /// that the form doesn't hold.
@@ -601,8 +602,9 @@ fn is_has_many(field: &Field) -> bool {
 /// Panics, naming the field, when a field of `form`, the form that the `items` of a list fill, such
 /// as "`members` repeater's items", is one that only a form's own fields can be, such as `unique`,
 /// a has-many repeater or a select with option forms, when it shows a form action, which runs on
-/// the form's own state, or when its expressions read one another in a cycle, so that the panel
-/// fails to boot.
+/// the form's own state, when a step of its wizard has an `after_validation`, which only a form's
+/// own steps run, or when its expressions read one another in a cycle, so that the panel fails to
+/// boot.
 #[track_caller]
 pub(super) fn check_item_form<I: 'static>(form: &Form<I>, items: &str) {
     for item in form.fields() {
@@ -626,6 +628,12 @@ pub(super) fn check_item_form<I: 'static>(form: &Form<I>, items: &str) {
         panic!(
             "the {items} can't show the form action `{}`: only a form's own fields and components can",
             action.name()
+        );
+    }
+    if let Some(step) = form.steps().find(|step| step.after_validation_hook().is_some()) {
+        panic!(
+            "the {items} can't run the `after_validation` of the step `{}`: only a form's own wizard runs it",
+            step.label()
         );
     }
     if let Err(error) = form.check(&[]) {
@@ -1297,7 +1305,7 @@ mod tests {
     use super::*;
     use crate::action::InputField;
     use crate::action::input::decode_input;
-    use crate::form::{FileUpload, FormComponent, Select, TextInput, Toggle, field};
+    use crate::form::{FileUpload, FormComponent, FormState, Select, Step, TextInput, Toggle, Wizard, field};
     use crate::model_column::fixtures::Post;
 
     /// Runs a future that never waits, as validation without database rules doesn't.
@@ -1750,6 +1758,28 @@ mod tests {
         let _ = Repeater::<Post, Member>::new(Members).schema(|item| {
             item.components((TextInput::new(Member::NAME)
                 .suffix_client_action(crate::action::ClientAction::copy("Copy", Member::NAME)),))
+        });
+    }
+
+    async fn assign_role(state: &mut FormState<Member>, _: &()) -> laravel::Result<()> {
+        state.set(Member::ROLE, "Speaker".to_owned());
+        Ok(())
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "the `members` repeater's items can't run the `after_validation` of the step `Who`: only a form's \
+                    own wizard runs it"
+    )]
+    fn an_items_wizard_runs_no_after_validation() {
+        let _ = Repeater::<Post, Member>::new(Members).schema(|item| {
+            item.components((Wizard::new()
+                .step(
+                    Step::new("Who")
+                        .schema((TextInput::new(Member::NAME),))
+                        .after_validation(assign_role),
+                )
+                .step(Step::new("Role").schema((TextInput::new(Member::ROLE),))),))
         });
     }
 }
