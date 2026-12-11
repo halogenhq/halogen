@@ -336,11 +336,17 @@ type PublishInput struct {
 // since you opened it", publishing nothing.
 type Publish struct{}
 
-// Definition shows the action on the posts that aren't published yet.
+// Definition shows the action on the posts that aren't published yet, with
+// the headline that readers will see in its modal.
 func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *action.Definition[models.Post, PublishInput] {
 	return d.Icon("send").
 		Color(schema.ColorSuccess).
 		RequiresConfirmation().
+		ModalDescriptionFunc(func(post *models.Post) string {
+			return "Readers see “" + post.Title + "” on the website."
+		}).
+		// Alt and Shift with P, which a field's typing never presses.
+		KeyBindings(action.NewKeyBinding(action.KeyP).Alt().Shift()).
 		Schema(func(in *PublishInput) []form.Component {
 			return []form.Component{
 				form.NewDateTimePicker(&in.PublishedAt).

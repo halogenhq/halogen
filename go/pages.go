@@ -126,6 +126,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		page.Simple = new(true)
 		lazy["recordModal"] = pg.recordModal(r)
 	}
+	lazy["actionModal"] = pg.actionModal(r, recordView)
 
 	return render(pageIndex, page, lazy)
 }
@@ -198,6 +199,43 @@ func isForbidden(err error) bool {
 	var status interface{ StatusCode() int }
 
 	return errors.As(err, &status) && status.StatusCode() == http.StatusForbidden
+}
+
+// actionModal returns the prop of what the modal of the record action that
+// the query string's action names shows of the record that its record
+// names, which the page asks for as the modal opens, under the run's
+// authorization. On a record's page, a relation in the query string names
+// the manager whose row action it is, on a related record.
+func (pg *resourcePages[U]) actionModal(r *web.Request, page recordPage) *inertia.Prop {
+	query := r.URL.Query()
+	name, key, relation := query.Get("action"), query.Get("record"), query.Get(relationQuery)
+
+	return inertia.Optional(func(context.Context) (schema.ActionModal, error) {
+		actions := pg
+		if relation != "" {
+			mp, err := pg.bindManagerNamed(r, relation, page)
+			if err != nil {
+				return schema.ActionModal{}, err
+			}
+			actions = mp.resourcePages
+		}
+		action, ok := actions.recordAction(name)
+		if !ok || key == "" {
+			return schema.ActionModal{}, web.Errorf(http.StatusNotFound, "Not Found")
+		}
+		record, err := actions.resource.Find(r, key)
+		if err != nil {
+			return schema.ActionModal{}, err
+		}
+		if err := actions.offers(r, action, record); err != nil {
+			return schema.ActionModal{}, err
+		}
+		if action.Modal == nil {
+			return schema.ActionModal{}, nil
+		}
+
+		return action.Modal(r, record)
+	})
 }
 
 // recordModal returns the prop of a simple resource's modal: blank for a
@@ -377,6 +415,7 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	lazy["resource"] = resourceProp
+	lazy["actionModal"] = pg.actionModal(r, recordView)
 
 	return render(pageView, schema.ResourcesViewProps{
 		Record:                   attributes,
@@ -437,6 +476,7 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	lazy["resource"] = resourceProp
+	lazy["actionModal"] = pg.actionModal(r, recordEdit)
 
 	return render(pageEdit, schema.ResourcesEditProps{
 		Record:                   attributes,

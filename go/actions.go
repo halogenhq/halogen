@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"strings"
 	"sync"
 
 	"halogenhq.dev/halogen/i18n"
@@ -122,6 +123,7 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 			seen[action.Schema.Name] = true
 		}
 	}
+	problems = append(problems, r.keyBindingProblems()...)
 	r.actions.form = form.Actions
 	names := map[string]bool{}
 	for _, action := range form.Actions {
@@ -134,6 +136,96 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 		names[action.Schema.Name] = true
 		if action.User != nil && action.User != target.User {
 			problems = append(problems, fmt.Errorf("its form's %s action takes a %s, but the panel's user is a %s", action.Schema.Name, action.User, target.User))
+		}
+	}
+
+	return problems
+}
+
+// keyBindingProblems returns what is wrong with the key bindings of the
+// resource's pages: those of the list's record and header actions that
+// clash, those of its toolbar's bulk actions, which no shortcut runs since
+// they run on a selection, and those of each other page's header actions
+// that clash, the create and edit pages' taking their form's save.
+func (r *Resource[M, U]) keyBindingProblems() []error {
+	schemas := func(places ...actionPlace) []schema.Action {
+		var found []schema.Action
+		for _, place := range places {
+			for _, action := range bind.Actions(r.actions.bound[place]) {
+				found = append(found, action.Schema)
+			}
+		}
+		return found
+	}
+	problems := keyBindingClashes("list", append(schemas(placeRecord, placeIndexHeader), flatActions(r.declared.Table.HeaderActions)...), nil)
+	for _, action := range schemas(placeToolbar) {
+		if action.KeyBindings != nil {
+			problems = append(problems, fmt.Errorf("its toolbar's %s action has key bindings, which no shortcut runs: an action of the toolbar runs on the selected records, so remove them", action.Name))
+		}
+	}
+	for _, page := range []struct {
+		name  string
+		place actionPlace
+		taken map[string]string
+	}{
+		{"create page", placeCreateHeader, formSave},
+		{"edit page", placeEditHeader, formSave},
+		{"View page", placeViewHeader, nil},
+	} {
+		problems = append(problems, keyBindingClashes(page.name, schemas(page.place), page.taken)...)
+	}
+
+	return problems
+}
+
+// flatActions returns the actions of items, those of their groups included.
+func flatActions(items []schema.ActionItem) []schema.Action {
+	var actions []schema.Action
+	for _, item := range items {
+		switch {
+		case item.Action != nil:
+			actions = append(actions, *item.Action)
+		case item.Group != nil:
+			actions = append(actions, flatActions(item.Group.Group)...)
+		}
+	}
+
+	return actions
+}
+
+// panelKeyBindings are the panel's own shortcuts, which no action may take,
+// with what each does.
+var panelKeyBindings = map[string]string{"mod+k": "opens the command palette", "?": "opens the keyboard shortcuts sheet"}
+
+// formSave is the shortcut of the create and edit pages' save.
+var formSave = map[string]string{"mod+s": "saves the form"}
+
+// keyBindingClashes returns what is wrong with the key bindings of the
+// actions of one page: two actions that share one, one that the panel or
+// the page takes, and Enter without mod or alt, which would also press the
+// focused button.
+func keyBindingClashes(page string, actions []schema.Action, taken map[string]string) []error {
+	var problems []error
+	bound := map[string]string{}
+	for _, action := range actions {
+		if action.KeyBindings == nil {
+			continue
+		}
+		for _, binding := range strings.Fields(*action.KeyBindings) {
+			if strings.HasSuffix(binding, "enter") && !strings.Contains(binding, "mod+") && !strings.Contains(binding, "alt+") {
+				problems = append(problems, fmt.Errorf("its %s's %s action binds %s, which also presses the focused button: hold mod or alt with it, as in action.NewKeyBinding(action.KeyEnter).Primary()", page, action.Name, binding))
+			}
+			if what, ok := panelKeyBindings[binding]; ok {
+				problems = append(problems, fmt.Errorf("its %s's %s action binds %s, which %s: give it another key", page, action.Name, binding, what))
+			}
+			if what, ok := taken[binding]; ok {
+				problems = append(problems, fmt.Errorf("its %s's %s action binds %s, which %s: give it another key", page, action.Name, binding, what))
+			}
+			if other, ok := bound[binding]; ok {
+				problems = append(problems, fmt.Errorf("its %s's actions %s and %s both bind %s: give each its own", page, other, action.Name, binding))
+				continue
+			}
+			bound[binding] = action.Name
 		}
 	}
 

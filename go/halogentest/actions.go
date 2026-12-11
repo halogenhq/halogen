@@ -59,6 +59,20 @@ func CallResourceAction(browser *webtest.Client, resource, name string, input an
 	return browser.PostJSON(resource+"/actions/"+url.PathEscape(name), input)
 }
 
+// ActionModal returns what the modal of the record action named name shows
+// of the record whose route key is key, as the page at page, such as
+// /admin/posts or /admin/posts/5/edit, loads it as the modal opens: its
+// heading, its description and the input its fields start from.
+func ActionModal(t testing.TB, browser *webtest.Client, page, name, key string) schema.ActionModal {
+	t.Helper()
+	query := url.Values{"action": {name}, "record": {key}}
+	reloaded := browser.Get(page + "?" + query.Encode()).AssertOK().ReloadOnly("actionModal").AssertOK()
+	var modal schema.ActionModal
+	readPart(t, reloaded.Prop[any]("actionModal"), &modal)
+
+	return modal
+}
+
 // CallBulkAction runs the toolbar action named name of the resource whose
 // list is at resource, such as /admin/posts, on the records whose route
 // keys are keys, with input as the modal's values. The flash of the page

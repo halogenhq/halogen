@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/eventtest"
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
@@ -44,6 +45,44 @@ func TestAnEditorPublishesTheDraftAsTheirPageShowedIt(t *testing.T) {
 	}
 	halogentest.AssertActionEvent(t, events, func(e halogen.ActionRan) bool { return e.Action == "publish" && e.Key == "5" })
 	halogentest.AssertRecordActionHidden(t, editor.Get("/admin/forge/posts/5/edit").AssertOK(), "", "publish")
+}
+
+func TestPublishsModalNamesTheHeadlineThatReadersWillSee(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
+	editor := actAs(client.Client.NewBrowser(), "editor")
+	post := postWithID(t, ctx, 5)
+
+	page := editor.Get("/admin/forge/posts/5/edit").AssertOK()
+	publish := headerAction(t, page, "publish")
+	if publish["hasRecordModal"] != true || publish["keyBindings"] != "alt+shift+p" {
+		t.Errorf("Publish shows as %v", publish)
+	}
+	for _, at := range []string{"/admin/forge/posts", "/admin/forge/posts/5/edit"} {
+		modal := halogentest.ActionModal(t, editor, at, "publish", "5")
+		if modal.Description == nil || *modal.Description != "Readers see “"+post.Title+"” on the website." {
+			t.Errorf("Publish's modal on %s reads %v", at, modal.Description)
+		}
+	}
+
+	// The modal shows a record that offers the action alone.
+	contributor := actAs(client.Client.NewBrowser(), "contributor")
+	contributor.Get("/admin/forge/posts/2/edit?action=publish&record=2").AssertOK().ReloadOnly("actionModal").AssertForbidden()
+}
+
+// headerAction returns the action named name of the header of a record's
+// page.
+func headerAction(t *testing.T, page *webtest.Response, name string) map[string]any {
+	t.Helper()
+	for _, action := range page.Prop[[]map[string]any]("headerActions") {
+		if action["name"] == name {
+			return action
+		}
+	}
+	t.Fatalf("the page's header has no %s action", name)
+
+	return nil
 }
 
 func TestTheRowsOfferPublishToThoseWhoMayPublish(t *testing.T) {

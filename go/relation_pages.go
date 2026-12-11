@@ -107,7 +107,12 @@ func (pg *resourcePages[U]) relatedOf(r *web.Request, manager relationManaging) 
 // the record that its record names, as page authorizes it. An unknown
 // relation or record, and a manager that the owner hides, are a 404.
 func (pg *resourcePages[U]) bindManager(r *web.Request, page recordPage) (*managed[U], error) {
-	name := r.PathValue("relation")
+	return pg.bindManagerNamed(r, r.PathValue("relation"), page)
+}
+
+// bindManagerNamed returns the manager named name bound to the record of
+// the request's page, as bindManager does.
+func (pg *resourcePages[U]) bindManagerNamed(r *web.Request, name string, page recordPage) (*managed[U], error) {
 	at := slices.IndexFunc(pg.registeredManagers(), func(entry registeredManager) bool { return entry.manager.name() == name })
 	if at < 0 {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
