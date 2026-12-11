@@ -29,20 +29,21 @@ type Moment interface {
 type DateTimePicker struct {
 	field[*DateTimePicker]
 
-	withoutTime    bool
-	withoutSeconds bool
-	timezone       string
-	native         bool
-	prefixIcon     schema.Icon
-	suffixIcon     schema.Icon
-	minDate        *date.Date
-	maxDate        *date.Date
-	firstDay       *time.Weekday
-	disabledDates  []date.Date
-	focusedDate    *date.Date
-	keepOpen       bool
-	wallTime       bool
-	steps          steps
+	withoutTime   bool
+	seconds       *bool
+	timezone      string
+	native        bool
+	prefixIcon    schema.Icon
+	suffixIcon    schema.Icon
+	minDate       *date.Date
+	maxDate       *date.Date
+	firstDay      *time.Weekday
+	disabledDates []date.Date
+	focusedDate   *date.Date
+	keepOpen      bool
+	wallTime      bool
+	steps         steps
+	relative      []relative
 }
 
 // NewDateTimePicker returns a picker of the date and time of the column of
@@ -78,9 +79,24 @@ func (d *DateTimePicker) WithoutTime() *DateTimePicker {
 
 // WithoutSeconds picks hours and minutes alone.
 func (d *DateTimePicker) WithoutSeconds() *DateTimePicker {
-	d.withoutSeconds = true
+	d.seconds = new(false)
 
 	return d
+}
+
+// Seconds picks the seconds too, even when the panel's FormDefaults leave
+// them out, which they don't unless set.
+func (d *DateTimePicker) Seconds() *DateTimePicker {
+	d.seconds = new(true)
+
+	return d
+}
+
+// followsSeconds reports whether the panel's FormDefaults decide whether the
+// picker shows its seconds, as they do when neither the picker nor its
+// steps say.
+func (d *DateTimePicker) followsSeconds() bool {
+	return !d.withoutTime && d.seconds == nil && !d.steps.isSet()
 }
 
 // Timezone shows the instant in the IANA time zone zone, such as
@@ -205,6 +221,64 @@ func (d *DateTimePicker) SecondsStep(step int) *DateTimePicker {
 	return d
 }
 
+// AfterDate requires a value after date, read when the form validates:
+// RelativeDateToday takes a later day, and RelativeDateNow a later moment:
+//
+//	form.NewDateTimePicker(&i.SendsAt).AfterDate(form.RelativeDateNow)
+//
+// Today is today in the picker's Timezone, or else in the request's, and a
+// wall time compares with the time it is there now.
+func (d *DateTimePicker) AfterDate(date RelativeDate) *DateTimePicker {
+	d.relative = append(d.relative, relative{after: true, date: date})
+
+	return d
+}
+
+// BeforeDate requires a value before date, as AfterDate requires one after
+// it.
+func (d *DateTimePicker) BeforeDate(date RelativeDate) *DateTimePicker {
+	d.relative = append(d.relative, relative{date: date})
+
+	return d
+}
+
+// After requires a moment after other's field's, a picker of the same form
+// over the same kind of moment:
+//
+//	form.NewDateTimePicker(&e.EndsAt).After(&e.StartsAt)
+func (d *DateTimePicker) After[V Moment](other *V) *DateTimePicker {
+	return d.datedWith(other, rule.After)
+}
+
+// AfterOrEqual requires a moment after or equal to other's field's.
+func (d *DateTimePicker) AfterOrEqual[V Moment](other *V) *DateTimePicker {
+	return d.datedWith(other, rule.AfterOrEqual)
+}
+
+// Before requires a moment before other's field's.
+func (d *DateTimePicker) Before[V Moment](other *V) *DateTimePicker {
+	return d.datedWith(other, rule.Before)
+}
+
+// BeforeOrEqual requires a moment before or equal to other's field's.
+func (d *DateTimePicker) BeforeOrEqual[V Moment](other *V) *DateTimePicker {
+	return d.datedWith(other, rule.BeforeOrEqual)
+}
+
+// datedWith adds the rule that compare gives over other's field once other
+// resolves to its column.
+func (d *DateTimePicker) datedWith(other any, compare func(other any) rule.Check) *DateTimePicker {
+	d.columnRules = append(d.columnRules, func(probe *bind.Probe) (validation.Rule, error) {
+		column, err := probe.Resolve(other)
+		if err != nil {
+			return nil, err
+		}
+		return compare(other).ResolveField(func(any) string { return column.Column }), nil
+	})
+
+	return d
+}
+
 // Default sets the value the create page starts with, a value of the
 // field's column, which a create also writes when the request leaves the
 // field out.
@@ -260,6 +334,15 @@ func (d *DateTimePicker) bind(probe *bind.Probe) (schema.Component, []bind.Input
 	if d.steps.isSet() && !d.withoutTime {
 		own = append(own, onSteps{steps: d.steps, zone: zone})
 	}
+	var shown *time.Location
+	if d.timezone != "" {
+		shown = zone
+	}
+	for _, relative := range d.relative {
+		relative.read, relative.shown = zone, shown
+		relative.day, relative.wall = calendar || d.withoutTime, d.wallTime
+		own = append(own, relative)
+	}
 	resolved, err := d.resolve(probe, own...)
 	if err != nil {
 		return schema.Component{}, nil, err
@@ -278,7 +361,7 @@ func (d *DateTimePicker) bind(probe *bind.Probe) (schema.Component, []bind.Input
 	if d.withoutTime {
 		picker.WithoutTime = new(true)
 	}
-	if !d.withoutTime && !d.steps.showsSeconds(d.withoutSeconds) {
+	if !d.withoutTime && !d.steps.showsSeconds(d.seconds != nil && !*d.seconds) {
 		picker.WithoutSeconds = new(true)
 	}
 	if d.wallTime {
@@ -400,6 +483,90 @@ func (d *DateTimePicker) bounds(calendar bool) []validation.Rule {
 	}
 
 	return rules
+}
+
+// RelativeDate is a moment that a picker's AfterDate and BeforeDate compare
+// its value with as the form validates it.
+type RelativeDate int
+
+const (
+	// RelativeDateToday is today: a value after it is on a later day, and one
+	// before it on an earlier day.
+	RelativeDateToday RelativeDate = iota + 1
+	// RelativeDateNow is the current moment, as Laravel's after:now reads it:
+	// a value after it is a moment to come, and a date is its midnight.
+	RelativeDateNow
+)
+
+// relative is the rule of a picker's AfterDate or BeforeDate. Laravel for
+// Go's AfterToday reads today in UTC and has no rule for the current
+// moment, so it reads the application's clock itself, in the zone that the
+// picker shows. A value that is no moment is left for the picker's other
+// rules.
+type relative struct {
+	after bool
+	date  RelativeDate
+	// read is the zone that the value is read in, nil for the request's,
+	// and shown the zone whose today and now it compares with, nil for the
+	// request's.
+	read, shown *time.Location
+	// day is whether the picker picks a date alone, and wall whether it
+	// picks a wall time.
+	day, wall bool
+}
+
+// Validate fails on a value on the wrong side of the rule's date.
+func (r relative) Validate(ctx context.Context, field validation.Field) error {
+	at, ok := momentOf(field.Value, zoneOf(ctx, r.read))
+	if !ok || !at.hasDay {
+		return nil
+	}
+	now := date.Now(ctx)
+	here := now.In(zoneOf(ctx, r.shown))
+	today := date.Of(here)
+	var order int
+	switch {
+	case r.day || !at.hasTime:
+		order = compareDays(at.day, today)
+		// A day's midnight is never now: today's has passed, and a later
+		// day's is to come.
+		if r.date == RelativeDateNow && order == 0 {
+			order = -1
+		}
+	case r.date == RelativeDateToday && r.wall:
+		order = compareDays(at.day, today)
+	case r.date == RelativeDateToday:
+		order = compareDays(date.Of(at.clock.In(zoneOf(ctx, r.shown))), today)
+	case r.wall:
+		order = at.clock.Compare(time.Date(here.Year(), here.Month(), here.Day(), here.Hour(), here.Minute(), here.Second(), here.Nanosecond(), time.UTC))
+	default:
+		order = at.clock.Compare(now)
+	}
+	if (r.after && order > 0) || (!r.after && order < 0) {
+		return nil
+	}
+	name, message := RuleKindAfterDate, "The :attribute field must be a date after :date."
+	if !r.after {
+		name, message = RuleKindBeforeDate, "The :attribute field must be a date before :date."
+	}
+	words := "today"
+	if r.date == RelativeDateNow {
+		words = "now"
+	}
+
+	return &validation.Failure{Rule: string(name), Message: message, Replace: map[string]string{"date": words}}
+}
+
+// compareDays returns -1, 0 or 1 as a is before, on or after b.
+func compareDays(a, b date.Date) int {
+	switch {
+	case a.Before(b):
+		return -1
+	case a.After(b):
+		return 1
+	}
+
+	return 0
 }
 
 // requestDayRule compares an instant with the first instant of day in the

@@ -1,6 +1,7 @@
 package form_test
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"reflect"
@@ -187,7 +188,11 @@ func TestSeparatedTagsAreWrittenAsTextAndReadAsTags(t *testing.T) {
 		return form.New(form.NewSeparatedTagsInput(&i.Keywords, ","))
 	}).Inputs[0]
 	column := reflect.New(reflect.TypeFor[*string]()).Elem()
-	if err := input.Dehydrate(reflect.ValueOf([]string{" async ", "", "traits"}), column); err != nil {
+	var tags []string
+	for _, tag := range []string{" async ", " ", "traits"} {
+		tags = append(tags, input.Clean(context.Background(), tag).(string))
+	}
+	if err := input.Dehydrate(reflect.ValueOf(tags), column); err != nil {
 		t.Fatal(err)
 	}
 	if got := column.Interface().(*string); got == nil || *got != "async,traits" {
@@ -259,5 +264,43 @@ func TestPairsAndListsInAJSONColumnBindAsTheirValues(t *testing.T) {
 	}
 	if got := messages(t, bound.Inputs[1], []string{"web", "print", "radio"}); len(got) == 0 {
 		t.Error("three tags pass a limit of two")
+	}
+}
+
+// section is a magazine's section, which nests under another.
+type section struct {
+	ID       int64    `json:"id"`
+	Name     string   `json:"name"`
+	ParentID *int64   `json:"parent_id"`
+	Parent   *section `json:"parent,omitzero" model:"belongs_to"`
+}
+
+func TestATreeSelectLeavesOutTheRecordOfItsOwnModelAlone(t *testing.T) {
+	probe, s := bind.NewProbe[section]()
+	bound, err := form.New(form.NewTreeSelect(&s.ParentID, &s.Parent, "name", "parent_id").IgnoreRecord()).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := component(t, bound, 0)["relationship"].(map[string]any)["ignoreRecord"]; got != true {
+		t.Errorf("the tree's relationship ignores the record: %v", got)
+	}
+	probe, st := bind.NewProbe[story]()
+	_, err = form.New(form.NewTreeSelect(&st.AuthorID, &st.Author, "name", "id").IgnoreRecord()).BindForm(probe)
+	if err == nil || !strings.Contains(err.Error(), "drop IgnoreRecord") {
+		t.Errorf("a tree of another model ignores the record with %v", err)
+	}
+}
+
+func TestToggleButtonsOfSeveralOptionsTakeAListColumn(t *testing.T) {
+	if _, err := bindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewToggleButtons(&i.Channels).Multiple().Options(form.Option("email", "Email")))
+	}); err != nil {
+		t.Error(err)
+	}
+	_, err := bindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewToggleButtons(&i.Status).Multiple().Options(form.Option("draft", "Draft")))
+	})
+	if err == nil || !strings.Contains(err.Error(), "needs a list column") {
+		t.Errorf("toggle buttons of several options over text boot with %v", err)
 	}
 }
