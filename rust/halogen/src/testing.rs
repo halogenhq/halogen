@@ -123,7 +123,7 @@ pub use self::plugin::{assert_plugin_conforms, assert_plugin_conforms_in};
 pub use self::plugin_app::{FixtureUser, plugin_app};
 pub use self::queue::{QueueAssertions, RunsImportWorkflows};
 pub use self::renderer::assert_renderer_conforms;
-pub use self::rows::{ExportChoice, ImportMapping, ImportOutcome};
+pub use self::rows::{ExportChoice, FakeExportFormat, ImportMapping, ImportOutcome};
 pub use self::saved_views::SavedViewChoice;
 pub use self::smoke::assert_resource_smoke;
 pub use self::snapshot::assert_schema_snapshot;

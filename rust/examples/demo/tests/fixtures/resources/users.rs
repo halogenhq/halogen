@@ -1,4 +1,4 @@
-use halogen::export::{ExportAction, ExportColumn, ExportFormat};
+use halogen::export::{ExportAction, ExportColumn, Xlsx};
 use halogen::form::{DateTimePicker, Form, TextInput};
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{Table, TextColumn};
@@ -31,7 +31,7 @@ impl UserResource {
                 ExportColumn::new(User::created_at),
                 ExportColumn::new(User::updated_at),
             ))
-            .formats([ExportFormat::Xlsx])
+            .formats(Xlsx)
     }
 
     /// Rows of a CSV file, each written through the form as the create page writes it.

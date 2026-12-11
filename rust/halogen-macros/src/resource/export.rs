@@ -197,7 +197,12 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
             #[::laravel::queue::callback]
             impl #export_finished {
                 async fn then(self) -> ::laravel::Result<()> {
-                    let notification = self.export.finish::<#user>().await?;
+                    // The file's format is one of the export's, which the resource declares.
+                    let resource = #resource::new();
+                    let ::core::option::Option::Some(action) = &resource.export else {
+                        return ::core::result::Result::Err(::laravel::abort(404));
+                    };
+                    let notification = self.export.finish::<#user, _>(action).await?;
                     (&Notifies(&self.user)).send(notification).await
                 }
 

@@ -1,9 +1,10 @@
-//! A resource's records as a CSV file, streamed as it is written, or as a file that a queue batch
-//! writes and the panel's notifications link to.
+//! A resource's records as a file, streamed as it is written, or written by a queue batch and linked
+//! to by the panel's notifications: a CSV file, an Excel workbook, or a file of a host's or a plugin's
+//! own [`ExportFormat`].
 //!
 //! A resource that has `fn export(action: ExportAction<Post>) -> ExportAction<Post>` offers its list's
 //! records for download: the Export button opens a dialog of the columns to write, checked as the
-//! table shows them, the formats that the action allows and how many records the list matches. The
+//! table shows them, the formats that the action offers and how many records the list matches. The
 //! export writes the records that the list's search, filters, tab and sort select, among those of the
 //! resource's `query` scope, or the records selected in the table, through [`ExportBulkAction`]. The
 //! policy's `export` method, or its `view_any` without one, decides who may export
@@ -12,21 +13,24 @@
 //!
 //! The rows are read a page at a time and sent as they are written, so the export needs no queue
 //! worker, no table of its own and no notification, and never holds the whole file in memory. An
-//! export above the row cap, an export that is [`queued`](ExportAction::queued) and an XLSX export
-//! run over a queue batch instead: the file waits on the panel's files disk, or the action's
+//! export above the row cap, an export that is [`queued`](ExportAction::queued) and an export to a
+//! format that can't stream, as XLSX can't, run over a queue batch instead: the file waits on the panel's files disk, or the action's
 //! [`file_disk`](ExportAction::file_disk), and a database notification links its initiator, and only
 //! them, to it (see [`QueuedExport`]).
 
 mod bulk;
 mod column;
 pub(crate) mod csv;
+mod format;
 mod queued;
 #[cfg(feature = "xlsx")]
 mod xlsx;
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laravel::http::Download;
+use laravel::storage::Bytes;
 use laravel::stream::{BoxStream, TryStreamExt, try_stream};
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
@@ -34,6 +38,9 @@ use serde_json::Value;
 
 pub use bulk::ExportBulkAction;
 pub use column::{ExportColumn, IntoExportColumns, SEPARATOR, Sheet};
+#[cfg(feature = "xlsx")]
+pub use format::Xlsx;
+pub use format::{Csv, ExportFormat, ExportedColumn, IntoExportFormats};
 pub(crate) use queued::{DIRECTORY, file_path, origin_owner, owner, work_directory};
 pub use queued::{ExportJobs, PLAN_TIMEOUT, QueuedExport, RANGE_ROWS};
 
@@ -53,58 +60,6 @@ pub const TIMEOUT: Duration = Duration::from_secs(300);
 /// with them, whether it streams or a job of a queued export reads its range.
 pub const CHUNK_SIZE: u64 = 500;
 
-/// The kind of file that an export writes.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ExportFormat {
-    /// A CSV file in UTF-8, with a byte order mark for Excel.
-    #[default]
-    Csv,
-    /// An Excel workbook, whose cells hold text and numbers, never formulas, and whose rows go on over
-    /// more sheets beyond what one holds. A workbook is a zip archive, which can't be sent as it is
-    /// written, so an XLSX export is always queued. It needs the `xlsx` feature, which is on by
-    /// default.
-    #[cfg(feature = "xlsx")]
-    Xlsx,
-}
-
-impl ExportFormat {
-    /// The file's extension.
-    pub fn extension(self) -> &'static str {
-        match self {
-            Self::Csv => "csv",
-            #[cfg(feature = "xlsx")]
-            Self::Xlsx => "xlsx",
-        }
-    }
-
-    /// The file's media type.
-    pub fn content_type(self) -> &'static str {
-        match self {
-            Self::Csv => "text/csv; charset=utf-8",
-            #[cfg(feature = "xlsx")]
-            Self::Xlsx => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        }
-    }
-
-    /// Whether the file can be sent as it is written, which a workbook can't.
-    fn is_streamed(self) -> bool {
-        match self {
-            Self::Csv => true,
-            #[cfg(feature = "xlsx")]
-            Self::Xlsx => false,
-        }
-    }
-
-    fn to_schema(self) -> schema::ExportFormat {
-        match self {
-            Self::Csv => schema::ExportFormat::Csv,
-            #[cfg(feature = "xlsx")]
-            Self::Xlsx => schema::ExportFormat::Xlsx,
-        }
-    }
-}
-
 /// What the user asks of an export, as the export's dialog sends it to `POST {resource}/exports`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExportRequest {
@@ -113,8 +68,8 @@ pub struct ExportRequest {
     /// The names of the columns to write, in any order: the file keeps the sheet's. None writes those
     /// that the dialog starts with checked.
     pub columns: Option<Vec<String>>,
-    /// The kind of file, or the first that the action allows.
-    pub format: Option<ExportFormat>,
+    /// The ID of the kind of file, or none for the first that the action offers.
+    pub format: Option<String>,
     /// The route keys of the records selected in the table, which [`ExportBulkAction`] exports among
     /// those that the query selects: at most the table's `max_selectable_records`. None exports every
     /// record that the query selects.
@@ -147,7 +102,7 @@ pub struct ExportAction<M> {
     max_rows: u64,
     timeout: Duration,
     is_queued: bool,
-    formats: Vec<ExportFormat>,
+    formats: Vec<Arc<dyn ExportFormat>>,
     file_disk: Option<String>,
     is_selected: bool,
 }
@@ -174,7 +129,7 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
             max_rows: MAX_ROWS,
             timeout: TIMEOUT,
             is_queued: false,
-            formats: vec![ExportFormat::Csv],
+            formats: vec![Arc::new(Csv)],
             file_disk: None,
             is_selected: true,
         }
@@ -234,22 +189,28 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
         self
     }
 
-    /// Sets the kinds of file that the dialog offers, [`ExportFormat::Csv`] alone by default; the
-    /// first is chosen until the user picks another. An XLSX export is queued, so an export that
-    /// offers it needs the panel's database notifications, or the panel fails to boot.
+    /// Sets the kinds of file that the dialog offers, in their order, [`Csv`] alone by default: one
+    /// format, an array of one kind or a tuple of different kinds, as `(Xlsx, Csv)` or a plugin's
+    /// format beside them. The dialog chooses the first until the user picks another, and offers each
+    /// once. A format that can't stream, as [`Xlsx`] can't, always runs over a queue batch.
     ///
     /// # Panics
     ///
-    /// When `formats` is empty.
+    /// When it offers no format, or a format's ID isn't kebab case.
     #[track_caller]
-    pub fn formats(mut self, formats: impl IntoIterator<Item = ExportFormat>) -> Self {
-        let mut chosen: Vec<ExportFormat> = Vec::new();
-        for format in formats {
-            if !chosen.contains(&format) {
+    pub fn formats(mut self, formats: impl IntoExportFormats) -> Self {
+        let mut chosen: Vec<Arc<dyn ExportFormat>> = Vec::new();
+        for format in formats.into_export_formats() {
+            assert!(
+                crate::schema::names::is_kebab(format.id()),
+                "the export format ID `{}` isn't kebab case, as `json-lines`",
+                format.id()
+            );
+            if !chosen.iter().any(|other| other.id() == format.id()) {
                 chosen.push(format);
             }
         }
-        assert!(!chosen.is_empty(), "an export writes at least one kind of file");
+        assert!(!chosen.is_empty(), "an export offers at least one format");
         self.formats = chosen;
         self
     }
@@ -292,11 +253,24 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
         Sheet::new(table, &self.columns, self.is_selected)
     }
 
+    /// The format whose ID is `id`, among those that the export offers.
+    pub(crate) fn format(&self, id: &str) -> Option<&dyn ExportFormat> {
+        self.formats
+            .iter()
+            .find(|format| format.id() == id)
+            .map(|format| &**format)
+    }
+
     /// The export as the dialog of a user who sees `table` offers it.
     pub fn to_schema(&self, table: &Table<M>) -> schema::Exporter {
         schema::Exporter {
             columns: self.sheet(table).to_schema(),
-            formats: self.formats.iter().map(|format| format.to_schema()).collect(),
+            formats: self.formats.iter().map(|format| format.id().to_owned()).collect(),
+            format_labels: self
+                .formats
+                .iter()
+                .filter_map(|format| Some((format.id().to_owned(), format.label()?.text())))
+                .collect(),
         }
     }
 
@@ -307,12 +281,15 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
         &self,
         table: &Table<M>,
         request: &ExportRequest,
-    ) -> laravel::Result<(Sheet<M>, ExportFormat)> {
+    ) -> laravel::Result<(Sheet<M>, Arc<dyn ExportFormat>)> {
         let panel = crate::panel::current::<U>().await?;
-        let format = match request.format {
-            None => self.formats[0],
-            Some(format) if self.formats.contains(&format) => format,
-            Some(_) => {
+        let chosen = match &request.format {
+            None => self.formats.first(),
+            Some(id) => self.formats.iter().find(|format| format.id() == id),
+        };
+        let format = match chosen {
+            Some(format) => Arc::clone(format),
+            None => {
                 let message = panel.trans("exports.format.unknown", &[]);
                 return Err(InvalidInput::new().with("format", message).into());
             }
@@ -336,7 +313,7 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
     /// each record's JSON with the values of those relation columns. `#[halogen::resource]` calls it.
     pub fn prepare<F>(
         &self,
-        (sheet, format): (Sheet<M>, ExportFormat),
+        (sheet, format): (Sheet<M>, Arc<dyn ExportFormat>),
         rows: u64,
         request: ExportRequest,
         mut pages: BoxStream<'static, laravel::Result<Vec<M>>>,
@@ -355,8 +332,7 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
             )),
             remaining => Ok(remaining),
         };
-        let body = try_stream! {
-            yield sheet.header();
+        let cells = try_stream! {
             let mut written = 0;
             while written < max_rows {
                 let Some(mut page) = laravel::task::timeout(remaining()?, pages.try_next()).await?? else {
@@ -364,22 +340,20 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
                 };
                 page.truncate(usize::try_from(max_rows - written).unwrap_or(usize::MAX));
                 written += page.len() as u64;
-                let mut lines = String::new();
                 for model in &page {
-                    lines.push_str(&sheet.row(model, &record(model)?));
+                    yield sheet.cells(model, &record(model)?);
                 }
-                yield lines;
             }
         };
         Export {
             rows,
             max_rows,
             is_queued: self.is_queued || !format.is_streamed(),
+            body: format.write(columns.clone(), Box::pin(cells)),
             format,
             file_disk: self.file_disk.clone(),
             request,
             columns,
-            body: Box::pin(body),
         }
     }
 }
@@ -396,11 +370,11 @@ pub struct Export {
     rows: u64,
     max_rows: u64,
     is_queued: bool,
-    format: ExportFormat,
+    format: Arc<dyn ExportFormat>,
     file_disk: Option<String>,
     request: ExportRequest,
-    columns: Vec<queued::QueuedColumn>,
-    body: BoxStream<'static, laravel::Result<String>>,
+    columns: Vec<ExportedColumn>,
+    body: BoxStream<'static, laravel::Result<Bytes>>,
 }
 
 impl std::fmt::Debug for Export {
@@ -427,8 +401,8 @@ impl Export {
     }
 
     /// The kind of file the export writes.
-    pub fn format(&self) -> ExportFormat {
-        self.format
+    pub fn format(&self) -> &dyn ExportFormat {
+        &*self.format
     }
 
     /// Whether the list matches more records than the export streams.
@@ -437,7 +411,7 @@ impl Export {
     }
 
     /// Whether the export runs over a queue batch whatever the list's size: the action is queued, or
-    /// the file is a workbook.
+    /// its format can't stream, as a workbook can't.
     pub fn is_always_queued(&self) -> bool {
         self.is_queued
     }
@@ -447,14 +421,14 @@ impl Export {
         self.is_queued || self.is_above_row_cap()
     }
 
-    /// The download of the CSV file, named `name`, whose rows are read and sent as the browser takes
-    /// them.
+    /// The download of the file, named `name`, whose rows are read and sent as the browser takes
+    /// them, with its format's media type.
     pub fn download(self, name: impl Into<String>) -> Download {
-        Download::try_stream(name, self.body).content_type(ExportFormat::Csv.content_type())
+        Download::try_stream(name, self.body).content_type(self.format.content_type())
     }
 
-    /// The CSV file's text, as its download streams it, which `halogen::testing` reads whole.
-    pub(crate) fn into_body(self) -> BoxStream<'static, laravel::Result<String>> {
+    /// The file's bytes, as its download streams them, which `halogen::testing` reads whole.
+    pub(crate) fn into_body(self) -> BoxStream<'static, laravel::Result<Bytes>> {
         self.body
     }
 
@@ -467,7 +441,7 @@ impl Export {
         files_disk: Option<&str>,
     ) -> QueuedExport {
         let disk = self.file_disk.or_else(|| files_disk.map(str::to_owned));
-        QueuedExport::new(resource, user, self.request, self.columns, self.format, disk)
+        QueuedExport::new(resource, user, self.request, self.columns, self.format.id(), disk)
     }
 }
 
@@ -478,13 +452,16 @@ mod tests {
     use laravel::stream;
     use serde_json::json;
 
+    use laravel::http::IntoResponse;
+
     use super::*;
     use crate::model_column::fixtures::Post;
     use crate::table::TextColumn;
+    use crate::testing::FakeExportFormat;
 
     fn prepare(action: &ExportAction<Post>, table: &Table<Post>, rows: u64) -> Export {
         action.prepare(
-            (action.sheet(table), ExportFormat::Csv),
+            (action.sheet(table), Arc::new(Csv)),
             rows,
             ExportRequest::default(),
             Box::pin(stream::iter([Ok(vec![Post])])),
@@ -499,7 +476,7 @@ mod tests {
         let mut body = prepare(&action, &table, 1).body;
         let mut context = Context::from_waker(Waker::noop());
         match body.as_mut().poll_next(&mut context) {
-            Poll::Ready(Some(Ok(header))) => assert_eq!(header, "\u{feff}Title\r\n"),
+            Poll::Ready(Some(Ok(header))) => assert_eq!(header, "\u{feff}Title\r\n".as_bytes()),
             _ => panic!("the header comes first"),
         }
         match body.as_mut().poll_next(&mut context) {
@@ -525,10 +502,10 @@ mod tests {
         let table = Table::<Post>::new();
         let queued = ExportAction::<Post>::new().queued();
         assert!(queued.can_queue() && prepare(&queued, &table, 1).is_queued());
-        let xlsx = ExportAction::<Post>::new().formats([ExportFormat::Csv, ExportFormat::Xlsx]);
+        let xlsx = ExportAction::<Post>::new().formats((Csv, Xlsx));
         assert!(xlsx.can_queue());
         let workbook = xlsx.prepare(
-            (xlsx.sheet(&table), ExportFormat::Xlsx),
+            (xlsx.sheet(&table), Arc::new(Xlsx)),
             0,
             ExportRequest::default(),
             Box::pin(stream::iter([])),
@@ -544,12 +521,65 @@ mod tests {
     fn the_dialog_offers_the_formats_in_their_order_once_each() {
         let table = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),));
         let action = ExportAction::<Post>::new()
-            .formats([ExportFormat::Xlsx, ExportFormat::Csv, ExportFormat::Xlsx])
+            .formats((Xlsx, Csv, Xlsx))
             .without_default_selection();
         let schema = serde_json::to_value(action.to_schema(&table)).unwrap();
         assert_eq!(
             schema,
             json!({ "columns": [{ "name": "title", "label": "Title" }], "formats": ["xlsx", "csv"] })
         );
+    }
+
+    #[test]
+    fn the_dialog_names_a_plugins_format_that_the_renderer_doesnt() {
+        let table = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),));
+        let action = ExportAction::<Post>::new().formats((Csv, FakeExportFormat::new("json-lines", "jsonl")));
+        let schema = serde_json::to_value(action.to_schema(&table)).unwrap();
+        assert_eq!(schema["formats"], json!(["csv", "json-lines"]));
+        assert_eq!(schema["formatLabels"], json!({ "json-lines": "json-lines" }));
+    }
+
+    #[test]
+    #[should_panic(expected = "isn't kebab case")]
+    fn a_format_whose_id_isnt_kebab_case_is_refused() {
+        let _ = ExportAction::<Post>::new().formats(FakeExportFormat::new("JSON Lines", "jsonl"));
+    }
+
+    #[laravel::test]
+    async fn an_export_in_a_plugins_format_downloads_its_file() -> laravel::Result<()> {
+        let format = FakeExportFormat::new("json-lines", "jsonl");
+        let action = ExportAction::<Post>::new().formats((Csv, format.clone()));
+        let table = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),));
+        let chosen = || (action.sheet(&table), Arc::clone(&action.formats[1]));
+        let export = |chosen| {
+            action.prepare(
+                chosen,
+                1,
+                ExportRequest {
+                    format: Some("json-lines".into()),
+                    ..ExportRequest::default()
+                },
+                Box::pin(stream::iter([Ok(vec![Post])])),
+                |_| Ok(json!({ "title": "Hello" })),
+            )
+        };
+
+        let download = export(chosen());
+        assert!(
+            !download.is_queued(),
+            "a format that streams downloads during the request"
+        );
+        assert_eq!(download.format().extension(), "jsonl");
+        let response = download.download("posts.jsonl").into_response();
+        assert_eq!(response.headers()["content-type"], "application/octet-stream");
+        assert_eq!(
+            response.headers()["content-disposition"],
+            "attachment; filename=\"posts.jsonl\""
+        );
+
+        let chunks: Vec<Bytes> = export(chosen()).into_body().try_collect().await?;
+        assert_eq!(chunks.concat(), b"{\"title\":\"Hello\"}\n");
+        format.assert_wrote(&["title"], 1);
+        Ok(())
     }
 }

@@ -129,7 +129,7 @@ pub(crate) mod example {
     use laravel::prelude::*;
 
     use crate::Panel;
-    use crate::export::ExportFormat;
+    use crate::export::{Csv, ExportFormat};
     use crate::http::PanelUser;
     use crate::resource::ResourceAbility;
 
@@ -153,7 +153,7 @@ pub(crate) mod example {
         let labels = resource.schema().declared().table.importer.unwrap_or_default();
         Ok(
             Download::new(format!("{slug}-example.csv"), importer.example_csv(&labels))
-                .content_type(ExportFormat::Csv.content_type())
+                .content_type(Csv.content_type())
                 .into_response(),
         )
     }
@@ -165,7 +165,7 @@ pub(crate) mod failures {
     use laravel::prelude::*;
 
     use crate::Panel;
-    use crate::export::{ExportFormat, file_path, origin_owner, owner};
+    use crate::export::{Csv, ExportFormat, file_path, origin_owner, owner};
     use crate::http::PanelUser;
     use crate::http::handlers::exports::files::{download, expired, is_id};
     use crate::import::failures_name;
@@ -201,6 +201,6 @@ pub(crate) mod failures {
         }
         download(files_disk, &path, format!("{slug}-failures.csv"))
             .await
-            .map(|download| download.content_type(ExportFormat::Csv.content_type()).into_response())
+            .map(|download| download.content_type(Csv.content_type()).into_response())
     }
 }

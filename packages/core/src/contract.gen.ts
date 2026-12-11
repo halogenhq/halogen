@@ -8365,12 +8365,13 @@ export type DropdownPlacement =
     | 'right-start'
     | 'right-end';
 /**
- * A kind of file that an export writes.
+ * The ID of a kind of file that an export writes, in kebab case: `csv`, a CSV file, and `xlsx`, an Excel
+ * workbook, which the renderer names, or a host's or a plugin's own, which `formatLabels` names.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "ExportFormat".
  */
-export type ExportFormat = 'csv' | 'xlsx';
+export type ExportFormat = string;
 /**
  * A condition on a form's live values, for the `visibleWhen`, `hiddenWhen`, `requiredWhen` and
  * `disabledWhen` props of a field. The browser evaluates it as the user edits the form, and the
@@ -10938,7 +10939,15 @@ export interface Exporter {
      */
     columns: ExportColumn[];
     /**
-     * The kinds of file that the dialog offers, the first chosen until the user picks another.
+     * The names of the kinds of file that the renderer doesn't name, by ID, as a plugin's
+     * `json-lines` is "JSON Lines".
+     */
+    formatLabels?: {
+        [k: string]: string;
+    };
+    /**
+     * The IDs of the kinds of file that the dialog offers, the first chosen until the user picks
+     * another: `csv` and `xlsx`, which the renderer names, and a host's or a plugin's own.
      */
     formats: ExportFormat[];
 }

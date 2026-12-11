@@ -1,3 +1,4 @@
+#[cfg(test)]
 use std::borrow::Cow;
 use std::marker::PhantomData;
 use std::sync::Arc;
@@ -8,8 +9,9 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Number, Value};
 
+use super::ExportedColumn;
+#[cfg(test)]
 use super::csv;
-use super::queued::QueuedColumn;
 use crate::i18n::Label;
 use crate::model_column::{HasRelation, Numeric, RelationKey, RelationSource, RelationValue, label_for};
 use crate::schema::{self, BuiltinColumn};
@@ -404,7 +406,8 @@ impl<M: 'static> Sheet<M> {
             .collect()
     }
 
-    /// The first line of the file: the byte order mark and the headers.
+    /// The first line of the sheet's CSV file: the byte order mark and the headers.
+    #[cfg(test)]
     pub(crate) fn header(&self) -> String {
         let headers = self
             .columns
@@ -413,7 +416,8 @@ impl<M: 'static> Sheet<M> {
         format!("{}{}", csv::BOM, csv::line(headers))
     }
 
-    /// The line of `model`, whose JSON, with the values of its relation columns, is `record`.
+    /// The CSV line of `model`, whose JSON, with the values of its relation columns, is `record`.
+    #[cfg(test)]
     pub(crate) fn row(&self, model: &M, record: &Value) -> String {
         let cells = self.cells(model, record);
         csv::line(
@@ -448,10 +452,10 @@ impl<M: 'static> Sheet<M> {
     }
 
     /// The columns as a queued export keeps them until it writes its file.
-    pub(crate) fn queued_columns(&self) -> Vec<QueuedColumn> {
+    pub(crate) fn queued_columns(&self) -> Vec<ExportedColumn> {
         self.columns
             .iter()
-            .map(|column| QueuedColumn {
+            .map(|column| ExportedColumn {
                 name: column.name.to_owned(),
                 label: column.label.clone(),
                 is_protected: column.is_protected,

@@ -4341,17 +4341,9 @@
         },
         "ExportFormat": {
             "title": "ExportFormat",
-            "description": "A kind of file that an export writes.",
-            "oneOf": [
-                {
-                    "const": "csv",
-                    "description": "A CSV file."
-                },
-                {
-                    "const": "xlsx",
-                    "description": "An Excel workbook."
-                }
-            ]
+            "description": "The ID of a kind of file that an export writes, in kebab case: `csv`, a CSV file, and `xlsx`, an Excel\nworkbook, which the renderer names, or a host's or a plugin's own, which `formatLabels` names.",
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
         },
         "Exporter": {
             "title": "Exporter",
@@ -4364,8 +4356,15 @@
                     },
                     "type": "array"
                 },
+                "formatLabels": {
+                    "description": "The names of the kinds of file that the renderer doesn't name, by ID, as a plugin's\n`json-lines` is \"JSON Lines\".",
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "type": "object"
+                },
                 "formats": {
-                    "description": "The kinds of file that the dialog offers, the first chosen until the user picks another.",
+                    "description": "The IDs of the kinds of file that the dialog offers, the first chosen until the user picks\nanother: `csv` and `xlsx`, which the renderer names, and a host's or a plugin's own.",
                     "items": {
                         "$ref": "#/$defs/ExportFormat"
                     },
