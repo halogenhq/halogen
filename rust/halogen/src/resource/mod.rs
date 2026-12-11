@@ -1,6 +1,7 @@
 //! The resources of a panel: their capabilities (see [`capabilities`]), and the types that their
 //! pages, reads and writes exchange.
 
+mod additions;
 mod capabilities;
 
 use std::any::{Any, TypeId, type_name};
@@ -17,6 +18,8 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+pub(crate) use self::additions::{BoxResourcesWith, add as add_to_resources};
+pub use self::additions::{ColumnValues, PanelColumn, ResourceAdditions};
 pub use self::capabilities::{
     Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceDiscussions, ResourceExports,
     ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema,
@@ -454,12 +457,16 @@ pub trait SoftDeletes: ModelResource {
     fn force_delete(user: &Self::User, record: &Self::Model) -> impl Future<Output = laravel::Result<()>> + Send;
 }
 
-/// What a policy lets a user do with a resource's records as a whole, which [`ResourceAuthorization::can`] asks.
-/// Each maps to an optional method of the policy, `pub fn export(user: &User)` or
-/// `pub fn import(user: &User)`, that returns what `view_any` returns; without it, the ability takes
-/// its default.
+/// What a policy lets a user do with a resource's records as a whole, which [`ResourceAuthorization::can`] asks:
+/// the policy's `view_any` and `create`, and its optional `export` and `import`, `pub fn export(user: &User)`
+/// and `pub fn import(user: &User)`, which return what `view_any` returns; without one of those, the ability
+/// takes its default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ResourceAbility {
+    /// List the records: the policy's `view_any`.
+    ViewAny,
+    /// Create a record: the policy's `create`.
+    Create,
     /// Download the list's records, or the selected ones: the policy's `view_any`, then its
     /// `export`, if any.
     Export,

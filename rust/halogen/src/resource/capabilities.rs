@@ -20,6 +20,7 @@ use super::{
     Update,
 };
 use crate::NotificationAction;
+use crate::PolicyAbility;
 use crate::action::{ActionResult, BulkOutcome, QueuedRun};
 use crate::activity_log::ActivityReach;
 use crate::cluster::ClusterInfo;
@@ -540,12 +541,23 @@ pub trait ResourceAuthorization<U>: Send + Sync {
         true
     }
 
-    /// Whether the policy lets `user` export or import the resource's records, which
-    /// [`ResourceAbility`] tells. False for a resource without the export or the import, as a
-    /// relation manager has neither.
+    /// Whether the policy lets `user` do what [`ResourceAbility`] tells with the resource's records:
+    /// list them, as [`can_view_any`](Self::can_view_any) answers, create one, as
+    /// [`can_create`](Self::can_create) answers, or export or import them. False for an export or an
+    /// import that the resource doesn't have, as a relation manager has neither.
     fn can<'a>(&'a self, user: &'a U, ability: ResourceAbility) -> BoxFuture<'a, bool> {
-        let _ = (user, ability);
-        Box::pin(async { Ok(false) })
+        match ability {
+            ResourceAbility::ViewAny => self.can_view_any(Some(user)),
+            ResourceAbility::Create => self.can_create(user),
+            ResourceAbility::Export | ResourceAbility::Import => Box::pin(async { Ok(false) }),
+        }
+    }
+
+    /// The abilities of the resource's policy that the panel checks, which
+    /// [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists: none by default, as a relation
+    /// manager's are its related resource's.
+    fn abilities(&self) -> Vec<PolicyAbility> {
+        Vec::new()
     }
 
     /// Whether the policy lets `user` share their saved views of the list with the team: its

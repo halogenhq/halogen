@@ -520,12 +520,30 @@ fn impls(args: &Args, block: &ItemImpl, page: &syn::Ident, user: &Path) -> syn::
         .policy
         .as_ref()
         .expect("`Args::parse` requires a schema page's policy");
-    let authorize = quote_spanned! {policy.span()=>
-        fn authorize(
-            user: &Self::User,
-        ) -> impl ::core::future::Future<Output = ::laravel::Result<::laravel::auth::Access>> + ::core::marker::Send {
-            ::laravel::auth::Ability::check(#policy, ::core::option::Option::Some(user), ())
-        }
+    // A policy method's path, `SettingsPolicy::view`, names the ability that the panel's
+    // `authorize_with` hooks answer for first and that `AnyPanel::abilities` lists.
+    let authorize = match ability_names(policy) {
+        Some((policy_name, method)) => quote_spanned! {policy.span()=>
+            const ABILITY: ::core::option::Option<::halogen::PolicyAbility> =
+                ::core::option::Option::Some(::halogen::PolicyAbility::new(#policy_name, #method));
+
+            fn authorize(
+                user: &Self::User,
+            ) -> impl ::core::future::Future<Output = ::laravel::Result<::laravel::auth::Access>> + ::core::marker::Send {
+                ::halogen::macro_support::hooked(
+                    ::halogen::PolicyAbility::new(#policy_name, #method),
+                    ::core::option::Option::Some(user),
+                    ::std::boxed::Box::pin(::laravel::auth::Ability::check(#policy, ::core::option::Option::Some(user), ())),
+                )
+            }
+        },
+        None => quote_spanned! {policy.span()=>
+            fn authorize(
+                user: &Self::User,
+            ) -> impl ::core::future::Future<Output = ::laravel::Result<::laravel::auth::Access>> + ::core::marker::Send {
+                ::laravel::auth::Ability::check(#policy, ::core::option::Option::Some(user), ())
+            }
+        },
     };
 
     Ok(quote! {
@@ -592,6 +610,15 @@ fn form_data(components: &ImplItemFn) -> syn::Result<&Type> {
     }
 }
 
+/// The policy's name and the method's of a policy method's path, `("SettingsPolicy", "view")` for
+/// `SettingsPolicy::view`: none for a path of one segment, a function that names no policy.
+fn ability_names(policy: &Path) -> Option<(String, String)> {
+    let mut segments = policy.segments.iter().rev();
+    let method = segments.next()?.ident.to_string();
+    let policy = segments.next()?.ident.to_string();
+    Some((policy, method))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -623,6 +650,33 @@ mod tests {
         assert!(tokens.contains("const HAS_SUBMIT : bool = true"), "{tokens}");
         assert!(!tokens.contains("fn mount"), "{tokens}");
         assert!(!tokens.contains("MAX_CONTENT_WIDTH"), "{tokens}");
+    }
+
+    #[test]
+    fn the_page_names_its_policys_ability_which_the_panels_hooks_answer_first() {
+        let page = quote!(
+            impl SettingsPage {
+                fn components(form: Form<()>) -> Form<()> {
+                    form
+                }
+            }
+        );
+        let tokens = expand(quote!(policy = policies::SettingsPolicy::view), page.clone())
+            .unwrap()
+            .to_string();
+        assert!(
+            tokens.contains(
+                "const ABILITY : :: core :: option :: Option < :: halogen :: PolicyAbility > = :: core :: option :: \
+                 Option :: Some (:: halogen :: PolicyAbility :: new (\"SettingsPolicy\" , \"view\"))"
+            ),
+            "{tokens}"
+        );
+        assert!(tokens.contains(":: halogen :: macro_support :: hooked"), "{tokens}");
+
+        // A function of one segment names no policy, so no hook answers for it.
+        let tokens = expand(quote!(policy = can_view_settings), page).unwrap().to_string();
+        assert!(!tokens.contains("ABILITY"), "{tokens}");
+        assert!(!tokens.contains("hooked"), "{tokens}");
     }
 
     #[test]

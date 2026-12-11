@@ -840,15 +840,23 @@ impl<U, I: PanelId, P: Plugin<U, I>> AnyPlugin<U, I> for Registered<P> {
     }
 }
 
-impl<U, I: PanelId> Panel<U, I> {
+impl<U: Send + Sync + 'static, I: PanelId> Panel<U, I> {
     /// The panel with its plugins registered, in the order they were added, with their sections of
     /// `config`, or their default sections without one. A plugin may add another, which registers
-    /// after it.
+    /// after it. Then what [`resources_with`](Panel::resources_with) adds goes to every resource,
+    /// the plugins' among them.
     pub(crate) fn with_plugins(&self, config: Option<&Config>) -> Self {
         let mut panel = self.clone();
         loop {
             let plugins = std::mem::take(&mut panel.plugins);
             if plugins.is_empty() {
+                let hooks = std::mem::take(&mut panel.resources_with);
+                if !hooks.is_empty() {
+                    let any = &mut *panel;
+                    for problem in crate::resource::add_to_resources(&mut any.resources, &hooks) {
+                        any.checks.problem(problem);
+                    }
+                }
                 return panel;
             }
             for plugin in plugins {
@@ -868,7 +876,7 @@ pub(crate) struct PluginInstalls(Vec<(&'static str, String)>);
 impl PluginInstalls {
     /// Records the plugins of `panel` that no panel before it added, and sets the defaults of their
     /// sections in `config`.
-    pub(crate) fn config<U, I: PanelId>(panel: &Panel<U, I>, config: &mut Config, env: &Env) {
+    pub(crate) fn config<U: Send + Sync + 'static, I: PanelId>(panel: &Panel<U, I>, config: &mut Config, env: &Env) {
         let name = panel.name();
         for plugin in &panel.with_plugins(None).registered_plugins {
             if config.get_mut::<Self>().is_none() {

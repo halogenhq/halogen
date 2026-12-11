@@ -121,6 +121,12 @@ pub trait Page: PanelPage {
     /// panel.
     const REQUIRES_TENANT_SUBSCRIPTION: Option<bool> = None;
 
+    /// The policy method that [`authorize`](Self::authorize) checks, as `#[halogen::page(policy = SettingsPolicy::view)]`
+    /// names it, which [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists and
+    /// [`Panel::authorize_with`](crate::Panel::authorize_with) answers for. None for a page that
+    /// authorizes otherwise.
+    const ABILITY: Option<crate::PolicyAbility> = None;
+
     /// Whether `user` may open the page, usually through a policy method. A user it denies neither
     /// sees the page's item nor may open or submit the page, which is a `403` with the denial's message.
     fn authorize(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
@@ -444,6 +450,12 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
 
     /// Whether `user` may open the page, with the denial's message.
     fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access>;
+
+    /// The policy method that [`authorize`](Self::authorize) checks, which
+    /// [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists: a schema page's, as its macro names it.
+    fn ability(&self) -> Option<crate::PolicyAbility> {
+        None
+    }
 
     /// Whether the page has a discussion.
     fn has_discussions(&self) -> bool {
@@ -825,6 +837,10 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
 
     fn authorize<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Access> {
         Box::pin(P::authorize(user))
+    }
+
+    fn ability(&self) -> Option<crate::PolicyAbility> {
+        P::ABILITY
     }
 
     fn has_discussions(&self) -> bool {

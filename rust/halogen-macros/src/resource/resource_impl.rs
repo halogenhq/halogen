@@ -157,6 +157,7 @@ const CAPABILITIES: [Capability; 13] = [
             "scope",
             "access",
             "revoke_ai_access",
+            "abilities",
         ],
     ),
     Capability::of(

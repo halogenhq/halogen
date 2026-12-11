@@ -1,6 +1,7 @@
 //! The panel: [`Panel`], whose builder this module's files configure by concern, its state, and the
 //! defaults that a new panel starts from.
 
+mod abilities;
 mod any_panel;
 mod assets;
 mod auth;
@@ -28,6 +29,8 @@ use laravel::rate_limit::Limit;
 use laravel::routing::Router;
 use serde::Serialize;
 
+pub use self::abilities::{AbilitySubject, AuthorizeWith, PanelAbility, PolicyAbility};
+pub(crate) use self::abilities::{BoxAuthorizeWith, before};
 pub(crate) use self::mounted::{CURRENT, CURRENT_URL, Panels, current, current_id, current_name};
 pub use self::provider::HalogenServiceProvider;
 use crate::activity_log::ActivityLog;
@@ -152,7 +155,11 @@ pub struct AnyPanel<U> {
     pub(crate) access: BoxAbility<U>,
     /// Whether `access` is [`any_user`], which `halogen:doctor` flags outside local development.
     pub(crate) admits_any_user: bool,
+    /// The hooks that run before the panel's policy checks, which [`authorize_with`](Panel::authorize_with) adds.
+    pub(crate) authorize_with: Vec<BoxAuthorizeWith<U>>,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
+    /// What [`resources_with`](Panel::resources_with) adds to each resource, once the plugins registered.
+    pub(crate) resources_with: Vec<crate::resource::BoxResourcesWith<U>>,
     /// The slug of each resource, by the resource's type, which a navigation item names it by.
     pub(crate) resource_slugs: BTreeMap<TypeId, String>,
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
@@ -359,7 +366,9 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             edit_page_redirect: RedirectPage::Edit,
             access: BoxAbility::new(access),
             admits_any_user: is_any_user::<U, F>(),
+            authorize_with: Vec::new(),
             resources: Vec::new(),
+            resources_with: Vec::new(),
             resource_slugs: BTreeMap::new(),
             pages: Vec::new(),
             dashboard: None,
