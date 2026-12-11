@@ -192,19 +192,21 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		Table(func(p *models.Post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.ID).Label("ID").Sortable(),
-				table.NewTextColumn(&p.Title).Sortable().Searchable(),
-				table.NewTextColumn(&p.Slug),
-				table.NewTextColumn(&p.Stage),
-				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").Sortable().Searchable(),
+				table.NewTextColumn(&p.Title).Weight(schema.FontWeightSemibold).IconFunc(pinned).Sortable().Searchable().CardTitle(),
+				table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS),
+				table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).CardBadge(),
+				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").Sortable().Searchable().CardMeta(),
 				table.NewRelationshipTextColumn(&p.Category, "name").Label("Category").Placeholder("Uncategorized"),
-				table.NewTextColumn(&p.PublishedAt).Sortable(),
+				table.NewTextColumn(&p.PublishedAt).DateTime().SinceTooltip().Sortable().CardMeta(),
+				// Staff writers' posts carry no fee, and show 0 ₫.
+				table.NewTextColumn(&p.Fee).Money("VND").Default(0).VisibleFor(policies.ViewFee),
 				table.NewCountTextColumn(&p.Comments).Label("Comments").Numeric(0),
 				// Covers are landscape, as the website crops them.
 				table.NewImageColumn(&p.Cover).Alt("Cover").Disk("local").ImageWidth(48).ImageHeight(32),
 				table.NewTextColumn(&p.CreatedAt).Label("Created").Sortable(),
 			).Filters(
 				table.NewTernaryFilter(&p.Published),
-				table.NewSelectFilter(&p.Stage).Options(stages()...).Multiple().Placeholder("Any stage"),
+				table.NewSelectFilter(&p.Stage).EnumOptions(workflow...).Multiple().Placeholder("Any stage"),
 				table.NewRelationshipSelectFilter(&p.User, "name").Label("Author"),
 				table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category").
 					Preload().EmptyOption().EmptyOptionLabel("Uncategorized"),
@@ -481,14 +483,13 @@ func subcategories(ctx context.Context, parents []string) ([]schema.SelectOption
 // workflow is the posts' stages, in the workflow's order.
 var workflow = []models.Stage{models.StagePitch, models.StageDraft, models.StageInReview, models.StageReady}
 
-// stages returns the options of the posts' stages, in the workflow's order.
-func stages() []schema.SelectOption {
-	var options []schema.SelectOption
-	for _, stage := range workflow {
-		options = append(options, form.Option(string(stage), stage.Label()))
+// pinned shows a pin before the title of a post that the home page pins.
+func pinned(p *models.Post) schema.Icon {
+	if p.Featured {
+		return "pin"
 	}
 
-	return options
+	return ""
 }
 
 // stageColors returns the color of each stage's button, by its value.

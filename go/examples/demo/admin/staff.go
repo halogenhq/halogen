@@ -78,6 +78,13 @@ func Staff() *halogen.Resource[models.User, models.User] {
 				table.NewTextColumn(&u.Email).Sortable().Searchable().Toggleable(),
 				table.NewTextColumn(&u.Role).Badge().Labels(roleLabels()...),
 				table.NewCountTextColumn(&u.Posts).Label("Posts").Sortable(),
+				table.NewSumTextColumn(&u.Posts, "fee").Label("Fees").Money("VND").
+					HeaderTooltip("What the magazine paid for their posts").
+					VisibleFor(policies.ViewFee),
+				table.NewAvgTextColumn(&u.Posts, "reading_time").Label("Average reading time").
+					WrapHeader().Numeric(1).Suffix(" min").Toggleable(),
+			).Filters(
+				table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label("Email verified"),
 			)
 		}).
 		RelationManagers(StaffPosts(), Reviews())
