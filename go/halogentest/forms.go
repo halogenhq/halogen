@@ -737,15 +737,16 @@ func (f *FormState) Send(t testing.TB, browser *webtest.Client) *FormStateRespon
 		body["action"], body["key"] = "update", f.key
 	}
 
-	return &FormStateResponse{t: t, Response: browser.PostJSON(f.url, body)}
+	return &FormStateResponse{t: t, Response: browser.PostJSON(f.url, body), definition: DefinitionFormStatePatch}
 }
 
-// FormStateResponse is the answer to a [FormState]: what the field's AfterStateUpdated changed in
-// the form.
+// FormStateResponse is the answer to a [FormState], or to a form action that [CallFormAction]
+// runs: what the field's AfterStateUpdated, or the action, changed in the form.
 type FormStateResponse struct {
 	// Response is the HTTP response, for the framework's assertions.
-	Response *webtest.Response
-	t        testing.TB
+	Response   *webtest.Response
+	t          testing.TB
+	definition string
 }
 
 // Patch returns what the hook changed in the form, after checking it against the contract. It
@@ -755,7 +756,7 @@ func (r *FormStateResponse) Patch() schema.FormStatePatch {
 	if r.Response.Status != http.StatusOK {
 		r.t.Fatalf("want the form's new state, but the request failed with %d: %s", r.Response.Status, r.Response.Body)
 	}
-	if err := Validate(DefinitionFormStatePatch, []byte(r.Response.Body)); err != nil {
+	if err := Validate(r.definition, []byte(r.Response.Body)); err != nil {
 		r.t.Fatalf("the form's new state: %v", err)
 	}
 	var patch schema.FormStatePatch

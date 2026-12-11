@@ -4,6 +4,7 @@ import (
 	"encoding/json/v2"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 
 	"go.laravel.com/eventtest"
@@ -71,6 +72,29 @@ func ActionModal(t testing.TB, browser *webtest.Client, page, name, key string) 
 	readPart(t, reloaded.Prop[any]("actionModal"), &modal)
 
 	return modal
+}
+
+// DefinitionFormActionResult is the contract's definition of what a form action changed in its
+// form, with its toast and where it leads.
+const DefinitionFormActionResult = "schema.schema.json#/$defs/FormActionResult"
+
+// CallFormAction runs the form action named name of the resource whose list is at resource,
+// such as /admin/forge/posts, over state, the create form's, or the edit form's of the record
+// whose route key is key when key isn't "", as the browser sends it from browser. Its answer
+// reads what the action set in the form, and its Response the toast and where it leads, as
+// AssertJSONPath("notification.status", "warning"):
+//
+//	halogentest.CallFormAction(t, editor, "/admin/forge/posts", "publish-now", "5", state).
+//		AssertSet("published", true)
+func CallFormAction(t testing.TB, browser *webtest.Client, resource, name, key string, state map[string]any) *FormStateResponse {
+	t.Helper()
+	body := map[string]any{"action": "create", "state": state}
+	if key != "" {
+		body["action"], body["key"] = "update", key
+	}
+	response := browser.PostJSON(strings.TrimSuffix(resource, "/")+"/form-actions/"+name, body)
+
+	return &FormStateResponse{t: t, Response: response, definition: DefinitionFormActionResult}
 }
 
 // CallBulkAction runs the toolbar action named name of the resource whose
