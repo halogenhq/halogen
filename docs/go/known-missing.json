@@ -410,6 +410,42 @@
       "phase": "P54"
     },
     {
+      "page": "layouts/compose",
+      "phase": "P70",
+      "reason": "its samples need Go Shop's orders (T70.12)"
+    },
+    {
+      "page": "layouts/content",
+      "phase": "P70",
+      "reason": "its samples need Go Shop's orders (T70.12)"
+    },
+    {
+      "page": "layouts/fused-group",
+      "phase": "P70"
+    },
+    {
+      "page": "layouts/grid-and-flex",
+      "phase": "P70"
+    },
+    {
+      "page": "layouts/index",
+      "phase": "P70"
+    },
+    {
+      "page": "layouts/section-and-fieldset",
+      "phase": "P70",
+      "reason": "its samples need Go Shop's orders (T70.12)"
+    },
+    {
+      "page": "layouts/tabs",
+      "phase": "P70"
+    },
+    {
+      "page": "layouts/wizard",
+      "phase": "P70",
+      "reason": "its samples need Go Shop's orders (T70.12)"
+    },
+    {
       "page": "notifications/broadcast",
       "phase": "P70"
     },
@@ -475,6 +511,10 @@
     },
     {
       "page": "panels/index",
+      "phase": "P70"
+    },
+    {
+      "page": "panels/languages",
       "phase": "P70"
     },
     {

@@ -63,4 +63,6 @@ type Customer struct {
 	Newsletters *db.JSON[[]Newsletter] `json:"newsletters"`
 	// Discount is the percentage off every order, for a loyal customer.
 	Discount int `json:"discount" db:",default"`
+
+	Orders []Order `json:"orders,omitzero" model:"has_many"`
 }

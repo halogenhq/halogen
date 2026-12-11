@@ -1,7 +1,7 @@
 // Package seeders is Shop's seed: fixed rows from the tables below, with no
 // fake data, and times at fixed distances from the moment it runs, so that
 // every run gives the same records, keys and order, the same as Rust Shop's
-// team, catalog and customers.
+// team, catalog and sales.
 package seeders
 
 import (

@@ -15,10 +15,11 @@ import (
 // Categories is each title's sections, found by their slugs in URLs, which
 // the list creates and edits in its modal: a list that searches and sorts
 // them by name and counts each section's posts, and the form that names
-// them. Sections under different parents may share a name, as News ›
-// Releases and Events › Releases do, so only the top-level ones need their
-// own; the slug is the section's URL on the website, which no other section
-// holds, and the form checks it as the editor leaves the field.
+// them and picks their accents. Sections under different parents may share
+// a name, as News › Releases and Events › Releases do, so only the
+// top-level ones need their own; the slug is the section's URL on the
+// website, which no other section holds, and the form checks it as the
+// editor leaves the field.
 func Categories() *halogen.Resource[models.Category, models.User] {
 	return halogen.NewResource[models.Category, models.User]().
 		TenantOwnershipRelationship(func(c *models.Category) *int64 { return &c.PublicationID }).
@@ -52,6 +53,11 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 					NotOneOf("feed", "search", "admin").
 					Unique().
 					LiveValidation(),
+				// The website's theme holds a palette of accents, which a new
+				// section picks from.
+				form.NewColorPicker(&c.Color).
+					Swatches("#1d4ed8", "#0891b2", "#7c3aed", "#16a34a", "#0d9488", "#ea580c", "#db2777").
+					HelperText("The section's accent on the website."),
 			)
 		}).
 		Table(func(c *models.Category) *table.Table {

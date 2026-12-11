@@ -1,6 +1,7 @@
-// Package migrations creates Shop's tables: its team and their sessions,
-// its customers, and the catalog's categories, products and tags, under the
-// names and in the order of Rust Shop's migrations of those tables.
+// Package migrations creates Shop's tables: its team and their sessions, the
+// customers, the catalog's categories, products and tags, and the orders and
+// their items, under the names and in the order of Rust Shop's migrations of
+// those tables.
 package migrations
 
 import (
@@ -18,11 +19,17 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000003_create_customers_table", Run: createCustomersTable},
 	{Name: "0001_01_01_000004_create_categories_table", Run: createCategoriesTable},
 	{Name: "0001_01_01_000005_create_products_table", Run: createProductsTable},
+	{Name: "0001_01_01_000006_create_orders_table", Run: createOrdersTable},
+	{Name: "0001_01_01_000007_create_order_items_table", Run: createOrderItemsTable},
+	{Name: "2026_12_10_001000_index_the_lists_and_relations", Run: indexTheListsAndRelations},
+	{Name: "2026_12_10_004001_add_lock_version_to_orders_table", Run: addLockVersionToOrdersTable},
 	{Name: "2026_12_10_006000_create_tags_table", Run: createTagsTable},
 	{Name: "2026_12_10_006001_create_product_tag_table", Run: createProductTagTable},
 	{Name: "2026_12_10_006004_add_preferences_to_customers_table", Run: addPreferencesToCustomersTable},
+	{Name: "2026_12_10_006005_add_delivery_to_orders_table", Run: addDeliveryToOrdersTable},
 	{Name: "2026_12_10_006006_add_stock_levels_to_products_table", Run: addStockLevelsToProductsTable},
 	{Name: "2026_12_10_007000_add_listing_details_to_products_table", Run: addListingDetailsToProductsTable},
+	{Name: "2026_12_10_014000_add_locale_and_timezone_to_users_table", Run: addLocaleAndTimezoneToUsersTable},
 }
 
 func createUsersTable(ctx context.Context) error {
@@ -46,6 +53,8 @@ func createCustomersTable(ctx context.Context) error {
 		table.String("phone").Length(32).Nullable()
 		table.String("country").Length(100)
 		table.Timestamps()
+
+		// The list's sort by name, and the dashboard's new customers.
 		table.Index("name")
 		table.Index("created_at")
 	})
@@ -79,6 +88,71 @@ func createProductsTable(ctx context.Context) error {
 	})
 }
 
+func createOrdersTable(ctx context.Context) error {
+	return schema.Create(ctx, "orders", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("customer_id").Constrained()
+		table.String("number").Length(20).Unique()
+		table.String("status").Default("pending")
+		table.Decimal("total", 10, 2)
+		table.String("shipping_country").Length(100)
+		table.Text("notes").Nullable()
+		table.Timestamp("placed_at")
+		table.Timestamp("shipped_at").Nullable()
+		table.Timestamps()
+
+		// The list, newest first on each status's tab, and the dashboard's days.
+		table.Index("placed_at")
+		table.Index("status", "placed_at")
+	})
+}
+
+func createOrderItemsTable(ctx context.Context) error {
+	return schema.Create(ctx, "order_items", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("order_id").Constrained().CascadeOnDelete()
+		table.ForeignID("product_id").Constrained()
+		table.Integer("quantity")
+		table.Decimal("unit_price", 10, 2)
+		table.Timestamps()
+	})
+}
+
+// indexTheListsAndRelations adds the indexes that halogen:doctor asks of the
+// panel: the key of each relation, which the counts, the filters and the
+// items manager look records up by, and each column that a list sorts by.
+func indexTheListsAndRelations(ctx context.Context) error {
+	for _, indexed := range []struct {
+		table   string
+		columns []string
+	}{
+		{"orders", []string{"customer_id", "total"}},
+		{"order_items", []string{"order_id", "product_id"}},
+		{"products", []string{"category_id", "price", "stock", "status"}},
+		{"customers", []string{"country"}},
+		{"categories", []string{"name"}},
+	} {
+		err := schema.Alter(ctx, indexed.table, func(table *schema.Blueprint) {
+			for _, column := range indexed.columns {
+				table.Index(column)
+			}
+		})
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func addLockVersionToOrdersTable(ctx context.Context) error {
+	return schema.Alter(ctx, "orders", func(table *schema.Blueprint) {
+		// Counts an order's saves, so that two of the team saving it within
+		// the same second still conflict.
+		table.BigInteger("lock_version").Default(0)
+	})
+}
+
 func createTagsTable(ctx context.Context) error {
 	return schema.Create(ctx, "tags", func(table *schema.Blueprint) {
 		table.ID()
@@ -105,6 +179,15 @@ func addPreferencesToCustomersTable(ctx context.Context) error {
 	})
 }
 
+func addDeliveryToOrdersTable(ctx context.Context) error {
+	return schema.Alter(ctx, "orders", func(table *schema.Blueprint) {
+		table.String("shipping_method").Default("standard")
+		table.Boolean("gift_wrap").Default(false)
+		table.Time("deliver_after").Nullable()
+		table.ForeignID("user_id").Nullable().References("users").NullOnDelete()
+	})
+}
+
 func addStockLevelsToProductsTable(ctx context.Context) error {
 	return schema.Alter(ctx, "products", func(table *schema.Blueprint) {
 		table.JSON("stock_levels").Nullable()
@@ -119,5 +202,12 @@ func addListingDetailsToProductsTable(ctx context.Context) error {
 		table.Text("keywords").Nullable()
 		table.JSON("specifications").Nullable()
 		table.Text("structured_data").Nullable()
+	})
+}
+
+func addLocaleAndTimezoneToUsersTable(ctx context.Context) error {
+	return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
+		table.String("locale").Length(35).Nullable()
+		table.String("timezone").Length(64).Nullable()
 	})
 }
