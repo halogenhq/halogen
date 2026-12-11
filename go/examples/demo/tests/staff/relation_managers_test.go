@@ -148,6 +148,34 @@ func TestAWriterCreatesEditsAndDeletesTheirPosts(t *testing.T) {
 	}
 }
 
+func TestAPostWrittenUnderAStaffRecordNeverTakesAnotherPostsAddress(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	author := member(t, client, models.RoleAuthor)
+	browser := as(client, author)
+	posts := halogentest.NewRelationManager(staffURL(author), "posts")
+	draft(t, ctx, author, nil, "Taken")
+	refused := `Another post already has the address "taken". Choose another title.`
+
+	posts.Store(browser.WithoutRedirects(), map[string]any{"title": "Taken", "stage": "draft"}).AssertFound()
+	halogentest.AssertNotified(t, posts.Page(browser), schema.StatusDanger, refused)
+	if taken, err := model.Query[models.Post]().WhereEq("slug", "taken").Count(ctx); err != nil || taken != 1 {
+		t.Fatalf("%d posts have the address taken (%v), not the first alone", taken, err)
+	}
+
+	kept := draft(t, ctx, author, nil, "Kept")
+	version := posts.Edit(browser, kept.ID).AssertOK().JSON[struct {
+		Record struct {
+			Version any `json:"version"`
+		} `json:"record"`
+	}]().Record.Version
+	posts.Update(browser.WithoutRedirects(), kept.ID, map[string]any{"title": "Taken", "stage": "draft", "version": version}).AssertFound()
+	halogentest.AssertNotified(t, posts.Page(browser), schema.StatusDanger, refused)
+	if post, err := model.Query[models.Post]().WhereEq("id", kept.ID).First(ctx); err != nil || post.Slug != "kept" {
+		t.Fatalf("the refused save moved the post to the address %s (%v)", post.Slug, err)
+	}
+}
+
 func TestAStaffRecordTheUserCantUpdateIsForbidden(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()

@@ -139,6 +139,56 @@ func (m *RelationManager[O, R, U]) Table[T TableSchema](build func(p *R) T) *Rel
 	return m
 }
 
+// BeforeCreate sets the hook that runs before the manager creates a related
+// record, as a resource's BeforeCreate does. The related resource's own
+// hooks don't run on the manager's writes, so an invariant that both keep
+// is the hook of each.
+func (m *RelationManager[O, R, U]) BeforeCreate(hook func(ctx context.Context) error) *RelationManager[O, R, U] {
+	m.declared.BeforeCreate(hook)
+
+	return m
+}
+
+// AfterCreate sets the hook that runs once the manager created a related
+// record, as a resource's AfterCreate does.
+func (m *RelationManager[O, R, U]) AfterCreate(hook func(ctx context.Context, record *R) error) *RelationManager[O, R, U] {
+	m.declared.AfterCreate(hook)
+
+	return m
+}
+
+// BeforeSave sets the hook that runs before the manager saves a related
+// record, as a resource's BeforeSave does.
+func (m *RelationManager[O, R, U]) BeforeSave(hook func(ctx context.Context, record *R) error) *RelationManager[O, R, U] {
+	m.declared.BeforeSave(hook)
+
+	return m
+}
+
+// AfterSave sets the hook that runs once the manager saved a related
+// record, as a resource's AfterSave does.
+func (m *RelationManager[O, R, U]) AfterSave(hook func(ctx context.Context, record *R) error) *RelationManager[O, R, U] {
+	m.declared.AfterSave(hook)
+
+	return m
+}
+
+// BeforeDelete sets the hook that runs before the manager deletes a related
+// record, as a resource's BeforeDelete does.
+func (m *RelationManager[O, R, U]) BeforeDelete(hook func(ctx context.Context, record *R) error) *RelationManager[O, R, U] {
+	m.declared.BeforeDelete(hook)
+
+	return m
+}
+
+// AfterDelete sets the hook that runs once the manager deleted a related
+// record, as a resource's AfterDelete does.
+func (m *RelationManager[O, R, U]) AfterDelete(hook func(ctx context.Context, record *R) error) *RelationManager[O, R, U] {
+	m.declared.AfterDelete(hook)
+
+	return m
+}
+
 // HeaderActions sets the actions of the manager's header, by default
 // action.NewCreateAction(): any of it, action.NewAttachAction() for a
 // belongs_to_many relation and action.NewAssociateAction() for a has_many

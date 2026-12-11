@@ -97,10 +97,12 @@ func handedOver(ctx context.Context, member *models.User) error {
 // post created here is theirs. The tab counts the posts once the page shows,
 // and the table pages by previous and next only, without counting them
 // again. A moderator or a viewer writes nothing, so their record has no
-// Posts tab.
+// Posts tab. Its posts never share an address, as the posts list's don't.
 func StaffPosts() *halogen.RelationManager[models.User, models.Post, models.User] {
 	return halogen.NewRelationManager[models.User](func(u *models.User) *[]models.Post { return &u.Posts }).
 		Icon("newspaper").
+		AfterCreate(uniqueSlug).
+		AfterSave(uniqueSlug).
 		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
 		BadgeFunc(func(ctx context.Context, owner *models.User) (*schema.NavigationBadge, error) {
 			posts, err := model.Related[models.Post](owner, "posts").Count(ctx)
