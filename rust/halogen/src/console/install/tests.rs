@@ -671,7 +671,7 @@ fn writes_the_agent_skill_once_and_keeps_an_edited_one() {
     let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), AGENTS).unwrap();
     assert_eq!(project.read(SKILL), edited);
     assert!(
-        matches!(&notes[..], [Note::Warn(warning), _] if warning.starts_with(&format!("Left {SKILL} as it is"))),
+        matches!(&notes[..], [Note::Warn(warning)] if warning.starts_with(&format!("Left {SKILL} as it is"))),
         "{notes:?}"
     );
 }

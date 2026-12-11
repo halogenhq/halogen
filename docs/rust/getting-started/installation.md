@@ -1,6 +1,6 @@
 ---
 title: Install Halogen
-description: Add Halogen and its renderer to a Laravel for Rust application, register the panel and sign in.
+description: Add Halogen and its renderer to a Laravel Rust application, register the panel and sign in.
 type: how-to
 related:
   - getting-started/development
@@ -11,18 +11,17 @@ prerequisites:
   - getting-started/compatibility
 ---
 
-Install Halogen into an existing Laravel for Rust application to serve a panel at `/admin`. You need the [supported toolchain](compatibility.md), a configured database driver and a user model with authentication.
+Add a panel at `/admin` to your Laravel Rust application, then create a user and sign in. Before you start, check the [supported toolchain](compatibility.md), configure a database driver and set up a user model with authentication.
 
 ## Add the dependencies and command provider
 
-Add the panel and renderer together:
+Install Halogen and its renderer:
 
 ```shell
 cargo add halogen halogen-react
 ```
 
-
-In the application's existing provider registration, add the command provider. Keep its migrations, authentication and routing configuration:
+Add the command provider to your existing application builder in `src/app.rs`. Keep your migrations, authentication, routing and middleware configuration:
 
 ```rust,standalone_crate {title="src/app.rs"}
 use laravel::Application;
@@ -38,19 +37,23 @@ pub fn configure() -> ApplicationBuilder {
 # fn main() {}
 ```
 
-
-This provider supplies Halogen's installer before a panel exists. After installation, the panel supplies its own commands and renderer. Keep the application driver feature enabled; Halogen's database capability is driver-neutral.
+The provider makes the installer available before you register a panel. Once registered, the panel supplies its own commands and renderer. Keep your application's database driver feature enabled; Halogen supplies database support without choosing a driver.
 
 ## Generate the panel
+
+Run the installer from your application:
 
 ```shell
 laravel halogen:install
 ```
 
+The installer writes the panel module, dashboard, access policy and boot test. It adds module declarations and registers the panel where it can edit the source safely. Follow its printed instructions for any registration you need to finish yourself.
 
-The installer writes the panel module, dashboard, panel access policy and boot test. It declares modules and registers the panel when it can make those edits safely. Read its printed instructions for any registration it leaves to you.
+In an interactive terminal, the installer then asks whether to star `halogenhq/halogen` on GitHub, when the GitHub CLI `gh` is signed in and you haven't starred the repository yet. Enter means Yes. A No is kept in `~/.halogen/declined-stars` and isn't asked again, and with `-n` or piped input nothing is asked.
 
-Keep `providers.add(admin::panel());` in the application configuration and remove the temporary `HalogenServiceProvider` registration. The panel declaration selects `.renderer::<halogen_react::React>()`.
+Keep `providers.add(admin::panel());` in your application configuration and remove the temporary `HalogenServiceProvider` registration. The generated panel selects its renderer with `.renderer::<halogen_react::React>()`.
+
+Choose installer options for the storage and support your panel needs:
 
 | Installer option | Storage or support supplied |
 |---|---|
@@ -62,11 +65,11 @@ Keep `providers.add(admin::panel());` in the application configuration and remov
 | `--ai` | Personal-token and OAuth storage |
 | `--agents` | Agent skill in `.agents/skills/halogen/SKILL.md` |
 
-Storage options print the corresponding panel configuration. Choose the features you need rather than adding unused tables. The [command reference](../reference/commands.md) owns the full option list.
+Each storage option prints the corresponding panel configuration to add. The [command reference](../reference/commands.md) lists all options.
 
 ## Define panel entry
 
-With `email_verified_at` on the user, the generated policy requires verified email and a local or testing environment:
+When your user model has `email_verified_at`, the generated policy admits verified users in local development and tests:
 
 ```rust,standalone_crate {title="src/policies/admin.rs"}
 # use app::*;
@@ -90,8 +93,7 @@ impl AdminPolicy {
 # fn main() {}
 ```
 
-
-Without that column, the generated rule checks the environment alone. Both forms deny production entry until you supply the application's rule. For a Shop application whose users carry `Role`, an admin-only variant is:
+Without `email_verified_at`, the generated rule checks only the environment. Both forms refuse production entry until you define your application's access rule. For users with Shop's `Role`, you can admit admins with this policy:
 
 ```rust,standalone_crate {title="src/policies/admin.rs"}
 # use app::*;
@@ -109,46 +111,46 @@ impl AdminPolicy {
 # fn main() {}
 ```
 
-
-A panel access rule controls entry. Resource policies separately control reading and changing records. Follow [panel access](../users-and-access/panel-access.md) when your accounts include people outside the team.
+Panel access decides who may enter. Resource policies decide what admitted users may read and change. Follow [Decide who may use a panel](../users-and-access/panel-access.md) to configure access for your accounts.
 
 ## Create a user and sign in
 
-Migrate before querying the user table:
+Run migrations before creating a user:
 
 ```shell
 laravel migrate
 laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --verified
 ```
 
+The command prompts for a password and any omitted values. The `--verified` flag requires an `email_verified_at` column. If your user model has other required columns, complete the application command or supply a seeder. The installer reports those columns; Shop uses a team seeder to supply its required role.
 
-The command prompts for a password and omitted values. `--verified` needs an `email_verified_at` column. Additional required user columns need a completed application command or seeder; the installer reports those requirements. Shop uses a team seeder for its required role.
+Start the application:
 
 ```shell
 laravel dev
 ```
 
-
-Open `/admin` at the address printed by development startup. A guest reaches `/admin/login`; successful authentication opens the dashboard. Continue with [Build your first resource](quickstart.md) for records to manage.
+Open `/admin` at the address printed during startup. Guests reach `/admin/login`, and successful authentication opens the dashboard. Follow [Build your first resource](quickstart.md) to add records to manage.
 
 ## Troubleshooting
 
 ### Credentials are refused
 
-A wrong password and a panel access denial can produce the same credentials message. Check the configured environment, verified email and `AdminPolicy::view_panel` before changing the password.
+A wrong password and a panel access denial can produce the same credentials message. Check the environment, email verification and `AdminPolicy::view_panel` before changing the password.
 
 ### The renderer is missing
+
+A panel without a renderer reports:
 
 ```text
 no renderer draws its pages: choose one with `.renderer::<R>()`, where `R` is the type that a renderer crate exports
 ```
 
-
-Add the renderer crate and select its exported renderer type on the panel. A schema-version mismatch instead requires compatible `halogen` and renderer releases.
+Add the renderer crate and select its exported type on the panel. If the error names a schema-version mismatch, use compatible Halogen and renderer releases.
 
 ### A generator cannot find the model
 
-Declare the model's module from the application's library root, or pass the generator its supported model path. A struct in an undeclared file isn't reachable application source.
+Declare the model's module from your application's library root, or pass its path through the generator's supported option. A struct in an undeclared file isn't reachable application source.
 
 ## See also
 
