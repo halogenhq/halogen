@@ -889,6 +889,8 @@ function ListTable({
                             runner={embedded?.runner ?? listRunner}
                             states={toolbarStates}
                             versions={recordVersions}
+                            allowed={bulkActions}
+                            tableProp={embedded?.prop}
                             onDeselected={() => tableElement.current?.caption?.focus()}
                         />
                     </Suspense>

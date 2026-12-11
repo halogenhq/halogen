@@ -9155,6 +9155,15 @@ export interface Action {
      */
     name: string;
     /**
+     * The values that each row the action runs on shows at once, by column name, until the server
+     * answers: what the action writes, the same on every record, for a bulk action's selected rows
+     * and a record action's row alike. A record action whose state has its own `optimistic` shows
+     * that instead. A refused run puts the rows back.
+     */
+    optimistic?: {
+        [k: string]: unknown;
+    };
+    /**
      * Whether a button shows its color as an outline on the card, rather than filled.
      */
     outlined?: boolean;

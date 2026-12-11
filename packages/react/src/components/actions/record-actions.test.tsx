@@ -247,6 +247,23 @@ describe('RecordActions', () => {
         expect(optimistic!({} as never)).toBeUndefined();
     });
 
+    it("shows an action's own patch on its row when the row's state has none", async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const approve: Action = {
+            name: 'approve',
+            label: 'Approve',
+            requiresConfirmation: false,
+            optimistic: { status: 'approved' },
+        };
+        renderActions([approve], { approve: {} });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+        });
+        const { optimistic } = post.mock.calls[0][2]!;
+        const records = { data: [{ id: 1, status: 'pending' }] };
+        expect(optimistic!({ records } as never)).toEqual({ records: { data: [{ id: 1, status: 'approved' }] } });
+    });
+
     it("shows the outcome of an optimistic action on its row in a relation manager's table", async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         const approve: Action = { name: 'approve', label: 'Approve', requiresConfirmation: false };

@@ -245,6 +245,11 @@
             "language": "go",
             "declaration": "resources/soft-deletes",
             "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "actions/optimistic-actions",
+            "phase": "P70"
         }
     ]
 }
