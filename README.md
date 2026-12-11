@@ -1,6 +1,6 @@
 # Halogen
 
-Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/rust), in the spirit of [Filament](https://filamentphp.com): "Filament, but type-safe and a real SPA". You describe your back office in Rust, and Halogen serves it as a single-page app: lists, forms, actions and dashboards, in light and dark mode.
+Halogen is an admin panel framework for the Laravel editions, [Laravel for Rust](https://laravel.com/rust) and Laravel for Go, in the spirit of [Filament](https://filamentphp.com): "Filament, but type-safe and a real SPA". You describe your back office in your application's language, and Halogen serves it as a single-page app: lists, forms, actions and dashboards, in light and dark mode. Both editions share one design, one wire contract and one renderer, so a panel looks and behaves the same whichever language serves it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="art/orders-dark.webp">
@@ -18,7 +18,9 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 
 Try it on [the live demo](https://demo.halogenhq.dev).
 
-> **Status:** a preview. The 0.x releases may change the public API from one minor version to the next, as the [upgrade guide](docs/project/upgrade/0-2.md) describes, and the [roadmap](roadmap/README.md) lists what comes before 1.0.
+> **Status:** a preview. The Rust edition is the one released: its 0.x releases may change the public API from one minor version to the next, as the [upgrade guide](docs/rust/upgrade/0-2.md) describes, and the [roadmap](roadmap/README.md) lists what comes before 1.0. The Go edition is a spike with one resource, which reaches the Rust edition's features after 1.0; [`go/README.md`](go/README.md) describes what it holds.
+
+## Rust
 
 ```shell
 cargo add halogen halogen-react
@@ -66,31 +68,67 @@ pub fn panel() -> Panel<User> {
 
 For what Halogen doesn't draw, such as a map or a calendar, you write a component of your own: for the panel's renderer, or as a standard custom element that any renderer hosts. A Rust struct types its props, and both sides read that one definition.
 
+## Go
+
+The Go module is `halogenhq.dev/halogen`. A panel is a Laravel for Go package, which your application lists in `laravel.Options.Packages`, and its builders take pointers to your model's fields, so a field that doesn't exist fails to compile. The panel resolves each pointer to its column when it registers, and `Register` returns every mistake it finds, joined, so the application refuses to start rather than serve a broken page.
+
+```go
+func Products() *halogen.Resource[models.User, models.Product] {
+	return halogen.NewResource[models.User, models.Product]().
+		Form(func(p *models.Product) *form.Form {
+			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))
+		}).
+		Table(func(p *models.Product) *table.Table {
+			return table.New(table.NewTextColumn(&p.Name).Sortable().Searchable())
+		})
+}
+
+// In bootstrap/app.go:
+laravel.Options{
+	Packages: []laravel.Package{
+		halogen.NewPanel("admin", policies.ViewPanel).
+			Renderer(react.New()).
+			Resources(admin.Products()),
+	},
+}
+```
+
+The Go edition draws with the same React bundle, which `halogenhq.dev/halogen/react` embeds, so a Go binary serves the panel with no Node either. It holds the products resource of Shop, the guide's store, with a text column, search, sorting and a create and edit form, and passes Shop's smoke cases on SQLite and PostgreSQL. Its module is untagged until it reaches the Rust edition's features, when it joins the product's version with tags such as `go/v1.3.0` beside `v1.3.0`.
+
 ## Documentation
 
-Read the documentation at [halogenhq.dev](https://halogenhq.dev/docs/getting-started/index), or its Markdown source in [`docs/`](docs/getting-started/index.md). The pages are versioned with the code. Every Rust sample of a shipped API compiles as a doctest of [Shop](rust/examples/shop/README.md), the store that the tutorial builds. Samples of APIs specified by the roadmap carry their phase IDs in front matter and are ignored by rustdoc. Coding agents read the same pages through [llms.txt](https://halogenhq.dev/llms.txt) and per-page Markdown.
+Read the documentation at [halogenhq.dev](https://halogenhq.dev/docs/getting-started/index), or its Markdown source in [`docs/`](docs/rust/getting-started/index.md). The docs are two editions, Rust's and Go's, with the same pages and headings, and a shared section for what doesn't depend on the language, such as the schema and the HTTP API. The pages are versioned with the code. Every Rust sample of a shipped API compiles as a doctest of [Shop](rust/examples/shop/README.md), the store that the tutorial builds, and every Go sample is a file of Go Shop that `go build` checks. Samples of APIs specified by the roadmap carry their phase IDs in front matter and are ignored by rustdoc. Coding agents read the same pages through [llms.txt](https://halogenhq.dev/llms.txt) and per-page Markdown.
 
-- [Installation](docs/getting-started/installation.md), [Resources](docs/resources/index.md) and [Panel configuration](docs/panels/index.md)
-- [Fields](docs/forms/index.md), [Columns](docs/tables/index.md), [Filters](docs/tables/filters.md), [Actions](docs/actions/index.md), [Entries](docs/infolists/index.md), [Plugins](docs/extending/build-a-plugin.md) and [Renderers](docs/extending/renderers.md)
-- [Security](docs/production/security.md), [Testing](docs/testing/index.md) and [Deployment](docs/production/deployment.md)
-- [Upgrade guide](docs/project/upgrade/0-2.md) and [Version support](docs/project/versions.md)
-- [Contributing](docs/project/contributing.md) and [Halogen and its alternatives](docs/project/alternatives.md)
+- [Installation](docs/rust/getting-started/installation.md), [Resources](docs/rust/resources/index.md) and [Panel configuration](docs/rust/panels/index.md)
+- [Fields](docs/rust/forms/index.md), [Columns](docs/rust/tables/index.md), [Filters](docs/rust/tables/index.md), [Actions](docs/rust/actions/index.md), [Entries](docs/rust/infolists/index.md), [Plugins](docs/rust/plugins/build.md) and [Renderers](docs/rust/concepts/schema-and-renderers.md)
+- [Security](docs/rust/concepts/security.md), [Testing](docs/rust/testing/index.md) and [Deployment](docs/rust/deployment/deployment.md)
+- [Upgrade guide](docs/rust/upgrade/0-2.md) and [Version support](docs/rust/getting-started/compatibility.md)
+- [Contributing](docs/rust/reference/contributing.md) and [Halogen and its alternatives](docs/rust/getting-started/alternatives.md)
+- [The schema](docs/shared/schema.md), [the HTTP API](docs/shared/http-api.md) and [the glossary](docs/shared/glossary.md), shared by both editions
 
 The reference app is [The Forge](rust/examples/demo/README.md), in `rust/examples/demo`: a software magazine whose newsroom, events and audience use every feature where the magazine needs it. Its coverage map links each feature to the page that documents it, and [demo.halogenhq.dev](https://demo.halogenhq.dev) runs it with a test account filled in.
 
 ## Repository
 
-The Rust crates and apps live in the Cargo workspace under [`rust/`](rust/Cargo.toml): `halogen`, `halogen-schema`, `halogen-macros` and `halogen-react`, with The Forge and Shop in `rust/examples`. The npm packages (`@halogenhq/core`, `@halogenhq/react` and `@halogenhq/conformance`) live in [`packages/`](packages), the documentation in [`docs/`](docs) and the roadmap in [`roadmap/`](roadmap/README.md). Cargo runs in `rust/` and npm at the repository's root, as the [contributing guide](docs/project/contributing.md) describes.
+The repository holds one root per toolchain. The Rust crates and apps live in the Cargo workspace under [`rust/`](rust/Cargo.toml): `halogen`, `halogen-schema`, `halogen-macros` and `halogen-react`, with The Forge and Shop in `rust/examples`. The Go module lives in [`go/`](go/README.md), with its packages `halogen`, `form`, `table`, `schema`, `react` and `halogentest`, and Go Shop in `go/examples/shop`. The npm packages (`@halogenhq/core`, `@halogenhq/react` and `@halogenhq/conformance`) live in [`packages/`](packages). Between them sit the [contract](contract/README.md), the JSON Schema files that say what a backend sends and a renderer reads, and [`conformance/`](conformance), the test data that every language runs: the frozen schema corpus, the builder parity cases and the HTTP cases. The documentation is in [`docs/`](docs) and the roadmap in [`roadmap/`](roadmap/README.md). Cargo runs in `rust/`, Go in `go/` and npm at the repository's root, as the [contributing guide](docs/rust/reference/contributing.md) describes.
 
 ## Requirements
 
+For the Rust edition:
+
 - A Laravel for Rust application on `laravel-rust` 0.3.0 or later, below 0.4, with a database driver feature, which completes the `database` feature that Halogen enables. Halogen is tested on PostgreSQL, MySQL, MariaDB and SQLite.
 - Rust 1.99 or later.
-- Node only for frontend code of your own, such as a custom theme or components written in TypeScript, which import `@halogenhq/react` and `@halogenhq/core` from npm. The panel itself needs none.
+
+For the Go edition:
+
+- A Laravel for Go application on `go.laravel.com` 0.3.0 or later, with the database driver your application registers in `laravel.Options.Drivers`. The spike is tested on SQLite and PostgreSQL.
+- Go 1.27 or later.
+
+In both, Node only for frontend code of your own, such as a custom theme or components written in TypeScript, which import `@halogenhq/react` and `@halogenhq/core` from npm. The panel itself needs none.
 
 ## Security
 
-Report a vulnerability privately, as [`SECURITY.md`](SECURITY.md) describes. The [security guide](docs/production/security.md) covers what the panel protects by default and what remains your application's job.
+Report a vulnerability privately, as [`SECURITY.md`](SECURITY.md) describes. The [security guide](docs/rust/concepts/security.md) covers what the panel protects by default and what remains your application's job.
 
 ## License
 
