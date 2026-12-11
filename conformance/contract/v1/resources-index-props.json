@@ -189,11 +189,6 @@
         {
             "field": "recordUrls",
             "state": "value",
-            "value": {}
-        },
-        {
-            "field": "recordUrls",
-            "state": "value",
             "value": {
                 "1": "/admin/posts/1/preview",
                 "2": null
