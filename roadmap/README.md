@@ -56,7 +56,7 @@ Every release carries one version for the npm packages and the crates, and from 
 | Task | Where | Status |
 |---|---|---|
 | The release tool chosen on evidence, with its configuration and workflow | P69 T69.11, D8 | done |
-| A GitHub App that may push to `main` and `release/**`, its client ID in the repository variable `RELEASE_APP_CLIENT_ID` and its key in the secret `RELEASE_APP_PRIVATE_KEY`, and a `release` environment that only the maintainer may approve | the repository's settings | todo |
+| The organization's GitHub App, Halogen Bot, installed on this repository with permission to push to `main` and `release/**`, its client ID in the repository variable `HALOGEN_BOT_CLIENT_ID` and its key in the secret `HALOGEN_BOT_PRIVATE_KEY`, and a `release` environment that only the maintainer may approve | the repository's settings | todo |
 | Trusted publishing for `@halogenhq/core` and `@halogenhq/react` on npm, and for the four crates on crates.io, each naming `release.yml` and the `release` environment | npm and crates.io, by the maintainer | todo |
 | `CHANGELOG.md`'s Unreleased becomes `[0.3.0]`, and `upgrade/0-3.md` covers every breaking change | the release's preparation pull request | todo |
 

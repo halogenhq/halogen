@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# A newer commit on the same branch or pull request supersedes a run that hasn't finished.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   # The frontend built from this commit's sources, which the Rust and browser jobs below test against: the React
   # renderer's bundle and the catalog, which the crates embed as copies, and The Forge's theme and asset module. The

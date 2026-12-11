@@ -1,17 +1,36 @@
 name: release
 
-# One release of every package at one version, with Craft (.craft.yml, D8). The maintainer runs this workflow twice:
+# One release of every package at one version, with Craft (.craft.yml, D8). The maintainer dispatches this workflow
+# from main, twice; a run dispatched from any other ref does nothing, since a `publish` started on release/X.Y.Z would
+# attach its own check run to the release commit, and Craft would wait for it to finish.
 #
 # 1. `prepare` with the version, once CHANGELOG.md's section for it is on main: `craft prepare` checks that section,
 #    writes the version into the npm packages and the crates, commits it on release/X.Y.Z and pushes the branch, whose
 #    push runs CI's tests and the `pack` job below.
-# 2. `publish` with the same version, once that CI is green: `craft publish` waits for every check on the branch's
-#    commit, publishes the npm packages, Cargo publishes the crates, and Craft tags the commit, writes the GitHub
-#    release from the changelog and merges the branch into main.
+# 2. `publish` with the same version, once that CI is green. The job runs in the `release` environment, which waits for
+#    a maintainer's approval and admits main alone, with no bypass for administrators. Cargo packages and verifies the
+#    crates, then publishes each one whose version crates.io doesn't have yet. `craft publish` then waits for every
+#    check on the release commit, publishes the npm packages from the `pack` job's tarballs, tags the commit vX.Y.Z,
+#    writes the GitHub release from the changelog, merges the branch into main and deletes it.
 #
-# The branch is pushed and merged with a GitHub App's token, since a push made with the GITHUB_TOKEN starts no
-# workflow, and CI must run on the release branch and the build workflow on main. npm and crates.io take the job's
-# OIDC token through trusted publishing, which each package names this workflow and its `release` environment for.
+# Both stages commit and push as halogen-bot[bot], with an installation token of Halogen Bot, the organization's GitHub
+# App: a push made with the GITHUB_TOKEN starts no workflow, and CI must run on the release branch and the build
+# workflow on main. An installation token lives one hour, so `publish` mints its token right before the step that
+# pushes. In that step Craft calls GitHub's API with the GITHUB_TOKEN variable, and git authenticates through the
+# GitHub CLI's credential helper, which reads the same variable. npm and crates.io take the job's OIDC token through
+# trusted publishing, which each package names this workflow and its `release` environment for. crates.io's token
+# lives 30 minutes, so the crates are verified before the job asks for it and published without a second build.
+#
+# A failed `publish` can be dispatched again as long as no npm package is out: the crates step skips every crate that
+# crates.io has, and nothing else is published before Craft's npm target. That target has no such skip, and npm refuses
+# a version it already has, so once Craft has published an npm package, finish the release by hand instead, after the
+# failed step's log, which names each target as Craft completes it:
+#
+# - Publish each npm package still missing with `npm publish --access public <tarball>` and the maintainer's own npm
+#   login, from the `npm-packages` artifact of the release branch's run (`gh run download <run> -n npm-packages`).
+# - If GitHub has no release vX.Y.Z, run `craft publish X.Y.Z --target 'github[product]'` on release/X.Y.Z, with a
+#   GITHUB_TOKEN that may write the repository's contents.
+# - Merge release/X.Y.Z into main with `git merge --no-ff`, push main and delete the release branch.
 
 on:
   workflow_dispatch:
@@ -37,17 +56,19 @@ concurrency:
 env:
   CRAFT: '@sentry/craft@3.17.0'
   CARGO_EDIT: '0.13.14'
+  # The toolchain of tests.yml's `minimum` leg, which tests the committed Cargo.lock that the crates are packaged with.
+  RUST_TOOLCHAIN: '1.100.1'
 
 jobs:
   prepare:
-    if: github.event_name == 'workflow_dispatch' && inputs.stage == 'prepare'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.stage == 'prepare'
     runs-on: ubuntu-latest
     steps:
       - id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.HALOGEN_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.HALOGEN_BOT_PRIVATE_KEY }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
@@ -57,15 +78,25 @@ jobs:
         with:
           node-version-file: .node-version
           cache: npm
+      - run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
       # The pre-release command's `cargo set-version`.
       - run: cargo install cargo-edit --version "$CARGO_EDIT" --locked --no-default-features --features set-version
+      - id: bot-user
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: echo "id=$(gh api "/users/${APP_SLUG}[bot]" --jq .id)" >> "$GITHUB_OUTPUT"
       - name: Prepare the release branch
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          BOT_USER_ID: ${{ steps.bot-user.outputs.id }}
           VERSION: ${{ inputs.version }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --global user.name "${APP_SLUG}[bot]"
+          git config --global user.email "$BOT_USER_ID+${APP_SLUG}[bot]@users.noreply.github.com"
           npm exec --yes -- "$CRAFT" prepare "$VERSION"
 
   # The npm packages' tarballs, built from the release branch's commit, which `craft publish` downloads from this run.
@@ -90,47 +121,70 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.event_name == 'workflow_dispatch' && inputs.stage == 'publish'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.stage == 'publish'
     runs-on: ubuntu-latest
     environment: release
     permissions:
       contents: read
       id-token: write
     steps:
-      - id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+      # Git authenticates through the GitHub CLI below, with the token that the step that pushes mints.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: release/${{ inputs.version }}
           fetch-depth: 0
-          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
           registry-url: https://registry.npmjs.org
-      - name: Publish the npm packages
-        env:
-          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
-          VERSION: ${{ inputs.version }}
-        run: npm exec --yes -- "$CRAFT" publish "$VERSION" --target npm
+      - run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
       # Craft's crates target reads a Cargo workspace at the repository's root only, and Halogen's is rust/: Cargo
       # publishes the workspace itself, in its dependency order. The renderer's dist that halogen-react embeds is the
       # one main's build workflow committed, which the release branch carries.
+      - name: Verify the crates
+        working-directory: rust
+        run: cargo package --workspace --locked --features laravel-rust/database-postgres
       - id: crates-io
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
-      - name: Publish the crates
+      - name: Publish the crates that crates.io doesn't have
         working-directory: rust
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.crates-io.outputs.token }}
-        run: cargo publish --workspace --locked --features laravel-rust/database-postgres
-      - name: Tag the release and merge it into main
+        run: |
+          crates=$(cargo metadata --no-deps --locked --format-version 1 \
+            | jq -r '.packages[] | select(.publish != []) | "\(.name) \(.version)"')
+          exclude=()
+          while read -r name version; do
+            status=$(curl -sS -o /dev/null -w '%{http_code}' -A 'halogen-release (https://github.com/halogenhq/halogen)' \
+              "https://crates.io/api/v1/crates/$name/$version")
+            case "$status" in
+              200) echo "crates.io has $name $version"; exclude+=(--exclude "$name") ;;
+              404) ;;
+              *) echo "crates.io answered $status for $name $version" >&2; exit 1 ;;
+            esac
+          done <<< "$crates"
+          cargo publish --workspace --locked --no-verify "${exclude[@]}"
+      - id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.HALOGEN_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.HALOGEN_BOT_PRIVATE_KEY }}
+      - id: bot-user
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: echo "id=$(gh api "/users/${APP_SLUG}[bot]" --jq .id)" >> "$GITHUB_OUTPUT"
+      - name: Publish the npm packages, tag the release and merge it into main
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          BOT_USER_ID: ${{ steps.bot-user.outputs.id }}
           VERSION: ${{ inputs.version }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --global user.name "${APP_SLUG}[bot]"
+          git config --global user.email "$BOT_USER_ID+${APP_SLUG}[bot]@users.noreply.github.com"
+          gh auth setup-git
           npm exec --yes -- "$CRAFT" publish "$VERSION"
