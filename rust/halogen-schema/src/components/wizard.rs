@@ -1,8 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnSpan, Responsive, Visibility};
 use crate::{Component, Icon, Operation};
 
@@ -11,7 +8,6 @@ use crate::{Component, Icon, Operation};
 /// last step. The page keeps the open step's `key` in the `step` query string. On the View page,
 /// and wherever the form is disabled, every step can be opened.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Wizard {
     /// The pages on which every step can be opened from the list of steps, without validating the
@@ -48,7 +44,6 @@ builtin!(Wizard);
 /// One step of a [`Wizard`], whose components are laid out in its own `columns`, or else like the
 /// form's. A step that its conditions hide is skipped.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Step {
     /// The step's value in the `step` query string: the slug of its label.

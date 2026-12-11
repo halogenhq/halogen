@@ -1,7 +1,7 @@
 // `@halogenhq/core/import`: how an import's dialog reads the header row of the file that the user picks, and which of
 // its headers each of the import's columns reads. Only a renderer's import dialog imports it, so it stays out of the
 // panel's shell chunk.
-import type { ImportColumn, Importer } from './schema.gen';
+import type { ImportColumn, Importer } from './contract.gen';
 
 /** How much of a file the import's dialog reads for its header row. */
 export const IMPORT_HEADER_BYTES = 64 * 1024;

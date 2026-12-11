@@ -16,7 +16,6 @@ pub mod cluster;
 pub mod collaboration;
 mod console;
 pub mod csp;
-#[cfg(feature = "custom-components")]
 pub mod custom;
 mod custom_elements;
 mod dashboard;
@@ -91,7 +90,6 @@ pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use panel_id::{Admin, PanelId, is_panel};
 pub use plugin::{AssetModule, ModuleTarget, Plugin};
 pub use render_hook::RenderHook;
-#[cfg(feature = "custom-components")]
 pub use render_hook::{HookComponent, HookRegistration};
 pub use renderer::Renderer;
 pub use resource::{
@@ -103,8 +101,6 @@ pub use resource::{
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};
 pub use tenancy::{BillingProvider, HasTenants, Tenant};
-#[cfg(feature = "custom-components")]
-pub use ts_rs::{self, TS};
 
 /// The JSON types in the signatures of a [`Resource`]'s capabilities, which the code that `#[halogen::resource]`
 /// generates names through Halogen, so that the host needn't depend on `serde_json` or `serde`.

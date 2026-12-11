@@ -1,4 +1,4 @@
-import type { Column, TableDensity, TableLayout } from './schema.gen';
+import type { Column, TableDensity, TableLayout } from './contract.gen';
 
 /** The narrowest and widest a viewer may make a column, in pixels. */
 export const MIN_COLUMN_WIDTH = 48;

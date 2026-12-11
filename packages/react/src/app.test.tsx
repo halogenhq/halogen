@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import type { Action, RenderHookProps, SharedProps } from '@halogenhq/core';
+import type { Action, RenderHookProps } from '@halogenhq/core';
 import { registerHalogenComponent, registerHalogenPage } from '@halogenhq/core/registry';
-import type { Page } from '@inertiajs/core';
+import type { Page, SharedPageProps } from '@inertiajs/core';
 import { createInertiaApp, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentType } from 'react';
@@ -19,7 +19,7 @@ vi.mock('@inertiajs/react', async (original) => ({
 
 type Resolve = (
     name: string,
-    page: Page<SharedProps>,
+    page: Page<SharedPageProps>,
 ) => Promise<ComponentType & { layout: (props: unknown) => LayoutProps }>;
 let resolve: Resolve;
 
@@ -47,7 +47,7 @@ async function hostPage(name: string, headerActions: Action[]) {
         component: name,
         props,
         url: '/admin/calendar',
-    } as unknown as Page<SharedProps>);
+    } as unknown as Page<SharedPageProps>);
     const layout = component.layout(props);
     await act(async () => {
         render(<header>{layout.actions}</header>);
@@ -108,7 +108,7 @@ describe("a host's page that doesn't render", () => {
             component: name,
             props,
             url: '/admin/calendar',
-        } as unknown as Page<SharedProps>);
+        } as unknown as Page<SharedPageProps>);
         render(<Component />);
         return Component.layout(props);
     }
@@ -165,7 +165,7 @@ describe("a page's render hooks", () => {
             component: 'PlainPage',
             props,
             url: '/admin/calendar',
-        } as unknown as Page<SharedProps>).then(() => (isResolved = true));
+        } as unknown as Page<SharedPageProps>).then(() => (isResolved = true));
 
         await vi.waitFor(() => expect(arrive).toBeDefined());
         await new Promise((done) => setTimeout(done));

@@ -105,14 +105,9 @@ impl Plugin<User> for Redirects {
     }
 }
 
-/// What `RedirectsNotice` receives as `props`, which `cargo test` exports to
-/// `resources/js/halogen/redirects-notice.gen.ts`.
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/redirects-notice.gen.ts"
-)]
+/// What `RedirectsNotice` receives as `props`, which
+/// `resources/js/halogen/redirects-notice.schema.json` describes.
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RedirectsNoticeProps {
     /// Where the website serves a post, before its slug.

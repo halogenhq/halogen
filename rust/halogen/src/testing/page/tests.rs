@@ -329,9 +329,12 @@ fn a_failure_tells_the_status_message_component_and_url_first_without_the_shared
     }
 }
 
+/// The page, read as its props type, without the contract's checks that its partial props would fail.
 fn read(component: &str, props: Value) -> AssertableHalogenPage {
     let body = json!({ "component": component, "props": props, "url": "/admin", "version": "1" });
-    AssertableHalogenPage::new(AssertablePage::from_body(&body.to_string()), StatusCode::OK)
+    let page = AssertableHalogenPage::unchecked(AssertablePage::from_body(&body.to_string()), StatusCode::OK);
+    page.assert_props();
+    page
 }
 
 #[test]

@@ -1,4 +1,4 @@
-import type { FilterValue } from './schema.gen';
+import type { FilterValue } from './contract.gen';
 
 /** A date filter's value for its ends, `from..until`, or `undefined` when both are open. */
 export function toDateRange(from: string, until: string): FilterValue | undefined {

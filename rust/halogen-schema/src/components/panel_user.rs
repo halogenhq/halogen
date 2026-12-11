@@ -1,17 +1,12 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[cfg(test)]
-use ts_rs::TS;
-
 /// The signed-in user that every page shares as `auth.user`. It carries only what the panel shows,
 /// never the whole model, since page props live on in the browser's history.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct PanelUser {
     /// The ID that the session stores.
-    #[cfg_attr(test, ts(type = "number | string"))]
     pub id: Value,
     /// The user's name.
     pub name: String,

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { evaluate, fieldState, resolveFields, type FieldState, type FormValues } from './expr';
-import type { Expr } from './schema.gen';
+import type { Expr } from './contract.gen';
 
 type Case = { name: string; expr: Expr; values: FormValues; expected: boolean };
 
@@ -49,7 +49,7 @@ describe('fieldState', () => {
         expect(fieldState({ hiddenWhen: published }, {}).hidden).toBe(false);
         expect(fieldState({ requiredWhen: published }, on).required).toBe(true);
         expect(fieldState({ disabledWhen: published }, on).disabled).toBe(true);
-        expect(fieldState({ visibleWhen: null, disabledWhen: null }, on)).toEqual({
+        expect(fieldState({}, on)).toEqual({
             hidden: false,
             required: false,
             disabled: false,

@@ -1,15 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::ColumnSpan;
 
 /// One of Tailwind's container sizes, from which a [`Responsive`] value holds in the space that the
 /// component's container gives it, whatever the window's width: a section in a modal and the same
 /// section on a page each lay out by their own width.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub enum ContainerSize {
     /// `@xs`, 20rem.
     #[serde(rename = "xs")]
@@ -84,7 +80,6 @@ impl ContainerSize {
 /// 2)` holds 1 in a container narrower than 28rem and 2 from there up. Each value holds from its size up,
 /// until a wider size sets another, and the value of [`new`](Self::new) holds below the first size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS), ts(optional_fields))]
 #[serde(bound(deserialize = "T: Deserialize<'de>"))]
 pub struct Responsive<T> {
     /// The value below the first size that sets one, and at every size when none does.

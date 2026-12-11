@@ -1,4 +1,11 @@
-import { breadcrumbItems, recordKey, translator, type SharedProps, type ResourcesIndexProps } from '@halogenhq/core';
+import {
+    breadcrumbItems,
+    recordKey,
+    translator,
+    type SharedProps,
+    type ResourcesIndexProps,
+    type WithOnceProps,
+} from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { RECORD_PROPS } from '@halogenhq/core/table';
@@ -17,7 +24,7 @@ import { Widgets, widgetProp } from '@/components/widgets/widget';
 import { Button } from '@/components/ui/button';
 import type { LayoutProps } from '@/types';
 
-type Props = ResourcesIndexProps;
+type Props = WithOnceProps<ResourcesIndexProps, 'resource'>;
 
 /** A simple resource's create and edit modal, whose form loads once the list opens it. */
 const RecordModal = lazy(() => import('@/components/record-modal').then((module) => ({ default: module.RecordModal })));

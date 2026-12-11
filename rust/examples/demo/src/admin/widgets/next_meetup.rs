@@ -9,14 +9,9 @@ use crate::admin::dashboard::DashboardFilters;
 use crate::admin::pages::CalendarPage;
 use crate::models::{Meetup, User, Venue};
 
-/// What the `NextMeetup` component receives, which `cargo test` exports to
-/// `resources/js/halogen/next-meetup.gen.ts`.
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/next-meetup.gen.ts"
-)]
+/// What the `NextMeetup` component receives, which
+/// `resources/js/halogen/next-meetup.schema.json` describes.
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NextMeetupData {
     /// None when no meetup is planned.
@@ -26,7 +21,6 @@ pub struct NextMeetupData {
     /// The venue's name, or none for an online meetup.
     pub venue: Option<String>,
     /// The venue's place, as `{ lat, lng }`.
-    #[ts(type = "{ lat: number, lng: number } | null")]
     pub location: Option<Value>,
     /// The calendar of the meetup's month.
     pub calendar_url: Option<String>,

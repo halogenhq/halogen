@@ -1,14 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnBase, SelectOption, is_false};
 
 /// A column whose cell is a select that writes the record's column, through the column-update
 /// endpoint, as an option is chosen.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct SelectColumn {
     /// The props every column has.

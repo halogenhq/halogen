@@ -36,12 +36,7 @@ use halogen::custom::CustomField;
 use serde::Serialize;
 
 /// What the `StockStepper` control receives besides its field's props.
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/stock-stepper.gen.ts"
-)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StockStepperProps {
     /// How many units one press of a button adds or takes away.
@@ -57,15 +52,14 @@ impl CustomField for StockStepper {
 # fn main() {}
 ```
 
-`CustomField` associates `StockStepper` with its registry name and props. Run `cargo test` to export the TypeScript type through `#[ts(export)]`, and commit `resources/js/halogen/stock-stepper.gen.ts` with the component.
+`CustomField` associates `StockStepper` with its registry name and props. `resources/js/halogen/stock-stepper.schema.json`, which `make:halogen-component` writes, describes the props as JSON Schema: keep it in step with the struct, and generate the component's type from it with json2ts (`npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen`), which writes `stock-stepper.schema.d.ts` beside it.
 
 Use the field in the product resource's `form`:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # mod components {
-#     #[derive(serde::Serialize, halogen::TS)]
-#     #[ts(crate = "halogen::ts_rs")]
+#     #[derive(serde::Serialize)]
 #     pub struct StockStepperProps {
 #         pub step: i32,
 #     }
@@ -115,7 +109,7 @@ The control reads its step from `component.props` and sends edits through `onCha
 ```tsx {title="resources/js/halogen/components/stock-stepper.tsx"}
 import type { CustomFieldProps } from '@halogenhq/core';
 import { Icon, InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@halogenhq/react';
-import type { StockStepperProps } from '../stock-stepper.gen';
+import type { StockStepperProps } from '../stock-stepper.schema';
 
 /** The stock of a product, in units, with buttons that add or take away a carton. */
 export default function StockStepper({
@@ -232,12 +226,7 @@ use halogen::custom::{CustomColumn, CustomEntry};
 use serde::Serialize;
 
 /// What the stock's bar receives, in a cell and in an entry.
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/stock-level.gen.ts"
-)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StockLevelProps {
     /// Below this many units, the bar shows the warning color.
@@ -270,8 +259,7 @@ Add the column to the product resource's `table`:
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # mod components {
-#     #[derive(serde::Serialize, halogen::TS)]
-#     #[ts(crate = "halogen::ts_rs")]
+#     #[derive(serde::Serialize)]
 #     pub struct StockLevelProps {
 #         pub reorder_at: i32,
 #         pub full_at: i32,
@@ -318,7 +306,7 @@ Write the bar and both display components in one file:
 
 ```tsx {title="resources/js/halogen/components/stock-level.tsx"}
 import type { CustomColumnProps, CustomEntryProps } from '@halogenhq/core';
-import type { StockLevelProps } from '../stock-level.gen';
+import type { StockLevelProps } from '../stock-level.schema';
 
 function Bar({ units, reorderAt, fullAt }: { units: number } & StockLevelProps) {
     const width = Math.max(0, Math.min(100, Math.round((units / fullAt) * 100)));
@@ -351,8 +339,7 @@ Use `StockLevelEntry` in the product resource's `infolist`:
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # mod components {
-#     #[derive(serde::Serialize, halogen::TS)]
-#     #[ts(crate = "halogen::ts_rs")]
+#     #[derive(serde::Serialize)]
 #     pub struct StockLevelProps {
 #         pub reorder_at: i32,
 #         pub full_at: i32,

@@ -1,0 +1,70 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Halogen contract v1, uploads",
+    "description": "A file field's uploads: the request, its token and the field's value.",
+    "$defs": {
+        "FileFieldValue": {
+            "title": "FileFieldValue",
+            "description": "A file field's value as the form submits it: a stored file's path or an upload's token, a list of them for a field of several files, or `null` for none.",
+            "anyOf": [
+                {
+                    "type": "string"
+                },
+                {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        },
+        "UploadRequest": {
+            "title": "UploadRequest",
+            "description": "The multipart form of `POST {panel}/uploads`, beside its `file`: what the upload is for. A resource's form names `resource` and `field`, with `record` for an update; a resource's action adds `action`; a schema page names `page` and `field`, with `action` for one of its header actions. A field in a repeater item or a builder block is named by its path, such as `speakers.headshot`.",
+            "type": "object",
+            "properties": {
+                "resource": {
+                    "type": "string",
+                    "description": "The resource's slug."
+                },
+                "page": {
+                    "type": "string",
+                    "description": "The schema page's slug."
+                },
+                "action": {
+                    "type": "string",
+                    "description": "The action's name, such as `upload-slides`."
+                },
+                "field": {
+                    "type": "string",
+                    "description": "The field's path."
+                },
+                "record": {
+                    "type": "string",
+                    "description": "The route key of the record that the form edits or the action runs on."
+                }
+            },
+            "required": [
+                "field"
+            ],
+            "additionalProperties": false
+        },
+        "UploadToken": {
+            "title": "UploadToken",
+            "description": "What an upload answers: the token that the form submits in the file's place, opaque to the browser. It binds to what the upload is for, to the field's path and to the session.",
+            "type": "object",
+            "properties": {
+                "token": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "token"
+            ],
+            "additionalProperties": false
+        }
+    }
+}

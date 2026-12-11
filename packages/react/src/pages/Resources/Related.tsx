@@ -1,9 +1,9 @@
-import { breadcrumbItems, type SharedProps, type ResourcesRelatedProps } from '@halogenhq/core';
+import { breadcrumbItems, type SharedProps, type ResourcesRelatedProps, type WithOnceProps } from '@halogenhq/core';
 import { RelationManagerTable } from '@/components/relation-managers/relation-manager-table';
 import { SubNavigation } from '@/components/sub-navigation';
 import type { LayoutProps } from '@/types';
 
-type Props = ResourcesRelatedProps;
+type Props = WithOnceProps<ResourcesRelatedProps, 'resource'>;
 
 /**
  * A record's page of its related records: one relation manager of the record on a page of its own, beside the record's

@@ -1,16 +1,12 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnBase, ValueColor, is_false};
 use crate::{Color, Icon};
 
 /// A column that shows its value as an icon: a check or a cross for a `bool`, or the icon that
 /// `icons` names for the value.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct IconColumn {
     /// The props every column has.
@@ -49,7 +45,6 @@ builtin_column!(IconColumn);
 
 /// The size of an [`IconColumn`]'s icons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub enum IconSize {
     /// 12 pixels.
     #[serde(rename = "xs")]
@@ -73,7 +68,6 @@ pub enum IconSize {
 
 /// The icon of the cells whose value is `value`, the column's value as the record carries it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct ValueIcon {
     /// The value, as the record carries it.
     pub value: Value,

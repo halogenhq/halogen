@@ -1,11 +1,5 @@
-import {
-    afterRequests,
-    resourceCacheTag,
-    withRecordPatch,
-    type Column,
-    type JsonValue,
-    type Records,
-} from '@halogenhq/core';
+import { afterRequests, resourceCacheTag, withRecordPatch, type Column, type Records } from '@halogenhq/core';
+import type { FormDataConvertible } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 
@@ -13,7 +7,7 @@ import { useState, type ReactNode } from 'react';
  * Writes a value of an editable cell to its record, through the column-update endpoint, and calls `onError` with the
  * field's error when the server refuses the value. A cell without one shows its value, and changes nothing.
  */
-export type CellWrite = (value: JsonValue, onError: (message: string) => void) => void;
+export type CellWrite = (value: FormDataConvertible, onError: (message: string) => void) => void;
 
 /**
  * Where an editable cell of a list's row writes: the column-update endpoint of its record, the record's route key and
@@ -45,7 +39,7 @@ export function cellWrite(edit: CellEdit, column: Column): CellWrite {
                     preserveState: true,
                     invalidateCacheTags: resourceCacheTag(edit.slug),
                     optimistic:
-                        column.withoutOptimistic === true
+                        'withoutOptimistic' in column && column.withoutOptimistic === true
                             ? undefined
                             : (props) => ({
                                   records: withRecordPatch(props.records as Records, edit.keyName, edit.key, {
@@ -61,7 +55,7 @@ export function cellWrite(edit: CellEdit, column: Column): CellWrite {
 /** The write of an editable cell, which clears the error of its last write as it sends another. */
 export function useCellWrite(write: CellWrite | null | undefined) {
     const [error, setError] = useState<string>();
-    const save = (value: JsonValue) => {
+    const save = (value: FormDataConvertible) => {
         if (!write) return;
         setError(undefined);
         write(value, setError);

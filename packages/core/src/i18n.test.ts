@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import translations from '../../../rust/halogen/resources/lang/en.json';
 import { translator } from './i18n';
-import type { Panel } from './schema.gen';
+import type { Panel } from './contract.gen';
 
 const panel = (locale: string) => ({ locale }) as Panel;
 

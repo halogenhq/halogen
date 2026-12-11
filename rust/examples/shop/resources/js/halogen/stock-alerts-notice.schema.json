@@ -1,0 +1,30 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "StockAlertsNoticeProps",
+    "description": "What `StockAlertsNotice` receives as `props`.",
+    "type": "object",
+    "properties": {
+        "count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many active products run low.",
+            "maximum": 9007199254740991
+        },
+        "threshold": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "description": "The number of units that they have fewer of."
+        },
+        "url": {
+            "type": "string",
+            "description": "Where their list downloads, as a CSV file."
+        }
+    },
+    "required": [
+        "count",
+        "threshold",
+        "url"
+    ],
+    "additionalProperties": false
+}

@@ -2,9 +2,6 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{FieldBase, is_false};
 use crate::Icon;
 
@@ -18,7 +15,6 @@ use crate::Icon;
 /// field's URL; a mention is TipTap's `<span data-type="mention" data-id data-label>`; and a merge
 /// tag is a `<span data-type="mergeTag" data-id="{name}">` (a `mergeTag` node with `id`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct RichEditor {
     /// The props every field has.
@@ -94,7 +90,6 @@ builtin!(RichEditor);
 /// `{resource}/fields/{field}/blocks/{id}/preview` with a config that the content holds answers its
 /// preview without the form's rules.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct RichEditorBlock {
     /// What the content stores as the block's `data-id`.
@@ -108,7 +103,6 @@ pub struct RichEditorBlock {
 
 /// The form of a custom block, which its modal shows.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct RichEditorBlockForm {
     /// The modal's heading: the block's label.
@@ -120,11 +114,9 @@ pub struct RichEditorBlockForm {
 /// A custom block's config as the server validated it, and the HTML that the editor previews it
 /// with, which the block renders.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct RichEditorBlockPreview {
     /// The config, which the content stores as the block's `data-config`.
-    #[cfg_attr(test, ts(type = "Record<string, unknown>"))]
     pub config: serde_json::Value,
     /// The block's preview, HTML that the application renders and trusts.
     pub preview: String,
@@ -134,7 +126,6 @@ pub struct RichEditorBlockPreview {
 /// with `?state_vector=`, a Yjs state vector in base64, what the draft holds beyond it, or else the
 /// whole draft.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct CollaborationSync {
     /// The update, in Yjs's first encoding and base64, or `null` when the document has no draft yet.
@@ -144,7 +135,6 @@ pub struct CollaborationSync {
 /// An update of a collaborative document that a browser sends: `POST
 /// {record}/fields/{name}/collaboration`, which [`CollaborationAccepted`] answers.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct CollaborationUpdate {
     /// The update, in Yjs's first encoding and base64.
@@ -158,7 +148,6 @@ pub struct CollaborationUpdate {
 /// Whether the draft took an update. One that it didn't take, an initial update of a document that
 /// has a draft, or an update of a document whose draft is gone, tells the browser to sync again.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct CollaborationAccepted {
     /// Whether the draft took the update.
@@ -170,7 +159,6 @@ pub struct CollaborationAccepted {
 /// `null` for one too big for a broadcast, which each browser then fetches as [`CollaborationSync`]
 /// by its state vector.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct CollaborationUpdated {
     /// The update, in Yjs's first encoding and base64.
@@ -179,7 +167,6 @@ pub struct CollaborationUpdated {
 
 /// A merge tag, which the content stores by its name and the application replaces as it renders it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MergeTag {
     /// The name that the content stores.
@@ -190,7 +177,6 @@ pub struct MergeTag {
 
 /// A button of the toolbar, or a dropdown of buttons.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(untagged)]
 pub enum RichEditorToolbarItem {
     /// A button.
@@ -214,7 +200,6 @@ impl From<ToolbarButtonGroup> for RichEditorToolbarItem {
 /// A dropdown of the toolbar, as Filament's `ToolbarButtonGroup`: a trigger that shows the icon of
 /// its active tool, or `icon`, and opens its tools.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ToolbarButtonGroup {
     /// What the trigger is named.
@@ -231,7 +216,6 @@ pub struct ToolbarButtonGroup {
 
 /// A color of the text color tool, stored as the text's `data-color`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TextColor {
     /// The key that the content stores.
@@ -239,7 +223,6 @@ pub struct TextColor {
     /// What the tool names the color, or for one of the default colors, which the panel names in
     /// its own words, nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(test, ts(optional))]
     pub label: Option<String>,
     /// The CSS color in light mode.
     pub color: String,
@@ -249,7 +232,6 @@ pub struct TextColor {
 
 /// A button of a rich editor's toolbar, named as Filament's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum RichEditorTool {
     /// Bold text.

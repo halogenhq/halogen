@@ -1,5 +1,5 @@
 import { http, router, type Page } from '@inertiajs/core';
-import type { JsonValue, ResourceRecord } from './schema.gen';
+import type { ResourceRecord } from './contract.gen';
 
 // laravel-rust saves the whole session at the end of each request, so of two requests that overlap, the one that
 // finishes last writes back the session it read: a save's flashed toast or errors are lost, or both responses carry
@@ -93,7 +93,7 @@ export function withRecordPatch<R extends { data: ResourceRecord[] }>(
     records: R,
     keyName: string,
     key: string,
-    patch: Record<string, JsonValue>,
+    patch: Record<string, unknown>,
 ): R {
     return {
         ...records,

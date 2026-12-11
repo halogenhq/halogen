@@ -1,8 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{Alignment, EntryBase, Responsive, is_false};
 use crate::Component;
 
@@ -11,7 +8,6 @@ use crate::Component;
 /// [`EntryStates`](super::EntryStates) of the children for each item, in order. With `table`, the
 /// items are the rows of a table, whose cells are the children.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct RepeatableEntry {
     /// The props every entry has.
@@ -35,7 +31,6 @@ pub struct RepeatableEntry {
 
 /// A column of a [`RepeatableEntry`]'s table, which heads the cells of one of its children.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct RepeatableEntryColumn {
     /// The column's header.

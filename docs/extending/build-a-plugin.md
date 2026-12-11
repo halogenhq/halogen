@@ -80,12 +80,7 @@ impl Plugin<User> for StockAlerts {
     }
 }
 
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/stock-alerts-notice.gen.ts"
-)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StockAlertsNoticeProps {}
 
@@ -183,16 +178,10 @@ impl Plugin<User> for StockAlerts {
     }
 }
 
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/stock-alerts-notice.gen.ts"
-)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StockAlertsNoticeProps {
     /// How many active products run low.
-    #[ts(type = "number")]
     pub count: u64,
     /// The number of units that they have fewer of.
     pub threshold: i32,
@@ -263,7 +252,7 @@ The download route runs behind the panel's authentication, and the handler then 
 The element receives `count`, `threshold` and `url` as hook props, and leaves its content empty when no product runs low:
 
 ```js {title="src/admin/plugins/stock_alerts/dist/stock-alerts-notice.js"}
-/** @typedef {import('@halogenhq/core').HalogenHookElement<import('../../../../../resources/js/halogen/stock-alerts-notice.gen').StockAlertsNoticeProps>} Notice */
+/** @typedef {import('@halogenhq/core').HalogenHookElement<import('../../../../../resources/js/halogen/stock-alerts-notice.schema').StockAlertsNoticeProps>} Notice */
 class StockAlertsNotice extends HTMLElement {
     /** @type {Notice['props'] | undefined} */
     #props;

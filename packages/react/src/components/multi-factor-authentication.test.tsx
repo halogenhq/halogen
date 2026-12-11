@@ -33,7 +33,7 @@ const state = (overrides: Partial<MultiFactorAuthenticationState> = {}): MultiFa
         codeLength: 6,
     },
     email: { isEnabled: false, codeLength: 6 },
-    passkeys: null,
+    passkeys: undefined,
     isRequired: false,
     ...overrides,
 });
@@ -54,7 +54,7 @@ describe('MultiFactorAuthentication', () => {
             <MultiFactorAuthentication
                 state={state({
                     app: { ...state().app!, isEnabled: true, recoveryCodesRemaining: 1 },
-                    passkeys: [{ id: 'abc', name: 'Laptop', createdAt: '2026-03-04T09:30:00Z', lastUsedAt: null }],
+                    passkeys: [{ id: 'abc', name: 'Laptop', createdAt: '2026-03-04T09:30:00Z' }],
                     isRequired: true,
                 })}
             />,
@@ -82,7 +82,7 @@ describe('MultiFactorAuthentication', () => {
             Promise.resolve({ data: JSON.stringify({ secret: 'JBSWY3DPEHPK3PXP', url: 'otpauth://totp/x' }) }),
         );
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        render(<MultiFactorAuthentication state={state({ email: null })} />);
+        render(<MultiFactorAuthentication state={state({ email: undefined })} />);
         fireEvent.click(screen.getByRole('button', { name: 'Set up' }));
         await waitFor(() => expect(screen.getByRole('img', { name: 'QR code of the setup key' })).toBeTruthy());
         expect(request).toHaveBeenCalledWith(

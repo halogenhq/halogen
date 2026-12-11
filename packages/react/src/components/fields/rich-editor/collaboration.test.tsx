@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { AnyComponent, Resource, RichEditor } from '@halogenhq/core';
-import { fromBase64, toBase64, UPDATED } from '@halogenhq/core/collaboration';
+import { COLLABORATION_UPDATED } from '@halogenhq/core';
+import { fromBase64, toBase64 } from '@halogenhq/core/collaboration';
 import { HttpResponseError, type FormDataConvertible } from '@inertiajs/core';
 import { http, router, usePage } from '@inertiajs/react';
 import { getSchema } from '@tiptap/core';
@@ -190,7 +191,7 @@ class DraftServer {
             if (sent.initial === (this.draft !== null)) return { data: JSON.stringify({ accepted: false }) };
             const update = fromBase64(sent.update);
             this.draft = this.draft ? Y.mergeUpdates([this.draft, update]) : update;
-            this.emit(UPDATED, { update: sent.update });
+            this.emit(COLLABORATION_UPDATED, { update: sent.update });
             return { data: JSON.stringify({ accepted: true }) };
         },
     );

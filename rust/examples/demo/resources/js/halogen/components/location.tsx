@@ -1,6 +1,6 @@
 import type { CustomColumnProps, CustomEntryProps } from '@halogenhq/core';
 import type { ReactNode } from 'react';
-import type { LocationProps } from '../location.gen';
+import type { LocationProps } from '../location.schema';
 
 /** A point on the map, as the venue's `location` column holds it. */
 type Point = { lat: number; lng: number };

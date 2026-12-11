@@ -9,9 +9,9 @@ import {
     withWidth,
     writeLayout,
 } from './table-layout';
-import type { Column } from './schema.gen';
+import type { Column, TextColumn } from './contract.gen';
 
-const column = (name: string, props: Partial<Column> = {}): Column => ({
+const column = (name: string, props: Partial<TextColumn> = {}): Column => ({
     component: 'TextColumn',
     name,
     label: name,

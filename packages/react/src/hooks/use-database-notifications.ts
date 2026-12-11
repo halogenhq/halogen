@@ -120,7 +120,7 @@ export function useDatabaseNotifications(open: boolean) {
         });
 
     const mark = (target: DatabaseNotification, read: boolean, onFinish?: () => void) => {
-        const readAt = read ? new Date().toISOString() : null;
+        const readAt = read ? new Date().toISOString() : undefined;
         write({
             method: 'patch',
             url: `${base}/${target.id}`,

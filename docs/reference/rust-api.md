@@ -34,7 +34,7 @@ An application depends on `halogen` and `halogen-react`; the former re-exports t
 | `halogen::cluster` | Clusters of resources and pages. See [Group resources in a cluster](../panels/clusters.md). |
 | `halogen::collaboration` | The shared drafts of a collaborative rich editor. See [Write rich text together](../realtime-and-collaboration/collaborative-editing.md). |
 | `halogen::csp` | The panel's Content Security Policy and its directives. See [Content Security Policy](../production/csp.md). |
-| `halogen::custom` | Custom fields, columns, entries, widgets and pages, whose components are yours. Needs the `custom-components` feature. See [Extending Halogen](../extending/index.md). |
+| `halogen::custom` | Custom fields, columns, entries, widgets and pages, whose components are yours. See [Extending Halogen](../extending/index.md). |
 | `halogen::discussions` | Discussions on records and pages. See [Discuss records and pages](../realtime-and-collaboration/discussions.md). |
 | `halogen::entries` | Infolists and their entries. See [Infolists](../infolists/index.md). |
 | `halogen::events` | The write and security events. See [Events](events.md). |
@@ -80,7 +80,6 @@ Commonly used types are available directly from `halogen`:
 | Extending | `Plugin`, `AssetModule`, `ModuleTarget`, `RenderHook`, `HookComponent`, `HookRegistration`, `Renderer`, `CustomElements`, `TS` |
 | Column kinds | `ModelColumn`, `HasRelation`, `Text`, `Numeric`, `Boolean`, `DateTime`, `Time`, `TextList`, `TextMap`, `FilePath`, `FileNames`, `RichContent`, `Code`, `Searchable`, `TextInputValue`, `SliderValue`, `Ternary`, `IntoModelColumns` |
 
-`TS`, `HookComponent` and `HookRegistration` require `custom-components`.
 
 `#[halogen::resource]` implements a resource's capabilities, each a trait of its own, on the resource's type: who it is (`ResourceIdentity`, its slug, labels, model and place in the panel), its sidebar item and headings, its schema, its reads, what its policy allows and its actions' runs, and, when it has them, its writes, export, import, global search, tenant ownership, activity log and discussions. `Resource<U>` hands the panel one object per capability through its accessors, such as `reads()` and `identity()`, and those of the optional capabilities return an `Option`. Your code declares resources and never implements these traits. A test calls a resource's method directly by importing its capability, as `use halogen::ResourceImports;` brings `CustomerResource::new().importer()` into scope.
 

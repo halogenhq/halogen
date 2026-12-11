@@ -16,7 +16,6 @@ use crate::action::ActionName;
 use crate::entries::Infolist;
 use crate::i18n::Label;
 use crate::model_column::RelationKey;
-#[cfg(feature = "custom-components")]
 use crate::render_hook::HookComponent;
 use crate::resource::BoxAbility;
 use crate::schema::{
@@ -197,7 +196,6 @@ impl<M: 'static> Table<M> {
     /// # Panics
     ///
     /// When `props` don't serialize to JSON.
-    #[cfg(feature = "custom-components")]
     #[track_caller]
     pub fn empty_state<C: HookComponent>(mut self, props: C::Props) -> Self {
         let props = serde_json::to_value(props)

@@ -101,7 +101,7 @@ Commit the files that tests generate with the source that determines them. Run t
 
 | Command or test | Output to review |
 |---|---|
-| `cargo test -p halogen-schema` | `packages/core/src/schema.gen.ts` |
+| `npm run contract:types --workspace @halogenhq/core`, which `npm run check` runs | `packages/core/src/contract.gen.ts`, generated from `contract/v1` |
 | `cargo test -p halogen --test corpus` | `packages/conformance/corpus` |
 | The demo’s `assert_schema_snapshot` tests | `rust/examples/demo/tests/snapshots` |
 | `npx playwright test --project=react visual --update-snapshots` in `rust/examples/demo/e2e` | The screenshot baselines |

@@ -1,15 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnSpan, Responsive, Visibility};
 use crate::Icon;
 
 /// A placeholder among a form's or an infolist's components for something that has nothing to show
 /// yet, with an icon, a heading and a description. It writes nothing.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct EmptyState {
     /// What has nothing to show, as in "No sponsors yet".

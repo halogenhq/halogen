@@ -1,15 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnSpan, FormAction, Responsive, Visibility, is_false};
 use crate::{Component, Icon};
 
 /// A titled group of components, which the user can collapse when it is `collapsible`. Its
 /// components are laid out in its own `columns`, or else like the form's.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Section {
     /// The section's heading.
@@ -83,7 +79,6 @@ builtin!(Section);
 /// An action in a form section's footer: the built-in that saves the section alone, written as its
 /// name, or a form action.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(untagged)]
 pub enum SectionFooterAction {
     /// A built-in action.
@@ -94,7 +89,6 @@ pub enum SectionFooterAction {
 
 /// A built-in action in a form section's footer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum SectionAction {
     /// Saves the section's fields alone, as the edit page's save does, and stays on the edit page.

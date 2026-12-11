@@ -11,7 +11,6 @@ use serde::Serialize;
 use super::{HomeUrl, Panel, Profile};
 use crate::boot::short_name;
 use crate::cluster::{ClusterInfo, RegisteredCluster};
-#[cfg(feature = "custom-components")]
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::page::{Page, PageOptions, Registered};
@@ -168,7 +167,6 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Halogen's own `Halogen/` namespace, when the label of a header action or its modal's fields is
     /// empty, and when its slug is a resource's or another page's, or one of the panel's own paths,
     /// such as `login` or `verify-email`.
-    #[cfg(feature = "custom-components")]
     pub fn custom_page<P: CustomPage<User = U>>(self) -> Self {
         self.custom_page_with::<P>(|page| page)
     }
@@ -184,7 +182,6 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///     .id::<Write>()
     ///     .custom_page_with::<CalendarPage>(|page| page.navigation_label("Meetups").navigation_sort(1))
     /// ```
-    #[cfg(feature = "custom-components")]
     pub fn custom_page_with<P: CustomPage<User = U>>(
         mut self,
         configure: impl FnOnce(PageOptions<U>) -> PageOptions<U>,

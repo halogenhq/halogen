@@ -1,0 +1,107 @@
+{
+    "description": "The props of `SharedProps` that a visit may leave out, send as `null` or send with a value.",
+    "ref": "shared.schema.json#/$defs/SharedProps",
+    "document": {
+        "panel": {
+            "path": "",
+            "brandName": "",
+            "loginField": "",
+            "locale": "",
+            "timezone": "",
+            "formattingLocale": "",
+            "navigation": [],
+            "sidebar": {},
+            "density": "comfortable"
+        },
+        "auth": {
+            "user": {
+                "id": -9007199254740991,
+                "name": "",
+                "email": "",
+                "avatarUrl": ""
+            }
+        }
+    },
+    "cases": [
+        {
+            "field": "databaseNotifications",
+            "state": "absent"
+        },
+        {
+            "field": "databaseNotifications",
+            "state": "null"
+        },
+        {
+            "field": "databaseNotifications",
+            "state": "value",
+            "value": {
+                "data": []
+            }
+        },
+        {
+            "field": "navigationBadges",
+            "state": "absent"
+        },
+        {
+            "field": "navigationBadges",
+            "state": "null"
+        },
+        {
+            "field": "navigationBadges",
+            "state": "value",
+            "value": {}
+        },
+        {
+            "field": "queuedRuns",
+            "state": "absent"
+        },
+        {
+            "field": "queuedRuns",
+            "state": "null"
+        },
+        {
+            "field": "queuedRuns",
+            "state": "value",
+            "value": []
+        },
+        {
+            "field": "renderHookProps",
+            "state": "absent"
+        },
+        {
+            "field": "renderHookProps",
+            "state": "null"
+        },
+        {
+            "field": "renderHookProps",
+            "state": "value",
+            "value": {}
+        },
+        {
+            "field": "tenants",
+            "state": "absent"
+        },
+        {
+            "field": "tenants",
+            "state": "null"
+        },
+        {
+            "field": "tenants",
+            "state": "value",
+            "value": []
+        },
+        {
+            "field": "unreadDatabaseNotificationsCount",
+            "state": "absent"
+        },
+        {
+            "field": "unreadDatabaseNotificationsCount",
+            "state": "null"
+        },
+        {
+            "field": "unreadDatabaseNotificationsCount",
+            "state": "value",
+            "value": 0
+        }
+    ]
+}

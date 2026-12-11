@@ -2,8 +2,6 @@
 //! actions that the user may see, and each runs at the page's URL under the page's policy and its own
 //! `authorize`, with its modal's input, whether a custom element or a renderer's component draws the
 //! page's content.
-#![cfg(feature = "custom-components")]
-
 use std::future::Future;
 use std::sync::Mutex;
 

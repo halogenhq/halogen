@@ -5,7 +5,7 @@ import type { FormStore, FormStoreValues, PresenceMember, ResourceRecord } from 
 import { router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import type { Presence } from '@/hooks/use-field-focus';
-import { RECORDS_CHANGED, type RecordsChanged } from '@/lib/realtime';
+import { RECORDS_CHANGED, type RecordsChanged } from '@halogenhq/core';
 import { useIsRequesting } from '@/lib/writes';
 
 /** The last write that another user made of the record, as the form tells the user of it. */

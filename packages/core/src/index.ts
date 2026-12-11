@@ -1,7 +1,8 @@
 /**
  * The entry of `@halogenhq/core`, the half of Halogen's frontend that no UI framework is part of, which every renderer
- * and the host's code share: the schema types that `halogen-schema` generates and the hand-written ones beside them
- * (the components a form holds, the shared props, the paginators), the props that the host's own components receive,
+ * and the host's code share: the wire's types that `contract.gen.ts` generates from the contract and the hand-written
+ * ones beside them (the components a form holds, Inertia's page types), the schema's and lucide's versions, the
+ * realtime channels and events, the props that the host's own components receive,
  * and the rules that a renderer runs: the conditions of a form's fields, its values and their decoding, drafts, the
  * writes in flight, the toasts' queue and their undo, the navigation's place and its active items, what the browser
  * keeps per user and tenant, the translator, the formatters of dates and numbers, cache tags and safe URLs, and the
@@ -20,10 +21,11 @@
  * `@halogenhq/core/discussions`.
  */
 
-export * from './schema.gen';
+export * from './contract.gen';
 export * from './components';
 export * from './types';
-export * from './paginator';
+export * from './version';
+export * from './realtime';
 export * from './custom';
 export * from './elements';
 export * from './cache-tags';

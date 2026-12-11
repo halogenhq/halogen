@@ -30,7 +30,7 @@ A custom column receives its schema, cell value and record. Its Rust props deriv
 
 ```tsx {title="resources/js/halogen/components/stock-gauge.tsx"}
 import type { CustomColumnProps } from '@halogenhq/core';
-import type { StockGaugeProps } from '../stock-gauge.gen';
+import type { StockGaugeProps } from '../stock-gauge.schema';
 
 /** A cell of the `StockGauge` column. */
 export default function StockGauge({ value }: CustomColumnProps<StockGaugeProps>) {

@@ -13,14 +13,9 @@ use serde::Serialize;
 use super::RedirectsConfig;
 use crate::models::{Post, Redirect, RedirectPolicy, User};
 
-/// What `BrokenLinksNotice` receives as `props`, which `cargo test` exports to
-/// `resources/js/halogen/broken-links-notice.gen.ts`.
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/broken-links-notice.gen.ts"
-)]
+/// What `BrokenLinksNotice` receives as `props`, which
+/// `resources/js/halogen/broken-links-notice.schema.json` describes.
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrokenLinksNoticeProps {
     /// How many redirects lead to a post that no longer exists.

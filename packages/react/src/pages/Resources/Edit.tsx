@@ -5,6 +5,7 @@ import {
     translator,
     type SharedProps,
     type ResourcesEditProps,
+    type WithOnceProps,
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
 import { cn } from 'cn';
@@ -18,7 +19,7 @@ import { Widgets } from '@/components/widgets/widget';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
-type Props = ResourcesEditProps;
+type Props = WithOnceProps<ResourcesEditProps, 'resource'>;
 
 export default function Edit({
     resource,

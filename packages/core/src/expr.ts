@@ -1,4 +1,4 @@
-import type { Expr, FieldBase, Operand } from './schema.gen';
+import type { Expr, FieldBase, Operand } from './contract.gen';
 
 /**
  * A form's live values by field name, as the form would submit them. A field that submits nothing reads as

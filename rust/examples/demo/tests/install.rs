@@ -61,8 +61,12 @@ mod admin {
 /// The files of a new application that the installer reads or edits, with `HalogenServiceProvider`
 /// added to `src/app.rs` as the README says, and the rustfmt settings that the code it writes follows:
 /// this repository's, which formats the fixtures that compile here.
-const SKELETON: [(&str, &str); 6] = [
+const SKELETON: [(&str, &str); 7] = [
     ("rustfmt.toml", "max_width = 120\n"),
+    (
+        "Cargo.toml",
+        "[package]\nname = \"app\"\n\n[dependencies]\nhalogen = \"0.3\"\n",
+    ),
     ("src/app.rs", include_str!("fixtures/skeleton/src/app.rs")),
     (
         "src/console/mod.rs",
@@ -124,6 +128,12 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
         .assert_successful()
         .assert_error_output_contains("Created the panel in src/admin/mod.rs.")
         .assert_error_output_contains("Edit `view_panel` in src/policies/admin.rs");
+    // The feature tests check every page against Halogen's contract.
+    assert!(
+        skeleton
+            .read("Cargo.toml")
+            .ends_with("\n\n[dev-dependencies]\nhalogen = { version = \"0.3\", features = [\"contract-checks\"] }\n")
+    );
     assert_eq!(
         skeleton.read("src/policies/admin.rs"),
         include_str!("fixtures/installed/src/policies/admin.rs")
@@ -486,7 +496,7 @@ async fn halogen_stubs_publishes_halogens_and_the_renderers_templates() {
     app.command("halogen:stubs")
         .await
         .assert_successful()
-        .assert_error_output_contains("Copied 46 templates to stubs/halogen.");
+        .assert_error_output_contains("Copied 47 templates to stubs/halogen.");
     assert!(skeleton.0.join("stubs/halogen/page.custom.rs.stub").exists());
     assert!(skeleton.0.join("stubs/halogen/element.page.js.stub").exists());
     for stub in [

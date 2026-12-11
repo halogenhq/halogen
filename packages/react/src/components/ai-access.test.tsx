@@ -165,7 +165,7 @@ describe('AiAccess', () => {
                 state={state({
                     tokens: [{ ...created.token, name: 'Old laptop script', isExpired: true }],
                     isOwn: false,
-                    newToken: null,
+                    newToken: undefined,
                     tokensUrl: '/admin/forge/staff/4/access-tokens',
                 })}
             />,
@@ -187,11 +187,11 @@ describe('AiAccess', () => {
             id: '01KC0Z3J1T6Q9M8V7X5N4B2A0S',
             name: 'Claude',
             host: 'claude.ai',
-            grant: { scopes: ['read'], resources: null },
+            grant: { scopes: ['read'] },
             issuer: 'https://idp.example.com',
             connectedAt: '2026-12-09T03:00:00Z',
         };
-        render(<AiAccess state={state({ tokensUrl: null, newToken: null, clients: [claude] })} />);
+        render(<AiAccess state={state({ tokensUrl: undefined, newToken: undefined, clients: [claude] })} />);
         expect(screen.queryByText('Personal access tokens')).toBeNull();
         expect(screen.queryByRole('button', { name: 'New token' })).toBeNull();
         expect(screen.getByText('Managed by https://idp.example.com')).toBeTruthy();

@@ -1,14 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{FieldBase, Relationship, is_false};
 
 /// A choice of a record of a related model whose records nest, such as a category under its parent,
 /// shown as a tree. The field-options endpoint serves every option with the `parent` it sits under.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TreeSelect {
     /// The props every field has.

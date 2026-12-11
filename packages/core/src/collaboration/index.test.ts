@@ -1,14 +1,13 @@
 import { HttpResponseError } from '@inertiajs/core';
 import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
+import { CARET_AWARENESS, COLLABORATION_UPDATED } from '../realtime';
 import {
-    AWARENESS,
     collaborationChannel,
     CollaborationProvider,
     fromBase64,
     SUBSCRIBED,
     toBase64,
-    UPDATED,
     type CollaborationChannel,
     type CollaborationTransport,
 } from '.';
@@ -33,7 +32,7 @@ class Server {
                     this.draft = Y.mergeUpdates([this.draft, update]);
                 }
                 for (const channel of this.channels) {
-                    if (channel !== from()) channel.emit(UPDATED, { update: toBase64(update) });
+                    if (channel !== from()) channel.emit(COLLABORATION_UPDATED, { update: toBase64(update) });
                 }
                 return true;
             },
@@ -187,7 +186,7 @@ describe('a collaborative document', () => {
         const ann = browser(server, 'Hello');
         await ann.provider.ready;
         const heard: unknown[] = [];
-        new Channel(server).bind(AWARENESS, (data) => heard.push(data));
+        new Channel(server).bind(CARET_AWARENESS, (data) => heard.push(data));
 
         ann.provider.withoutCarets();
         ann.provider.awareness.setLocalStateField('user', { id: 1, name: 'Ann', avatarUrl: null });

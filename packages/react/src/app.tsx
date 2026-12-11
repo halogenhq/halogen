@@ -16,7 +16,7 @@ import {
     registeredElement,
     registeredPage,
 } from '@halogenhq/core/registry';
-import type { Page } from '@inertiajs/core';
+import type { Page, SharedPageProps } from '@inertiajs/core';
 import { createInertiaApp, router, setLayoutProps, usePage } from '@inertiajs/react';
 import { createElement, lazy, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
@@ -44,7 +44,7 @@ const loadedLayouts: Partial<Record<keyof typeof layouts, ComponentType<LayoutPr
  * The persistent layout of a page: it stays mounted across visits between pages that share it. A member's error page
  * renders in the panel's layout, and anyone else's on its own.
  */
-function layoutOf(name: string, page?: Page<SharedProps>): keyof typeof layouts | null {
+function layoutOf(name: string, page?: Page<SharedPageProps>): keyof typeof layouts | null {
     if (name === 'Halogen/Error') return page && isMember(page.props) ? 'app' : null;
     return name.startsWith('Halogen/Auth/') || name.startsWith('Halogen/OAuth/') ? 'auth' : 'app';
 }
@@ -134,7 +134,7 @@ async function missingPage(name: string, isBroken: boolean): Promise<ComponentTy
     const error = { status: 404, message: '' };
     return Object.assign(
         () => {
-            const { props } = usePage<SharedProps>();
+            const { props } = usePage();
             const description = describeMissing(translator(props), name, props.panel.assetModules ?? [], isBroken);
             return <ErrorPage error={error} description={description} />;
         },
@@ -146,7 +146,7 @@ async function missingPage(name: string, isBroken: boolean): Promise<ComponentTy
 let current: Partial<SharedProps> = {};
 
 /** Keeps `<html lang dir>`, which the server writes on the first page, on the locale of the page a visit shows. */
-function followLocale({ detail: { page } }: { detail: { page: Page<SharedProps> } }) {
+function followLocale({ detail: { page } }: { detail: { page: Page<SharedPageProps> } }) {
     current = page.props;
     const { panel, translations } = page.props;
     document.documentElement.lang = panel?.locale ?? 'en';
@@ -216,7 +216,7 @@ void createInertiaApp({
         return component;
     },
     layout: (name, page) => {
-        const layout = layoutOf(name, page as Page<SharedProps>);
+        const layout = layoutOf(name, page as Page<SharedPageProps>);
         return layout ? loadedLayouts[layout] : null;
     },
     title: (title) => title,

@@ -1,14 +1,9 @@
 use halogen::custom::CustomField;
 use serde::Serialize;
 
-/// What the `MapPicker` control receives besides its field's props, which `cargo test` exports to
-/// `resources/js/halogen/map-picker.gen.ts`.
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/map-picker.gen.ts"
-)]
+/// What the `MapPicker` control receives besides its field's props, which
+/// `resources/js/halogen/map-picker.schema.json` describes.
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MapPickerProps {
     /// The point that the picker starts from, and goes back to, as latitude and longitude.

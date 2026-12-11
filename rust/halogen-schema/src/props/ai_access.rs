@@ -3,13 +3,10 @@
 //! that they connected.
 
 use serde::{Deserialize, Serialize};
-#[cfg(test)]
-use ts_rs::TS;
 
 /// A user's AI access as one page shows it: their tokens and connected clients, with New token on
 /// their own profile, and Revoke wherever the page shows it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AiAccessState {
     /// The user's tokens that aren't revoked, newest first, the expired ones included.
@@ -36,7 +33,6 @@ pub struct AiAccessState {
 
 /// A personal access token as the account page lists it, without its plain text or its hash.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AccessTokenItem {
     /// The token's ID, which Revoke names.
@@ -60,7 +56,6 @@ pub struct AccessTokenItem {
 /// An AI client that the user connected through OAuth, or that their organization's identity
 /// provider granted access.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AiClientItem {
     /// The client's ID, which Revoke names.
@@ -89,7 +84,6 @@ pub struct AiClientItem {
 /// What a credential's grant lets a client do, as a list shows it: its scopes, and the resources
 /// they cover.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AiGrantSummary {
     /// The scopes, `read`, `write`, `delete` and `actions`, from the least to the most privileged.
@@ -102,7 +96,6 @@ pub struct AiGrantSummary {
 /// What New token offers the user: the scopes and resources that they reach, and the lifetimes that
 /// the panel allows.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct NewAccessTokenOptions {
     /// The scopes that some resource the user reaches allows, from the least privileged: `read`
@@ -120,7 +113,6 @@ pub struct NewAccessTokenOptions {
 
 /// A resource that a token may be narrowed to.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AiResourceOption {
     /// The resource's slug, which the token's scopes name.
@@ -132,7 +124,6 @@ pub struct AiResourceOption {
 /// The answer to New token, which alone holds the token's plain text: the response is
 /// `Cache-Control: no-store`, and the modal shows it once.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CreatedAccessToken {
     /// The token, which the client sends as `Authorization: Bearer ..`.

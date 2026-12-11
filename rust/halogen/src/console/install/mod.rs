@@ -24,6 +24,7 @@ const RESOURCES: &str = "src/admin/resources/mod.rs";
 const POLICY: &str = "src/policies/admin.rs";
 const POLICIES: &str = "src/policies/mod.rs";
 const LIB: &str = "src/lib.rs";
+const MANIFEST: &str = "Cargo.toml";
 const APP: &str = "src/app.rs";
 const USER_MODEL: &str = "src/models/user.rs";
 const MODELS: &str = "src/models/mod.rs";
@@ -166,6 +167,7 @@ pub(crate) fn scaffold(base: &Path, renderer: &PanelRenderer, options: Options) 
     project.panel_test(&mut notes)?;
     project.declare_modules(&mut notes)?;
     project.register_panel(&mut notes)?;
+    project.contract_checks(&mut notes)?;
     project.user_command(user.as_deref(), &mut notes)?;
     if options.notifications {
         project.notifications(user.as_deref(), &mut notes)?;

@@ -1,4 +1,4 @@
-import type { FusedGroup, Responsive } from '@halogenhq/core';
+import type { FusedGroup, ResponsiveCount } from '@halogenhq/core';
 import type { ReactNode } from 'react';
 import { FieldLegend, FieldSet } from '@/components/ui/field';
 
@@ -43,7 +43,7 @@ export function FusedGroupLayout({
  * The columns of a fused group's one row at every width: the most that its `columns` names at any size, or one per
  * field. A fused control never steps down with its container; it stacks instead where one row can't hold it.
  */
-export function rowColumns(group: FusedGroup): Responsive<number> {
+export function rowColumns(group: FusedGroup): ResponsiveCount {
     const counts = Object.values(group.columns ?? {}).filter((count): count is number => typeof count === 'number');
     return { default: counts.length > 0 ? Math.max(...counts) : group.children.length };
 }

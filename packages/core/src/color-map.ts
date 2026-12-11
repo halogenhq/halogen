@@ -1,4 +1,4 @@
-import type { Color } from './schema.gen';
+import type { Color } from './contract.gen';
 
 /**
  * A schema `Color` in each role it plays, as the classes of its tokens (`css/tokens.css`), which every pattern and

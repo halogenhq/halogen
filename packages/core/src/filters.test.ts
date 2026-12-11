@@ -20,7 +20,7 @@ import {
     toList,
 } from './filters';
 import type { MessageKey } from './i18n';
-import type { Filter } from './schema.gen';
+import type { Filter } from './contract.gen';
 
 const t = (key: MessageKey, replacements: Record<string, string | number> = {}) =>
     `${key}${Object.entries(replacements)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MessageKey } from './i18n';
-import type { RecordGroup, Table } from './schema.gen';
+import type { RecordGroup, Table } from './contract.gen';
 import { groupId, groupParam, groupRows, groupTitle, joinGroups } from './table-group';
 
 const t = (key: MessageKey) => key;

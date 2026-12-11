@@ -337,7 +337,7 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
         _ => format!("{studly}Props"),
     };
     let tag = app_tag(&kebab);
-    let types = format!("../../../resources/js/halogen/{kebab}.gen");
+    let types = format!("../../../resources/js/halogen/{kebab}.schema");
     let title = studly.headline();
     let values = [
         ("name", studly.as_str()),
@@ -357,6 +357,9 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
     };
     project.write(&file, &render(&project.stub(rust_stub), &values))?;
     notes.push(Note::Done(format!("Created {file}.")));
+    let schema = format!("resources/js/halogen/{kebab}.schema.json");
+    project.write(&schema, &render(&project.stub("component.schema.json.stub"), &values))?;
+    notes.push(Note::Done(format!("Created {schema}.")));
     let components = "src/admin/components/mod.rs";
     let source = project.read(components).unwrap_or_default();
     let exported = match kind {
@@ -396,8 +399,9 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
         _ => format!("as `{studly}::new(Model::column, {props} {{}})`, with `{trait_name}` in scope"),
     };
     notes.push(Note::Warn(format!(
-        "Run `cargo test` to export `{props}` to resources/js/halogen/{kebab}.gen.ts{built}, and use the component \
-         {using}. {entry} registers it."
+        "Describe `{props}` in resources/js/halogen/{kebab}.schema.json, from which `npx json2ts -i \
+         'resources/js/halogen/*.schema.json' -o resources/js/halogen` generates its TypeScript{built}, and use the \
+         component {using}. {entry} registers it."
     )));
     Ok(notes)
 }
@@ -507,7 +511,11 @@ mod tests {
         assert!(rust.contains("use halogen::custom::CustomField;\n"), "{rust}");
         assert!(rust.contains("impl CustomField for MapPicker {"), "{rust}");
         assert!(rust.contains(r#"const COMPONENT: &'static str = "MapPicker";"#));
-        assert!(rust.contains(r#"export_to = "../resources/js/halogen/map-picker.gen.ts""#));
+        assert!(
+            project
+                .read("resources/js/halogen/map-picker.schema.json")
+                .contains(r#""title": "MapPickerProps""#)
+        );
         assert_eq!(
             project.read("src/admin/components/mod.rs"),
             "mod map_picker;\n\npub use map_picker::{MapPicker, MapPickerProps};\n"
@@ -670,7 +678,7 @@ mod tests {
         let element = project.read("public/halogen/components/map-picker.js");
         assert!(element.contains("class MapPicker extends HTMLElement {"), "{element}");
         assert!(
-            element.contains("import('@halogenhq/core').HalogenFieldElement<import('../../../resources/js/halogen/map-picker.gen').MapPickerProps>"),
+            element.contains("import('@halogenhq/core').HalogenFieldElement<import('../../../resources/js/halogen/map-picker.schema').MapPickerProps>"),
             "{element}"
         );
         assert!(element.contains("new CustomEvent('halogen-change', { bubbles: true, detail: this.#input.value })"));
@@ -745,7 +753,7 @@ mod tests {
         assert!(
             project
                 .read("public/halogen/components/sales-map.js")
-                .contains("halogen/sales-map.gen').SalesMap>")
+                .contains("halogen/sales-map.schema').SalesMap>")
         );
         assert!(
             project

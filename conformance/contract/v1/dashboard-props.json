@@ -1,0 +1,85 @@
+{
+    "description": "The props of `DashboardProps` that a visit may leave out, send as `null` or send with a value.",
+    "ref": "pages.schema.json#/$defs/DashboardProps",
+    "document": {
+        "panel": {
+            "path": "",
+            "brandName": "",
+            "loginField": "",
+            "locale": "",
+            "timezone": "",
+            "formattingLocale": "",
+            "navigation": [],
+            "sidebar": {},
+            "density": "comfortable"
+        },
+        "auth": {
+            "user": {
+                "id": -9007199254740991,
+                "name": "",
+                "email": "",
+                "avatarUrl": ""
+            }
+        }
+    },
+    "cases": [
+        {
+            "field": "dashboard",
+            "state": "absent"
+        },
+        {
+            "field": "dashboard",
+            "state": "null"
+        },
+        {
+            "field": "dashboard",
+            "state": "value",
+            "value": {
+                "v": 1,
+                "title": "",
+                "url": "",
+                "columns": {},
+                "widgets": []
+            }
+        },
+        {
+            "field": "filterErrors",
+            "state": "absent"
+        },
+        {
+            "field": "filterErrors",
+            "state": "null"
+        },
+        {
+            "field": "filterErrors",
+            "state": "value",
+            "value": {}
+        },
+        {
+            "field": "filters",
+            "state": "absent"
+        },
+        {
+            "field": "filters",
+            "state": "null"
+        },
+        {
+            "field": "filters",
+            "state": "value",
+            "value": {}
+        },
+        {
+            "field": "optionLabels",
+            "state": "absent"
+        },
+        {
+            "field": "optionLabels",
+            "state": "null"
+        },
+        {
+            "field": "optionLabels",
+            "state": "value",
+            "value": {}
+        }
+    ]
+}

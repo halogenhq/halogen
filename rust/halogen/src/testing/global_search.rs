@@ -3,6 +3,7 @@ use std::fmt::Display;
 use laravel::testing::TestResponse;
 use laravel::url::RouteParam;
 
+use super::contract::{Wire, assert_contract};
 use crate::resource::key_segment;
 use crate::schema::{GlobalSearchResult, GlobalSearchResultGroup};
 use crate::{ModelResource, Resource, ResourcePage};
@@ -43,7 +44,9 @@ impl AssertsGlobalSearch for TestResponse {
             Some("no-store"),
             "the global search's results are never cached"
         );
-        let groups = serde_json::from_value(self.json())
+        let json = self.json();
+        assert_contract(Wire::GlobalSearch, "the global search's results", &json);
+        let groups = serde_json::from_value(json)
             .unwrap_or_else(|error| panic!("expected the global search's groups, which don't parse: {error}"));
         AssertableGlobalSearch { groups }
     }

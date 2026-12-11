@@ -1,8 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnSpan, Responsive, Visibility};
 use crate::Component;
 
@@ -11,7 +8,6 @@ use crate::Component;
 /// of which writes its own column as a picker does. Its fields carry its conditions too, so that a
 /// range it hides submits neither of them.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct DateRangePicker {
     /// The label of the range, which names its group of inputs.

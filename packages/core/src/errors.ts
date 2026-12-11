@@ -1,6 +1,6 @@
-import type { Page } from '@inertiajs/core';
+import type { Page, PageProps } from '@inertiajs/core';
 import { translator, type MessageKey, type Translator } from './i18n';
-import type { ErrorProps, Notification, Panel, SharedProps } from './schema.gen';
+import type { ErrorProps, Notification, Panel } from './contract.gen';
 
 const statuses: Record<number, { title: MessageKey; description: MessageKey }> = {
     403: { title: 'errors.forbidden', description: 'errors.descriptions.forbidden' },
@@ -46,7 +46,7 @@ export function refusalToast(panel: Panel | undefined, t: Translator, status: nu
  * `429`'s, or else the error page's title with its message, the policy's for a `403`, in the response's language.
  */
 export function refusedWriteToasts({ status, data }: { status: number; data: unknown }): Notification[] {
-    const page = typeof data === 'object' && data !== null ? (data as Partial<Page<ErrorProps & SharedProps>>) : {};
+    const page = typeof data === 'object' && data !== null ? (data as Partial<Page<ErrorProps & PageProps>>) : {};
     if (page.flash?.toasts?.length) return page.flash.toasts;
     const { title, description } = describeError(translator(page.props ?? {}), status);
     const message = page.props?.error?.message;

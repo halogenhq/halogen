@@ -24,7 +24,7 @@ laravel halogen:stubs
 For the React renderer, the command copies 40 Rust and custom-element templates plus six renderer templates:
 
 ```text
-Copied 46 templates to stubs/halogen. The `make:halogen-*` commands write from them.
+Copied 47 templates to stubs/halogen. The `make:halogen-*` commands write from them.
 ```
 
 The copies live in `stubs/halogen/`. Each generator uses an application copy when present and its bundled template otherwise.

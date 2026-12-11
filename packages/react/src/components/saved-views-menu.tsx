@@ -341,7 +341,7 @@ function write(method: 'post' | 'patch' | 'delete', url: string, data: SavedView
         let failed: Record<string, string> | undefined;
         router.visit(url, {
             method,
-            data,
+            data: { ...data, layout: data.layout && { ...data.layout } },
             only: ['savedViews'],
             preserveState: true,
             preserveScroll: true,

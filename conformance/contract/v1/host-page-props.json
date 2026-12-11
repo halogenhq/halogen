@@ -1,0 +1,43 @@
+{
+    "description": "The props of `HostPageProps` that a visit may leave out, send as `null` or send with a value.",
+    "ref": "pages.schema.json#/$defs/HostPageProps",
+    "document": {
+        "panel": {
+            "path": "",
+            "brandName": "",
+            "loginField": "",
+            "locale": "",
+            "timezone": "",
+            "formattingLocale": "",
+            "navigation": [],
+            "sidebar": {},
+            "density": "comfortable"
+        },
+        "auth": {
+            "user": {
+                "id": -9007199254740991,
+                "name": "",
+                "email": "",
+                "avatarUrl": ""
+            }
+        },
+        "title": "",
+        "props": null,
+        "headerActions": []
+    },
+    "cases": [
+        {
+            "field": "maxContentWidth",
+            "state": "absent"
+        },
+        {
+            "field": "maxContentWidth",
+            "state": "null"
+        },
+        {
+            "field": "maxContentWidth",
+            "state": "value",
+            "value": "sm"
+        }
+    ]
+}

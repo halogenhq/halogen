@@ -1,0 +1,8 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "{{ props }}",
+    "description": "What the `{{ name }}` component receives from the server's `{{ props }}`.",
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+}

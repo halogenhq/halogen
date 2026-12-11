@@ -130,8 +130,7 @@ use halogen::HookComponent;
 use serde::Serialize;
 
 /// What `CatalogEmpty` receives as `props`.
-#[derive(Serialize, halogen::TS)]
-#[ts(crate = "halogen::ts_rs")]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogEmptyProps {
     /// Where the guide to setting up the catalog lives.
@@ -154,8 +153,7 @@ Pass those props from the resource's `table`:
 # use halogen::table::*;
 # use crate::models::*;
 # use serde::Serialize;
-# #[derive(Serialize, halogen::TS)]
-# #[ts(crate = "halogen::ts_rs")]
+# #[derive(Serialize)]
 # pub struct CatalogEmptyProps { pub guide_url: String }
 # pub struct CatalogEmpty;
 # impl halogen::HookComponent for CatalogEmpty {

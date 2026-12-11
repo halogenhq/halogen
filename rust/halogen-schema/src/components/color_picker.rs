@@ -1,14 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{FieldBase, is_false};
 
 /// A color input. The wire carries the color as CSS text in the picker's `format`: hex by default,
 /// such as `#f59e0b`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ColorPicker {
     /// The props every field has.
@@ -33,7 +29,6 @@ builtin!(ColorPicker);
 
 /// How a color picker writes its color: as CSS text in one of these notations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum ColorFormat {
     /// `#f59e0b`, or with transparency, `#f59e0b80`.

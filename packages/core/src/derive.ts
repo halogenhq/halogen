@@ -1,4 +1,4 @@
-import type { Derive } from './schema.gen';
+import type { Derive } from './contract.gen';
 
 /**
  * The value that a field with `deriveFrom` takes from the other field's `value`, as `using` turns it. A template reads

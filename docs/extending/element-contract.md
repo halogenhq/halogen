@@ -113,7 +113,7 @@ Other parts of the page remain usable.
 [JavaScript packages](../reference/javascript.md) lists the exported types. Use the element types in TypeScript or JSDoc:
 
 ```js
-/** @typedef {import('@halogenhq/core').HalogenFieldElement<import('./stock-stepper.gen').StockStepperProps>} Field */
+/** @typedef {import('@halogenhq/core').HalogenFieldElement<import('./stock-stepper.schema').StockStepperProps>} Field */
 ```
 
 The props generic checks your data alongside the properties required by the component kind.

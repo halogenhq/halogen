@@ -1,4 +1,11 @@
-import { breadcrumbItems, recordTitle, translator, type SharedProps, type ResourcesViewProps } from '@halogenhq/core';
+import {
+    breadcrumbItems,
+    recordTitle,
+    translator,
+    type SharedProps,
+    type ResourcesViewProps,
+    type WithOnceProps,
+} from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
 import { cn } from 'cn';
 import { lazy } from 'react';
@@ -15,7 +22,7 @@ import { Widgets } from '@/components/widgets/widget';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
-type Props = ResourcesViewProps;
+type Props = WithOnceProps<ResourcesViewProps, 'resource'>;
 
 // Only a user's View page, for an admin who may revoke their AI access, draws it.
 const AiAccess = lazy(() => import('@/components/ai-access').then((module) => ({ default: module.AiAccess })));

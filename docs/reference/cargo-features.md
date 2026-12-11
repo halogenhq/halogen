@@ -13,14 +13,14 @@ Cargo features select Halogen's optional dependencies and APIs.
 
 ## `halogen`
 
-The default build enables `xlsx`, `custom-components`, `generators` and `passkeys`.
+The default build enables `xlsx`, `generators` and `passkeys`.
 
 | Feature | Default | Adds | Brings |
 |---|---|---|---|
 | `xlsx` | On | Excel workbook [exports](../resources/exports.md) through `ExportFormat::Xlsx`, and `.xlsx` [imports](../resources/imports.md) | `rust_xlsxwriter`, `calamine`, `zip`, `tempfile` |
-| `custom-components` | On | `halogen::custom` for [custom fields, columns, entries, widgets and pages](../extending/custom-components.md), render hooks with `HookComponent`, and `halogen::TS` for their props | `ts-rs` |
 | `generators` | On | `halogen:install`, `halogen:stubs` and every `make:halogen-*` [command](commands.md) | `syn` |
 | `passkeys` | On | `halogen::auth::PasskeyAuthentication` for WebAuthn passkeys as a second factor of [multi-factor authentication](../users-and-access/mfa.md) | `webauthn-rs`, `uuid` |
+| `contract-checks` | Off | `halogen::testing` validates every page, flash and JSON response that a feature test reads against Halogen's contract. `halogen:install` enables it in the application's dev-dependencies | `jsonschema` |
 | `search` | Off | `SearchMode::Engine` delegates a list's [search](../tables/search.md) to a `#[model(searchable)]` model's search engine | Enables `halogen-macros/search` |
 
 For model search engines, enable `search` in Halogen and Laravel for Rust:
@@ -42,7 +42,7 @@ halogen = { version = "0.2", default-features = false, features = ["xlsx"] }
 halogen-react = "0.2"
 ```
 
-Without `generators`, the binary omits installer and generator commands. Without `custom-components`, it omits `halogen::custom`, `Panel::custom_page`, `Panel::render_hook` and `render_hook_using`.
+Without `generators`, the binary omits installer and generator commands.
 
 ## `halogen-react`, `halogen-schema` and `halogen-macros`
 

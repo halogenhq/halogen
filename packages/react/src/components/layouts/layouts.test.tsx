@@ -114,7 +114,7 @@ describe('TabsLayout', () => {
     });
 
     it('lists vertical tabs as vertical, which ArrowDown and ArrowUp move between', async () => {
-        render(<Form schema={[{ ...tabs[0], vertical: true }]} overrides={{}} />);
+        render(<Form schema={[{ ...tabs[0], vertical: true } as AnyComponent]} overrides={{}} />);
         expect((await screen.findByRole('tablist')).getAttribute('aria-orientation')).toBe('vertical');
         const profile = screen.getByRole('tab', { name: 'Profile' });
         const recovery = screen.getByRole('tab', { name: 'Recovery' });
@@ -137,7 +137,7 @@ describe('TabsLayout', () => {
                     removeEventListener: () => {},
                 }) as unknown as MediaQueryList,
         );
-        render(<Form schema={[{ ...tabs[0], vertical: true }]} overrides={{}} />);
+        render(<Form schema={[{ ...tabs[0], vertical: true } as AnyComponent]} overrides={{}} />);
         expect((await screen.findByRole('tablist')).getAttribute('aria-orientation')).not.toBe('vertical');
         const profile = screen.getByRole('tab', { name: 'Profile' });
         act(() => profile.focus());
@@ -294,14 +294,24 @@ describe('WizardLayout', () => {
     });
 
     it('starts on its start step, says which step of how many is open, and names its submit button', async () => {
-        render(<Form schema={[{ ...wizard[0], startStep: 'comment', submitLabel: 'Post it' }]} overrides={{}} />);
+        render(
+            <Form
+                schema={[{ ...wizard[0], startStep: 'comment', submitLabel: 'Post it' } as AnyComponent]}
+                overrides={{}}
+            />,
+        );
         expect(await screen.findByLabelText('Body')).not.toBeNull();
         expect(screen.getByRole('navigation', { name: 'Steps' }).textContent).toContain('Step 2 of 2');
         expect(screen.getByRole('button', { name: 'Post it' }).getAttribute('type')).toBe('submit');
     });
 
     it('opens any step from the row on the pages where it is skippable', async () => {
-        render(<Form schema={[{ ...wizard[0], skippableOn: ['create'] }]} overrides={{ validate: vi.fn() }} />);
+        render(
+            <Form
+                schema={[{ ...wizard[0], skippableOn: ['create'] } as AnyComponent]}
+                overrides={{ validate: vi.fn() }}
+            />,
+        );
         const steps = within(await screen.findByRole('navigation', { name: 'Steps' }));
         fireEvent.click(steps.getByRole('button', { name: /Comment/ }));
         expect(screen.getByLabelText('Body')).not.toBeNull();

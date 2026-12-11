@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hasActiveChild, matches, navigationItems, navigationPlace } from './navigation';
-import type { NavigationItem } from './schema.gen';
+import type { NavigationItem } from './contract.gen';
 
 const item = (label: string, url: string, children?: NavigationItem[]): NavigationItem => ({
     label,

@@ -13,7 +13,7 @@ import {
     writeGroup,
     type Group,
 } from './query-builder';
-import type { QueryBuilderProps, QueryConstraint } from './schema.gen';
+import type { QueryBuilderProps, QueryConstraint } from './contract.gen';
 
 const email: QueryConstraint = {
     name: 'email',

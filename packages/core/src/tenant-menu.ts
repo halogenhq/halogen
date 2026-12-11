@@ -1,4 +1,4 @@
-import type { TenantItem } from './schema.gen';
+import type { TenantItem } from './contract.gen';
 
 /** How many tenants the tenant menu lists before it offers a search field over them, as Filament's does. */
 export const TENANT_SEARCH_THRESHOLD = 10;

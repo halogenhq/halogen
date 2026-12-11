@@ -6,6 +6,7 @@ use std::fs;
 
 use laravel::time::Timestamp;
 
+use super::MANIFEST;
 use super::source::{add_provider, declare_module, provider_snippet};
 use super::tables::{
     COLLABORATION_MIGRATION_STUB, COLLABORATION_MODEL_STUB, UserKey, access_token_model, access_tokens_migration,
@@ -25,6 +26,29 @@ use crate::console::project::{Note, Project};
 use crate::renderer::PanelRenderer;
 
 impl Project<'_> {
+    /// Enables halogen's `contract-checks` in the application's dev-dependencies, so that its feature
+    /// tests validate every page, flash and JSON response against Halogen's contract.
+    pub(super) fn contract_checks(&self, notes: &mut Vec<Note>) -> Result<(), String> {
+        let manifest = self.read(MANIFEST).unwrap_or_default();
+        if manifest.contains("contract-checks") {
+            return Ok(());
+        }
+        match dev_dependency_with_contract_checks(&manifest) {
+            Some(edited) => {
+                self.write(MANIFEST, &edited)?;
+                notes.push(Note::Done(format!(
+                    "Enabled halogen's `contract-checks` in the dev-dependencies of {MANIFEST}, so that the feature \
+                     tests check every page against Halogen's contract."
+                )));
+            }
+            None => notes.push(Note::Snippet(
+                "Check every page of the feature tests against Halogen's contract".to_owned(),
+                "cargo add --dev halogen --features contract-checks".to_owned(),
+            )),
+        }
+        Ok(())
+    }
+
     /// Writes `src/policies/admin.rs` and exports `AdminPolicy` from `crate::policies`.
     pub(super) fn admin_policy(&self, verified: bool, notes: &mut Vec<Note>) -> Result<(), String> {
         let code = admin_policy(verified);
@@ -458,4 +482,46 @@ impl Project<'_> {
         }
         Ok(())
     }
+}
+
+/// `manifest` with halogen in its `[dev-dependencies]`, from the same source as in its
+/// `[dependencies]` and with the `contract-checks` feature, or none when its halogen isn't one line
+/// that this reads: a version, or an inline table without features.
+pub(super) fn dev_dependency_with_contract_checks(manifest: &str) -> Option<String> {
+    let mut table = "";
+    let mut spec = None;
+    for line in manifest.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            table = line;
+        } else if table == "[dependencies]"
+            && let Some((name, value)) = line.split_once('=')
+            && name.trim() == "halogen"
+        {
+            spec = Some(value.trim());
+        }
+    }
+    let spec = spec?;
+    let dev = match spec.strip_prefix('{').and_then(|spec| spec.strip_suffix('}')) {
+        Some(_) if spec.contains("features") => return None,
+        Some(table) => format!("{{ {}, features = [\"contract-checks\"] }}", table.trim()),
+        None if spec.starts_with('"') => format!("{{ version = {spec}, features = [\"contract-checks\"] }}"),
+        None => return None,
+    };
+    let line = format!("halogen = {dev}\n");
+    let mut edited = String::with_capacity(manifest.len() + line.len() + 20);
+    match manifest.find("\n[dev-dependencies]\n") {
+        Some(at) => {
+            let after = at + "\n[dev-dependencies]\n".len();
+            edited.push_str(&manifest[..after]);
+            edited.push_str(&line);
+            edited.push_str(&manifest[after..]);
+        }
+        None => {
+            edited.push_str(manifest.trim_end());
+            edited.push_str("\n\n[dev-dependencies]\n");
+            edited.push_str(&line);
+        }
+    }
+    Some(edited)
 }

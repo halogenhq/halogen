@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { centeredCrop, prepareImage, preparesImages } from './image';
-import type { FileUpload } from './schema.gen';
+import type { FileUpload } from './contract.gen';
 
 const cropImage = vi.hoisted(() =>
     vi.fn(async (source: File) => new File(['cropped'], source.name, { type: 'image/png' })),

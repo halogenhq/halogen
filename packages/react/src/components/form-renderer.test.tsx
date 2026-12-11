@@ -2,7 +2,7 @@
 import {
     resolveForm,
     type AnyComponent,
-    type Responsive,
+    type ResponsiveCount,
     type FormStore,
     type FormStoreValues,
     type ResourceRecord,
@@ -33,7 +33,7 @@ const components = [
 function renderForm(
     record?: ResourceRecord,
     schema: AnyComponent[] = components,
-    columns?: Responsive<number>,
+    columns?: ResponsiveCount,
     draft?: FormStoreValues,
 ) {
     const store: { current?: FormStore } = {};

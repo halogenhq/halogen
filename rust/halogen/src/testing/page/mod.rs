@@ -25,6 +25,7 @@ use serde_json::{Map, Value};
 use self::actions::{action_names, flatten_actions};
 use self::entries::{entry_names, find_entry};
 use self::form::{FormState, find_field, key_string, shown_components};
+use super::contract::{Wire, assert_contract};
 use crate::action::ActionName;
 use crate::schema::props::{
     ActivityIndexProps, AuthConfirmPasswordProps, AuthEmailVerificationPromptProps, AuthLoginProps,
@@ -68,6 +69,7 @@ impl AssertableHalogenPage {
     #[track_caller]
     pub(super) fn new(page: AssertablePage, status: StatusCode) -> Self {
         let page = Self::unchecked(page, status);
+        page.assert_contract(None);
         page.assert_props();
         page
     }
@@ -150,12 +152,14 @@ impl<R> AssertableHalogenPage<R> {
     /// page that it gives.
     pub fn reload_only(&self, props: &[&str]) -> impl Future<Output = Self> + Send + use<R> {
         let reload = self.page.reload_only(props);
+        let props = self.page.page().props.clone();
         async move {
             let page = Self {
                 page: reload.await,
                 status: StatusCode::OK,
                 resource: PhantomData,
             };
+            page.assert_contract(Some(props));
             page.assert_props();
             page
         }
@@ -464,6 +468,39 @@ impl<R> AssertableHalogenPage<R> {
     fn json(&self, value: impl Serialize) -> Value {
         serde_json::to_value(value)
             .unwrap_or_else(|error| self.fail(format!("the expected value doesn't serialize: {error}")))
+    }
+
+    /// Asserts that the page is what Halogen's contract describes, with the `contract-checks`
+    /// feature: its component and props, its flash and its validation errors. A partial reload's
+    /// props are checked over the props of the page that it reloads, `before`.
+    #[track_caller]
+    fn assert_contract(&self, before: Option<Map<String, Value>>) {
+        let page = self.page.page();
+        let mut props = before.unwrap_or_default();
+        props.extend(page.props.iter().map(|(name, value)| (name.clone(), value.clone())));
+        let errors = props.remove("errors");
+        props.retain(|name, _| !FRAMEWORK_PROPS.contains(&name.as_str()));
+        let what = format!("the page `{}`", page.component);
+        // A partial reload carries the props it asked for, without the shared `panel`; a page of the
+        // host's own, outside the panel, has no props of Halogen's.
+        let wire = match (page.component.starts_with("Halogen/"), props.contains_key("panel")) {
+            (_, true) => Some(Wire::PageProps(page.component.clone())),
+            (true, false) => Some(Wire::PartialPageProps(page.component.clone())),
+            (false, false) => None,
+        };
+        if let Some(wire) = wire {
+            assert_contract(wire, &format!("the props of {what}"), &Value::Object(props));
+        }
+        if let Some(errors) = errors {
+            assert_contract(Wire::ValidationErrors, &format!("the errors of {what}"), &errors);
+        }
+        let flash = Value::Object(
+            page.flash
+                .iter()
+                .map(|(key, value)| (key.clone(), value.clone()))
+                .collect(),
+        );
+        assert_contract(Wire::Flash, &format!("the flash of {what}"), &flash);
     }
 
     /// Asserts that the props of a page of Halogen's are those that its [`PageComponent`]'s props

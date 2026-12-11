@@ -1,0 +1,468 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Halogen contract v1, query",
+    "description": "A table's state in its query string, as the brackets read it, and its query as the page's props carry it, with the saved views that keep it.",
+    "$defs": {
+        "FilterParam": {
+            "title": "FilterParam",
+            "description": "A filter's value in the query string, in one of three forms: one value, `filter[name]=v`; a list, `filter[name][]=a&filter[name][]=b`; or fields by key, `filter[name][field]=v`, which a filter's form sends, nested at most sixteen deep. A filter takes at most 1000 values.",
+            "anyOf": [
+                {
+                    "type": "string",
+                    "description": "One value."
+                },
+                {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "maxItems": 1000,
+                    "description": "A list of values."
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/$defs/FilterParam"
+                    },
+                    "description": "Fields, by key."
+                }
+            ]
+        },
+        "FilterValue": {
+            "title": "FilterValue",
+            "anyOf": [
+                {
+                    "description": "One value.",
+                    "type": "string"
+                },
+                {
+                    "description": "A list of values.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                {
+                    "additionalProperties": {
+                        "$ref": "#/$defs/FilterValue"
+                    },
+                    "description": "The values of the filter's fields, by key.",
+                    "type": "object"
+                }
+            ],
+            "description": "A filter's value in the query string: one for `filter[name]`, a list for a repeated\n`filter[name][]`, or the values of a filter's fields, keyed, for `filter[name][field]`, as a\ncustom filter's form and a query builder's rules send them."
+        },
+        "GroupParam": {
+            "title": "GroupParam",
+            "description": "The group that keeps the records together before the sort: its name, or `-name` for the groups from the highest value down. An empty value clears the table's default group.",
+            "type": "string",
+            "pattern": "^(-?[^,\\s][^,]*)?$"
+        },
+        "QueryBuilderRule": {
+            "title": "QueryBuilderRule",
+            "description": "A rule of a query builder, `filter[builder][i]`: a constraint's operator over its value, where an operator's name that ends in `.inverse` keeps the records the operator doesn't; or an \"or\" block, whose groups are rules of their own, joined by \"and\". A builder takes at most 100 rules, nested at most five deep.",
+            "anyOf": [
+                {
+                    "type": "object",
+                    "properties": {
+                        "constraint": {
+                            "type": "string",
+                            "description": "The constraint's name."
+                        },
+                        "operator": {
+                            "type": "string",
+                            "description": "The operator's name, such as `ends_with`, or `contains.inverse`."
+                        },
+                        "value": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                },
+                                {
+                                    "type": "object",
+                                    "additionalProperties": {
+                                        "type": "string"
+                                    }
+                                }
+                            ],
+                            "description": "The operator's value: one, a list, or fields such as a range's ends."
+                        }
+                    },
+                    "required": [
+                        "constraint",
+                        "operator"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "or": {
+                            "type": "array",
+                            "items": {
+                                "type": "array",
+                                "items": {
+                                    "$ref": "#/$defs/QueryBuilderRule"
+                                }
+                            }
+                        }
+                    },
+                    "required": [
+                        "or"
+                    ],
+                    "additionalProperties": false
+                }
+            ]
+        },
+        "SavedView": {
+            "title": "SavedView",
+            "additionalProperties": false,
+            "description": "A list's state saved under a name, which its owner applies, renames, updates, shares or\ndeletes, and others apply or copy once it is shared.",
+            "properties": {
+                "id": {
+                    "description": "The view's key, a ULID.",
+                    "type": "string"
+                },
+                "isDefault": {
+                    "description": "Whether a visit to the list without a query applies the view, for its owner.",
+                    "type": "boolean"
+                },
+                "isOwn": {
+                    "description": "Whether the view is the user's own, which only they change.",
+                    "type": "boolean"
+                },
+                "name": {
+                    "description": "The view's name.",
+                    "type": "string"
+                },
+                "shared": {
+                    "description": "Whether the team sees the view.",
+                    "type": "boolean"
+                },
+                "state": {
+                    "description": "What the view applies, through the table's whitelist as it stands.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/TableState"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "id",
+                "name",
+                "state",
+                "shared",
+                "isDefault",
+                "isOwn"
+            ],
+            "type": "object"
+        },
+        "SavedViews": {
+            "title": "SavedViews",
+            "additionalProperties": false,
+            "description": "The views of a list that a user may apply: their own, then those that others share with the\nteam, each in name order.",
+            "properties": {
+                "canShare": {
+                    "description": "Whether the resource's policy lets the user share their views with the team.",
+                    "type": "boolean"
+                },
+                "views": {
+                    "description": "The views.",
+                    "items": {
+                        "$ref": "#/$defs/SavedView"
+                    },
+                    "type": "array"
+                }
+            },
+            "required": [
+                "views",
+                "canShare"
+            ],
+            "type": "object"
+        },
+        "SortLevel": {
+            "title": "SortLevel",
+            "additionalProperties": false,
+            "description": "A level of a table's sort, or its group, and its direction: `name` in the query string, or\n`-name` from the highest value down.",
+            "properties": {
+                "descending": {
+                    "description": "Whether it runs from the highest value down.",
+                    "type": "boolean"
+                },
+                "name": {
+                    "description": "The column or the group.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name",
+                "descending"
+            ],
+            "type": "object"
+        },
+        "SortParam": {
+            "title": "SortParam",
+            "description": "The levels of a sort, in turn, joined by commas, each a column's name, or `-name` from the highest value down: `-published_at,title`. The server reads the first five.",
+            "type": "string",
+            "pattern": "^-?[^,\\s][^,]*(,-?[^,\\s][^,]*)*$"
+        },
+        "TableDensity": {
+            "title": "TableDensity",
+            "description": "How much room a table's rows take.",
+            "oneOf": [
+                {
+                    "const": "compact",
+                    "description": "Rows of the panel's row height, which fit the most records in view."
+                },
+                {
+                    "const": "comfortable",
+                    "description": "Taller rows and controls, which read and tap more easily."
+                }
+            ]
+        },
+        "TableLayout": {
+            "title": "TableLayout",
+            "additionalProperties": false,
+            "description": "How a viewer lays a table out: which columns show, in which order, which stay pinned at the\nstart while the rest scroll, how wide the columns they resized are, in pixels, and how dense\nthe rows are. The browser keeps it per user, panel and resource, and a saved view keeps it with\nits query. It names the table's columns only.",
+            "properties": {
+                "columnOrder": {
+                    "description": "The columns in the viewer's order, which the others follow in the table's.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "columnSizing": {
+                    "additionalProperties": {
+                        "minimum": 0,
+                        "type": "integer"
+                    },
+                    "description": "The width of each column that the viewer resized, in pixels, by column name.",
+                    "type": "object"
+                },
+                "columnVisibility": {
+                    "additionalProperties": {
+                        "type": "boolean"
+                    },
+                    "description": "Whether each toggleable column shows, by column name.",
+                    "type": "object"
+                },
+                "density": {
+                    "description": "How much room the rows take.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/TableDensity"
+                        }
+                    ]
+                },
+                "pinned": {
+                    "description": "The columns pinned at the start, in order.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                }
+            },
+            "required": [
+                "columnVisibility",
+                "columnOrder",
+                "pinned",
+                "columnSizing",
+                "density"
+            ],
+            "type": "object"
+        },
+        "TableQuery": {
+            "title": "TableQuery",
+            "additionalProperties": false,
+            "description": "A table's search, sort, group, filters, tab and page, as its query string sets them.",
+            "properties": {
+                "cursor": {
+                    "description": "The page of a cursor-paginated table, `?cursor=..`.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "filters": {
+                    "additionalProperties": {
+                        "$ref": "#/$defs/FilterValue"
+                    },
+                    "description": "The filters' values, by filter name, and the open tab under `tab`.",
+                    "type": "object"
+                },
+                "group": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/SortLevel"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "description": "The group that keeps the records together, which orders them before the sort, `?group=stage`\nor `?group=-stage` for the groups from the highest value down."
+                },
+                "page": {
+                    "description": "The page, `?page=..`.",
+                    "minimum": 0,
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "maximum": 9007199254740991
+                },
+                "perPage": {
+                    "description": "The page size, `?per_page=..`.",
+                    "minimum": 0,
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "maximum": 9007199254740991
+                },
+                "search": {
+                    "description": "The search, `?search=..`.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "searchColumns": {
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "description": "The searches of the columns that search on their own, by column name,\n`?search_columns[email]=..`.",
+                    "type": "object"
+                },
+                "sort": {
+                    "description": "The columns to sort by, in turn, `?sort=-published_at,title`: each later one orders the\nrecords that the ones before it order alike.",
+                    "items": {
+                        "$ref": "#/$defs/SortLevel"
+                    },
+                    "type": "array"
+                }
+            },
+            "required": [
+                "search",
+                "searchColumns",
+                "sort",
+                "group",
+                "page",
+                "cursor",
+                "perPage",
+                "filters"
+            ],
+            "type": "object"
+        },
+        "TableQueryString": {
+            "title": "TableQueryString",
+            "description": "A table's query string as its brackets read: `?search=ann&sort=-name,email&group=role&filter[verified]=1&filter[status][]=draft&tab=mine&page=2`. An empty `filter[]` clears the filters, so that their defaults don't apply. A key that a relation manager's name prefixes, `posts[search]=ann`, is that manager's table's, under its namespace. The server ignores an empty value and a key it doesn't know.",
+            "type": "object",
+            "properties": {
+                "search": {
+                    "type": "string",
+                    "description": "The search."
+                },
+                "search_columns": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "maxProperties": 1000,
+                    "description": "The searches of the columns searched on their own, by column name."
+                },
+                "sort": {
+                    "$ref": "#/$defs/SortParam"
+                },
+                "group": {
+                    "$ref": "#/$defs/GroupParam"
+                },
+                "page": {
+                    "type": "string",
+                    "pattern": "^[0-9]+$",
+                    "description": "The page."
+                },
+                "cursor": {
+                    "type": "string",
+                    "description": "The page of a cursor-paginated table."
+                },
+                "per_page": {
+                    "type": "string",
+                    "pattern": "^[0-9]+$",
+                    "description": "The page size, one of the table's."
+                },
+                "total": {
+                    "type": "string",
+                    "pattern": "^[0-9]+$",
+                    "description": "The total that the list counted before, which a visit to another of its pages carries so that the list doesn't count it again."
+                },
+                "tab": {
+                    "type": "string",
+                    "description": "The open tab."
+                },
+                "filter": {
+                    "anyOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "builder": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/$defs/QueryBuilderRule"
+                                    }
+                                }
+                            },
+                            "additionalProperties": {
+                                "$ref": "#/$defs/FilterParam"
+                            }
+                        },
+                        {
+                            "const": [
+                                ""
+                            ],
+                            "description": "The filters cleared, `filter[]=`."
+                        }
+                    ],
+                    "description": "The filters' values, by filter name, and a query builder's rules under its name, `builder` unless it sets another."
+                }
+            },
+            "additionalProperties": {
+                "$ref": "#/$defs/TableQueryString"
+            }
+        },
+        "TableState": {
+            "title": "TableState",
+            "additionalProperties": false,
+            "description": "The state of a list that a saved view keeps: its query and the layout of its columns.",
+            "properties": {
+                "layout": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/TableLayout"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "description": "How the view lays the table's columns out, or none to leave the viewer's layout as it is."
+                },
+                "query": {
+                    "description": "The list's query string without its `?`, as its URL holds it: the search, the filters, the\nsort, the group, the tab and the page size, without the page.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query",
+                "layout"
+            ],
+            "type": "object"
+        }
+    }
+}

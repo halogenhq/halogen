@@ -3,5 +3,5 @@
     "printWidth": 120,
     "tabWidth": 4,
     "singleQuote": true,
-    "ignorePatterns": ["src/schema.gen.ts"]
+    "ignorePatterns": ["src/contract.gen.ts"]
 }

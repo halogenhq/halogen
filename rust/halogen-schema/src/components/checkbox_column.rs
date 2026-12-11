@@ -1,14 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnBase, is_false};
 
 /// A column whose cell is a checkbox that writes the record's boolean column, through the
 /// column-update endpoint, as it is checked.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct CheckboxColumn {
     /// The props every column has.

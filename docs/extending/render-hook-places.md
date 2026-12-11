@@ -100,8 +100,7 @@ For example, mount a support component at the end of the body:
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
 # mod components {
-#     #[derive(serde::Serialize, halogen::TS)]
-#     #[ts(crate = "halogen::ts_rs")]
+#     #[derive(serde::Serialize)]
 #     pub struct SupportChatProps {
 #         pub team: String,
 #     }

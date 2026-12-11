@@ -2,7 +2,7 @@ import {
     isWriting,
     type Chart,
     type ContainerSize,
-    type Responsive,
+    type ResponsiveCount,
     type StatsOverview,
     type TableWidgetData,
     type Widget,
@@ -36,7 +36,7 @@ export function widgetProp(name: string) {
  * The grid of a page's header or footer widgets, whose schema carries no columns of its own: as many of two columns as
  * keep 14rem each, as the dashboard's are unless it sets them.
  */
-const pageColumns: Responsive<number> = { default: 1, md: 2 };
+const pageColumns: ResponsiveCount = { default: 1, md: 2 };
 
 /** What hides a widget in a grid narrower than the container size from which it shows. */
 const HIDDEN_BELOW: Record<ContainerSize, string> = {
@@ -60,7 +60,7 @@ const HIDDEN_BELOW: Record<ContainerSize, string> = {
  * then, and a widget that failed to load says so and offers to load it again, while the others show. A widget that a
  * narrow grid leaves out never scrolls into view there, so its chart's data doesn't load.
  */
-export function Widgets({ widgets, columns = pageColumns }: { widgets: Widget[]; columns?: Responsive<number> }) {
+export function Widgets({ widgets, columns = pageColumns }: { widgets: Widget[]; columns?: ResponsiveCount }) {
     if (widgets.length === 0) return null;
     const tracks = grid.gridColumns(columns);
     return (

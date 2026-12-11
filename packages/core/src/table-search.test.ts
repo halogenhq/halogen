@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MessageKey } from './i18n';
-import type { Table } from './schema.gen';
+import type { Table } from './contract.gen';
 import { SEARCH_DEBOUNCE, searchDebounce, searchPlaceholder } from './table-search';
 
 const t = (key: MessageKey, replacements: Record<string, string | number> = {}) =>

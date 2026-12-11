@@ -58,12 +58,7 @@ pub struct MaintenanceBannerConfig {
     pub message: Option<String>,
 }
 
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/maintenance-banner-notice.gen.ts"
-)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MaintenanceBannerProps {
     pub message: String,
@@ -119,7 +114,7 @@ impl<U: Authenticatable + Serialize, P: PanelId> Plugin<U, P> for MaintenanceBan
 Read the hook's `props` property and render the message in light DOM:
 
 ```js {title="packages/maintenance-banner/dist/maintenance-banner-notice.js"}
-/** @typedef {import('@halogenhq/core').HalogenHookElement<import('../resources/js/halogen/maintenance-banner-notice.gen').MaintenanceBannerProps>} Hook */
+/** @typedef {import('@halogenhq/core').HalogenHookElement<import('../resources/js/halogen/maintenance-banner-notice.schema').MaintenanceBannerProps>} Hook */
 class MaintenanceBannerNotice extends HTMLElement {
     /** @type {Hook['props'] | undefined} */
     #props;

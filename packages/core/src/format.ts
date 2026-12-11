@@ -1,4 +1,4 @@
-import type { DateFormat, DateStyle, NumberFormat } from './schema.gen';
+import type { DateFormat, DateStyle, NumberFormat } from './contract.gen';
 
 const units: [Intl.RelativeTimeFormatUnit, number][] = [
     ['year', 365 * 24 * 60 * 60],

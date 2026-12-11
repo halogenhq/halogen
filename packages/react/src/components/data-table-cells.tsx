@@ -85,7 +85,8 @@ export function DataCell({
 }) {
     const rows = use(RowsContext)!;
     const target = rows.target(record);
-    const action = typeof column.action === 'string' ? rows.columnAction(record, column.action) : null;
+    const action =
+        'action' in column && typeof column.action === 'string' ? rows.columnAction(record, column.action) : null;
     const wrap = action
         ? (content: ReactNode) => (
               <button
@@ -121,7 +122,7 @@ export function DataCell({
             truncate={truncate || title}
         />
     );
-    const kept = column.withoutClick === true || editable ? <div data-without-click="">{cell}</div> : cell;
+    const kept = withoutClick(column) || editable ? <div data-without-click="">{cell}</div> : cell;
     if (!title) return kept;
     // The title's width keeps to the side of the cell that the column aligns its content to, as its header does, and
     // its text cuts itself with an ellipsis, which a box around its lines can't draw.
@@ -203,13 +204,18 @@ export function Fixed({ width, children }: { width: number | undefined; children
  */
 function isLinkable(column: Column) {
     return (
-        column.copyable !== true &&
-        !column.tooltip &&
-        column.html !== true &&
-        !column.action &&
-        column.withoutClick !== true &&
+        !('copyable' in column && column.copyable === true) &&
+        !('tooltip' in column && column.tooltip) &&
+        !('html' in column && column.html === true) &&
+        !('action' in column && column.action) &&
+        !withoutClick(column) &&
         !isEditableColumn(column)
     );
+}
+
+/** Whether the row leaves the column's clicks to its cells, as `without_click` sets it. */
+function withoutClick(column: Column) {
+    return 'withoutClick' in column && column.withoutClick === true;
 }
 
 /**
