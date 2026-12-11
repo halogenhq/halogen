@@ -533,15 +533,12 @@ getting-started/development
 tutorial/orders
 panels/breadcrumbs
 panels/configuration
-resources/create-page
 pages/index
 forms/form-state
 forms/validation-rules
 layouts/index
 tables/client-side
 tables/text-formatting
-notifications/index
-notifications/reference
 users-and-access/password-reset
 users-and-access/email-verification
 tenancy/set-up
