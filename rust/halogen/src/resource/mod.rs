@@ -202,6 +202,11 @@ impl RecordOptions {
         modified.downcast().map(|query| *query).map_err(|_| laravel::abort(500))
     }
 
+    /// Whether a `modify_query` narrows the records.
+    pub(crate) fn modifies_query(&self) -> bool {
+        self.modify_query.is_some()
+    }
+
     /// The option of `record`, a related record, whose JSON is `json` and whose key column is `key`:
     /// its key, as text, its label, the description and the image that the relationship gives it,
     /// and, in a tree, the key of its parent.

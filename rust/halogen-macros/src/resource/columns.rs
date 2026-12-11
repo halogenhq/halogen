@@ -7,6 +7,7 @@ use syn::{Expr, Ident};
 
 use super::projection::column_name;
 use crate::args::{Args, GlobalColumn};
+use crate::columns::list_items;
 
 /// The name of the column that titles the records, `title`, as an `Option<&str>` expression.
 pub(crate) fn title_name(title: Option<&Ident>) -> TokenStream {
@@ -34,8 +35,9 @@ pub(super) fn record_title_attribute(title: Option<&Ident>) -> TokenStream {
 /// and `slug` in `.searchable((Post::id, Post::slug))`, which adds them to the search,
 /// `last_name` in `.sortable_by([Subscriber::last_name])`, or `published_at` in
 /// `.default_sort(Post::published_at, SortDirection::Desc)`. A column's own `searchable()` takes no
-/// argument, and the relation of a `relationship(..)` call, such as
-/// `Group::relationship(Post::category, Category::name)`, is no column.
+/// argument, and neither the relation of a `relationship(..)` call, such as
+/// `Group::relationship(Post::category, Category::name)`, nor a pair of a relation and a related
+/// model's column in a list, such as `(Post::user, User::email)`, is a column.
 pub(super) fn named_columns(model: &syn::Path, table: &syn::ImplItemFn, method: &str) -> Vec<Ident> {
     struct Calls<'a> {
         model: &'a Ident,
@@ -50,7 +52,13 @@ pub(super) fn named_columns(model: &syn::Path, table: &syn::ImplItemFn, method: 
             if call.method == self.method
                 && let Some(first) = call.args.first()
             {
-                Columns(self).visit_expr(first);
+                // A pair in a list of columns, as `(Post::user, User::email)`, is a related record's
+                // column.
+                for item in list_items(first) {
+                    if !matches!(item, Expr::Tuple(_)) {
+                        Columns(self).visit_expr(item);
+                    }
+                }
             }
             visit::visit_expr_method_call(self, call);
         }
@@ -172,7 +180,7 @@ mod tests {
         let table: syn::ImplItemFn = syn::parse_quote!(
             fn table(table: Table<Post>) -> Table<Post> {
                 table
-                    .searchable((Post::id, Post::slug))
+                    .searchable((Post::id, Post::slug, (Post::user, User::email)))
                     .sortable_by([Post::title])
                     .default_sort(Post::published_at, SortDirection::Desc)
                     .groups((

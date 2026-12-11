@@ -487,6 +487,7 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
         search_fns,
         engine_search,
         validation,
+        filters.offered_condition,
         conditions(
             filters.related_conditions.iter(),
             filters.unrelated_conditions.iter(),

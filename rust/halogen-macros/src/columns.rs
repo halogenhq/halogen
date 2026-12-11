@@ -38,8 +38,6 @@ pub(crate) struct Relationship {
     pub key: Ident,
     /// The related model: `User`.
     pub related: Path,
-    /// The related model's column that labels its records: `name`.
-    pub title: Ident,
 }
 
 pub(crate) fn bound_columns(model: &Path, form: &syn::ImplItemFn) -> BoundColumns {
@@ -358,14 +356,13 @@ impl<'ast> Visit<'ast> for Finder<'_> {
         }
         // A relationship filter's first argument is a relation too, which it constrains through.
         if is_filter_relationship(call) {
-            if let (Some(relation), Some((related, title))) =
+            if let (Some(relation), Some((related, _))) =
                 (self.column(call.args.first()), related_column(call.args.iter().nth(1)))
                 && !self.found.filters.iter().any(|filter| filter.key == *relation)
             {
                 self.found.filters.push(Relationship {
                     key: relation.clone(),
                     related,
-                    title,
                 });
             }
             return;
@@ -386,7 +383,7 @@ impl<'ast> Visit<'ast> for Finder<'_> {
                     Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "relationship")
                 );
             if is_relationship
-                && let Some((related, title)) = related_column(call.args.iter().nth(1))
+                && let Some((related, _)) = related_column(call.args.iter().nth(1))
                 && !self
                     .found
                     .relationships
@@ -396,7 +393,6 @@ impl<'ast> Visit<'ast> for Finder<'_> {
                 self.found.relationships.push(Relationship {
                     key: column.clone(),
                     related,
-                    title,
                 });
             }
         }
@@ -426,6 +422,15 @@ pub(crate) fn is_has_many(call: &ExprCall) -> bool {
         &*call.func,
         Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "has_many")
     )
+}
+
+/// The items of `list`, a tuple or an array, or `list` itself when it is neither.
+pub(crate) fn list_items(list: &Expr) -> Vec<&Expr> {
+    match list {
+        Expr::Tuple(tuple) => tuple.elems.iter().collect(),
+        Expr::Array(array) => array.elems.iter().collect(),
+        item => vec![item],
+    }
 }
 
 /// The call that a chain of method calls starts with, as `Repeater::has_many(Post::comments)` in
@@ -468,6 +473,30 @@ impl<'ast> Visit<'ast> for Shown<'_> {
                 }
             }
             self.push_relations(relations.found);
+        }
+        // A related record's column that the search looks in, as `(Post::user, User::email)` in
+        // `searchable((Post::slug, (Post::user, User::email)))`, is searched as a relationship
+        // column is.
+        if call.method == "searchable"
+            && let Some(list) = call.args.first()
+        {
+            let finder = Finder::new(self.model);
+            let searched = list_items(list)
+                .into_iter()
+                .filter_map(|item| match item {
+                    Expr::Tuple(pair) if pair.elems.len() == 2 => Some(pair),
+                    _ => None,
+                })
+                .filter_map(|pair| {
+                    let relation = finder.column(pair.elems.first())?.clone();
+                    let (model, column) = related_column(pair.elems.iter().nth(1))?;
+                    Some(RelationColumn {
+                        relation,
+                        value: RelationValue::Column(RelatedColumn { model, column }),
+                    })
+                })
+                .collect();
+            self.push_relations(searched);
         }
         // A group by a related record reads its related record as a relationship column does.
         if call.method == "groups" || call.method == "default_group" {
@@ -558,6 +587,23 @@ impl<'ast> Visit<'ast> for Relations<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_related_records_column_that_the_search_looks_in_is_a_relationship_column() {
+        let model: Path = syn::parse_quote!(Meetup);
+        let table: syn::ImplItemFn = syn::parse_quote!(
+            fn table(table: Table<Meetup>) -> Table<Meetup> {
+                table
+                    .columns((TextColumn::new(Meetup::title).searchable(),))
+                    .searchable((Meetup::id, (Meetup::venue, Venue::city)))
+                    .searchable([(Meetup::host, User::email)])
+            }
+        );
+        let shown = shown_columns(&model, &table);
+        let keys: Vec<String> = shown.relations.iter().map(RelationColumn::key).collect();
+        assert_eq!(keys, ["host__email", "venue__city"]);
+        assert_eq!(shown.columns, ["title"]);
+    }
 
     #[test]
     fn a_group_by_a_related_record_reads_its_relation_as_a_relationship_column() {

@@ -138,6 +138,7 @@ const CAPABILITIES: [Capability; 13] = [
             "existing_keys",
             "relationship_options",
             "relationship_options_for",
+            "relationship_filter_options",
             "dependent_options",
             "record_options",
             "record_options_for",
@@ -482,6 +483,10 @@ fn form_methods(parts: &ResourceImpl) -> TokenStream {
             ::std::boxed::Box::pin(async move {
                 self.form.relationship_options_for(user, field, related, values).await
             })
+        }
+
+        fn relationship_filter_options(&self, relation: &str) -> ::core::option::Option<::halogen::macro_support::RecordOptions> {
+            self.table.relationship_options(relation, ::halogen::form::OPTIONS_LIMIT)
         }
 
         fn dependent_options<'a>(

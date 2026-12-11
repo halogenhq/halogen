@@ -26,7 +26,10 @@
 //! laravel-rust escapes: its case-sensitive `like` becomes a `glob`, whose pattern can't hold a
 //! literal `%` or `_`, and a `raw!` fragment built at run time binds nothing.
 
-use super::{PaginationMode, Table};
+use laravel::model::Model;
+
+use super::{PaginationMode, RowField, Table};
+use crate::model_column::{HasRelation, ModelColumn, RelationKey, RelationSource, RelationValue};
 pub use crate::schema::SearchMode;
 
 /// The most keys that a [`SearchMode::Engine`] search reads of the search engine. Past it, the list
@@ -48,7 +51,113 @@ const INNODB_STOPWORDS: [&str; 35] = [
 /// The shortest word that InnoDB's full-text indexes hold by default (`innodb_ft_min_token_size`).
 const INNODB_MIN_WORD: usize = 3;
 
+/// A column that a table's search looks in, which [`Table::searchable`] takes: a column of the
+/// model, as `Post::slug`, or a related record's column, written as the relation and the related
+/// model's column, as `(Post::user, User::email)`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a column that a search of `{M}` looks in",
+    label = "expected a column of `{M}`, or a relation of `{M}` with a column of its related model",
+    note = "write a related record's column as its relation and the column: `(Post::user, User::email)`"
+)]
+pub trait SearchColumn<M> {
+    /// The column's name in the search: its own, or for a related record's column, the name that
+    /// `keys` give it, which `#[halogen::resource]` reads from the relation's path.
+    fn search_key(&self, keys: &[RelationKey]) -> Option<&'static str>;
+}
+
+impl<M: Model, T: 'static> SearchColumn<M> for laravel::model::Column<M, T> {
+    fn search_key(&self, _keys: &[RelationKey]) -> Option<&'static str> {
+        Some(self.name())
+    }
+}
+
+impl<R, T: 'static> SearchColumn<R> for RowField<R, T> {
+    fn search_key(&self, _keys: &[RelationKey]) -> Option<&'static str> {
+        Some(ModelColumn::name(self))
+    }
+}
+
+impl<M, R, C> SearchColumn<M> for (R, C)
+where
+    R: 'static,
+    M: HasRelation<R>,
+    C: ModelColumn<<M as HasRelation<R>>::Related>,
+{
+    fn search_key(&self, keys: &[RelationKey]) -> Option<&'static str> {
+        RelationSource::of::<R>(RelationValue::Column(self.1.name())).key(keys)
+    }
+}
+
+/// The columns that [`Table::searchable`] adds to the search, each a [`SearchColumn`]: a tuple of up
+/// to 32 of them, or an array or `Vec` of one type.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a list of columns that a search of `{M}` looks in",
+    label = "expected a tuple, array or `Vec` of `{M}`'s columns",
+    note = "write the columns as a tuple to mix types: `(Post::slug, (Post::user, User::email))`",
+    note = "a tuple holds up to 32 columns"
+)]
+pub trait IntoSearchColumns<M> {
+    /// The columns' names in the search, each as [`SearchColumn::search_key`] gives it.
+    fn search_keys(self, keys: &[RelationKey]) -> Vec<Option<&'static str>>;
+}
+
+impl<M, C: SearchColumn<M>, const N: usize> IntoSearchColumns<M> for [C; N] {
+    fn search_keys(self, keys: &[RelationKey]) -> Vec<Option<&'static str>> {
+        self.iter().map(|column| column.search_key(keys)).collect()
+    }
+}
+
+impl<M, C: SearchColumn<M>> IntoSearchColumns<M> for Vec<C> {
+    fn search_keys(self, keys: &[RelationKey]) -> Vec<Option<&'static str>> {
+        self.iter().map(|column| column.search_key(keys)).collect()
+    }
+}
+
+macro_rules! tuple_search_columns {
+    ($($c:ident),+) => {
+        impl<M, $($c: SearchColumn<M>),+> IntoSearchColumns<M> for ($($c,)+) {
+            fn search_keys(self, keys: &[RelationKey]) -> Vec<Option<&'static str>> {
+                #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
+                let ($($c,)+) = self;
+                vec![$($c.search_key(keys)),+]
+            }
+        }
+    };
+}
+
+crate::form::tuples!(tuple_search_columns);
+
 impl<M: 'static> Table<M> {
+    /// Adds columns to the search, whether or not the table shows them, as in
+    /// `searchable((Post::id, Post::slug))`: the model's own, and a related record's, written as its
+    /// relation and the related model's column, as `(Post::user, User::email)` in
+    /// `searchable((Post::slug, (Post::user, User::email)))`. A text column matches the words it
+    /// contains, as a searchable column does, and a related record's through its relation, as a
+    /// relationship column does. Any other column matches a word that decodes as its type and equals
+    /// its value: `42` finds the post whose `id` is 42, and `abc` none. Pass a tuple of up to 32 to
+    /// mix column types, or an array or `Vec` of one type.
+    ///
+    /// # Panics
+    ///
+    /// When a related record's column has no name, which `#[halogen::resource]` gives it from the
+    /// relation's path in the `table()` that declares it.
+    #[track_caller]
+    pub fn searchable(mut self, columns: impl IntoSearchColumns<M>) -> Self {
+        for key in columns.search_keys(&self.relation_keys) {
+            let name = key.unwrap_or_else(|| {
+                panic!(
+                    "a table can't search a related record's column without its relation's name: write the \
+                     relation as a path, as in `searchable([(Post::user, User::email)])`, in the `table()` of a \
+                     `#[halogen::resource]`"
+                )
+            });
+            if !self.searched_columns.contains(&name) {
+                self.searched_columns.push(name);
+            }
+        }
+        self
+    }
+
     /// Sets how the search matches the searchable columns, [`SearchMode::Contains`] by default:
     ///
     /// - `Trigram` matches as `Contains` does, through a trigram index on Postgres;
@@ -228,9 +337,16 @@ fn unquoted(term: &str) -> String {
 }
 
 #[cfg(test)]
+impl<T: 'static, M> SearchColumn<M> for crate::model_column::fixtures::Column<T, M> {
+    fn search_key(&self, _keys: &[RelationKey]) -> Option<&'static str> {
+        Some(ModelColumn::name(self))
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model_column::fixtures::Post;
+    use crate::model_column::fixtures::{Post, User};
     use crate::table::TextColumn;
 
     fn terms(terms: &[&str]) -> Vec<String> {
@@ -281,6 +397,27 @@ mod tests {
     #[test]
     fn the_fts5_table_follows_its_model_table() {
         assert_eq!(fts_table("posts"), "posts_fts");
+    }
+
+    #[test]
+    fn a_related_records_column_is_searched_under_its_relation_columns_name() {
+        let keys = [RelationKey::new(
+            Post::user,
+            RelationValue::Column("email"),
+            "user__email",
+        )];
+        let table = Table::<Post>::with_relation_keys(keys).searchable((Post::ID, (Post::user, User::EMAIL)));
+        assert_eq!(table.searchable_columns(), ["id", "user__email"]);
+        assert_eq!(
+            table.search_labels(),
+            Some(vec!["Id".to_owned(), "User email".to_owned()])
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "write the relation as a path")]
+    fn a_related_records_column_needs_its_relation_named() {
+        let _ = Table::<Post>::new().searchable([(Post::user, User::EMAIL)]);
     }
 
     #[test]

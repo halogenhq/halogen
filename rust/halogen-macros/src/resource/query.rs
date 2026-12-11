@@ -115,6 +115,10 @@ pub(super) fn queries(declaration: &Declaration, marks: &Marks) -> TokenStream {
                         trashed = ::core::option::Option::Some(which);
                         builder
                     }
+                    ::halogen::table::Constraint::Related(name, keys) => match offered_condition(table, name, &keys, user)? {
+                        ::core::option::Option::Some(condition) => builder.filter(condition),
+                        ::core::option::Option::None => builder,
+                    },
                     constraint => match condition(constraint) {
                         ::core::option::Option::Some(condition) => builder.filter(condition),
                         ::core::option::Option::None => builder,

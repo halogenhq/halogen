@@ -762,6 +762,10 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
             .relationship_options_for(user, field, related, values)
     }
 
+    fn relationship_filter_options(&self, relation: &str) -> Option<RecordOptions> {
+        self.inner.reads().relationship_filter_options(relation)
+    }
+
     fn dependent_options<'a>(
         &'a self,
         field: &'a str,

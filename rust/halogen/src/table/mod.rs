@@ -51,7 +51,7 @@ pub use filters::trashed_filter::{Trashed, TrashedFilter};
 pub use group::{Group, GroupOrder, GroupSpec, IntoGroups};
 pub use layout::{ColumnGroup, IntoLayoutComponents, LayoutComponent, Panel, Part, Split, Stack};
 pub use pagination::{MAX_CLIENT_SIDE_RECORDS, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
-pub use search::{MAX_ENGINE_RESULTS, MAX_RELATED_MATCHES, SearchMode};
+pub use search::{IntoSearchColumns, MAX_ENGINE_RESULTS, MAX_RELATED_MATCHES, SearchColumn, SearchMode};
 pub use sort::{MAX_SORT_LEVELS, Sort, SortDirection, SortTarget, level_param, sort_param};
 pub use source::{Row, RowField, SourcePage, SourceQuery, TableSource, source_problems};
 pub use tab::{Is, Tab};
@@ -90,6 +90,7 @@ pub(crate) use self::to_schema::action_problems;
 use crate::entries::{Infolist, InfolistAccess};
 use crate::form::tuples;
 use crate::i18n::Label;
+use crate::resource::RecordOptions;
 use crate::schema;
 use crate::schema::{Color, ColumnLayout, Icon};
 use pagination::Pagination;
@@ -166,6 +167,12 @@ pub trait TableFilter<M>: Send + Sync + 'static {
     /// table withholds from the user, or `None` to keep it as it is: a query builder drops their
     /// constraints, so that its rules can't probe their values.
     fn without_columns(&self, _withheld: &dyn Fn(&str) -> bool) -> Option<Arc<dyn TableFilter<M>>> {
+        None
+    }
+
+    /// The related records that a relationship filter offers, and how it labels them. None by
+    /// default.
+    fn record_options(&self) -> Option<&RecordOptions> {
         None
     }
 }

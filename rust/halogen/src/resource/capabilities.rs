@@ -440,6 +440,13 @@ pub trait ResourceReads<U>: Send + Sync {
         values: &'a [Value],
     ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>>;
 
+    /// The related records that the table's relationship filter of the relation `relation` offers,
+    /// at most [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) of them, as the filter narrows and
+    /// labels them. None by default, when the filter offers the related records by their title.
+    fn relationship_filter_options(&self, _relation: &str) -> Option<RecordOptions> {
+        None
+    }
+
     /// The options of the select on `field` whose options depend on other fields, for `parent`,
     /// the value of the one field or a list of the fields' values in order (see
     /// [`Select::options_with`](crate::form::Select::options_with)). None when `field` isn't such a

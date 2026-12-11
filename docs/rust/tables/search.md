@@ -13,13 +13,13 @@ prerequisites:
 filament: searchable
 ---
 
-Expose search inputs that match the store’s identifiers, names and descriptions with the database strategy each needs.
+Expose search inputs that match the store's identifiers, names and descriptions with the database strategy each needs.
 
 Before you start, declare a resource and its typed table as described in [Tables, queries and filters](index.md).
 
 ## Make a column searchable
 
-Call `searchable()` on a visible text column to enable table search. It accepts `String` and `Option<String>`. `Table::searchable((..))` also accepts typed columns absent from the table and non-text values, which use equality when a term parses as their type.
+Call `searchable()` on a visible text column to enable table search. It accepts `String` and `Option<String>`. `Table::searchable((..))` also accepts typed columns absent from the table, non-text values, which use equality when a term parses as their type, and [a related record's columns](#search-a-related-records-column).
 
 The server splits input into words and quoted phrases. Every term must match at least one searchable column; different terms can match different columns. Input is limited to 1,000 characters. More than 50 terms are treated as one piece. Related foreign-key matches use up to 1,000 keys before falling back to a subquery; other relation kinds use a subquery.
 
@@ -57,7 +57,7 @@ impl OrderResource {
 
 ## Search for the whole input
 
-Call `without_split_search_terms()` in the resource’s `table` when the entire input is one identifier or phrase. It then becomes one match rather than independent word conditions.
+Call `without_split_search_terms()` in the resource's `table` when the entire input is one identifier or phrase. It then becomes one match rather than independent word conditions.
 
 ```rust,standalone_crate
 # use app::*;
@@ -142,9 +142,27 @@ TextColumn::new(Customer::phone).searchable_individually(),
 # fn main() {}
 ```
 
+## Search a related record's column
+
+Write a related record's column in `Table::searchable` as the pair of its relation and the related model's column, beside the model's own columns. The search matches it through the relation, as a searchable relationship column does, whether or not the table shows it: staff find an order by its customer's email while the list shows the customer's name.
+
+```rust,standalone_crate
+# use app::*;
+# use halogen::table::{Table, TextColumn};
+# use crate::models::{Customer, Order};
+# fn table(table: Table<Order>) -> Table<Order> {
+table
+    .columns((TextColumn::new(Order::number).searchable(),))
+    .searchable((Order::id, (Order::customer, Customer::email)))
+# }
+# fn main() {}
+```
+
+Write the relation as a path in the resource's `table`, as above: `#[halogen::resource]` names the column from it, as it names a relationship column, and the search box's default placeholder names it after both, "Customer email". A table built elsewhere panics with ``a table can't search a related record's column without its relation's name``. A column of another model than the relation's fails to compile.
+
 ## Choose a search mode
 
-Set `search_mode` for text matching. `Contains` uses substring matching and is the default. `Trigram` uses a PostgreSQL substring index. `FullText` uses indexed words and relevance. `Engine` delegates to the model’s search engine. Related and non-text columns retain their own matching rules. A custom search method or browser table rejects non-Contains modes at boot.
+Set `search_mode` for text matching. `Contains` uses substring matching and is the default. `Trigram` uses a PostgreSQL substring index. `FullText` uses indexed words and relevance. `Engine` delegates to the model's search engine. Related and non-text columns retain their own matching rules. A custom search method or browser table rejects non-Contains modes at boot.
 
 ### Trigram matching [#trigram]
 
@@ -254,7 +272,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 
 ### Search-engine matching [#engine]
 
-Select `SearchMode::Engine` for a model implementing the framework’s `Searchable` contract. Enable Halogen’s `search` Cargo feature and framework search support. Without the feature, the variant does not compile.
+Select `SearchMode::Engine` for a model implementing the framework's `Searchable` contract. Enable Halogen's `search` Cargo feature and framework search support. Without the feature, the variant does not compile.
 
 The table reads at most 1,000 engine keys, then applies resource scope, filters, tab and sort. More matches produce a capped result and a request to refine the search.
 
@@ -266,7 +284,7 @@ laravel-rust = { version = "0.3", features = ["database-postgres", "search"] }
 
 ## Search through a method of yours
 
-Pair `search_by` with a resource method marked `#[search]`. It receives the complete input and supplies conditions instead of the declared searchable columns. Unpaired declarations and methods fail boot. The default placeholder names no columns, so choose wording for the method’s actual behavior.
+Pair `search_by` with a resource method marked `#[search]`. It receives the complete input and supplies conditions instead of the declared searchable columns. Unpaired declarations and methods fail boot. The default placeholder names no columns, so choose wording for the method's actual behavior.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -310,7 +328,7 @@ impl OrderResource {
 
 ## Test a search
 
-Send a search through the typed list helper and assert returned record keys as well as nonmatches. Include the user’s policy scope in the fixture. [Test tables](../testing/tables.md) covers individual inputs and search modes.
+Send a search through the typed list helper and assert returned record keys as well as nonmatches. Include the user's policy scope in the fixture. [Test tables](../testing/tables.md) covers individual inputs and search modes.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;

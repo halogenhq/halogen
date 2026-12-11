@@ -318,7 +318,10 @@ pub enum Constraint {
 /// `filter: Filter` member, and implement [`TableFilter`](super::TableFilter) itself.
 macro_rules! filter {
     ($ty:ident) => {
-        impl<M> $ty<M> {
+        $crate::table::filter!($ty<M>);
+    };
+    ($ty:ident<$($param:ident),+>) => {
+        impl<$($param),+> $ty<$($param),+> {
             /// Sets the key the filter reads from the query string. It defaults to the column's name.
             pub fn name(mut self, name: &'static str) -> Self {
                 self.filter.set_name(name);
