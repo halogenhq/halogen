@@ -79,9 +79,9 @@ error[E0277]: a list modifier can't take a column of type `String`
 |---|---|---|
 | [`options`](#options-1) | `(value, label)` pairs | Sets the options, in order |
 | [`enum_options`](#enum_options) | | Offers every variant of the list's enum |
-| [`default`](#default), [`default_with`](#default_with) | values, or `Fn(&User) -> values` | The boxes a create form starts with checked |
+| [`default`](#default), [`default_using`](#default_using) | values, or `Fn(&User) -> values` | The boxes a create form starts with checked |
 | [`descriptions`](#descriptions) | `(value, text)` pairs | A line of text under an option's label |
-| [`disable_option_when`](#disable_option_when) | `Fn(&str) -> bool` | Shows some boxes without letting anyone check them |
+| [`disable_option_using`](#disable_option_using) | `Fn(&str) -> bool` | Shows some boxes without letting anyone check them |
 | [`min_items`](#min_items), [`max_items`](#max_items) | `u32` | Bounds how many boxes are checked |
 | [`max_items_for_processing`](#max_items_for_processing), [`without_max_items_for_processing`](#without_max_items_for_processing) | `usize` | Caps the values a request may send |
 | [`columns`](#columns) | a number, or `Responsive` | Lays the boxes out in columns |
@@ -153,11 +153,11 @@ CheckboxList::new(Customer::newsletters)
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.default)
 
-### `default_with`
+### `default_using`
 
-`CheckboxList::default_with` computes the initial list from the panel user when the page opens. An incompatible result causes a server error.
+`CheckboxList::default_using` computes the initial list from the panel user when the page opens. An incompatible result causes a server error.
 
-[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.default_with)
+[`default_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.default_using)
 
 ## Describing and disabling options
 
@@ -182,9 +182,9 @@ CheckboxList::new(Customer::newsletters)
 
 [`descriptions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.descriptions)
 
-### `disable_option_when`
+### `disable_option_using`
 
-`CheckboxList::disable_option_when` leaves matching options visible but disabled. The closure receives the option value as `&str`; server validation rejects those values too:
+`CheckboxList::disable_option_using` leaves matching options visible but disabled. The closure receives the option value as `&str`; server validation rejects those values too:
 
 ```rust,standalone_crate {preview="A Newsletters checkbox list with New arrivals and Offers checked and the Back in stock box greyed out and disabled."}
 # use app::*;
@@ -195,13 +195,13 @@ CheckboxList::new(Customer::newsletters)
 // Back-in-stock emails follow a customer's wishlist, which the store sets up.
 CheckboxList::new(Customer::newsletters)
     .enum_options()
-    .disable_option_when(|newsletter: &str| newsletter == "back_in_stock")
+    .disable_option_using(|newsletter: &str| newsletter == "back_in_stock")
 #     ,))
 # }
 # fn main() {}
 ```
 
-[`disable_option_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.disable_option_when)
+[`disable_option_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.disable_option_using)
 
 ## Counting
 
@@ -303,7 +303,7 @@ CheckboxList::belongs_to_many(Product::tags, Tag::name)
 
 The list offers the first 50 tags in name order that the related resource allows the user to view. Saving follows [`Select::belongs_to_many`](relationship-select.md#selectbelongs_to_many): additions must be offered records, duplicate keys count once and the 500-value processing cap applies.
 
-The server supplies relationship options. Calling `options`, `descriptions` or `disable_option_when` on this constructor stops boot. Use a relationship select when users need to search beyond the first 50 records.
+The server supplies relationship options. Calling `options`, `descriptions` or `disable_option_using` on this constructor stops boot. Use a relationship select when users need to search beyond the first 50 records.
 
 [`CheckboxList::belongs_to_many` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.belongs_to_many)
 

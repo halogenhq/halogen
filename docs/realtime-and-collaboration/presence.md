@@ -31,12 +31,12 @@ pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
         .renderer::<React>()
         .broadcasting()
-        .user_name(|user: &User| format!("{} ({})", user.name, user.role.label()))
+        .user_name_using(|user: &User| format!("{} ({})", user.name, user.role.label()))
 }
 # fn main() {}
 ```
 
-Open edit forms show the other editors' avatars under **Also here**, with names in tooltips. Presence uses the panel's `user_name` and `user_avatar`, so the example includes each user's role in their name.
+Open edit forms show the other editors' avatars under **Also here**, with names in tooltips. Presence uses the panel's `user_name_using` and `user_avatar_using`, so the example includes each user's role in their name.
 
 The form joins `presence-halogen.{panel}.{resource}.{key}`. Membership requires the same scoped View or edit access as the record's private channel. Members share their key, display name and avatar URL.
 

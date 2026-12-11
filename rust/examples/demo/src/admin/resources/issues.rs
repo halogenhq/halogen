@@ -147,7 +147,7 @@ impl IssueResource {
                         // issue ends up, but can't choose it.
                         Radio::new(Issue::status)
                             .enum_options()
-                            .disable_option_when(|status| status == "sent")
+                            .disable_option_using(|status| status == "sent")
                             .inline()
                             .required()
                             .default(IssueStatus::Draft),
@@ -155,7 +155,7 @@ impl IssueResource {
                         DateTimePicker::new(Issue::send_at)
                             .label("Send at")
                             .timezone(SEND_ZONE)
-                            .default_with(|_: &User| next_monday_morning())
+                            .default_using(|_: &User| next_monday_morning())
                             .after_date(Date::Now)
                             .visible_when(field(Issue::status).eq("scheduled"))
                             .required_when(field(Issue::status).eq("scheduled")),

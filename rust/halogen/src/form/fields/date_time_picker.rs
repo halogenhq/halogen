@@ -124,11 +124,11 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
     }
 
     /// Sets the value the create page starts with for the user who opens it, which `default` gives,
-    /// as in `default_with(|user: &User| Timestamp::now())`. A create also writes it when the input leaves
+    /// as in `default_using(|user: &User| Timestamp::now())`. A create also writes it when the input leaves
     /// the field out, as with [`default`](Self::default).
     ///
     /// A value that isn't one the column takes is a server error when the page opens.
-    pub fn default_with<U, D>(mut self, default: impl Fn(&U) -> D + Send + Sync + 'static) -> Self
+    pub fn default_using<U, D>(mut self, default: impl Fn(&U) -> D + Send + Sync + 'static) -> Self
     where
         U: Send + Sync + 'static,
         D: Serialize,
@@ -324,10 +324,10 @@ impl<M, V> DateTimePicker<M, V> {
         self
     }
 
-    /// Whether picking a date closes the calendar, which it does unless `close` is `false`: the
+    /// Keeps the calendar open once a date is picked, where picking a date closes it by default: the
     /// time has an input of its own beside the date's, so the calendar has nothing more to pick.
-    pub fn close_on_date_selection(mut self, close: bool) -> Self {
-        self.close_on_date_selection = Some(close);
+    pub fn without_closing_on_date_selection(mut self) -> Self {
+        self.close_on_date_selection = Some(false);
         self
     }
 
@@ -1031,7 +1031,7 @@ mod tests {
             DateTimePicker::new(Post::PUBLISHED_AT)
                 .native()
                 .first_day_of_week(Weekday::Monday)
-                .close_on_date_selection(false)
+                .without_closing_on_date_selection()
                 .default_focused_date(civil::date(2026, 9, 1)),
         );
         assert_eq!(

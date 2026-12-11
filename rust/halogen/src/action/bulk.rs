@@ -105,7 +105,7 @@ fn distinct(keys: &[String]) -> Vec<String> {
 ///     type Input = ();
 ///
 ///     fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {
-///         definition.icon(Icon::Send).requires_confirmation().visible(|post| !post.published)
+///         definition.icon(Icon::Send).requires_confirmation().visible_using(|post| !post.published)
 ///     }
 ///
 ///     async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {

@@ -71,8 +71,8 @@ These builders accept a policy method without a record, such as `AdminPolicy::vi
 | `Panel::new(ability)` | Password login and each protected authenticated request | Uniform credential error at login; `403` on protected requests |
 | `MultiFactorAuthentication::required_for(ability)` | Authenticated requests | An allowed user without a factor must enroll; denial leaves enrollment optional |
 | `Panel::activity_log_page(ability)` | Activity page and navigation item | No item; page returns `403` |
-| `NavigationItem::visible(ability)` | Sidebar construction | Item omitted |
-| `MenuItem::visible(ability)` | User menu construction | Item omitted |
+| `NavigationItem::visible_to(ability)` | Sidebar construction | Item omitted |
+| `MenuItem::visible_to(ability)` | User menu construction | Item omitted |
 | Render hook `visible(ability)` | Hook rendering | Component omitted; guests cannot see it |
 | Widget `can_view(ability)` | Initial load and data reloads | Widget omitted; its content does not run |
 

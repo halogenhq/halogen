@@ -253,7 +253,7 @@ Ok(ChartWidget::bar().trend("New customers", &months))
 | `per(interval)` | Chooses `Minute`, `Hour`, `Day`, `Week`, `Month` or `Year`; defaults to `Day`. |
 | `last(count)` | Includes that many buckets ending with the current bucket; defaults to 30 and treats zero as one. |
 | `between(from, to)` | Includes every bucket from the one containing `from` through the one containing `to`, both `civil::Date`. |
-| `week_starts_on(day)` | Sets the weekly boundary; defaults to Monday. |
+| `first_day_of_week(day)` | Sets the weekly boundary; defaults to Monday. |
 
 Awaiting a trend runs one aggregate query. Missing buckets receive `0`, keeping the labels evenly spaced. Buckets use UTC timestamps and have the same semantics on PostgreSQL, MySQL, MariaDB and SQLite.
 

@@ -172,7 +172,7 @@ impl<R: ModelResource> RecordAction<R> {
         let label = action.trigger_label();
         let url = action.url.unwrap_or_else(|| {
             panic!(
-                "the URL action `{}` has no URL: give it one with `.url(|record| ..)`",
+                "the URL action `{}` has no URL: give it one with `.url_using(|record| ..)`",
                 action.name
             )
         });
@@ -262,7 +262,7 @@ impl<R: ModelResource> RecordAction<R> {
     }
 
     /// What the action's modal shows of `record` to `user`, starting from `fill` when it is given, or
-    /// else from the action's own [`fill`](ActionDefinition::fill) (see [`Actions::modal`]). The
+    /// else from the action's own [`fill`](ActionDefinition::fill_using) (see [`Actions::modal`]). The
     /// fill's values are those its fields show, without the fields that `user` may not see.
     pub(super) async fn modal(
         &self,

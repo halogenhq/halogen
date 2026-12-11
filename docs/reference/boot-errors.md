@@ -14,7 +14,7 @@ The boot check refuses a panel whose declarations don't agree, and it reports ev
 ```text
 the panel at `/admin` can't boot:
 - OrderResource and CustomerResource share the slug `orders`, so only the first would be reachable: give each its own
-- OrderResource: a create could leave out `customer_id`, whose column the model requires: show the field on create, with no condition that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or `#[default]`
+- OrderResource: a create could leave out `customer_id`, whose column the model requires: show the field on create, with no expression that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or `#[default]`
 ```
 
 The diagnostics below use Shop's names; yours carry your application's types, paths and columns. The compiler diagnostics at the end cover mistakes refused before the panel boots. [What the compiler and the boot check catch](../core-concepts/type-safety.md) explains where one check ends and the other begins.
@@ -351,10 +351,10 @@ The form places one action twice. Keep one `.suffix_action::<GenerateSku>()`.
 ### A create could leave out a required column
 
 ```text
-OrderResource: a create could leave out `customer_id`, whose column the model requires: show the field on create, with no condition that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or `#[default]`
+OrderResource: a create could leave out `customer_id`, whose column the model requires: show the field on create, with no expression that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or `#[default]`
 ```
 
-A required column can reach the insert without a value. Show its field on create with no condition and make it `.required()`, give it `.default(..)` or `Hidden::fill_on_create`, or declare the column optional or defaulted. [Validate input](../forms/validation.md) covers the form's rules.
+A required column can reach the insert without a value. Show its field on create with no expression and make it `.required()`, give it `.default(..)` or `Hidden::fill_on_create`, or declare the column optional or defaulted. [Validate input](../forms/validation.md) covers the form's rules.
 
 ### A field the resource can't save
 
@@ -375,13 +375,13 @@ error: unclosed character class
 
 The field's pattern doesn't compile. Close the character class, as in `.regex("[A-Z]")`.
 
-### Conditions that read one another
+### Expressions that read one another
 
 ```text
-ProductResource: the conditions that hide or disable `price`, `stock` read one another in a cycle (`price` → `stock` → `price`), so the form could never settle which fields it submits: a field's `visible_when`, `hidden_when` and `disabled_when` can't read the field itself, nor a field whose own conditions read it
+ProductResource: the expressions that hide or disable `price`, `stock` read one another in a cycle (`price` → `stock` → `price`), so the form could never settle which fields it submits: a field's `visible_when`, `hidden_when` and `disabled_when` can't read the field itself, nor a field whose own expressions read it
 ```
 
-The visibility or disabled conditions form a cycle. Remove one dependency, so each field settles on its own; see [Show, hide and disable fields](../forms/conditions.md).
+The visibility or disabled expressions form a cycle. Remove one dependency, so each field settles on its own; see [Show, hide and disable fields](../forms/conditions.md).
 
 ### A file field's names in a column no field writes
 
@@ -488,10 +488,10 @@ The layout names a filter the table doesn't declare. Register it in `.filters((.
 ### A polling toggle without polling
 
 ```text
-OrderResource's `with_polling_toggle()` toggles nothing: add `poll(..)` to the table
+OrderResource's `polling_toggle()` toggles nothing: add `poll(..)` to the table
 ```
 
-The toggle has no polling to switch. Set `.poll(Duration::from_secs(15))`, or remove `.with_polling_toggle()`.
+The toggle has no polling to switch. Set `.poll(Duration::from_secs(15))`, or remove `.polling_toggle()`.
 
 ### A count limit on a list that does not count
 

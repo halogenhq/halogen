@@ -227,7 +227,7 @@ impl<M: 'static> Table<M> {
     /// Tints the row of each record in the color that `color` gives it, or leaves it as it is for
     /// `None`, as spam comments show in danger. The color is one of the design system's, so that the
     /// tint holds its contrast in both themes.
-    pub fn record_color(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self {
+    pub fn record_color_using(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self {
         self.record_color = Some(Arc::new(color));
         self
     }
@@ -432,7 +432,7 @@ impl<M: 'static> Table<M> {
     /// Lets each viewer pause the [polling](Self::poll) and resume it, from a switch above the
     /// list, which the browser keeps per user (D22): a moderator who reads a long comment stops the
     /// queue from moving under them. The panel refuses to boot when the table doesn't poll.
-    pub fn with_polling_toggle(mut self) -> Self {
+    pub fn polling_toggle(mut self) -> Self {
         self.poll_toggle = true;
         self
     }
@@ -515,11 +515,11 @@ impl<M: 'static> Table<M> {
         self
     }
 
-    /// Whether the search is split into words, each of which must match (the default), or searched
-    /// for as a whole. Splitting finds "rust release" in "Release notes for Rust", at the cost of a
+    /// Searches for the search as a whole, where it is split into words by default, each of which
+    /// must match. Splitting finds "rust release" in "Release notes for Rust", at the cost of a
     /// condition per word, which a large table may feel.
-    pub fn split_search_terms(mut self, split: bool) -> Self {
-        self.split_search_terms = split;
+    pub fn without_split_search_terms(mut self) -> Self {
+        self.split_search_terms = false;
         self
     }
 
@@ -583,9 +583,9 @@ impl<M: 'static> Table<M> {
     /// isn't a link: a `javascript:` URL could run script in the panel.
     ///
     /// ```ignore
-    /// table.record_url(|post: &Post| post.published.then(|| format!("/blog/{}", post.slug)))
+    /// table.record_url_using(|post: &Post| post.published.then(|| format!("/blog/{}", post.slug)))
     /// ```
-    pub fn record_url<R: Into<Option<String>>>(mut self, url: impl Fn(&M) -> R + Send + Sync + 'static) -> Self {
+    pub fn record_url_using<R: Into<Option<String>>>(mut self, url: impl Fn(&M) -> R + Send + Sync + 'static) -> Self {
         self.record_url = RowLink::Custom(Arc::new(move |record| url(record).into()));
         self
     }

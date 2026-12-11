@@ -97,7 +97,7 @@ error[E0277]: a date component can't show a column of type `String`
 | [`first_day_of_week`](#first_day_of_week) | `Weekday` | The day the calendar's weeks start on |
 | [`default_focused_date`](#default_focused_date) | `civil::Date` | The month an empty calendar opens on |
 | [`column_span`](#column_span), [`column_span_full`](#column_span_full), [`column_start`](#column_start), [`column_order`](#column_order) | spans and positions | Places the range in its grid |
-| [`hidden_on`](#hidden_on), [`visible_when`](#visible_when), [`hidden_when`](#hidden_when) | an operation, or a `Condition` | Hides the range and both ends |
+| [`hidden_on`](#hidden_on), [`visible_when`](#visible_when), [`hidden_when`](#hidden_when) | an operation, or an `Expression` | Hides the range and both ends |
 
 The range is a layout containing two fields and accepts the methods listed above. Options apply to both ends except `after_date`, which constrains the start.
 
@@ -364,7 +364,7 @@ Exclude the range and both fields from the specified operation.
 
 ### `visible_when`
 
-Show both inputs while the condition holds. The controlling field must be in the form. Hiding the range excludes both ends from submission.
+Show both inputs while the expression holds. The controlling field must be in the form. Hiding the range excludes both ends from submission.
 
 ```rust,standalone_crate {preview="Sale price $199.00 above a visible date range from November 27 to November 30, 2026."}
 # use app::*;
@@ -384,7 +384,7 @@ fn form(form: Form<Product>) -> Form<Product> {
 
 ### `hidden_when`
 
-Hide the range while the condition holds. Field [authorization](field-authorization.md) must allow both ends; denying either omits the pair.
+Hide the range while the expression holds. Field [authorization](field-authorization.md) must allow both ends; denying either omits the pair.
 
 [`hidden_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.hidden_when)
 

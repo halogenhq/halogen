@@ -302,7 +302,7 @@ fn form(form: Form<Customer>) -> Form<Customer> {
 
 ## Group
 
-`Group` has no visible frame and starts with one child column. Use it for shared conditions, a child grid or sections in a [`Flex`](grid-and-flex.md#flex) aside. Include the field its condition reads:
+`Group` has no visible frame and starts with one child column. Use it for shared expressions, a child grid or sections in a [`Flex`](grid-and-flex.md#flex) aside. Include the field its expression reads:
 
 ```rust,standalone_crate {preview="A Shipped status select above a required Shipped at picker."}
 # use app::*;
@@ -397,13 +397,13 @@ Layout visibility restrictions apply to their children too. A layout with no vis
 
 ### `visible_when`
 
-`visible_when` displays the children when a [form-value condition](conditions.md) is true.
+`visible_when` displays the children when an [expression](conditions.md) is true.
 
 [`visible_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible_when)
 
 ### `hidden_when`
 
-`hidden_when` hides the children when its form-value condition is true.
+`hidden_when` hides the children when its expression is true.
 
 [`hidden_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.hidden_when)
 

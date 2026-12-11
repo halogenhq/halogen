@@ -81,7 +81,7 @@ error[E0277]: a time picker can't edit a column of type `jiff::timestamp::Timest
 
 | Method | Takes | Does |
 |---|---|---|
-| [`default`](#default), [`default_with`](#default_with) | `civil::Time`, or `Fn(&User) -> civil::Time` | The time a create form starts with |
+| [`default`](#default), [`default_using`](#default_using) | `civil::Time`, or `Fn(&User) -> civil::Time` | The time a create form starts with |
 | [`without_seconds`](#without_seconds), [`seconds`](#seconds) | | Leaves out or shows the seconds |
 | [`min_time`](#min_time), [`max_time`](#max_time) | `civil::Time` | Bounds the time |
 | [`minutes_step`](#minutes_step) | `u8` | Allows only the minutes on the step |
@@ -112,11 +112,11 @@ TimePicker::new(Order::deliver_after).default(civil::time(17, 0, 0, 0))
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.default)
 
-### `default_with`
+### `default_using`
 
-`TimePicker::default_with` calculates the Create time from the panel user opening the page. Return a `civil::Time` from the closure.
+`TimePicker::default_using` calculates the Create time from the panel user opening the page. Return a `civil::Time` from the closure.
 
-[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.default_with)
+[`default_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.default_using)
 
 ### `without_seconds`
 

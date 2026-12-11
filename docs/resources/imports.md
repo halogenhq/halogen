@@ -120,7 +120,7 @@ impl ProductResource {
                     .required_mapping()
                     .guess(["Item number"]),
                 ImportColumn::new(Product::price)
-                    .cast(|cell| Some(cell.replace('.', "").replace(',', "."))),
+                    .cast_using(|cell| Some(cell.replace('.', "").replace(',', "."))),
                 ImportColumn::new(Product::stock)
                     .guess(["Available", "Qty"])
                     .ignore_blank_state(),

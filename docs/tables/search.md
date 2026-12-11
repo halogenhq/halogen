@@ -65,7 +65,7 @@ Input is capped at 1,000 characters (`MAX_SEARCH_LENGTH`). Input with more than 
 
 ## Search for the whole input
 
-Use `split_search_terms(false)` to match the input as a whole:
+Use `without_split_search_terms()` to match the input as a whole:
 
 ```rust,standalone_crate
 # use app::*;
@@ -74,7 +74,7 @@ Use `split_search_terms(false)` to match the input as a whole:
 # fn table(table: Table<Order>) -> Table<Order> {
 table
     .columns((TextColumn::new(Order::notes).searchable(),))
-    .split_search_terms(false)
+    .without_split_search_terms()
 # }
 # fn main() {}
 ```

@@ -52,17 +52,17 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The warning appears when **Shipping country** is **United States** and disappears when that field changes to another country. The condition reads a field declared in the form. To display a record value rather than fixed text, use an [entry](../infolists/index.md).
+The warning appears when **Shipping country** is **United States** and disappears when that field changes to another country. The expression reads a field declared in the form. To display a record value rather than fixed text, use an [entry](../infolists/index.md).
 
 ## Options
 
-Use [grid placement](grid-and-flex.md#column_span) to arrange content beside inputs, and [conditions](conditions.md) to follow the form’s values:
+Use [grid placement](grid-and-flex.md#column_span) to arrange content beside inputs, and [expressions](conditions.md) to follow the form’s values:
 
 | Method | Takes | Does |
 |---|---|---|
 | `column_span`, `column_span_full`, `column_start`, `column_order` | `Responsive` | Its place in its grid, as a [`Grid`'s components](grid-and-flex.md#column_span) |
 | `hidden_on` | `Operation` | Leaves it off a page |
-| `visible_when`, `hidden_when` | `Condition` | Shows or hides it as the form's values change (see [conditions](conditions.md)) |
+| `visible_when`, `hidden_when` | `Expression` | Shows or hides it as the form's values change (see [expressions](conditions.md)) |
 
 ## Callout
 
@@ -246,7 +246,7 @@ fn form(form: Form<CustomerAddressInput>) -> Form<CustomerAddressInput> {
 # fn main() {}
 ```
 
-The panel has a dashed border and centered content. Its [condition](conditions.md) reads the repeater in the same form, so adding an address hides the prompt.
+The panel has a dashed border and centered content. Its [expression](conditions.md) reads the repeater in the same form, so adding an address hides the prompt.
 
 [`EmptyState` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.EmptyState.html)
 
@@ -309,7 +309,7 @@ prime::UnorderedList::new([
 
 ## Testing
 
-Request the page to check schema construction, then assert notice text and conditions in a browser. Content writes no form value. [Test forms](../testing/forms.md) describes the page helpers.
+Request the page to check schema construction, then assert notice text and expressions in a browser. Content writes no form value. [Test forms](../testing/forms.md) describes the page helpers.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;

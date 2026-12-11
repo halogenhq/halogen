@@ -159,11 +159,11 @@ impl<M, V: FormValue> Radio<M, V> {
     }
 
     /// Sets the value the create page starts with for the user who opens it, which `default` gives,
-    /// as in `default_with(|user: &User| user.visibility)`. A create also writes it when the input leaves
+    /// as in `default_using(|user: &User| user.visibility)`. A create also writes it when the input leaves
     /// the field out, as with [`default`](Self::default).
     ///
     /// A value that isn't one the column takes is a server error when the page opens.
-    pub fn default_with<U, O>(mut self, default: impl Fn(&U) -> O + Send + Sync + 'static) -> Self
+    pub fn default_using<U, O>(mut self, default: impl Fn(&U) -> O + Send + Sync + 'static) -> Self
     where
         U: Send + Sync + 'static,
         O: Serialize,
@@ -222,14 +222,14 @@ impl<M, V> Radio<M, V> {
     }
 
     /// Shows the options whose value `disabled` holds for, given as text, but lets no one choose
-    /// them, which the server refuses too, as in `disable_option_when(|value| value == "sent")`.
-    pub fn disable_option_when(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+    /// them, which the server refuses too, as in `disable_option_using(|value| value == "sent")`.
+    pub fn disable_option_using(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
         self.disabled = Some(Arc::new(disabled));
         self.allow_options();
         self
     }
 
-    /// The values that `disable_option_when` disables.
+    /// The values that `disable_option_using` disables.
     fn disabled_values(&self) -> Vec<String> {
         match &self.disabled {
             Some(disabled) => self.values().into_iter().filter(|value| disabled(value)).collect(),
@@ -527,12 +527,12 @@ mod tests {
 
     #[test]
     fn a_disabled_option_shows_but_is_refused() {
-        let disabled = || priority().disable_option_when(|value| value == "3");
+        let disabled = || priority().disable_option_using(|value| value == "3");
         assert_eq!(schema(disabled())["disabledOptions"], json!(["3"]));
         assert_eq!(errors(disabled(), json!(3)), ["The selected priority is invalid."]);
         assert!(errors(disabled(), json!(2)).is_empty());
         let before = Radio::new(PRIORITY)
-            .disable_option_when(|value| value == "1")
+            .disable_option_using(|value| value == "1")
             .options([(2, "Normal"), (1, "Low")]);
         assert_eq!(errors(before, json!(1)).len(), 1);
     }

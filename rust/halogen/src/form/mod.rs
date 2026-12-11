@@ -15,7 +15,7 @@ mod text;
 pub use actions::Actions;
 pub use defaults::FormDefaults;
 pub(crate) use expr::FieldStates;
-pub use expr::{Condition, FieldRef, IntoOperand, Ordered, TextCondition, field};
+pub use expr::{Expression, FieldRef, IntoOperand, Ordered, TextOperand, field};
 pub use field::Field;
 pub(crate) use field::{OPERATIONS, derived, field, trimmed};
 pub use fields::builder::{Block, BlockList, Blocks, Builder};
@@ -214,12 +214,12 @@ impl<M: 'static> Form<M> {
         self
     }
 
-    /// Disables the whole form while `condition` holds over the record that the edit page opens, as
+    /// Disables the whole form while `expression` holds over the record that the edit page opens, as
     /// in `disabled_when(field(Issue::status).eq(IssueStatus::Sent))`: the page shows every field
     /// read-only, and an update writes none of them. The create page, which has no record yet, never
     /// disables it. A resource's `form_locked` does the same with a reason that the page shows.
-    pub fn disabled_when(mut self, condition: Condition<M>) -> Self {
-        self.disabled_when = Some(condition.into());
+    pub fn disabled_when(mut self, expression: Expression<M>) -> Self {
+        self.disabled_when = Some(expression.into());
         self
     }
 
@@ -284,7 +284,7 @@ impl<M: 'static> Form<M> {
 
     /// The columns that `operation` may write: the fields that its page shows, neither disabled nor
     /// read-only, and not extra inputs. A request may write fewer: those that a user may change, and that no
-    /// condition hides or disables.
+    /// expression hides or disables.
     pub fn writable(&self, operation: Operation) -> Vec<&'static str> {
         self.fields()
             .filter(|field| field.is_writable_on(operation) && !field.is_extra_input())
@@ -304,7 +304,7 @@ impl<M: 'static> Form<M> {
     }
 
     /// What `user` may do with the fields, by the policy methods of their `visible_to` and
-    /// `editable_by` called with `user`, and the values their `default_with` starts `user`'s create
+    /// `editable_by` called with `user`, and the values their `default_using` starts `user`'s create
     /// page with.
     pub async fn access<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<FieldAccess> {
         self.access_of(user).await
@@ -397,7 +397,7 @@ impl<M: 'static> Form<M> {
 /// `visible_to` hides from them, their own or a layout's, and those that `editable_by` keeps them
 /// from changing. The pages leave the hidden ones out, with the layouts whose `visible_to` denies
 /// the user, and show the others read-only. The server neither validates nor writes either. It also
-/// holds the values that `default_with` starts their create page with.
+/// holds the values that `default_using` starts their create page with.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FieldAccess {
     hidden: Vec<&'static str>,
@@ -452,7 +452,7 @@ impl FieldAccess {
         self.items.get(items).unwrap_or(&ANYTHING)
     }
 
-    /// The value that the field's `default_with`, or the create page's URL, starts the user's create
+    /// The value that the field's `default_using`, or the create page's URL, starts the user's create
     /// page with.
     pub fn default_of(&self, field: &str) -> Option<&Value> {
         self.defaults.get(field)
@@ -484,7 +484,7 @@ impl FieldAccess {
         self.defaults.insert(field, value);
     }
 
-    /// The values that the fields' `default_with`, or the create page's URL, start the user's create
+    /// The values that the fields' `default_using`, or the create page's URL, start the user's create
     /// page with, by field.
     pub fn defaults(&self) -> Map<String, Value> {
         self.defaults
@@ -833,9 +833,9 @@ mod tests {
         let cents = |value: Value| json!(value.as_f64().map(|price| (price * 100.0).round() as i64));
         let form = Form::<Post>::new().components((
             TextInput::new(Post::VIEWS)
-                .format_state(|value| json!(value.as_i64().map(|cents| cents as f64 / 100.0)))
-                .dehydrate_state(cents),
-            TextInput::new(Post::TITLE).dehydrate_state(|value| json!(value.as_str().map(str::trim))),
+                .format_state_using(|value| json!(value.as_i64().map(|cents| cents as f64 / 100.0)))
+                .dehydrate_state_using(cents),
+            TextInput::new(Post::TITLE).dehydrate_state_using(|value| json!(value.as_str().map(str::trim))),
         ));
         assert_eq!(
             form.format_states(json!({ "id": 1, "views": 1250, "title": " A " }))
@@ -888,7 +888,7 @@ mod tests {
         let views = |editor: &Editor| if editor.admin { 100 } else { 1 };
         let form = Form::<Post>::new().components((
             TextInput::new(Post::TITLE).required(),
-            Select::new(Post::VIEWS).default_with(views),
+            Select::new(Post::VIEWS).default_using(views),
         ));
         assert_eq!(
             form.check(&["views"]),
@@ -916,7 +916,7 @@ mod tests {
 
     #[test]
     fn a_default_with_another_user_type_or_column_is_a_server_error() {
-        let form = Form::<Post>::new().components((Select::new(Post::VIEWS).default_with(|_: &Editor| "many"),));
+        let form = Form::<Post>::new().components((Select::new(Post::VIEWS).default_using(|_: &Editor| "many"),));
         assert_eq!(ready(form.access(&Editor { admin: true })).unwrap_err().status(), 500);
         assert_eq!(ready(form.access(&"guest")).unwrap_err().status(), 500);
     }
@@ -924,9 +924,9 @@ mod tests {
     #[test]
     fn every_field_takes_a_default_per_user() {
         let form = Form::<Post>::new().components((
-            TextInput::new(Post::TITLE).default_with(|editor: &Editor| if editor.admin { "Notes" } else { "Draft" }),
-            Toggle::new(Post::PUBLISHED).default_with(|editor: &Editor| editor.admin),
-            DateTimePicker::new(Post::EXPIRES_ON).default_with(|_: &Editor| civil::date(2026, 12, 7)),
+            TextInput::new(Post::TITLE).default_using(|editor: &Editor| if editor.admin { "Notes" } else { "Draft" }),
+            Toggle::new(Post::PUBLISHED).default_using(|editor: &Editor| editor.admin),
+            DateTimePicker::new(Post::EXPIRES_ON).default_using(|_: &Editor| civil::date(2026, 12, 7)),
         ));
         let access = ready(form.access(&Editor { admin: true })).unwrap();
         assert_eq!(access.default_of("title"), Some(&json!("Notes")));
@@ -938,7 +938,7 @@ mod tests {
     fn typed_hooks_change_the_shown_and_the_written_values_as_their_columns_type() {
         let form = Form::<Post>::new().components((TextInput::new(Post::TITLE)
             .after_state_hydrated(|title: String| title.to_uppercase())
-            .mutate_dehydrated_state(|title: String| format!("{title}!")),));
+            .mutate_dehydrated_state_using(|title: String| format!("{title}!")),));
         assert_eq!(
             form.format_states(json!({ "title": "rust" })).unwrap(),
             json!({ "title": "RUST" })

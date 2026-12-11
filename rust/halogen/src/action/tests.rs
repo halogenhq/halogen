@@ -89,8 +89,8 @@ impl Action<Notes> for Publish {
         definition
             .requires_confirmation()
             .schema((TextInput::new(PublishInput::NOTE).required().max_length(10),))
-            .visible(|note| note.title != "hidden")
-            .disabled(|note| note.title == "locked")
+            .visible_using(|note| note.title != "hidden")
+            .disabled_using(|note| note.title == "locked")
     }
 
     async fn authorize(_user: &(), note: &Note) -> laravel::Result<Access> {
@@ -358,7 +358,7 @@ fn the_export_and_the_import_are_placed_as_actions_and_run_at_their_own_endpoint
 
 fn view() -> UrlAction<Note> {
     UrlAction::new("View on blog")
-        .url(|note: &Note| (note.title != "draft").then(|| format!("/blog/{}", note.title)))
+        .url_using(|note: &Note| (note.title != "draft").then(|| format!("/blog/{}", note.title)))
         .open_url_in_new_tab()
 }
 
@@ -461,7 +461,7 @@ fn an_action_does_not_take_a_builtin_name() {
 #[test]
 #[should_panic(expected = "the action `view` takes the name of a built-in action")]
 fn a_url_action_does_not_take_a_builtin_name() {
-    let _ = Actions::<Notes>::new().add_url(UrlAction::new("View").url(|_: &Note| None::<String>));
+    let _ = Actions::<Notes>::new().add_url(UrlAction::new("View").url_using(|_: &Note| None::<String>));
 }
 
 #[test]
@@ -511,8 +511,8 @@ fn a_modal_shows_each_user_the_fields_they_may_see_and_change() {
 
 #[test]
 fn a_disabled_page_action_has_no_url() {
-    let actions =
-        Actions::<Notes>::new().add_with::<EditAction>(|definition| definition.disabled(|note| note.title == "locked"));
+    let actions = Actions::<Notes>::new()
+        .add_with::<EditAction>(|definition| definition.disabled_using(|note| note.title == "locked"));
     let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &note(title))).unwrap()).unwrap();
     assert_eq!(states("mine"), json!({ "edit": { "url": "/notes/mine/edit" } }));
     assert_eq!(states("locked"), json!({ "edit": { "disabled": true } }));
@@ -561,7 +561,7 @@ impl BulkAction<Notes> for RenameSelected {
     fn definition(definition: ActionDefinition<Note, RenameInput>) -> ActionDefinition<Note, RenameInput> {
         definition
             .schema((TextInput::new(RenameInput::TITLE).required(),))
-            .visible(|note| note.title != "hidden")
+            .visible_using(|note| note.title != "hidden")
             .deselect_records_after_completion()
     }
 
@@ -675,10 +675,10 @@ impl Action<Notes> for Rename {
     fn definition(definition: ActionDefinition<Note, PublishInput>) -> ActionDefinition<Note, PublishInput> {
         definition
             .schema((TextInput::new(PublishInput::NOTE).required().max_length(10),))
-            .fill(|note: &Note, _: &()| PublishInput {
+            .fill_using(|note: &Note, _: &()| PublishInput {
                 note: note.title.clone(),
             })
-            .modal_heading_with(|note| format!("Rename {}", note.title))
+            .modal_heading_using(|note| format!("Rename {}", note.title))
             .extra_footer_action::<Duplicate>()
     }
 
@@ -882,7 +882,7 @@ fn a_fill_takes_the_resources_user() {
         fn definition(definition: ActionDefinition<Note, PublishInput>) -> ActionDefinition<Note, PublishInput> {
             definition
                 .schema((TextInput::new(PublishInput::NOTE),))
-                .fill(|note: &Note, _: &u8| PublishInput {
+                .fill_using(|note: &Note, _: &u8| PublishInput {
                     note: note.title.clone(),
                 })
         }
@@ -931,22 +931,22 @@ fn a_record_words_draws_and_badges_the_trigger_of_its_action() {
     let actions = Actions::<Notes>::new().add_with::<Pin>(|definition| {
         definition
             .label("Pin")
-            .label_with(|note| if note.title == "pinned" { "Unpin" } else { "Pin" })
-            .icon_with(|note| {
+            .label_using(|note| if note.title == "pinned" { "Unpin" } else { "Pin" })
+            .icon_using(|note| {
                 if note.title == "pinned" {
                     Icon::PinOff
                 } else {
                     Icon::Pin
                 }
             })
-            .color_with(|note| {
+            .color_using(|note| {
                 if note.title == "pinned" {
                     Color::Gray
                 } else {
                     Color::Primary
                 }
             })
-            .badge_with(|note| (note.title == "pinned").then(|| crate::Badge::new(1)))
+            .badge_using(|note| (note.title == "pinned").then(|| crate::Badge::new(1)))
     });
     let states = |title: &str| serde_json::to_value(ready(actions.states(&(), &note(title))).unwrap()).unwrap();
     assert_eq!(

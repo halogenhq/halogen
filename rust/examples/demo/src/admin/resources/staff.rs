@@ -179,7 +179,7 @@ impl StaffResource {
                             .description("Set up on their own profile.")
                             .icon(Icon::ShieldCheck)
                             .hidden_on(Operation::Create)
-                            .schema((TextEntry::state(
+                            .schema((TextEntry::computed(
                                 "multi_factor_authentication",
                                 User::has_multi_factor_authentication,
                             )

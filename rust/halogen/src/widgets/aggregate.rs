@@ -779,7 +779,7 @@ impl<M: Aggregates> Trend<M> {
     }
 
     /// Starts each week on `day`, Monday unless set, as ISO 8601 weeks do.
-    pub fn week_starts_on(mut self, day: Weekday) -> Self {
+    pub fn first_day_of_week(mut self, day: Weekday) -> Self {
         self.week_start = day;
         self
     }

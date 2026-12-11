@@ -168,7 +168,7 @@ Register the same schema or [custom page](custom-pages.md) type in each panel. `
 | `navigation_group` | `&'static (dyn HasLabel + Sync)` | Assign a group |
 | `without_navigation_group` | No argument | Clear the page's group |
 | `navigation_sort` | `i32` | Item order |
-| `navigation_badge` | `for<'a> Fn(&'a User) -> BoxFuture<'a, Option<Badge>>` | Replace the badge resolver |
+| `navigation_badge_using` | `for<'a> Fn(&'a User) -> BoxFuture<'a, Option<Badge>>` | Replace the badge resolver |
 
 Here `BoxFuture` is `halogen::resource::BoxFuture`, whose output includes `laravel::Result`. Badge closures return `Ok(Some(badge))` or `Ok(None)`.
 

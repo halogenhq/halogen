@@ -80,10 +80,10 @@ error[E0277]: a boolean component can't show a column of type `String`
 
 | Method | Takes | Does |
 |---|---|---|
-| [`default`](#default), [`default_with`](#default_with) | `bool`, or `Fn(&User) -> bool` | Whether a create form starts with it on |
+| [`default`](#default), [`default_using`](#default_using) | `bool`, or `Fn(&User) -> bool` | Whether a create form starts with it on |
 | [`on_icon`](#on_icon), [`off_icon`](#off_icon) | `Icon` | An icon in the switch for each state |
 | [`on_color`](#on_color), [`off_color`](#off_color) | `Color` | The switch's color for each state |
-| [`inline`](#inline) | `bool` | Puts the label beside the switch or above it |
+| [`without_inline`](#without_inline) | | Puts the label above the switch |
 | [`accepted`](#accepted) | | Requires the switch on |
 | [`declined`](#declined) | | Requires the switch off |
 
@@ -111,9 +111,9 @@ Toggle::new(Product::featured).default(true)
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.default)
 
-### `default_with`
+### `default_using`
 
-`Toggle::default_with` calculates the Create state from the panel user. Its closure returns `bool`:
+`Toggle::default_using` calculates the Create state from the panel user. Its closure returns `bool`:
 
 ```rust,standalone_crate
 # use app::*;
@@ -122,13 +122,13 @@ Toggle::new(Product::featured).default(true)
 # fn form(form: Form<Product>) -> Form<Product> {
 #     form.components((
 // An admin's new product goes on the home page unless they say otherwise.
-Toggle::new(Product::featured).default_with(|user: &User| user.is_admin())
+Toggle::new(Product::featured).default_using(|user: &User| user.is_admin())
 #     ,))
 # }
 # fn main() {}
 ```
 
-[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.default_with)
+[`default_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.default_using)
 
 ## Look
 
@@ -186,21 +186,21 @@ Toggle::new(Product::featured).on_color(Color::Success).off_color(Color::Danger)
 
 [`off_color` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.off_color)
 
-### `inline`
+### `without_inline`
 
-`inline` places the label beside the switch by default. Pass `false` to put the label above it:
+A toggle's label sits beside its switch. `without_inline` puts it above the switch, where other fields' labels sit:
 
 ```rust,standalone_crate {preview="A Featured label above a switch that is on."}
 # use app::*;
 use crate::models::Product;
 use halogen::form::*;
 fn form(form: Form<Product>) -> Form<Product> {
-    form.components((Toggle::new(Product::featured).inline(false),))
+    form.components((Toggle::new(Product::featured).without_inline(),))
 }
 # fn main() {}
 ```
 
-[`inline` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.inline)
+[`without_inline` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.without_inline)
 
 ## Rules
 

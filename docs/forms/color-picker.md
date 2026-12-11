@@ -88,7 +88,7 @@ error[E0277]: a text field can't edit a column of type `bool`
 | [`format`](#format) | `ColorFormat` | Writes the color in another CSS notation |
 | [`alpha`](#alpha) | | Adds a slider for transparency |
 | [`swatches`](#swatches) | colors as CSS text | Offers a palette, one click each |
-| [`default`](#default), [`default_with`](#default_with) | a color, or `Fn(&User) -> color` | The color a create form starts with |
+| [`default`](#default), [`default_using`](#default_using) | a color, or `Fn(&User) -> color` | The color a create form starts with |
 
 Use shared [field options](field-basics.md) for labels, helper text and access restrictions.
 
@@ -170,11 +170,11 @@ ColorPicker::new(Category::color).default("#1d4ed8")
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ColorPicker.html#method.default)
 
-### `default_with`
+### `default_using`
 
-`ColorPicker::default_with` computes that initial color for the panel user. The closure takes `&User` and returns color text.
+`ColorPicker::default_using` computes that initial color for the panel user. The closure takes `&User` and returns color text.
 
-[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ColorPicker.html#method.default_with)
+[`default_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ColorPicker.html#method.default_using)
 
 ## Testing
 

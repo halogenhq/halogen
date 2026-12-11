@@ -197,7 +197,7 @@ impl CustomerResource {
     fn global_search_result_actions() -> Vec<UrlAction<Customer>> {
         vec![
             UrlAction::new("Email")
-                .url(|customer: &Customer| format!("mailto:{}", customer.email)),
+                .url_using(|customer: &Customer| format!("mailto:{}", customer.email)),
         ]
     }
 

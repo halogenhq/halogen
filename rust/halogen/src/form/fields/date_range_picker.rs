@@ -4,7 +4,7 @@ use laravel::time::{Timestamp, Weekday, civil};
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
 
 use super::date_time_picker::{Date, DateTimePicker};
-use crate::form::{Condition, Field, FieldAccess, FormComponent, FormValue, Operation, RuleKind, hide_within};
+use crate::form::{Expression, Field, FieldAccess, FormComponent, FormValue, Operation, RuleKind, hide_within};
 use crate::i18n::Label;
 use crate::model_column::{DateTime, ModelColumn};
 use crate::schema::{self, ColumnSpan, Responsive, Visibility};
@@ -244,19 +244,19 @@ impl<M, S, E> DateRangePicker<M, S, E> {
         })
     }
 
-    /// Shows the range only while `condition` holds over the form's live values. A range it hides
+    /// Shows the range only while `expression` holds over the form's live values. A range it hides
     /// submits neither end.
-    pub fn visible_when(self, condition: Condition<M>) -> Self {
+    pub fn visible_when(self, expression: Expression<M>) -> Self {
         self.hide(Visibility {
-            visible_when: Some(condition.into()),
+            visible_when: Some(expression.into()),
             ..Visibility::default()
         })
     }
 
-    /// Hides the range while `condition` holds, as [`visible_when`](Self::visible_when) shows it.
-    pub fn hidden_when(self, condition: Condition<M>) -> Self {
+    /// Hides the range while `expression` holds, as [`visible_when`](Self::visible_when) shows it.
+    pub fn hidden_when(self, expression: Expression<M>) -> Self {
         self.hide(Visibility {
-            hidden_when: Some(condition.into()),
+            hidden_when: Some(expression.into()),
             ..Visibility::default()
         })
     }

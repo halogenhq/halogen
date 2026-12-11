@@ -83,9 +83,9 @@ Binding a list stops boot with "the `newsletters` radio chooses one value, but i
 | [`options`](#options-1) | `(value, label)` pairs | Sets the options, in order |
 | [`enum_options`](#enum_options) | | Offers every variant of the column's enum |
 | [`boolean`](#boolean) | | Offers **Yes** and **No** on a `bool` column |
-| [`default`](#default), [`default_with`](#default_with) | a value, or `Fn(&User) -> value` | The option a create form starts with |
+| [`default`](#default), [`default_using`](#default_using) | a value, or `Fn(&User) -> value` | The option a create form starts with |
 | [`descriptions`](#descriptions) | `(value, text)` pairs | A line of text under an option's label |
-| [`disable_option_when`](#disable_option_when) | `Fn(&str) -> bool` | Shows some options without letting anyone choose them |
+| [`disable_option_using`](#disable_option_using) | `Fn(&str) -> bool` | Shows some options without letting anyone choose them |
 | [`inline`](#inline) | | Sets the options in a row |
 | [`columns`](#columns) | a number, or `Responsive` | Lays the options out in columns |
 | [`grid_direction`](#grid_direction) | `GridDirection` | Fills the columns across or down |
@@ -161,9 +161,9 @@ Radio::new(Order::gift_wrap).boolean().label("Gift wrap").inline()
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.default)
 
-### `default_with`
+### `default_using`
 
-`Radio::default_with` derives the create default from the user opening the page. Returning a value incompatible with the column produces a server error.
+`Radio::default_using` derives the create default from the user opening the page. Returning a value incompatible with the column produces a server error.
 
 ```rust,standalone_crate
 # use app::*;
@@ -174,7 +174,7 @@ Radio::new(Order::gift_wrap).boolean().label("Gift wrap").inline()
 // The staff take phone orders at the counter, where most customers collect them.
 Radio::new(Order::shipping_method)
     .enum_options()
-    .default_with(|user: &User| match user.is_admin() {
+    .default_using(|user: &User| match user.is_admin() {
         true => ShippingMethod::Standard,
         false => ShippingMethod::Pickup,
     })
@@ -183,7 +183,7 @@ Radio::new(Order::shipping_method)
 # fn main() {}
 ```
 
-[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.default_with)
+[`default_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.default_using)
 
 ## Describing and disabling options
 
@@ -210,9 +210,9 @@ Radio::new(Order::shipping_method)
 
 [`descriptions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.descriptions)
 
-### `disable_option_when`
+### `disable_option_using`
 
-`Radio::disable_option_when` leaves matching choices visible but disables them. Its closure receives string values, including `"true"` and `"false"` for booleans. A disabled choice submitted directly receives `422`.
+`Radio::disable_option_using` leaves matching choices visible but disables them. Its closure receives string values, including `"true"` and `"false"` for booleans. A disabled choice submitted directly receives `422`.
 
 ```rust,standalone_crate {preview="A Shipping method radio of Standard, Express and Pickup, with Express chosen and Pickup greyed out."}
 # use app::*;
@@ -223,13 +223,13 @@ Radio::new(Order::shipping_method)
 // The counter is closed while the shop moves, so no order is collected.
 Radio::new(Order::shipping_method)
     .enum_options()
-    .disable_option_when(|method: &str| method == "pickup")
+    .disable_option_using(|method: &str| method == "pickup")
 #     ,))
 # }
 # fn main() {}
 ```
 
-[`disable_option_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.disable_option_when)
+[`disable_option_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.disable_option_using)
 
 ## Layout
 

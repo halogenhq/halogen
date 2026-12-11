@@ -61,7 +61,7 @@ fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
     let open_customer =
         UrlAction::new("Open customer")
             .icon(Icon::User)
-            .url(|order: &Order| {
+            .url_using(|order: &Order| {
                 CustomerResource::url(ResourcePage::Edit(&order.customer_id)).ok()
             });
 
@@ -115,7 +115,7 @@ Reuse registered actions beside values and in empty states:
 | Entry `suffix_action::<A>()` | Follows a View value; `A` must be in `record_actions` or `view_header_actions` |
 | Entry `suffix_url_action(action)` | Follows a View value with a [URL action](url-actions.md) |
 | `Table::empty_state_action::<A>()` | Appears beside **New** when empty; `A` must be in `index_header_actions` |
-| `TableWidget::with_actions()` | Enables authorized record actions on [table widget](../dashboards-and-widgets/table-widgets.md) rows |
+| `TableWidget::record_actions()` | Enables authorized record actions on [table widget](../dashboards-and-widgets/table-widgets.md) rows |
 
 These triggers share the registered action's access checks and modal. A cell trigger's accessible name includes its value and action, such as “Pending: Mark as shipped”. For direct single-field writes, use [editable columns](../tables/editable-cells.md).
 

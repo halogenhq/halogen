@@ -109,7 +109,7 @@ impl<U: PanelUser> MenuItem<U> {
 
     /// Shows the item only to the users whom `ability`, a policy method without a record such as
     /// `AdminPolicy::view_billing`, allows.
-    pub fn visible<F, M>(mut self, ability: F) -> Self
+    pub fn visible_to<F, M>(mut self, ability: F) -> Self
     where
         F: Ability<U, (), M> + 'static,
         M: 'static,

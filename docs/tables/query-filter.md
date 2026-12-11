@@ -83,7 +83,7 @@ ProductResource's `#[filter("low_stock")]` method applies no filter: add `QueryF
 | [`toggle`](#toggle) | | Shows a switch rather than a checkbox |
 | [`default`](#default) | | Turns the filter on while the URL sets no filter |
 | [`schema`](#schema) | `FnOnce(Form<I>) -> Form<I>` | Asks for the filter's value with a form |
-| [`indicators`](#indicators) | `Fn(&I) -> Vec<Indicator>` | The chips that say what a form's input keeps |
+| [`indicators_using`](#indicators_using) | `Fn(&I) -> Vec<Indicator>` | The chips that say what a form's input keeps |
 
 `QueryFilter` accepts `label` and `always_on` from the shared [filter options](filter-basics.md). Its constructor determines its name.
 
@@ -188,7 +188,7 @@ impl ProductResource {
                             .min_value(0.0),
                     ))
                 })
-                .indicators(|range: &PriceRange| {
+                .indicators_using(|range: &PriceRange| {
                     let mut chips = Vec::new();
                     if let Some(min) = &range.min {
                         chips.push(
@@ -228,7 +228,7 @@ impl ProductResource {
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.schema)
 
-### `indicators`
+### `indicators_using`
 
 Computes chips from validated form input, replacing the default label chip. Return [`Indicator`](https://docs.rs/halogen/latest/halogen/table/struct.Indicator.html) values:
 
@@ -238,7 +238,7 @@ Computes chips from validated form input, replacing the default label chip. Retu
 
 Call this after `schema` with the same input type. A mismatch fails at boot with "QueryFilter `…`'s indicators read the input of the form that `schema` builds first".
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.indicators)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.indicators_using)
 
 ## Testing
 

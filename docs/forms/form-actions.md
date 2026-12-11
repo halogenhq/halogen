@@ -121,7 +121,7 @@ A server form action implements these items:
 
 `FormAction::definition` configures an `ActionDefinition<(), ()>` with the label, icon and trigger; see [`Action` and `ActionDefinition`](../actions/reference.md). Visibility and disabling closures receive `&()`.
 
-Use `requires_confirmation`, `modal_heading` and `modal_description` for a confirmation. Input fields, `fill`, footer actions and key bindings panic during form construction. `rate_limit` counts runs by user and record; [Limit how often an action runs](../actions/rate-limits.md) explains the limits.
+Use `requires_confirmation`, `modal_heading` and `modal_description` for a confirmation. Input fields, `fill_using`, footer actions and key bindings panic during form construction. `rate_limit` counts runs by user and record; [Limit how often an action runs](../actions/rate-limits.md) explains the limits.
 
 ### `authorize`
 

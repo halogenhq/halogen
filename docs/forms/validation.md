@@ -82,7 +82,7 @@ The schema carries the constraints a browser understands: requirements, length l
 | `required_with(Customer::phone)` | the other field has a value |
 | `required_without(Customer::email)` | the other field has none |
 | `required_if_accepted(Product::featured)` | the other field, a `bool`, is on |
-| `required_when(condition)` | the [condition](conditions.md#require-a-field-under-a-condition) holds |
+| `required_when(expression)` | the [expression](conditions.md#require-a-field-while-an-expression-holds) holds |
 
 A conditional rule reads another field of the same form. A shipped order needs its ship date:
 
@@ -307,7 +307,7 @@ Compare the Rust expression with JavaScript's match of the whole value. Anchor t
 
 ### A field with rules is never validated
 
-Fields hidden on the page, disabled or read-only aren't validated. [`dehydrated_when_hidden`](conditions.md#keep-a-hidden-fields-value) keeps the value of a field that a condition hides. A resource's rules don't reach past these exclusions.
+Fields hidden on the page, disabled or read-only aren't validated. [`dehydrated_when_hidden`](conditions.md#keep-a-hidden-fields-value) keeps the value of a field that an expression hides. A resource's rules don't reach past these exclusions.
 
 ## See also
 

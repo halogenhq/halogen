@@ -319,38 +319,38 @@ macro_rules! field {
                 self
             }
 
-            /// Shows the field only while `condition` holds over the form's live values, as in
+            /// Shows the field only while `expression` holds over the form's live values, as in
             /// `visible_when(field(Post::published).is_true())`. The browser evaluates it as the user
             /// edits the form, without a request. A hidden field submits nothing: the server, which
-            /// evaluates the condition again, neither validates nor writes it.
-            pub fn visible_when(mut self, condition: $crate::form::Condition<M>) -> Self {
-                self.field.set_visible_when(condition.into());
+            /// evaluates the expression again, neither validates nor writes it.
+            pub fn visible_when(mut self, expression: $crate::form::Expression<M>) -> Self {
+                self.field.set_visible_when(expression.into());
                 self
             }
 
-            /// Hides the field while `condition` holds, as [`visible_when`](Self::visible_when) shows it.
-            pub fn hidden_when(mut self, condition: $crate::form::Condition<M>) -> Self {
-                self.field.set_hidden_when(condition.into());
+            /// Hides the field while `expression` holds, as [`visible_when`](Self::visible_when) shows it.
+            pub fn hidden_when(mut self, expression: $crate::form::Expression<M>) -> Self {
+                self.field.set_hidden_when(expression.into());
                 self
             }
 
-            /// Requires a value while `condition` holds, both in the browser and on the server.
-            pub fn required_when(mut self, condition: $crate::form::Condition<M>) -> Self {
-                self.field.set_required_when(condition.into());
+            /// Requires a value while `expression` holds, both in the browser and on the server.
+            pub fn required_when(mut self, expression: $crate::form::Expression<M>) -> Self {
+                self.field.set_required_when(expression.into());
                 self
             }
 
-            /// Disables the field while `condition` holds. Like a hidden field, a disabled field
+            /// Disables the field while `expression` holds. Like a hidden field, a disabled field
             /// submits nothing, so it is neither validated nor written, and an edit keeps its value.
-            pub fn disabled_when(mut self, condition: $crate::form::Condition<M>) -> Self {
-                self.field.set_disabled_when(condition.into());
+            pub fn disabled_when(mut self, expression: $crate::form::Expression<M>) -> Self {
+                self.field.set_disabled_when(expression.into());
                 self
             }
 
             /// Turns the record's value into the one the edit and View pages show, such as cents
-            /// into a price. Pair it with [`dehydrate_state`](Self::dehydrate_state), which turns
+            /// into a price. Pair it with [`dehydrate_state_using`](Self::dehydrate_state_using), which turns
             /// the page's value back. Each call adds a hook after the earlier ones.
-            pub fn format_state(
+            pub fn format_state_using(
                 mut self,
                 format: impl Fn(::serde_json::Value) -> ::serde_json::Value + Send + Sync + 'static,
             ) -> Self {
@@ -360,7 +360,7 @@ macro_rules! field {
 
             /// Turns the submitted value into the one the field validates and writes, such as a
             /// price into cents. Each call adds a hook after the earlier ones.
-            pub fn dehydrate_state(
+            pub fn dehydrate_state_using(
                 mut self,
                 dehydrate: impl Fn(::serde_json::Value) -> ::serde_json::Value + Send + Sync + 'static,
             ) -> Self {
@@ -369,7 +369,7 @@ macro_rules! field {
             }
 
             /// Changes the record's value before the edit and View pages show it, as its column's
-            /// type, before any `format_state`, as in
+            /// type, before any `format_state_using`, as in
             /// `after_state_hydrated(|name: String| name.to_uppercase())`. Each call adds a hook after
             /// the earlier ones.
             ///
@@ -394,7 +394,7 @@ macro_rules! field {
             ///
             /// When `T` isn't the type of the field's column, so that the panel fails to boot.
             #[track_caller]
-            pub fn mutate_dehydrated_state<T: $crate::form::FormValue<Input = T>>(
+            pub fn mutate_dehydrated_state_using<T: $crate::form::FormValue<Input = T>>(
                 mut self,
                 hook: impl Fn(T) -> T + Send + Sync + 'static,
             ) -> Self {
@@ -402,7 +402,7 @@ macro_rules! field {
                 self
             }
 
-            /// Keeps the field's value while a condition hides it: the form submits it, and the
+            /// Keeps the field's value while an expression hides it: the form submits it, and the
             /// server validates and writes it, as it does a shown field's. A field that its page
             /// hides, or that is disabled or read-only, still submits nothing.
             pub fn dehydrated_when_hidden(mut self) -> Self {

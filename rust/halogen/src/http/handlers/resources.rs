@@ -1149,7 +1149,7 @@ pub(super) async fn option_labels<U: PanelUser>(
 }
 
 /// The labels of the related records that the user's create page starts its relationship selects
-/// with, which their `default_with` chooses (see [`option_labels`]).
+/// with, which their `default_using` chooses (see [`option_labels`]).
 pub(super) async fn default_labels<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,

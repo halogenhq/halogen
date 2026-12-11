@@ -76,14 +76,14 @@ fn table(table: Table<Product>) -> Table<Product> {
     table
         .columns((TextColumn::new(Product::name), TextColumn::new(Product::stock)))
         .poll(Duration::from_secs(30))
-        .with_polling_toggle()
+        .polling_toggle()
 }
 # fn main() {}
 ```
 
 Polling reloads records while preserving selection. It pauses during a save and, for an infinitely scrolling list, after the user loads beyond the first page.
 
-`with_polling_toggle` adds a pause/resume button above the list. The browser remembers the choice per user. The panel fails its boot check if the toggle has no `poll` interval to control. An interval shorter than one millisecond panics when the table is built.
+`polling_toggle` adds a pause/resume button above the list. The browser remembers the choice per user. The panel fails its boot check if the toggle has no `poll` interval to control. An interval shorter than one millisecond panics when the table is built.
 
 ## Keep a widget live
 

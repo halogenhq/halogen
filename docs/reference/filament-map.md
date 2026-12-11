@@ -201,7 +201,7 @@ The typed columns are the constants that Laravel for Rust's `#[model]` declares,
 | `->paginated([10, 25, 50])`, `->paginationMode(PaginationMode::Cursor)` | `.paginated([10, 25, 50])`, `.cursor_paginate()`, `.simple_paginate()` |
 | `->maxSelectableRecords(..)`, `->selectCurrentPageOnly()` | `.max_selectable_records(..)`, 1,000 unless set; `.select_current_page_only()` |
 | `->poll('10s')` | `.poll(Duration::from_secs(10))` |
-| `->recordUrl(null)`, `->recordClasses(..)`, `->striped()` | `.without_record_url()`, `.record_color(\|order: &Order\| ..)`, `.striped()` |
+| `->recordUrl(null)`, `->recordClasses(..)`, `->striped()` | `.without_record_url()`, `.record_color_using(\|order: &Order\| ..)`, `.striped()` |
 | `->stackedOnMobile()` | The default: cards on phones |
 | `->persistFiltersInSession()` and siblings | The default: the browser remembers each user's last query |
 | `->records(fn () => ..)` from an API | A `TableSource` with a `#[derive(halogen::Row)]` struct |
@@ -231,7 +231,7 @@ The typed columns are the constants that Laravel for Rust's `#[model]` declares,
 |---|---|
 | `TextEntry::make('total')->money('usd')` | `TextEntry::new(Order::total).money("USD")` |
 | `IconEntry`, `ImageEntry`, `ColorEntry`, `CodeEntry`, `KeyValueEntry`, `RepeatableEntry` | The same names |
-| `->visible(fn (Order $record) => ..)` | `.visible(\|order: &Order\| ..)` or `.visible_to(OrderPolicy::..)`; a hidden entry's value never reaches the page |
+| `->visible(fn (Order $record) => ..)` | `.visible_using(\|order: &Order\| ..)` or `.visible_to(OrderPolicy::..)`; a hidden entry's value never reaches the page |
 
 ## Actions
 

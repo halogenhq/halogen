@@ -6,7 +6,7 @@ use crate::model_column::{Boolean, ModelColumn};
 use crate::schema::{self, Color, Icon};
 
 /// An on/off switch, bound to a `bool` column. It starts off, so a create that leaves it out
-/// writes `false`. Its label sits beside it unless [`inline(false)`](Self::inline) puts it above.
+/// writes `false`. Its label sits beside it unless [`without_inline`](Self::without_inline) puts it above.
 pub struct Toggle<M> {
     field: Field,
     on_icon: Option<Icon>,
@@ -48,11 +48,11 @@ impl<M> Toggle<M> {
     }
 
     /// Sets the value the create page starts with for the user who opens it, which `default` gives,
-    /// as in `default_with(|user: &User| user.is_editor())`. A create also writes it when the input leaves
+    /// as in `default_using(|user: &User| user.is_editor())`. A create also writes it when the input leaves
     /// the field out, as with [`default`](Self::default).
     ///
     /// A value that isn't one the column takes is a server error when the page opens.
-    pub fn default_with<U: Send + Sync + 'static>(
+    pub fn default_using<U: Send + Sync + 'static>(
         mut self,
         default: impl Fn(&U) -> bool + Send + Sync + 'static,
     ) -> Self {
@@ -84,10 +84,9 @@ impl<M> Toggle<M> {
         self
     }
 
-    /// Sets whether the label sits beside the switch, as it does by default, or above it, as other
-    /// fields' labels do.
-    pub fn inline(mut self, inline: bool) -> Self {
-        self.inline = inline;
+    /// Puts the label above the switch, where other fields' labels sit, rather than beside it.
+    pub fn without_inline(mut self) -> Self {
+        self.inline = false;
         self
     }
 
@@ -136,7 +135,7 @@ mod tests {
             .off_icon(Icon::EyeOff)
             .on_color(Color::Success)
             .off_color(Color::Danger)
-            .inline(false);
+            .without_inline();
         let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&toggle)).unwrap();
         assert_eq!(
             (&schema["onIcon"], &schema["offIcon"]),

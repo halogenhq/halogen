@@ -19,7 +19,7 @@ Before you start: this guide uses [`Select`](select.md).
 
 ## Load options from another field's value
 
-Give `Select::options_from` a parent column and an async function returning `(value, label)` pairs:
+Give `Select::options_using` a parent column and an async function returning `(value, label)` pairs:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -44,7 +44,7 @@ impl CustomerResource {
                 .required(),
             Select::new(Customer::region)
                 .label("State, province or territory")
-                .options_from(Customer::country, regions),
+                .options_using(Customer::country, regions),
         ))
     }
 
@@ -122,7 +122,7 @@ async fn carriers(
 }
 # fn main() { let _ =
 Select::new(ShippingInput::carrier)
-    .options_from((ShippingInput::country, ShippingInput::region), carriers)
+    .options_using((ShippingInput::country, ShippingInput::region), carriers)
 # ; }
 ```
 
@@ -136,7 +136,7 @@ Repeater items and builder blocks resolve parents within the same item.
 
 ## Choose between a dependent select and a live field
 
-Use a dependent select to load one field's options. Use a [live field](live-fields.md) when a change should also fill values or adjust several fields. A hook's `set_options` can narrow available choices, but the save still validates against the select's configured source. Use a [condition](conditions.md) for visibility decisions that need only form values.
+Use a dependent select to load one field's options. Use a [live field](live-fields.md) when a change should also fill values or adjust several fields. A hook's `set_options` can narrow available choices, but the save still validates against the select's configured source. Use an [expression](conditions.md) for visibility decisions that need only form values.
 
 ## Troubleshooting
 
@@ -144,9 +144,9 @@ Use a dependent select to load one field's options. Use a [live field](live-fiel
 
 Check whether every parent has a value and whether the function returns options. Empty text is an empty parent. Enums submit serde values such as `"pending"`, rather than their labels.
 
-### The panel doesn't boot after adding `options_from`
+### The panel doesn't boot after adding `options_using`
 
-Remove other option sources and `disable_option_when`; a dependent select has one source. Its own column also cannot be its parent.
+Remove other option sources and `disable_option_using`; a dependent select has one source. Its own column also cannot be its parent.
 
 ## See also
 

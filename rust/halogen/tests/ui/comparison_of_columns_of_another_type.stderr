@@ -12,7 +12,7 @@ note: required by a bound in `FieldRef::<M, T>::gt`
    |
    | impl<M, T> FieldRef<M, T> {
 ...
-   |     pub fn gt(self, than: impl IntoOperand<M, T::Order>) -> Condition<M>
+   |     pub fn gt(self, than: impl IntoOperand<M, T::Order>) -> Expression<M>
    |                                ^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `FieldRef::<M, T>::gt`
 
 error[E0271]: type mismatch resolving `<Date as Ordered>::Order == Timestamp`
@@ -29,5 +29,5 @@ note: required by a bound in `FieldRef::<M, T>::gt`
    |
    | impl<M, T> FieldRef<M, T> {
 ...
-   |     pub fn gt(self, than: impl IntoOperand<M, T::Order>) -> Condition<M>
+   |     pub fn gt(self, than: impl IntoOperand<M, T::Order>) -> Expression<M>
    |                                ^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `FieldRef::<M, T>::gt`

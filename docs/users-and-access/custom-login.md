@@ -106,7 +106,7 @@ impl Login for TeamLogin {
 # fn main() {}
 ```
 
-Keep the login and password fields: a form without them cannot authenticate. The panel checks the login value after field dehydration and uses it for the login throttle. A `dehydrate_state` that lowercases an address therefore also changes the value used for authentication.
+Keep the login and password fields: a form without them cannot authenticate. The panel checks the login value after field dehydration and uses it for the login throttle. A `dehydrate_state_using` that lowercases an address therefore also changes the value used for authentication.
 
 ## Check the request before the password
 

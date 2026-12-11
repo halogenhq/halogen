@@ -565,7 +565,7 @@ impl<N> ManagerModal<N> {
     /// Narrows the records to pick, and that a link may choose, with `scope`, which takes the query
     /// of the records the owner has none of yet, in the related resource's `query` scope, and the
     /// panel's user, as in `options_scope(|query, _: &User| query.filter(Tag::archived.eq(false)))`.
-    pub fn options_scope<U, F>(mut self, scope: F) -> Self
+    pub fn query_using<U, F>(mut self, scope: F) -> Self
     where
         N: HasQuery,
         U: Send + Sync + 'static,

@@ -113,7 +113,7 @@ pub fn panel() -> Panel<User> {
                 .icon(Icon::FilePlus)
                 .group(Desk::Newsroom)
                 .sort(1)
-                .visible(PostPolicy::create),
+                .visible_to(PostPolicy::create),
         )
         // Categories file the posts, so the newsroom finds them under Posts.
         .navigation_item(NavigationItem::resource::<resources::CategoryResource>().parent_item::<PostResource>())
@@ -123,24 +123,24 @@ pub fn panel() -> Panel<User> {
                 .open_url_in_new_tab()
                 .icon(Icon::ChartLine)
                 .group(Desk::Administration)
-                .visible(AdminPolicy::view_analytics),
+                .visible_to(AdminPolicy::view_analytics),
         )
         .user_menu_items([
             MenuItem::new("Style guide")
                 .url("https://theforge.example/style-guide")
                 .open_url_in_new_tab()
                 .icon(Icon::BookOpen)
-                .visible(AdminPolicy::view_style_guide),
+                .visible_to(AdminPolicy::view_style_guide),
             // Writers pitch and draft in the contributors' portal, which their session opens as it is.
             MenuItem::new("Contributor portal")
                 .url(write::PATH)
                 .icon(Icon::PenLine)
-                .visible(PortalPolicy::view_portal),
+                .visible_to(PortalPolicy::view_portal),
         ])
         // Writers start their pitches over, apart from the links above.
         .user_menu_items([MenuItem::action::<ClearMyDrafts>()])
-        .user_name(|user: &User| format!("{} ({})", user.name, user.role.label()))
-        .user_avatar(User::avatar_url)
+        .user_name_using(|user: &User| format!("{} ({})", user.name, user.role.label()))
+        .user_avatar_using(User::avatar_url)
         .unsaved_changes_alerts()
         // Posts, meetups and issues are scheduled to the minute.
         .form_defaults(FormDefaults::new().without_seconds())

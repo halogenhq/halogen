@@ -82,7 +82,7 @@ error[E0277]: a date component can't show a column of type `String`
 
 | Method | Takes | Does |
 |---|---|---|
-| [`default`](#default), [`default_with`](#default_with) | a date, or `Fn(&User) -> date` | The value a create form starts with |
+| [`default`](#default), [`default_using`](#default_using) | a date, or `Fn(&User) -> date` | The value a create form starts with |
 | [`without_time`](#without_time) | | Picks a day only |
 | [`without_seconds`](#without_seconds), [`seconds`](#seconds) | | Leaves out or shows the seconds |
 | [`timezone`](#timezone) | `&str` | Shows an instant in another zone |
@@ -93,7 +93,7 @@ error[E0277]: a date component can't show a column of type `String`
 | [`hours_step`](#hours_step), [`minutes_step`](#minutes_step), [`seconds_step`](#seconds_step) | `u8` | Allows only times on the step |
 | [`first_day_of_week`](#first_day_of_week) | `Weekday` | The day the calendar's weeks start on |
 | [`default_focused_date`](#default_focused_date) | `civil::Date` | The month an empty calendar opens on |
-| [`close_on_date_selection`](#close_on_date_selection) | `bool` | Keeps the calendar open after a pick |
+| [`without_closing_on_date_selection`](#without_closing_on_date_selection) | | Keeps the calendar open after a pick |
 | [`native`](#native) | | Uses the browser's own input |
 | [`prefix_icon`](#prefix_icon), [`suffix_icon`](#suffix_icon) | `Icon` | An icon before or after the input |
 
@@ -142,9 +142,9 @@ DateTimePicker::new(Product::sale_starts_at)
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.default)
 
-### `default_with`
+### `default_using`
 
-`DateTimePicker::default_with` computes the Create value when the page opens. The closure receives the panel user and can read the clock. An incompatible result causes a server error:
+`DateTimePicker::default_using` computes the Create value when the page opens. The closure receives the panel user and can read the clock. An incompatible result causes a server error:
 
 ```rust,standalone_crate
 # use app::*;
@@ -154,13 +154,13 @@ DateTimePicker::new(Product::sale_starts_at)
 # fn form(form: Form<Order>) -> Form<Order> {
 #     form.components((
 // A phone order is placed as the call ends.
-DateTimePicker::new(Order::placed_at).default_with(|_: &User| Timestamp::now())
+DateTimePicker::new(Order::placed_at).default_using(|_: &User| Timestamp::now())
 #     ,))
 # }
 # fn main() {}
 ```
 
-[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.default_with)
+[`default_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.default_using)
 
 ## Time
 
@@ -383,11 +383,11 @@ DateTimePicker::new(Order::shipped_at).first_day_of_week(Weekday::Monday)
 
 [`default_focused_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.default_focused_date)
 
-### `close_on_date_selection`
+### `without_closing_on_date_selection`
 
-`DateTimePicker::close_on_date_selection` controls dismissal after choosing a day. The default is `true`; `false` keeps the calendar open.
+Picking a day closes the calendar, since the time has an input of its own beside the date's. `DateTimePicker::without_closing_on_date_selection` keeps the calendar open after a pick, for a form where people often correct the day they chose.
 
-[`close_on_date_selection` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.close_on_date_selection)
+[`without_closing_on_date_selection` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.without_closing_on_date_selection)
 
 ### `native`
 

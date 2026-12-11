@@ -21,7 +21,7 @@ use crate::{Panel, Resource};
 ///   model by its resource in the panel, whose query scope the options keep to. On an edit page,
 ///   `?record=37` names the record being edited, which a select that ignores it leaves out.
 /// - A select whose options depend on other fields' (see
-///   [`Select::options_from`](crate::form::Select::options_from)) gets them for those fields' values:
+///   [`Select::options_using`](crate::form::Select::options_using)) gets them for those fields' values:
 ///   `?parent=3` for one, or `?parent[]=3&parent[]=en` for several, in order. The user must be allowed
 ///   to `view_any` or `create` the resource's records.
 /// - A select in a list's items is at its path in the form, as `sections.story.post_id` for a

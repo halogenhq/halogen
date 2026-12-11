@@ -1,6 +1,7 @@
 use halogen::form::Select;
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Width};
 use laravel::auth::Access;
+use laravel::rate_limit::Limit;
 use serde::{Deserialize, Serialize};
 
 use crate::admin::resources::PostResource;
@@ -27,13 +28,13 @@ impl Action<PostResource> for ChangeAuthor {
             .schema((Select::relationship(ChangeAuthorInput::user_id, User::name)
                 .label("New author")
                 .required(),))
-            .fill(|post, _: &User| ChangeAuthorInput { user_id: post.user_id })
+            .fill_using(|post, _: &User| ChangeAuthorInput { user_id: post.user_id })
             .modal_heading("Hand the post over")
             .modal_description("The new author can edit, publish and delete it.")
             .modal_submit_action_label("Change author")
             .modal_icon(Icon::UserPen)
             .modal_width(Width::Medium)
-            .rate_limit(5)
+            .rate_limit(Limit::per_minute(5))
     }
 
     async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {

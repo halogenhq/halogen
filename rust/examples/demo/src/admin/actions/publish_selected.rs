@@ -1,5 +1,6 @@
 use halogen::{Action, ActionDefinition, BulkAction, Icon, Skip};
 use laravel::auth::Access;
+use laravel::rate_limit::Limit;
 use laravel::time::Timestamp;
 
 use crate::admin::resources::PostResource;
@@ -23,8 +24,8 @@ impl BulkAction<PostResource> for PublishSelected {
             .requires_confirmation()
             .modal_description("Readers see the selected posts that are ready at once.")
             .deselect_records_after_completion()
-            .rate_limit(10)
-            .visible(|post| !post.published)
+            .rate_limit(Limit::per_minute(10))
+            .visible_using(|post| !post.published)
             .requires_version()
     }
 

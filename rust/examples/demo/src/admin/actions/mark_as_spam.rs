@@ -20,8 +20,8 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for MarkAsSpam {
             .icon_button()
             .tooltip("Hide from the website as spam")
             .authorization_tooltip()
-            .visible(|comment| comment.status != CommentStatus::Spam)
-            .optimistic(|_| RowPatch::new().set(Comment::status, CommentStatus::Spam))
+            .visible_using(|comment| comment.status != CommentStatus::Spam)
+            .optimistic_using(|_| RowPatch::new().set(Comment::status, CommentStatus::Spam))
     }
 
     async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {
@@ -45,7 +45,7 @@ impl BulkAction<CommentResource> for MarkSelectedAsSpam {
         definition
             .label("Mark as spam")
             .icon(Icon::ShieldX)
-            .visible(|comment| comment.status != CommentStatus::Spam)
+            .visible_using(|comment| comment.status != CommentStatus::Spam)
     }
 
     async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {

@@ -54,7 +54,7 @@ pub trait Entry<M>: Send + Sync {
         Box::pin(async { Ok(true) })
     }
 
-    /// Whether the entry shows on `record`, by its `visible` closure. A record it hides sends
+    /// Whether the entry shows on `record`, by its `visible_using` closure. A record it hides sends
     /// neither the entry nor its value.
     fn is_visible_on(&self, record: &M) -> bool {
         let _ = record;
@@ -298,7 +298,7 @@ impl<M> EntryBase<M> {
     pub(crate) fn set_suffix_url_action(&mut self, action: UrlAction<M>) {
         assert!(
             action.has_url(),
-            "the `{}` entry's suffix action `{}` has no URL: give it one with `url`",
+            "the `{}` entry's suffix action `{}` has no URL: give it one with `url_using`",
             self.name,
             action.name
         );
@@ -327,13 +327,13 @@ impl<M> EntryBase<M> {
         self.visible.as_ref().is_none_or(|visible| visible(record))
     }
 
-    /// Panics when the entry shows or acts on the View page alone, as `visible_to`, `visible` and a
+    /// Panics when the entry shows or acts on the View page alone, as `visible_to`, `visible_using` and a
     /// suffix action do, since a form shows its entries to every user who opens it.
     #[track_caller]
     pub(crate) fn assert_in_form(&self) {
         assert!(
             self.visible_to.is_none() && self.visible.is_none() && self.suffix.is_none(),
-            "the `{}` entry's `visible_to`, `visible` and suffix action apply on the View page: put it in the \
+            "the `{}` entry's `visible_to`, `visible_using` and suffix action apply on the View page: put it in the \
              resource's `infolist()`, or hide it from a form with a layout's `visible_to`",
             self.name
         );
@@ -472,11 +472,11 @@ macro_rules! entry {
                 self
             }
 
-            /// Shows the entry only on the records for which `visible` is true, as in
+            /// Shows the entry only on the records for which `visible_using` is true, as in
             /// `visible(|post: &Post| post.published)`. On any other record, the View page leaves the
             /// entry out, and the server never sends its value. It applies in an infolist, as
             /// [`visible_to`](Self::visible_to) does.
-            pub fn visible(mut self, visible: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
+            pub fn visible_using(mut self, visible: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
                 self.entry.set_visible(::std::boxed::Box::new(visible));
                 self
             }
@@ -505,10 +505,10 @@ macro_rules! entry {
                 self
             }
 
-            /// Links the value to the URL that `url` gives the record, relative to the panel's page
+            /// Links the value to the URL that `url_using` gives the record, relative to the panel's page
             /// or absolute, or to none. A URL whose scheme isn't `http`, `https`, `mailto` or `tel`,
             /// such as `javascript:`, links nowhere.
-            pub fn url<U: Into<Option<String>>>(mut self, url: impl Fn(&M) -> U + Send + Sync + 'static) -> Self {
+            pub fn url_using<U: Into<Option<String>>>(mut self, url: impl Fn(&M) -> U + Send + Sync + 'static) -> Self {
                 self.entry
                     .set_url(::std::boxed::Box::new(move |record| url(record).into()));
                 self
@@ -522,7 +522,7 @@ macro_rules! entry {
 
             /// Shows the record action `A` as a button after the value, as in
             /// `suffix_action::<Publish>()`: the View page shows it as the record offers it to the
-            /// user, hidden or disabled as the action's `authorize`, `visible` and `disabled` say,
+            /// user, hidden or disabled as the action's `authorize`, `visible_using` and `disabled` say,
             /// and runs it as the page's header does. `A` is one of the resource's
             /// `record_actions` or `view_header_actions`, or the View page fails with a `500` that
             /// names it. It applies in an infolist, as [`visible_to`](Self::visible_to) does.
@@ -532,7 +532,7 @@ macro_rules! entry {
             }
 
             /// Shows the URL action `action` as a button after the value, as in
-            /// `suffix_url_action(UrlAction::new("Open original").url(..))`, on the records that
+            /// `suffix_url_action(UrlAction::new("Open original").url_using(..))`, on the records that
             /// give it a URL that it may open. It applies in an infolist, as
             /// [`visible_to`](Self::visible_to) does.
             ///

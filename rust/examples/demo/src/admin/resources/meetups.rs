@@ -97,7 +97,7 @@ impl MeetupResource {
                             vec![(Level::Advanced, "Advanced"), (Level::Masterclass, "Masterclass")],
                         ),
                     ])
-                    .disable_option_when(|level| level == "masterclass"),
+                    .disable_option_using(|level| level == "masterclass"),
                 Group::new().columns(2).column_span_full().schema((
                     // Venues book their rooms by the quarter hour.
                     DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
@@ -114,7 +114,7 @@ impl MeetupResource {
                 Select::relationship(Meetup::venue_id, Venue::name)
                     .label("Venue")
                     .preload()
-                    .option_label(|venue: &Venue| format!("{} ({})", venue.name, venue.city))
+                    .option_label_using(|venue: &Venue| format!("{} ({})", venue.name, venue.city))
                     // A moderator books a new venue, or fixes one's details, from the meetup.
                     .create_option_form()
                     .edit_option_form()

@@ -168,9 +168,9 @@ impl<M, V> ExportColumn<M, V> {
         self
     }
 
-    /// Writes what `state` computes from the record, rather than the column's value, as in
-    /// `.state(|post: &Post| post.word_count())`.
-    pub fn state<S: Serialize>(self, state: impl Fn(&M) -> S + Send + Sync + 'static) -> ExportColumn<M, S> {
+    /// Writes what `state_using` computes from the record, rather than the column's value, as in
+    /// `.state_using(|post: &Post| post.word_count())`.
+    pub fn state_using<S: Serialize>(self, state: impl Fn(&M) -> S + Send + Sync + 'static) -> ExportColumn<M, S> {
         let mut column = self.column;
         // A state that doesn't serialize, such as a map with non-string keys, writes nothing.
         column.state = Some(Arc::new(move |record| {
@@ -179,9 +179,9 @@ impl<M, V> ExportColumn<M, V> {
         ExportColumn::of(column)
     }
 
-    /// Writes each value as `format` gives it, rather than as the table shows it, as in
-    /// `.format(|stage: Stage| stage.to_string())`. A list's items are formatted one by one.
-    pub fn format(mut self, format: impl Fn(V) -> String + Send + Sync + 'static) -> Self
+    /// Writes each value as `format_using` gives it, rather than as the table shows it, as in
+    /// `.format_using(|stage: Stage| stage.to_string())`. A list's items are formatted one by one.
+    pub fn format_using(mut self, format: impl Fn(V) -> String + Send + Sync + 'static) -> Self
     where
         V: DeserializeOwned + 'static,
     {
@@ -449,7 +449,7 @@ impl<M: 'static> Sheet<M> {
 }
 
 impl<M> SheetColumn<M> {
-    /// The cell's text of `value`: as `format` gives it, or else as the table shows it, cut to the
+    /// The cell's text of `value`: as `format_using` gives it, or else as the table shows it, cut to the
     /// column's limit, between its prefix and suffix.
     fn text(&self, value: &Value, zone: &TimeZone) -> String {
         let separator = self.separator.as_deref().unwrap_or(SEPARATOR);
@@ -737,9 +737,9 @@ mod tests {
     fn a_column_writes_its_state_format_affixes_limit_and_separator() {
         let mut columns = (
             ExportColumn::new(Post::TITLE)
-                .state(|_: &Post| "A long headline")
+                .state_using(|_: &Post| "A long headline")
                 .limit(6),
-            ExportColumn::new(Post::VIEWS).format(|views: i32| format!("{} k", views / 1000)),
+            ExportColumn::new(Post::VIEWS).format_using(|views: i32| format!("{} k", views / 1000)),
             ExportColumn::relationship(Post::tags, Tag::NAME)
                 .separator("; ")
                 .prefix("#"),

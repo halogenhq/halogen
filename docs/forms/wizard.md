@@ -150,7 +150,7 @@ The page stores the open label's slug in `?step=`. In the example, **Items** con
 
 ### Skipped steps
 
-Empty steps and steps hidden by conditions are skipped. A policy-hidden step and its values are omitted for denied users. Apply [grid placement](grid-and-flex.md#column_span) and [section visibility](section-and-fieldset.md#visibility) methods to the wizard as needed.
+Empty steps and steps hidden by expressions are skipped. A policy-hidden step and its values are omitted for denied users. Apply [grid placement](grid-and-flex.md#column_span) and [section visibility](section-and-fieldset.md#visibility) methods to the wizard as needed.
 
 [`Step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Step.html)
 

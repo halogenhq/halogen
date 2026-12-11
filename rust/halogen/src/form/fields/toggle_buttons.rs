@@ -223,11 +223,11 @@ impl<M, V: FormValue, Tip> ToggleButtons<M, V, Tip> {
     }
 
     /// Sets the value the create page starts with for the user who opens it, which `default` gives,
-    /// as in `default_with(|user: &User| user.visibility)`. A create also writes it when the input leaves
+    /// as in `default_using(|user: &User| user.visibility)`. A create also writes it when the input leaves
     /// the field out, as with [`default`](Self::default).
     ///
     /// A value that isn't one the column takes is a server error when the page opens.
-    pub fn default_with<U, O>(mut self, default: impl Fn(&U) -> O + Send + Sync + 'static) -> Self
+    pub fn default_using<U, O>(mut self, default: impl Fn(&U) -> O + Send + Sync + 'static) -> Self
     where
         U: Send + Sync + 'static,
         O: Serialize,
@@ -301,7 +301,7 @@ impl<M, V, Tip> ToggleButtons<M, V, Tip> {
 
     /// Shows the buttons of the options whose value `disabled` holds for, given as text, but lets no
     /// one press them, which the server refuses too.
-    pub fn disable_option_when(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+    pub fn disable_option_using(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
         self.disabled = Some(Arc::new(disabled));
         self.allow_options();
         self
@@ -319,7 +319,7 @@ impl<M, V, Tip> ToggleButtons<M, V, Tip> {
         self
     }
 
-    /// The values that `disable_option_when` disables.
+    /// The values that `disable_option_using` disables.
     fn disabled_values(&self) -> Vec<String> {
         match &self.disabled {
             Some(disabled) => self.values().into_iter().filter(|value| disabled(value)).collect(),
@@ -508,7 +508,7 @@ mod tests {
 
     #[test]
     fn a_disabled_option_shows_but_is_refused() {
-        let disabled = || tags().disable_option_when(|value| value == "php");
+        let disabled = || tags().disable_option_using(|value| value == "php");
         assert_eq!(schema(disabled())["disabledOptions"], json!(["php"]));
         assert!(errors(disabled(), json!(["rust"])).is_empty());
         assert_eq!(errors(disabled(), json!(["php"])).len(), 1);

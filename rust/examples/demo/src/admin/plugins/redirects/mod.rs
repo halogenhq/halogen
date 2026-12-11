@@ -68,7 +68,7 @@ impl Plugin<User> for Redirects {
                     .open_url_in_new_tab()
                     .icon(Icon::SearchCheck)
                     .group(Desk::Administration)
-                    .visible(RedirectPolicy::create),
+                    .visible_to(RedirectPolicy::create),
             )
             .render_hook_using::<RedirectsNotice>(RenderHook::PageHeaderHeadingAfter, |hook| {
                 hook.props(RedirectsNoticeProps {
@@ -79,7 +79,7 @@ impl Plugin<User> for Redirects {
             })
             .render_hook_using::<BrokenLinksNotice>(RenderHook::SidebarNavEnd, |hook| {
                 hook.props_using(|_editor| broken_links::notice())
-                    .visible(RedirectPolicy::create)
+                    .visible_to(RedirectPolicy::create)
             })
             .authenticated_routes(|route| {
                 route.get("/redirects/broken-links", broken_links::download);

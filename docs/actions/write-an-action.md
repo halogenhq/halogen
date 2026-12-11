@@ -63,7 +63,7 @@ impl Action<OrderResource> for CancelOrder {
             .modal_description(
                 "The customer gets no parcel, and the order leaves the open tabs.",
             )
-            .visible(|order: &Order| order.status.is_open())
+            .visible_using(|order: &Order| order.status.is_open())
     }
 
     async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
@@ -173,7 +173,7 @@ impl<R: ModelResource<Model = Order, User = User>> Action<R> for CancelOrder {
     fn definition(
         definition: ActionDefinition<Order, ()>,
     ) -> ActionDefinition<Order, ()> {
-        definition.visible(|order: &Order| order.status.is_open())
+        definition.visible_using(|order: &Order| order.status.is_open())
     }
 
     async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {

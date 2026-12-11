@@ -24,7 +24,7 @@ impl PostResource {
             TextInput::new(Post::title).required(),
             Textarea::new(Post::body),
             TextEntry::new(Post::created_at),
-            TextEntry::state("notice", |_| "Shown as it is."),
+            TextEntry::computed("notice", |_| "Shown as it is."),
         ))
     }
 

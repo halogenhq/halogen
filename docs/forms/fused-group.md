@@ -120,7 +120,7 @@ Each field's label stays for screen readers, and each control announces its own 
 
 ## Visibility
 
-The group's visibility applies to its fields as a [section's](section-and-fieldset.md#visibility) does to its own. One condition on the group hides the box and every field in it, and a hidden field's value isn't validated or written.
+The group's visibility applies to its fields as a [section's](section-and-fieldset.md#visibility) does to its own. One expression on the group hides the box and every field in it, and a hidden field's value isn't validated or written.
 
 [`FusedGroup` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html)
 

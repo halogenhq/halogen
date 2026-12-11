@@ -201,7 +201,7 @@ impl<P: PanelPage<User = User>> PageAction<P> for Retired {
     type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-        definition.label("Retired").visible(|_| false)
+        definition.label("Retired").visible_using(|_| false)
     }
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
@@ -221,7 +221,7 @@ impl<P: PanelPage<User = User>> PageAction<P> for Locked {
     type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-        definition.label("Locked").disabled(|_| true)
+        definition.label("Locked").disabled_using(|_| true)
     }
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {

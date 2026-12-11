@@ -36,12 +36,12 @@ impl Publish {
             .icon(Icon::Send)
             .color(Color::Success)
             .requires_confirmation()
-            .modal_description_with(|post| format!("Readers see “{}” on the website.", post.title))
+            .modal_description_using(|post| format!("Readers see “{}” on the website.", post.title))
             .schema((DateTimePicker::new(PublishInput::published_at)
                 .label("Publish at")
                 .min_date(PostResource::FOUNDED_ON)
                 .helper_text("Leave it empty to publish now."),))
-            .visible(|post| !post.published)
+            .visible_using(|post| !post.published)
             .requires_version()
     }
 

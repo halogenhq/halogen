@@ -62,7 +62,7 @@ impl SubscriberResource {
                 .unique()
                 .placeholder("reader@example.com")
                 .suffix_icon(Icon::Mail)
-                .dehydrate_state(|email| match email {
+                .dehydrate_state_using(|email| match email {
                     Value::String(email) => Value::String(email.to_lowercase()),
                     other => other,
                 })
@@ -131,7 +131,7 @@ impl SubscriberResource {
                 .badge()
                 .labels(SubscriberStatus::options())
                 .colors(status_colors()),
-            TextEntry::state("editions", |subscriber: &Subscriber| {
+            TextEntry::computed("editions", |subscriber: &Subscriber| {
                 subscriber
                     .interests
                     .0

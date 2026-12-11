@@ -149,7 +149,7 @@ impl<M: 'static> Table<M> {
 
     /// The terms of `search`, each of which a record must match in one of the
     /// [`searchable_columns`](Self::searchable_columns): its words, or with
-    /// `split_search_terms(false)`, the whole search. A quoted phrase, as in `"rust release" notes`, is
+    /// `without_split_search_terms()`, the whole search. A quoted phrase, as in `"rust release" notes`, is
     /// one term. The search is cut to [`MAX_SEARCH_LENGTH`] characters, and one of more than
     /// [`MAX_SEARCH_TERMS`] words is searched for as a whole.
     pub fn search_terms(&self, search: &str) -> Vec<String> {

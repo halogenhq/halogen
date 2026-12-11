@@ -1,4 +1,4 @@
-//! Conditions on a form's live values, for the `visible_when`, `hidden_when`, `required_when` and
+//! Expressions on a form's live values, for the `visible_when`, `hidden_when`, `required_when` and
 //! `disabled_when` modifiers of its fields. The browser evaluates them as the user edits the form,
 //! and the server evaluates them again on the submitted values.
 
@@ -15,12 +15,12 @@ use super::{Field, List};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::schema::{Expr, Operand};
 
-/// The live value of the form's field for `column`, to build a [`Condition`] on, as in
+/// The live value of the form's field for `column`, to build an [`Expression`] on, as in
 /// `DateTimePicker::new(Post::published_at).visible_when(field(Post::published).is_true())`.
 ///
 /// The value is the one the form submits: a select's options are strings, which equal the numbers
 /// they write, and a field that submits nothing, because it is hidden or disabled, reads as `null`.
-/// Which conditions a field takes depends on its column's type: [`gt`](FieldRef::gt) and the other
+/// Which expressions a field takes depends on its column's type: [`gt`](FieldRef::gt) and the other
 /// comparisons on a number or a date, [`contains`](FieldRef::contains) and
 /// [`starts_with`](FieldRef::starts_with) on text, [`count_gt`](FieldRef::count_gt) on a list and
 /// [`is_true`](FieldRef::is_true) on a `bool`.
@@ -39,31 +39,31 @@ pub struct FieldRef<M, T> {
 
 impl<M, T> FieldRef<M, T> {
     /// The value equals `value`, as in `field(Post::status).eq("draft")`.
-    pub fn eq(self, value: impl Into<Value>) -> Condition<M> {
-        Condition::from_expr(Expr::Eq {
+    pub fn eq(self, value: impl Into<Value>) -> Expression<M> {
+        Expression::from_expr(Expr::Eq {
             field: self.name.into(),
             value: value.into(),
         })
     }
 
     /// The value equals one of `values`. A multiple select's list holds when one of its items does.
-    pub fn is_in<V: Into<Value>>(self, values: impl IntoIterator<Item = V>) -> Condition<M> {
-        Condition::from_expr(Expr::IsIn {
+    pub fn is_in<V: Into<Value>>(self, values: impl IntoIterator<Item = V>) -> Expression<M> {
+        Expression::from_expr(Expr::IsIn {
             field: self.name.into(),
             values: values.into_iter().map(Into::into).collect(),
         })
     }
 
     /// The value isn't `null`, blank text, an empty list or an empty object. `false` and `0` are filled.
-    pub fn filled(self) -> Condition<M> {
-        Condition::from_expr(Expr::Filled {
+    pub fn filled(self) -> Expression<M> {
+        Expression::from_expr(Expr::Filled {
             field: self.name.into(),
         })
     }
 
     /// The value is `null`, blank text, an empty list or an empty object: the field isn't
     /// [`filled`](Self::filled).
-    pub fn blank(self) -> Condition<M> {
+    pub fn blank(self) -> Expression<M> {
         self.filled().not()
     }
 
@@ -71,56 +71,56 @@ impl<M, T> FieldRef<M, T> {
     /// instant, or another field whose values compare with this one's, as in
     /// `field(Meetup::reserved_seats).gt(field(Meetup::capacity))`. Numbers compare with numbers of
     /// any type, and a date with a date of its own type. A field without a value compares with
-    /// nothing, so every comparison fails for it, and its [`not`](Condition::not) holds.
-    pub fn gt(self, than: impl IntoOperand<M, T::Order>) -> Condition<M>
+    /// nothing, so every comparison fails for it, and its [`not`](Expression::not) holds.
+    pub fn gt(self, than: impl IntoOperand<M, T::Order>) -> Expression<M>
     where
         T: Ordered,
     {
-        Condition::from_expr(Expr::Gt {
+        Expression::from_expr(Expr::Gt {
             field: self.name.into(),
             than: than.into_operand(),
         })
     }
 
     /// The value is greater than or equal to `than`, as [`gt`](Self::gt) compares them.
-    pub fn gte(self, than: impl IntoOperand<M, T::Order>) -> Condition<M>
+    pub fn gte(self, than: impl IntoOperand<M, T::Order>) -> Expression<M>
     where
         T: Ordered,
     {
-        Condition::from_expr(Expr::Gte {
+        Expression::from_expr(Expr::Gte {
             field: self.name.into(),
             than: than.into_operand(),
         })
     }
 
     /// The value is less than `than`, as [`gt`](Self::gt) compares them.
-    pub fn lt(self, than: impl IntoOperand<M, T::Order>) -> Condition<M>
+    pub fn lt(self, than: impl IntoOperand<M, T::Order>) -> Expression<M>
     where
         T: Ordered,
     {
-        Condition::from_expr(Expr::Lt {
+        Expression::from_expr(Expr::Lt {
             field: self.name.into(),
             than: than.into_operand(),
         })
     }
 
     /// The value is less than or equal to `than`, as [`gt`](Self::gt) compares them.
-    pub fn lte(self, than: impl IntoOperand<M, T::Order>) -> Condition<M>
+    pub fn lte(self, than: impl IntoOperand<M, T::Order>) -> Expression<M>
     where
         T: Ordered,
     {
-        Condition::from_expr(Expr::Lte {
+        Expression::from_expr(Expr::Lte {
             field: self.name.into(),
             than: than.into_operand(),
         })
     }
 
     /// The text holds `text`, case-sensitively.
-    pub fn contains(self, text: impl Into<String>) -> Condition<M>
+    pub fn contains(self, text: impl Into<String>) -> Expression<M>
     where
-        T: TextCondition,
+        T: TextOperand,
     {
-        Condition::from_expr(Expr::Contains {
+        Expression::from_expr(Expr::Contains {
             field: self.name.into(),
             value: text.into(),
         })
@@ -128,11 +128,11 @@ impl<M, T> FieldRef<M, T> {
 
     /// The text starts with `text`, case-sensitively, as in
     /// `field(Meetup::stream_url).starts_with("https://")`.
-    pub fn starts_with(self, text: impl Into<String>) -> Condition<M>
+    pub fn starts_with(self, text: impl Into<String>) -> Expression<M>
     where
-        T: TextCondition,
+        T: TextOperand,
     {
-        Condition::from_expr(Expr::StartsWith {
+        Expression::from_expr(Expr::StartsWith {
             field: self.name.into(),
             value: text.into(),
         })
@@ -140,11 +140,11 @@ impl<M, T> FieldRef<M, T> {
 
     /// The list holds more than `count` items, such as the options of a multiple select or the
     /// items of a repeater.
-    pub fn count_gt(self, count: u32) -> Condition<M>
+    pub fn count_gt(self, count: u32) -> Expression<M>
     where
         T: List,
     {
-        Condition::from_expr(Expr::CountGt {
+        Expression::from_expr(Expr::CountGt {
             field: self.name.into(),
             count,
         })
@@ -153,8 +153,8 @@ impl<M, T> FieldRef<M, T> {
 
 impl<M, T: Boolean> FieldRef<M, T> {
     /// The switch is on.
-    pub fn is_true(self) -> Condition<M> {
-        Condition::from_expr(Expr::IsTrue {
+    pub fn is_true(self) -> Expression<M> {
+        Expression::from_expr(Expr::IsTrue {
             field: self.name.into(),
         })
     }
@@ -164,7 +164,7 @@ impl<M, T: Boolean> FieldRef<M, T> {
 /// and [`lte`](FieldRef::lte) compare: a number, a `Timestamp`, a `civil::Date` or a
 /// `civil::DateTime`, or an `Option` of one.
 #[diagnostic::on_unimplemented(
-    message = "a condition can't compare the values of a column of type `{Self}`",
+    message = "an expression can't compare the values of a column of type `{Self}`",
     label = "this column isn't a number or a date",
     note = "`gt`, `gte`, `lt` and `lte` take a number, `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one"
 )]
@@ -216,12 +216,12 @@ ordered_dates!(Timestamp, civil::Date, civil::DateTime);
 /// compares it with: a value, a number for a number or a date of the same type, or another field of
 /// the form whose values compare as `O` too.
 #[diagnostic::on_unimplemented(
-    message = "a condition can't compare a field whose values compare as `{O}` with `{Self}`",
+    message = "an expression can't compare a field whose values compare as `{O}` with `{Self}`",
     label = "this isn't a value or a field of the same kind",
     note = "a number compares with a number or a number field, and a date with a date or a date field of its own type: a `Timestamp`, a `civil::Date` or a `civil::DateTime`"
 )]
 pub trait IntoOperand<M, O> {
-    /// What the condition compares with, in the schema.
+    /// What the expression compares with, in the schema.
     fn into_operand(self) -> Operand;
 }
 
@@ -246,34 +246,34 @@ number_operands!(i8, i16, i32, i64, u8, u16, u32, u64, usize, f32, f64);
 /// A column type whose text [`contains`](FieldRef::contains) and
 /// [`starts_with`](FieldRef::starts_with) look in: a `String` or an `Option<String>`.
 #[diagnostic::on_unimplemented(
-    message = "a text condition can't read a column of type `{Self}`",
+    message = "a text expression can't read a column of type `{Self}`",
     label = "this column isn't text",
     note = "`contains` and `starts_with` take a `String` or `Option<String>` column; on a list, `is_in([item])` holds when the list holds the item"
 )]
-pub trait TextCondition {}
+pub trait TextOperand {}
 
-impl TextCondition for String {}
-impl TextCondition for Option<String> {}
+impl TextOperand for String {}
+impl TextOperand for Option<String> {}
 
-/// A condition on the live values of a `Form<M>`, built from [`field`]. It combines with
+/// An expression on the live values of a `Form<M>`, built from [`field`]. It combines with
 /// [`and`](Self::and), [`or`](Self::or) and [`not`](Self::not), or `!`.
-pub struct Condition<M> {
+pub struct Expression<M> {
     expr: Expr,
     model: PhantomData<fn() -> M>,
 }
 
-impl<M> Condition<M> {
-    /// Both conditions hold.
+impl<M> Expression<M> {
+    /// Both expressions hold.
     pub fn and(self, other: Self) -> Self {
         Self::from_expr(all_of([self.expr, other.expr]))
     }
 
-    /// At least one of the conditions holds.
+    /// At least one of the expressions holds.
     pub fn or(self, other: Self) -> Self {
         Self::from_expr(any_of([self.expr, other.expr]))
     }
 
-    /// The condition doesn't hold.
+    /// The expression doesn't hold.
     #[expect(
         clippy::should_implement_trait,
         reason = "it also implements `Not`, which needs an import to call"
@@ -323,33 +323,33 @@ pub(crate) fn any_of(exprs: impl IntoIterator<Item = Expr>) -> Expr {
     }
 }
 
-impl<M> Not for Condition<M> {
+impl<M> Not for Expression<M> {
     type Output = Self;
 
     fn not(self) -> Self {
-        Condition::not(self)
+        Expression::not(self)
     }
 }
 
-impl<M> Clone for Condition<M> {
+impl<M> Clone for Expression<M> {
     fn clone(&self) -> Self {
         Self::from_expr(self.expr.clone())
     }
 }
 
-impl<M> fmt::Debug for Condition<M> {
+impl<M> fmt::Debug for Expression<M> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("Condition").field(&self.expr).finish()
+        f.debug_tuple("Expression").field(&self.expr).finish()
     }
 }
 
-impl<M> From<Condition<M>> for Expr {
-    fn from(condition: Condition<M>) -> Self {
-        condition.expr
+impl<M> From<Expression<M>> for Expr {
+    fn from(expression: Expression<M>) -> Self {
+        expression.expr
     }
 }
 
-/// What a field's conditions make of it over the form's values.
+/// What a field's expressions make of it over the form's values.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct FieldState {
     /// `visible_when` fails or `hidden_when` holds.
@@ -360,8 +360,8 @@ pub(crate) struct FieldState {
     pub(crate) disabled: bool,
 }
 
-/// What the conditions of a form's fields make of them over one submitted input: the fields that
-/// submit nothing, because they are locked or a condition hides or disables them, and those that
+/// What the expressions of a form's fields make of them over one submitted input: the fields that
+/// submit nothing, because they are locked or an expression hides or disables them, and those that
 /// `required_when` requires.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FieldStates {
@@ -370,13 +370,13 @@ pub(crate) struct FieldStates {
 }
 
 impl FieldStates {
-    /// Evaluates the conditions of `fields`, those a page shows, over `values`. A field that is
+    /// Evaluates the expressions of `fields`, those a page shows, over `values`. A field that is
     /// `locked`, such as a disabled or read-only one, submits nothing, and so does one that a
-    /// condition hides, unless it is `dehydrated_when_hidden`, or disables, which can change the
-    /// other fields' conditions, so this repeats until no field's state changes, as the browser does
+    /// expression hides, unless it is `dehydrated_when_hidden`, or disables, which can change the
+    /// other fields' expressions, so this repeats until no field's state changes, as the browser does
     /// before it submits.
     ///
-    /// Conditions that read one another in a cycle may never settle (see [`condition_cycle`]): when
+    /// Expressions that read one another in a cycle may never settle (see [`condition_cycle`]): when
     /// a round per field, and one more, leave some field's state still changing, this fails with
     /// the fields whose state the last round changed, in form order, rather than pick one of the
     /// states they alternate between.
@@ -433,7 +433,7 @@ impl FieldStates {
         Err(unsettled)
     }
 
-    /// Whether the field is locked, or a condition hides or disables it, so that it submits nothing:
+    /// Whether the field is locked, or an expression hides or disables it, so that it submits nothing:
     /// it is neither validated nor written.
     pub(crate) fn is_excluded(&self, name: &str) -> bool {
         self.excluded.contains(name)
@@ -445,9 +445,9 @@ impl FieldStates {
     }
 }
 
-/// A cycle among the conditions that hide or disable `fields`: each field's `visible_when`,
+/// A cycle among the expressions that hide or disable `fields`: each field's `visible_when`,
 /// `hidden_when` or `disabled_when` reads the next one's value, and the last one's reads the
-/// first's. Such conditions may never settle, since hiding or disabling a field changes the value
+/// first's. Such expressions may never settle, since hiding or disabling a field changes the value
 /// that decides it. `required_when` can't take part: requiring a field doesn't change its value.
 pub(crate) fn condition_cycle(fields: &[&Field]) -> Option<Vec<&'static str>> {
     let mut reads: Vec<(&'static str, Vec<&'static str>)> = Vec::new();
@@ -524,8 +524,8 @@ mod tests {
     };
     use crate::model_column::fixtures::Post;
 
-    fn json<M>(condition: Condition<M>) -> Value {
-        serde_json::to_value(Expr::from(condition)).unwrap()
+    fn json<M>(expression: Expression<M>) -> Value {
+        serde_json::to_value(Expr::from(expression)).unwrap()
     }
 
     fn values(value: Value) -> Map<String, Value> {
@@ -645,7 +645,7 @@ mod tests {
         assert_eq!(json(!!published()), json(published()));
         assert_eq!(
             format!("{:?}", published().clone()),
-            "Condition(IsTrue { field: \"published\" })"
+            "Expression(IsTrue { field: \"published\" })"
         );
     }
 
@@ -723,7 +723,7 @@ mod tests {
             unsettled(&form, json!({ "title": "a" })),
             [(
                 "title".to_owned(),
-                vec!["The title field's conditions never settle.".to_owned()]
+                vec!["The title field's expressions never settle.".to_owned()]
             )]
         );
         assert!(

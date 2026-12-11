@@ -85,7 +85,7 @@ impl ProductResource {
                 .label("Category"),
             ExportColumn::new(Product::price).prefix("$"),
             ExportColumn::new(Product::status)
-                .format(|status: ProductStatus| status.label().to_uppercase()),
+                .format_using(|status: ProductStatus| status.label().to_uppercase()),
             ExportColumn::sum(Product::order_items, OrderItem::quantity)
                 .label("Units sold"),
             ExportColumn::new(Product::description).limit(200),

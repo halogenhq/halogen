@@ -195,7 +195,7 @@ impl<U: PanelUser> NavigationItem<U> {
 
     /// Shows the item only to the users whom `ability`, a policy method without a record such as
     /// `AdminPolicy::view_reports`, allows.
-    pub fn visible<F, M>(mut self, ability: F) -> Self
+    pub fn visible_to<F, M>(mut self, ability: F) -> Self
     where
         F: Ability<U, (), M> + 'static,
         M: 'static,
@@ -208,12 +208,12 @@ impl<U: PanelUser> NavigationItem<U> {
     /// `navigation_badge` does:
     ///
     /// ```ignore
-    /// NavigationItem::new("Inbox").url("/inbox").badge(|user: User| async move {
+    /// NavigationItem::new("Inbox").url("/inbox").badge_using(|user: User| async move {
     ///     let unread = Message::query().filter(Message::user_id.eq(user.id)).count().await?;
     ///     Ok((unread > 0).then(|| Badge::new(unread).tooltip("Unread messages")))
     /// })
     /// ```
-    pub fn badge<F, Fut>(mut self, badge: F) -> Self
+    pub fn badge_using<F, Fut>(mut self, badge: F) -> Self
     where
         F: Fn(U) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = laravel::Result<Option<Badge>>> + Send + 'static,
@@ -271,8 +271,8 @@ impl<U> Clone for NavigationItem<U> {
 }
 
 /// A short text, such as a count, beside an item of the sidebar, which a resource's or a page's
-/// `navigation_badge` function returns, or an item's [`badge`](NavigationItem::badge), or on the
-/// corner of an action's trigger, as its definition's `count_badge` or `badge_with` sets it:
+/// `navigation_badge` function returns, or an item's [`badge_using`](NavigationItem::badge_using), or on the
+/// corner of an action's trigger, as its definition's `count_badge` or `badge_using` sets it:
 ///
 /// ```ignore
 /// async fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {

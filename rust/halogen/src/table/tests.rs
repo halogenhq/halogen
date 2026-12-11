@@ -192,7 +192,7 @@ fn a_search_splits_into_words_unless_told_not_to() {
     let long = "x".repeat(MAX_SEARCH_LENGTH + 10);
     assert_eq!(table.search_terms(&long)[0].len(), MAX_SEARCH_LENGTH);
 
-    let whole = table.split_search_terms(false);
+    let whole = table.without_split_search_terms();
     assert_eq!(whole.search_terms(" rust  release "), ["rust  release"]);
     assert_eq!(whole.search_terms(" "), Vec::<String>::new());
 }
@@ -291,20 +291,25 @@ fn rows_link_to_their_page_unless_the_table_says_otherwise() {
     assert_eq!(table().record_url_of(&Post), RecordUrl::Page);
     assert_eq!(table().without_record_url().record_url_of(&Post), RecordUrl::Disabled);
     assert_eq!(
-        table().record_url(|_| "/blog/hello".to_owned()).record_url_of(&Post),
+        table()
+            .record_url_using(|_| "/blog/hello".to_owned())
+            .record_url_of(&Post),
         RecordUrl::Url("/blog/hello".into())
     );
-    assert_eq!(table().record_url(|_| None).record_url_of(&Post), RecordUrl::Disabled);
+    assert_eq!(
+        table().record_url_using(|_| None).record_url_of(&Post),
+        RecordUrl::Disabled
+    );
 }
 
 #[test]
 fn a_record_url_links_only_when_it_is_safe() {
     for url in ["/blog/1", "https://example.com", "mailto:a@b.c"] {
-        let table = table().record_url(move |_| url.to_owned());
+        let table = table().record_url_using(move |_| url.to_owned());
         assert_eq!(table.record_url_of(&Post), RecordUrl::Url(url.to_owned()), "{url}");
     }
     for url in ["javascript:alert(1)", " JavaScript:alert(1)", "data:text/html,x"] {
-        let table = table().record_url(move |_| url.to_owned());
+        let table = table().record_url_using(move |_| url.to_owned());
         assert_eq!(table.record_url_of(&Post), RecordUrl::Disabled, "{url}");
     }
 }
@@ -621,15 +626,15 @@ fn layout_empty_state_and_polling_are_in_the_schema() {
 
 #[test]
 fn a_polling_toggle_needs_a_poll() {
-    let toggled = table().poll(Duration::from_secs(30)).with_polling_toggle();
+    let toggled = table().poll(Duration::from_secs(30)).polling_toggle();
     assert_eq!(
         serde_json::to_value(toggled.to_schema()).unwrap()["pollingToggle"],
         json!(true)
     );
     assert!(toggled.list_problems("Comments").is_empty());
     assert_eq!(
-        table().with_polling_toggle().list_problems("Comments"),
-        ["Comments's `with_polling_toggle()` toggles nothing: add `poll(..)` to the table"]
+        table().polling_toggle().list_problems("Comments"),
+        ["Comments's `polling_toggle()` toggles nothing: add `poll(..)` to the table"]
     );
 }
 
@@ -774,7 +779,7 @@ fn rows_that_do_something_else_on_a_click_lead_nowhere_and_carry_their_color() {
     let table = Table::<Post>::new()
         .columns((TextColumn::new(Post::TITLE),))
         .record_click(RecordClick::Select)
-        .record_color(|_: &Post| Some(Color::Danger))
+        .record_color_using(|_: &Post| Some(Color::Danger))
         .open_record_url_in_new_tab()
         .striped()
         .column_borders()

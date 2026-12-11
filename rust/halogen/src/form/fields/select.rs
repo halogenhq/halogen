@@ -34,7 +34,7 @@ use crate::table::option_text;
 /// Select::new(Post::status).options([("draft", "Draft"), ("published", "Published")]).required()
 /// Select::new(Post::tags).options([("rust", "Rust"), ("php", "PHP")]).multiple().searchable()
 /// Select::new(Post::status).enum_options()
-/// Select::new(Post::city_id).options_from(Post::country_id, |country: i64| async move {
+/// Select::new(Post::city_id).options_using(Post::country_id, |country: i64| async move {
 ///     let cities = City::query().filter(City::country_id.eq(country)).get().await?;
 ///     Ok(cities.into_iter().map(|city| (city.id, city.name)))
 /// })
@@ -156,10 +156,10 @@ impl<M, V: FormValue> Select<M, V> {
     ///
     /// # Panics
     ///
-    /// When the options come from [`options_from`](Self::options_from), which the server only loads
+    /// When the options come from [`options_using`](Self::options_using), which the server only loads
     /// for a parent's value, so that the panel fails to boot.
     #[track_caller]
-    pub fn disable_option_when(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+    pub fn disable_option_using(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
         self.assert_static_options();
         self.disabled = Some(Arc::new(disabled));
         self.allow_options();
@@ -183,9 +183,9 @@ impl<M, V: FormValue> Select<M, V> {
     /// It runs on the server, so it may query the database.
     ///
     /// ```ignore
-    /// Select::new(Post::subcategory_id).options_from(Post::category_id, |category: i64| async move { .. })
+    /// Select::new(Post::subcategory_id).options_using(Post::category_id, |category: i64| async move { .. })
     /// Select::new(Booking::room_id)
-    ///     .options_from((Booking::venue_id, Booking::floor), |(venue, floor): (i64, i32)| async move { .. })
+    ///     .options_using((Booking::venue_id, Booking::floor), |(venue, floor): (i64, i32)| async move { .. })
     /// ```
     ///
     /// The page loads the options from the panel's field-options endpoint, and again a moment after
@@ -202,7 +202,7 @@ impl<M, V: FormValue> Select<M, V> {
     /// When the options are already set, or when a parent is the select's own column, so that the
     /// panel fails to boot.
     #[track_caller]
-    pub fn options_from<P, K, F, Fut, I, O, L>(mut self, parents: P, options: F) -> Self
+    pub fn options_using<P, K, F, Fut, I, O, L>(mut self, parents: P, options: F) -> Self
     where
         P: Parents<M, K>,
         F: Fn(P::Value) -> Fut + Send + Sync + 'static,
@@ -406,12 +406,12 @@ impl<M, V: FormValue, R> Select<M, V, R> {
     }
 
     /// Sets the option the create page starts with for the user who opens it, which `default`
-    /// gives, as in `default_with(|user: &User| user.id)` for the author of a new post. A create also
+    /// gives, as in `default_using(|user: &User| user.id)` for the author of a new post. A create also
     /// writes it when the input leaves the field out, as with [`default`](Self::default). A
     /// relationship select starts labelled by the chosen record's title.
     ///
     /// A value that isn't one the column takes is a server error when the page opens.
-    pub fn default_with<U, O>(mut self, default: impl Fn(&U) -> O + Send + Sync + 'static) -> Self
+    pub fn default_using<U, O>(mut self, default: impl Fn(&U) -> O + Send + Sync + 'static) -> Self
     where
         U: Send + Sync + 'static,
         O: Serialize,
@@ -579,7 +579,7 @@ impl<M, V, R> Select<M, V, R> {
         }
     }
 
-    /// The values that `disable_option_when` disables.
+    /// The values that `disable_option_using` disables.
     fn disabled_values(&self) -> Vec<String> {
         match &self.disabled {
             Some(disabled) => self.values().into_iter().filter(|value| disabled(value)).collect(),
@@ -633,13 +633,13 @@ impl<M, V, R> Select<M, V, R> {
 
 field!(Select<V, R>);
 
-/// A column type that a select's options can depend on (see [`Select::options_from`]), and the
+/// A column type that a select's options can depend on (see [`Select::options_using`]), and the
 /// type of the value that the options are loaded for: a nullable column's is the type inside the
 /// `Option`, since a parent without a value has no options.
 #[diagnostic::on_unimplemented(
     message = "a select's options can't depend on a column of type `{Self}`",
     label = "this column can't be the parent of a select's options",
-    note = "`Select::options_from` takes a column of text, a number, a boolean, a date or a timestamp, or an `Option` of one"
+    note = "`Select::options_using` takes a column of text, a number, a boolean, a date or a timestamp, or an `Option` of one"
 )]
 pub trait ParentValue: FormValue {
     /// The value that the parent field's options submit.
@@ -693,14 +693,14 @@ fn parent_value<T: ParentValue>(value: Value) -> Option<T::Value> {
     T::filled(input?)
 }
 
-/// The fields of a `Form<M>` that a select's options depend on (see [`Select::options_from`]): one
+/// The fields of a `Form<M>` that a select's options depend on (see [`Select::options_using`]): one
 /// column whose type is a [`ParentValue`], such as `Post::category_id`, or a tuple of 2 to 4 of
 /// them, such as `(Booking::venue_id, Booking::floor)`. `K` only tells one column from a tuple, as
 /// `()` or the tuple's own type, and is always inferred.
 #[diagnostic::on_unimplemented(
     message = "a select's options can't depend on `{Self}`",
     label = "this isn't a column, or a tuple of 2 to 4 columns, that the options can depend on",
-    note = "`Select::options_from` takes a column of text, a number, a boolean, a date or a timestamp, or an `Option` of one, or a tuple of 2 to 4 such columns"
+    note = "`Select::options_using` takes a column of text, a number, a boolean, a date or a timestamp, or an `Option` of one, or a tuple of 2 to 4 such columns"
 )]
 pub trait Parents<M, K> {
     /// What the options are loaded for: the column's [`ParentValue::Value`], or a tuple of them.
@@ -787,7 +787,7 @@ impl fmt::Debug for OptionsFrom {
 
 impl<M: 'static> Form<M> {
     /// The options of the select at `field` for `parent`, the value of the field they depend on, or
-    /// a list of the values of the fields they depend on, in order (see [`Select::options_from`]),
+    /// a list of the values of the fields they depend on, in order (see [`Select::options_using`]),
     /// which the field-options endpoint serves. A select in a list's items is at its path, as
     /// `speakers.track`, and depends on the fields of its own item. `None` when `field` isn't such a
     /// select.
@@ -1172,13 +1172,13 @@ mod tests {
 
     #[test]
     fn disabled_options_show_but_cant_be_chosen() {
-        let select = || status().disable_option_when(|value| value == "draft");
+        let select = || status().disable_option_using(|value| value == "draft");
         assert_eq!(schema(select())["disabledOptions"], json!(["draft"]));
         assert!(errors(select(), json!("published")).is_empty());
         assert_eq!(errors(select(), json!("draft")), ["The selected status is invalid."]);
         // Disabling before the options are set disables among them too.
         let tags = Select::new(Post::TAGS)
-            .disable_option_when(|value| value == "go")
+            .disable_option_using(|value| value == "go")
             .options([("rust", "Rust"), ("go", "Go")]);
         assert_eq!(errors(tags, json!(["rust", "go"])), ["The selected tags is invalid."]);
         assert!(schema(status()).get("disabledOptions").is_none());
@@ -1186,7 +1186,7 @@ mod tests {
         let closed = || {
             Select::new(Post::PUBLISHED)
                 .boolean()
-                .disable_option_when(|value| value == "true")
+                .disable_option_using(|value| value == "true")
         };
         assert_eq!(schema(closed())["disabledOptions"], json!(["true"]));
         assert!(errors(closed(), json!(false)).is_empty());
@@ -1221,8 +1221,8 @@ mod tests {
         let city = Column::<Option<i64>>("city_id", PhantomData);
         let country = Column::<Option<i64>>("country_id", PhantomData);
         let _ = Select::new(city)
-            .disable_option_when(|value| value == "1")
-            .options_from(country, |_: i64| async { Ok([(1, "Paris")]) });
+            .disable_option_using(|value| value == "1")
+            .options_using(country, |_: i64| async { Ok([(1, "Paris")]) });
     }
 
     #[test]
@@ -1273,7 +1273,7 @@ mod tests {
     const CITY: Column<Option<i64>> = Column("city_id", PhantomData);
 
     fn city() -> Select<Post, Option<i64>> {
-        Select::new(CITY).options_from(COUNTRY, |country: i64| async move {
+        Select::new(CITY).options_using(COUNTRY, |country: i64| async move {
             let cities = match country {
                 1 => vec![(10, "Paris"), (11, "Lyon")],
                 2 => vec![(20, "Berlin")],
@@ -1394,7 +1394,7 @@ mod tests {
     fn a_multiple_dependent_select_chooses_among_the_options() {
         let list = Column::<Json<Vec<String>>>("cities", PhantomData);
         let form = Form::<Post>::new().components((Select::new(list)
-            .options_from(Post::TITLE, |title: String| async move {
+            .options_using(Post::TITLE, |title: String| async move {
                 Ok([("a", "A"), ("b", "B")].into_iter().filter(move |_| title == "ab"))
             }),));
         let check = |input: Value| {
@@ -1412,7 +1412,7 @@ mod tests {
 
     /// The rooms of a city's floor: the city's id times the floor, as text.
     fn room() -> Select<Post, Option<String>> {
-        Select::new(ROOM).options_from((CITY, FLOOR), |(city, floor): (i64, i32)| async move {
+        Select::new(ROOM).options_using((CITY, FLOOR), |(city, floor): (i64, i32)| async move {
             Ok((floor > 0).then(|| (format!("{city}-{floor}"), format!("Room {floor}"))))
         })
     }
@@ -1487,7 +1487,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "the options of the `room` select can't depend on the select itself")]
     fn several_parents_dont_include_the_select() {
-        let _ = Select::<Post, _>::new(ROOM).options_from((CITY, ROOM), |_| async { Ok([("a", "A")]) });
+        let _ = Select::<Post, _>::new(ROOM).options_using((CITY, ROOM), |_| async { Ok([("a", "A")]) });
     }
 
     #[test]
@@ -1499,7 +1499,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "the options of the `city_id` select can't depend on the select itself")]
     fn dependent_options_depend_on_another_field() {
-        let _ = Select::<Post, _>::new(CITY).options_from(CITY, |_| async { Ok([(1, "One")]) });
+        let _ = Select::<Post, _>::new(CITY).options_using(CITY, |_| async { Ok([(1, "One")]) });
     }
 
     #[test]
