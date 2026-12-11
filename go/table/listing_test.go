@@ -282,18 +282,20 @@ func TestAListPagesAsItsTableSays(t *testing.T) {
 			AllPaginationPageOption().
 			MaxSelectableRecords(100).
 			ExtremePaginationLinks().
-			SelectCurrentPageOnly()
+			SelectCurrentPageOnly().
+			WithoutCreateAnother()
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := mustJSON(t, map[string]any{
-		"options": bound.Schema.PaginationPageOptions,
-		"all":     bound.Schema.AllPaginationPageOption,
-		"extreme": bound.Schema.ExtremePaginationLinks,
-		"current": bound.Schema.SelectCurrentPageOnly,
+		"options":       bound.Schema.PaginationPageOptions,
+		"all":           bound.Schema.AllPaginationPageOption,
+		"extreme":       bound.Schema.ExtremePaginationLinks,
+		"current":       bound.Schema.SelectCurrentPageOnly,
+		"createAnother": bound.Schema.CreateAnother,
 	})
-	want := `{"all":true,"current":true,"extreme":true,"options":[25,10,100]}`
+	want := `{"all":true,"createAnother":null,"current":true,"extreme":true,"options":[25,10,100]}`
 	if !equalJSON(t, got, want) {
 		t.Errorf("the table pages as %s, not %s", got, want)
 	}

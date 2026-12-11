@@ -73,6 +73,7 @@ type Table struct {
 	extremeLinks          bool
 	maxSelectable         int
 	selectCurrentPageOnly bool
+	withoutCreateAnother  bool
 	emptyHeading          string
 	emptyDescription      string
 	emptyIcon             schema.Icon
@@ -244,6 +245,14 @@ func (t *Table) FiltersLayout(layout schema.FiltersLayout) *Table {
 	return t
 }
 
+// WithoutCreateAnother leaves the "Create & create another" button off the
+// create page and the create modal.
+func (t *Table) WithoutCreateAnother() *Table {
+	t.withoutCreateAnother = true
+
+	return t
+}
+
 // EmptyStateHeading sets the heading that an empty list shows.
 func (t *Table) EmptyStateHeading(heading string) *Table {
 	t.emptyHeading = heading
@@ -324,7 +333,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		FiltersFormWidth:            schema.WidthSM,
 	}
 	for flag, set := range map[**bool]bool{
-		&table.Schema.CreateAnother:           true,
+		&table.Schema.CreateAnother:           !t.withoutCreateAnother,
 		&table.Schema.Searchable:              len(table.Searchable)+len(table.SearchRelated) > 0,
 		&table.Schema.AllPaginationPageOption: t.allPageOption,
 		&table.Schema.ExtremePaginationLinks:  t.extremeLinks,
