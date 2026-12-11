@@ -144,6 +144,52 @@ func TestTheActionStubRendersGo(t *testing.T) {
 	}
 }
 
+func TestTheRelationManagerStubRendersGoForEachRelation(t *testing.T) {
+	read := map[string]modelStruct{
+		"Author": {fields: []modelField{
+			{name: "Posts", column: "posts", goType: "Post", relation: "has_many"},
+			{name: "Tags", column: "tags", goType: "Tag", relation: "belongs_to_many"},
+			{name: "Editor", column: "editor", goType: "Author", relation: "belongs_to"},
+		}},
+		"Post": {fields: []modelField{{name: "ID", column: "id"}, {name: "Headline", column: "title"}}},
+		"Tag":  {fields: []modelField{{name: "ID", column: "id"}}},
+	}
+	for relation, want := range map[string][]string{
+		"Posts": {
+			"func AuthorPosts() *halogen.RelationManager[models.Author, models.Post, models.User]",
+			"return &r.Headline",
+			"RecordActions(action.NewEditAction(), action.NewDeleteAction())",
+		},
+		// A tag has no title to pick it by, so the manager attaches none.
+		"Tags": {
+			`table.NewTextColumn(&r.ID).Label("ID").Sortable()`,
+			"RecordActions(action.NewEditAction(), action.NewDetachAction())",
+			"ToolbarActions(action.NewDetachBulkAction())",
+		},
+	} {
+		data, err := relationManagerData(read, "Author", relation)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data["Package"], data["Module"] = "admin", "app"
+		source, err := render("relation_manager.go.stub", data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range want {
+			if !strings.Contains(string(source), line) {
+				t.Errorf("the %s manager doesn't hold %s:\n%s", relation, line, source)
+			}
+		}
+		if relation == "Tags" && strings.Contains(string(source), "NewAttachAction") {
+			t.Errorf("the Tags manager attaches tags it can't show:\n%s", source)
+		}
+	}
+	if _, err := relationManagerData(read, "Author", "Editor"); err == nil || !strings.Contains(err.Error(), "isn't a has_many or a belongs_to_many relation") {
+		t.Errorf("a belongs_to manager is %v", err)
+	}
+}
+
 func TestTheModulePathComesFromGoMod(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("// The shop.\nmodule example.com/shop\n\ngo 1.27\n"), 0o644); err != nil {

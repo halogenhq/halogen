@@ -168,11 +168,6 @@
         },
         {
             "language": "go",
-            "declaration": "actions/relation-manager-actions",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "widgets/chart-widgets",
             "phase": "P70"
         },

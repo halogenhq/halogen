@@ -24,11 +24,17 @@ type Relation struct {
 	Related reflect.Type
 	// ForeignKey is a belongs-to relationship's column of the probe's model,
 	// which holds the related record's key: the tag's foreign_key, or the
-	// relationship's name and _id.
+	// relationship's name and _id. Of a has-one or has-many relationship, it
+	// is the related model's column that holds the probe's record's local
+	// key: the tag's foreign_key, or the probe's model's name and _id.
 	ForeignKey string
 	// OwnerKey is a belongs-to relationship's column of the related model
 	// that the foreign key holds: the tag's owner_key, or its key's column.
 	OwnerKey string
+	// LocalKey is a has-one or has-many relationship's column of the probe's
+	// model that the related records' foreign key holds: the tag's
+	// local_key, or its key's column.
+	LocalKey string
 	// FieldName is the relationship's field of the model, such as Author.
 	FieldName string
 	// Index is the relationship's field's index path in the model.
@@ -61,25 +67,32 @@ func (p *Probe) Relation(ptr any) (Relation, error) {
 		for relation.Related.Kind() == reflect.Pointer || relation.Related.Kind() == reflect.Slice {
 			relation.Related = relation.Related.Elem()
 		}
-		if kind == "belongs_to" {
-			var foreignKey, ownerKey string
-			for option := range strings.SplitSeq(options, ",") {
-				switch key, value, _ := strings.Cut(option, "="); key {
-				case "foreign_key":
-					foreignKey = value
-				case "owner_key":
-					ownerKey = value
-				}
-			}
-			relation.ForeignKey = cmp.Or(foreignKey, relation.Name+"_id")
-			if ownerKey == "" {
+		tagged := map[string]string{}
+		for option := range strings.SplitSeq(options, ",") {
+			key, value, _ := strings.Cut(option, "=")
+			tagged[key] = value
+		}
+		switch kind {
+		case "belongs_to":
+			relation.ForeignKey = cmp.Or(tagged["foreign_key"], relation.Name+"_id")
+			relation.OwnerKey = tagged["owner_key"]
+			if relation.OwnerKey == "" {
 				key, err := KeyColumn(relation.Related)
 				if err != nil {
 					return Relation{}, err
 				}
-				ownerKey = key
+				relation.OwnerKey = key
 			}
-			relation.OwnerKey = ownerKey
+		case "has_one", "has_many":
+			relation.ForeignKey = cmp.Or(tagged["foreign_key"], db.ColumnName(model.Name())+"_id")
+			relation.LocalKey = tagged["local_key"]
+			if relation.LocalKey == "" {
+				key, err := KeyColumn(model)
+				if err != nil {
+					return Relation{}, err
+				}
+				relation.LocalKey = key
+			}
 		}
 		if name := jsonName(model, field.Index); name != relation.Name {
 			return Relation{}, fmt.Errorf("%s's %s relationship is %q in JSON: tag it json:\"%s,omitzero\", the name its fields use", p.Model(), relation.Name, name, relation.Name)

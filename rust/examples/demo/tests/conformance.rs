@@ -102,4 +102,6 @@ cases! {
     actions_denied_action => "actions/denied-action",
     actions_bulk_action => "actions/bulk-action",
     actions_url_action => "actions/url-action",
+    relation_managers_owner_policy => "relation-managers/owner-policy",
+    relation_managers_related_scope => "relation-managers/related-scope",
 }

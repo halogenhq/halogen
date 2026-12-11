@@ -79,6 +79,11 @@ type Resource[M any, U auth.Authenticatable] struct {
 	afterSave           func(ctx context.Context, record *M) error
 	beforeDelete        func(ctx context.Context, record *M) error
 	afterDelete         func(ctx context.Context, record *M) error
+	managers            []registeredManager
+	combineManagers     bool
+	// relation, on a relation manager's resource bound to an owner, keeps
+	// its reads to the owner's related records.
+	relation *relationBinding[M]
 
 	// What Boot resolves, once.
 	booted       bool
@@ -519,6 +524,7 @@ func (r *Resource[M, U]) boot() []error {
 	}
 	r.indexColumns = indexColumns(r.routeKey, r.titleColumn, table.Schema)
 	problems = append(problems, r.bootActions(probe, form)...)
+	problems = append(problems, r.managerProblems()...)
 
 	return problems
 }
@@ -729,6 +735,17 @@ func (r *Resource[M, U]) fieldAccess(ctx context.Context) (bind.Access, error) {
 // scoped returns the query of the records that the user may reach in ctx's
 // request: the records of its tenant, within the resource's scope.
 func (r *Resource[M, U]) scoped(ctx context.Context) *model.Builder[M] {
+	builder := r.scope(ctx)
+	if r.relation != nil {
+		builder = builder.WhereIn(r.keyColumn, r.relation.related().Select(r.keyColumn))
+	}
+
+	return builder
+}
+
+// scope returns the query of the records that the user may reach in ctx's
+// request through the resource, of all owners for a relation manager's.
+func (r *Resource[M, U]) scope(ctx context.Context) *model.Builder[M] {
 	builder := model.Query[M]()
 	if tenant, ok := tenantOf(ctx); ok && r.ownerField != nil {
 		builder = builder.Where(r.ownerField.Column, "=", tenant.key)

@@ -50,7 +50,7 @@ func Panel() *halogen.Panel[models.User] {
 		}).
 		Translations("vi", vi).
 		LocaleFunc(locale).
-		Resources(Posts(), Categories(), Tags())
+		Resources(Posts(), Categories(), Tags(), Staff())
 }
 
 // locale returns the staff member's language, or else a guest's browser's

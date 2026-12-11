@@ -1,0 +1,69 @@
+package policies
+
+import (
+	"context"
+
+	"go.laravel.com/auth"
+
+	"demo/models"
+)
+
+// ViewAnyStaff lets the staff but moderators list their colleagues.
+func ViewAnyStaff() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		if user.Role == models.RoleModerator {
+			return auth.Deny("Moderators have no staff list.")
+		}
+
+		return nil
+	}
+}
+
+// ViewStaffMember lets the staff but moderators open a colleague's record.
+func ViewStaffMember(*models.User) auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		return auth.Allow(user.Role != models.RoleModerator)
+	}
+}
+
+// InviteStaff lets no one add a staff member from the panel: a colleague
+// joins by the invitation that sets their own password, which the Go
+// edition sends with its invitations.
+func InviteStaff() auth.Ability[models.User] {
+	return func(context.Context, *models.User) error {
+		return auth.Deny("Staff join by invitation.")
+	}
+}
+
+// UpdateStaffMember lets admins edit anyone, editors anyone but an admin,
+// and a writer their own record.
+func UpdateStaffMember(member *models.User) auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		switch {
+		case user.Role == models.RoleAdmin:
+			return nil
+		case user.Role == models.RoleEditor && member.Role != models.RoleAdmin:
+			return nil
+		case user.Role == models.RoleEditor:
+			return auth.Deny("Only admins edit another admin.")
+		case user.Role.IsWriter() && member.ID == user.ID:
+			return nil
+		}
+
+		return auth.Deny("You can't edit staff.")
+	}
+}
+
+// DeleteStaffMember lets admins delete a colleague, never themselves.
+func DeleteStaffMember(member *models.User) auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		switch {
+		case member.ID == user.ID:
+			return auth.Deny("You can't delete yourself.")
+		case user.Role == models.RoleAdmin:
+			return nil
+		}
+
+		return auth.Deny("Only admins delete staff.")
+	}
+}

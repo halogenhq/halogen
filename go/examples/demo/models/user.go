@@ -126,6 +126,9 @@ type User struct {
 	UpdatedAt time.Time                  `json:"updated_at"`
 
 	Posts []Post `json:"posts,omitzero" model:"has_many"`
+	// PostsCount is how many posts the staff member writes, where the staff
+	// list loads it.
+	PostsCount *int64 `json:"posts_count,omitzero" model:"count"`
 	// ReviewedPosts are the posts the staff member reviews.
 	ReviewedPosts []Post `json:"reviewed_posts,omitzero" model:"has_many,foreign_key=reviewer_id"`
 	// Categories are the sections the staff member covers, their beats.

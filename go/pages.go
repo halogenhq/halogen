@@ -36,6 +36,9 @@ const (
 type resourcePages[U auth.Authenticatable] struct {
 	panel    *Panel[U]
 	resource AnyResource
+	// manager is the relation manager whose resource of an owner's related
+	// records resource is, nil for a resource's own pages.
+	manager relationManaging
 }
 
 // index answers the resource's list: the page of records that the query
@@ -306,18 +309,24 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	tabs, lazy, err := pg.managerProps(r, record, recordView)
+	if err != nil {
+		return web.Fail(err)
+	}
+	lazy["resource"] = resourceProp
 
 	return render(pageView, schema.ResourcesViewProps{
-		Record:           attributes,
-		OptionLabels:     schema.NewNullable(optionLabels),
-		CanView:          true,
-		ActionStates:     actionStates,
-		EntryURLs:        map[string]string{},
-		HeaderActions:    headerActions,
-		HeaderWidgets:    []schema.Widget{},
-		FooterWidgets:    []schema.Widget{},
-		RelationManagers: []schema.RelationManagerTab{},
-	}, inertia.Props{"resource": resourceProp})
+		Record:                   attributes,
+		OptionLabels:             schema.NewNullable(optionLabels),
+		CanView:                  true,
+		ActionStates:             actionStates,
+		EntryURLs:                map[string]string{},
+		HeaderActions:            headerActions,
+		HeaderWidgets:            []schema.Widget{},
+		FooterWidgets:            []schema.Widget{},
+		RelationManagers:         tabs,
+		RelationManagersCombined: pg.isCombined(),
+	}, lazy)
 }
 
 // edit answers a record's edit page, which a simple resource has none of.
@@ -360,20 +369,26 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	tabs, lazy, err := pg.managerProps(r, record, recordEdit)
+	if err != nil {
+		return web.Fail(err)
+	}
+	lazy["resource"] = resourceProp
 
 	return render(pageEdit, schema.ResourcesEditProps{
-		Record:           attributes,
-		CanView:          canView,
-		ActionStates:     actionStates,
-		FormActions:      formActions,
-		HeaderActions:    headerActions,
-		HeaderWidgets:    []schema.Widget{},
-		FooterWidgets:    []schema.Widget{},
-		EntryURLs:        map[string]string{},
-		FileURLs:         schema.FileURLs{},
-		OptionLabels:     optionLabels,
-		RelationManagers: []schema.RelationManagerTab{},
-	}, inertia.Props{"resource": resourceProp})
+		Record:                   attributes,
+		CanView:                  canView,
+		ActionStates:             actionStates,
+		FormActions:              formActions,
+		HeaderActions:            headerActions,
+		HeaderWidgets:            []schema.Widget{},
+		FooterWidgets:            []schema.Widget{},
+		EntryURLs:                map[string]string{},
+		FileURLs:                 schema.FileURLs{},
+		OptionLabels:             optionLabels,
+		RelationManagers:         tabs,
+		RelationManagersCombined: pg.isCombined(),
+	}, lazy)
 }
 
 // optionLabels returns the labels of the records that record's

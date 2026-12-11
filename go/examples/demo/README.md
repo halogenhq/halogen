@@ -9,12 +9,12 @@ It is a nested module that uses the module in this repository (`replace halogenh
 | Path | Contents |
 |---|---|
 | `bootstrap/app.go` | The application: SQLite or PostgreSQL, the migrations, the seed, and the packages, which are the React renderer and the admin panel |
-| `models` | The whole domain, as the Rust edition's models and enums: the staff (`User` with its `Role`, the titles each works for, and the language and time zone each reads the panel in) and the titles (`Publication`); the newsroom's `Category`, `Tag`, `Post` (whose hooks keep its slug in step with its headline, and whose `Stage` and `Visibility` label, color and describe themselves) and `Comment`; the events desk's `Venue`, `Meetup` and `AgendaItem`; the audience desk's `Subscriber` and `Issue`; the `Setting` row, the website's `Redirect` and the lists' `SavedView`. `Slug` writes a slug the way Laravel's `Str::slug` does |
-| `policies` | What each `Role` may do in the panel: with the posts and their publishing, the sections and the tags, and with the post form's fields, as the Rust edition's policies say it |
+| `models` | The whole domain, as the Rust edition's models and enums: the staff (`User` with its `Role`, the titles each works for, the posts each writes and reviews, and the language and time zone each reads the panel in) and the titles (`Publication`); the newsroom's `Category`, `Tag`, `Post` (whose hooks keep its slug in step with its headline and leave its reviewer to an editor, and whose `Stage` and `Visibility` label, color and describe themselves) and `Comment`; the events desk's `Venue`, `Meetup` and `AgendaItem`; the audience desk's `Subscriber` and `Issue`; the `Setting` row, the website's `Redirect` and the lists' `SavedView`. `Slug` writes a slug the way Laravel's `Str::slug` does |
+| `policies` | What each `Role` may do in the panel: with the posts and their publishing, the sections, the tags and the staff, and with the post form's fields, as the Rust edition's policies say it |
 | `database/migrations` | Every table of the Rust edition, in its order and with its indexes: the domain's tables, the framework's sessions, cache, queue and workflow tables, Halogen's activity log, notifications, saved views, imported rows, collaborative drafts and discussions, and the search indexes on each engine |
 | `database/seeders` | The seed: the Rust edition's rows in its order, with dates at fixed offsets from the day it runs |
-| `admin` | The admin panel at `/admin`, with each title's pages under its slug, such as `/admin/forge`, its Vietnamese messages in `admin/lang/halogen/vi.json`, the same file as the Rust edition's, and the posts with their actions, the sections and the tags |
-| `tests` | The test client on the seed, with the fixed application key that the seed's encrypted columns decrypt under; the HTTP cases' runner in `tests/conformance`; the smoke tests of the resources in `tests/smoke`; and the feature tests by area, in `tests/panel`, `tests/posts`, `tests/taxonomy` and `tests/audience` |
+| `admin` | The admin panel at `/admin`, with each title's pages under its slug, such as `/admin/forge`, its Vietnamese messages in `admin/lang/halogen/vi.json`, the same file as the Rust edition's, and the posts with their actions, the sections, the tags, and the staff with the posts each writes and reviews |
+| `tests` | The test client on the seed, with the fixed application key that the seed's encrypted columns decrypt under; the HTTP cases' runner in `tests/conformance`; the smoke tests of the resources in `tests/smoke`; and the feature tests by area, in `tests/panel`, `tests/posts`, `tests/taxonomy`, `tests/staff` and `tests/audience` |
 
 ## Logins
 
@@ -61,6 +61,7 @@ The feature tests sit in the area where their feature lives:
 - `tests/posts` reads the post form's layout, its defaults, its rules and its tags, as a contributor and as an editor or an admin. It saves posts with their tags: the write events that name the tags, a save that the post's hooks refuse, which links nothing, and two saves from one version that change only the tags. Two of those saves run on a panel that the test adds beside the admin panel, without the panel's transactions and with a post's `updated_at` as its version, as a hostile configuration and a race need.
 - `tests/posts` also runs the posts' actions through `halogentest`'s action calls and assertions: Publish from the version that the edit page showed, which a save since then refuses; the rows that offer Publish and Publish selected to an editor and hide them from a contributor; and Publish selected's outcome on each selected post. Each run's action event is asserted on Laravel's event fake.
 - `tests/taxonomy` creates sections whose names the top-level ones keep to themselves, with their accents, and moves sections in their tree, which refuses a section under itself at any depth.
+- `tests/staff` runs the managers under a staff record through `halogentest.RelationManager` and reads their tables with `halogentest.ReadRelationManager`: the Posts tab, which loads its table when it shows and pages without counting, where a writer creates, edits and deletes their posts; a staff record that the user may not update, whose managers refuse every request; the Reviews tab, which keeps to the posts resource's scope, so that an author neither releases nor assigns a post outside it, and where only an editor assigns and releases reviews; the View page's read-only tables; and the tabs' badges, which load after the page shows.
 - `tests/audience` saves an issue whose send races the save, which finds the issue locked once it holds its row. It runs on a panel of contested issues that the test adds, as a race needs.
 
 ## Coverage map
@@ -75,6 +76,7 @@ The feature tests sit in the area where their feature lives:
 | Laravel's slug rule | `models.Slug`, used by the seed and the post's hooks | `str.Slug` splits a word at an apostrophe or a dot, where `Str::slug` drops them (LG14) |
 | Encrypted columns under a fixed test key | `models.User`'s second factor, `tests.New` | A seeded copy left by an earlier run still decrypts in the next one |
 | Discussions' rows keyed by their moment | `database/seeders/newsroom.go`, `audience.go` | The review and planning threads keep the Rust edition's ULIDs |
+| A model hook that reads the acting user (`auth.ID`, then `auth.User`) and refuses the write with the policy's words, while the seed, which acts as no one, writes freely | `models.Post`'s `Creating` and `Updating`, which leave a post's reviewer to an editor; `tests/staff` | Writers see who reviews their post but never choose, through any form or manager |
 
 ### The panel
 
@@ -90,8 +92,10 @@ The feature tests sit in the area where their feature lives:
 | `DatabaseTransactions()` | The panel; `tests/posts` | Every write and every action's run commits with its hooks, its tags and its events, or not at all |
 | Tenants: each title's pages under its slug, the titles a staff member works for, every title for an admin, and the first title they joined as the one the panel opens | `admin/panel.go`, `models.User`'s `Tenants`, `CanAccessTenant` and `DefaultTenant` | The publisher runs two titles, and a writer for one never reaches the other |
 | Records owned by their title | `admin/posts.go`, `admin/categories.go`, `admin/tags.go` (`TenantOwnershipRelationship` on `publication_id`) | Each title has its own posts, sections and tags |
+| Records shared by every title (`WithoutTenantScope`) | `admin/staff.go` | The publisher's staff work across its titles, so a staff member has one record whichever title the panel shows |
 | Simple resources, created and edited in the list's modal | `admin/tags.go`, `admin/categories.go` | A tag is a name and its hashtag, and a section is a name, its slug, its parent and its accent, so neither needs a page of its own |
-| A record title attribute (`RecordTitleAttribute`) | the sections' and the tags' names | Editors call a section or a tag by its name, so its card and its messages do too |
+| A record title attribute (`RecordTitleAttribute`) | the sections', the tags' and the staff's names | Editors call a section, a tag or a colleague by name, so its card and its messages do too |
+| A resource's own slug and labels (`Slug`, `ModelLabel`, `PluralModelLabel`, `NavigationLabel`) | the staff, at `/staff`, each a "staff member" | The magazine speaks of its staff, never of users |
 | Unique fields, unique within the title | the tag's name and handle, the section's slug | Two tags with one name, or two sections at one URL, would confuse the title's website, and another title may use the same words |
 | A unique rule over the rows that a callback keeps, with its own message (`UniqueWhere`, `ValidationMessage(form.RuleKindUnique, ..)`) | the section's name, unique among the top-level sections; `tests/taxonomy` | News › Releases and Events › Releases share a name, and two top-level sections may not |
 | A field derived from another, with its own rules | the tag's handle, from its name in lowercase, `alpha_num`; the section's slug, from its name, with its pattern and `NotOneOf` the website's reserved paths; the post's SEO title, a copy of its headline until edited | Editors paste the handle as a hashtag, the slug is the section's URL, and the SEO title follows the headline unless an editor writes one for search engines |
@@ -99,8 +103,12 @@ The feature tests sit in the area where their feature lives:
 | A tree select of the record's own model that leaves the record out with the records under it (`NewTreeSelect`, `IgnoreRecord`), and the save's check, with the tree's rows locked, that refuses the record and any record under it | the section's parent; `tests/taxonomy` | Sections nest, and a section under itself, however deep, would close a loop out of the tree that two editors moving sections at once could otherwise make |
 | `ColorPicker`, `Swatches` | the section's accent; `tests/taxonomy` | The section's accent on the website, picked from the theme's palette or typed, and refused unless it is a hex color |
 | A copyable column with a prefix | the tags' handle, `#` | Editors copy the hashtag into a social post |
-| A count column, sortable by the count (`NewCountTextColumn`, with `PostsCount` tagged `model:"count"`) | the tags' and the sections' Posts | An editor sees which topics and sections hold the most posts, and which sit empty |
+| A count column, sortable by the count (`NewCountTextColumn`, with `PostsCount` tagged `model:"count"`) | the tags', the sections' and the staff's Posts | An editor sees which topics and sections hold the most posts, and which sit empty, and which colleagues write the most |
+| A badge column with its values' labels (`Badge`, `Labels`) | the staff's role | A role reads as the masthead names it |
 | The posts' query scope | `admin/posts.go` (`QueryFunc`) | A writer reaches only their own posts, and anyone else's post is a 404 to them |
+| The staff's query scope, and a policy whose every denial says why | `admin/staff.go` (`QueryFunc`), `policies/staff.go` | A writer reaches their own record alone, a moderator has no staff list, and an editor edits anyone but an admin |
+| A create that the policy refuses everyone | the staff, `policies.InviteStaff` | Staff join by an invitation that sets their own password, which the Go edition doesn't send yet, so no one adds a colleague from the panel |
+| A delete that a hook refuses with a conflict's message (`BeforeDelete`) | the staff's `handedOver` | A staff member's posts go with them, so their posts are handed over first |
 | Hooks after a create and a save (`AfterCreate`, `AfterSave`), whose refusal rolls the write back | the post's `uniqueSlug`; `tests/posts` | The post's model hooks derive its slug from its headline as they write, so only the saved post tells whether another post of the title has the address |
 | A form locked for a reason (`FormLockedFunc`), checked again on the record that the save reads with its row locked | the contested issues of `tests/audience`, a race fixture, until the issues resource places it | A send that races a save finds the issue locked before the save writes over a sent issue |
 | A default sort of two levels (`DefaultSortBy`, `NewSort`) | the posts, by stage, then the newest published | An editor reads the list in the workflow's stages, the latest first within each |
@@ -123,6 +131,17 @@ The feature tests sit in the area where their feature lives:
 | A group of actions in a row's menu (`action.NewActionGroup`) | Open original, Edit and Delete on each post's row | The rarer actions stay a click away, beside the row's Publish |
 | The built-in Edit, View, Delete and bulk Delete (`action.NewEditAction`, `NewViewAction`, `NewDeleteAction`, `NewDeleteBulkAction`), authorized by the resource's policy | The posts' rows, toolbar and pages (`policies.DeletePost`) | A writer deletes an unpublished post of their own, and an editor any unpublished post |
 | A form action in a section's header that sets fields of the form's state (`action.NewFormAction`, `Section.HeaderActions`, `form.State.Set`) | Publish now, beside the post form's Publishing heading | An author or an editor turns Published on and dates it now in one click, and the save publishes the post |
+
+### The staff's relation managers
+
+| Feature | Place | Why it belongs there |
+|---|---|---|
+| A relation manager per relation, as a tab under the owner's edit page (`halogen.NewRelationManager`, `Resource.RelationManagers`), whose table loads when its tab shows, through a partial reload of its own prop, or with the page when a link opens the tab (`?relation=posts`), its state under its own namespace (`posts[search]`) | `admin/staff.go`'s `StaffPosts` and `Reviews`; `tests/staff` | An editor reads a writer's work and their reviews from the writer's record, without a list of their own |
+| The owner authorized as its page authorizes it: `Update` on the edit page, `View` on the View page, whose managers only read | the staff record's tabs; the case `relation-managers/owner-policy`, `tests/staff` | An editor manages a writer's posts and reviews, never an admin's, and a viewer reads a colleague's work without changing it |
+| The related resource's scope and policy over every row, create, link and unlink, a record outside the scope refused as invalid | the Posts and Reviews tabs; the case `relation-managers/related-scope`, `tests/staff` | A staff record shows only the posts that the posts resource lets the user reach, of the title the panel shows |
+| A manager's icon, its badge counted after the page shows (`BadgeFunc`, the deferred `relationManagerBadges`) and its tab shown for the owner that a function keeps (`VisibleFunc`) | Posts, `newspaper`, with the post count, for writers and editors; Reviews, `clipboard-check`, with the drafts that await review in the warning color, "Awaiting review" | A moderator or a viewer writes nothing, so their record has no Posts tab, and an editor sees how many drafts wait on a reviewer |
+| A create from the manager that relates the record to its owner, with the manager's own form and table, paged by previous and next (`SimplePaginate`), and rows that run a host's action | Posts: headline, stage, section and tags; Edit, Publish and Delete | A post created on a writer's record is theirs, and an editor publishes it from there |
+| Associate and Dissociate on a has-many relation (`action.NewAssociateAction` with `QueryFunc`, `action.NewDissociateAction`), a manager's own label, a cursor-paged table, a relationship column and the View modal | Reviews: unpublished posts only, with their author; View and Dissociate | An editor assigns a draft to a reviewer and releases it, and a published post awaits no review |
 
 ### The post form
 
@@ -153,15 +172,20 @@ The feature tests sit in the area where their feature lives:
 These are what the Rust edition's panel has and the Go edition doesn't place yet, each with the place it lands in and the task that brings it:
 
 - **The tenant menu and the tenant's name in the shared props**: `admin/panel.go`, T70.38.
-- **Navigation without an item** (the tags, which editors curate from a post): `admin/tags.go`, T70.15.
+- **Navigation without an item** (the tags, which editors curate from a post), **and the staff's navigation icon and group**: `admin/tags.go` and `admin/staff.go`, T70.15.
 - **The Newsroom catalog** (`Catalog` with the dashboard filter's "Ngày" and the global search's details): `admin/panel.go`, with the dashboard (T70.17) and the global search (T70.33) that word them.
+- **The staff's global search** by name and email: `admin/staff.go`, T70.33.
 - **The posts' query filters and tabs** (My posts, Has comments and Reading time with its chips; All, Needs review and Scheduled, with their counts in a deferred prop), **the category filter** (preloaded, with an Uncategorized option) **and the author, category and comments columns** (`NewRelationshipTextColumn`, `NewCountTextColumn` with `CommentsCount` tagged `model:"count"`): `admin/posts.go`, T70.10, whose builders exist. The cases `lists/query-filters` and `lists/tab-counts` wait for them in `tests/conformance/known-missing.json`.
-- **The author filter** (`NewRelationshipSelectFilter` on the post's author), which needs the staff resource in the panel to scope its options: `admin/posts.go`, with the staff resource's wave of P70.
+- **The author filter** (`NewRelationshipSelectFilter` on the post's author), whose options the staff resource scopes: `admin/posts.go`, T70.10.
 - **The posts' fee column and the Writer fees widget**, which read the fee in the staff member's formatting locale: `admin/posts.go`, T70.10, and the dashboard, T70.17.
+- **The staff list's avatars, fees and average reading time** (an image column, a sum column that a policy's ability shows, and an average column with a wrapped header): `admin/staff.go`, T70.13 for the image column and T70.10 for a column's `VisibleFor` and `WrapHeader`.
+- **The staff form's vertical tabs, the role select that only an admin edits, the time zone select and the staff record's own pages** (contact details and access, in its sub-navigation): `admin/staff.go`, the layouts' and fields' tasks of P70 and T70.29.
+- **A colleague added from the staff list as an invitation** (a create that the resource replaces, as the Rust edition's `create_record`, and the invitation that sets the member's own password), so `policies.InviteStaff` refuses every create, and with it **the staff's smoke test**, which runs as a member whom the policy allows every ability: `admin/staff.go` and `tests/smoke`, with a replaced create and P51's invitations.
+- **The posts' Comments and Tags relation pages** (the post's comments, moderated from its page, and its tags, attached, detached and created with a create that reuses a tag of the same handle or name): `admin/posts.go`, with relation pages, T70.29.
 - **The reindex that every save of a post starts** (`ReindexPost`, which writes its entry in the post's history): the post's `AfterSave`, with the activity log, T70.33.
-- **The post's reviewer** (`QueryFunc` over verified staff, `SearchableColumns`, `OptionLabelFunc`, shown while the post is in review or ready), whose options need the staff resource in the panel: `admin/posts.go`, T70.5, with the staff resource's wave of P70.
+- **The post's reviewer field** (`QueryFunc` over verified staff, `SearchableColumns`, `OptionLabelFunc`, shown while the post is in review or ready), whose options the staff resource scopes: `admin/posts.go`, T70.5.
 - **A new tag from the post's tags select** (`CreateOptionForm`): `admin/posts.go`, T70.5.
-- **The posts' other actions**: Submit for review, the Editorial group's Feature and Copy category to the selected posts, Preview post, Add comment, Schedule post as Publish's extra footer action, Publish's key binding and its modal's description that names the post: `admin/posts.go`, with the rest of T70.9 (selection actions, footer actions, key bindings and a modal's description over the record). Change author waits for the staff resource's wave of P70.
+- **The posts' other actions**: Submit for review, the Editorial group's Feature and Copy category to the selected posts, Preview post, Add comment, Schedule post as Publish's extra footer action, Publish's key binding and its modal's description that names the post, and Change author over the staff: `admin/posts.go`, with the rest of T70.9 (selection actions, footer actions, key bindings and a modal's description over the record).
 - **Publish's "View post" button and the author's notification** (a toast's actions, and a database notification with its broadcast): `admin/posts.go`, T70.18.
 - **The posts' import, export and partner feed** (the list's header actions, the toolbar's export and the feed's sync): `admin/posts.go`, T70.19 and the resource actions of T70.9.
 - **The post's content** (the rich editor, its toolbar, attachments, custom blocks, mentions and collaboration): `admin/posts.go`, T70.14 and T70.37.
@@ -171,13 +195,12 @@ These are what the Rust edition's panel has and the Go edition doesn't place yet
 - **A published post without a date that goes out at once** (`MutateBeforeCreate`, `MutateBeforeSave`, `FormData`): `admin/posts.go`, T70.45.
 - **A post that opens with its reading time estimated from its word count** (`MutateBeforeFill`): `admin/posts.go`, with the post's content, T70.14.
 - **A deleted post's licensed cover leaving the private disk** (`AfterDelete`): `admin/posts.go`, with the cover, T70.13.
-- **A staff member's posts handed over before the staff member goes** (`BeforeDelete`): the staff resource, with its wave of P70.
 - **A sent issue's locked form** (`FormLockedFunc`, and an edit page with no Save while it holds): the issues resource, with its wave of P70, which takes the place of `tests/audience`'s race fixture.
 - **A live field that the server fills** (`AfterStateUpdated`, a meetup's capacity from its venue): the meetups resource, T70.42.
 - **A field's default computed for the user** (`DefaultFunc`, an issue's send time on the next Monday morning): the issues resource, T70.42.
 - **A resource that opts out of the panel's transactions** (`WithoutDatabaseTransactions`: the subscribers, whose `AfterCreate` sends the double opt-in mail, which mustn't wait on a transaction): the subscribers resource, with its wave of P70.
 - **The smoke tests of the resources to come**: `tests/smoke`, each resource with its wave of P70.
-- **The comments, staff, venues, meetups, subscribers, issues, settings and redirects resources**, with their policies: their waves of P70.
+- **The comments, venues, meetups, subscribers, issues, settings and redirects resources**, with their policies and the venues' Meetups manager: their waves of P70.
 - **The seed's media files** (avatars, the logo, covers, venue photos, slides): the rows name their paths, and the files come with uploads, T70.13.
 - **The AI tables and Bao Le's forgotten access token** (`halogen_oauth_*`, `halogen_access_tokens`): P54 and P55, after 1.0.
 
