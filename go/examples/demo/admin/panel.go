@@ -48,6 +48,10 @@ func Panel() *halogen.Panel[models.User] {
 			}
 			return *u.Timezone
 		}).
+		// A writer's covers that wait for a save stay on the private disk,
+		// and abandoned drafts can't fill the newsroom's disk.
+		FilesDisk("local").
+		MaxPendingUploadBytes(64*1024*1024).
 		Translations("vi", vi).
 		LocaleFunc(locale).
 		Resources(Posts(), Categories(), Tags(), Staff())

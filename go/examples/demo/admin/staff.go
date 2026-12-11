@@ -52,14 +52,39 @@ func Staff() *halogen.Resource[models.User, models.User] {
 				form.NewTextInput(&u.Email).Email().Required().Unique(),
 				form.NewSelect(&u.Role).EnumOptions(roles...).Required().DisabledOn(halogen.OperationEdit),
 				form.NewTextarea(&u.Bio).Rows(3).MaxLength(500).HiddenOn(halogen.OperationCreate),
+				// The website shows the portrait too, so it has a public URL.
+				// A round portrait, which the staff page and the website crop
+				// alike.
+				form.NewFileUpload(&u.Avatar).
+					Avatar().
+					CircleCropper().
+					Disk("public").
+					Directory("avatars").
+					Visibility(halogen.FileVisibilityPublic).
+					MaxSize(1024).
+					HiddenOn(halogen.OperationCreate),
 			)
 		}).
 		Table(func(u *models.User) *table.Table {
 			return table.New(
+				// The name beside it says who.
+				table.NewImageColumn(&u.Avatar).
+					Decorative().
+					Disk("public").
+					Circular().
+					ImageSize(32).
+					DefaultURL("/avatars/default.svg"),
 				table.NewTextColumn(&u.Name).Sortable().Searchable(),
 				table.NewTextColumn(&u.Email).Sortable().Searchable().Toggleable(),
 				table.NewTextColumn(&u.Role).Badge().Labels(roleLabels()...),
 				table.NewCountTextColumn(&u.Posts).Label("Posts").Sortable(),
+				table.NewSumTextColumn(&u.Posts, "fee").Label("Fees").Money("VND").
+					HeaderTooltip("What the magazine paid for their posts").
+					VisibleFor(policies.ViewFee),
+				table.NewAvgTextColumn(&u.Posts, "reading_time").Label("Average reading time").
+					WrapHeader().Numeric(1).Suffix(" min").Toggleable(),
+			).Filters(
+				table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label("Email verified"),
 			)
 		}).
 		RelationManagers(StaffPosts(), Reviews())

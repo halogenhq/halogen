@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -42,6 +43,32 @@ func bindForm(t *testing.T, build func(s *story) *form.Form) (bind.Form, error) 
 	return build(s).BindForm(probe)
 }
 
+func TestANumberThatIsntAPointerIsRequiredUnlessTheFormGivesItADefault(t *testing.T) {
+	for want, build := range map[string]func(s *story) *form.TextInput{
+		`"required":true`:  func(s *story) *form.TextInput { return form.NewTextInput(&s.Words) },
+		`"required":false`: func(s *story) *form.TextInput { return form.NewTextInput(&s.Words).Default(0) },
+		`"required":false,"requiredOn":["create","view"]`: func(s *story) *form.TextInput {
+			return form.NewTextInput(&s.Words).DisabledOn(halogen.OperationEdit)
+		},
+	} {
+		bound, err := bindForm(t, func(s *story) *form.Form { return form.New(build(s)) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := json.Marshal(bound.Schema.Components[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(got), want) {
+			t.Errorf("the input is %s, without %s", got, want)
+		}
+	}
+	empty := errorsOf(t, func(s *story) *form.Form { return form.New(form.NewTextInput(&s.Words)) }, `{"words":null}`)
+	if !slices.Equal(empty["words"], []string{"The words field is required."}) {
+		t.Errorf("an empty word count answers %v", empty)
+	}
+}
+
 func TestAToggleAndAnIntegerInputSendWhatTheirColumnsGive(t *testing.T) {
 	bound, err := bindForm(t, func(s *story) *form.Form {
 		return form.New(form.NewToggle(&s.Published), form.NewTextInput(&s.Words).MinValue(0))
@@ -54,7 +81,7 @@ func TestAToggleAndAnIntegerInputSendWhatTheirColumnsGive(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := `[{"component":"Toggle","default":false,"label":"Published","name":"published","required":false},` +
-		`{"component":"TextInput","inputMode":"numeric","label":"Words","minValue":0,"name":"words","required":false,"type":"number"}]`
+		`{"component":"TextInput","inputMode":"numeric","label":"Words","minValue":0,"name":"words","required":true,"type":"number"}]`
 	if !equalJSON(t, got, want) {
 		t.Errorf("the fields are\n%s\nnot\n%s", got, want)
 	}
@@ -253,7 +280,7 @@ func TestExpressionsFlattenTheirOperandsAndUnwrapADoubleNot(t *testing.T) {
 		published := form.Field(&s.Published).IsTrue()
 		return form.New(
 			form.NewTextInput(&s.Title).VisibleWhen(published.And(form.Field(&s.Words).Gt(10)).And(form.Field(&s.Status).Eq("draft"))),
-			form.NewTextInput(&s.Status).HiddenWhen(form.Field(&s.Title).Blank().Not()),
+			form.NewTextInput(&s.Status).HiddenWhen(form.Field(&s.PublishedAt).Blank().Not()),
 		)
 	})
 	if err != nil {
@@ -304,5 +331,46 @@ func TestADefaultFuncIsAValueOfItsColumnAndTheOnlyDefault(t *testing.T) {
 		if _, err := bindForm(t, build); err == nil {
 			t.Error("a default that isn't the column's, or a second one, binds")
 		}
+	}
+}
+
+func TestAFormRefusesExpressionsThatHideOrDisableTheirFieldsInACycle(t *testing.T) {
+	for want, build := range map[string]func(s *story) *form.Form{
+		"(title → title)": func(s *story) *form.Form {
+			return form.New(form.NewTextInput(&s.Title).DisabledWhen(form.Field(&s.Title).Filled()))
+		},
+		"(title → status → words → title)": func(s *story) *form.Form {
+			return form.New(
+				form.NewToggle(&s.Published),
+				form.NewTextInput(&s.Title).HiddenWhen(form.Field(&s.Published).IsTrue().And(form.Field(&s.Status).Filled())),
+				form.NewTextInput(&s.Words).VisibleWhen(form.Field(&s.Title).Filled()),
+				form.NewTextInput(&s.Status).DisabledWhen(form.Field(&s.Words).Eq(0).Not()),
+			)
+		},
+		// The author isn't a field, so only the words it compares with close
+		// the cycle.
+		"(words → author_id → words)": func(s *story) *form.Form {
+			return form.New(
+				form.NewTextInput(&s.Words).HiddenWhen(form.Field(&s.ID).GtField(form.Field(&s.AuthorID))),
+				form.NewTextInput(&s.AuthorID).DisabledWhen(form.Field(&s.ID).LteField(form.Field(&s.Words))),
+			)
+		},
+	} {
+		if _, err := bindForm(t, build); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the error doesn't say %s: %v", want, err)
+		}
+	}
+
+	_, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewToggle(&s.Published).DisabledWhen(form.Field(&s.Title).Eq("locked")),
+			form.NewDateTimePicker(&s.PublishedAt).VisibleWhen(form.Field(&s.Published).IsTrue()),
+			form.NewTextInput(&s.Title).
+				RequiredWhen(form.Field(&s.Title).Filled().Or(form.Field(&s.PublishedAt).Filled())).
+				VisibleWhen(form.Field(&s.Status).Filled()),
+		)
+	})
+	if err != nil {
+		t.Errorf("RequiredWhen doesn't change a value, and a name that isn't a field reads as null: %v", err)
 	}
 }

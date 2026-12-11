@@ -73,6 +73,9 @@ type Select struct {
 	suffixIcon         schema.Icon
 	searchDebounce     time.Duration
 	messages           map[string]string
+	processing         int
+	createOptionForm   bool
+	editOptionForm     bool
 }
 
 // decorator gives a relationship's option more of its record, such as its
@@ -108,7 +111,7 @@ type selectSource struct {
 //
 //	form.NewSelect(&p.Status).Options(form.Option("draft", "Draft"), form.Option("published", "Published"))
 func NewSelect[V any](field *V) *Select {
-	s := &Select{}
+	s := &Select{processing: maxItemsForProcessing}
 	s.field = newField(s, field)
 
 	return s
@@ -199,6 +202,43 @@ func (s *Select) MaxItems(count int) *Select {
 	return s
 }
 
+// MaxItemsForProcessing refuses a request that chooses more than count
+// options before any other rule reads them, in place of 500. It caps a
+// select that chooses several.
+func (s *Select) MaxItemsForProcessing(count int) *Select {
+	s.processing = count
+
+	return s
+}
+
+// WithoutMaxItemsForProcessing reads a request however many options it
+// chooses.
+func (s *Select) WithoutMaxItemsForProcessing() *Select {
+	s.processing = 0
+
+	return s
+}
+
+// CreateOptionForm lets the user create a record to choose in a modal,
+// through the form of the related model's resource in the panel, under its
+// policy, validation and hooks, for a user whom that resource lets list and
+// create its records and who may change the select. It takes a
+// relationship select.
+func (s *Select) CreateOptionForm() *Select {
+	s.createOptionForm = true
+
+	return s
+}
+
+// EditOptionForm lets the user edit the chosen record in a modal, through
+// the form of the related model's resource, which must let them update it.
+// It takes a select of one relationship's record.
+func (s *Select) EditOptionForm() *Select {
+	s.editOptionForm = true
+
+	return s
+}
+
 // Relationship chooses a record of the model that relation, a pointer to
 // the probe's field of a belongs-to relationship, points to, shown by its
 // titleColumn, and writes its key to the field's column, the relationship's
@@ -253,7 +293,7 @@ func (s *Select) Relationship[R any](relation **R, titleColumn string) *Select {
 // The options come from the field-options endpoint, within the scope of the
 // related model's resource in the panel, and a write chooses among them.
 func NewBelongsToManySelect[R any](relation *[]R, titleColumn string) *Select {
-	s := &Select{multiple: true, titleColumn: titleColumn}
+	s := &Select{multiple: true, titleColumn: titleColumn, processing: maxItemsForProcessing}
 	s.field = newField(s, relation)
 	s.link = func(probe *bind.Probe) (linked, error) {
 		choices, err := choicesOf[R](s, titleColumn)
@@ -575,9 +615,19 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		}
 	}
 
+	if (s.createOptionForm || s.editOptionForm) && s.relationship == nil && s.link == nil {
+		problems = append(problems, fmt.Errorf("the %s select has an option form, which creates or edits a related record: call Relationship", column.Column))
+	}
+	if s.editOptionForm && s.multiple {
+		problems = append(problems, fmt.Errorf("the %s select chooses several records, whose EditOptionForm can't tell which to edit: keep CreateOptionForm", column.Column))
+	}
+
 	var own []validation.Rule
 	switch {
 	case s.multiple:
+		if s.processing > 0 {
+			own = append(own, itemsCap{max: s.processing})
+		}
 		own = append(own, rule.List)
 		if s.minItems > 0 {
 			own = append(own, rule.Min(s.minItems))
@@ -661,6 +711,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	if s.narrow != nil {
 		input.NarrowsFor = s.narrow.user
 	}
+	input.OptionForms = bind.OptionForms{Create: s.createOptionForm, Edit: s.editOptionForm}
 	if s.link != nil {
 		input = link.input(input)
 		input.Holds = link.records.Holds

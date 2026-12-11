@@ -61,12 +61,17 @@ func (r *Resource[M, U]) Store(req *web.Request) (any, error) {
 }
 
 // store creates a record of the request's input.
-func (r *Resource[M, U]) store(req *web.Request) (any, error) {
+func (r *Resource[M, U]) store(req *web.Request) (_ any, err error) {
 	record := new(M)
 	written, err := r.validate(req, OperationCreate, nil)
 	if err != nil {
 		return nil, err
 	}
+	stored, err := r.storeFiles(req, &written, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = stored.settle(req, err) }()
 	if err := r.fillOnCreate(req, &written); err != nil {
 		return nil, err
 	}
@@ -228,11 +233,16 @@ func (r *Resource[M, U]) checkFormLock(ctx context.Context, record *M) error {
 }
 
 // update writes the form's fields to record.
-func (r *Resource[M, U]) update(req *web.Request, record *M) error {
+func (r *Resource[M, U]) update(req *web.Request, record *M) (err error) {
 	written, err := r.validate(req, OperationEdit, record)
 	if err != nil {
 		return err
 	}
+	stored, err := r.storeFiles(req, &written, record)
+	if err != nil {
+		return err
+	}
+	defer func() { err = stored.settle(req, err) }()
 	if r.mutateBeforeSave != nil {
 		data := r.formData(&written, OperationEdit)
 		if err := r.mutateBeforeSave(req, data, record); err != nil {

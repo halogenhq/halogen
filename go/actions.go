@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"slices"
 	"sync"
 
 	"halogenhq.dev/halogen/i18n"
@@ -104,6 +105,12 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 				problems = append(problems, fmt.Errorf("its %s actions hold the %s action twice: show it once", what[place], action.Schema.Name))
 			}
 			seen[action.Schema.Name] = true
+		}
+	}
+	records := bind.Actions(r.actions.bound[placeRecord])
+	for _, name := range r.list.ClickActions {
+		if !slices.ContainsFunc(records, func(action *bind.Action) bool { return action.Schema.Name == name }) {
+			problems = append(problems, fmt.Errorf("its table's column runs the %s action on a click, which isn't among its RecordActions", name))
 		}
 	}
 	r.actions.form = form.Actions

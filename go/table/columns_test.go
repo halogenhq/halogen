@@ -3,11 +3,14 @@ package table_test
 import (
 	"context"
 	"encoding/json/v2"
+	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/date"
 
 	"halogenhq.dev/halogen/form"
@@ -125,6 +128,34 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 		"a poll of a millisecond": {
 			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Title)).Poll(time.Millisecond) },
 			"more often than once a second",
+		},
+		"bullets of text": {
+			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Title).Bulleted()) },
+			"a list's, can't show",
+		},
+		"Markdown of a number": {
+			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Words).Markdown()) },
+			"a text's, can't show",
+		},
+		"a date style of text": {
+			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Title).DateTimeTooltip()) },
+			"are a date's",
+		},
+		"wrapped icons of one value": {
+			func(s *story) *table.Table {
+				return table.New(table.NewIconColumn(&s.Featured).Boolean().Wrap())
+			},
+			"holds one value, whose icon Wrap can't wrap",
+		},
+		"a cell's function over another model": {
+			func(s *story) *table.Table {
+				return table.New(table.NewTextColumn(&s.Title).TooltipFunc(func(*writer) string { return "" }))
+			},
+			"the title column's functions take a *writer, but the table lists story",
+		},
+		"a locale that isn't one": {
+			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Fee).Compact().Locale("vi_VN")) },
+			`"vi_VN" isn't a BCP 47 language tag`,
 		},
 	}
 	for name, test := range tests {
@@ -277,3 +308,69 @@ func TestACountColumnRefusesWhatItCantShow(t *testing.T) {
 		t.Errorf("an unsortable count under a cursor fails with %v", err)
 	}
 }
+
+func TestAHiddenColumnLeavesTheTableWithItsFilters(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(
+			table.NewTextColumn(&s.Title).Searchable(),
+			table.NewTextColumn(&s.Status).Hidden(),
+		).Filters(
+			table.NewSelectFilter(&s.Status).Options(form.Option("draft", "Draft")),
+			table.NewTernaryFilter(&s.Featured).Name("pinned").AlwaysVisible(),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bound.Schema.Columns) != 1 {
+		t.Errorf("the table shows %d columns, not the title alone", len(bound.Schema.Columns))
+	}
+	if len(bound.Filters) != 1 || bound.Filters[0].Name != "pinned" {
+		t.Fatalf("the table's filters are %v, not the featured filter alone, named pinned", bound.Filters)
+	}
+	filter, err := json.Marshal(bound.Schema.Filters[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"component":"TernaryFilter","label":"Featured","name":"pinned","alwaysOn":true}`; string(filter) != want {
+		t.Errorf("the filter's schema is %s, not %s", filter, want)
+	}
+}
+
+func TestAColumnShownToSomeUsersLeavesTheListOfTheOthers(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(
+			table.NewTextColumn(&s.Title).Searchable(),
+			table.NewTextColumn(&s.Fee).Sortable().Searchable().VisibleFor(func() auth.Ability[member] {
+				return func(_ context.Context, user *member) error { return auth.Allow(user.Admin) }
+			}),
+		).Filters(table.NewTernaryFilter(&s.Fee))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, withheld, err := bound.For(auth.WithUser(context.Background(), &member{ID: 2}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(withheld, []string{"fee"}) || slices.Contains(list.Sortable, "fee") || slices.Contains(list.Searchable, "fee") || len(list.Filters) != 0 {
+		t.Errorf("the editor's list withholds %v, sorts by %v, searches %v and filters by %v", withheld, list.Sortable, list.Searchable, list.Filters)
+	}
+	if declared := bind.Withhold(bound.Schema, withheld, list.Filters); len(declared.Columns) != 1 || len(declared.Filters) != 0 {
+		t.Errorf("the editor's table has %d columns and %d filters, not the title alone", len(declared.Columns), len(declared.Filters))
+	}
+	if list, withheld, err := bound.For(auth.WithUser(context.Background(), &member{ID: 1, Admin: true})); err != nil || withheld != nil || list != &bound {
+		t.Errorf("an admin's list withholds %v (%v)", withheld, err)
+	}
+}
+
+// member is a user of the panel, whom the fee's ability shows it to when
+// they are an admin.
+type member struct {
+	ID    int64
+	Admin bool
+}
+
+func (m member) AuthIdentifier() string    { return fmt.Sprint(m.ID) }
+func (m member) AuthPassword() string      { return "" }
+func (m member) AuthRememberToken() string { return "" }

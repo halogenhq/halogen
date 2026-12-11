@@ -15,6 +15,7 @@ import (
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
+	"github.com/yuin/goldmark/renderer/html"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
 )
@@ -25,6 +26,9 @@ const rel = "noopener noreferrer nofollow"
 var renderer = goldmark.New(
 	goldmark.WithExtensions(extension.Strikethrough),
 	goldmark.WithParserOptions(parser.WithASTTransformers(util.Prioritized(links{}, 100))),
+	// Raw HTML passes to the policy, which keeps what is safe, as CommonMark
+	// and Rust's renderer have it.
+	goldmark.WithRendererOptions(html.WithUnsafe()),
 )
 
 var policy = func() *bluemonday.Policy {
@@ -62,5 +66,11 @@ func HTML(source string) string {
 		}
 	}
 
+	return policy.Sanitize(html)
+}
+
+// Sanitize returns html with only what the policy keeps, as HTML keeps it
+// of rendered Markdown.
+func Sanitize(html string) string {
 	return policy.Sanitize(html)
 }

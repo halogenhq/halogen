@@ -659,6 +659,11 @@ func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) 
 	if declared.Table, err = bind.AdjustTable(ctx, r.list.Adjustments, declared.Table); err != nil {
 		return schema.Resource{}, err
 	}
+	list, withheld, err := r.list.For(ctx)
+	if err != nil {
+		return schema.Resource{}, err
+	}
+	declared.Table = bind.Withhold(declared.Table, withheld, list.Filters)
 	declared.Form, err = r.formFor(ctx, access)
 
 	return declared, err
@@ -671,8 +676,11 @@ func (r *Resource[M, U]) formFor(ctx context.Context, access bind.Access) (schem
 	if err != nil {
 		return schema.Form{}, err
 	}
+	if form, err = bind.Defaults(ctx, r.inputs, access.Form(form)); err != nil {
+		return schema.Form{}, err
+	}
 
-	return bind.Defaults(ctx, r.inputs, access.Form(form))
+	return r.grantOptionForms(ctx, access, form)
 }
 
 // lockedForm returns the form of record's edit page for the user on ctx
@@ -775,11 +783,17 @@ func (r *Resource[M, U]) Query(req *web.Request) schema.TableQuery {
 // holds the same records each time, each with its route key and what the
 // table's columns show, and the chips that say what its filters keep.
 func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listing, error) {
-	builder, err := bind.List(req, r.scoped(req), &r.list, query, r.keyColumn)
+	list, withheld, err := r.list.For(req)
 	if err != nil {
 		return Listing{}, err
 	}
-	indicators, err := r.filterIndicators(req, query)
+	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
+	builder, err := bind.List(req, r.scoped(req), list, query, r.keyColumn)
+	if err != nil {
+		return Listing{}, err
+	}
+	columns := slices.DeleteFunc(slices.Clone(r.indexColumns), func(column string) bool { return slices.Contains(withheld, column) })
+	indicators, err := r.filterIndicators(req, list, query)
 	if err != nil {
 		return Listing{}, err
 	}
@@ -791,7 +805,7 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 			return Listing{}, err
 		}
 		records := &schema.CursorPaginator{}
-		rows, err := r.listed(paginator.WithQueryString(), paginator.Items(), records, &records.Data)
+		rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
 		return Listing{Records: schema.Records{Cursor: records}, Rows: rows, FilterIndicators: indicators}, err
 	case r.list.Simple:
@@ -800,7 +814,7 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 			return Listing{}, err
 		}
 		records := &schema.SimplePaginator{}
-		rows, err := r.listed(paginator.WithQueryString(), paginator.Items(), records, &records.Data)
+		rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
 		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators}, err
 	}
@@ -809,16 +823,16 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 		return Listing{}, err
 	}
 	records := &schema.Paginator{}
-	rows, err := r.listed(paginator.WithQueryString(), paginator.Items(), records, &records.Data)
+	rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
 	return Listing{Records: schema.Records{Paginator: records}, Rows: rows, FilterIndicators: indicators}, err
 }
 
 // filterIndicators returns the chips that say what query's filters keep, by
 // filter, of those that give them.
-func (r *Resource[M, U]) filterIndicators(ctx context.Context, query schema.TableQuery) (map[string][]schema.FilterIndicator, error) {
+func (r *Resource[M, U]) filterIndicators(ctx context.Context, list *bind.Table, query schema.TableQuery) (map[string][]schema.FilterIndicator, error) {
 	indicators := map[string][]schema.FilterIndicator{}
-	for _, filter := range r.list.Filters {
+	for _, filter := range list.Filters {
 		value, ok := query.Filters[filter.Name]
 		if !ok || filter.Indicators == nil {
 			continue
@@ -861,19 +875,23 @@ func (r *Resource[M, U]) TabCounts(ctx context.Context) (map[string]int64, error
 // matching returns the resource's records that query's search, filters and
 // tab match, within its scope.
 func (r *Resource[M, U]) matching(ctx context.Context, query schema.TableQuery) (*model.Builder[M], error) {
+	list, _, err := r.list.For(ctx)
+	if err != nil {
+		return nil, err
+	}
 	builder := r.scoped(ctx)
 	if query.Search != nil {
-		builder = bind.Search(ctx, builder, r.list.Searchable, r.list.SearchRelated, *query.Search)
+		builder = bind.Search(ctx, builder, list.Searchable, list.SearchRelated, *query.Search)
 	}
 
-	return bind.Narrow(ctx, builder, &r.list, query)
+	return bind.Narrow(ctx, builder, list, query)
 }
 
 // listed writes paginator, a page of items, into records, as the list's
 // records prop sends it, with each of its data, the page's records, as the
 // browser receives it, its route key and the table's columns alone, and
 // returns the items as the list's rows.
-func (r *Resource[M, U]) listed(paginator any, items []M, records any, data *[]schema.ResourceRecord) ([]any, error) {
+func (r *Resource[M, U]) listed(list *bind.Table, columns []string, paginator any, items []M, records any, data *[]schema.ResourceRecord) ([]any, error) {
 	encoded, err := json.Marshal(paginator)
 	if err != nil {
 		return nil, err
@@ -885,7 +903,7 @@ func (r *Resource[M, U]) listed(paginator any, items []M, records any, data *[]s
 		if err := toWire(record); err != nil {
 			return nil, err
 		}
-		(*data)[i] = r.list.Row(&items[i], record, r.indexColumns)
+		(*data)[i] = list.Row(&items[i], record, columns)
 	}
 	rows := make([]any, len(items))
 	for i := range items {

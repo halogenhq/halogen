@@ -65,7 +65,7 @@ func TestLaravelsRulesOverAnotherFieldNameItByItsAttribute(t *testing.T) {
 			form.NewTextInput(&s.Title).ProhibitedIf(&s.Published, true).Different(&s.Status),
 			form.NewTextInput(&s.Status).Prohibits(&s.Words).Label("Desk status"),
 			form.NewToggle(&s.Published),
-			form.NewTextInput(&s.Words).ProhibitedUnless(&s.Status, "draft"),
+			form.NewTextInput(&s.Words).ProhibitedUnless(&s.Status, "draft").Default(0),
 		)
 	}
 	for body, want := range map[string]map[string][]string{

@@ -35,6 +35,22 @@ func NewDateFilter[V any](field *V) *DateFilter {
 	return &DateFilter{filter: filter{ptr: field}}
 }
 
+// Name sets the filter's key in the query string, ?filter[name]=, in place
+// of its column's name.
+func (f *DateFilter) Name(name string) *DateFilter {
+	f.name = name
+
+	return f
+}
+
+// AlwaysVisible shows the filter whatever the user chooses, as a select
+// filter's AlwaysVisible does.
+func (f *DateFilter) AlwaysVisible() *DateFilter {
+	f.set("alwaysOn", true)
+
+	return f
+}
+
 // Label sets the filter's label in place of the one its column's name
 // gives: words, or a catalog's label, which reads in the request's locale.
 func (f *DateFilter) Label[T i18n.Words](label T) *DateFilter {
@@ -71,7 +87,8 @@ func (f *DateFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, error)
 	filter, err := f.schema("DateFilter", field.Column, cmpLabel(f.label, field))
 	withTime := f.time
 	bound := bind.Filter{
-		Name: field.Column,
+		Name:   field.Column,
+		Column: field.Column,
 		Constrain: func(ctx context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
 			text, until, ok := strings.Cut(value.Value, "..")
 			if !ok {

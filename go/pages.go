@@ -73,6 +73,9 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
+	if err := pg.imageURLs(r, &listing.Records, can); err != nil {
+		return web.Fail(err)
+	}
 	versions, err := pg.recordVersions(r, listing.Rows)
 	if err != nil {
 		return web.Fail(err)
@@ -214,6 +217,14 @@ func (pg *resourcePages[U]) recordModal(r *web.Request) *inertia.Prop {
 			return blank, err
 		}
 		blank.OptionLabels, err = pg.optionLabels(r, record)
+		if err != nil {
+			return blank, err
+		}
+		canView, err := isAllowed(pg.resource.Authorize(r, schema.RecordAbilityView, record))
+		if err != nil {
+			return blank, err
+		}
+		blank.FileURLs, err = pg.fileURLs(r, attributes, canView)
 
 		return blank, err
 	}
@@ -314,6 +325,7 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	lazy["resource"] = resourceProp
+	lazy["fileUrls"] = inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) { return pg.fileURLs(ctx, attributes, true) })
 
 	return render(pageView, schema.ResourcesViewProps{
 		Record:                   attributes,
@@ -365,6 +377,10 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	fileURLs, err := pg.fileURLs(r, attributes, canView)
+	if err != nil {
+		return web.Fail(err)
+	}
 	resourceProp, err := pg.recordSchemaProp(r, record)
 	if err != nil {
 		return web.Fail(err)
@@ -384,7 +400,7 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		HeaderWidgets:            []schema.Widget{},
 		FooterWidgets:            []schema.Widget{},
 		EntryURLs:                map[string]string{},
-		FileURLs:                 schema.FileURLs{},
+		FileURLs:                 fileURLs,
 		OptionLabels:             optionLabels,
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),

@@ -37,6 +37,7 @@ type BuiltinComponent struct {
 	ColorPicker     *ColorPicker
 	DateRangePicker *DateRangePicker
 	DateTimePicker  *DateTimePicker
+	FileUpload      *FileUpload
 	Hidden          *Hidden
 	KeyValue        *KeyValue
 	Radio           *Radio
@@ -94,6 +95,8 @@ func (b BuiltinComponent) MarshalJSONTo(enc *jsontext.Encoder) error {
 		return encodeTagged(enc, "DateRangePicker", b.DateRangePicker)
 	case b.DateTimePicker != nil:
 		return encodeTagged(enc, "DateTimePicker", b.DateTimePicker)
+	case b.FileUpload != nil:
+		return encodeTagged(enc, "FileUpload", b.FileUpload)
 	case b.Hidden != nil:
 		return encodeTagged(enc, "Hidden", b.Hidden)
 	case b.KeyValue != nil:
@@ -180,6 +183,9 @@ func (b *BuiltinComponent) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "DateTimePicker":
 		*b = BuiltinComponent{DateTimePicker: new(DateTimePicker)}
 		return decodeTagged(value, b.DateTimePicker)
+	case "FileUpload":
+		*b = BuiltinComponent{FileUpload: new(FileUpload)}
+		return decodeTagged(value, b.FileUpload)
 	case "Hidden":
 		*b = BuiltinComponent{Hidden: new(Hidden)}
 		return decodeTagged(value, b.Hidden)
@@ -272,8 +278,10 @@ func (b *BuiltinComponent) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 // BuiltinColumn is a column that Halogen ships, with typed props, which the renderer tells apart by
 // its "component". It holds one of its fields.
 type BuiltinColumn struct {
-	IconColumn *IconColumn
-	TextColumn *TextColumn
+	ColorColumn *ColorColumn
+	IconColumn  *IconColumn
+	ImageColumn *ImageColumn
+	TextColumn  *TextColumn
 }
 
 // ColumnOf converts a built-in into the open column that a table carries.
@@ -290,8 +298,12 @@ func ColumnOf(builtin BuiltinColumn) (Column, error) {
 // MarshalJSONTo writes the built-in's props with its "component".
 func (b BuiltinColumn) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch {
+	case b.ColorColumn != nil:
+		return encodeTagged(enc, "ColorColumn", b.ColorColumn)
 	case b.IconColumn != nil:
 		return encodeTagged(enc, "IconColumn", b.IconColumn)
+	case b.ImageColumn != nil:
+		return encodeTagged(enc, "ImageColumn", b.ImageColumn)
 	case b.TextColumn != nil:
 		return encodeTagged(enc, "TextColumn", b.TextColumn)
 	default:
@@ -306,9 +318,15 @@ func (b *BuiltinColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		return err
 	}
 	switch name {
+	case "ColorColumn":
+		*b = BuiltinColumn{ColorColumn: new(ColorColumn)}
+		return decodeTagged(value, b.ColorColumn)
 	case "IconColumn":
 		*b = BuiltinColumn{IconColumn: new(IconColumn)}
 		return decodeTagged(value, b.IconColumn)
+	case "ImageColumn":
+		*b = BuiltinColumn{ImageColumn: new(ImageColumn)}
+		return decodeTagged(value, b.ImageColumn)
 	case "TextColumn":
 		*b = BuiltinColumn{TextColumn: new(TextColumn)}
 		return decodeTagged(value, b.TextColumn)

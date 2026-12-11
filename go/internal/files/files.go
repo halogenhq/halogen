@@ -1,0 +1,410 @@
+// Package files is what Halogen's file fields and image columns share: the
+// disk that holds their files and the URLs that show them, the rules of each
+// upload, the token that stands for an upload until a save takes it, and the
+// directory where uploads wait.
+package files
+
+import (
+	"context"
+	"encoding/hex"
+	"fmt"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
+	"io"
+	"math"
+	"path"
+	"strings"
+	"time"
+
+	"go.laravel.com/crypt"
+	"go.laravel.com/date"
+	"go.laravel.com/storage"
+	"go.laravel.com/str"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+	_ "golang.org/x/image/bmp"
+	_ "golang.org/x/image/webp"
+
+	"halogenhq.dev/halogen/schema"
+)
+
+// TemporaryDirectory is where uploads wait on the panel's files disk until
+// a save stores them, each user's in a directory of their own.
+const TemporaryDirectory = "halogen-tmp"
+
+// UploadLifetime is how long an upload waits for a save: a token older than
+// this is stale, and the prune deletes its file.
+const UploadLifetime = 24 * time.Hour
+
+// previewLifetime is how long the signed URL of a private file lasts.
+const previewLifetime = 30 * time.Minute
+
+// The visibilities of a Storage.
+const (
+	Public  = "public"
+	Private = "private"
+)
+
+// Storage is the disk that holds a field's, a column's or an entry's files,
+// and whether their URLs are public.
+type Storage struct {
+	// Disk is the disk's name, or "" for the default disk.
+	Disk string
+	// Visibility is Public, Private, or "" for the disk's: public for the
+	// disk named public, private for any other.
+	Visibility string
+}
+
+// IsPublic reports whether the files have public URLs.
+func (s Storage) IsPublic() bool {
+	if s.Visibility != "" {
+		return s.Visibility == Public
+	}
+
+	return s.Disk == "public"
+}
+
+// Use returns the disk, in the application on each method's context.
+func (s Storage) Use(ctx context.Context) *storage.Disk {
+	if s.Disk == "" {
+		return storage.From(ctx)
+	}
+
+	return storage.Use(s.Disk)
+}
+
+// URL returns the URL of the file at path: its public URL, or for a private
+// file, a signed URL that lasts 30 minutes.
+func (s Storage) URL(ctx context.Context, path string) (string, error) {
+	disk := s.Use(ctx)
+	if s.IsPublic() {
+		return disk.URL(ctx, path)
+	}
+
+	return disk.TemporaryURL(ctx, path, previewLifetime)
+}
+
+// Upload is what a file field uploads, and where its saves store the files.
+type Upload struct {
+	Storage Storage
+	// Directory is the directory of the disk that the files go in, without
+	// slashes at its ends.
+	Directory string
+	// Multiple is whether the field holds a list of files.
+	Multiple bool
+	Rules    Rules
+	// Names is the column of the form's field that holds the names the files
+	// had on the user's computer, or "".
+	Names string
+	// FileName, when set, names a stored file after the name it had on the
+	// user's computer, in a random directory of its own.
+	FileName func(name string) string
+}
+
+// Destination returns where a save stores the upload named name on the
+// user's computer, which waits at temporary: in the field's directory, under
+// a random name of its own with the upload's extension, or with FileName,
+// under the name it gives in a random directory of its own. Each save that
+// takes an upload stores its own copy, so that two saves of one token never
+// share a file.
+func (u Upload) Destination(name, temporary string) string {
+	file := str.Random(40)
+	if u.FileName != nil {
+		file += "/" + safeName(u.FileName(safeName(name)))
+	} else if extension := path.Ext(temporary); len(extension) > 1 {
+		file += extension
+	}
+	if u.Directory == "" {
+		return file
+	}
+
+	return u.Directory + "/" + file
+}
+
+// safeName returns name as one segment of a path: its last segment, or a
+// random name when nothing of it is left.
+func safeName(name string) string {
+	name = strings.TrimSpace(name[strings.LastIndexAny(name, `/\`)+1:])
+	if name == "" || name == "." || name == ".." {
+		return str.Random(40)
+	}
+
+	return name
+}
+
+// Rules are the checks of each upload of a file field, which the upload
+// request validates the file with, and which a save checks again on the file
+// that waits for it, in case they changed since.
+type Rules struct {
+	Image             bool
+	AcceptedFileTypes []string
+	// MinSize and MaxSize are in kilobytes of 1,024 bytes, or 0 for none.
+	MinSize, MaxSize int64
+	Dimensions       schema.ImageDimensions
+	AspectRatio      *schema.AspectRatio
+}
+
+// Validation returns the rules that the upload request checks the file
+// with.
+func (r Rules) Validation() []validation.Rule {
+	var rules []validation.Rule
+	if r.Image {
+		rules = append(rules, rule.Image)
+	}
+	if len(r.AcceptedFileTypes) > 0 {
+		rules = append(rules, rule.Mimes(r.AcceptedFileTypes...))
+	}
+	if r.MinSize > 0 {
+		rules = append(rules, rule.Min(r.MinSize))
+	}
+	if r.MaxSize > 0 {
+		rules = append(rules, rule.Max(r.MaxSize))
+	}
+	if r.hasShape() {
+		rules = append(rules, shapeRule{r})
+	}
+
+	return rules
+}
+
+func (r Rules) hasShape() bool {
+	return r.AspectRatio != nil || r.Dimensions != (schema.ImageDimensions{})
+}
+
+// Problem returns why the upload that waits at path of disk no longer passes
+// the rules, as a message that names the field attribute, or "".
+func (r Rules) Problem(ctx context.Context, disk *storage.Disk, path, attribute string) (string, error) {
+	size, err := disk.Size(ctx, path)
+	if err != nil {
+		return "", err
+	}
+	var failure *validation.Failure
+	switch {
+	case r.MinSize > 0 && size < r.MinSize*1024:
+		failure = &validation.Failure{Message: "The :attribute field must be at least :min kilobytes.", Replace: map[string]string{"min": fmt.Sprint(r.MinSize)}}
+	case r.MaxSize > 0 && size > r.MaxSize*1024:
+		failure = &validation.Failure{Message: "The :attribute field must not be greater than :max kilobytes.", Replace: map[string]string{"max": fmt.Sprint(r.MaxSize)}}
+	case r.hasShape():
+		file, err := disk.ReadStream(ctx, path)
+		if err != nil {
+			return "", err
+		}
+		failure = r.shapeProblem(file)
+		if err := file.Close(); err != nil {
+			return "", err
+		}
+	}
+	if failure == nil {
+		return "", nil
+	}
+	message := strings.ReplaceAll(failure.Message, ":attribute", attribute)
+	for name, value := range failure.Replace {
+		message = strings.ReplaceAll(message, ":"+name, value)
+	}
+
+	return message, nil
+}
+
+// shapeProblem returns why the image that file holds is out of the rules'
+// bounds, or nil.
+func (r Rules) shapeProblem(file io.Reader) *validation.Failure {
+	config, _, err := image.DecodeConfig(file)
+	if err != nil {
+		return &validation.Failure{Rule: "image", Message: "The :attribute field must be an image."}
+	}
+	width, height := int64(config.Width), int64(config.Height)
+	pixels := func(message string, bound int64) *validation.Failure {
+		return &validation.Failure{Rule: "dimensions", Message: message, Replace: map[string]string{"pixels": fmt.Sprint(bound)}}
+	}
+	bounds := r.Dimensions
+	switch {
+	case bounds.MinWidth != nil && width < *bounds.MinWidth:
+		return pixels("The :attribute field must be at least :pixels pixels wide.", *bounds.MinWidth)
+	case bounds.MaxWidth != nil && width > *bounds.MaxWidth:
+		return pixels("The :attribute field must be at most :pixels pixels wide.", *bounds.MaxWidth)
+	case bounds.MinHeight != nil && height < *bounds.MinHeight:
+		return pixels("The :attribute field must be at least :pixels pixels tall.", *bounds.MinHeight)
+	case bounds.MaxHeight != nil && height > *bounds.MaxHeight:
+		return pixels("The :attribute field must be at most :pixels pixels tall.", *bounds.MaxHeight)
+	}
+	ratio := r.AspectRatio
+	if ratio == nil || ratio.Height == 0 {
+		return nil
+	}
+	// Laravel's dimensions rule allows an image a pixel of rounding.
+	wanted := float64(ratio.Width) / float64(ratio.Height)
+	tolerance := 1 / (float64(min(width, height)) + 1)
+	if math.Abs(wanted-float64(width)/float64(max(height, 1))) > tolerance {
+		return &validation.Failure{
+			Rule:    "dimensions",
+			Message: "The :attribute field must have an aspect ratio of :ratio.",
+			Replace: map[string]string{"ratio": fmt.Sprintf("%d:%d", ratio.Width, ratio.Height)},
+		}
+	}
+
+	return nil
+}
+
+// shapeRule checks an uploaded image's width, height and shape.
+type shapeRule struct {
+	rules Rules
+}
+
+// Validate checks the field's file, when it holds one.
+func (s shapeRule) Validate(_ context.Context, field validation.Field) error {
+	file, ok := field.File()
+	if !ok {
+		return nil
+	}
+	reader, err := file.Open()
+	if err != nil {
+		return err
+	}
+	failure := s.rules.shapeProblem(reader)
+	if err := reader.Close(); err != nil {
+		return err
+	}
+	if failure != nil {
+		return failure
+	}
+
+	return nil
+}
+
+// Target is the form whose save, or the modal whose run, takes an upload's
+// token. A token binds to its target and to its field's path within it, so
+// that a token uploaded for a lenient field, or for an action's modal, never
+// fills another field.
+type Target string
+
+// ResourceTarget is a resource's create or edit form.
+func ResourceTarget(slug string) Target {
+	return Target("resource:" + slug)
+}
+
+// ResourceActionTarget is the modal of one of a resource's actions.
+func ResourceActionTarget(slug, action string) Target {
+	return Target("resource:" + slug + ":action:" + action)
+}
+
+// PageTarget is a schema page's form.
+func PageTarget(slug string) Target {
+	return Target("page:" + slug)
+}
+
+// PageActionTarget is the modal of one of a schema page's header actions.
+func PageActionTarget(slug, action string) Target {
+	return Target("page:" + slug + ":action:" + action)
+}
+
+// Binding returns what a token for the field at path binds to. A field
+// within a repeater's items or a builder's blocks is named by the path of
+// its field without the items' indexes, as speakers.headshot.
+func (t Target) Binding(path string) string {
+	return string(t) + ":field:" + path
+}
+
+// Token is what an upload's token holds, encrypted with the application's
+// key: the files disk and the path where the upload waits, what it binds to,
+// the name it had on the user's computer, the session whose saves take it,
+// by its CSRF token, and until when, in Unix seconds.
+type Token struct {
+	Disk    string `json:"disk"`
+	Path    string `json:"path"`
+	Binding string `json:"binding"`
+	Name    string `json:"name"`
+	Session string `json:"session"`
+	Expires int64  `json:"expires"`
+}
+
+// Owner returns the directory of TemporaryDirectory that holds the uploads
+// of the user whose auth identifier is id.
+func Owner(id string) string {
+	return hex.EncodeToString([]byte(id))
+}
+
+// Keep keeps upload, which the user owner uploaded for binding in the session
+// whose CSRF token is session, in that user's directory of the files disk
+// until a save stores it, and returns the token that the form submits in its
+// place.
+func Keep(ctx context.Context, files Storage, owner, binding, session string, upload *web.Upload) (string, error) {
+	waiting, err := upload.Store(ctx, files.Use(ctx), TemporaryDirectory+"/"+owner)
+	if err != nil {
+		return "", err
+	}
+
+	return crypt.Encrypt(ctx, Token{
+		Disk:    files.Disk,
+		Path:    waiting,
+		Binding: binding,
+		Name:    upload.Name,
+		Session: session,
+		Expires: date.Now(ctx).Add(UploadLifetime).Unix(),
+	})
+}
+
+// Read returns the token that value is, or false when it is none, such as a
+// stored path.
+func Read(ctx context.Context, value string) (Token, bool) {
+	token, err := crypt.Decrypt[Token](ctx, value)
+
+	return token, err == nil && token.Path != ""
+}
+
+// PendingBytes returns the bytes of the uploads of the user owner on the
+// files disk that no save has taken yet, and that are still within their
+// day.
+func PendingBytes(ctx context.Context, files Storage, owner string) (int64, error) {
+	disk := files.Use(ctx)
+	cutoff := date.Now(ctx).Add(-UploadLifetime)
+	var total int64
+	for path, err := range disk.Files(ctx, TemporaryDirectory+"/"+owner) {
+		if err != nil {
+			return 0, err
+		}
+		modified, err := disk.LastModified(ctx, path)
+		if err != nil {
+			return 0, err
+		}
+		if modified.Before(cutoff) {
+			continue
+		}
+		size, err := disk.Size(ctx, path)
+		if err != nil {
+			return 0, err
+		}
+		total += size
+	}
+
+	return total, nil
+}
+
+// Prune deletes the uploads on the files disk that no save took within
+// their day, and returns how many it deleted.
+func Prune(ctx context.Context, files Storage) (int, error) {
+	disk := files.Use(ctx)
+	cutoff := date.Now(ctx).Add(-UploadLifetime)
+	var stale []string
+	for path, err := range disk.AllFiles(ctx, TemporaryDirectory) {
+		if err != nil {
+			return 0, err
+		}
+		modified, err := disk.LastModified(ctx, path)
+		if err != nil {
+			return 0, err
+		}
+		if modified.Before(cutoff) {
+			stale = append(stale, path)
+		}
+	}
+	for _, path := range stale {
+		if err := disk.Delete(ctx, path); err != nil {
+			return 0, err
+		}
+	}
+
+	return len(stale), nil
+}

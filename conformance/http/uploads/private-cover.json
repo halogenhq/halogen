@@ -1,0 +1,33 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A licensed cover sits on the private disk: an editor who may view the post gets a signed URL for it, and the contributor who wrote the post, whom the policy keeps from viewing posts, edits it without one and lists it without its image.",
+    "persona": "contributor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/22/edit", "persona": "editor" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": { "id": 22, "cover": "covers/postgres-tuning.jpg", "$etc": true },
+                    "canView": true,
+                    "fileUrls": { "cover": { "covers/postgres-tuning.jpg": "$any" } },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/22/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": { "id": 22, "cover": "covers/postgres-tuning.jpg", "$etc": true },
+                    "canView": false,
+                    "fileUrls": {},
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

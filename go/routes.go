@@ -18,7 +18,8 @@ import (
 // form's action on the server, form-state for the one that runs a live
 // field's AfterStateUpdated, fields.options and filters.options for the
 // endpoints of the options that a form's select or a table's filter loads,
-// and relations.<verb> for a record's relation managers' endpoints.
+// relations.<verb> for a record's relation managers' endpoints, and the
+// panel's uploads, for the endpoint that keeps a file field's upload.
 // In a panel with tenants, the dashboard and the resources' routes move
 // under {tenant}, and the panel's own path, home, leads to the user's
 // default tenant. Every route runs the panel's own stack.
@@ -32,12 +33,14 @@ func (p *Panel[U]) routes(route *routing.Router) {
 		member.Post("/logout", p.logout).Name("logout")
 		if p.tenancy == nil {
 			member.Get("/", p.dashboard).Name("dashboard")
+			member.Post("/uploads", p.upload).Name("uploads")
 			p.resourceRoutes(member)
 			return
 		}
 		member.Get("/", p.defaultTenant).Name("home")
 		member.Prefix("/{tenant}").Middleware(web.MiddlewareFunc(p.identifyTenant)).Group(func(route *routing.Router) {
 			route.Get("/", p.dashboard).Name("dashboard")
+			route.Post("/uploads", p.upload).Name("uploads")
 			p.resourceRoutes(route)
 		})
 	})
@@ -56,6 +59,14 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 			route.Post("/form-actions/{action}", pages.formAction).Name("form-actions")
 			route.Post("/bulk-actions/{action}", pages.bulkAction).Name("bulk-actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 			route.Get("/fields/{field}/options", pages.fieldOptions).Name("fields.options")
+			route.Get("/fields/{field}/option-form", pages.optionFormCreate).Name("fields.option-form.create")
+			// The router finds /fields/{field}/option-form as specific as
+			// /{record}/actions/{action}, so these name their fixed segments
+			// as parameters that In keeps to them.
+			optionForm := route.Where("fields", routing.In("fields")).Where("form", routing.In("option-form"))
+			optionForm.Post("/{fields}/{field}/{form}", pages.optionFormStore).Name("fields.option-form.store")
+			optionForm.Get("/{fields}/{field}/{form}/{key}", pages.optionFormEdit).Name("fields.option-form.edit")
+			optionForm.Patch("/{fields}/{field}/{form}/{key}", pages.optionFormUpdate).Name("fields.option-form.update")
 			route.Get("/filters/{filter}/options", pages.filterOptions).Name("filters.options")
 			route.Get("/{record}", pages.show).Name("show")
 			route.Get("/{record}/edit", pages.edit).Name("edit")

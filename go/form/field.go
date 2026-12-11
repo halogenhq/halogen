@@ -89,6 +89,10 @@ type field[F any] struct {
 	afterStateUpdated func(ctx context.Context, state *State) error
 	hooks             stateHooks
 	problems          []error
+	// needsValue is whether the column takes no empty value, as a number
+	// that isn't a pointer, so that a page that writes the field without a
+	// default requires it.
+	needsValue bool
 }
 
 func newField[F any](self F, ptr any) field[F] {
@@ -442,9 +446,20 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		label = column.Label()
 	}
 	hiddenOn := f.hiddenOnAll()
-	required := f.required || (len(f.requiredOn) > 0 && !slices.ContainsFunc(operations, func(operation halogen.Operation) bool {
-		return !slices.Contains(f.requiredOn, operation)
-	}))
+	requiredOn := slices.Clone(f.requiredOn)
+	if f.required {
+		requiredOn = operations
+	}
+	if f.needsValue && !f.hasDefault && f.defaultFunc == nil {
+		for _, operation := range operations {
+			if !slices.Contains(hiddenOn, operation) && !slices.Contains(f.disabledOn, operation) && !f.disabled && !f.readOnly {
+				requiredOn = appendNew(requiredOn, operation)
+			}
+		}
+	}
+	required := !slices.ContainsFunc(operations, func(operation halogen.Operation) bool {
+		return !slices.Contains(requiredOn, operation)
+	})
 	disabled := f.disabled || !slices.ContainsFunc(operations, func(operation halogen.Operation) bool {
 		return !slices.Contains(f.disabledOn, operation)
 	})
@@ -460,7 +475,7 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		HintColor:   f.hintColor,
 	}
 	if !required {
-		base.RequiredOn = f.requiredOn
+		base.RequiredOn = requiredOn
 	}
 	if disabled {
 		base.Disabled = new(true)
@@ -563,10 +578,6 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		problems = append(problems, err)
 	}
 	base.Live = f.live.wire(f.afterStateUpdated != nil)
-	requiredOn := f.requiredOn
-	if f.required {
-		requiredOn = operations
-	}
 	unwritten := slices.Concat(hiddenOn, f.disabledOn)
 	if f.disabled || f.readOnly {
 		unwritten = operations
