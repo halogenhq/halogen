@@ -1,0 +1,29 @@
+name: release
+
+# A version's tag, such as `v0.1.0`, publishes the crate to crates.io through trusted publishing: the crate's
+# settings on crates.io name this repository, this workflow and the `release` environment as its trusted publisher,
+# and the first release, which creates the crate, goes out with an API token, as crates.io documents.
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      # crates.io exchanges the workflow's OIDC token for a token of 30 minutes.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+      - run: cargo publish --features laravel-rust/database-sqlite
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}

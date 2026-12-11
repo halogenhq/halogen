@@ -115,6 +115,11 @@ pub trait Plugin<U, P: PanelId = Admin>: Send + Sync + 'static {
     /// bundle predates a schema change never draws a page.
     const SCHEMA: u32;
 
+    /// The version of the plugin's crate, `Some(env!("CARGO_PKG_VERSION"))` in a plugin crate,
+    /// which `halogen:doctor` reports beside its ID. None by default, as for a plugin of the
+    /// application's own crate.
+    const VERSION: Option<&'static str> = None;
+
     /// Sets the defaults of the plugin's config sections, as a service provider's `config` does,
     /// before the application's config files run: a plugin crate discovers its sections with
     /// `config.discover(env!("CARGO_CRATE_NAME"), env)`. The panel's provider calls it once for each
@@ -178,12 +183,31 @@ pub async fn plugin<P: Send + Sync + 'static>() -> laravel::Result<Arc<P>> {
 }
 
 /// A plugin that a panel added, erased of its type: its ID, and its value, which [`plugin`] and
-/// [`AnyPanel::has_plugin`] find by its type.
+/// [`AnyPanel::has_plugin`] find by its type, with what `halogen:doctor` reports of it.
 #[derive(Clone)]
 pub(crate) struct InstalledPlugin {
     pub(crate) id: &'static str,
     pub(crate) type_id: TypeId,
     pub(crate) value: Arc<dyn Any + Send + Sync>,
+    /// The plugin's type, such as `Redirects`.
+    pub(crate) name: &'static str,
+    /// Its crate's [version](Plugin::VERSION), if it says.
+    pub(crate) version: Option<&'static str>,
+    /// The schema version that its bundle was built for ([`Plugin::SCHEMA`]).
+    pub(crate) schema: u32,
+    /// Its config section, as the panel registered it.
+    pub(crate) section: PluginSection,
+}
+
+/// A plugin's config section, as the panel that added it found it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PluginSection {
+    /// The application's configuration holds it.
+    Set,
+    /// The plugin has no settings, as `type Config = ()`.
+    NoSettings,
+    /// The panel registered the plugin with its default section, as a test does.
+    Default,
 }
 
 impl InstalledPlugin {
@@ -768,22 +792,17 @@ impl<U, I: PanelId, P: Plugin<U, I>> AnyPlugin<U, I> for Registered<P> {
         if !panel.checks.start_plugin(P::ID, name, P::SCHEMA) {
             return panel;
         }
-        panel.installed_plugins.push(InstalledPlugin {
-            id: P::ID,
-            type_id: TypeId::of::<P>(),
-            value: Arc::clone(&self.0) as Arc<dyn Any + Send + Sync>,
-        });
         let default;
         // A plugin without settings, whose section is `()` or another empty struct, needs none set.
-        let section = match config.map(Config::get::<P::Config>) {
+        let (section, state) = match config.map(Config::get::<P::Config>) {
             None => {
                 default = P::Config::default();
-                &default
+                (&default, PluginSection::Default)
             }
-            Some(Some(section)) => section,
+            Some(Some(section)) => (section, PluginSection::Set),
             Some(None) if size_of::<P::Config>() == 0 => {
                 default = P::Config::default();
-                &default
+                (&default, PluginSection::NoSettings)
             }
             Some(None) => {
                 panel.checks.problem(format!(
@@ -796,6 +815,15 @@ impl<U, I: PanelId, P: Plugin<U, I>> AnyPlugin<U, I> for Registered<P> {
                 return panel;
             }
         };
+        panel.installed_plugins.push(InstalledPlugin {
+            id: P::ID,
+            type_id: TypeId::of::<P>(),
+            value: Arc::clone(&self.0) as Arc<dyn Any + Send + Sync>,
+            name,
+            version: P::VERSION,
+            schema: P::SCHEMA,
+            section: state,
+        });
         panel = self.0.register(panel, section);
         let renderer = panel.renderer;
         panel.checks.end_plugin(renderer.as_ref());

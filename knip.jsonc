@@ -1,8 +1,9 @@
 // Knip finds the unused files, exports and dependencies of the npm packages (`packages/*`), and the root's `npm run
-// check` runs it. The Forge and the browser suite that runs against it ship nothing, so they are left out.
+// check` runs it. The Forge and the browser suite that runs against it ship nothing, and The Forge's Redirects plugin
+// ships its bundle in its crate, so they are left out.
 {
     "$schema": "https://unpkg.com/knip@6/schema.json",
-    "ignoreWorkspaces": ["rust/examples/demo", "conformance/browser"],
+    "ignoreWorkspaces": ["rust/examples/demo", "rust/examples/demo/plugins/redirects", "conformance/browser"],
     // The registry's primitives are shadcn's files as its CLI writes them (`ui:check`), exports and all.
     "ignoreIssues": { "packages/react/src/components/ui/**": ["exports"] },
     "workspaces": {

@@ -1914,6 +1914,7 @@ dependencies = [
  "getrandom 0.4.4",
  "halogen",
  "halogen-react",
+ "halogen-redirects",
  "jsonwebtoken",
  "laravel-rust",
  "mimalloc",
@@ -1949,6 +1950,17 @@ version = "0.2.0"
 dependencies = [
  "halogen",
  "laravel-rust",
+]
+
+[[package]]
+name = "halogen-redirects"
+version = "0.1.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "laravel-rust",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -1,6 +1,6 @@
-// Builds the panel's asset module, `resources/js/halogen-extensions.ts`, into `public/build`: `npm run build:halogen`
-// once, or `npm run watch:halogen` on each change. The panel loads it at `/build/halogen-extensions.js`, and each
-// component's chunk, which loads with its first use, from `public/build/halogen`.
+// Builds the asset module `{{ entry }}` into `{{ out_dir }}`: `npm run {{ build_script }}` once, or
+// `npm run {{ watch_script }}` on each change. The panel loads it as `{{ file_name }}`, and each component's chunk, which
+// loads with its first use, beside it as `{{ chunks }}`.
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
@@ -9,20 +9,20 @@ import { defineConfig } from 'vite';
 // than bundling a second copy of its core: compose the primitives that `@halogenhq/react` exports.
 export default defineConfig({
     plugins: [react()],
-    // The build writes into the public directory, so it copies none of it there.
+    // The build may write into the public directory, so it copies none of it there.
     publicDir: false,
     build: {
-        outDir: 'public/build',
+        outDir: '{{ out_dir }}',
         emptyOutDir: false,
         lib: {
-            entry: 'resources/js/halogen-extensions.ts',
+            entry: '{{ entry }}',
             formats: ['es'],
-            fileName: () => 'halogen-extensions.js',
+            fileName: () => '{{ file_name }}',
         },
         rolldownOptions: {
             external: [{{ external }}, /^@ui-sdk\//],
             // The panel versions each file by its content, so the chunks keep their names from build to build.
-            output: { chunkFileNames: 'halogen/[name].js' },
+            output: { chunkFileNames: '{{ chunks }}' },
         },
     },
 });

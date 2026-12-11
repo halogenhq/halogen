@@ -1,4 +1,5 @@
 use halogen::schema::props::TableState;
+use halogen_redirects::{Redirect, RedirectStatus, RedirectsConfig};
 use laravel::db::{Json, seeder};
 use laravel::model::{IntoRow, create, row};
 use laravel::storage;
@@ -9,10 +10,9 @@ use serde_json::json;
 use super::publications::title;
 use super::staff::member;
 use super::{at, ulid_at};
-use crate::admin::plugins::redirects::RedirectsConfig;
 use crate::models::{
-    Category, Comment, CommentStatus, DiscussionMessage, Post, Publication, Redirect, RedirectStatus, Role, SavedView,
-    Stage, Tag, User, Visibility,
+    Category, Comment, CommentStatus, DiscussionMessage, Post, Publication, Role, SavedView, Stage, Tag, User,
+    Visibility,
 };
 
 /// The sections, parents first: name, parent and accent.

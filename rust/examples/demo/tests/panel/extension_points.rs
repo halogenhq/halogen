@@ -1,15 +1,11 @@
 //! What the Redirects plugin adds to the panel through its extension points: its stylesheet, linked
 //! after the panel's own; its download of the redirects that lead nowhere, a route behind the panel's
 //! login and its policy; the editors' notice of how many there are, whose props each visit computes;
-//! the banner under the heading of a post's edit page alone; and its boot, which refuses a post path
-//! that ends nowhere.
+//! and the banner under the heading of a post's edit page alone.
 
-use app::admin::panel;
-use app::admin::plugins::Redirects;
-use app::admin::plugins::redirects::RedirectsConfig;
-use app::models::{Post, Redirect, RedirectStatus, Role, User};
+use app::models::{Post, Role};
 use halogen::testing::prelude::*;
-use halogen::{AnyPanel, Plugin};
+use halogen_redirects::{Redirect, RedirectStatus};
 use laravel::Application;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -112,29 +108,4 @@ async fn the_editors_notice_counts_the_redirects_that_lead_nowhere(app: Applicat
         .await
         .equals("renderHookProps", json!({}));
     Ok(())
-}
-
-#[laravel::test]
-async fn a_post_path_that_ends_nowhere_stops_the_boot() {
-    let config = RedirectsConfig {
-        post_path: "/posts".into(),
-        search_console_property: String::new(),
-    };
-    let panel = panel();
-    let panel: &AnyPanel<User> = &panel;
-    let error = Redirects::default()
-        .boot(panel, &config)
-        .await
-        .expect_err("the boot refuses it");
-    assert!(error.to_string().contains("REDIRECTS_POST_PATH `/posts`"), "{error}");
-    Redirects::default()
-        .boot(
-            panel,
-            &RedirectsConfig {
-                post_path: "/posts/".into(),
-                ..config
-            },
-        )
-        .await
-        .expect("a path that ends before the slug boots");
 }

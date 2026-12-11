@@ -251,6 +251,57 @@ jobs:
         run: cargo package -p halogen-schema -p halogen-macros -p halogen --locked --allow-dirty --features laravel-rust/database-postgres
         if: matrix.laravel == 'latest'
 
+  # The Redirects plugin, The Forge's plugin crate (T65.2), checked as a plugin crate's own CI checks it: the crate alone
+  # with the database driver that it leaves to the application, its tests on SQLite (the rust job runs them on
+  # PostgreSQL), the files that `cargo package` takes, its stylesheet rebuilt from its sources against the committed
+  # one, and its custom elements against the element contract with @halogenhq/conformance's plugin cases.
+  redirects-plugin:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust -> target
+          key: redirects-plugin
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Check the crate alone, with the driver that it leaves to the application
+        run: cargo clippy -p halogen-redirects --all-targets --locked --features laravel-rust/database-sqlite -- -D warnings
+      - name: Run its tests on SQLite
+        run: cargo test -p halogen-redirects --locked
+      - name: Check that its package carries its bundle, its migration and its licences
+        run: |
+          files=$(cargo package -p halogen-redirects --list --locked)
+          for file in dist/redirects.js dist/redirects-notice.js dist/broken-links-notice.js dist/redirects.css \
+            database/migrations/0001_01_01_000017_create_redirects_table.rs README.md CHANGELOG.md LICENSE-MIT \
+            LICENSE-APACHE; do
+            if ! grep -qx "$file" <<<"$files"; then
+              echo "::error::The halogen-redirects package leaves out $file."
+              exit 1
+            fi
+          done
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+        working-directory: .
+      - name: Rebuild its stylesheet and check that it is the committed one
+        run: |
+          npm run build --workspace halogen-redirects
+          git diff --exit-code -- rust/examples/demo/plugins/redirects/dist
+        working-directory: .
+      - run: npm run build --workspace @halogenhq/core --workspace @halogenhq/conformance
+        working-directory: .
+      - name: Check its custom elements against the element contract
+        run: npm test --workspace halogen-redirects
+        working-directory: .
+
   # The demo's whole suite and an E2E smoke on every production target (D16), at each vendor's oldest and newest
   # supported release on 2026-12-04 (the `rust` and `e2e` jobs cover PostgreSQL 18): PostgreSQL 15 and 19, MySQL's LTS
   # releases 8.4 and 9.7 (8.0 reached its end of life in April 2026), MariaDB's LTS releases 10.11 and 12.3, and

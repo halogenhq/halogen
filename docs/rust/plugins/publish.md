@@ -1,6 +1,6 @@
 ---
 title: Package and publish a plugin
-description: Package a plugin as a crate for any application's user and panel, embed its assets, discover its settings, test it and publish it.
+description: Package a plugin as a crate for any application's user and panel, embed its assets, test it in CI and publish it.
 type: how-to
 related:
   - plugins/build
@@ -12,21 +12,39 @@ prerequisites:
   - plugins/build
 ---
 
-A published plugin is a crate that any application adds to its panels. Its declarations, its settings, its built assets and its tests travel together, and it knows nothing of the application's models. The application installs it with `cargo add` and one line on each panel, with no service provider to register. Build and test the feature inside an application with [Build a plugin](build.md) first, then package it as this page does.
+A published plugin is a crate that any application adds to its panels. Its declarations, its settings, its built assets, its tests and its CI travel together, and it knows nothing of the application's models. The application installs it with `cargo add` and one line on each panel, with no service provider to register. Build and test the feature inside an application with [Build a plugin](build.md) first, then package it as this page does.
 
 ## Generate the crate
 
 ```shell
-laravel make:halogen-plugin MaintenanceBanner --crate --element
+laravel make:halogen-plugin MaintenanceBanner --crate --element --repository https://github.com/acme/halogen-maintenance-banner
 ```
 
-The command writes `packages/maintenance-banner`: a Cargo manifest, the library with the plugin, its config section and the `config` hook that discovers it, the embedded custom-element assets in `dist`, and a conformance test. It prints the `cargo add --path packages/maintenance-banner` command and the `.plugin::<maintenance_banner::MaintenanceBanner>()` line that add it to the application you develop it in, so its settings and its embedded files run together. Without `--element`, the plugin's module holds framework components, and the command also prints the `cargo add` that gives the crate the panel's renderer.
+The command writes `packages/halogen-maintenance-banner`, a crate that publishes as it is:
+
+| File | Holds |
+|---|---|
+| `Cargo.toml` | The name, description, `rust-version`, `license = "MIT OR Apache-2.0"`, the repository, `keywords = ["halogen", "halogen-plugin"]`, `categories`, the `include` list with `dist`, and the docs.rs metadata |
+| `src/lib.rs` | The plugin, its config section and the `config` hook that discovers it, its `VERSION`, and its embedded asset module |
+| `dist/` | The asset module, which the crate embeds |
+| `tests/plugin.rs` | The conformance check and a feature test on Halogen's plugin harness |
+| `README.md`, `CHANGELOG.md`, `LICENSE-MIT`, `LICENSE-APACHE` | The install section and compatibility table, the changelog in Keep a Changelog's format, and both licences |
+| `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/dependabot.yml` | The checks of each pull request, the release on a version's tag, and weekly updates of the crate's, the workflows' and npm's dependencies |
+| `package.json` | A private package with the scripts that build or test the frontend |
+
+It prints the `cargo add --path packages/halogen-maintenance-banner` command and the `.plugin::<halogen_maintenance_banner::MaintenanceBanner>()` line that add it to the application you develop it in, so its settings and its embedded files run together. Publish the crate from a repository of its own, where its workflows run. Without `--repository`, the command reminds you to set the manifest's `repository`, which crates.io links to.
+
+## Name the crate
+
+An official plugin is `halogen-<name>`, owned on crates.io by a `github:halogenhq:<team>` team. A community plugin is `<vendor>-halogen-<name>`, which `--vendor acme` writes as `acme-halogen-maintenance-banner`; it takes `halogen-<name>` only when the name is specific, and no name suggests that a plugin is official.
+
+The plugin's `ID` and the namespace of its embedded files are the crate's name without `halogen-`: `maintenance-banner` for `halogen-maintenance-banner`, and `acme-halogen-maintenance-banner` for the vendor's crate. Two crates of different names never share `/vendor/{namespace}/`.
 
 ## Make it a plugin of any panel
 
 A maintenance banner depends on the panel's interfaces rather than on Shop's models, so it implements `Plugin<U, P>` for every user and every panel ID:
 
-```rust,standalone_crate {title="packages/maintenance-banner/src/lib.rs"}
+```rust,standalone_crate {title="packages/halogen-maintenance-banner/src/lib.rs"}
 # const BUNDLE: laravel::embed::Embedded =
 #     laravel::embed!("src/admin/plugins/stock_alerts/dist");
 use halogen::{
@@ -67,6 +85,7 @@ impl<U: Authenticatable + Serialize, P: PanelId> Plugin<U, P> for MaintenanceBan
     const ID: &'static str = "maintenance-banner";
     // This version describes the prebuilt assets embedded in the crate.
     const SCHEMA: u32 = 1;
+    const VERSION: Option<&'static str> = Some(env!("CARGO_PKG_VERSION"));
     type Config = MaintenanceBannerConfig;
 
     fn config(&self, config: &mut Config, env: &Env) {
@@ -97,13 +116,13 @@ impl<U: Authenticatable + Serialize, P: PanelId> Plugin<U, P> for MaintenanceBan
 # fn main() {}
 ```
 
-Keep the real `BUNDLE` as `laravel::embed!("dist")` in the crate; the sample's hidden setup supplies files only for compilation. An absent message registers neither the hook nor the module.
+Keep the real `BUNDLE` as `laravel::embed!("dist")` in the crate; the sample's hidden setup supplies files only for compilation. An absent message registers neither the hook nor the module. `VERSION` gives `halogen:doctor` the crate's version, which a bug report on the plugin starts from.
 
 ## Make it generic over the application's user
 
 A plugin with resources and pages of its own declares them over its own models, and over the application's user through a trait of its own, since it can't name the application's `User`. The declarations are generic in ordinary Rust: the `impl` takes one type parameter bound by the plugin's trait, which its type takes, and the macros carry the parameter and its bounds into everything they generate:
 
-```rust,standalone_crate {title="packages/announcements/src/lib.rs"}
+```rust,standalone_crate {title="packages/halogen-announcements/src/lib.rs"}
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::{Panel, PanelId, Plugin};
@@ -174,13 +193,19 @@ impl<U: AnnouncementsUser, P: PanelId> Plugin<U, P> for Announcements {
 # fn main() {}
 ```
 
-`#[halogen::resource]` declares `pub struct AnnouncementResource<U: AnnouncementsUser>` and implements `Resource<U>` for it under the `impl`'s bounds. The application writes no macro: it implements the trait for its user, `impl announcements::AnnouncementsUser for User`, and adds `.plugin::<Announcements>()` to its panel. `#[halogen::page]` and `#[halogen::relation_manager]` take a generic `impl` the same way, as `impl<U: AnnouncementsUser> AnnouncementSettingsPage<U>`.
+`#[halogen::resource]` declares `pub struct AnnouncementResource<U: AnnouncementsUser>` and implements `Resource<U>` for it under the `impl`'s bounds. The application writes no macro: it implements the trait for its user, `impl halogen_announcements::AnnouncementsUser for User`, and adds `.plugin::<Announcements>()` to its panel. `#[halogen::page]` and `#[halogen::relation_manager]` take a generic `impl` the same way, as `impl<U: AnnouncementsUser> AnnouncementSettingsPage<U>`.
 
 The policy's methods are generic functions, which laravel-rust's `Ability` takes for any user; `#[policy]` refuses a generic `impl`, so the policy is a plain one. A mistake in the generic `impl`, such as a form field over another model's column, is a compile error in the plugin's own code, where its author reads it. Such a resource takes no `user` argument, and its `export` and `import` are a compile error, since a queue restores a queued job by its type; its actions run in the request.
 
+The plugin's models can't relate to the application's: a resource generic over the user refuses a column of another model, and a plugin that follows the application's records reads them through a trait that the application implements for its resource, as it does for its user.
+
 ## Package the browser assets
 
-Implement the banner using Shared's [custom-element guide](../../shared/custom-elements.md). Register `MaintenanceBannerNotice`, matching the typed hook declaration and the module's manifest. Include the declared CSS file and all relative imports in `dist`.
+With `--element`, the crate's components are custom elements: plain ES modules in `dist` that import no framework, so the plugin runs under every renderer and needs no build. Implement the banner using Shared's [custom-element guide](../../shared/custom-elements.md). Register `MaintenanceBannerNotice`, matching the typed hook declaration and the module's manifest, and include the declared CSS file and every relative import in `dist`. `tests/elements.test.ts` runs the elements against the element contract with `@halogenhq/conformance/plugin`'s `runPluginElements`, as [Frontend conformance](../../shared/frontend-conformance.md) describes, and `npm test` runs it.
+
+Without `--element`, the module holds components of the panel's renderer. The crate takes the renderer's own build from its `extensions.vite.config` template as `vite.config.ts`, which bundles `resources/js/maintenance-banner.ts` into `dist/maintenance-banner.js` and leaves the import map's specifiers to the panel; `npm run build` rebuilds it. The command prints the `cargo add` that gives the crate the panel's renderer, and the `npm install` of the build's packages.
+
+`package.json` is private: the crate carries its bundle, so an application installs the plugin with no Node. Publish an npm package only when an application's own frontend imports from the plugin, with compatible core and renderer peer dependencies, in step with the crate's releases.
 
 One browser contract can serve several backend packages. Keep their plugin ID, configuration names, component names and schema version aligned when you publish another edition's package.
 
@@ -194,9 +219,38 @@ The panel calls both hooks once for the plugin's ID, however many of the applica
 
 ## Ship the bundle in the crate
 
-Commit the embedded output and include it in the Cargo archive. An explicit package include list must cover the source, `dist`, the migrations, the README and the license. Inspect the archive with `cargo package --list` before publishing.
+Commit the embedded output and include it in the Cargo archive. The generated `include` list covers the source, `dist`, the README, the changelog and the licences; add `database` when the plugin ships migrations, and `resources` when its components' `.schema.json` files travel with it. Inspect the archive before publishing:
 
-Plain JavaScript elements ship as they are. Built renderer components must include every emitted chunk and keep the shared import map's externals. Publish an npm package when consumers need its frontend exports, with compatible core and renderer peer dependencies.
+```shell
+cargo package --list
+```
+
+Built renderer components must include every emitted chunk and keep the shared import map's externals.
+
+## Build the crate on its own
+
+Halogen enables laravel-rust's `database` feature and leaves the database driver to the application, as laravel-rust's packages guide has a package do, and that feature compiles only beside a driver. Inside an application, the application's driver completes it. A plugin crate built alone has no application, so each check of it names a driver, as Halogen's own CI does:
+
+```shell
+cargo clippy --all-targets --features laravel-rust/database-sqlite -- -D warnings
+```
+
+The generated manifest gives the tests SQLite's and PostgreSQL's drivers in its dev-dependencies, and docs.rs SQLite's:
+
+```toml {title="Cargo.toml"}
+[dependencies]
+halogen = { version = "0.2", default-features = false }
+laravel-rust = { version = "0.3", default-features = false }
+
+[dev-dependencies]
+halogen = { version = "0.2", default-features = false, features = ["contract-checks"] }
+laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite", "database-postgres"] }
+
+[package.metadata.docs.rs]
+features = ["laravel-rust/database-sqlite"]
+```
+
+`default-features = false` leaves Halogen's optional features, such as Excel workbooks and passkeys, to the application.
 
 ## Pin the schema version
 
@@ -206,11 +260,12 @@ Declare the bundle's schema number as a literal in `SCHEMA` and in every module.
 the `maintenance-banner` plugin (MaintenanceBanner) was built for schema version 1, but this Halogen's is version 2: update it to a release built for version 2
 ```
 
-A dependency declaration selects the compatible Halogen releases:
+The dependency on `halogen` selects the compatible Halogen releases, and the README's compatibility table states them for readers:
 
-```toml {title="packages/maintenance-banner/Cargo.toml"}
-[dependencies]
-halogen = "0.2"
+```md {title="README.md"}
+| halogen | halogen-maintenance-banner |
+|---|---|
+| 0.2 | 0.1 |
 ```
 
 The schema version is an integer apart from the crate's version. Recompiling a crate against another contract doesn't rewrite its prebuilt browser assets, so rebuild and verify them before declaring another schema.
@@ -221,24 +276,41 @@ The crate tests itself without an application of its own, through `halogen::test
 
 - `assert_plugin_conforms::<U, P, R>()` boots the plugin in an admin panel of its own and checks its schema versions, its asset modules' components and the round-trip of its resources' and render hooks' schemas, once for each renderer the plugin claims.
 - `assert_plugin_conforms_in::<P, R, _, _>(panel)` runs the same checks in a panel of another ID, with a tenant, or with the application's resources that a plugin generic over them needs.
-- `plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` builds the application of the crate's feature tests on an in-memory SQLite database, with `FixtureUser` as the user, which the tests implement the plugin's user trait for. The panel runs the plugin's `config` and `services` as an application's does, so each test migrates the plugin's own tables.
+- `plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` builds the application of the crate's feature tests on an in-memory SQLite database, with `FixtureUser` as the user. The panel runs the plugin's `config` and `services` as an application's does, so each test migrates the plugin's own tables.
 
-[Test server extensions and stores](../testing/extensions.md#test-a-plugin-crate) shows each of them. Run the tests on SQLite and PostgreSQL in CI, with the dependency versions you support. Validate serialized props against their `.schema.json`; browser behavior uses [frontend conformance](../../shared/frontend-conformance.md).
+The generated `tests/plugin.rs` runs both on the plugin as the command wrote it, and on the database that `DATABASE_URL` names when it's set. A plugin generic over the user implements its user trait for `FixtureUser` in the crate's own unit tests, under `src/`: Rust's orphan rule refuses that implementation in `tests/`, where both the trait and the type belong to other crates. [Test server extensions and stores](../testing/extensions.md#test-a-plugin-crate) shows each helper. Validate serialized props against their `.schema.json`; browser behaviour uses [frontend conformance](../../shared/frontend-conformance.md).
+
+## Check each change in CI
+
+The generated `ci.yml` runs on each pull request, on `main` and each week:
+
+| Job | Checks |
+|---|---|
+| `lint` | `cargo fmt` and clippy, with SQLite's driver |
+| `test` | The tests on SQLite and on PostgreSQL, the conformance check among them |
+| `package` | The bundle: rebuilt from its sources with `git diff --exit-code -- dist` for a renderer's module, or the element cases for custom elements; then `cargo package --list` holds it, and `cargo package` builds the packaged crate |
+| `semver` | A pull request's public API against its base branch's, with `cargo-semver-checks` |
+| `audit` | RustSec's advisories, with `cargo audit` |
+| `zizmor` | The workflows themselves, for injections and excess permissions |
+
+Each action is pinned to a commit, and Dependabot proposes their updates after a week's cooldown.
 
 ## Publish
 
-Validate the package before uploading it:
+A version's tag, such as `v0.1.0`, runs `release.yml`, which publishes to crates.io through trusted publishing: the workflow exchanges its OIDC token for a short-lived crates.io token with `rust-lang/crates-io-auth-action`, in a `release` environment. crates.io creates a crate only from an API token, so publish the first release by hand, then name the repository, `release.yml` and the `release` environment as the crate's trusted publisher in its settings on crates.io:
 
 ```shell
-cargo publish --dry-run
-cargo publish
+cargo publish --dry-run --features laravel-rust/database-sqlite
+cargo publish --features laravel-rust/database-sqlite
 ```
 
-The README covers installation, the panel registration with the plugin's setters, the settings and their environment variables, schema compatibility, the supported renderers and, for a plugin generic over the user, the trait an application implements. Keep the plugin ID stable and say which backend editions have packages. [Install and configure a plugin](install.md) is the consumer's side.
+An npm package of the plugin publishes with `npm publish --provenance` from the same workflow, which needs its `id-token: write` permission.
+
+The README covers installation, the panel registration with the plugin's setters, the settings and their environment variables, the compatibility table, the supported renderers and, for a plugin generic over the user, the trait an application implements. Record each release in `CHANGELOG.md`, keep the plugin ID stable and say which backend editions have packages. [Install and configure a plugin](install.md) is the consumer's side.
 
 ## See also
 
 - Reference: [Plugin registration and lifecycle](reference.md)
 - Testing: [Test server extensions and stores](../testing/extensions.md)
+- How-to: [Customize the generators](../extending/generators.md)
 - Reference: [Asset modules](../extending/asset-modules.md)
-- Explanation: [Plugins](index.md)

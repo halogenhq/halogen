@@ -1,23 +1,23 @@
-//! The panel's plugins: the Redirects plugin conforms to the plugin contract, its banner's props are
-//! what the banner's `.schema.json` describes, and it adds its banner on the edit pages of posts, its
-//! asset module and its Search Console link to the shell of the staff it shows to, under the group
-//! that the magazine gives it in code. The plugin's code reads the value that the panel added, and
-//! its boot refuses a post path under the panel's own. Misuse that names the plugin fails at boot:
-//! the plugin added twice, a slug of the panel's that the plugin takes, and widgets whose component
-//! none of the plugin's asset modules lists, whose fixtures are a plugin and a resource of this test.
+//! The panel's plugins: the Redirects plugin, the crate `halogen-redirects` of the demo's workspace,
+//! conforms to the plugin contract, its banner's props are what the
+//! banner's `.schema.json` describes, and it adds its banner on the edit pages of posts, its asset
+//! module and its Search Console link to the shell of the staff it shows to, and its Check a link
+//! page, under the group that the magazine gives it in code. The plugin's code reads the value that
+//! the panel added. Misuse that names the plugin fails at boot: the plugin added twice, a slug of the
+//! panel's that the plugin takes, and widgets whose component none of the plugin's asset modules
+//! lists, whose fixtures are a plugin and a resource of this test. The crate's own tests cover the
+//! rest of the plugin, its boot among them.
 
 use app::admin::dashboard::AdminDashboard;
-use app::admin::navigation::WebsiteCluster;
 use app::admin::panel;
-use app::admin::plugins::Redirects;
-use app::admin::plugins::redirects::RedirectsConfig;
+use app::admin::resources::PostResource;
 use app::admin::widgets::NextMeetupData;
 use app::models::{Category, CategoryPolicy, Publication, Role, User};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::widgets::{Context, Widget, Widgets};
-use halogen::{AnyPanel, AssetModule, Panel, Plugin};
+use halogen::{AssetModule, Panel, Plugin};
 use halogen_react::React;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -25,6 +25,9 @@ use serde_json::{Value, json};
 use crate::boot_check::boot_report;
 use crate::support::ActingAsStaff;
 use crate::support::staff;
+
+/// The plugin as the magazine adds it, over its posts.
+type Redirects = halogen_redirects::Redirects<PostResource>;
 
 #[test]
 fn the_redirects_plugin_conforms() {
@@ -36,7 +39,7 @@ fn the_redirects_notice_receives_what_its_schema_describes() {
     assert_custom_props(
         &panel(),
         "RedirectsNotice",
-        include_str!("../../resources/js/halogen/redirects-notice.schema.json"),
+        include_str!("../../plugins/redirects/resources/js/halogen/redirects-notice.schema.json"),
     );
 }
 
@@ -49,15 +52,14 @@ fn the_plugin_added_twice_fails_the_boot_naming_it() {
     );
 }
 
-/// Files categories under `website/redirects`, the Redirects plugin's path in the Website cluster.
+/// Files categories under `redirects`, the Redirects plugin's path.
 #[halogen::resource(
     model = Category,
     policy = CategoryPolicy,
     tenant = Publication,
     tenant_ownership_relationship = Category::publication_id,
     user = User,
-    slug = "redirects",
-    cluster = WebsiteCluster
+    slug = "redirects"
 )]
 impl CategoryRedirectResource {
     fn form(form: Form<Category>) -> Form<Category> {
@@ -77,8 +79,8 @@ fn a_slug_that_the_plugin_takes_fails_the_boot_naming_it() {
     assert_eq!(
         boot_report(&panel().resource::<CategoryRedirectResource>()),
         "the panel at `/admin` can't boot:
-- CategoryRedirectResource and RedirectResource of the `redirects` plugin share the slug `website/redirects`, so only \
-         the first would be reachable: give each its own"
+- CategoryRedirectResource and RedirectResource of the `redirects` plugin share the slug `redirects`, so only the \
+         first would be reachable: give each its own"
     );
 }
 
@@ -237,7 +239,7 @@ async fn the_editors_find_lost_links_in_search_console(app: Application) -> lara
 }
 
 #[laravel::test]
-async fn the_search_console_link_files_under_the_group_that_the_magazine_gives_it(
+async fn the_plugins_page_and_link_file_under_the_group_that_the_magazine_gives_them(
     app: Application,
 ) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
@@ -247,17 +249,19 @@ async fn the_search_console_link_files_under_the_group_that_the_magazine_gives_i
         .prop("panel.navigation")
         .cloned()
         .expect("the panel shares its navigation");
-    let group = groups
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|group| {
-            group["items"]
-                .as_array()
-                .is_some_and(|items| items.iter().any(|item| item["label"] == "Search Console"))
-        })
-        .expect("editors find Search Console");
-    assert_eq!(group["label"], "Administration");
+    for label in ["Check a link", "Search Console"] {
+        let group = groups
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|group| {
+                group["items"]
+                    .as_array()
+                    .is_some_and(|items| items.iter().any(|item| item["label"] == label))
+            })
+            .unwrap_or_else(|| panic!("editors find {label}"));
+        assert_eq!(group["label"], "Administration", "{label}");
+    }
     Ok(())
 }
 
@@ -273,24 +277,4 @@ async fn the_plugins_code_reads_the_plugin_that_the_panel_added(_app: Applicatio
         "{error}"
     );
     Ok(())
-}
-
-#[laravel::test]
-async fn a_post_path_under_the_panels_path_stops_the_boot() {
-    let panel = panel();
-    let panel: &AnyPanel<User> = &panel;
-    let config = RedirectsConfig {
-        post_path: "/admin/posts/".into(),
-        search_console_property: String::new(),
-    };
-    let error = Redirects::default()
-        .boot(panel, &config)
-        .await
-        .expect_err("the boot refuses it");
-    assert!(
-        error
-            .to_string()
-            .contains("REDIRECTS_POST_PATH `/admin/posts/` is under the panel's path `/admin`"),
-        "{error}"
-    );
 }

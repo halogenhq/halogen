@@ -5,9 +5,7 @@ use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification,
 use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
 
-use super::RedirectsConfig;
-use crate::admin::navigation::WebsiteCluster;
-use crate::models::{Redirect, RedirectPolicy, User};
+use crate::{Redirect, RedirectPolicy, RedirectsConfig, RedirectsUser};
 
 /// What the Check a link page shows of the website's links.
 #[derive(Input, Serialize, Deserialize)]
@@ -23,10 +21,9 @@ pub struct LinksOverview {
     slug = "check-link",
     title = "Check a link",
     policy = RedirectPolicy::view_any,
-    navigation_icon = Icon::Search,
-    cluster = WebsiteCluster
+    navigation_icon = Icon::Search
 )]
-impl CheckLinkPage {
+impl<U: RedirectsUser> CheckLinkPage<U> {
     fn components(form: Form<LinksOverview>) -> Form<LinksOverview> {
         form.components((
             TextEntry::new(LinksOverview::post_links).label("Post links"),
@@ -34,7 +31,7 @@ impl CheckLinkPage {
         ))
     }
 
-    async fn mount(_user: &User) -> laravel::Result<LinksOverview> {
+    async fn mount(_user: &U) -> laravel::Result<LinksOverview> {
         let config = laravel::config();
         let post_path = &config.section::<RedirectsConfig>().post_path;
         Ok(LinksOverview {
@@ -59,7 +56,7 @@ pub struct CheckLinkInput {
 #[derive(Action)]
 pub struct CheckLink;
 
-impl PageAction<CheckLinkPage> for CheckLink {
+impl<U: RedirectsUser> PageAction<CheckLinkPage<U>> for CheckLink {
     type Input = CheckLinkInput;
 
     fn definition(definition: ActionDefinition<(), CheckLinkInput>) -> ActionDefinition<(), CheckLinkInput> {
@@ -76,11 +73,11 @@ impl PageAction<CheckLinkPage> for CheckLink {
                 .max_length(2048),))
     }
 
-    async fn authorize(user: &User) -> laravel::Result<Access> {
+    async fn authorize(user: &U) -> laravel::Result<Access> {
         Ok(RedirectPolicy::view_any(user))
     }
 
-    async fn handle(_user: &User, input: CheckLinkInput) -> laravel::Result<ActionResult> {
+    async fn handle(_user: &U, input: CheckLinkInput) -> laravel::Result<ActionResult> {
         let path = path_of(&input.link);
         let redirect = Redirect::query()
             .filter(Redirect::from_path.eq(path.as_str()))

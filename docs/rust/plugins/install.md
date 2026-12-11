@@ -12,17 +12,19 @@ prerequisites:
   - extending
 ---
 
-Add a plugin to the panels that need it, configure it in code for each, and set what the deployment decides in the environment. Start from an [installed panel](../getting-started/installation.md), and check which schema version and renderers the plugin supports.
+Add a plugin to the panels that need it, configure it in code for each, and set what the deployment decides in the environment. Start from an [installed panel](../getting-started/installation.md), and check in the plugin's README which Halogen releases, schema version and renderers it supports.
 
 ## Add the crate
 
-Follow the plugin's instructions. A published plugin is a crate, which `cargo add` adds by its name and a compatible version. A local crate, such as the maintenance-banner package from [Package and publish a plugin](publish.md), is added by path:
+Follow the plugin's instructions. A published plugin is a crate, which `cargo add` adds by its name and a compatible version. A local crate, such as the maintenance banner that [Package and publish a plugin](publish.md) generates, is added by path:
 
 ```shell
-cargo add --path packages/maintenance-banner
+cargo add --path packages/halogen-maintenance-banner
 ```
 
 A plugin embeds its asset modules and stylesheets in its crate, so it needs no copy in your public directory and no npm package. A module of custom elements works on every renderer; a module of framework components needs the panel's renderer.
+
+A plugin with resources or pages of its own names what it needs of your user through a trait of its own, and its README gives the trait. Implement it for your `User`, as you implement a policy's abilities, before you add the plugin to a panel; the compiler refuses the panel until you do.
 
 ## Add it to the panel
 
@@ -85,6 +87,8 @@ A plugin's config section is set once for the application; what differs between 
 
 Start the application, or run its boot test and `laravel halogen:doctor` against its configured database. The boot check reports a duplicate ID or slug, a schema version that the plugin's assets weren't built for and an asset module that misses a component, all at once. The plugin's own boot then refuses settings that it can't run with; Stock alerts refuses a threshold below one unit.
 
+The doctor lists each panel's plugins with their crate versions, schema versions, asset modules and whether their config sections are set, which a plugin's bug report starts from.
+
 Test as each role that uses the plugin. A navigation item or notice that a role doesn't see protects nothing by itself: Shop's staff don't see the reorder notice, and the download's handler checks the product policy again for any request that reaches it.
 
 A panel with tenants needs every resource that a plugin adds to say whose its records are, as yours do. A plugin's route outside the tenant group identifies no tenant.
@@ -93,5 +97,5 @@ A panel with tenants needs every resource that a plugin adds to say whose its re
 
 - Explanation: [Plugins](index.md)
 - Reference: [Plugin registration and lifecycle](reference.md)
-- How-to: [Check a release](../deployment/doctor.md)
+- How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
 - Testing: [Test server extensions](../testing/extensions.md)

@@ -21,6 +21,7 @@ impl<U: PanelUser, P: PanelId> Plugin<U, P> for {{ plugin }} {
     const ID: &'static str = "{{ id }}";
     // The schema version that the bundle in `dist` was built for, which its asset module lists too.
     const SCHEMA: u32 = {{ schema }};
+    const VERSION: Option<&'static str> = Some(env!("CARGO_PKG_VERSION"));
     type Config = {{ plugin }}Config;
 
     /// Discovers the plugin's config section, once for the application.

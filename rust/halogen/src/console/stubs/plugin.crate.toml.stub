@@ -1,8 +1,26 @@
 [package]
 name = "{{ crate_name }}"
 version = "0.1.0"
+description = "The {{ title }} plugin of Halogen panels."
+readme = "README.md"
 edition = "2024"
+rust-version = "{{ rust_version }}"
+license = "MIT OR Apache-2.0"{{ repository }}
+keywords = ["halogen", "halogen-plugin"]
+categories = ["web-programming"]
+# What the crate publishes: its sources and the bundle in `dist`, which it embeds. `cargo package --list` shows them.
+include = ["/src", "/dist", "/README.md", "/CHANGELOG.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
 
 [dependencies]
-halogen = "{{ halogen }}"
+halogen = { version = "{{ halogen }}", default-features = false }
 laravel-rust = { version = "{{ laravel }}", default-features = false }{{ serde }}
+
+[dev-dependencies]
+halogen = { version = "{{ halogen }}", default-features = false, features = ["contract-checks"] }
+# The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
+laravel-rust = { version = "{{ laravel }}", default-features = false, features = ["database-sqlite", "database-postgres"] }
+
+# halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
+# compiles only beside one, so the API docs build with SQLite's.
+[package.metadata.docs.rs]
+features = ["laravel-rust/database-sqlite"]
