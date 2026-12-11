@@ -96,7 +96,9 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 								Icons(stageIcons()).
 								Default(models.StageDraft).
 								Grouped(),
-							form.NewBelongsToManySelect(&p.Tags, "name"),
+							// An editor tags a post with a topic the magazine
+							// hasn't covered yet without leaving it.
+							form.NewBelongsToManySelect(&p.Tags, "name").CreateOptionForm(),
 						),
 						// An editor files a contributor's post: they see its
 						// category but list none to choose.
