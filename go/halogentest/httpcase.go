@@ -586,10 +586,19 @@ func readPage(response *webtest.Response) (*page, error) {
 	return &p, nil
 }
 
+// frameworkProps are the props that Laravel's Inertia middleware adds to every page, beside
+// Halogen's: the validation errors, which the contract describes on their own, and the document's
+// head.
+var frameworkProps = []string{"errors", "head"}
+
 // checkPage validates a page's props, flash and errors against the contract.
 func checkPage(p *page, isPartial bool) []string {
 	var problems []string
-	props, err := json.Marshal(p.Props, json.Deterministic(true))
+	own := maps.Clone(p.Props)
+	for _, name := range frameworkProps {
+		delete(own, name)
+	}
+	props, err := json.Marshal(own, json.Deterministic(true))
 	if err != nil {
 		return []string{err.Error()}
 	}
