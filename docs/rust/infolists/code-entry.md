@@ -12,11 +12,11 @@ prerequisites:
 filament: CodeEntry
 ---
 
-`CodeEntry` displays stored text or a JSON value in a read-only code block.
+`CodeEntry` displays stored text or a serialized JSON value in a read-only code block.
 
 ## Usage
 
-Show a product's structured data as JSON in the resource's `infolist`:
+Show the product’s structured data with JSON highlighting and a clipboard button.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's structured data as highlighted JSON-LD with a copy button."}
 # use app::*;
@@ -36,36 +36,36 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
 # fn main() {}
 ```
 
-**Binds to:** any model column. Strings keep their stored text; other values are serialized as JSON with two-space indentation.
+**Binds to:** Any serializable model column. Strings retain their text; other values display indented JSON.
 
-[Infolists](index.md#an-infolist-in-a-resource) shows where this function belongs in a resource.
+**Compiles only on:** a column of the infolist’s model; it imposes no text-only value bound.
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`language`](#language) | `Language` | Selects syntax highlighting |
-| [`copyable`](#copyable) | — | Adds a copy button |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Code language](#language) | `language` | `Language` | Selects syntax highlighting. |
+| [Clipboard copying](#copyable) | `copyable` | — | Adds a copy button. |
 
-`CodeEntry` accepts the shared [entry options](entry-basics.md), including support for [entries in forms](entry-basics.md#entries-in-forms).
+Also use the shared [entry options](entry-basics.md).
 
 ## Code
 
-### `language`
+### Code language [#language]
 
-Set `Language::Json`, imported from `halogen::form`, to highlight JSON. Without a language, the block displays plain monospace text. The highlighter loads in a separate chunk when code first appears; assistive technology identifies the block by its entry label.
+Set `language(Language::Json)` from `halogen::form` to highlight JSON. Without a language the block uses plain monospace text. The highlighter loads when code first appears, and the entry label identifies the block.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.CodeEntry.html#method.language)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.CodeEntry.html#method.language)
 
-### `copyable`
+### Clipboard copying [#copyable]
 
-Add a button that copies the stored text or serialized value and confirms with a toast. An array copies its items separated by commas; other JSON objects copy with two-space indentation.
+Call `copyable()` to copy the displayed code. Strings copy their text; objects use indented JSON and arrays copy comma-separated items. Success produces a confirmation toast.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.CodeEntry.html#method.copyable)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.CodeEntry.html#method.copyable)
 
 ## Testing
 
-Shop puts structured data in a lazy section. Reload `lazyEntries.search-engines`, then check its `values.structured_data` prop. The assertion compares the stored string, before syntax highlighting. See [Entry basics](entry-basics.md#testing) and [Test resource pages and writes](../testing/resources.md) for response assertions.
+Shop defers structured data in its Search engines section. Request `lazyEntries.search-engines` with `reload_only`, then compare its `values.structured_data` string before syntax highlighting. [Test resource pages and writes](../testing/resources.md) covers partial reload assertions.
 
 ```rust,no_run,test_harness {title="tests/product_view.rs"}
 use app::admin::resources::ProductResource;
@@ -96,7 +96,7 @@ async fn a_product_shows_its_structured_data(app: Application) -> laravel::Resul
 
 ## See also
 
+- How-to: [Add a View page](../resources/view-page.md)
 - Reference: [Entry basics](entry-basics.md)
-- Reference: [`CodeEditor`](../forms/code-editor.md), which edits code with the same highlighter
-- Reference: [`KeyValueEntry`](key-value-entry.md), for a JSON map that reads as a table
+- Explanation: [Infolists](index.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

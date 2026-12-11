@@ -13,9 +13,11 @@ prerequisites:
 filament: IconColumn
 ---
 
-`IconColumn` represents scalar values, booleans, list items and the existence of related records with icons.
+`IconColumn` represents stored values and relationship presence with mapped icons.
 
 ## Usage
+
+Use the order status’s shared icon and color mappings to distinguish its stage in the list.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A list of orders: each number beside its status as a colored icon, a truck, a package and a clock."}
 # use app::*;
@@ -47,11 +49,9 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Use `OrderStatus`'s `HasIcon` and `HasColor` mappings to share the status appearance across the panel. Values without an icon mapping display a dash.
+**Binds to:** Stored scalar values, list items through `IconColumn::list`, and relations through `IconColumn::exists`. Boolean methods require `bool`; list wrapping requires the list constructor.
 
-**Binds to:** any column through `new`, a list through [`IconColumn::list`](#iconcolumnlist), or a relation through [`IconColumn::exists`](#iconcolumnexists).
-
-**Compiles only on:** `bool` for boolean methods, and list columns for `wrap`.
+**Compiles only on:** booleans for boolean options and lists for the list constructor. Scalar value mappings must serialize.
 
 <details>
 <summary><code>boolean()</code> requires a <code>bool</code> column</summary>
@@ -71,29 +71,31 @@ error[E0277]: a boolean component can't show a column of type `i32`
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`icons`](#icons) | `(value, Icon)` pairs | Picks the icon of each value |
-| [`colors`](#colors) | `(value, Color)` pairs | Colors the icon of each value |
-| [`size`](#size) | `IconSize` | Sizes the icons |
-| [`boolean`](#boolean) | | Draws `true` as a check and `false` as a cross |
-| [`true_icon`](#true_icon), [`false_icon`](#false_icon) | `Icon` | Restyles either side of a boolean |
-| [`true_color`](#true_color), [`false_color`](#false_color) | `Color` | Recolors either side of a boolean |
-| [`icon_with`](#icon_with) | `Fn(&Order) -> Option<Icon>` | Picks each record's icon |
-| [`color_with`](#color_with) | `Fn(&Order) -> Option<Color>` | Picks each record's color |
-| [`tooltip_with`](#tooltip_with) | `Fn(&Order) -> impl Into<Option<String>>` | Gives each record's icon a tooltip |
-| [`sortable`](#sortable) | | Lets users sort by the column |
-| [`IconColumn::list`](#iconcolumnlist) | a list column | One icon per item of a list |
-| [`wrap`](#wrap) | | Wraps a list's icons onto more lines |
-| [`IconColumn::exists`](#iconcolumnexists) | a relation | A check when the record has related records |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Value icons](#icons) | `icons` | `(value, Icon)` pairs | Picks the icon of each value. |
+| [Value colors](#colors) | `colors` | `(value, Color)` pairs | Colors the icon of each value. |
+| [Size](#size) | `size` | `IconSize` | Sizes the icons. |
+| [Boolean display](#boolean) | `boolean` | — | Draws `true` as a check and `false` as a cross. |
+| [True icon](#true_icon) | `true_icon` | `Icon` | Restyles either side of a boolean. |
+| [False icon](#false_icon) | `false_icon` | `Icon` | Restyles either side of a boolean. |
+| [True color](#true_color) | `true_color` | `Color` | Recolors either side of a boolean. |
+| [False color](#false_color) | `false_color` | `Color` | Recolors either side of a boolean. |
+| [Record icons](#icon_with) | `icon_with` | `Fn(&Order) -> Option<Icon>` | Picks each record's icon. |
+| [Record colors](#color_with) | `color_with` | `Fn(&Order) -> Option<Color>` | Picks each record's color. |
+| [Record tooltips](#tooltip_with) | `tooltip_with` | `Fn(&Order) -> impl Into<Option<String>>` | Gives each record's icon a tooltip. |
+| [Sorting](#sortable) | `sortable` | — | Lets users sort by the column. |
+| [List of icons](#iconcolumnlist) | `IconColumn::list` | a list column | One icon per item of a list. |
+| [Wrapping](#wrap) | `wrap` | — | Wraps a list's icons onto more lines. |
+| [Related record presence](#iconcolumnexists) | `IconColumn::exists` | a relation | A check when the record has related records. |
 
-For labels, widths and visibility, use [Column basics](column-basics.md).
+Also use the shared [column options](column-basics.md).
 
 ## Icons by value
 
-### `icons`
+### Value icons [#icons]
 
-Map each typed value to an icon. A later entry for a value replaces its earlier mapping. Use `Icon::Truck` for a built-in icon or `Icon::custom("gift-wrap")` for an asset-module icon. [Icons](../panels/icons.md) describes registration. The value supplies the accessible name.
+Supply `(value, Icon)` pairs to give each value a recognizable symbol. Repeated keys replace earlier icons. Values without a matching icon have no icon.
 
 ```rust,standalone_crate {preview="A Status column with a truck for Shipped, a package for Processing and a clock for Pending."}
 # use app::models::Order;
@@ -109,11 +111,11 @@ IconColumn::new(Order::status).icons([
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.icons)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.icons)
 
-### `colors`
+### Value colors [#colors]
 
-Map values to panel [colors](../panels/colors.md). Icons without a color mapping inherit the text color. This mapping colors the pending order’s clock amber.
+Provide `(value, Color)` pairs keyed by the column’s value type. A repeated key replaces its earlier mapping. Enums implementing `HasColor` can supply their shared mapping with `colors()`.
 
 ```rust,standalone_crate {preview="A Status column with an amber clock for Pending and a truck and package in the text color."}
 # use app::models::{Order, OrderStatus};
@@ -126,11 +128,11 @@ IconColumn::new(Order::status)
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.colors)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.colors)
 
-### `size`
+### Size
 
-Set an `IconSize` between `ExtraSmall` at 12 pixels and `TwoExtraLarge` at 32 pixels. The renderer uses 20 pixels when no size is set.
+Set `IconSize` from `ExtraSmall` at 12 pixels to `TwoExtraLarge` at 32 pixels. The default `Large` is 20 pixels.
 
 ```rust,standalone_crate {preview="A Status column of small icons in the text color: a truck, a package and a clock."}
 # use app::models::{Order, OrderStatus};
@@ -143,13 +145,13 @@ IconColumn::new(Order::status)
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.size)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.size)
 
 ## Booleans
 
-### `boolean`
+### Boolean display [#boolean]
 
-Render `true` as a green success check and `false` as a red danger cross. Their accessible names are the localized **Yes** and **No**. The column must hold `bool`.
+Call `boolean()` on a boolean value to show a success-colored check for true and a danger-colored cross for false. Accessible names retain the meaning without relying on color.
 
 ```rust,standalone_crate {preview="A Featured column with a green check for the headphones and a red cross for the earbuds."}
 # use app::models::Product;
@@ -159,11 +161,11 @@ IconColumn::new(Product::featured).boolean();
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.boolean)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.boolean)
 
-### `true_icon`
+### True icon [#true_icon]
 
-Set the icon for `true`. Calling this method also enables boolean rendering.
+Set `true_icon` to replace the check used for true. This also selects boolean rendering.
 
 ```rust,standalone_crate {preview="A Featured column with a green star for the headphones and a red cross for the earbuds."}
 # use app::models::{Product};
@@ -174,11 +176,11 @@ IconColumn::new(Product::featured).true_icon(Icon::Star);
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.true_icon)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.true_icon)
 
-### `false_icon`
+### False icon [#false_icon]
 
-Set the icon for `false`. Calling this method also enables boolean rendering.
+Set `false_icon` to replace the cross used for false. This also selects boolean rendering.
 
 ```rust,standalone_crate {preview="A Featured column with a green check for the headphones and a red minus for the earbuds."}
 # use app::models::{Product};
@@ -189,11 +191,11 @@ IconColumn::new(Product::featured).false_icon(Icon::Minus);
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.false_icon)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.false_icon)
 
-### `true_color`
+### True color [#true_color]
 
-Set the color for `true`. Calling this method also enables boolean rendering.
+Set `true_color` to replace the success color for true. This also selects boolean rendering.
 
 ```rust,standalone_crate {preview="A Featured column with an amber check for the headphones and a red cross for the earbuds."}
 # use app::models::{Product};
@@ -204,11 +206,11 @@ IconColumn::new(Product::featured).true_color(Color::Warning);
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.true_color)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.true_color)
 
-### `false_color`
+### False color [#false_color]
 
-Set the color for `false`. Calling this method also enables boolean rendering.
+Set `false_color` to replace the danger color for false. This also selects boolean rendering.
 
 ```rust,standalone_crate {preview="A Featured column with a green check for the headphones and a gray cross for the earbuds."}
 # use app::models::{Product};
@@ -219,15 +221,13 @@ IconColumn::new(Product::featured).false_color(Color::Gray);
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.false_color)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.false_color)
 
 ## Icons per record
 
-The server runs these closures for each returned row. A scalar override replaces its value mapping; `None` keeps the mapping. Closures can read attributes outside the table. List items keep their value mappings.
+### Record icons [#icon_with]
 
-### `icon_with`
-
-Choose a scalar cell’s icon from its record.
+Compute an icon on the server with a typed record closure returning `Option<Icon>`. A value overrides the fixed icon or value mapping; `None` leaves it in effect.
 
 ```rust,standalone_crate
 # use app::models::{Order, OrderStatus};
@@ -244,11 +244,11 @@ IconColumn::new(Order::status)
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.icon_with)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.icon_with)
 
-### `color_with`
+### Record colors [#color_with]
 
-Choose a scalar cell’s color from its record.
+Compute a color with a typed record closure returning `Option<Color>`. It runs on the server for each returned row and overrides a fixed or mapped color when present.
 
 ```rust,standalone_crate
 # use app::models::{Order, OrderStatus};
@@ -267,11 +267,11 @@ IconColumn::new(Order::status)
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.color_with)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.color_with)
 
-### `tooltip_with`
+### Record tooltips [#tooltip_with]
 
-Return a `String` or `Option<String>` for the scalar icon’s hover and focus text.
+Compute hover and focus text with a typed record closure. Return text or optional text. Record-dependent overrides are carried with that record’s cell data.
 
 ```rust,standalone_crate
 # use app::models::{Order, OrderStatus};
@@ -284,13 +284,13 @@ IconColumn::new(Order::status)
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.tooltip_with)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.tooltip_with)
 
 ## Sorting
 
-### `sortable`
+### Sorting [#sortable]
 
-Allow sorting by the stored scalar value. Lists and existence columns cannot sort. [Sort a table](sort.md) describes sort levels and query strings.
+Calling `sortable()` exposes the stored value in the header and **Sort by** menu. The server accepts only declared sorts. See [Sort a table](sort.md) for defaults, multiple levels and stable page ordering.
 
 ```rust,standalone_crate {preview="A Status column with a sortable header above a truck, a package and a clock."}
 # use app::models::{Order, OrderStatus};
@@ -301,11 +301,11 @@ IconColumn::new(Order::status).icons(OrderStatus::icons()).sortable();
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.sortable)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.sortable)
 
-## IconColumn::list
+## List of icons [#iconcolumnlist]
 
-Render one icon for each item in a list. `icons` and `colors` take the item type, such as `ContactChannel`. An empty list displays a dash. Set `size` and `wrap` to control the icons’ arrangement. List columns cannot sort.
+Construct `IconColumn::list` over a typed list and map its item values with `icons` and `colors`. Empty lists use the empty display. List columns cannot sort.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="Customers with a Reach by column of small icons: a mail and a speech bubble for Ethan Carter, a mail for Poppy Turner."}
 # use app::*;
@@ -338,9 +338,9 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-### `wrap`
+### Wrapping [#wrap]
 
-Let a list continue onto additional lines when the cell is narrow. This method belongs to `IconColumn::list`. Here, the two 32-pixel icons exceed the width of the **Via** header, so Ethan’s mail and speech bubble occupy separate lines:
+Call `wrap()` to let the list continue on additional lines when the available width is narrow. The original values remain complete.
 
 ```rust,standalone_crate {preview="Customer names beside a narrow Via column with Ethan Carter’s mail and speech bubble icons on separate lines and Poppy Turner’s mail icon."}
 # use app::*;
@@ -362,13 +362,11 @@ fn table(table: Table<Customer>) -> Table<Customer> {
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.wrap)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.wrap)
 
-## IconColumn::exists
+## Related record presence [#iconcolumnexists]
 
-Show a boolean check or cross for the presence of related records. Boolean appearance methods apply. The resource names the column `{relation}_exists`, such as `orders_exists`, and loads the page’s answers in one additional query.
-
-[Relationship and aggregate columns](relationship-columns.md) describes the other aggregates.
+Pass a relation path to `IconColumn::exists` inside the resource’s table. The result is a boolean icon named `{relation}_exists`; one additional query supplies the page’s answers. Boolean appearance options apply.
 
 ```rust,standalone_crate {preview="A Has ordered column with a green check for both customers."}
 # use app::models::Customer;
@@ -378,11 +376,11 @@ IconColumn::exists(Customer::orders).label("Has ordered");
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.exists)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html#method.exists)
 
 ## Testing
 
-Scalar closures serialize their overrides into each record’s `$cells` key. A cell without overrides has no entry. Assert the resulting values with [`equals`](../testing/tables.md):
+Compare scalar values and the per-record overrides under `$cells`. A record with no overrides has no entry there. The browser uses those values to draw the icon. [Test tables](../testing/tables.md) covers `equals` and typed list requests.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -410,8 +408,7 @@ async fn an_order_left_open_for_days_turns_red(app: Application) -> laravel::Res
 
 ## See also
 
-- Reference: [`TextColumn`](text-column.md), including colored text badges
-- Reference: [Relationship and aggregate columns](relationship-columns.md)
-- Reference: [Icons](../panels/icons.md)
+- How-to: [Lay out a table on every screen](layout.md)
+- Reference: [Column basics](column-basics.md)
+- Explanation: [Tables, queries and filters](index.md)
 - Testing: [Test tables](../testing/tables.md)
-- [`IconColumn` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.IconColumn.html)

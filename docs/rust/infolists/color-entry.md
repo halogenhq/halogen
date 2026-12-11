@@ -12,11 +12,11 @@ prerequisites:
 filament: ColorEntry
 ---
 
-`ColorEntry` displays each CSS color as a swatch beside its text value.
+`ColorEntry` displays stored CSS colors as swatches with text values.
 
 ## Usage
 
-Show the colors a product comes in through its resource's `infolist`:
+Present the product’s color options as read-only facts. Invalid CSS values keep their text even when the swatch cannot be drawn.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's colors as three swatches."}
 # use app::*;
@@ -33,9 +33,9 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
 # fn main() {}
 ```
 
-**Binds to:** `String`, `Vec<String>`, `Json<Vec<String>>`, or an `Option` of these types. Values can use CSS color syntax such as `#1f2937` or `rgb(31 41 55)`.
+**Binds to:** Text or text lists, including `Json<Vec<String>>` and nullable equivalents. Wrapping requires a list.
 
-**Compiles only on:** color text or a list of color text.
+**Compiles only on:** the `Colors` value bound. List wrapping requires a list value.
 
 <details>
 <summary><code>ColorEntry</code> on a number column</summary>
@@ -58,36 +58,32 @@ error[E0277]: a color column or entry can't show a column of type `i32`
 
 </details>
 
-[Infolists](index.md#an-infolist-in-a-resource) shows the resource declaration around this function.
-
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`copyable`](#copyable) | — | Adds a copy button |
-| [`wrap`](#wrap) | — | Wraps a list of swatches |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Clipboard copying](#copyable) | `copyable` | — | Adds a copy button. |
+| [Wrapping](#wrap) | `wrap` | — | Wraps a list of swatches. |
 
-`ColorEntry` accepts the shared [entry options](entry-basics.md), including support for [entries in forms](entry-basics.md#entries-in-forms).
+Also use the shared [entry options](entry-basics.md).
 
 ## Swatches
 
-The text identifies the color for readers who cannot distinguish the swatches. Assistive technology skips the swatch itself. An invalid CSS color leaves an empty swatch beside its text.
+### Clipboard copying [#copyable]
 
-### `copyable`
+Call `copyable()` to add a clipboard button. A color list copies as comma-separated text; its swatches retain readable values beside them.
 
-Add a button that copies the color text and confirms with a toast. Lists copy as comma-separated values.
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ColorEntry.html#method.copyable)
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ColorEntry.html#method.copyable)
+### Wrapping [#wrap]
 
-### `wrap`
+Call `wrap()` to let the list continue on additional lines when the available width is narrow. The original values remain complete.
 
-Allow swatches to continue onto another line when the entry is too narrow. This option requires a list column; lists stay on one line by default.
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ColorEntry.html#method.wrap)
+[API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ColorEntry.html#method.wrap)
 
 ## Testing
 
-Assert the stored color values with `assert_infolist_entry_state`. The response contains the CSS strings that the renderer uses for swatches. [Entry basics](entry-basics.md#testing) explains the helpers; [Test resource pages and writes](../testing/resources.md) covers the resource request.
+Compare the stored color list with `assert_infolist_entry_state`. This checks text independently of swatch drawing. [Test resource pages and writes](../testing/resources.md) covers View helpers.
 
 ```rust,no_run,test_harness {title="tests/product_view.rs"}
 use app::admin::resources::ProductResource;
@@ -117,7 +113,7 @@ async fn a_product_shows_its_colors(app: Application) -> laravel::Result<()> {
 
 ## See also
 
+- How-to: [Add a View page](../resources/view-page.md)
 - Reference: [Entry basics](entry-basics.md)
-- Reference: [`ColorColumn`](../tables/color-column.md), the same swatches on a list
-- Reference: [`ColorPicker`](../forms/color-picker.md), which edits a color
+- Explanation: [Infolists](index.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

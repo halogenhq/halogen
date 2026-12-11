@@ -13,13 +13,13 @@ filament: reorderable
 roadmap: [P26]
 ---
 
-Let catalog admins arrange categories by dragging rows, and store that order in `Category::position`.
+Let authorized catalog staff arrange categories and persist that order in an integer position column.
 
-Before you start: [Create a resource](../resources/create-a-resource.md) over a model with an integer position column. Shop's `Category::position` defaults to `0`.
+Before you start, declare a resource and its typed table as described in [Tables, queries and filters](index.md).
 
 ## Make the table reorderable
 
-Pass the position column to `reorderable`:
+Pass the typed position column to `reorderable`. Drag handles and keyboard controls let users submit an order. The request is `POST /admin/categories/reorderings` with a `keys` array, and the server assigns positions in that sequence.
 
 ```rust,ignore {title="src/admin/resources/categories.rs"}
 use halogen::form::{Form, TextInput};
@@ -45,11 +45,9 @@ impl CategoryResource {
 }
 ```
 
-Rows display drag handles with keyboard controls. Dropping a row sends `POST /admin/categories/reorderings` with `{ "keys": [..] }`; the server assigns positions in the submitted order.
-
 ## Decide who may reorder
 
-Declare the policy's `reorder` ability with a user argument and no record:
+Define the policy’s record-free `reorder` ability. A reorderable resource without it fails to compile. Users it denies receive no handles; direct requests return `403`.
 
 ```rust,ignore {title="src/models/category.rs"}
 #[policy]
@@ -60,15 +58,13 @@ impl CategoryPolicy {
 }
 ```
 
-A reorderable resource without this policy method fails to compile. Denied users see no handles, and direct requests return `403`. In this example, staff can read categories while admins arrange them.
-
 ## What the write guarantees
 
-Positions are written in one database transaction. A failure rolls back the entire reorder. A [read-only table](layout.md#make-a-table-read-only-for-some-users) hides handles and rejects reorder requests with `403`.
+All submitted positions are written in a single transaction. A failure rolls back the reorder. Read-only tables also hide the controls and reject requests with `403`.
 
 ## Show the records in their order
 
-Set the default sort to the position column so the list displays the stored order:
+Set the table’s default sort to the position column. Use the same stored order in storefront queries so menu order agrees with the panel.
 
 ```rust,ignore
 table
@@ -76,11 +72,9 @@ table
     .default_sort(Category::position, SortDirection::Asc)
 ```
 
-Use that order when querying categories for the store's menu too.
-
 ## See also
 
-- Guide: [Sort a table](sort.md)
-- Guide: [Manage records in modals](../resources/simple-resources.md)
+- How-to: [Sort a table](sort.md)
 - Reference: [Policy methods](../users-and-access/policies.md)
-- Concept: [The life of a write](../concepts/writes.md)
+- Explanation: [The life of a write](../concepts/writes.md)
+- Testing: [Test tables](../testing/tables.md)

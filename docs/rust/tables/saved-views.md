@@ -12,19 +12,17 @@ prerequisites:
 filament: Saved views
 ---
 
-Let staff save frequently used list queries and let authorized users share views with their team.
+Let staff store frequently used list queries, restore a personal default and share useful views with their team.
 
-Before you start: register a panel resource as described in [Tables](index.md).
+Before you start, declare a resource and its typed table as described in [Tables, queries and filters](index.md).
 
 ## Store the views
 
-Generate the application's saved-view model and migration:
+Generate a saved-view model and migration, then register the model with the panel. The model uses `#[halogen::saved_view(user = User)]`. Its storage includes owner, panel, resource, name, JSON state, sharing and default flags, and timestamps. Index panel, resource and user; the owner foreign key cascades on deletion. `halogen:doctor` reports missing storage.
 
 ```sh
 laravel halogen:install --saved-views
 ```
-
-The model implements the store through `#[halogen::saved_view(user = User)]`:
 
 ```rust,standalone_crate {title="src/models/saved_view.rs"}
 # use app::*;
@@ -54,8 +52,6 @@ pub struct SavedView {
 # fn main() {}
 ```
 
-The migration stores the ULID, owner, panel, resource slug, name, JSON state, sharing flag, default flag and timestamps. Its owner foreign key cascades on deletion, and an index covers panel, resource and user. Register the model on the panel:
-
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
 # use laravel::model::model;
@@ -84,23 +80,23 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Each resource list gets **Views** inside **View**. [`halogen:doctor`](../deployment/doctor.md) reports a missing storage table.
-
 ## What a view keeps
 
-Views preserve search, column searches, filters, sort, group, tab and page size. They omit the current page and cursor. They also store the [column layout](layout.md#let-users-arrange-their-columns): visibility, order, pins, widths and density.
+A view stores search, column searches, filters, sort, group, tab and page size, together with column visibility, order, pins, widths and density. It omits the current page and cursor. Applying it writes query state into the URL.
 
-Applying a view writes its query into the URL. The table validates state both when saving and applying it, discarding unavailable filters, columns, sorts, groups and tabs. Even if all saved filter names are unavailable, applying that view suppresses the table's default filters.
+Saving and applying both discard unavailable names. A saved view whose filters have all become unavailable still suppresses the table’s default filters.
 
 ## Save, rename and set a default
 
-Users can save the current state, overwrite one of their views, rename or delete it, change its sharing, and choose a default. The menu lists owned views first, then colleagues' shared views, alphabetically within each group. It marks the active query.
+Inside **View**, **Views** lets users save, overwrite, rename, delete or share their own views. Owned views appear before colleagues’ shared views, alphabetically within each group. Each user has at most one default per list.
 
-Each user has at most one default per list. A visit to the bare list from navigation, the command palette or a bookmark applies that default before the browser's remembered query. Visits made within the list retain the query the user chose, including a cleared search.
+A bare-list visit applies that default before the browser’s remembered query. Navigation within the list preserves the chosen state, including an explicitly cleared search.
 
 ## Share views with the team
 
-Add the optional `share_views` policy method to allow sharing. A user needs both `view_any` and `share_views`:
+Allow sharing through the optional record-free `share_views` policy method. The user also needs `view_any`. Colleagues may apply shared views or copy them; only their owner may modify them. Attempts against another owner return `404`.
+
+Tenant panels scope views by tenant key. Sharing stays within that tenant, and a changed tenant slug does not lose the views.
 
 ```rust,standalone_crate {title="src/models/order.rs"}
 # use app::*;
@@ -124,13 +120,9 @@ impl OrderPolicy {
 # fn main() {}
 ```
 
-Colleagues can apply shared views or save their own copies. Only the owner can modify a view; attempts to modify another user's view return `404`.
-
-In a panel with [tenants](../tenancy/index.md), views belong to the tenant key and are shared only within that tenant. Changing a tenant's slug preserves its views.
-
 ## Leave a list without views
 
-Disable saved views and browser query persistence separately in the resource's `table`:
+Call `without_saved_views()` to remove the menu and make saved-view endpoints return `404`. `without_query_persistence()` separately prevents restoring the browser’s last query. Guest users have no saved-view menu.
 
 ```rust,standalone_crate
 # use app::*;
@@ -142,21 +134,13 @@ table.without_saved_views().without_query_persistence()
 # fn main() {}
 ```
 
-`without_saved_views()` removes the menu and makes its endpoints return `404`. `without_query_persistence()` prevents the browser from restoring the last query. Guest users have no saved-view menu.
-
 ## The endpoints
 
-| Request | Does |
-|---|---|
-| `POST {panel}/{resource}/saved-views` | Saves a view |
-| `PATCH {panel}/{resource}/saved-views/{id}` | Renames it, saves the list into it, shares it or makes it the default |
-| `DELETE {panel}/{resource}/saved-views/{id}` | Deletes it |
-
-Tenant panels place these routes under the tenant path. Each request checks `view_any` and redirects to the list. Mutations wait for other requests in flight before submitting. [Test tables](../testing/tables.md) demonstrates saving, updating and applying a view.
+Saved views use POST on `{panel}/{resource}/saved-views` to create, PATCH on its `/{id}` to update, and DELETE on that path to delete. Tenant paths include the tenant segment. Each request checks `view_any` and redirects to the list; mutations wait for other in-flight requests.
 
 ## See also
 
-- Guide: [Lay out a table on every screen](layout.md)
-- Guide: [Add tabs to a list](tabs.md)
-- Guide: [Multi-tenancy](../tenancy/index.md)
+- Reference: [Column basics](column-basics.md)
+- How-to: [Search a table](search.md)
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Testing: [Test tables](../testing/tables.md)

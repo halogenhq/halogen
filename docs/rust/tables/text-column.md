@@ -13,9 +13,11 @@ prerequisites:
 filament: TextColumn
 ---
 
-`TextColumn` displays a record value as text, with formatting options selected by the column's type.
+`TextColumn` presents a typed record value as text or a badge.
 
 ## Usage
+
+Declare identifying and supporting order values in the resource’s `table` method. Formatting examples live in [TextColumn formatting](text-formatting.md).
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A list of orders: numbers with their shipping country, status badges, totals in dollars, placed dates and notes cut short."}
 # use app::*;
@@ -61,11 +63,9 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The orders list formats its status, total and placement time while keeping the order number as text.
+**Binds to:** Any stored model value; date, number, list and text methods require the corresponding value trait. Nullable equivalents are supported.
 
-**Binds to:** any model column. Booleans display localized **Yes** or **No**. Unformatted values display their stored representation.
-
-**Compiles only on:** the value types supported by each method. Date methods require dates or timestamps; numeric methods require numbers; list methods require lists; search, Markdown and HTML methods require text. Nullable forms are supported. The example below shows the compiler rejecting date formatting on a string.
+**Compiles only on:** the trait required by each option: text for search, numeric values for amounts, temporal values for dates and list values for list layouts.
 
 <details>
 <summary><code>date_time()</code> on a text column</summary>
@@ -97,59 +97,53 @@ error[E0277]: a date component can't show a column of type `String`
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`sortable`](#sortable) | | Lets users sort by the column |
-| [`sort_collation`](#sort_collation) | `Collation` | Sorts text by code point |
-| [`searchable`](#searchable) | | Adds the column to the list's search (on text) |
-| [`without_search_folding`](#without_search_folding) | | Matches case and accents exactly |
-| [`searchable_individually`](#searchable_individually) | | Gives the column a search box of its own |
-| [`without_global_search`](#without_global_search) | | Keeps the column out of the list's search |
-| [`description`](#description) | a model column | Shows another column under the value |
-| [`prefix`](#prefix), [`suffix`](#suffix) | `impl Into<String>` | Text before or after the value |
-| [`placeholder`](#placeholder), [`default`](#default) | text, or a value of the column's type | What an empty cell shows |
-| [`limit`](#limit), [`words`](#words) | `u32` | Cuts long text |
-| [`wrap`](#wrap), [`line_clamp`](#line_clamp) | `u8` for `line_clamp` | Lets text run onto several lines |
-| [`size`](#size), [`weight`](#weight), [`font_family`](#font_family) | `TextSize`, `FontWeight`, `FontFamily` | The text's look |
-| [`icon`](#icon) | `Icon` | An icon before the value |
-| [`copyable`](#copyable) | | A button that copies the value |
-| [`tooltip`](#tooltip) | `impl Into<String>` | Text on hover or focus |
-| [`badge`](#badge) | | Draws the value as a badge |
-| [`color`](#color), [`colors`](#colors) | `Color`, or pairs of a value and a `Color` | Colors the value |
-| [`labels`](#labels) | pairs of a value and a label | Shows a label in place of a value |
-| [`date`](#date), [`date_time`](#date_time), [`time`](#time), [`since`](#since) | | Formats a moment |
-| [`date_style`](#date_style), [`time_style`](#time_style) | `DateStyle` | How much of a date or time is written out |
-| [`date_tooltip`](#date_tooltip), [`date_time_tooltip`](#date_time_tooltip), [`time_tooltip`](#time_tooltip), [`since_tooltip`](#since_tooltip) | | The moment in another form on hover |
-| [`timezone`](#timezone) | IANA zone | Shows a timestamp in another zone |
-| [`numeric`](#numeric) | `u8` decimals | Formats a number |
-| [`money`](#money) | ISO 4217 code | Formats an amount of money |
-| [`divide_by`](#divide_by) | `u32` | Divides before formatting, for cents |
-| [`locale`](#locale) | BCP 47 tag | Formats in another locale |
-| [`compact`](#compact) | | Shortens a number, as "1.2K" |
-| [`list`](#list), [`bulleted`](#bulleted) | | A list's items one per line |
-| [`limit_list`](#limit_list), [`expandable_limited_list`](#expandable_limited_list) | `u32` | Shows a list's first items |
-| [`separator`](#separator) | `impl Into<String>` | Cuts text into a list's items |
-| [`markdown`](#markdown), [`html`](#html) | | Renders text as Markdown or HTML |
-| [`description_with`](#description_with) | `Fn(&M) -> Option<String>` | Each record's line under the value |
-| [`tooltip_with`](#tooltip_with) | `Fn(&M) -> Option<String>` | Each record's tooltip |
-| [`color_with`](#color_with) | `Fn(&M) -> Option<Color>` | Each record's color |
-| [`icon_with`](#icon_with) | `Fn(&M) -> Option<Icon>` | Each record's icon |
-| [`action`](#action) | an action type | Runs a record action from the cell |
-| [`without_click`](#without_click) | | Leaves clicks on the cell alone |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Sorting](#sortable) | `sortable` | — | Lets users sort by the column. |
+| [Character ordering](#sort_collation) | `sort_collation` | `Collation` | Sorts text by code point. |
+| [Search](#searchable) | `searchable` | — | Adds the column to the list's search (on text). |
+| [Exact text matching](#without_search_folding) | `without_search_folding` | — | Matches case and accents exactly. |
+| [Column search input](#searchable_individually) | `searchable_individually` | — | Gives the column a search box of its own. |
+| [Global search opt-out](#without_global_search) | `without_global_search` | — | Keeps the column out of the list's search. |
+| [Supporting value](#description) | `description` | a model column | Shows another column under the value. |
+| [Prefix](#prefix) | `prefix` | `impl Into<String>` | Text before or after the value. |
+| [Suffix](#suffix) | `suffix` | `impl Into<String>` | Text before or after the value. |
+| [Empty value text](#placeholder) | `placeholder` | `impl Into<String>` | What an empty cell shows. |
+| [Default value](#default) | `default` | text, or a value of the column's type | What an empty cell shows. |
+| [Visible value limit](#limit) | `limit` | `u32` | Cuts long text. |
+| [Word limit](#words) | `words` | `u32` | Cuts long text. |
+| [Wrapping](#wrap) | `wrap` | — | Lets text run onto several lines. |
+| [Line limit](#line_clamp) | `line_clamp` | `u8` | Lets text run onto several lines. |
+| [Size](#size) | `size` | `TextSize`, `FontWeight`, `FontFamily` | The text's look. |
+| [Weight](#weight) | `weight` | `TextSize`, `FontWeight`, `FontFamily` | The text's look. |
+| [Font family](#font_family) | `font_family` | `TextSize`, `FontWeight`, `FontFamily` | The text's look. |
+| [Icon](#icon) | `icon` | `Icon` | An icon before the value. |
+| [Clipboard copying](#copyable) | `copyable` | — | A button that copies the value. |
+| [Hover and focus text](#tooltip) | `tooltip` | `impl Into<String>` | Text on hover or focus. |
+| [Badges](#badge) | `badge` | — | Draws the value as a badge. |
+| [Fallback color](#color) | `color` | `Color`, or pairs of a value and a `Color` | Colors the value. |
+| [Value colors](#colors) | `colors` | `Color`, or pairs of a value and a `Color` | Colors the value. |
+| [Value labels](#labels) | `labels` | pairs of a value and a label | Shows a label in place of a value. |
+| [Record descriptions](#description_with) | `description_with` | `Fn(&M) -> Option<String>` | Each record's line under the value. |
+| [Record tooltips](#tooltip_with) | `tooltip_with` | `Fn(&M) -> Option<String>` | Each record's tooltip. |
+| [Record colors](#color_with) | `color_with` | `Fn(&M) -> Option<Color>` | Each record's color. |
+| [Record icons](#icon_with) | `icon_with` | `Fn(&M) -> Option<Icon>` | Each record's icon. |
+| [Cell action](#action) | `action` | an action type | Runs a record action from the cell. |
+| [Cell navigation opt-out](#without_click) | `without_click` | — | Leaves clicks on the cell alone. |
 
-The examples below belong in the resource's `table` method. `TextColumn` also accepts the shared [column options](column-basics.md). For relation, aggregate and computed constructors, see [Relationship and aggregate columns](relationship-columns.md).
+Also use the shared [column options](column-basics.md).
 
 ## Finding records
 
-### `sortable`
+### Sorting [#sortable]
 
-Enables header and menu sorting by the stored value. [Sort a table](sort.md) covers defaults, multiple levels and null placement.
+Calling `sortable()` exposes the stored value in the header and **Sort by** menu. The server accepts only declared sorts. See [Sort a table](sort.md) for defaults, multiple levels and stable page ordering.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.sortable)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.sortable)
 
-### `sort_collation`
+### Character ordering [#sort_collation]
 
-Selects character ordering with `Collation::Binary`. Use it for codes or paths whose case matters. Without it, text follows the database's normal text collation.
+Use `Collation::Binary` to compare text by characters for codes and paths. Otherwise the database’s text collation determines the ordering.
 
 ```rust,standalone_crate
 # use app::*;
@@ -161,11 +155,11 @@ TextColumn::new(Product::sku).sortable().sort_collation(Collation::Binary)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.sort_collation)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.sort_collation)
 
-### `searchable`
+### Search [#searchable]
 
-Includes a `String` or `Option<String>` column in global search. [Search a table](search.md) explains folding, modes and indexes.
+Calling `searchable()` includes a text value in table search. Column-level text search requires `String` or `Option<String>`. Lists do not become searchable JSON contents. [Search a table](search.md) covers matching and indexed modes.
 
 ```rust,standalone_crate {preview="A Name column with Ethan Carter and Poppy Turner under a Search Name box."}
 # use app::*;
@@ -177,11 +171,11 @@ TextColumn::new(Customer::name).searchable()
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.searchable)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.searchable)
 
-### `without_search_folding`
+### Exact text matching [#without_search_folding]
 
-Preserves case and accents when matching this column, for identifiers such as SKUs.
+Call `without_search_folding()` for identifiers whose case and accents must remain significant during server search.
 
 ```rust,standalone_crate
 # use app::*;
@@ -193,11 +187,11 @@ TextColumn::new(Product::sku).searchable().without_search_folding()
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.without_search_folding)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.without_search_folding)
 
-### `searchable_individually`
+### Column search input [#searchable_individually]
 
-Adds a separate input for this column. The URL records it as `search_columns[email]=..`. Global search still includes the column unless you opt out.
+Call `searchable_individually()` to add a search input for this column. Its URL state lives under `search_columns[name]`. The declaration also makes the column searchable.
 
 ```rust,standalone_crate {preview="An Email column with both customers' addresses under the list's search box and a Search Email box of its own."}
 # use app::*;
@@ -209,11 +203,11 @@ TextColumn::new(Customer::email).searchable_individually()
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.searchable_individually)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.searchable_individually)
 
-### `without_global_search`
+### Global search opt-out [#without_global_search]
 
-Excludes an individually searchable column from the global input. Its own input remains available.
+Call `without_global_search()` to keep this column out of the shared search box while retaining its individual input.
 
 ```rust,standalone_crate {preview="A Phone column with +1 415 555 0142 and a dash, under a Search Phone box of its own and no list search."}
 # use app::*;
@@ -227,13 +221,13 @@ TextColumn::new(Customer::phone)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.without_global_search)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.without_global_search)
 
 ## Text
 
-### `description`
+### Supporting value [#description]
 
-Displays another model column beneath the value in smaller, muted text. On a mobile card, the description accompanies the title.
+Bind another model column with `description` to display supporting text below the main value. That supporting attribute is also sent for the returned records.
 
 ```rust,standalone_crate {preview="A Number column with each order number over its shipping country in muted text, such as 10263 over United States."}
 # use app::*;
@@ -245,11 +239,11 @@ TextColumn::new(Order::number).description(Order::shipping_country)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.description)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.description)
 
-### `prefix`
+### Prefix
 
-Adds display text before each value. The stored value stays unchanged.
+Add text before the displayed value with `prefix`. The prefix communicates context, such as an order’s number sign, without changing stored data.
 
 ```rust,standalone_crate {preview="A Number column with each order number after a # prefix: #10263, #10264 and #10265."}
 # use app::*;
@@ -261,11 +255,11 @@ TextColumn::new(Order::number).prefix("#")
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.prefix)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.prefix)
 
-### `suffix`
+### Suffix
 
-Adds display text after each value, such as a unit.
+Append a unit or other text with `suffix`. It belongs to the display and is absent from the stored value.
 
 ```rust,standalone_crate {preview="A Stock column reading 25 units for the headphones and 64 units for the earbuds."}
 # use app::*;
@@ -277,11 +271,11 @@ TextColumn::new(Product::stock).numeric(0).suffix(" units")
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.suffix)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.suffix)
 
-### `placeholder`
+### Empty value text [#placeholder]
 
-Displays muted text when the cell has no value.
+Set `placeholder` to explain a missing value. It appears muted; it does not populate the record or make an empty value available to search.
 
 ```rust,standalone_crate {preview="A Shipped at column with Nov 15, 2026, 4:05 PM for order 10263 and Not shipped in muted text for the others."}
 # use app::*;
@@ -293,11 +287,11 @@ TextColumn::new(Order::shipped_at).date_time().placeholder("Not shipped")
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.placeholder)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.placeholder)
 
-### `default`
+### Default value [#default]
 
-Supplies a display value for an empty cell. The column applies its labels and formatting to that value.
+Supply a value accepted by the column’s type to `default`. It is formatted and labelled like a stored value when the record has none. This display fallback does not write the model.
 
 ```rust,standalone_crate {preview="A Phone column with +1 415 555 0142 for the first customer and Not given for the second, who has none."}
 # use app::*;
@@ -309,11 +303,11 @@ TextColumn::new(Customer::phone).default(String::from("Not given"))
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.default)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.default)
 
-### `limit`
+### Visible value limit [#limit]
 
-Truncates text after the specified number of characters. Hovering reveals the full text.
+Use `limit` to bound the visible values. Text columns count characters and expose the complete text on hover; image lists show a remainder count after the allowed images.
 
 ```rust,standalone_crate
 # use app::*;
@@ -325,11 +319,11 @@ TextColumn::new(Order::notes).limit(60)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.limit)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.limit)
 
-### `words`
+### Word limit [#words]
 
-Truncates text by word count, using locale word segmentation. Hovering reveals the full text.
+Use `words` to shorten text at a word boundary. The tooltip retains the complete text so the abbreviated display does not conceal its contents.
 
 ```rust,standalone_crate
 # use app::*;
@@ -341,11 +335,11 @@ TextColumn::new(Order::notes).words(12)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.words)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.words)
 
-### `wrap`
+### Wrapping [#wrap]
 
-Allows text to occupy multiple lines instead of keeping the cell on one line.
+Call `wrap()` to let long text occupy more than one line. Use `line_clamp` when the cell also needs a maximum line count.
 
 ```rust,standalone_crate {preview="A Notes column with 10263's delivery note wrapped over several lines, and dashes for the orders without notes."}
 # use app::*;
@@ -357,11 +351,11 @@ TextColumn::new(Order::notes).wrap()
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.wrap)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.wrap)
 
-### `line_clamp`
+### Line limit [#line_clamp]
 
-Wraps text and limits its display to the specified number of lines.
+Use `line_clamp` to wrap a long value and stop it after the chosen number of lines. The value sent by the server remains complete.
 
 ```rust,standalone_crate {preview="A Notes column with 10263's delivery note cut after two lines with an ellipsis, and dashes for the orders without notes."}
 # use app::*;
@@ -373,11 +367,11 @@ TextColumn::new(Order::notes).line_clamp(2)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.line_clamp)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.line_clamp)
 
-### `size`
+### Size
 
-Chooses a `TextSize` between `ExtraSmall` and `Large`. The table defaults to `Small`.
+Set the text size with a `TextSize`, such as `Large`. The default uses the panel’s small text size.
 
 ```rust,standalone_crate {preview="A Sku column with AUD-1001 and AUD-1002 in extra-small text."}
 # use app::*;
@@ -389,11 +383,11 @@ TextColumn::new(Product::sku).size(TextSize::ExtraSmall)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.size)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.size)
 
-### `weight`
+### Weight
 
-Chooses a `FontWeight` between `Thin` and `Black`.
+Choose a `FontWeight`, such as `SemiBold`, to distinguish a record’s identifying value. Weight changes presentation without changing its label or data.
 
 ```rust,standalone_crate {preview="A Name column with Aria Wireless Headphones and Pulse Sport Earbuds in semibold type."}
 # use app::*;
@@ -405,11 +399,11 @@ TextColumn::new(Product::name).weight(FontWeight::SemiBold)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.weight)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.weight)
 
-### `font_family`
+### Font family [#font_family]
 
-Uses the panel's `Sans`, `Serif` or `Mono` font. Monospace suits identifiers whose characters need to line up.
+Choose `FontFamily::Mono` for codes and paths or another of the panel’s font families. The panel’s theme supplies the actual font.
 
 ```rust,standalone_crate {preview="A Sku column with AUD-1001 and AUD-1002 in a monospace font."}
 # use app::*;
@@ -421,11 +415,11 @@ TextColumn::new(Product::sku).font_family(FontFamily::Mono)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.font_family)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.font_family)
 
-### `icon`
+### Icon
 
-Places the same icon before each value. Use [`icon_with`](#icon_with) to choose it from each record.
+Supply an `Icon` before the text. Built-in icons use typed variants; icons supplied by your asset module use `Icon::custom`.
 
 ```rust,standalone_crate {preview="A Shipping country column with a map pin before United States, United Kingdom and France."}
 # use app::*;
@@ -439,11 +433,11 @@ TextColumn::new(Order::shipping_country).icon(Icon::MapPin)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.icon)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.icon)
 
-### `copyable`
+### Clipboard copying [#copyable]
 
-Adds a clipboard button and a confirmation toast. The cell does not carry the row link.
+Enable `copyable()` to add a clipboard button beside the value. The button has an accessible name and confirms a successful copy. The display remains read-only.
 
 ```rust,standalone_crate {preview="A Sku column with AUD-1001 and AUD-1002, each followed by a copy button."}
 # use app::*;
@@ -455,11 +449,11 @@ TextColumn::new(Product::sku).copyable()
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.copyable)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.copyable)
 
-### `tooltip`
+### Hover and focus text [#tooltip]
 
-Adds an explanation shown on hover or keyboard focus. Use [`tooltip_with`](#tooltip_with) for record-specific text. A tooltip cell does not carry the row link.
+Set `tooltip` for supporting text on hover or focus. A fixed tooltip takes precedence over temporal tooltip options on entries. Use persistent help text when every reader needs the explanation.
 
 ```rust,standalone_crate
 # use app::*;
@@ -471,13 +465,13 @@ TextColumn::new(Order::total).money("USD").tooltip("Shipping included")
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.tooltip)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.tooltip)
 
 ## Badges and colors
 
-### `badge`
+### Badges [#badge]
 
-Displays each value in a badge. A list gets one badge per item. Badges default to gray.
+Use `badge()` for compact categorical values. Its default appearance is gray; fixed colors and value mappings can distinguish statuses.
 
 ```rust,standalone_crate {preview="A Status column with active in a gray badge for both products."}
 # use app::*;
@@ -489,11 +483,11 @@ TextColumn::new(Product::status).badge()
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.badge)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.badge)
 
-### `color`
+### Fallback color [#color]
 
-Sets a fallback color for values without a matching entry in [`colors`](#colors). The panel's [colors](../panels/colors.md) define the available tones.
+Set a fixed `Color` for values that have no more specific color mapping. Select a panel color rather than embedding a CSS class.
 
 ```rust,standalone_crate {preview="A Country column with United States and United Kingdom in teal badges."}
 # use app::*;
@@ -507,11 +501,11 @@ TextColumn::new(Customer::country).badge().color(Color::Info)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.color)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.color)
 
-### `colors`
+### Value colors [#colors]
 
-Maps typed values to colors. Later entries for the same value replace earlier ones. An enum implementing `HasColor` supplies this map through `colors()`.
+Provide `(value, Color)` pairs keyed by the column’s value type. A repeated key replaces its earlier mapping. Enums implementing `HasColor` can supply their shared mapping with `colors()`.
 
 ```rust,standalone_crate {preview="A Status column of badges with the statuses' labels and colors: Shipped in blue, Processing in teal and Pending in amber."}
 # use app::*;
@@ -528,11 +522,11 @@ TextColumn::new(Order::status)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.colors)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.colors)
 
-### `labels`
+### Value labels [#labels]
 
-Replaces matching stored values with labels and displays unmatched values directly. An enum implementing `HasOptions` supplies labels through `options()`.
+Provide `(value, label)` pairs to show readable names for stored values. Unmapped values retain their own representation. A later pair replaces an earlier pair with the same key.
 
 ```rust,standalone_crate {preview="A Featured column reading Featured for the headphones and Not featured for the earbuds."}
 # use app::*;
@@ -544,400 +538,13 @@ TextColumn::new(Product::featured).labels([(true, "Featured"), (false, "Not feat
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.labels)
-
-## Dates and times
-
-Date formatting uses the request's formatting locale and the [panel's time zone](../panels/time-zones.md). Calendar dates and wall times retain their stored day and time.
-
-### `date`
-
-Displays a date without a time, for example "Mar 4, 2026" in an English locale.
-
-```rust,standalone_crate {preview="A Customer since column with each customer's join date, Nov 3, 2025 and Nov 18, 2025."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Customer>) -> Table<Customer> { table.columns((
-TextColumn::new(Customer::created_at).label("Customer since").date()
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.date)
-
-### `date_time`
-
-Displays the date and time, for example "Mar 4, 2026, 2:30 PM".
-
-```rust,standalone_crate {preview="A Placed at column with each order's date and time, from Nov 14, 2026, 9:30 AM to Nov 21, 2026, 8:47 AM."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Order>) -> Table<Order> { table.columns((
-TextColumn::new(Order::placed_at).date_time()
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.date_time)
-
-### `time`
-
-Displays the time without its date, for example "2:30 PM".
-
-```rust,standalone_crate {preview="A Placed at column with the times alone: 9:30 AM, 2:12 PM and 8:47 AM."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Order>) -> Table<Order> { table.columns((
-TextColumn::new(Order::placed_at).time()
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.time)
-
-### `since`
-
-Displays relative time, such as "3 days ago" or "in 2 hours". The full date and time appear on hover.
-
-```rust,standalone_crate {preview="A Placed at column giving each order's placement as relative time, counted back from today."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Order>) -> Table<Order> { table.columns((
-TextColumn::new(Order::placed_at).since()
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.since)
-
-### `date_style`
-
-Selects the date's detail level: `Short`, `Medium`, `Long` or `Full`. The default is `Medium`.
-
-```rust,standalone_crate {preview="A Placed at column with the dates written out: November 14, 2026, November 20, 2026 and November 21, 2026."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Order>) -> Table<Order> { table.columns((
-TextColumn::new(Order::placed_at).date().date_style(DateStyle::Long)
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.date_style)
-
-### `time_style`
-
-Selects the time's detail level. The default `Short` omits seconds; `Medium` includes them.
-
-```rust,standalone_crate {preview="A Placed at column with dates and times to the second, such as Nov 14, 2026, 9:30:00 AM."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Order>) -> Table<Order> { table.columns((
-TextColumn::new(Order::placed_at).date_time().time_style(DateStyle::Medium)
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.time_style)
-
-### `date_tooltip`
-
-Shows the date in a tooltip while preserving the cell's main format.
-
-```rust,standalone_crate
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Order>) -> Table<Order> { table.columns((
-TextColumn::new(Order::placed_at).since().date_tooltip()
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.date_tooltip)
-
-### `date_time_tooltip`
-
-Shows both date and time in a tooltip.
-
-```rust,standalone_crate
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Order>) -> Table<Order> { table.columns((
-TextColumn::new(Order::placed_at).since().date_time_tooltip()
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.date_time_tooltip)
-
-### `time_tooltip`
-
-Shows the time in a tooltip, for example beside a displayed date.
-
-```rust,standalone_crate
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Order>) -> Table<Order> { table.columns((
-TextColumn::new(Order::placed_at).date().time_tooltip()
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.time_tooltip)
-
-### `since_tooltip`
-
-Shows relative time in a tooltip beside the main value.
-
-```rust,standalone_crate
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Order>) -> Table<Order> { table.columns((
-TextColumn::new(Order::placed_at).date_time().since_tooltip()
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.since_tooltip)
-
-### `timezone`
-
-Overrides the request's time zone with an IANA zone for timestamp formatting. An unknown zone fails at boot. Applying a zone to `civil::Date` or `civil::DateTime` also fails because those values have no zone.
-
-```rust,standalone_crate {preview="A Shipped at column with 10263's shipping time in Berlin, Nov 15, 2026, 5:05 PM, and dashes for the orders not shipped."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Order>) -> Table<Order> { table.columns((
-TextColumn::new(Order::shipped_at).date_time().timezone("Europe/Berlin")
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.timezone)
-
-## Numbers
-
-Number formatting uses the request's formatting locale. Numeric columns align at the end of their cells unless you set another alignment.
-
-### `numeric`
-
-Formats a number with the specified decimal places. For example, `numeric(2)` can display "1,234.50" in an English locale.
-
-```rust,standalone_crate
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Product>) -> Table<Product> { table.columns((
-TextColumn::new(Product::stock).numeric(0)
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.numeric)
-
-### `money`
-
-Formats an amount using an ISO 4217 currency code. Currency defaults determine decimal places unless [`numeric`](#numeric) overrides them. Codes must contain three letters or the panel fails to boot.
-
-```rust,standalone_crate {preview="A Price column with $249.00 for the headphones and $129.00 for the earbuds."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Product>) -> Table<Product> { table.columns((
-TextColumn::new(Product::price).money("USD")
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.money)
-
-### `divide_by`
-
-Divides before display, such as converting cents to currency units. Exports apply the same division. A zero divisor fails at boot.
-
-```rust,standalone_crate {preview="A Stock column counted in dozens: 2.1 dozen for the headphones and 5.3 dozen for the earbuds."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Product>) -> Table<Product> { table.columns((
-TextColumn::new(Product::stock).numeric(1).divide_by(12).suffix(" dozen")
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.divide_by)
-
-### `locale`
-
-Overrides the request's number-formatting locale with a BCP 47 language tag. Invalid tags fail at boot.
-
-```rust,standalone_crate {preview="A Total column in euros written the German way: 378,00 €, 129,00 € and 64,50 €."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Order>) -> Table<Order> { table.columns((
-TextColumn::new(Order::total).money("EUR").locale("de-DE")
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.locale)
-
-### `compact`
-
-Uses abbreviated numeric notation, such as "1.2K" or "$12M", according to the selected locale.
-
-```rust,standalone_crate
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Product>) -> Table<Product> { table.columns((
-TextColumn::new(Product::stock).numeric(0).compact()
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.compact)
-
-## Lists
-
-Lists display comma-separated items by default. With [`badge`](#badge), each item occupies its own badge.
-
-### `list`
-
-Places each list item on a separate line.
-
-```rust,standalone_crate {preview="A Files column listing each product's photo paths one per line, three for the headphones and one for the earbuds."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Product>) -> Table<Product> { table.columns((
-TextColumn::new(Product::images).label("Files").list()
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.list)
-
-### `bulleted`
-
-Places each item on a separate line with a bullet.
-
-```rust,standalone_crate {preview="A Files column listing each product's photo paths as bullet points, three for the headphones and one for the earbuds."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Product>) -> Table<Product> { table.columns((
-TextColumn::new(Product::images).label("Files").bulleted()
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.bulleted)
-
-### `limit_list`
-
-Displays the first items up to the limit, then reports how many remain.
-
-```rust,standalone_crate {preview="A Files column with the headphones' first two photo paths followed by and 1 more, and the earbuds' single path."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Product>) -> Table<Product> { table.columns((
-TextColumn::new(Product::images).label("Files").list().limit_list(2)
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.limit_list)
-
-### `expandable_limited_list`
-
-Adds a control to expand and collapse items hidden by [`limit_list`](#limit_list).
-
-```rust,standalone_crate {preview="An Images column with the headphones' first two photo paths and a Show 1 more link, and the earbuds' single path."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Product>) -> Table<Product> { table.columns((
-TextColumn::new(Product::images)
-    .list()
-    .limit_list(2)
-    .expandable_limited_list()
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.expandable_limited_list)
-
-### `separator`
-
-Splits a text value at the specified separator, trims items and omits empty items. Items display with commas or badges. This remains a text column, so methods requiring a typed list do not compile on it.
-
-```rust,standalone_crate {preview="A Notes column with 10263's delivery note split at its semicolon into two gray badges, each cut at the column's width, and dashes for the other orders."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Order>) -> Table<Order> { table.columns((
-TextColumn::new(Order::notes).separator(";").badge()
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.separator)
-
-## Markdown and HTML
-
-### `markdown`
-
-Converts text to HTML on the server and sanitizes it with the [rich editor](../forms/rich-editor.md) allow-list. Formatting and permitted links remain; script elements and event handlers are removed.
-
-```rust,standalone_crate
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Order>) -> Table<Order> { table.columns((
-TextColumn::new(Order::notes).markdown().line_clamp(2)
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.markdown)
-
-### `html`
-
-Sanitizes stored HTML on the server before sending it to the page. Search matches the database text. HTML and Markdown cells do not carry the row link because their content can contain links.
-
-```rust,standalone_crate {preview="A Description column with each product's formatted text: active noise cancelling in bold and two bullet points for the headphones, one sentence for the earbuds."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Product>) -> Table<Product> { table.columns((
-TextColumn::new(Product::description).html().line_clamp(3)
-# ,)) }
-# fn main() {}
-```
-
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.html)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.labels)
 
 ## Per record
 
-These closures run on the server once per returned record. They can read model attributes absent from the table without sending those attributes as separate values. A `None` result retains the corresponding fixed option.
+### Record descriptions [#description_with]
 
-### `description_with`
-
-Computes the text beneath the value from the record. It replaces a fixed [`description`](#description) when it returns text.
+Compute supporting text with `description_with(|record: &Order| ..)`. The closure runs once per returned record and returns optional text. `None` leaves the fixed description in effect.
 
 ```rust,standalone_crate
 # use app::*;
@@ -951,11 +558,11 @@ TextColumn::new(Order::number).description_with(|order: &Order| {
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.description_with)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.description_with)
 
-### `tooltip_with`
+### Record tooltips [#tooltip_with]
 
-Computes hover and focus text for each record.
+Compute hover and focus text with a typed record closure. Return text or optional text. Record-dependent overrides are carried with that record’s cell data.
 
 ```rust,standalone_crate
 # use app::*;
@@ -967,11 +574,11 @@ TextColumn::new(Order::number).tooltip_with(|order: &Order| order.notes.clone())
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.tooltip_with)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.tooltip_with)
 
-### `color_with`
+### Record colors [#color_with]
 
-Overrides [`color`](#color) and [`colors`](#colors) when the closure returns a color.
+Compute a color with a typed record closure returning `Option<Color>`. It runs on the server for each returned row and overrides a fixed or mapped color when present.
 
 ```rust,standalone_crate
 # use app::*;
@@ -991,11 +598,11 @@ TextColumn::new(Product::stock).numeric(0).color_with(|product: &Product| {
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.color_with)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.color_with)
 
-### `icon_with`
+### Record icons [#icon_with]
 
-Overrides the fixed [`icon`](#icon) when the closure returns an icon.
+Compute an icon on the server with a typed record closure returning `Option<Icon>`. A value overrides the fixed icon or value mapping; `None` leaves it in effect.
 
 ```rust,standalone_crate
 # use app::*;
@@ -1009,13 +616,13 @@ TextColumn::new(Order::status).icon_with(|order: &Order| Some(order.status.icon(
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.icon_with)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.icon_with)
 
 ## Clicks
 
-### `action`
+### Cell action [#action]
 
-Runs a [record action](../actions/placing-actions.md) from the cell. The action must be declared in `record_actions`, or boot fails. Rows without an enabled action display the ordinary value. The accessible button name combines the value and action, such as "Pending: Mark as shipped".
+Give `action` a record-action type parameter. Register it in `record_actions` too, or boot rejects the declaration. Its authorization and enabled state determine whether the cell offers the action.
 
 ```rust,standalone_crate
 # use app::*;
@@ -1029,11 +636,11 @@ TextColumn::new(Order::status).badge().action::<MarkAsShipped>()
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.action)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.action)
 
-### `without_click`
+### Cell navigation opt-out [#without_click]
 
-Prevents the cell from carrying the row link, allowing text selection without opening the record. Interactive cells with `copyable`, `tooltip` or `action` also stay outside that link.
+Call `without_click()` to let the user select cell text without activating the row’s navigation. Cells with interactive controls also manage their own clicks.
 
 ```rust,standalone_crate
 # use app::*;
@@ -1045,11 +652,11 @@ TextColumn::new(Product::sku).without_click()
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.without_click)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.without_click)
 
 ## Testing
 
-Use `assert_table_column_exists(Order::total)` to check that a user receives the column. The records prop exposes values by column name; `equals("records.data.0.total", "149.90")` checks one. [Test tables](../testing/tables.md) describes the response assertions.
+Assert column presence with `assert_table_column_exists` and raw values with `equals` under `records.data`. Formatting does not change the stored attribute. [Test tables](../testing/tables.md) describes the typed response helpers.
 
 ```rust,no_run,test_harness {title="tests/tables.rs"}
 use app::admin::resources::OrderResource;
@@ -1076,7 +683,7 @@ async fn the_list_exposes_its_declared_values(
 
 ## See also
 
+- How-to: [Lay out a table on every screen](layout.md)
 - Reference: [Column basics](column-basics.md)
-- Reference: [Relationship and aggregate columns](relationship-columns.md)
-- Guide: [Search a table](search.md)
+- Explanation: [Tables, queries and filters](index.md)
 - Testing: [Test tables](../testing/tables.md)

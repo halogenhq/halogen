@@ -12,9 +12,11 @@ prerequisites:
 filament: TernaryFilter
 ---
 
-`TernaryFilter` offers yes, no and unrestricted choices for a column or resource query method.
+`TernaryFilter` narrows records with yes, no or unrestricted answers.
 
 ## Usage
+
+Ask whether an order has a shipment timestamp and label the answers for that workflow.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -46,13 +48,9 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The shipped filter asks whether `Order::shipped_at` holds a value. Its choices keep every order, shipped orders or orders awaiting shipment. An active chip describes the selected restriction.
+**Binds to:** `bool` and `Option<bool>` compare boolean values; other `Option<T>` columns compare presence. A non-null text or number is rejected by the type bound.
 
-The URL uses `1` or `true` for yes and `0` or `false` for no. Other values leave the filter unrestricted.
-
-**Binds to:** `bool` and `Option<bool>` by their boolean value; other `Option<T>` columns by presence. On `Option<bool>`, no matches `false`, not null. [`TernaryFilter::query`](#ternaryfilterquery) delegates to a resource method.
-
-**Compiles only on:** boolean or nullable columns.
+**Compiles only on:** the boolean-or-nullable filter bound. Non-null text is rejected.
 
 <details>
 <summary>A <code>TernaryFilter</code> on a text column</summary>
@@ -74,39 +72,39 @@ error[E0277]: a ternary filter can't split a column of type `std::string::String
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`placeholder`](#placeholder) | `impl Into<String>` | Names the choice that keeps everything, "All" by default |
-| [`true_label`](#true_label) | `impl Into<String>` | Names the yes choice, "Yes" by default |
-| [`false_label`](#false_label) | `impl Into<String>` | Names the no choice, "No" by default |
-| [`default`](#default) | `bool` | Opens the list on the yes or the no records |
-| [`TernaryFilter::query`](#ternaryfilterquery) | a name | Leaves the answer to a method of the resource |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Empty value text](#placeholder) | `placeholder` | `impl Into<String>` | Names the choice that keeps everything, "All" by default. |
+| [Yes label](#true_label) | `true_label` | `impl Into<String>` | Names the yes choice, "Yes" by default. |
+| [No label](#false_label) | `false_label` | `impl Into<String>` | Names the no choice, "No" by default. |
+| [Default value](#default) | `default` | `bool` | Opens the list on the yes or the no records. |
+| [Query condition](#ternaryfilterquery) | `TernaryFilter::query` | a name | Leaves the answer to a method of the resource. |
 
-`TernaryFilter` also accepts the shared [filter options](filter-basics.md).
+Also use the shared [filter options](filter-basics.md).
 
 ## Choices
 
-### `placeholder`
+### Empty value text [#placeholder]
 
-Labels the unrestricted choice. Its default text is **All**.
+Name the unrestricted answer with `placeholder`. The translated default is **All**.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.placeholder)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.placeholder)
 
-### `true_label`
+### Yes label [#true_label]
 
-Labels the yes choice, which defaults to **Yes**. Its matching behavior follows the bound column's type.
+Set `true_label` to describe the yes branch in the domain’s terms. The default label is **Yes**.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.true_label)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.true_label)
 
-### `false_label`
+### No label [#false_label]
 
-Labels the no choice, which defaults to **No**. Use wording suited to the question, such as **Without a phone** for an optional phone number.
+Set `false_label` to describe the no branch, such as **Awaiting shipment**. The default label is **No**.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.false_label)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.false_label)
 
-### `default`
+### Default value [#default]
 
-Applies yes with `default(true)` or no with `default(false)` when the URL sets none of the table's filters.
+Pass `true` or `false` to `default` to apply that branch when the URL sets none of the table’s filters. Boolean columns compare the stored value, including `Option<bool>`; other nullable columns compare presence.
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -118,13 +116,11 @@ TernaryFilter::<Product>::new(Product::featured)
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.default)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.default)
 
-## TernaryFilter::query
+## Query condition [#ternaryfilterquery]
 
-Names a method marked `#[ternary]` to implement a question such as whether a customer has orders. The method receives the query, user and `Option<bool>` choice, then returns the narrowed query.
-
-It runs for every list query. `Some(true)` and `Some(false)` represent the two restrictions; `None` covers unrestricted or invalid input, and usually returns the query unchanged. Unpaired methods and declarations fail at boot.
+Name a `#[ternary]` resource method with `TernaryFilter::query`. The method receives the scoped query, user and `Option<bool>` on each list query. `Some(true)` and `Some(false)` select the branches; `None` covers unrestricted or invalid input. Return the unchanged query for that branch unless the domain requires another rule. Unpaired methods and declarations fail boot.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -175,11 +171,11 @@ CustomerResource can't apply `TernaryFilter::query("has_orders")`: add a `#[tern
 CustomerResource's `#[ternary("has_orders")]` method applies nothing: add `TernaryFilter::query("has_orders")` to `table()`
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.query)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.query)
 
 ## Testing
 
-Use `filter` for a typed column or `filter_named` for the query constructor. [Test tables](../testing/tables.md) covers response assertions.
+Use `filter` for a column question and `filter_named` for a named query question. Test both boolean branches and the unrestricted case, including nullable booleans. [Test tables](../testing/tables.md) covers query helpers.
 
 ```rust,no_run,test_harness {title="tests/customers.rs"}
 use app::admin::resources::CustomerResource;
@@ -211,8 +207,7 @@ async fn the_list_finds_the_customers_who_never_ordered(
 
 ## See also
 
+- How-to: [Lay out filters](filter-layout.md)
 - Reference: [Filter basics](filter-basics.md)
-- Reference: [`QueryFilter`](query-filter.md), for a condition that is on or off
-- Reference: [`SelectFilter`](select-filter.md), for more than two answers
+- Explanation: [Tables, queries and filters](index.md)
 - Testing: [Test tables](../testing/tables.md)
-- [`TernaryFilter` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html)

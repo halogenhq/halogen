@@ -14,9 +14,11 @@ filament: Column
 roadmap: [P26]
 ---
 
-Column options control the headers, visibility and placement shared by the table's column types.
+Shared column options determine the headers, placement and access rules of values in a list.
 
 ## Usage
+
+Configure a customer list whose phone column is optional and whose spending figures require an admin ability.
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="Customers under a search box and a View button, with sortable Name, Country, Orders and Customer since columns: Ethan Carter with 7 orders and Poppy Turner with 1."}
 # use app::*;
@@ -73,39 +75,43 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-This customer list makes phone numbers optional and restricts spending figures to admins. Without `label`, headers use the column name in sentence case, such as **Created at**.
+**Binds to:** All table column constructors; their value types determine which query and formatting methods compile.
 
-**Binds to:** the table's model columns, or the related, aggregate or computed value supplied by a constructor. Each column type limits operations according to that value.
+**Compiles only on:** the concrete column’s model and value bounds. Shared layout settings do not widen them.
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`label`](#label) | `impl Into<Label>` | Sets the header |
-| [`sortable`](#sortable) | | Lets users sort by the column |
-| [`searchable`](#searchable) | | Adds the column to the table's search |
-| [`toggleable`](#toggleable), [`toggleable_hidden_by_default`](#toggleable_hidden_by_default) | | Lets users hide or show the column |
-| [`visible_for`](#visible_for) | a policy method without a record | Shows the column to the users it allows |
-| [`hidden`](#hidden) | | Shows the column to nobody |
-| [`visible_from`](#visible_from) | `ContainerSize` | Shows the column once the table is that wide |
-| [`alignment`](#alignment) | `Alignment` | Places the content within each cell |
-| [`vertical_alignment`](#vertical_alignment) | `VerticalAlignment` | Places the content within a tall row |
-| [`width`](#width) | `impl Into<String>` | Fixes the column's CSS width |
-| [`grow`](#grow) | | Gives the column the width the others leave |
-| [`header_tooltip`](#header_tooltip) | `impl Into<String>` | Explains the column beside its header |
-| [`wrap_header`](#wrap_header) | | Breaks a long header over several lines |
-| [`sort_nulls`](#sort_nulls) | `Nulls` | Puts the records without a value first |
-| [`card_title`](#card_title-card_description-card_badge-card_meta), [`card_description`](#card_title-card_description-card_badge-card_meta), [`card_badge`](#card_title-card_description-card_badge-card_meta), [`card_meta`](#card_title-card_description-card_badge-card_meta) | | Places the column on a record's card on a phone |
-| [`url_with`](#url_with) | `Fn(&M) -> Option<String>` | Links each cell |
-| [`url_to_related`](#url_to_related) | | Links a relationship's cell to the related record |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Label](#label) | `label` | `impl Into<Label>` | Sets the header. |
+| [Sorting](#sortable) | `sortable` | — | Lets users sort by the column. |
+| [Search](#searchable) | `searchable` | — | Adds the column to the table's search. |
+| [User visibility](#toggleable) | `toggleable` | — | Lets users hide or show the column. |
+| [Initially hidden columns](#toggleable_hidden_by_default) | `toggleable_hidden_by_default` | — | Lets users hide or show the column. |
+| [Policy access](#visible_for) | `visible_for` | a policy method without a record | Shows the column to the users it allows. |
+| [Withheld columns](#hidden) | `hidden` | — | Shows the column to nobody. |
+| [Minimum container width](#visible_from) | `visible_from` | `ContainerSize` | Shows the column once the table is that wide. |
+| [Horizontal alignment](#alignment) | `alignment` | `Alignment` | Places the content within each cell. |
+| [Vertical alignment](#vertical_alignment) | `vertical_alignment` | `VerticalAlignment` | Places the content within a tall row. |
+| [Column width](#width) | `width` | `impl Into<String>` | Fixes the column's CSS width. |
+| [Remaining width](#grow) | `grow` | — | Gives the column the width the others leave. |
+| [Header help](#header_tooltip) | `header_tooltip` | `impl Into<String>` | Explains the column beside its header. |
+| [Wrapped headers](#wrap_header) | `wrap_header` | — | Breaks a long header over several lines. |
+| [Empty sort values](#sort_nulls) | `sort_nulls` | `Nulls` | Puts the records without a value first. |
+| [Card title](#card_title-card_description-card_badge-card_meta) | `card_title` | — | Places the column on a record's card on a phone. |
+| [Card description](#card_title-card_description-card_badge-card_meta) | `card_description` | — | Places the column on a record's card on a phone. |
+| [Card badge](#card_title-card_description-card_badge-card_meta) | `card_badge` | — | Places the column on a record's card on a phone. |
+| [Card meta](#card_title-card_description-card_badge-card_meta) | `card_meta` | — | Places the column on a record's card on a phone. |
+| [Value links](#url_with) | `url_with` | `Fn(&M) -> Option<String>` | Links each cell. |
+| [Related record links](#url_to_related) | `url_to_related` | — | Links a relationship's cell to the related record. |
 
-Type-specific methods belong to [`TextColumn`](text-column.md), [`IconColumn`](icon-column.md), [`ImageColumn`](image-column.md), [`ColorColumn`](color-column.md) and the [editable columns](editable-cells.md).
+These options are shared by the family’s builders.
 
 ## The header
 
-### `label`
+### Label
 
-Choose literal header text or a catalog key. [Translate a panel](../panels/languages.md) explains catalog labels.
+Give the control a literal label or an application catalog key. Without one, the stored column name becomes sentence case. Use an explicit label for generated relationship names.
 
 ```rust,standalone_crate {preview="An Orders column holding the two customers' order counts, 7 and 1."}
 # use app::*;
@@ -117,11 +123,11 @@ TextColumn::count(Customer::orders).label("Orders")
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.label)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.label)
 
-### `header_tooltip`
+### Header help [#header_tooltip]
 
-Add a help button beside the header. Hover, keyboard focus or a press reveals the explanation, which also supplies its accessible name.
+Set `header_tooltip` to put a help trigger beside the header. Hover, focus or activation reveals the explanation.
 
 ```rust,standalone_crate {preview="A Total column of order totals in dollars, $378.00, $129.00 and $64.50, with a help icon beside its header."}
 # use app::*;
@@ -135,11 +141,11 @@ TextColumn::new(Order::total)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.header_tooltip)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.header_tooltip)
 
-### `wrap_header`
+### Wrapped headers [#wrap_header]
 
-Let a header break across lines. Give the count column a narrow width beside the customer name so the label has room for only a few words per line.
+Call `wrap_header()` to let the heading occupy several lines. It is useful with an intentionally narrow numeric column.
 
 ```rust,standalone_crate {preview="Customer names beside counts 7 and 1 under an Orders placed this year header wrapped across lines."}
 # use app::*;
@@ -158,13 +164,13 @@ fn table(table: Table<Customer>) -> Table<Customer> {
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.wrap_header)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.wrap_header)
 
 ## Finding records
 
-### `sortable`
+### Sorting [#sortable]
 
-Enable header sorting on column types that support it. Relationship sorting requires `#[belongs_to]`; computed values use `sortable_by`. [Sort a table](sort.md) covers defaults and multi-level ordering.
+Calling `sortable()` exposes the stored value in the header and **Sort by** menu. The server accepts only declared sorts. See [Sort a table](sort.md) for defaults, multiple levels and stable page ordering.
 
 ```rust,standalone_crate {preview="A Placed at column of order dates and times under a sortable header, with a View button above the list."}
 # use app::*;
@@ -176,11 +182,11 @@ TextColumn::new(Order::placed_at).date_time().sortable()
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.sortable)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.sortable)
 
-### `searchable`
+### Search [#searchable]
 
-Include text in global search. The method requires `String` or `Option<String>`; other types fail with an error such as "a search can't look in a column of type `i32`". [Search a table](search.md) covers other declarations.
+Calling `searchable()` includes a text value in table search. Column-level text search requires `String` or `Option<String>`. Lists do not become searchable JSON contents. [Search a table](search.md) covers matching and indexed modes.
 
 ```rust,standalone_crate {preview="An Email column with ethan.carter@example.com and poppy.turner@example.com under a Search Email box."}
 # use app::*;
@@ -192,13 +198,13 @@ TextColumn::new(Customer::email).searchable()
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.searchable)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.searchable)
 
 ## Visibility
 
-### `toggleable`
+### User visibility [#toggleable]
 
-Let users show or hide a column through **Columns**, inside **View**. A toggleable column enables that control, and the browser remembers each user's choices.
+Call `toggleable()` to add the column to **Columns** inside **View**. The browser remembers the user’s choice; server authorization still determines whether it can be offered.
 
 ```rust,standalone_crate
 # use app::*;
@@ -210,11 +216,11 @@ TextColumn::new(Customer::created_at).date().toggleable()
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.toggleable)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.toggleable)
 
-### `toggleable_hidden_by_default`
+### Initially hidden columns [#toggleable_hidden_by_default]
 
-Make a column toggleable but initially hidden. Users reveal it through the column manager.
+Call `toggleable_hidden_by_default()` to offer a column in the manager while leaving it hidden on the initial layout. Users can reveal it.
 
 ```rust,standalone_crate
 # use app::*;
@@ -226,13 +232,11 @@ TextColumn::new(Customer::phone).toggleable_hidden_by_default()
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.toggleable_hidden_by_default)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.toggleable_hidden_by_default)
 
-### `visible_for`
+### Policy access [#visible_for]
 
-Check a policy ability without a record on every request. Denial withholds the column's schema and values, including its closures, searches, sorts and filters. A separate visible column bound to the same attribute can still expose that attribute.
-
-[Control who sees and changes a field](../forms/field-authorization.md) covers form authorization.
+Pass a record-free policy ability to `visible_for`. It runs on each request. Denial removes this column’s schema, values, closures and query operations. Another visible column bound to the same attribute can still expose that attribute.
 
 ```rust,standalone_crate
 # use app::*;
@@ -253,11 +257,11 @@ TextColumn::sum(Customer::orders, Order::total)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.visible_for)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.visible_for)
 
-### `hidden`
+### Withheld columns [#hidden]
 
-Withhold this declaration for every user, including its schema, values and query operations. Another visible declaration of the same attribute can still expose the value.
+Call `hidden()` to withhold this declaration for every user. Its schema, values and query operations are omitted. Another visible declaration can still expose the same stored attribute.
 
 ```rust,standalone_crate
 # use app::*;
@@ -269,11 +273,11 @@ TextColumn::new(Customer::phone).hidden()
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.hidden)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.hidden)
 
-### `visible_from`
+### Minimum container width [#visible_from]
 
-Show the column at or above a table-container width. `ContainerSize::Md` is 28 rem; sizes run from `Xs` at 20 rem to `Xl7` at 80 rem. This is a layout rule rather than server authorization. [Lay out a table on every screen](layout.md) covers responsive cards.
+Use `visible_from(ContainerSize::Md)` to hide a column below the chosen table-container width. `Md` is 28rem. This is a presentation rule and does not withhold data from the browser.
 
 ```rust,standalone_crate
 # use app::*;
@@ -285,13 +289,13 @@ TextColumn::new(Customer::country).visible_from(ContainerSize::Md)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.visible_from)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.visible_from)
 
 ## Look
 
-### `alignment`
+### Horizontal alignment [#alignment]
 
-Place header and cell contents at `Start`, `Center` or `End`. Numeric formatting sets end alignment by default.
+Choose `Alignment::Start`, `Center` or `End` for headers and cells. Numeric formatting uses end alignment unless you choose another alignment.
 
 ```rust,standalone_crate {preview="An Orders count column with the counts 7 and 1 set at the end of their cells."}
 # use app::*;
@@ -303,11 +307,11 @@ TextColumn::count(Customer::orders).alignment(Alignment::End)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.alignment)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.alignment)
 
-### `vertical_alignment`
+### Vertical alignment [#vertical_alignment]
 
-Place content at the `Start`, `Center` or `End` of a tall row. The default is `Center`.
+Choose `VerticalAlignment::Start`, `Center` or `End` for content in a tall row. The default is `Center`.
 
 ```rust,standalone_crate
 # use app::*;
@@ -321,11 +325,11 @@ TextColumn::new(Order::placed_at)
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.vertical_alignment)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.vertical_alignment)
 
-### `width`
+### Column width [#width]
 
-Set a CSS width, such as `"8rem"` or `"1%"`. Widths chosen through the column manager take precedence.
+Supply a CSS width such as `8rem` or `1%`. A width chosen in the column manager takes precedence.
 
 ```rust,standalone_crate
 # use app::*;
@@ -337,11 +341,11 @@ TextColumn::new(Order::number).width("8rem")
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.width)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.width)
 
-### `grow`
+### Remaining width [#grow]
 
-Give the column the space left by other columns. Within a [`Split`](layout.md#lay-records-out-as-cards), growing parts share space left by parts sized to their content.
+Call `grow()` to allocate space left by content-sized siblings. In a split layout, growing parts share that remaining width.
 
 ```rust,standalone_crate
 # use app::*;
@@ -353,11 +357,11 @@ TextColumn::new(Order::notes).line_clamp(2).grow()
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.grow)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.grow)
 
-### `sort_nulls`
+### Empty sort values [#sort_nulls]
 
-Choose null placement separately from sort direction. `Nulls::First` puts missing values first; the default places them last on each supported database.
+Use `sort_nulls(Nulls::First)` to place missing values first. The default is last in either direction across the supported databases.
 
 ```rust,standalone_crate
 # use app::*;
@@ -369,11 +373,11 @@ TextColumn::new(Order::shipped_at).date_time().sortable().sort_nulls(Nulls::Firs
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.sort_nulls)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.sort_nulls)
 
-### `card_title`, `card_description`, `card_badge`, `card_meta`
+### Mobile card roles [#card_title-card_description-card_badge-card_meta]
 
-Assign a column to the title, description, badge or meta area of a mobile card. Declaring any role switches to explicit placement. [Lay out a table on every screen](layout.md#choose-what-a-card-shows) describes fallback titles and visibility.
+Assign title, description, badge and metadata roles for the phone card. Any explicit role selects explicit placement. Hiding a column in the column manager hides it on cards too. See [Lay out a table on every screen](layout.md).
 
 ```rust,standalone_crate
 # use app::*;
@@ -385,36 +389,34 @@ TextColumn::new(Order::number).card_title()
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.card_title)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.card_title)
 
 ## Links
 
-Rows open the edit page by default, or the View page for a user who has view access alone. A cell can link to another destination.
+### Value links [#url_with]
 
-### `url_with`
-
-Return an optional cell URL from the record. Supported destinations are relative URLs and the `http`, `https`, `mailto` and `tel` schemes. `None` leaves the value unlinked. A cell link takes precedence over its row link.
+Return an optional URL from a typed record closure to link each cell. The server applies its URL scheme checks. The destination is separate from the row’s default record URL.
 
 ```rust,ignore
 TextColumn::new(Customer::email)
     .url_with(|customer: &Customer| Some(format!("mailto:{}", customer.email)))
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.url_with)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.url_with)
 
-### `url_to_related`
+### Related record links [#url_to_related]
 
-Link a relationship value to the related record's authorized edit or View page. Missing or inaccessible records leave the value unlinked.
+Call `url_to_related()` on a relationship column to link its displayed value to the related resource’s authorized page. With no permitted destination, the value remains plain text.
 
 ```rust,ignore
 TextColumn::relationship(Order::customer, Customer::name).url_to_related()
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.url_to_related)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.url_to_related)
 
 ## Testing
 
-Use `assert_table_column_exists(Customer::phone)` to inspect columns received by the requesting user. The assertion fails for withheld columns. [Test tables](../testing/tables.md) explains the response helpers.
+Use a resource-typed assertion such as `assert_table_column_exists` to check declarations. For policy access, assert the column and stored attribute are absent for the denied user. [Test tables](../testing/tables.md) covers typed list assertions.
 
 ```rust,no_run,test_harness {title="tests/tables.rs"}
 use app::admin::resources::CustomerResource;
@@ -441,7 +443,6 @@ async fn the_list_exposes_its_declared_values(
 
 ## See also
 
-- Reference: [`TextColumn`](text-column.md)
-- Guide: [Lay out a table on every screen](layout.md)
-- Guide: [Sort a table](sort.md)
-- Concept: [Authorization](../concepts/authorization.md)
+- How-to: [Lay out a table on every screen](layout.md)
+- Explanation: [Tables, queries and filters](index.md)
+- Testing: [Test tables](../testing/tables.md)

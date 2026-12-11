@@ -1,6 +1,6 @@
 ---
-title: Build a table over other data
-description: Display rows from a TableSource, or search and sort a bounded set of model records in the browser.
+title: Build a table over another data source
+description: Present typed rows from another service through a TableSource on a schema page.
 type: how-to
 related:
   - pages/schema-pages
@@ -12,13 +12,13 @@ prerequisites:
 filament: Custom data
 ---
 
-Display API data with typed table columns, or let the browser search and sort a small collection of model records.
+Display shipping-rate rows from a carrier with typed table columns and server-controlled pagination.
 
-Before you start: configure a panel as described in [Tables](index.md). A source-backed table also needs a [schema page](../pages/schema-pages.md).
+Before you start, define a [schema page](../pages/schema-pages.md) and decide which operations the carrier’s data can support.
 
-## Describe the rows
+## Describe each row
 
-Derive `halogen::Row` on the source's row type. Each field gets a typed key such as `ShippingRate::price`; mark the unique row identifier with `#[row(key)]`:
+Derive `halogen::Row` and `Serialize` on the row struct. Mark one unique field with `#[row(key)]`. The derive supplies typed field keys for columns and filters; it does not turn the row into a database model.
 
 ```rust,standalone_crate {title="src/admin/pages/shipping_rates.rs"}
 # use app::*;
@@ -36,17 +36,11 @@ pub struct ShippingRate {
 # fn main() {}
 ```
 
-## Read them from their source
+## Implement the source and page
 
-Implement `TableSource<U>` and return a `SourcePage` from `records(&query, &user)`. Return rows in the requested order and a total when the source can count them. Declare the supported operations:
+Implement `TableSource<User>` and return `SourcePage<Row>` from `records`. `SourceQuery` supplies accepted search, sort levels, filters, a one-based page and page size. `offset()` calculates the preceding row count.
 
-- `SORTABLE` names sortable fields. Sources that sort or paginate must include the row key as a tie-breaker.
-- `SEARCHABLE` enables search.
-- `FILTERABLE` names supported filters.
-
-`SourceQuery` contains the accepted trimmed search, sort levels, filter values, page and page size. Pages start at 1; `offset()` computes how many rows precede the requested page. Paginated sorts end with the row key.
-
-Attach the table with `PageTable::source`:
+This carrier returns all rates together. The source applies the requested sort before slicing the page. A remote API that paginates should receive the same accepted query instead. Use the supplied user to enforce access to the carrier’s data.
 
 ```rust,standalone_crate {title="src/admin/pages/shipping_rates.rs"}
 # use app::*;
@@ -128,60 +122,29 @@ impl ShippingRatesPage {
 # fn main() {}
 ```
 
-The page builds its table on each request. Query parameters sit under `table`, such as `table[page]=2`, and table changes reload that table alone. Source rows have no record pages or row actions. A known total enables numbered pagination. Without one, a full page enables **Next**.
+Register the page in your panel as described in [Build a page from fields, tables and widgets](../pages/schema-pages.md). `PageTable::source` connects the row declaration to its source. Page table query parameters use a `table` prefix, such as `table[page]=2`, and table changes reload that table.
 
-## What the boot checks
+## Declare supported operations
 
-The panel checks the table against its source capabilities. A declared sort must appear in `SORTABLE`, search requires `SEARCHABLE`, and each filter must appear in `FILTERABLE`. A sorted or paginated source must also sort by its row key.
+| Capability | Declaration | Guarantee |
+|---|---|---|
+| Sorting | `SORTABLE` | Names every sortable field, including the unique row key for sorted or paginated sources. |
+| Search | `SEARCHABLE` | Allows the table’s search input to reach the source. |
+| Filters | `FILTERABLE` | Names each filter the source applies. |
 
-For example, a missing sort reports "ShippingRatesPage's table sorts by `days`, which its source `app::admin::pages::shipping_rates::CarrierRates` doesn't sort by". Call `source_problems::<User, CarrierRates>("Shipping rates", &table)` in a unit test to inspect the same checks.
+The panel checks these capabilities at boot. It rejects a table that declares a sort, search or filter its source cannot perform. Sorted queries end with the unique key; unsorted paginated queries use that key alone. This keeps equal values in a stable order across pages. Your source must honor every supplied sort level.
 
-For record pages and writes over external storage, see [Build a resource over other data](../resources/record-stores.md).
+Use `source_problems::<User, CarrierRates>(owner, &table)` to inspect the same checks directly. A source error propagates through the page request; do not replace a failed carrier read with an empty successful result.
 
-## Sort and search in the browser
+## Choose count behavior
 
-Use `client_side()` for a small model-backed collection. It loads the filtered and tabbed records as [`without_pagination()`](pagination.md#show-every-record-on-one-page) does:
+Return `total: Some(count)` for numbered navigation over all matches. Return `None` when the source cannot count; a full page then enables **Next**. The total describes all matches before slicing, not the current page length.
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-
-use crate::models::{Category, CategoryPolicy};
-
-#[halogen::resource(
-    model = Category,
-    policy = CategoryPolicy,
-    record_title_attribute = Category::name
-)]
-impl CategoryResource {
-    fn form(form: Form<Category>) -> Form<Category> {
-        form.components((TextInput::new(Category::name).required(),))
-    }
-
-    fn table(table: Table<Category>) -> Table<Category> {
-        table
-            .columns((
-                TextColumn::new(Category::name).sortable().searchable(),
-                TextColumn::count(Category::products).label("Products").sortable(),
-            ))
-            .client_side()
-    }
-}
-# fn main() {}
-```
-
-Header sorts, global search and column searches run on the loaded rows without a request. Their state remains in the URL. Filters and tabs still request records from the server.
-
-Browser text comparisons ignore case. Other values compare directly, including ISO 8601 dates. Browser search matches the complete input without folding accents or splitting words; `zoe` does not match "Zoë". See [Search a table](search.md) for server search semantics.
-
-The boot check rejects groups, custom sort methods, sorts through other columns, custom search methods, non-`Contains` modes, searches over unshown model columns, and cursor or infinite pagination. It also rejects `max_selectable_records` above `MAX_CLIENT_SIDE_RECORDS`, the 1,000-row cap.
-
-If more records match than the cap allows, previous and next navigation loads further batches. Browser search and sort operate on the current batch.
+Source rows have no model record pages or row actions. For writable records over external storage, use a resource record store. For model records queried locally after loading, choose a browser table instead.
 
 ## See also
 
-- Guide: [Build a page from fields, tables and widgets](../pages/schema-pages.md)
-- Guide: [Build a resource over other data](../resources/record-stores.md)
-- Guide: [Paginate and count](pagination.md)
+- How-to: [Build a resource over other data](../resources/record-stores.md)
+- How-to: [Search and sort loaded records in the browser](client-side.md)
+- Reference: [TextColumn](text-column.md)
 - Testing: [Test tables](../testing/tables.md)

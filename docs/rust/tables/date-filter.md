@@ -12,9 +12,11 @@ prerequisites:
 filament: DateFilter
 ---
 
-`DateFilter` keeps records within an inclusive range of days, with optional minute precision.
+`DateFilter` restricts a date-capable column to an inclusive range.
 
 ## Usage
+
+Add a placement-date range to the orders list. Either bound may remain open.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -45,13 +47,9 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The calendar selects both ends of a range; **From** and **Until** also accept typed dates. **Ranges** offers today, yesterday, the last 7 or 30 days, this or last month, and this year. Either end can remain open. The fields stack when space is limited.
+**Binds to:** `Timestamp`, `civil::Date`, `civil::DateTime` and nullable equivalents. `time()` rejects a calendar-date column.
 
-Active chips display the chosen bounds, such as **Placed: 2026-11-01 – 2026-11-30**.
-
-**Binds to:** `Timestamp`, `civil::Date`, `civil::DateTime`, and nullable forms.
-
-**Compiles only on:** date-capable columns.
+**Compiles only on:** the temporal value bound. Minute precision rejects calendar dates while building the filter.
 
 <details>
 <summary>A <code>DateFilter</code> on a number column</summary>
@@ -73,15 +71,15 @@ error[E0277]: a date component can't show a column of type `i32`
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`time`](#time) | | Adds a time of day to each end, to the minute |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Clock time](#time) | `time` | — | Adds a time of day to each end, to the minute. |
 
-`DateFilter` also accepts the shared [filter options](filter-basics.md): `label`, `name` and `always_visible`.
+Also use the shared [filter options](filter-basics.md).
 
 ## The span in the URL
 
-The filter reads `from..until`, with an empty side for an open end. Missing separators, invalid dates and two empty ends are ignored. A date filter has no default range.
+Send `from..until` under the filter’s name. Either end may be empty. Invalid dates, missing separators and two empty bounds leave the query unchanged. Date filters have no default range.
 
 ```text
 filter[placed_at]=2026-11-01..2026-11-30
@@ -91,17 +89,13 @@ filter[placed_at]=..2026-11-30
 
 ## Where a day begins
 
-A timestamp range uses midnight boundaries in the request's [time zone](../panels/time-zones.md), whether supplied by the panel or user. Calendar dates compare directly; civil date-times compare stored wall times without a zone conversion.
-
-An instant near midnight can therefore belong to different dates for users in different zones. The range follows the dates displayed to each user.
+Timestamp ranges use midnight in the request’s time zone, including the entire final day. A user near a zone boundary can see a different day for the same instant. Calendar dates compare directly; civil date-times use stored wall times without zone conversion.
 
 ## Time precision
 
-### `time`
+### Clock time [#time]
 
-Adds time inputs to minute precision. URL bounds use `T` between date and time. The lower bound includes the start of its minute and the upper bound includes its last stored microsecond. A date-only bound still includes the whole day.
-
-Timestamp inputs use the request time zone; civil date-times use wall time. `time()` on a calendar date panics with "DateFilter `…` takes no time: its column holds dates". Without `time()`, bounds containing times are invalid.
+Call `time()` to accept minute-precision bounds separated from dates by `T`. The upper bound includes its last stored microsecond; date-only bounds still include a whole day. A calendar-date column panics with `DateFilter `…` takes no time: its column holds dates`. Without this option, time-bearing bounds are invalid.
 
 ```text
 filter[placed_at]=2026-11-27T09:00..2026-11-27T17:30
@@ -117,11 +111,11 @@ DateFilter::<Order>::new(Order::placed_at)
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.DateFilter.html#method.time)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.DateFilter.html#method.time)
 
 ## Testing
 
-Pass a textual range through `filter`. For boundary tests, set a user time zone as described in [Time zones and formatting](../panels/time-zones.md). [Test tables](../testing/tables.md) covers query assertions.
+Pass a `from..until` string with `filter`. Test open ends and the final boundary in a fixed user time zone. [Test tables](../testing/tables.md) covers list assertions.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -152,8 +146,7 @@ async fn the_list_keeps_the_orders_of_a_span(app: Application) -> laravel::Resul
 
 ## See also
 
+- How-to: [Lay out filters](filter-layout.md)
 - Reference: [Filter basics](filter-basics.md)
-- Reference: [`QueryBuilder`](query-builder.md), whose date constraints read days the same way
-- How-to: [Time zones and formatting](../panels/time-zones.md)
+- Explanation: [Tables, queries and filters](index.md)
 - Testing: [Test tables](../testing/tables.md)
-- [`DateFilter` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.DateFilter.html)

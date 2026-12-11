@@ -12,9 +12,11 @@ prerequisites:
 filament: ToggleColumn
 ---
 
-`ToggleColumn` edits a boolean value with an on/off switch in each row.
+`ToggleColumn` edits a non-null boolean through a switch in the record’s row.
 
 ## Usage
+
+Put the product’s featured flag in the table and provide the same-named writable form field.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A list of products with an On the home page column of toggles, the first one switched on."}
 # use app::*;
@@ -46,13 +48,9 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The switch lets catalog admins feature a product without opening its edit page. It displays changes optimistically, confirms successful saves with a toast and restores the value on failure. Staff see disabled switches under Shop's product policy.
+**Binds to:** `bool`. The column must have a corresponding form field participating in edit writes; otherwise the panel rejects it at boot.
 
-[Edit records in the table](editable-cells.md) explains the form rules, authorization and version checks shared by editable columns.
-
-**Binds to:** `bool`.
-
-**Compiles only on:** non-null booleans. A nullable value needs a control that can represent its third state.
+**Compiles only on:** the `Boolean` value bound, satisfied by non-null `bool`.
 
 <details>
 <summary>A <code>ToggleColumn</code> on a column that isn't <code>bool</code></summary>
@@ -70,30 +68,28 @@ error[E0277]: a boolean component can't show a column of type `std::option::Opti
 
 </details>
 
-The form must contain a same-named field writable on edit. Otherwise boot fails:
-
 ```text
 ProductResource's ToggleColumn `featured` writes through the form's field of its name, which the form must have and its edit page write
 ```
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`on_icon`](#on_icon) | `Icon` | Shows an icon in the thumb while on |
-| [`off_icon`](#off_icon) | `Icon` | Shows an icon in the thumb while off |
-| [`on_color`](#on_color) | `Color` | Colors the switch while on, `Primary` by default |
-| [`off_color`](#off_color) | `Color` | Colors the switch while off, `Gray` by default |
-| [`without_optimistic`](#without_optimistic) | | Moves the switch only once the server saved |
-| [`sortable`](#sortable) | | Lets users sort by the column |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [On icon](#on_icon) | `on_icon` | `Icon` | Shows an icon in the thumb while on. |
+| [Off icon](#off_icon) | `off_icon` | `Icon` | Shows an icon in the thumb while off. |
+| [On color](#on_color) | `on_color` | `Color` | Colors the switch while on, `Primary` by default. |
+| [Off color](#off_color) | `off_color` | `Color` | Colors the switch while off, `Gray` by default. |
+| [Save before display](#without_optimistic) | `without_optimistic` | — | Moves the switch only once the server saved. |
+| [Sorting](#sortable) | `sortable` | — | Lets users sort by the column. |
 
-`ToggleColumn` also accepts the shared [column options](column-basics.md).
+Also use the shared [column options](column-basics.md).
 
 ## Look
 
-### `on_icon`
+### On icon [#on_icon]
 
-Displays an icon in the switch thumb while the value is on.
+Set the icon inside the switch’s thumb while the value is true.
 
 ```rust,standalone_crate {preview="A Featured column of switches, the headphones' on with an amber star and the earbuds' off with a crossed-out eye."}
 # use app::models::Product;
@@ -107,31 +103,31 @@ ToggleColumn::new(Product::featured)
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.on_icon)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.on_icon)
 
-### `off_icon`
+### Off icon [#off_icon]
 
-Displays an icon in the thumb while the value is off.
+Set the icon inside the switch’s thumb while the value is false.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.off_icon)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.off_icon)
 
-### `on_color`
+### On color [#on_color]
 
-Sets the active switch color. The default is `Color::Primary`; see panel [colors](../panels/colors.md).
+Choose the switch’s enabled color with `on_color`. The default is the panel’s primary color.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.on_color)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.on_color)
 
-### `off_color`
+### Off color [#off_color]
 
-Sets the inactive switch color. The default is `Color::Gray`.
+Choose the switch’s disabled color with `off_color`. The default is gray.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.off_color)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.off_color)
 
 ## Writing
 
-### `without_optimistic`
+### Save before display [#without_optimistic]
 
-Waits for the save response before moving the switch.
+Call `without_optimistic()` to keep the saved value visible until the server accepts the write. The default displays the pending choice and restores the saved value after failure. Both paths use the form field’s validation and the record’s update policy.
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -141,19 +137,19 @@ ToggleColumn::new(Product::featured).without_optimistic();
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.without_optimistic)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.without_optimistic)
 
 ## Sorting
 
-### `sortable`
+### Sorting [#sortable]
 
-Enables sorting by the stored boolean. Ascending order puts `false` before `true`. [Sort a table](sort.md) describes sort levels.
+Calling `sortable()` exposes the stored value in the header and **Sort by** menu. The server accepts only declared sorts. See [Sort a table](sort.md) for defaults, multiple levels and stable page ordering.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.sortable)
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.sortable)
 
 ## Testing
 
-Use `update_column` to send the request made by the switch, `PATCH /admin/products/{key}/columns/featured`. Assert both the response and persisted value. [Test tables](../testing/tables.md) covers version checks and conflicts.
+Send `update_column` through the matching form field and check its saved value. Include denied, invalid and stale requests to verify that failures write nothing. [Test tables](../testing/tables.md) covers row versions and cell requests.
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -193,8 +189,7 @@ async fn an_admin_features_a_product_from_the_list(
 
 ## See also
 
-- How-to: [Edit records in the table](editable-cells.md)
-- Reference: [`CheckboxColumn`](checkbox-column.md), the same write as a checkbox
-- Reference: [`Toggle`](../forms/toggle.md), the field the column writes through
+- How-to: [Lay out a table on every screen](layout.md)
+- Reference: [Column basics](column-basics.md)
+- Explanation: [Tables, queries and filters](index.md)
 - Testing: [Test tables](../testing/tables.md)
-- [`ToggleColumn` on docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html)
