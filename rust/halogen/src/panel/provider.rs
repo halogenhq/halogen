@@ -33,7 +33,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I>
     /// ([`Plugin::services`](crate::Plugin::services)).
     fn register(&self, app: &mut Registrar) {
         let mut panel = self.with_plugins(Some(app.config()));
-        PluginInstalls::services(&panel, app);
+        PluginInstalls::services(&mut panel, app);
         panel
             .brand_name
             .get_or_insert_with(|| app.config().app.name.clone().into());

@@ -155,6 +155,11 @@ pub trait Plugin<U, P: PanelId = Admin>: Send + Sync + 'static {
     /// [`content_security_policy`](Panel::content_security_policy), and sets a setting of one value,
     /// such as [`density`](Panel::density), only where the host leaves it: the panel fails to boot,
     /// naming the plugin, when the host or another plugin set it too.
+    ///
+    /// The provider's `config` runs it once before that, with the section as the plugin's own
+    /// [`config`](Self::config) set it from the environment, or else the default, to find the
+    /// plugins that it adds and install them: a plugin that adds another under a setting reads that
+    /// setting from the environment, since the application's config files run after.
     fn register(&self, panel: Panel<U, P>, config: &Self::Config) -> Panel<U, P>;
 
     /// Runs once the application boots, after the panel's boot check passed, with the panel as its
@@ -792,6 +797,11 @@ pub(crate) trait AnyPlugin<U, I: PanelId>: Send + Sync {
     /// without one, as in a test.
     fn register(&self, panel: Panel<U, I>, config: Option<&Config>) -> Panel<U, I>;
 
+    /// Registers the plugin with `panel`, with its section of `config` once the plugins' `config`
+    /// set it, or else its default section, as the provider's `config` finds the plugins that each
+    /// plugin adds, before the application's config files run.
+    fn discover(&self, panel: Panel<U, I>, config: &Config) -> Panel<U, I>;
+
     /// Boots the plugin with `panel`, with its section of `config`, or its default section without
     /// one.
     fn boot<'a>(&'a self, panel: &'a AnyPanel<U>, config: Option<&'a Config>) -> BoxFuture<'a, ()>;
@@ -856,6 +866,10 @@ impl<U, I: PanelId, P: Plugin<U, I>> AnyPlugin<U, I> for Registered<P> {
         panel
     }
 
+    fn discover(&self, panel: Panel<U, I>, config: &Config) -> Panel<U, I> {
+        self.register(panel, config.get::<P::Config>().map(|_| config))
+    }
+
     fn boot<'a>(&'a self, panel: &'a AnyPanel<U>, config: Option<&'a Config>) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             match config.and_then(Config::get::<P::Config>) {
@@ -901,34 +915,50 @@ pub(crate) struct PluginInstalls(Vec<(&'static str, String)>);
 
 impl PluginInstalls {
     /// Records the plugins of `panel` that no panel before it added, and sets the defaults of their
-    /// sections in `config`.
+    /// sections in `config`. Each plugin then registers with its section as its `config` set it from
+    /// the environment, so that a plugin that it adds for a setting of the deployment is found too.
     pub(crate) fn config<U: Send + Sync + 'static, I: PanelId>(panel: &Panel<U, I>, config: &mut Config, env: &Env) {
         let name = panel.name();
-        for plugin in &panel.with_plugins(None).registered_plugins {
-            if config.get_mut::<Self>().is_none() {
-                config.set(Self::default());
+        let mut panel = panel.clone();
+        loop {
+            let plugins = std::mem::take(&mut panel.plugins);
+            if plugins.is_empty() {
+                return;
             }
-            let installs = config.section_mut::<Self>();
-            if installs.0.iter().any(|(id, _)| *id == plugin.id()) {
-                continue;
+            for plugin in plugins {
+                if config.get_mut::<Self>().is_none() {
+                    config.set(Self::default());
+                }
+                let installs = config.section_mut::<Self>();
+                if !installs.0.iter().any(|(id, _)| *id == plugin.id()) {
+                    installs.0.push((plugin.id(), name.clone()));
+                    plugin.config(config, env);
+                }
+                panel = plugin.discover(panel, config);
             }
-            installs.0.push((plugin.id(), name.clone()));
-            plugin.config(config, env);
         }
     }
 
-    /// Registers what the plugins that `panel` installs bring to the application.
-    pub(crate) fn services<U, I: PanelId>(panel: &Panel<U, I>, app: &mut Registrar) {
+    /// Registers what the plugins that `panel` installs bring to the application. A plugin that no
+    /// panel's `config` found, which another adds only under a setting of the application's config
+    /// files, fails the boot: neither its `config` nor its `services` ran.
+    pub(crate) fn services<U, I: PanelId>(panel: &mut Panel<U, I>, app: &mut Registrar) {
         let name = panel.name();
         let installs = app.config().get::<Self>().cloned().unwrap_or_default();
+        let mut unfound = Vec::new();
         for plugin in &panel.registered_plugins {
-            if installs
-                .0
-                .iter()
-                .any(|(id, owner)| *id == plugin.id() && *owner == name)
-            {
-                plugin.services(app);
+            match installs.0.iter().find(|(id, _)| *id == plugin.id()) {
+                Some((_, owner)) if *owner == name => plugin.services(app),
+                Some(_) => {}
+                None => unfound.push(plugin.id()),
             }
+        }
+        for id in unfound {
+            panel.checks.problem(format!(
+                "the plugin `{id}` is added under a setting of the application's config files, which run after the \
+                 plugins' `config`, so neither its `config` nor its `services` ran: add it under a setting that the \
+                 environment sets, or always"
+            ));
         }
     }
 }
@@ -1656,6 +1686,71 @@ mod tests {
         // A plugin without settings needs no section.
         let panel = Panel::new(any_user::<User>).renderer::<Fixture>().plugin::<Reports>();
         assert!(panel.with_plugins(Some(&Config::default())).check().is_ok());
+    }
+
+    /// The deployment's settings of [`Suite`], which its `config` reads from the environment.
+    #[derive(Default)]
+    struct SuiteConfig {
+        audit: bool,
+    }
+
+    /// The plugins whose `config` ran, by ID.
+    #[derive(Clone, Default)]
+    struct ConfigRan(Vec<&'static str>);
+
+    /// A plugin that adds [`Audit`] when the deployment turns its audit on.
+    #[derive(Default)]
+    struct Suite;
+
+    impl Plugin<User> for Suite {
+        const ID: &'static str = "suite";
+        const SCHEMA: u32 = schema::VERSION;
+        type Config = SuiteConfig;
+
+        fn config(&self, config: &mut Config, _env: &Env) {
+            config.set(SuiteConfig { audit: true });
+        }
+
+        fn register(&self, panel: Panel<User>, config: &SuiteConfig) -> Panel<User> {
+            match config.audit {
+                true => panel.plugin::<Audit>(),
+                false => panel,
+            }
+        }
+    }
+
+    /// A plugin without settings that only [`Suite`] adds.
+    #[derive(Default)]
+    struct Audit;
+
+    impl Plugin<User> for Audit {
+        const ID: &'static str = "audit";
+        const SCHEMA: u32 = schema::VERSION;
+        type Config = ();
+
+        fn config(&self, config: &mut Config, _env: &Env) {
+            if config.get::<ConfigRan>().is_none() {
+                config.set(ConfigRan::default());
+            }
+            config.section_mut::<ConfigRan>().0.push(Self::ID);
+        }
+
+        fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
+            panel
+        }
+    }
+
+    #[test]
+    fn a_plugin_that_another_adds_for_a_setting_of_the_deployment_installs() {
+        let panel = Panel::new(any_user::<User>).renderer::<Fixture>().plugin::<Suite>();
+        let mut config = Config::default();
+        PluginInstalls::config(&panel, &mut config, &Env::from_process());
+        assert_eq!(config.section::<ConfigRan>().0, ["audit"]);
+        let installed: Vec<&str> = config.section::<PluginInstalls>().0.iter().map(|(id, _)| *id).collect();
+        assert_eq!(installed, ["suite", "audit"]);
+        let panel = panel.with_plugins(Some(&config));
+        assert!(panel.has_plugin::<Audit>());
+        assert!(panel.check().is_ok());
     }
 
     fn application() -> laravel::Application {

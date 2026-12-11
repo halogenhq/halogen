@@ -22,6 +22,7 @@ filament: Plugin
 | `ID` | `&'static str`, unique among a panel's plugins |
 | `SCHEMA` | `u32`, the schema version that the plugin's assets were built for |
 | `VERSION` | `Option<&'static str>`, the plugin crate's version; `None` by default |
+| `MANIFEST_DIR` | `Option<&'static str>`, the plugin crate's directory, where the conformance check reads its components' schemas; `None` by default |
 | `Config` | The config section, `Default + Send + Sync + 'static` |
 | `config` | `fn(&self, &mut Config, &Env)`, which discovers the plugin's sections; nothing by default |
 | `services` | `fn(&self, &mut Registrar)`, which adds its migrations, listeners and commands; nothing by default |
@@ -99,6 +100,10 @@ A panel refuses two plugins with one ID, and the same plugin added twice. Keep t
 ## Crate version [#version]
 
 `VERSION` names the release of the crate that the plugin ships in, which `halogen:doctor` reports beside its ID and schema version, and which a plugin's bug report asks for first. A plugin crate sets it from its manifest, `Some(env!("CARGO_PKG_VERSION"))`, as `make:halogen-plugin --crate` writes it. A plugin of your application leaves it at `None`, since it releases with the application. Nothing checks it: the schema version alone decides whether the plugin's assets match this Halogen.
+
+## Crate directory [#manifest-dir]
+
+`MANIFEST_DIR` names the directory of the crate that the plugin ships in, `Some(env!("CARGO_MANIFEST_DIR"))`, as `make:halogen-plugin --crate` writes it. The conformance check reads each component's `resources/js/halogen/<name>.schema.json` there, so it checks a plugin crate's props in your application's tests as in the crate's own. A plugin of your application leaves it at `None`, and the check reads the schemas of the crate whose tests run.
 
 ## The plugin's value [#value]
 
@@ -208,9 +213,16 @@ impl<U: PanelUser, P: PanelId> Plugin<U, P> for MaintenanceBanner {
 
 `app.discover` registers the crate's `#[listener]` functions, `#[command]` functions and services; `app.events().listen(..)` and `listen_at_dispatch(..)` register a listener by hand. The application's `migrate` runs the plugin's migrations among its own, in file-name order. Laravel for Rust's [packages guide](https://laravel.com/rust/docs/0.x/packages) documents what the `Registrar` offers.
 
+A plugin may add another in `register`, as a suite adds its parts. The provider finds those plugins during `config`: it runs each plugin's `register` there once, on a copy of the panel, with the section that the plugins' `config` read from the environment, or else the section's default, and installs each plugin that it adds. A plugin that another adds only under a setting of your application's config files, which run after that, isn't found, and the boot fails, since neither its `config` nor its `services` ran:
+
+```text
+the panel at `/admin` can't boot:
+- the plugin `stock-alerts` is added under a setting of the application's config files, which run after the plugins' `config`, so neither its `config` nor its `services` ran: add it under a setting that the environment sets, or always
+```
+
 ## Registration [#register]
 
-`register` returns the panel with the plugin's resources, pages, render hooks, routes, navigation items, widgets, stylesheets and asset modules added, through the panel's own builder methods. The panel registers its plugins once the configuration is final, after your panel's builder, in the order they were added; a plugin that adds another registers it after itself. What a plugin adds goes through the panel's checks as the application's own does, and the boot report names the plugin beside each problem it causes.
+`register` returns the panel with the plugin's resources, pages, render hooks, routes, navigation items, widgets, stylesheets and asset modules added, through the panel's own builder methods. The panel registers its plugins once the configuration is final, after your panel's builder, in the order they were added; a plugin that adds another registers it after itself. Since the provider also runs `register` during `config` to find the plugins it adds, `register` builds the panel and does nothing else. What a plugin adds goes through the panel's checks as the application's own does, and the boot report names the plugin beside each problem it causes.
 
 ## The panel's settings [#settings]
 
@@ -225,6 +237,8 @@ A plugin sets the panel's settings with the setters your panel uses. Some setter
 | `multi_factor_authentication_provider` | A second factor after the panel's providers, or the panel's only one when it has none |
 | `content_security_policy` | What its closure adds to the policy it receives, as the panel and the plugins before it left it |
 | `widget`, `widget_with` | A widget of the home dashboard, after the dashboard's own, as [Dashboard widgets](#widgets) describes |
+| `resources_with` | Actions and columns on every resource's list, the plugins' resources among them, as [Add actions and columns to every resource](../resources/list-page.md#add-actions-and-columns-to-every-resource) describes |
+| `authorize_with` | A hook that answers the panel's policy checks ahead of the policies, after the hooks added before, as [Answer before the policies](../resources/authorization.md#answer-before-the-policies) describes |
 
 A plugin that files its link under a group of the shop's adds that group, so the sidebar has it on a panel that doesn't declare it, and keeps the panel's own where it does:
 
@@ -269,7 +283,7 @@ On Shop's panel, which declares Catalog with the `Store` icon, the group keeps t
 
 ### Settings of one value
 
-Every other setting holds one value: the brand and its logos, `colors`, `theme`, `density`, the content widths, `form_defaults`, the panel's path, domain and renderer, its locale and time zone, the login, registration and password reset pages and their slugs, the profile, `multi_factor_authentication` as a whole, the tenants' settings, where the toasts and the bell sit, the files disk, the upload and login limits, and the navigation's builder. A later call of the panel's replaces its earlier one. A plugin that sets one of them after your panel did, or after another plugin did, fails the boot, which names the plugin and the setting:
+Every other setting holds one value: the brand and its logos, the touch icon and the manifest, `colors`, `theme`, the default theme mode and the theme switcher, `theme_color`, the fonts, `density`, the content widths, `form_defaults`, the panel's path, domain and renderer, its locale and time zone, the login, registration and password reset pages and their slugs, the profile, `multi_factor_authentication` as a whole, the tenants' settings, where the toasts and the bell sit, the files disk, the upload and login limits, and the navigation's builder. A later call of the panel's replaces its earlier one. A plugin that sets one of them after your panel did, or after another plugin did, fails the boot, which names the plugin and the setting:
 
 ```text
 the panel at `/admin` can't boot:
@@ -525,6 +539,7 @@ A plugin listens to the resources' write events, registered from `services`. An 
 |---|---|
 | A plugin added twice, or two with one ID | The plugins and the ID |
 | An unset config section | The plugin and the section |
+| A plugin that another adds only under a setting of the application's config files | The plugin |
 | An incompatible schema version | The plugin, its bundle's version and this Halogen's |
 | A slug that a page or resource shares | Both owners and the slug |
 | A setting of one value that the panel or another plugin sets as well | The plugin, the setting and who set it first |
@@ -548,7 +563,7 @@ The panel reports every problem at once, and the plugins' boots run only once th
 
 ## Testing
 
-`assert_plugin_conforms::<User, P, R>()` boots the plugin's default value on an admin panel of its own, without tenants, and round-trips its resources' and hooks' schemas; `assert_plugin_conforms_in` runs the same checks in a panel that the test builds, of another ID or with a tenant. Neither runs `boot` or `services`, nor reads a public file. Test a configured value, its branches and its startup on your panel: `assert_panel_boots` reports a setting that your panel and the plugin both set, and `assert_widget_visible::<W>()` finds a plugin's widget on your home dashboard. A plugin crate's feature tests run on `plugin_app`; [Test server extensions](../testing/extensions.md) describes those tests.
+`assert_plugin_conforms::<User, P, R>()` boots the plugin's default value on an admin panel of its own, without tenants, and round-trips its resources' and hooks' schemas; with the `contract-checks` feature it also checks the props that the panel sets once on the plugin's components against their schemas in the crate that `MANIFEST_DIR` names. `assert_plugin_conforms_in` runs the same checks in a panel that the test builds, of another ID or with a tenant. Neither runs `boot` or `services`, nor reads a public file. Test a configured value, its branches and its startup on your panel: `assert_panel_boots` reports a setting that your panel and the plugin both set, and `assert_widget_visible::<W>()` finds a plugin's widget on your home dashboard. A plugin crate's feature tests run on `plugin_app`; [Test server extensions](../testing/extensions.md) describes those tests.
 
 ## See also
 
