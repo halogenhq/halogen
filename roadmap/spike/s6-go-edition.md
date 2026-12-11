@@ -40,7 +40,7 @@ The model's ID column comes from `model.KeyField` and `db.Fields`; its route key
 
 ## The capability interfaces
 
-P67's traits became interfaces of package `halogen`; a record crosses them as an `any` holding the resource's `*M`, where Rust passes `&dyn Any`. Every interface reads the user from the `context.Context`, as `auth.Can` does, so none is generic over `U`.
+P67's traits became interfaces of package `halogen`; a record crosses them as an `any` holding the resource's `*M`, where Rust passes `&dyn Any`. Every interface reads the user from the `context.Context`, as `auth.Authorize` does, so none is generic over `U`. An authorization check returns the policy's own error, so a denial keeps its status and message (`auth.DenyAsNotFound()` answers 404, as Rust's `Access::deny_as_not_found` does); a page that only shows what the user may do turns it into a flag.
 
 | Rust trait | Go | Spike |
 |---|---|---|
@@ -50,7 +50,7 @@ P67's traits became interfaces of package `halogen`; a record crosses them as an
 | `ResourceSchema` | `ResourceSchema`: `Declared()` | built |
 | `ResourceReads` | `ResourceReads`: `Query(r)`, `Index(r, query)`, `Find(r, param)`, `Attributes(record)` | built |
 | `ResourceWrites` | `ResourceWrites` (optional): `Store(r)`, `Update(r, record)`, `Delete(ctx, record)` | built |
-| `ResourceAuthorization` | `ResourceAuthorization`: `CanViewAny`, `CanCreate`, `Can(ctx, ability, record)` | built |
+| `ResourceAuthorization` | `ResourceAuthorization`: `AuthorizeViewAny`, `AuthorizeCreate`, `Authorize(ctx, ability, record)`, each returning the policy's own `*auth.Denial`, which a page turns into a flag | built |
 | `ResourceActions`, `ResourceExports`, `ResourceImports`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceActivityLog`, `ResourceDiscussions` | optional interfaces of the same shape | P70 |
 
 `*Resource[M, U]` implements them all over a model; a host may implement them over something that isn't one.
@@ -82,7 +82,7 @@ The plan was Halogen's own path-keyed rule runner until LG2. A model-backed form
 - **T69.12's rule runner:** replaced by Laravel for Go's validator over a scratch record (above); LG2's scope shrinks to forms without a struct.
 - **T69.12's `go/react`:** the renderer registers its own assets as a package, and a panel names it.
 - **Vocabulary (T69.14):** in Go, a builder's setter owns a concept's name and a capability reads it through another method (`Labels`); the vocabulary's getter rule gains that note.
-- **Store's defaults:** `model.Create` inserts every field of the record, so a column that the form doesn't write gets the Go zero value, not the column's default (`status` would be `""`, not `draft`). Go Shop's create page therefore can't save a product until the form has the fields its columns need; Rust writes only the form's columns.
+- **Store's defaults:** `model.Create` inserts every field of the record, so a column that the form doesn't write gets its field's Go zero value, unless the model tags the field `db:",default"`, which Laravel for Go documents for a column with a database default: then a zero value leaves the column to its default. Go Shop's `Product` tags `stock`, `status` and `featured`, so a new product is a draft with no stock, as in Rust, which writes only the form's columns. Its create page still can't save a product until the form has a `Select` of its category (below).
 
 ## What Go Shop needs that the spike doesn't have
 
@@ -94,7 +94,12 @@ Each goes with P70, which owns Go's parity; none is faked in Go Shop.
 - The login pages: a guest is sent to the application's route named `login`, which Go Shop doesn't have yet.
 - The other smoke cases (`categories`, `customers`, `order-items`, `orders`, `tags`), with their resources.
 - The shell that the root view paints before the bundle runs, the import map of the bundle's shared modules, and `head` tags for the bundle's preloads (LG7).
-- A record's attributes are the model's JSON, every field; Rust sends the columns that the page shows.
+- A record's attributes are the model's JSON, every field; Rust sends the columns that the page shows. An integer past `Number.MAX_SAFE_INTEGER` is already sent as its text, as Rust's `to_wire` sends it, so a large key stays the route key that the record's URLs and abilities name.
+- Typed built-ins beyond `TextInput` and `TextColumn`: `go/schema`'s `BuiltinComponent` and `BuiltinColumn` decode those two alone and refuse any other built-in, while forms, infolists and tables carry the open `Component` and `Column`, so every corpus case still round-trips. Each builder that P70 ports adds its typed built-in.
+- `ResourcesCreateProps` and the other page props in `go/schema` that embed `SharedProps`: the pages build their props as `inertia.Props` maps through `inertia.Render` (`go/pages.go`), since rendering a typed page struct with `inertia.RenderPage` would override the shared props.
+- The request's locale and time zone in the shared props, which are `en` and `UTC` until the panel reads them from the request (`go/share.go`).
+- A test of the root view (`go/views/app.html`) in the panel's tests, beside `go/react`'s test of the bundle and the import map.
+- A store step in `conformance/http/smoke/products.json` once Go Shop's form can save a product: an admin creates one and reads it back with its defaults, and the staff's store is refused.
 
 ## Laravel for Go asks
 
@@ -102,4 +107,4 @@ Each goes with P70, which owns Go's parity; none is faked in Go Shop.
 - **LG2** (rules keyed by input path): needed for forms without a struct only.
 - **LG3** (`Without` for inherited middleware only): would make the panel-in-`Web` shape work; optional once LG1 lands.
 - **LG9** (escaped `WhereLike` patterns): the list's search sends the user's text inside `%…%`, so a `%` or `_` in it is a wildcard.
-- **str.Slug and apostrophes** (new, minor): `str.Slug("Chef's Knife")` is `chef-s-knife`, where Laravel's `Str::slug` gives `chefs-knife`. Go Shop's seed drops apostrophes before `str.Slug` so its slugs match Rust Shop's.
+- **LG14** (`str.Slug` and apostrophes, minor): `str.Slug("Chef's Knife")` is `chef-s-knife`, where Laravel's `Str::slug` gives `chefs-knife`; upstream closed #208, which asked for it, so it isn't asked again. Go Shop's seed drops apostrophes before `str.Slug` so its slugs match Rust Shop's.
