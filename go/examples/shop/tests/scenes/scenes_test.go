@@ -1,6 +1,7 @@
 // Package scenes holds the Go samples of the docs to the Rust edition's
-// scenes: each previewed sample's form, built by Go's builders, is the form
-// of the Rust scene of the same ID, which stands for both editions.
+// scenes: what each previewed sample builds with Go's builders, a form or a
+// record action, is that part of the Rust scene of the same ID, which stands
+// for both editions.
 package scenes
 
 import (
@@ -11,13 +12,16 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	writeanaction "shop/docs/actions/write-an-action/admin"
 	checkboxlist "shop/docs/forms/checkbox-list/admin"
 	codeeditor "shop/docs/forms/code-editor/admin"
 	keyvalue "shop/docs/forms/key-value/admin"
@@ -29,21 +33,24 @@ import (
 // previews is the directory of Rust Shop's scenes, read where it lives.
 var previews = filepath.Join("..", "..", "..", "..", "..", "rust", "examples", "shop", "previews")
 
-// scenes builds the resource of each previewed Go sample, by its ID.
+// scenes builds the resource of each previewed Go sample, by its ID: the
+// resource whose form a forms/ sample declares, or that lists an actions/
+// sample's action on its records.
 var scenes = map[string]func() resource{
-	"forms/checkbox-list/1":  func() resource { return checkboxlist.Customers() },
-	"forms/checkbox-list/3":  customer(checkboxlist.NewslettersForm),
-	"forms/checkbox-list/4":  customer(checkboxlist.EnumNewslettersForm),
-	"forms/checkbox-list/6":  customer(checkboxlist.DescribedNewslettersForm),
-	"forms/checkbox-list/7":  customer(checkboxlist.WishlistNewslettersForm),
-	"forms/checkbox-list/8":  customer(checkboxlist.TwoNewslettersForm),
-	"forms/checkbox-list/9":  customer(checkboxlist.NewsletterColumnsForm),
-	"forms/checkbox-list/10": product(checkboxlist.TagsForm),
-	"forms/code-editor/1":    func() resource { return codeeditor.Products() },
-	"forms/key-value/1":      func() resource { return keyvalue.Products() },
-	"forms/key-value/3":      product(keyvalue.FixedSpecificationsForm),
-	"forms/slider/1":         func() resource { return slider.Customers() },
-	"forms/slider/4":         product(slider.StockLevelsForm),
+	"actions/write-an-action/2": order(action.NewRecordAction(writeanaction.CancelOrder{})),
+	"forms/checkbox-list/1":     func() resource { return checkboxlist.Customers() },
+	"forms/checkbox-list/3":     customer(checkboxlist.NewslettersForm),
+	"forms/checkbox-list/4":     customer(checkboxlist.EnumNewslettersForm),
+	"forms/checkbox-list/6":     customer(checkboxlist.DescribedNewslettersForm),
+	"forms/checkbox-list/7":     customer(checkboxlist.WishlistNewslettersForm),
+	"forms/checkbox-list/8":     customer(checkboxlist.TwoNewslettersForm),
+	"forms/checkbox-list/9":     customer(checkboxlist.NewsletterColumnsForm),
+	"forms/checkbox-list/10":    product(checkboxlist.TagsForm),
+	"forms/code-editor/1":       func() resource { return codeeditor.Products() },
+	"forms/key-value/1":         func() resource { return keyvalue.Products() },
+	"forms/key-value/3":         product(keyvalue.FixedSpecificationsForm),
+	"forms/slider/1":            func() resource { return slider.Customers() },
+	"forms/slider/4":            product(slider.StockLevelsForm),
 }
 
 // resource is what a scene reads of a sample's resource.
@@ -63,21 +70,23 @@ func TestEachPreviewedSampleDrawsItsRustScene(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := json.Marshal(declared.Form)
+			part, built := "form", any(declared.Form)
+			if strings.HasPrefix(id, "actions/") {
+				part, built = "actions", declared.Table.RecordActions
+			}
+			got, err := json.Marshal(built)
 			if err != nil {
 				t.Fatal(err)
 			}
-			var scene struct {
-				Form any `json:"form"`
-			}
+			var scene map[string]any
 			read(t, filepath.Join(previews, id+".json"), &scene)
-			var form any
-			if err := json.Unmarshal(got, &form); err != nil {
+			var drawn any
+			if err := json.Unmarshal(got, &drawn); err != nil {
 				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(form, scene.Form) {
-				want, _ := json.Marshal(scene.Form)
-				t.Errorf("the Go sample's form isn't the Rust scene's\n got: %s\nwant: %s", got, want)
+			if !reflect.DeepEqual(drawn, scene[part]) {
+				want, _ := json.Marshal(scene[part])
+				t.Errorf("the Go sample's %s isn't the Rust scene's\n got: %s\nwant: %s", part, got, want)
 			}
 		})
 	}
@@ -150,5 +159,21 @@ func product(build func(p *models.Product) *form.Form) func() resource {
 			}).
 			Form(build).
 			Table(func(p *models.Product) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
+	}
+}
+
+// order returns the resource that lists a sample's actions on each order.
+func order(actions ...halogen.ActionItem) func() resource {
+	return func() resource {
+		return halogen.NewResource[models.Order, models.User]().
+			Policy(halogen.Policy[models.Order, models.User]{
+				ViewAny: policies.ViewAnyOrders,
+				Create:  policies.CreateOrder,
+				Update:  policies.UpdateOrder,
+				Delete:  policies.DeleteOrder,
+			}).
+			Form(func(o *models.Order) *form.Form { return form.New(form.NewTextInput(&o.Number)) }).
+			Table(func(o *models.Order) *table.Table { return table.New(table.NewTextColumn(&o.Number)) }).
+			RecordActions(actions...)
 	}
 }

@@ -58,10 +58,6 @@
       "phase": "P70"
     },
     {
-      "page": "actions/write-an-action",
-      "phase": "P70"
-    },
-    {
       "page": "concepts/authorization",
       "phase": "P70",
       "reason": "halogen.Policy has no Restore or ForceDelete (T70.29)"

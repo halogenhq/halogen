@@ -1,0 +1,92 @@
+---
+title: Write an action
+description: Build a record action with a policy check, confirmation, model write and result, then list and test it.
+type: how-to
+related:
+  - actions/placing-actions
+  - actions/modals
+  - actions/reference
+  - testing/actions
+prerequisites:
+  - actions
+  - concepts/authorization
+filament: Action
+---
+
+Add a **Cancel order** action that checks the order policy, changes the status and reports success. Start with a registered resource and the [policy functions](https://laravel.com/go/docs/0.x/authorization#writing-policies) that it names.
+
+## Generate the action
+
+```shell
+laravel make:halogen-action CancelOrder --model Order
+```
+
+The command writes `admin/cancel_order.go`, a record action over `models.Order` that asks the user to confirm and that `policies.UpdateOrder` authorizes, then prints the line that lists it:
+
+```text
+Action created at `admin/cancel_order.go`.
+List it with `.RecordActions(action.NewRecordAction(CancelOrder{}))` on the resource.
+```
+
+`--bulk` writes an action on the table's selected records instead, and `--input` adds an input type that the action's modal fills. `--dir` names another package directory than `admin`. The command writes no test.
+
+## Write what it does
+
+An action is a Go type whose three methods declare it. `CancelOrder` runs on a `models.Order` for a `models.User`, with `struct{}` as its input, since its modal asks for nothing:
+
+::include[../../../go/examples/shop/docs/actions/write-an-action/admin/cancel_order.go#actions/write-an-action/2]{meta='title="admin/cancel_order.go"'}
+
+The type's name gives the action its ID, `cancel-order`, by Halogen's naming rule, and its label, **Cancel order**; `Name` and `Label` on the definition set others. `Definition` configures the trigger and the confirmation, `Authorize` checks the user and the record, and `Handle` performs the write and returns the result, here a success toast.
+
+Keep access decisions in `Authorize`, even when `VisibleFunc` also hides closed orders. A direct request reaches the same checks. `Authorize` returns `nil` to allow, or the policy's denial: `auth.Deny` carries a message, which the user reads.
+
+## List it on the resource
+
+Pass the action to the resource's `RecordActions`, beside Shop's shipping action, with cancellation in the row's menu:
+
+::include[../../../go/examples/shop/docs/actions/write-an-action/admin/orders.go#actions/write-an-action/3]{meta='title="admin/orders.go"'}
+
+`RecordActions` replaces the row's defaults, a menu of Edit and Delete, so list Edit and Delete when the team needs them. `EditHeaderActions` and `ViewHeaderActions` list record actions in the headers of a record's pages, and `ToolbarActions` lists the bulk actions of the table's selection.
+
+`RecordActions` takes any action, and the panel checks at boot that each one runs on the resource's model and takes the panel's user. An action over another model stops the application before it serves a request.
+
+<details>
+<summary>Boot error</summary>
+
+`laravel.New` returns, for Shop with `CancelOrder` listed on the customers:
+
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its record action 1: the cancel-order action runs on a models.Order, not the resource's models.Customer
+```
+
+</details>
+
+## Check what a run accepts [#what-a-run-checks]
+
+A run is a `POST` to the record's URL with `/actions/cancel-order` after it. The panel finds the record by its route key within the resource's scope, so a key outside it returns `404`, as an unknown action does. It then checks the action's `VisibleFunc` and `DisabledFunc` and its `Authorize`: a hidden or disabled action and a denial return `403`. The modal's input is validated next, with `422` for invalid input, and a `RateLimit` on the definition refuses a run over the limit with `429` and a toast that tells when to try again.
+
+The handler runs in the panel's write transaction when the panel sets `DatabaseTransactions` and the resource doesn't opt out with `WithoutDatabaseTransactions`. An action whose definition sets `RequiresVersion` always runs in a transaction: when the request sends the version that the page showed, the panel reads the record again with its row locked, compares the versions, and checks visibility and authorization again on the locked row. A record that changed since returns `409`, with a toast that says so.
+
+Return an error from `Handle` and the transaction rolls back. An error with a client status of your own, such as `web.Errorf(http.StatusConflict, …)`, shows as a danger toast on the page the run came from. A `403`, `404`, `422`, `429` or `423` keeps its status, and any other error is a server error. Each successful run dispatches `halogen.ActionRan`, with the panel, the resource, the record's key, the action and the acting user's ID, inside the transaction, so a run that rolls back dispatches none.
+
+## Serve several resources of one model
+
+An action names its model and its user, never a resource, so every resource of `models.Order` for `models.User` lists the same type:
+
+::include[../../../go/examples/shop/docs/actions/write-an-action/several/cancel_order.go#actions/write-an-action/4]{meta='title="admin/cancel_order.go"'}
+
+Each resource still lists the action, and the panel checks the model and the user of each listing at boot. A test runs the action through one resource's record URL.
+
+## Test it
+
+This test runs Shop's shipping action as one of the staff, on a pending order that Shop's [factories](https://laravel.com/go/docs/0.x/factories) make, through the order's route key, its number:
+
+::include[../../../go/examples/shop/docs/actions/write-an-action/tests/mark_as_shipped_test.go#actions/write-an-action/5]{meta='title="tests/mark_as_shipped_test.go"'}
+
+`halogentest.CallAction` posts the run as the browser that the row's trigger runs it from, and `AssertFlash` reads the toast that the run flashes before it goes back to the list. Test refusals and invalid input as well as successful work: a run that the policy denies returns `403` with the denial's message, which `AssertForbidden` checks. `CallActionAsShown`, `CallBulkAction`, `AssertOutcome`, `AssertRecordActionVisible` and `AssertActionEvent` cover versioned runs, the selection's outcomes, the rows' triggers and the run's event; [package halogentest](https://pkg.go.dev/halogenhq.dev/halogen/halogentest) lists them.
+
+## See also
+
+- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)
+- Reference: [HTTP routes and endpoint behavior](../../shared/routes.md)
