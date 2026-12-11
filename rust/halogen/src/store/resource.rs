@@ -823,6 +823,13 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
         }
     }
 
+    fn offers_impersonation(&self) -> bool {
+        let parts = self.parts();
+        [&parts.record_actions, &parts.edit_actions, &parts.view_actions]
+            .into_iter()
+            .any(|actions| actions.offers_impersonation())
+    }
+
     fn index_schema<'a>(
         &'a self,
         user: Option<&'a R::User>,

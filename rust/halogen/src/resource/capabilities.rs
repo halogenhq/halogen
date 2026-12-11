@@ -312,6 +312,13 @@ pub trait ResourceSchema<U>: Send + Sync {
         PageHeaders::default()
     }
 
+    /// Whether the resource shows [`ImpersonateAction`](crate::action::ImpersonateAction) in its rows
+    /// or its record pages' headers, whose run needs the panel's impersonation, which the boot
+    /// checks. False by default, as a relation manager's rows run on another resource's records.
+    fn offers_impersonation(&self) -> bool {
+        false
+    }
+
     /// The relation managers of the edit and View pages, in the order of their tabs.
     fn relation_managers(&self) -> &[RelationManager<U>];
 

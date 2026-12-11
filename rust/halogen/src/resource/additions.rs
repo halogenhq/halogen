@@ -606,6 +606,10 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
         headers
     }
 
+    fn offers_impersonation(&self) -> bool {
+        self.inner.schema().offers_impersonation()
+    }
+
     fn relation_managers(&self) -> &[RelationManager<U>] {
         self.inner.schema().relation_managers()
     }

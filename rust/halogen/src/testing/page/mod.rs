@@ -34,7 +34,7 @@ use crate::schema::props::{
     ResourcesEditProps, ResourcesIndexProps, ResourcesRelatedProps, ResourcesViewProps,
 };
 use crate::schema::{self, Operation, PageComponent};
-use crate::{ModelResource, RecordAbility, Resource};
+use crate::{ModelResource, Page, RecordAbility, Resource};
 
 /// The props that a failed assertion leaves out of the page it prints: the translation catalog, the
 /// panel's config and the document's head, which every page shares.
@@ -57,7 +57,9 @@ const FRAMEWORK_PROPS: [&str; 2] = ["errors", "head"];
 ///
 /// [`resource::<PostResource>()`](Self::resource) asserts the page's resource and types the page by
 /// it, `R`, so that the assertions that name its model's columns take them typed:
-/// `assert_table_column_exists(Post::title)`. The page dereferences to the framework's
+/// `assert_table_column_exists(Post::title)`. [`schema_page::<SettingsPage>()`](Self::schema_page)
+/// does the same for a schema page, by [`PageOf`], whose form's assertions take the columns of the
+/// page's data: `assert_has_form_errors([Settings::site_name])`. The page dereferences to the framework's
 /// `AssertablePage` for the other Inertia assertions, and repeats the common ones so that they
 /// chain with Halogen's: `.equals(…)`, `.has(…)`.
 pub struct AssertableHalogenPage<R = ()> {
@@ -66,6 +68,17 @@ pub struct AssertableHalogenPage<R = ()> {
     /// Whether the page is the response to a partial reload, which carries the props it asked for.
     is_partial: bool,
     resource: PhantomData<fn() -> R>,
+}
+
+/// The type of a schema page `P`'s [`AssertableHalogenPage`], which
+/// [`schema_page`](AssertableHalogenPage::schema_page) gives, so that its form's assertions take the
+/// columns of `P::Data`. A page isn't a resource, so it types the page through a type of its own.
+pub struct PageOf<P>(PhantomData<fn() -> P>);
+
+impl<P> fmt::Debug for PageOf<P> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_struct("PageOf").finish_non_exhaustive()
+    }
 }
 
 impl AssertableHalogenPage {
@@ -115,6 +128,30 @@ impl<R> AssertableHalogenPage<R> {
         self.check(actual == Some(slug.as_str()), || {
             format!(
                 "expected the page of the `{slug}` resource, but it's of `{}`",
+                actual.unwrap_or_default()
+            )
+        });
+        AssertableHalogenPage {
+            page: self.page.clone(),
+            status: self.status,
+            is_partial: self.is_partial,
+            resource: PhantomData,
+        }
+    }
+
+    /// Assert that the page is the schema page `P`, and type it by `P`, whose data's columns the
+    /// assertions on its form then take: `.schema_page::<SettingsPage>()`.
+    #[track_caller]
+    pub fn schema_page<P: Page>(&self) -> AssertableHalogenPage<PageOf<P>> {
+        self.component(PageComponent::PagesShow.as_str());
+        let path = match P::CLUSTER {
+            Some(cluster) => cluster.path(P::SLUG),
+            None => P::SLUG.to_owned(),
+        };
+        let actual = self.expect("page.slug").as_str();
+        self.check(actual == Some(path.as_str()), || {
+            format!(
+                "expected the page at `{path}`, but it's at `{}`",
                 actual.unwrap_or_default()
             )
         });
@@ -335,6 +372,25 @@ impl<R> AssertableHalogenPage<R> {
             }
         };
         self.page.prop(list).map(action_names).unwrap_or_default()
+    }
+
+    /// What the action `A` of a page's header is for the user, from the page's `actionStates`.
+    #[track_caller]
+    fn page_action_state<A: ActionName>(&self) -> &Value {
+        let shown = self.page_actions();
+        if !shown.contains(&A::NAME) {
+            self.fail(format!(
+                "expected the page's header to show the action `{}`, but it shows {shown:?}",
+                A::NAME
+            ));
+        }
+        match self.page.prop(&format!("actionStates.{}", A::NAME)) {
+            Some(state) => state,
+            None => self.fail(format!(
+                "expected the page's action `{}` to have a state, but it has none",
+                A::NAME
+            )),
+        }
     }
 
     /// The action `A` as the page's table or header lists it.

@@ -1,14 +1,15 @@
 //! The posts' record actions: `Publish` with its modal and its "Schedule instead", the row menu of
-//! "Feature" and "Change author" in its Editorial section and "Open original", the modals that open
-//! on the record, Precognition on their endpoint, their rate limits, and runs that race another
-//! write. The fixtures below are a hostile modal select and a race harness.
+//! "Feature" and "Change author" in its Editorial section, "Open original", and "Add comment", which
+//! only staff who moderate comments see, the modals that open on the record, Precognition on their
+//! endpoint, their rate limits, and runs that race another write. The fixtures below are a hostile
+//! modal select and a race harness.
 
 use app::admin::actions::{
     ChangeAuthor, ChangeAuthorInput, CopyCategoryInput, CopyCategoryToSelected, Feature, Publish, PublishInput,
-    PublishSelected, open_original,
+    PublishSelected, SchedulePost, SchedulePostInput, open_original,
 };
-use app::admin::resources::{PostResource, StaffResource};
-use app::models::{Category, Post, PostPolicy, Stage, User};
+use app::admin::resources::{CommentResource, PostResource, StaffResource};
+use app::models::{Category, Post, PostPolicy, Role, Stage, User};
 use halogen::action::{Actions, BulkActions, RecordOutcome};
 use halogen::events::{ActionRan, FieldChange};
 use halogen::form::{Form, Select, TextInput};
@@ -27,7 +28,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::edit_of;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{ActingAsStaff, forge, staff};
 
 #[laravel::test]
 async fn the_list_offers_the_record_actions(app: Application) -> laravel::Result<()> {
@@ -540,29 +541,6 @@ async fn only_an_editor_hands_a_post_over(app: Application) -> laravel::Result<(
     Ok(())
 }
 
-/// The modal of `action` on the post `key`, as the list asks for it when the modal opens: a partial
-/// reload of its `actionModal` prop, with a footer action's parent `input`.
-fn modal(app: &Application, user: &User, version: &str, action: &str, key: i64, input: Option<Value>) -> TestRequest {
-    let mut url = format!("/admin/forge/posts?action={action}&record={key}");
-    if let Some(input) = input {
-        let encoded: String = input
-            .to_string()
-            .bytes()
-            .map(|byte| match byte.is_ascii_alphanumeric() {
-                true => char::from(byte).to_string(),
-                false => format!("%{byte:02X}"),
-            })
-            .collect();
-        url.push_str(&format!("&input={encoded}"));
-    }
-    app.get(url)
-        .acting_as_staff(user)
-        .header("x-inertia", "true")
-        .header("x-inertia-version", version)
-        .header("x-inertia-partial-component", "Halogen/Resources/Index")
-        .header("x-inertia-partial-data", "actionModal")
-}
-
 #[laravel::test]
 async fn change_author_opens_on_the_posts_current_author(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
@@ -571,7 +549,12 @@ async fn change_author_opens_on_the_posts_current_author(app: Application) -> la
     let post = create!(Post::factory() { user: &author }).recycle(&forge).await?;
     let version = version(&app, &editor).await;
 
-    let page = modal(&app, &editor, &version, "change-author", post.id, None).await;
+    let page = app
+        .halogen()
+        .tenant(&forge)
+        .action_modal::<PostResource, ChangeAuthor>(post.id, &version)
+        .acting_as_staff(&editor)
+        .await;
     page.assert_ok();
     let inertia = page.assert_inertia();
     let props = &inertia.page().props;
@@ -584,20 +567,21 @@ async fn change_author_opens_on_the_posts_current_author(app: Application) -> la
 
     // The modal is the run's: a writer who may not hand the post over gets the run's refusal.
     let mine = create!(Post::factory() { user: &author }).recycle(&forge).await?;
-    let version = self::version(&app, &author).await;
-    modal(&app, &author, &version, "change-author", mine.id, None)
+    app.halogen()
+        .tenant(&forge)
+        .action_modal::<PostResource, ChangeAuthor>(mine.id, &self::version(&app, &author).await)
+        .acting_as_staff(&author)
         .await
         .assert_forbidden();
-    modal(
-        &app,
-        &editor,
-        &self::version(&app, &editor).await,
-        "open-original",
-        post.id,
-        None,
-    )
-    .await
-    .assert_not_found();
+    // A URL action opens no modal: the typed helper takes none, so the list's reload is written out.
+    app.get(format!("/admin/forge/posts?action=open-original&record={}", post.id))
+        .acting_as_staff(&editor)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", version)
+        .header("x-inertia-partial-component", "Halogen/Resources/Index")
+        .header("x-inertia-partial-data", "actionModal")
+        .await
+        .assert_not_found();
     Ok(())
 }
 
@@ -659,45 +643,53 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
             "Schedule instead",
         );
 
+    // Publish's modal offers "Schedule instead" to whom its policy lets schedule the post.
+    let publish = app
+        .halogen()
+        .tenant(&forge)
+        .action_modal::<PostResource, Publish>(post.id, &version)
+        .acting_as_staff(&editor)
+        .await;
+    publish.assert_ok();
+    assert_eq!(
+        publish.assert_inertia().page().props["actionModal"]["footerActions"],
+        json!({ "schedule-post": {} })
+    );
+
     // "Schedule instead" starts from Publish's input once it is valid. The renderer asks for JSON, which
     // changes nothing in the page that a valid input gets.
-    let opened = modal(
-        &app,
-        &editor,
-        &version,
-        "publish.schedule-post",
-        post.id,
-        Some(json!({ "published_at": next_year })),
-    )
-    .header("accept", "application/json")
-    .await;
+    let footer_modal = |parent: Value| {
+        app.halogen()
+            .tenant(&forge)
+            .footer_action_modal::<PostResource, Publish, SchedulePost>(post.id, parent, &version)
+            .acting_as_staff(&editor)
+    };
+    let opened = footer_modal(json!({ "published_at": next_year })).await;
     opened.assert_ok();
     let inertia = opened.assert_inertia();
     assert!(inertia.page().props["actionModal"]["fill"]["publish_on"].is_string());
     // An invalid one answers with its fields' errors, which Publish's modal shows as the footer's closes.
-    modal(
-        &app,
-        &editor,
-        &version,
-        "publish.schedule-post",
-        post.id,
-        Some(json!({ "published_at": "someday" })),
-    )
-    .header("accept", "application/json")
-    .await
-    .assert_unprocessable()
-    .assert_invalid(&["published_at"]);
+    footer_modal(json!({ "published_at": "someday" }))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["published_at"]);
 
-    let url = format!("/admin/forge/posts/{}/actions/publish.schedule-post", post.id);
-    app.post(&url)
-        .json(json!({ "publish_on": Timestamp::now() }))
-        .acting_as_staff(&editor)
+    let schedule = |publish_on: Timestamp| {
+        app.halogen()
+            .tenant(&forge)
+            .call_footer_action::<PostResource, Publish, SchedulePost>(
+                post.id,
+                SchedulePostInput {
+                    publish_on: Some(publish_on),
+                },
+            )
+            .acting_as_staff(&editor)
+    };
+    schedule(Timestamp::now())
         .await
         .assert_unprocessable()
         .assert_invalid_messages(&[("publish_on", "The publish on field must be a date after now.")]);
-    app.post(&url)
-        .json(json!({ "publish_on": next_year }))
-        .acting_as_staff(&editor)
+    schedule(next_year)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -723,6 +715,48 @@ async fn a_url_action_has_no_endpoint(app: Application) -> laravel::Result<()> {
         .acting_as_staff(&editor)
         .await
         .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_staff_who_moderate_comments_see_add_comment(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let post = create!(Post::factory() { user: &author }).recycle(&forge).await?;
+    let add_comment = format!(
+        "http://localhost/admin/forge/comments/create?fill%5Bpost_id%5D={}",
+        post.id
+    );
+
+    for role in [Role::Moderator, Role::Editor] {
+        app.halogen()
+            .tenant(&forge)
+            .show::<PostResource>(post.id)
+            .acting_as_staff(&staff(role).await?)
+            .await
+            .assert_halogen()
+            .equals("actionStates.add-comment.url", add_comment.clone());
+    }
+    // The post's author and a viewer read the post, but the comment form would refuse them.
+    for reader in [author, staff(Role::Viewer).await?] {
+        app.halogen()
+            .tenant(&forge)
+            .show::<PostResource>(post.id)
+            .acting_as_staff(&reader)
+            .await
+            .assert_halogen()
+            .missing("actionStates.add-comment");
+        app.halogen()
+            .tenant(&forge)
+            .create::<CommentResource>()
+            .acting_as_staff(&reader)
+            .await
+            .assert_forbidden();
+    }
     Ok(())
 }
 

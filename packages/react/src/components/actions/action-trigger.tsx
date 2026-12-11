@@ -281,7 +281,7 @@ const REASON_DELAY = 600;
  * A disabled action's trigger, which runs nothing: it says why it is disabled through `aria-describedby`, and in a
  * popover that opens on hover, as a tooltip would, and on a tap or a press of Enter or Space.
  */
-function DisabledTrigger({
+export function DisabledTrigger({
     button,
     content,
     reason,

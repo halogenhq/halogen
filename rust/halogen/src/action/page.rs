@@ -1,6 +1,7 @@
 //! The actions in a page's header, schema or custom, which run on no record.
 
 use std::any::type_name;
+use std::collections::BTreeMap;
 use std::future::Future;
 use std::marker::PhantomData;
 
@@ -16,7 +17,7 @@ use super::{
 use crate::form::{FileRules, Form};
 use crate::page::PanelPage;
 use crate::panel_id::PanelKey;
-use crate::resource::BoxFuture;
+use crate::resource::{BoxFuture, PageHeader};
 use crate::schema::{self, DropdownPlacement};
 use crate::{PanelId, Width};
 
@@ -172,10 +173,13 @@ impl<P: PanelPage> PageActions<P> {
         self.shown().into_iter().map(Entry::to_schema).collect()
     }
 
-    /// The actions that the page shows `user`, as the page receives them, with their modals as `user`
-    /// may see them, and the groups that keep one of them at least.
-    pub(crate) async fn to_schema_for(&self, user: &P::User) -> laravel::Result<Vec<schema::ActionItem>> {
-        items_for(self.shown(), user).await
+    /// The header as `user` sees it: the actions that the page shows them, with their modals as they
+    /// may see them, and the groups that keep one of them at least, and what each action is for them,
+    /// disabled with its tooltip or denied with its notification, by name.
+    pub(crate) async fn header_for(&self, user: &P::User) -> laravel::Result<PageHeader> {
+        let mut states = BTreeMap::new();
+        let actions = items_for(self.shown(), user, &mut states).await?;
+        Ok(PageHeader { actions, states })
     }
 
     /// Runs the action named `name` for `user` with the modal's `input` on the page at `path`, once it
@@ -356,23 +360,25 @@ impl<P: PanelPage> Entry<P> {
     }
 }
 
-/// The items of `entries` that `user` sees: the actions the page shows them, and the groups that keep
-/// one of them at least.
+/// The items of `entries` that `user` sees: the actions the page shows them, whose `states` it adds
+/// by name, and the groups that keep one of them at least.
 fn items_for<'a, P: PanelPage>(
     entries: Vec<&'a Entry<P>>,
     user: &'a P::User,
+    states: &'a mut BTreeMap<String, schema::RecordActionState>,
 ) -> BoxFuture<'a, Vec<schema::ActionItem>> {
     Box::pin(async move {
         let mut items = Vec::new();
         for entry in entries {
             match entry {
                 Entry::Action(action) => {
-                    if action.page_state(user).await?.is_some() {
+                    if let Some(state) = action.page_state(user).await? {
                         items.push(action.schema_for(user).await?.into());
+                        states.insert(action.name().to_owned(), state);
                     }
                 }
                 Entry::Group(group) => {
-                    let section = items_for(group.entries.iter().collect(), user).await?;
+                    let section = items_for(group.entries.iter().collect(), user, &mut *states).await?;
                     if !section.is_empty() {
                         items.push(schema::ActionItem::Group(group.to_schema(section)));
                     }

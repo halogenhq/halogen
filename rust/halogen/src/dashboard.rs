@@ -378,9 +378,11 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
                 schema.filters = Some(self.filters.schema_for(user).await?.0);
                 props.insert("optionLabels", self.option_labels(panel, user, &filters.values).await?);
             }
-            schema.header_actions = self.actions.to_schema_for(user).await?;
+            let header = self.actions.header_for(user).await?;
+            schema.header_actions = header.actions;
             schema.widgets = widgets;
             props.insert("dashboard", schema);
+            props.insert("actionStates", header.states);
             props.insert("filters", filters.values);
             props.insert("filterErrors", filters.errors);
             Ok(props)

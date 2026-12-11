@@ -2,6 +2,7 @@
 //! the built-in `export` and `import` of its list, and a schema page's header actions.
 
 use std::any::type_name;
+use std::borrow::Cow;
 use std::future::Future;
 use std::marker::PhantomData;
 
@@ -9,14 +10,17 @@ use laravel::auth::Access;
 use serde_json::{Map, Value};
 
 use super::builtin::assert_not_builtin;
-use super::definition::{self, Authorization, Denied, RecordFn};
+use super::definition::{self, Authorization, Denied, RecordFn, UserBadgeFn};
 use super::run::{check_modal, modal_for, modal_upload_rules, throttle, validate_with_files};
+use super::url::{ResourceUrlAction, UserUrlFn};
 use super::{ActionDefinition, ActionName, ActionResult, ActionState, Input, RateLimit, Relationships};
+use crate::Badge;
 use crate::form::{FileRules, Form};
 use crate::http::PanelUser;
 use crate::i18n::Label;
-use crate::resource::{BoxFuture, ModelResource};
+use crate::resource::{BoxAbility, BoxFuture, ModelResource};
 use crate::schema::{self, BuiltinActionName};
+use crate::url::is_safe_url;
 
 /// An action of the resource `R` that runs on no record, such as pulling a partner's feed into the
 /// posts. `authorize` decides whether the user may run it, and `handle` runs it with the input its
@@ -73,19 +77,27 @@ pub trait ResourceAction<R: ModelResource>: ActionName + Send + Sync + 'static {
 }
 
 /// An action that runs on no record, with its type erased, for the users `U`: a resource's or a
-/// schema page's own, or a built-in that the renderer runs at an endpoint of its own.
+/// schema page's own, a built-in that the renderer runs at an endpoint of its own, or a URL action
+/// that opens a page.
 pub struct RecordLessAction<U> {
     pub(super) schema: schema::Action,
-    /// The action's type, or a built-in action's name, which a duplicate ID's panic names.
-    source: &'static str,
+    /// The action's type, a built-in action's name, or the call that built a URL action from its
+    /// label, which a duplicate ID's panic names.
+    source: Cow<'static, str>,
     /// The trigger's label, which each request words in its locale.
     label: Option<Label>,
     visible: Option<Box<RecordFn<()>>>,
     disabled: Option<Box<RecordFn<()>>>,
     authorization: Authorization,
     rate_limit: Option<RateLimit>,
-    /// `None` for `export` and `import`, which run at the list's own endpoints.
+    /// The badge that each request reads for its user (see [`ActionDefinition::count_badge_with`]).
+    count_badge: Option<Box<UserBadgeFn<U>>>,
+    /// `None` for `export` and `import`, which run at the list's own endpoints, and for a URL action.
     runner: Option<Box<dyn Runner<U>>>,
+    /// The page that a URL action opens for the user.
+    url: Option<Box<UserUrlFn<U>>>,
+    /// The ability that lets a user see a URL action, which has no `authorize` of its own.
+    ability: Option<BoxAbility<U>>,
 }
 
 impl<U> std::fmt::Debug for RecordLessAction<U> {
@@ -119,6 +131,36 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         action
     }
 
+    /// The URL action `action` of the resource `R`, which opens a page rather than running.
+    ///
+    /// # Panics
+    ///
+    /// When `action` takes the name of a built-in action, or has no URL.
+    pub(super) fn url<R: ModelResource<User = U>>(action: ResourceUrlAction<R>) -> Self {
+        assert_not_builtin::<ResourceUrlAction<R>>(&action.name);
+        let source = Cow::Owned(action.source());
+        let parts = action.into_parts();
+        let url = parts.url.unwrap_or_else(|| {
+            panic!(
+                "the URL action `{}` has no URL: give it one with `.url_with(|user| ..)`",
+                parts.schema.name
+            )
+        });
+        Self {
+            schema: parts.schema,
+            source,
+            label: parts.label,
+            visible: None,
+            disabled: None,
+            authorization: Authorization::default(),
+            rate_limit: None,
+            count_badge: parts.count_badge,
+            runner: None,
+            url: Some(url),
+            ability: parts.ability,
+        }
+    }
+
     /// The action named `name` as `definition` shows it, without a runner yet, and the fields of its
     /// modal. `source` is its type, or a built-in action's name.
     ///
@@ -131,6 +173,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         source: &'static str,
         mut definition: ActionDefinition<(), I>,
     ) -> (Self, Option<Form<I>>) {
+        let count_badge = definition.count_badge.take().map(|badge| badge.erase::<U>(name));
         check_modal(name, definition.form.as_ref());
         assert!(
             !definition.requires_version,
@@ -146,13 +189,16 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         );
         let action = Self {
             schema: definition.to_schema(name),
-            source,
+            source: Cow::Borrowed(source),
             label: definition.trigger_label(),
             visible: definition.visible.take(),
             disabled: definition.disabled.take(),
             authorization: definition.authorization,
             rate_limit: definition.rate_limit,
+            count_badge,
             runner: None,
+            url: None,
+            ability: None,
         };
         (action, definition.form)
     }
@@ -168,15 +214,16 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         &self.schema.name
     }
 
-    /// The action's type, or a built-in action's name.
+    /// The action's type, a built-in action's name, or the call that built a URL action.
     pub(super) fn source(&self) -> &str {
-        self.source
+        &self.source
     }
 
-    /// Whether the renderer runs the action at an endpoint of its own, as the list's `export` and
-    /// `import`.
-    pub(super) fn is_builtin(&self) -> bool {
-        self.runner.is_none()
+    /// Whether the action runs at its resource's or its page's endpoint: not the list's `export` and
+    /// `import`, which the renderer runs at endpoints of their own, nor a URL action, which opens a
+    /// page.
+    pub(super) fn runs_here(&self) -> bool {
+        self.runner.is_some()
     }
 
     /// The action's schema with its label in the request's locale.
@@ -194,15 +241,17 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     }
 
     /// Whether the page offers the action to `user`: hidden when its `visible` closure says so, or
-    /// when `authorize` denies, unless the action shows the denial as a tooltip or a notification and
-    /// the denial has a message; disabled when its `disabled` closure says so.
+    /// when `authorize` denies, or a URL action's `visible_for`, unless the action shows the denial as
+    /// a tooltip or a notification and the denial has a message; disabled when its `disabled` closure
+    /// says so.
     pub(super) async fn state(&self, user: &U) -> laravel::Result<ActionState> {
         if !self.is_visible() {
             return Ok(ActionState::Hidden);
         }
-        let access = match &self.runner {
-            Some(runner) => runner.authorize(user).await?,
-            None => Access::allow(),
+        let access = match (&self.runner, &self.ability) {
+            (Some(runner), _) => runner.authorize(user).await?,
+            (None, Some(ability)) => ability.check(user).await?,
+            (None, None) => Access::allow(),
         };
         Ok(self.state_with(access))
     }
@@ -227,9 +276,23 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         }
     }
 
-    /// What the action is for `user`, as the page receives it: `None` when the page hides it.
+    /// What the action is for `user`, as the page receives it, with the badge that it reads for them
+    /// and the page that a URL action opens: `None` when the page hides it, as a URL action whose URL
+    /// has a scheme that the panel doesn't link to.
     pub(super) async fn page_state(&self, user: &U) -> laravel::Result<Option<schema::RecordActionState>> {
-        Ok(page_state_of(self.state(user).await?))
+        let Some(mut state) = page_state_of(self.state(user).await?) else {
+            return Ok(None);
+        };
+        if let Some(url) = &self.url {
+            match Some(url(user)?).filter(|url| is_safe_url(url)) {
+                Some(url) => state.url = Some(url),
+                None => return Ok(None),
+            }
+        }
+        if let Some(badge) = &self.count_badge {
+            state.badge = badge(user).await?.map(Badge::into_schema);
+        }
+        Ok(Some(state))
     }
 
     /// Checks that the page offers the action once `access` says whether the user may run it, as
