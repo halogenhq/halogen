@@ -1,6 +1,6 @@
 ---
-title: Add middleware and change requests
-description: Add middleware to panel requests and configure transactions, redirects, uploads and file retention.
+title: "Add panel middleware"
+description: Add middleware at the panel, authenticated-user or tenant boundary without duplicating the panel’s request stack.
 type: how-to
 related:
   - concepts/request-lifecycle
@@ -13,29 +13,11 @@ prerequisites:
 filament: Middleware
 ---
 
-Add request middleware and choose panel-wide defaults for writes and file storage.
+Run application checks at the point where their required request context exists. Start with the [request lifecycle](../concepts/request-lifecycle.md); the panel supplies sessions, Inertia and CSRF handling itself.
 
-Before you start: read [How a panel handles a request](../concepts/request-lifecycle.md).
+## Define request middleware
 
-## Know the panel's stack
-
-Panel routes use their own middleware group. The layers run in this order:
-
-| Layer | Order |
-|---|---|
-| Ordinary routes, including login | Compression, encrypted cookies, session, [locale](languages.md) and [time zone](time-zones.md), appearance, Inertia, CSRF expiration handling, then `middleware` |
-| Authenticated routes | Panel authentication and access, `auth_middleware`, then email, second-factor and password-confirmation gates where required |
-| [Tenant routes](../tenancy/index.md) | `IdentifyTenant`, `tenant_middleware`, then the [subscription check](../tenancy/billing.md) where required |
-
-Application global middleware runs before these layers. Readiness and CSP report endpoints use separate throttles; reports also have a body limit. Responses carry the panel's [Content Security Policy](../deployment/csp.md).
-
-:::warning
-Keep panel routes outside the application's `web` group and don't wrap them in another Inertia middleware. Nested Inertia middleware causes a loop of `409` responses.
-:::
-
-## Add middleware to every request
-
-Write a [Laravel for Rust middleware](https://laravel.com/rust/docs/0.x/middleware) function. This one reports elapsed application time in a response header:
+This middleware measures time spent in the rest of the request:
 
 ```rust,standalone_crate {title="src/http/middleware/server_timing.rs"}
 # use app::*;
@@ -53,7 +35,9 @@ pub async fn add_server_timing(request: Request, next: Next) -> Response {
 # fn main() {}
 ```
 
-Add it to the panel with `middleware`:
+## Register the middleware
+
+Attach it to the panel through `Panel::middleware`:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -81,11 +65,17 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-It runs after session, locale, Inertia and CSRF setup and can read `laravel::view::csp_nonce()`. Repeated middleware calls add to the stack.
+The panel runs this middleware on account pages as well as resource and page requests. It runs inside the session, locale, appearance, Inertia, CSRF-expiration handling and Content Security Policy layers. It can read the CSP nonce through `laravel::view::csp_nonce()`.
 
-## Add middleware for logged-in users
+## Choose the boundary
 
-Use `auth_middleware` after panel authentication. The example permits revalidation on ordinary routes and forbids caching authenticated responses:
+| Method | Runs after | Includes |
+|---|---|---|
+| `middleware` | The panel’s base stack | Login and protected routes |
+| `auth_middleware` | Authentication and panel admission | Authenticated routes |
+| `tenant_middleware` | Tenant lookup and membership checks | Routes under the selected tenant |
+
+For example, set private cache headers at each boundary:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -105,85 +95,21 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-With [guest access](../users-and-access/guest-access.md), this layer also runs on the lists and View pages opened to guests. Don't assume every such request has a user.
+Use `auth_middleware` when your code requires a logged-in user. Email verification and second-factor gates follow this application middleware. Use `tenant_middleware` when the check requires `halogen::tenancy::key::<Store>()?`; the subscription check follows it.
 
-`tenant_middleware` runs after tenant identification and before subscription checks. Read the tenant through `halogen::tenancy::key` or `request.extension::<Store>()`.
+The provider registers panel routes with `routing().routes()`. Don't wrap them in the application's `web()` group: a second Inertia middleware can turn visits into repeated `409` responses.
 
-## Change how writes behave
+## Add application endpoints
 
-Set transaction, redirect and unsaved-input behavior on the panel:
+`Panel::routes` registers endpoints under the panel path and base stack, accessible to guests. `authenticated_routes` adds authentication and panel admission. Both remain at the panel root in a tenant-aware panel. A route's handler must perform any record-level authorization it needs.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::{Panel, RedirectPage};
-use halogen_react::React;
+Fixed application routes take precedence over resource slugs. Give them distinct paths and name handlers by their resource operation, such as `index` or `store`.
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
+Write transactions, post-save redirects and form defaults belong in [Panel configuration](configuration.md). Upload disks and retention belong in [Store uploads and generated files](../deployment/files.md).
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .database_transactions()
-        .resource_create_page_redirect(RedirectPage::Index)
-        .resource_edit_page_redirect(RedirectPage::Index)
-        .unsaved_changes_alerts()
-}
-# fn main() {}
-```
-
-| Method | Effect |
-|---|---|
-| `database_transactions()` | Wrap resource writes, validation and hooks in a transaction |
-| `resource_create_page_redirect(RedirectPage)` | Default destination after create; `Edit` by default |
-| `resource_edit_page_redirect(RedirectPage)` | Default destination after edit; `Edit` by default |
-| `unsaved_changes_alerts()` | Confirm leaving dirty create/edit forms and action modals |
-| `without_history_encryption()` | Store unencrypted page history, including on plain HTTP |
-
-Redirect options are `Edit`, `View` and `Index`. An unauthorized destination falls back to Edit, then View, then Index. Resource redirect hooks override panel defaults. A resource opts out of transaction defaults with `database_transactions = false`.
-
-Versioned updates always use transactions to hold their row lock. Schema page submits and header actions honor the transaction option. Custom pages and dashboards provide their own transaction wrappers. [The life of a write](../concepts/writes.md) explains write boundaries.
-
-Disabling history encryption also leaves unsaved [drafts](../forms/drafts-and-autosave.md) as plain browser data.
-
-## Change how uploads and files are kept
-
-Choose a private disk, pending-upload allowance and retention:
-
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use halogen_react::React;
-use laravel::time::ToSpan;
-
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .max_pending_upload_bytes(64 * 1024 * 1024)
-        .files_disk("local")
-        .exports_retention(2.days())
-}
-# fn main() {}
-```
-
-| Method | Takes | Effect |
-|---|---|---|
-| `max_pending_upload_bytes` | `u64` | Return a file error with `422` when a user's unsaved uploads exceed the allowance |
-| `files_disk` | Disk name | Store pending uploads and exports/imports without their own disk override |
-| `allow_public_files_disk` | No argument | Permit an explicitly public disk |
-| `exports_retention` | `Span` | Retain queued export/import files; one week by default |
-
-Without an aggregate upload allowance, the 60-per-minute user throttle and each field's `max_size_kb` still apply. The disk must be configured and private unless explicitly allowed public. Halogen can't inspect a remote bucket policy; configure storage access in your application.
-
-Retention accepts fixed units, including 24-hour days, and must be at least one second. Months and years panic during construction. Expired downloads return `410` before scheduled pruning removes their files.
-
-[Store uploads and files](../deployment/files.md) covers disk setup. [Run queue workers, the scheduler and pruning](../deployment/workers.md) covers `halogen:prune`.
 
 ## See also
 
-- Concept: [The life of a write](../concepts/writes.md)
-- How-to: [Store uploads and files](../deployment/files.md)
-- Reference: [Content Security Policy](../deployment/csp.md)
+- How-to: [Set up a tenant-aware panel](../tenancy/set-up.md)
+- Explanation: [Security boundaries](../concepts/security.md)
+- Testing: [Test authorization](../testing/authorization.md)

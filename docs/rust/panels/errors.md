@@ -1,6 +1,6 @@
 ---
-title: Error pages and breadcrumbs
-description: Show useful error pages and save failures, customize their messages, and orient users with breadcrumbs.
+title: "Customize failed-request feedback"
+description: Keep failed writes on their forms and customize the feedback for failed requests and visits.
 type: how-to
 related:
   - notifications/toasts
@@ -13,35 +13,11 @@ prerequisites:
 filament: Error notifications
 ---
 
-Explain failed visits and saves while keeping users oriented in the panel.
+Give users a useful failure message while preserving their form input. Start with the [request lifecycle](../concepts/request-lifecycle.md) so page visits, writes and JSON requests remain distinct.
 
-Before you start: read [Panels](index.md) for the surrounding layout.
+## Choose feedback for a failed status
 
-## Know what a failed page shows
-
-A user admitted to the panel sees errors within its layout, retaining navigation and a route-based breadcrumb trail:
-
-| Status | Situation | Message |
-|---|---|---|
-| `404` | Missing record or one outside the user's [query scope](../resources/scoping.md) | "This page doesn't exist, or what it showed was removed." |
-| `403` | Policy denial | The policy message, or the catalog's fallback |
-| `410` | Expired download | What expired and how to generate it again |
-
-**Go back** appears when browser history permits it. **Go to dashboard** leads to the panel home. A user without a tenant can also receive the waiting message described in [Multi-tenancy](../tenancy/index.md).
-
-Guests and users denied panel access receive a standalone error page. Guests get a **Log in** link.
-
-## Keep the form when a save fails
-
-Validation failures leave input in place and show errors beside fields. Other failures produce danger toasts. Panel error handling also covers pre-handler responses such as `405`, `413` and `503`, which would otherwise open Inertia's error dialog.
-
-Client errors retain their user-facing messages, including policy denials and `laravel::abort_with(409, "…")`. Server failures use a generic save message in production. With `APP_DEBUG` enabled, the toast includes the error and its source location.
-
-An expired session leaves an Inertia form intact with "The page expired, so nothing was saved. Try again.". JSON and Precognition requests keep the framework's `403` and `X-CSRF-Error: token-mismatch` header. [Keep drafts and autosave](../forms/drafts-and-autosave.md) covers recovery from network failures.
-
-## Word a status's toast
-
-Use `error_notification` to set a title and body for an error status:
+Set a status-specific toast with `Panel::error_notification`:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -64,21 +40,25 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Non-error statuses and `422` fail boot. Validation errors belong to fields:
+The panel handles failed writes and failures before a handler runs, including `405`, `413` and `503`. Field validation keeps its `422` errors beside the fields. Configuring it as a toast fails boot:
 
 ```text
 `error_notification(422 Unprocessable Entity, ..)` words no toast: a toast tells of a failed request, other than `422`, whose fields show their errors
 ```
 
-CSRF expiration retains its own wording even if you configure a general `403` toast.
+A policy denial or `abort_with` message intended for the user takes precedence over generic wording. Production server errors show a generic save failure. Debug mode includes the error and source location.
 
-## Turn the error toasts off
+## Preserve input after a failure
 
-`without_error_notifications()` lets failed saves render error pages and pre-handler failures open Inertia's error dialog. CSRF failures retain the framework response. Use this option when your frontend supplies error handling, such as in a [custom page](../pages/custom-pages.md).
+Validation failures retain input and mark fields. Other failed saves show danger toasts. An expired Inertia form remains open with **The page expired, so nothing was saved. Try again.** JSON and Precognition keep the framework's `403` and `X-CSRF-Error: token-mismatch` header.
 
-## Reword the error pages
+A general `403` override doesn't replace the CSRF-expiration message. Network recovery and remembered input are covered by [drafts and autosave](../forms/drafts-and-autosave.md).
 
-Override `errors.*` catalog entries through `translations`:
+## Customize failed visits
+
+An admitted user sees an error within the panel shell. A missing or out-of-scope record returns `404`; a policy refusal returns `403`; an expired generated download returns `410`. The page offers a back link when history allows it and a home link.
+
+Guests and users denied entry receive a standalone error page. Override fallback messages through the catalog:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -99,47 +79,17 @@ Panel::new(AdminPolicy::view_panel)
 # fn main() {}
 ```
 
-This fallback description appears only when a denial supplies no message of its own. [Translate a panel](languages.md) explains catalogs, and [Translation keys](languages.md) lists their entries.
+A denial's own message still takes precedence. [The catalog](../../shared/catalog.md) names the error keys.
 
-## Follow the breadcrumbs
+## Delegate error handling
 
-Breadcrumbs end at the current page. They appear in the top bar unless top navigation occupies it or the bar is absent; then they sit above content. [Organize the navigation](navigation.md) covers these layouts.
+`without_error_notifications()` lets failed writes render error pages and pre-handler failures open Inertia's error dialog. CSRF retains its framework response. Choose it when your frontend implements the corresponding feedback.
 
-| Resource page | Trail |
-|---|---|
-| List | None; a single crumb would repeat the heading |
-| Create | Orders, Create |
-| Edit | Orders, 10263, Edit |
-| View | Orders, 10263, View |
+Breadcrumb appearance and wording are configured independently in [Configure breadcrumbs](breadcrumbs.md).
 
-Resource labels and `record_title_attribute` supply the resource and record text; see [Set labels, URLs and navigation](../resources/labels-and-urls.md). Create, edit and View labels use the catalog's `resources.pages.*.breadcrumb` keys. On edit, the record crumb links to View when authorized.
-
-[Clusters](clusters.md) prepend their configured breadcrumb. [Nested resources](../resources/nested-resources.md) prepend the parent list and record; [record pages](../resources/record-pages.md) start with their resource list and record. Links follow the request's tenant.
-
-Long trails truncate with an ellipsis. Below 640 px, a single back link points to the first linked crumb, such as **Back to Orders**.
-
-## Turn the breadcrumbs off
-
-Remove trails throughout the panel with `without_breadcrumbs()`:
-
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-# use halogen::Panel;
-# use halogen_react::React;
-# use crate::models::User;
-# use crate::policies::AdminPolicy;
-# pub fn panel() -> Panel<User> {
-Panel::new(AdminPolicy::view_panel)
-    .renderer::<React>()
-    .without_breadcrumbs()
-# }
-# fn main() {}
-```
-
-Users retain page headings and navigation. Error pages also omit their trails.
 
 ## See also
 
-- How-to: [Toasts](../notifications/toasts.md)
-- How-to: [Keep drafts and autosave](../forms/drafts-and-autosave.md)
-- Reference: [Translation keys](languages.md)
+- How-to: [Translate a panel](languages.md)
+- How-to: [Send toasts](../notifications/toasts.md)
+- Testing: [Test forms](../testing/forms.md)

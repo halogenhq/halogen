@@ -1,6 +1,6 @@
 ---
-title: "Content: Callout, EmptyState and prime components"
-description: Components that show a notice, a placeholder, text, an icon, an image or a list among a form's fields, and write nothing.
+title: "Content components"
+description: Display notices, empty states, text, icons, images and lists alongside form inputs without writing values.
 type: reference
 related:
   - forms/form-actions
@@ -12,7 +12,7 @@ prerequisites:
 filament: Callout
 ---
 
-Content components place notices, text and other display elements among a form’s inputs. They submit no values.
+Content components display notices, images and text among fields without submitting a value.
 
 ## Usage
 
@@ -52,34 +52,36 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The warning appears when **Shipping country** is **United States** and disappears when that field changes to another country. The expression reads a field declared in the form. To display a record value rather than fixed text, use an [entry](../infolists/index.md).
+**Binds to:** no stored column. Expressions and actions use the containing form's model. **Compiles only on:** content implementing that form's component trait.
+
+The callout follows the declared shipping-country field. To display a record attribute rather than fixed text, use an [entry](../infolists/index.md).
 
 ## Options
 
-Use [grid placement](grid-and-flex.md#column_span) to arrange content beside inputs, and [expressions](../forms/expressions.md) to follow the form’s values:
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Heading](#new) | `Callout::new` | Text | Name the notice. |
+| [Description](#description) | `description` | Text | Explain it. |
+| [Status](#status) | `status` | `Status` | Supply status color and icon. |
+| [Icon](#icon) | `icon` | `Icon` | Override the icon. |
+| [Color](#color) | `color` | `Color` | Override the color. |
+| [Footer controls](#footer_actions) | `footer_actions` | `Actions<M>` | Place controls below. |
+| [Heading controls](#control_actions) | `control_actions` | `Actions<M>` | Place controls beside the heading. |
+| [Empty content](#empty-state) | `EmptyState::new / description / icon` | Text and icon | Explain absent content. |
+| [Text content](#primetext) | `prime::Text::new / color` | Text and color | Display fixed text. |
+| [Icon content](#primeicon) | `prime::Icon::new / label / color` | Icon, label, color | Display a shape. |
+| [Image content](#primeimage) | `prime::Image::new / decorative / width / height` | URL, alternative, pixels | Display an image. |
+| [List content](#primeunorderedlist) | `prime::UnorderedList::new` | Strings | Display ordered input as bullets. |
+| [Placement and visibility](#placement) | `column_span / column_span_full / column_start / column_order / hidden_on / visible_when / hidden_when` | Responsive values, operation, expression | Place or hide content. |
 
-| Method | Takes | Does |
-|---|---|---|
-| `column_span`, `column_span_full`, `column_start`, `column_order` | `Responsive` | Its place in its grid, as a [`Grid`'s components](grid-and-flex.md#column_span) |
-| `hidden_on` | `Operation` | Leaves it off a page |
-| `visible_when`, `hidden_when` | `Expression` | Shows or hides it as the form's values change (see [expressions](../forms/expressions.md)) |
+Child form actions retain their own authorization. [Field basics](../forms/field-basics.md) covers form placement and labels.
 
-## Callout
+## Callouts [#callout]
 
-A callout combines a heading, description, optional status and action rows:
 
-| Method | Takes | Does |
-|---|---|---|
-| [`new`](#new) | `impl Into<String>` | Creates the callout under its heading |
-| [`description`](#description) | `impl Into<String>` | Text under the heading |
-| [`status`](#status) | `Status` | Its color and icon, which screen readers announce |
-| [`icon`](#icon), [`color`](#color) | `Icon`, `Color` | Replaces the status's icon or color |
-| [`footer_actions`](#footer_actions) | `Actions<M>` | Form actions under the description |
-| [`control_actions`](#control_actions) | `Actions<M>` | Form actions at the end of the heading's row |
+### Heading [#new]
 
-### `new`
-
-`Callout::new` sets the heading.
+Give the notice a heading that describes the condition or task.
 
 ```rust,standalone_crate {preview="A callout headed Check the shipping address."}
 # use app::*;
@@ -93,11 +95,11 @@ fn form(form: Form<Order>) -> Form<Order> {
 # fn main() {}
 ```
 
-[`new` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.new)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.new).
 
-### `description`
+### Description [#description]
 
-`description` places supporting text beneath the heading.
+Explain the consequence or next step beneath the heading.
 
 ```rust,standalone_crate {preview="A Gift order callout with a reminder to leave the price off the packing slip."}
 # use app::*;
@@ -113,11 +115,11 @@ fn form(form: Form<Order>) -> Form<Order> {
 # fn main() {}
 ```
 
-[`description` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.description)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.description).
 
-### `status`
+### Status [#status]
 
-`status` chooses `Status::Info`, `Success`, `Warning` or `Danger`. It supplies a color and icon, and screen readers announce the status before the heading.
+Choose Info, Success, Warning or Danger. The status supplies an announced meaning as well as its color and icon.
 
 ```rust,standalone_crate {preview="An amber warning callout headed Check the shipping address."}
 # use app::*;
@@ -131,11 +133,11 @@ fn form(form: Form<Order>) -> Form<Order> {
 # fn main() {}
 ```
 
-[`status` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.status)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.status).
 
-### `icon`
+### Icon [#icon]
 
-`icon` replaces the status icon.
+Override the shape without changing the heading.
 
 ```rust,standalone_crate {preview="A Gift order callout with a gift icon before its heading."}
 # use app::*;
@@ -149,11 +151,11 @@ fn form(form: Form<Order>) -> Form<Order> {
 # fn main() {}
 ```
 
-[`icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.icon)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.icon).
 
-### `color`
+### Color [#color]
 
-`color` replaces the status color. Without either setting a callout uses gray.
+Choose a semantic color. A callout without status or color uses gray.
 
 ```rust,standalone_crate {preview="A green Gift order callout."}
 # use app::*;
@@ -167,11 +169,11 @@ fn form(form: Form<Order>) -> Form<Order> {
 # fn main() {}
 ```
 
-[`color` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.color)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.color).
 
-### `footer_actions`
+### Footer controls [#footer_actions]
 
-`footer_actions` places [form actions](../forms/form-actions.md) beneath the description.
+Add typed form actions below the description.
 
 ```rust,standalone_crate {preview="A Gift order callout with a Copy number button below its heading."}
 # use app::*;
@@ -187,11 +189,11 @@ fn form(form: Form<Order>) -> Form<Order> {
 # fn main() {}
 ```
 
-[`footer_actions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.footer_actions)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.footer_actions).
 
-### `control_actions`
+### Heading controls [#control_actions]
 
-`control_actions` places [form actions](../forms/form-actions.md) at the end of the heading row.
+Place typed controls at the end of the heading row.
 
 ```rust,standalone_crate {preview="A Gift order callout with a Copy number button at the end of the heading row."}
 # use app::*;
@@ -207,13 +209,11 @@ fn form(form: Form<Order>) -> Form<Order> {
 # fn main() {}
 ```
 
-[`control_actions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.control_actions)
+[API](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html#method.control_actions).
 
-[`Callout` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Callout.html)
+## Empty content [#empty-state]
 
-## EmptyState
-
-`EmptyState` explains missing content and gives the user a next step. `new` sets the heading, `description` adds supporting text and `icon` appears above it. This form starts with no addresses:
+`EmptyState::new` takes a heading; `description` adds a next step and `icon` identifies the missing content. Use an expression tied to the same form to hide it when content exists:
 
 ```rust,standalone_crate {preview="An empty Addresses repeater with an Add to Addresses button above a No address yet panel with a map pin icon."}
 # use app::*;
@@ -246,17 +246,14 @@ fn form(form: Form<CustomerAddressInput>) -> Form<CustomerAddressInput> {
 # fn main() {}
 ```
 
-The panel has a dashed border and centered content. Its [expression](../forms/expressions.md) reads the repeater in the same form, so adding an address hides the prompt.
+[EmptyState API](https://docs.rs/halogen/latest/halogen/form/struct.EmptyState.html).
 
-[`EmptyState` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.EmptyState.html)
+## Display content
 
-## Prime components
 
-The `halogen::form::prime` module supplies individual pieces of display content.
+### Text content [#primetext]
 
-### `prime::Text`
-
-`prime::Text` draws muted text. Set `color` to use a semantic `Color`:
+`prime::Text::new` displays muted text. `color` selects a semantic treatment.
 
 ```rust,standalone_crate {preview="A line of blue text saying refunds go back to the card the customer paid with."}
 # use app::*;
@@ -270,9 +267,11 @@ prime::Text::new("Refunds go back to the card the customer paid with.").color(Co
 # fn main() {}
 ```
 
-### `prime::Icon`
+[API](https://docs.rs/halogen/latest/halogen/form/prime/struct.Text.html#method.color).
 
-Give `prime::Icon` a `label` for its accessible name and tooltip. An unlabelled icon is decorative to assistive technology. `color` sets its semantic color:
+### Icon content [#primeicon]
+
+`prime::Icon::label` gives an accessible name and tooltip. Without a label the icon is decorative. `color` selects a semantic role.
 
 ```rust,standalone_crate
 # use app::*;
@@ -284,13 +283,13 @@ prime::Icon::new(halogen::Icon::Lock).label("Only an admin deletes an order")
 # fn main() {}
 ```
 
-### `prime::Image`
+### Image content [#primeimage]
 
-`prime::Image::new(url, alt)` requires a text alternative and a URL your application serves. `decorative(url)` uses an empty alternative for an image carrying no information. Images fill their column unless `width` sets a CSS-pixel width; `height` sets a height.
+`prime::Image::new(url, alt)` requires an alternative; `decorative(url)` supplies an empty alternative for an uninformative image. `width` and `height` take CSS-pixel counts. Serve the image from a CSP-permitted origin.
 
-### `prime::UnorderedList`
+### List content [#primeunorderedlist]
 
-`prime::UnorderedList` draws strings as bullets in their supplied order:
+`prime::UnorderedList::new` keeps the supplied strings in order and draws bullets:
 
 ```rust,standalone_crate {preview="A bulleted list of two packing steps: check every item against the packing slip, then seal the parcel and print the label."}
 # use app::*;
@@ -305,11 +304,15 @@ prime::UnorderedList::new([
 # fn main() {}
 ```
 
-[`prime` on docs.rs](https://docs.rs/halogen/latest/halogen/form/prime/index.html)
+[Display content API](https://docs.rs/halogen/latest/halogen/form/prime/index.html).
+
+## Placement and visibility [#placement]
+
+Content accepts parent-grid spans, starts and order. `hidden_on` takes an operation, and expression setters follow current form values. A hidden notice is presentation rather than an authorization check for the operation it describes.
 
 ## Testing
 
-Request the page to check schema construction, then assert notice text and expressions in a browser. Content writes no form value. [Test forms](../testing/forms.md) describes the page helpers.
+Request the form and inspect notices and visibility expressions. Use a browser assertion for the visible text; these components write no value:
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -333,7 +336,7 @@ async fn an_order_form_opens(app: Application) -> laravel::Result<()> {
 
 ## See also
 
-- Reference: [Form actions](../forms/form-actions.md), which callouts hold
-- Reference: [`Section`, `Fieldset` and `Group`](section-and-fieldset.md)
-- How-to: [Show, hide and disable fields](../forms/expressions.md)
-- Reference: [Entry basics](../infolists/entry-basics.md), for values of the record in a form
+- How-to: [Compose sections, columns and tabs](compose.md)
+- Reference: [Field basics](../forms/field-basics.md)
+- Explanation: [Layout components](index.md)
+- Testing: [Test forms](../testing/forms.md)

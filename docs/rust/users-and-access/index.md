@@ -1,6 +1,6 @@
 ---
-title: Users and access
-description: Choose who may enter a panel and configure login, account pages, second factors, social login, guest reads and impersonation.
+title: "Users and access"
+description: Choose panel admission and account flows around the session guard’s typed user model.
 type: explanation
 related:
   - users-and-access/panel-access
@@ -12,28 +12,13 @@ prerequisites:
   - concepts/authorization
 ---
 
-Choose who may enter your panel, how they prove their identity, and which account features they can use. In Shop, admins manage the catalog and staff handle orders. Both enter through the same panel; resource and page policies decide what each role can do inside it.
+Panel access starts with the session guard's user model. `Panel<User>` uses that identity for admission, policies, account forms and actions.
 
-```mermaid
-flowchart LR
-    Login[Credentials] --> Access[Panel access rule]
-    Access --> Factor[Second factor when enabled]
-    Factor --> Verification[Verified email when required]
-    Verification --> Enrollment[Factor set-up when required]
-    Enrollment --> Policy[Resource or page policy]
-```
+Choose who may enter before enabling self-service account flows. Password login proves credentials; the panel rule decides admission. Resource and action policies then decide what the admitted user may read or change.
 
-Password login checks credentials and panel admission before challenging a user who has a second factor enabled. Protected requests check admission, required email verification, the session's second factor, and required factor enrollment before reaching the resource or page policy.
+## Configure the account area
 
-## The panel user
-
-`Panel<User>` uses the same user model for login, policies and account features. Laravel for Rust's session guard authenticates that model, using its login field and password. Shop uses email addresses. The panel shares the application's session, so logging in through either signs the user into both.
-
-Account features add requirements to this model. For example, authenticator codes need `HasAppAuthentication` and its storage columns. The derives check those column types at compile time.
-
-## Admission and authorization
-
-Give `Panel::new` a policy method that decides who may enter. This panel uses Shop's team access rule and provides password reset and a profile:
+Shop registers a profile and password recovery on its panel:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -53,30 +38,39 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Admission runs again on each protected request, so withdrawing it takes effect on the next request. The resource's [policy methods](policies.md) then determine which records and operations the user can reach. [Authorization](../concepts/authorization.md) explains the relationship between these checks.
+A profile provides account details and password changes. Optional second factors, verified email changes and client access controls add their own sections and user-model bounds.
 
-## Account features
+## Why it works this way
 
-The panel provides a login page by default. Enable password reset, email verification, registration, a profile, social login or second factors as your application needs them. Sensitive actions can ask for a recent identity confirmation. Authorized colleagues can impersonate users to investigate what they see.
+Like Filament, Halogen combines panel entry with resource policies. Typed Rust user models make feature requirements explicit: mail-based flows need an address conversion, verification needs `MustVerifyEmail`, and second factors require storage traits.
 
-Guest access opens resource lists and View pages under policies that accept an optional user. It gives visitors read access without an account.
+The session guard remains the application's guard. A user signed in elsewhere still passes the panel's access, verified-address and second-factor gates. A navigation item is a route into the workflow, not its access boundary.
+
+Read [policies and scopes](../concepts/authorization.md) before deciding record access. Tenant membership adds a further boundary in [Tenant boundaries](../tenancy/index.md).
 
 ## Guides
 
 - [Decide who may use a panel](panel-access.md)
-- [Login, password reset and email verification](login.md)
-- [Write your own login page](customize-auth-pages.md)
+- [Configure login](login.md)
+- [Let users reset a password](password-reset.md)
+- [Require verified email addresses](email-verification.md)
+- [Customize account forms](customize-auth-pages.md)
 - [Let users sign up](registration.md)
-- [Profile and account page](profile.md)
+- [Provide a profile and account page](profile.md)
 - [Verify email changes](email-change.md)
-- [Social login](social-login.md)
-- [Multi-factor authentication](mfa.md)
+- [Connect social login](social-login.md)
+- [Configure multi-factor authentication](mfa.md)
 - [Ask for the password again](password-confirmation.md)
 - [Impersonate users](impersonation.md)
 - [Open pages to guests](guest-access.md)
 
 ## Reference
 
-- [Policy methods](policies.md): arguments, defaults and the requests that check each ability.
-- [Events](../reference/events.md): account and security event payloads.
-- [Test account flows](../testing/accounts.md): request helpers and assertions for account features.
+- [Policy methods](policies.md)
+
+
+## See also
+
+- How-to: [Test account flows](../testing/accounts.md)
+- How-to: [Configure tenant membership](../tenancy/set-up.md)
+- Explanation: [Security](../concepts/security.md)

@@ -1,6 +1,6 @@
 ---
-title: Profile and account page
-description: Give users a profile to edit account details, change passwords and manage second factors and AI access.
+title: "Provide a profile and account page"
+description: Provide a typed profile form with password updates, second-factor management and optional client-access controls.
 type: how-to
 related:
   - users-and-access/email-change
@@ -13,19 +13,15 @@ prerequisites:
 filament: profile
 ---
 
-Give panel users an account page for their details, password, second factors and AI access.
+Give each user one account page for details, password changes and enrolled factors. Read [schema pages](../pages/schema-pages.md) before implementing its mount and submit handlers.
 
-Before you start: read [Build a page from fields, tables and widgets](../pages/schema-pages.md) for mounting and submitting a schema page's form.
-
-## Generate the profile
-
-Generate a profile page and its panel registration:
+## Generate the account page
 
 ```sh
 cargo run -- make:halogen-page Profile --profile
 ```
 
-The command writes `src/admin/pages/profile.rs`. Shop's profile edits name and email and requires the current password to request an email change:
+Shop's profile collects account details and requests verification when the email changes:
 
 ```rust,standalone_crate {title="src/admin/pages/profile.rs"}
 # use app::*;
@@ -98,7 +94,7 @@ impl ProfilePage {
 # fn main() {}
 ```
 
-Register the page with `profile::<ProfilePage>()`. This form uses email change verification, so enable that too:
+Register the profile and email-change flow:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -116,33 +112,29 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The profile is `/admin/profile`, or `/admin/{tenant}/profile` with [tenants](../tenancy/index.md). Its item leads the [user menu](../panels/user-menu.md), using the page's navigation label and `Icon::CircleUser` unless overridden. It has no sidebar item and undergoes the same boot checks as other schema pages.
+`profile::<ProfilePage>()` places the page in the user menu rather than the sidebar. Its URL is `/admin/profile`, or under the selected tenant. The default menu icon is `CircleUser`; the page's label and icon may override it.
 
-## Save account details
+## Save details through typed input
 
-`mount` initializes the form from the authenticated user. `submit` receives that user and the validated input. To edit another account column, add it to the input, form, mount result and update.
+`mount` reads the authenticated user; `submit` receives that user and validated input. Add any extra attribute to the data type, form, mount and update together.
 
-`TextInput::current_password` checks a supplied password against the user's stored hash. Each check uses the same budget as the built-in password update, with 5 checks a minute per user. The submit method separately requires a value when the address changes.
+`current_password()` validates a supplied password with the shared five-checks-per-minute user budget. Require a value explicitly when the email changes. `request_email_change` leaves the original address stored until verification completes.
 
-With [email change verification](email-change.md), `request_email_change` leaves the stored address intact until the replacement is verified. To save the address directly instead, update it and clear `email_verified_at`, as the generated profile does. If [`email_verification()`](login.md#verify-email-addresses) is enabled, that save directs the user to the verification prompt and sends a link.
+A directly saved replacement address must clear verification. With the verified-address gate enabled, the panel sends the user back to its prompt. Choose [verified email changes](email-change.md) when the original address needs a way to reverse the change.
 
-## Change the password
+## Update the password
 
-Every profile includes an **Update password** section below its form. It asks for the current password, a replacement and confirmation. Its state and errors are separate from the profile form.
-
-The section submits to `PUT {panel}/password`. It checks the current password against the shared budget, validates the replacement against password rules, and invalidates other sessions while keeping this device logged in.
+The profile includes a separate **Update password** section. It posts to `PUT {panel}/password`, checks the current password and validates the replacement and confirmation. A successful change invalidates other sessions while keeping the active device logged in. This section's state and errors are separate from the profile form.
 
 ## Manage second factors
 
-A panel offering [multi-factor authentication](mfa.md) must have a profile. Below the password section, **Multi-factor authentication** shows each configured provider and whether it is enabled:
+The MFA section lists configured providers and enrollment state. Authenticator setup requires a confirming code and displays recovery codes once. Email setup requires a mailed code. Passkey controls add, name and remove registered authenticators.
 
-- **Authenticator app** guides the user through scanning a QR code and confirming a code. Recovery codes appear once. Disabling the factor or replacing recovery codes requires an authenticator or recovery code.
-- **Email code** requires a mailed code to enable the factor.
-- **Passkey** lists names, creation dates and last-use dates, with **Add a passkey** and removal controls.
+A panel offering MFA requires a profile at boot. [Configure multi-factor authentication](mfa.md) covers storage, enrollment requirements and challenge limits.
 
 ## Manage AI access
 
-Place `AiAccess::new()` in the profile's components to show personal tokens and connected AI clients. The profile generator includes it:
+Place `AiAccess` among profile components:
 
 ```rust,standalone_crate {title="src/admin/pages/profile.rs"}
 # use app::*;
@@ -163,14 +155,15 @@ fn components(form: Form<Profile>) -> Form<Profile> {
 # fn main() {}
 ```
 
-A token store registered on the panel supplies the personal token list. An OAuth server supplies connected clients. Each item shows its grant and a **Revoke** control; token items also show creation, last-use and expiry dates.
+A registered token store supplies personal tokens; the OAuth store supplies connected clients. Tokens show creation, last-use and expiry information and a revocation control. Creation requires recent identity confirmation and displays the token once.
 
-The token creation dialog collects a name, scopes and resources. **Read** is selected initially. The choices are limited to scopes and resources the user can access. Expiry choices are 7, 30 or 90 days, bounded by `Mcp::max_token_lifetime(..)`, whose default is 90 days. An expiry is required.
+The dialog restricts grants to resources and scopes the user may access. Expiry is required, with 7, 30 or 90 day choices bounded by `Mcp::max_token_lifetime`; the default maximum is 90 days. A grant narrows user access and cannot expand it.
 
-Creation requires a recent [password confirmation](password-confirmation.md). The token is shown once with a copy button and the panel's MCP address. On another user's View page, the resource's `revoke_ai_access` [policy method](policies.md#ai-access) controls viewing and revocation. [Give AI clients access](../integrations/access.md) covers grants and stores.
+On another user's record, `revoke_ai_access` controls viewing and revocation. Keep storage secrets out of serialized profile values.
+
 
 ## See also
 
-- How-to: [Verify email changes](email-change.md)
-- How-to: [Multi-factor authentication](mfa.md)
-- How-to: [Give AI clients access](../integrations/access.md)
+- Explanation: [Users and access](index.md)
+- How-to: [Give clients access](../integrations/access.md)
+- Testing: [Test account flows](../testing/accounts.md)

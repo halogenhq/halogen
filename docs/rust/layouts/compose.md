@@ -1,6 +1,6 @@
 ---
-title: Lay out a form
-description: Arrange fields in sections, columns, an aside and tabs that respond to their container’s width.
+title: "Compose sections, columns and tabs"
+description: Combine sections, grids, tabs and width limits into forms that fit their containing page or modal.
 type: how-to
 related:
   - layouts/section-and-fieldset
@@ -13,13 +13,11 @@ prerequisites:
 filament: Layout
 ---
 
-Arrange a form’s fields in sections, columns and tabs that fit the width available to them.
-
-Before you start: [Forms](../forms/index.md) explains typed fields and [Field basics](../forms/field-basics.md) covers their shared options.
+Give a product form a clear main column, supporting controls and sections that fit a narrow modal as well as a wide page. Start with [typed fields](../forms/index.md) and their [shared options](../forms/field-basics.md).
 
 ## Group related fields in sections
 
-Group related inputs in sections. A flex row can place those sections beside a status and organization aside:
+Use sections for named groups and an unframed group for the main stack:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product form with Details, Pricing & inventory and Media sections, and Status and Organization sections showing Active, Featured on and the Headphones category."}
 # use app::*;
@@ -101,19 +99,15 @@ impl ProductResource {
 # fn main() {}
 ```
 
-`form.components` and a layout's `schema` accept tuples of up to 32 mixed component types, or an array or `Vec` of one type. Repeated calls append components. Columns from another model fail compilation at the field that uses them.
-
-[`Section`, `Fieldset` and `Group`](section-and-fieldset.md) documents grouping options.
+`components` and `schema` append children. They accept tuples of up to 32 mixed component types, or arrays and vectors of one type. Fields remain bound to their model; a layout doesn't permit a column from another model.
 
 ## Put a main column beside an aside
 
-Choose the width at which children sit side by side with `Flex::from`. Below that container size they stack. `without_grow()` reserves a 20 rem aside for a section or group; growing siblings divide the remaining width.
+`Flex::from(ContainerSize::Xl3)` forms a row from 48rem of container space. Below that threshold the groups stack. `without_grow()` reserves an aside of 20rem while other children share the remaining space. This arrangement belongs inside the form; panel width determines how much room it receives.
 
-The example uses `ContainerSize::Xl3`, or 48 rem. Its details occupy the main column when room permits, with the aside stacked below in narrower forms.
+## Set the form’s columns
 
-## Set the form's columns
-
-Forms have up to two columns by default, and their fields span the row. Give fields a one-column span to use a three-column form:
+A form defaults to up to two columns with full-row field spans. Set individual spans when using more:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Number 10263, Total $378.00 and Shipping country United States share three columns above full-width Notes."}
 # use app::*;
@@ -130,13 +124,11 @@ form.columns(3).components((
 # fn main() {}
 ```
 
-Layouts with their own columns give children a one-column default span. A section without its own columns inherits the form grid and full-row spans. Layouts accept the same placement options as fields; `Flex` already fills the row. [Field basics](../forms/field-basics.md#place-in-the-grid) covers spans, starts and visual order.
+A layout declaring its own columns instead gives each child a one-column default. Full-width Notes stays below the number, total and country.
 
 ## Fit the layout to its container [#container-sizes]
 
-Breakpoints follow the containing form, modal, slide-over or card. For example, `columns(2)` stacks below 28 rem. The [`ContainerSize` reference](grid-and-flex.md#container-sizes) gives each numeric column count’s thresholds.
-
-Use `Responsive` to choose explicit counts at different widths:
+Explicit responsive values set exact thresholds:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A grid of Ethan Carter’s Name, Email, Phone and Country inputs, four side by side in one row."}
 # use app::*;
@@ -154,11 +146,11 @@ Grid::new()
 # ; }
 ```
 
-This grid has one column below 24 rem, two from 24 rem and four from 36 rem. Explicit responsive counts apply as written, with at least one column. The schema uses container names such as `{ "default": 1, "sm": 2, "xl": 4 }`.
+The grid uses one column below 24rem, two from 24rem and four from 36rem. Numeric counts such as `columns(2)` use the standard fitting steps instead. [Container sizes](grid-and-flex.md#container-sizes) lists both behaviors.
 
 ## Group fields in tabs
 
-Keep related fields behind tabs when only one group needs to be visible at a time. The selected label’s slug is stored in `?tab=`, and each label displays and announces its validation-error count:
+Use tabs when users can open groups in any order:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Order and Shipping tabs with cart and truck icons, the Order tab open on the number #10263 and the customer Ethan Carter."}
 # use app::*;
@@ -178,11 +170,11 @@ Tabs::new()
 # ; }
 ```
 
-[`Tabs`](tabs.md) covers orientation, initial selection and badges. [`Wizard`](wizard.md) adds sequential steps with validation between them.
+The label's contract-derived key identifies the tab in `?tab=`. Error counts identify tabs with invalid fields, and a failed save reveals the relevant tab. A [wizard](wizard.md) adds step validation when order matters.
 
-## Set labels beside their inputs
+## Place labels beside controls [#set-labels-beside-their-inputs]
 
-Apply `inline_label()` to a section, grid, group, fieldset or tab group. A field with at least 24 rem available puts its label in the first third of the row; smaller fields put labels above their inputs.
+Apply an inherited inline-label setting to the layout:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A Contact section with the Email and Phone labels set to the left of their inputs, holding Ethan Carter’s email and phone."}
 # use app::*;
@@ -196,9 +188,11 @@ Section::new("Contact").inline_label().schema((
 # ; }
 ```
 
-## Bound the form's width
+At least 24rem of field space puts the label beside its input. Below that width it stays above. Keep labels meaningful even when a field hides them visually.
 
-Use `max_width` to limit a form that otherwise fills the page content. Widths range from `Width::Small` through `Width::SevenExtraLarge`, with `Width::Full` for all available space:
+## Bound the form’s width [#bound-the-forms-width]
+
+A form can impose a smaller limit than the surrounding page:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -213,11 +207,11 @@ form.max_width(Width::FourExtraLarge).components((
 # fn main() {}
 ```
 
-[Schema-page](../pages/schema-pages.md) forms use the same setting.
+The same setting applies to schema-page forms. It doesn't widen the panel's own content area.
 
-## List the sections above the form
+## List sections above the form
 
-`table_of_contents()` places links to visible section headings above the fields. They stay below the top bar during scrolling and identify the section in view:
+A table of contents links visible section headings:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product form headed by links to its Details and Inventory sections, above the name and the SKU AUD-1001 in those sections."}
 # use app::*;
@@ -232,14 +226,16 @@ form.table_of_contents().components((
 # fn main() {}
 ```
 
-## Show and hide a layout
+Use distinct headings so each destination is recognizable. Links track the section in view while users scroll.
 
-A layout can follow page restrictions with `hidden_on(Operation::Create)`, form-value [expressions](../forms/expressions.md#show-or-hide-a-group-of-fields) with `visible_when` or `hidden_when`, and policy access with [`visible_for`](../forms/field-authorization.md#hide-a-group-of-fields-from-some-users). Tabs and wizard steps accept these restrictions too. A layout disappears if it has no visible children.
+## Apply visibility to a group
+
+`hidden_on` excludes an operation, `visible_when` and `hidden_when` follow form expressions, and `visible_for` applies a policy ability. Restrictions propagate to child fields. A layout with no visible children disappears. Presentation alone, such as a collapsed section, doesn't discard its values.
+
 
 ## See also
 
-- Reference: [`Section`, `Fieldset` and `Group`](section-and-fieldset.md)
-- Reference: [`Grid`, `Flex` and container sizes](grid-and-flex.md)
-- Reference: [`Tabs`](tabs.md)
-- Reference: [`FusedGroup`](fused-group.md)
-- Reference: [Content: `Callout`, `EmptyState` and prime components](content.md)
+- Reference: [Sections and groups](section-and-fieldset.md)
+- Reference: [Grid and Flex](grid-and-flex.md)
+- Explanation: [Layout components](index.md)
+- Testing: [Test forms](../testing/forms.md)
