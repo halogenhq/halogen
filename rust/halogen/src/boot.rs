@@ -945,9 +945,12 @@ fn is_public_disk(filesystems: &Filesystems, name: &str, depth: usize) -> bool {
     }
 }
 
-/// The name of the type `T` without its path, such as `PostResource`.
+/// The name of the type `T` without its path or its generic arguments, such as `PostResource`, and
+/// `RedirectResource` for a plugin's `RedirectResource<User>`.
 pub(crate) fn short_name<T: ?Sized>() -> &'static str {
-    std::any::type_name::<T>().rsplit("::").next().unwrap_or_default()
+    let name = std::any::type_name::<T>();
+    let path = name.split('<').next().unwrap_or(name);
+    path.rsplit("::").next().unwrap_or_default()
 }
 
 /// Adds the components of the host's custom fields, columns and entries in `value` to `found`, each
@@ -1068,6 +1071,13 @@ mod tests {
             label: label.into(),
             ..Action::default()
         }
+    }
+
+    #[test]
+    fn a_type_is_named_without_its_path_or_its_generic_arguments() {
+        assert_eq!(short_name::<Post>(), "Post");
+        assert_eq!(short_name::<Vec<Post>>(), "Vec");
+        assert_eq!(short_name::<Option<std::sync::Arc<str>>>(), "Option");
     }
 
     #[test]
