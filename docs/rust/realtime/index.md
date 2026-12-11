@@ -12,22 +12,13 @@ prerequisites:
   - concepts/writes
 ---
 
-Halogen keeps the shop's team working from the same records. A write tells other browsers which record changed. Each browser fetches what its own user may read, while forms preserve unsaved input and identify conflicting edits.
+Realtime keeps the team's open pages connected to committed records. A broadcast identifies a change; each recipient reloads through their own scoped query and policies.
 
-## The browser reloads as its own user
+Choose between refreshing saved records and sharing a draft. Lists, widgets and forms follow saved data. Collaborative rich text shares typing inside a draft, while discussions store messages beside a record or page.
 
-| What happens | What another browser shows |
-|---|---|
-| A resource record changes | A refresh pill on the list |
-| An open record is saved | Saved values in untouched fields and conflicts in edited fields |
-| A live widget's source changes | The widget's refreshed content |
-| A notification is broadcast | A toast and a refreshed bell count |
+## Connected pages
 
-The record-change event carries identifiers and a deletion flag. Reloading applies the reader's query scope, projection and policies, so an admin's save doesn't expose a field hidden from staff.
-
-## Broadcasting connects open pages
-
-Enable broadcasting on the panel and configure the application's Reverb connection:
+Enable broadcasting on a panel:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -45,38 +36,36 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Resource lists and edit forms subscribe automatically. Lists collect changes behind **3 updated · Refresh**; `Table::auto_refresh()` reloads them without waiting for a click. Table widgets and navigation badges follow their resources. Other widgets choose their sources with `live::<Order>()`.
+Configure Reverb and a queue worker using [Set up broadcasting](set-up.md). Lists and edit forms then subscribe to the relevant channels. Widgets declare their source models; table widgets and navigation badges follow their resources.
 
-Edit forms show the people present and the fields they're using. A save merges into each open form field by field. A collaborative rich editor shares typing and carets within one field, while its document remains a draft until a form saves.
+A broadcasting panel without a configured Reverb connection polls lists every 15 seconds. Explicit widget and table polling can cover data changed outside the panel. A configured socket disconnecting doesn't activate that fallback.
 
-A broadcasting panel without a configured Reverb connection polls lists every 15 seconds. Widgets can poll at their configured intervals; forms and badges load with the page. Record-change broadcasts use the queue, so Reverb needs a queue worker alongside it.
+## Saved values and drafts
 
-## Shared work lives beside the records
+Lists collect changes behind a refresh pill unless automatic refresh is enabled. Edit forms merge saved values into untouched fields and preserve local edits. Conflicting fields require review before a save can safely replace them.
 
-Your application's database holds each store:
-
-| Store | Contents | Panel method |
-|---|---|---|
-| Activity log | Writes, actions and security events with field changes | `activity_log::<ActivityEntry>()` |
-| Discussions | Messages, replies and mentions on a record or page | `discussions::<DiscussionMessage>()` |
-| Collaboration drafts | Shared rich-text documents awaiting a save | `collaboration_drafts::<CollaborationDraft>()` |
-
-Activity logging works without broadcasting. Discussions poll when they have no live connection. Collaborative fields act as plain editors without Reverb.
+Collaborative rich text uses a persisted shared draft. A normal resource save still validates and authorizes the final field value. Discussions have their own messages, replies and access checks. Activity logging records committed operations independently of broadcasting.
 
 ## Why it works this way
 
-A page reload uses the same authorization path as opening that page. Sending record values over a shared channel would need a separate projection for every recipient. The refresh pill lets users choose when list rows move while they're selecting records or actions.
+Sending record values to every subscriber would require a separate projection for each recipient. Identifier-only notifications let the ordinary request path apply the reader's field visibility, scope and current access. The list's refresh pill also lets users control when rows move during selection.
+
+Read [The life of a write](../concepts/writes.md) for the events that drive these updates.
 
 ## Guides
 
-- [Set up broadcasting](set-up.md): connect Reverb, run the queue and authorize channels.
-- [Keep lists, records and widgets live](live-data.md): choose refresh behavior and polling intervals.
-- [Show who else is editing](presence.md): follow other editors and resolve field conflicts.
-- [Write rich text together](collaborative-editing.md): configure shared drafts and carets.
-- [Discuss records and pages](discussions.md): add threads, mentions and notifications.
-- [Keep an activity log](../resources/activity-log.md): record writes and read their history.
+- [Set up broadcasting](set-up.md)
+- [Keep lists, records and widgets live](live-data.md)
+- [Show who else is editing](presence.md)
+- [Write rich text together](collaborative-editing.md)
+- [Discuss records and pages](discussions.md)
 
 ## Reference
 
-- [Run realtime in production](../deployment/realtime.md): operate the connection and workers.
-- [Test events, notifications and realtime](../testing/events-and-notifications.md): assert broadcasts and shared work.
+- [Broadcast wire data](../../shared/broadcasts.md)
+
+## See also
+
+- How-to: [Keep an activity log](../resources/activity-log.md)
+- How-to: [Run realtime in production](../deployment/realtime.md)
+- Testing: [Test events and notifications](../testing/events-and-notifications.md)

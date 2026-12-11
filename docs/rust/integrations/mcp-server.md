@@ -3,8 +3,8 @@ title: Serve an MCP server
 description: Expose resource reads and selected writes through MCP, with field exclusions, confirmation, tenant boundaries and rate limits.
 type: how-to
 related:
-  - testing/mcp
   - integrations/access
+  - shared/mcp-tools
   - shared/connect-clients
   - testing/mcp
 prerequisites:
@@ -12,13 +12,11 @@ prerequisites:
 roadmap: [P55]
 ---
 
-Expose Shop's records and selected actions to AI clients through MCP, under the connected user's policies.
-
-Before you start: [AI and APIs](index.md) explains access, and [Give AI clients access](access.md) covers bearer credentials.
+Expose order reads and selected shipping operations through MCP under the caller's policies. Register [credential storage](access.md) and read [the interface boundaries](index.md) before exposing writes.
 
 ## Enable the server
 
-Register the resources and call `Panel::mcp(Mcp::new())`:
+Enable MCP on a resource-bearing panel:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -44,13 +42,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The endpoint is `POST {panel}/mcp`. Its middleware authenticates a personal access token or an [OAuth](oauth.md) token without the panel session or CSRF check. Generate the stores and migrations with `halogen:install --ai`, then register them on the panel. The protected-resource handler authenticates requests and returns `501` for an authenticated call.
-
-The MCP tool interface uses Streamable HTTP, with MCP 2026-07-28 and the SDK's initialize-based versions. `GET` and `DELETE` receive `405`. [MCP tools](../testing/mcp.md) describes the transport, inputs and results.
+`POST {panel}/mcp` authenticates bearer credentials rather than session cookies. Personal tokens and OAuth tokens identify the user. The shared [MCP tools reference](../../shared/mcp-tools.md) owns transport, messages and result shapes.
 
 ## Choose what each resource exposes
 
-In the `OrderResource` implementation, add `mcp` alongside `form`, `table` and its action registrations:
+Add an MCP declaration beside the resource's form, table and actions:
 
 ```rust,ignore {title="src/admin/resources/orders.rs"}
 use halogen::mcp::McpAccess;
@@ -68,22 +64,7 @@ fn mcp() -> McpAccess<Self> {
 }
 ```
 
-This declaration permits reads, updates and the two shipping actions, while excluding delivery notes. Exposure is an upper bound: credential scopes and policies still apply.
-
-| Method | Effect |
-|---|---|
-| `McpAccess::read()` | Permits describe, list, read and search; the default |
-| `McpAccess::none()` | Hides the resource from every tool |
-| `create()`, `update()`, `delete()` | Opens the corresponding write tool |
-| `action::<A>()`, `bulk_action::<A>()` | Opens the named record, resource or bulk action |
-| `relation_manager::<M>()` | Opens the manager's attach, detach, associate and dissociate operations |
-| `without_fields([..])` | Excludes typed fields from results and query operations |
-| `description("..")` | Describes the resource to the model |
-| `action_with::<A>(..)` | Supplies a tool description and mapped input type for an action |
-
-An exposed action must also be declared on the resource. Otherwise, boot fails with the resource and action names.
-
-To keep customer data out of AI clients, use this declaration on `CustomerResource`:
+Reads are the resource default. Writes and actions open individually. A resource that must stay outside client access declares none:
 
 ```rust,ignore {title="src/admin/resources/customers.rs"}
 use halogen::mcp::McpAccess;
@@ -93,43 +74,39 @@ fn mcp() -> McpAccess<Self> {
 }
 ```
 
-Products and categories can retain the read default. The server offers only tools allowed by the credential's scopes and user policies. `describe-resources` supplies the reachable resources' fields, filters and actions; generic tools use that description instead of a separate tool for every resource.
+| Declaration | Exposure |
+|---|---|
+| `read`, `none` | Default reads or no tools |
+| `create`, `update`, `delete` | Selected write operations |
+| `action::<A>`, `bulk_action::<A>` | Registered typed actions |
+| `relation_manager::<M>` | Manager's relationship operations |
+| `without_fields` | Typed field exclusions |
+| `description` | Resource purpose for the client |
+| `action_with::<A>` | Tool description and mapped input |
+
+Naming an action the resource doesn't register fails boot. Credential scopes and policies further restrict everything the declaration opens.
 
 ## Keep fields out
 
-List results use the table's projection; record reads use the View page's projection. Both respect `visible_for`. Password hashes, encrypted values, hidden fields and undeclared columns stay on the server.
-
-Use `without_fields` for fields that panel users may see but AI clients must not receive. It applies even to admin credentials. Excluded fields cannot be searched, filtered, sorted or aggregated through MCP, because those operations could reveal their values.
-
-Tool results contain `structuredContent` and matching JSON text marked as untrusted application data. Descriptions come from your code and labels. Lists contain at most 50 rows; text longer than 2,000 characters is truncated with `truncated: true`. A targeted `get-record` read retrieves one field whole.
+Lists use table projections and reads use View projections. Field authorization, secret exclusion and `without_fields` apply to results. Excluded fields also cannot be searched, filtered, sorted or aggregated, because those operations could reveal values indirectly.
 
 ## Write through the resource
 
-Create, update and delete tools use the resource's `store`, `update` and `destroy` paths. These run per-record authorization, form validation, transactions, hooks, write events and the activity log.
+Tool writes reuse resource handlers, validation, transactions, hooks and write events. Relationship inputs must resolve to allowed keys. Unsupported upload requirements make creation unavailable rather than bypassing validation.
 
-The typed form supplies each input's JSON Schema. Relationships accept a related key checked against the user's allowed options. Uploads and editor attachments are excluded; if the form requires one, `create-record` is unavailable and the description explains why.
-
-Updates require the version from `get-record`. A stale version writes nothing and returns the visible current values as a tool error. Validation failures name the fields the model must correct.
-
-## Confirm destructive work
-
-Deletes and actions marked `requires_confirmation()` or `destructive()` first request the user's answer. The prompt names the affected records and change. Only acceptance retried with the same arguments, by the same user, within five minutes permits execution. Declining or cancelling returns `cancelled by the user`.
-
-Clients without form elicitation receive a link to the panel's confirmation modal, where the action runs. Clients supporting neither mechanism are refused. A token grant or OAuth consent does not satisfy this per-operation confirmation.
+Updates need the version returned by a record read. Stale input writes nothing. Destructive or confirmation-requiring actions ask the user before execution; the accepted answer is bound to that user and exact arguments for five minutes.
 
 ## Follow queued actions
 
-A [queued action](../actions/queued-actions.md) returns an MCP task when the client supports `io.modelcontextprotocol/tasks`. The client can inspect progress with `tasks/get` and cancel with `tasks/cancel`. Other clients receive a batch handle immediately; the panel notification reports completion.
+Queued actions expose progress and cancellation to clients supporting MCP tasks. Other clients receive a batch handle and completion through panel notifications. Cancellation skips work not started.
 
 ## Scope calls to tenants and parents
 
-A panel with [tenants](../tenancy/index.md) serves `{panel}/{tenant}/mcp` and checks membership. Every query carries that tenant condition, so another tenant's record is not found. A credential restricted to selected tenants is refused under another tenant.
-
-A [nested resource](../resources/nested-resources.md) requires `parent` for list, get, create, update, delete and action calls. The server checks the parent's `view` ability first. Omitting it is an error; it never means all parents.
+Tenant endpoints include the tenant segment and check membership. Nested-resource operations require a parent and authorize it before resolving children. Omitting the parent never requests every parent's records.
 
 ## Limit the rate
 
-Configure total and write limits independently:
+Configure total and write allowances:
 
 ```rust,ignore {title="src/admin/mod.rs"}
 use laravel::rate_limit::Limit;
@@ -141,13 +118,11 @@ Panel::new(AdminPolicy::view_panel).mcp(
 )
 ```
 
-Limits apply per credential and user. Writes and actions also consume the smaller write allowance. Calls over the limit return a tool error with retry timing; requests are throttled per address before authentication.
-
-`Mcp::allowed_origins([..])` adds browser origins to the panel's own. Other `Origin` values receive `403`. Each call opens a `halogen.mcp` span containing the tool and resource, without arguments or results. Write origins identify the caller in the activity log, and policy denials dispatch `AuthorizationDenied`.
+Limits apply per credential and user. Write calls consume the smaller allowance as well. Allowed origins are explicit. Traces identify tools and resources without including arguments or record content; write origins reach the activity log.
 
 ## Test the exposed tools
 
-Use the MCP test client with a user and explicit scopes:
+Use explicit user scopes in the test client:
 
 ```rust,ignore {title="tests/mcp.rs"}
 app.halogen()
@@ -161,11 +136,10 @@ app.halogen()
     .assert_ok();
 ```
 
-The client supports assertions on tool results, errors, confirmation and tasks.
+Check allowed tools, omitted fields, policy denials and version failures. [Test MCP](../testing/mcp.md) gives assertions for confirmations and background tasks.
 
 ## See also
 
-- Reference: [MCP tools](../testing/mcp.md)
-- Guide: [Connect Claude, ChatGPT and VS Code](../../shared/connect-clients.md)
-- Concept: [One panel, three doors](../concepts/three-doors.md)
-- Testing: [Test the MCP server, the API and the assistant](../testing/mcp.md)
+- How-to: [Connect clients](../../shared/connect-clients.md)
+- How-to: [Connect clients with OAuth](oauth.md)
+- Explanation: [One panel, three interfaces](../concepts/three-doors.md)

@@ -12,41 +12,20 @@ prerequisites:
 filament: Action
 ---
 
-Place actions where the team uses them: record rows, menus, page headers, entries, dashboards and the user menu.
-
-Before you start: [Write an action](write-an-action.md) defines the action types registered by these lists.
+Put an operation beside the record, selection or page it acts on. Define its [action type](write-an-action.md) first, then register it in the appropriate list.
 
 ## List a resource's actions
 
-Each resource method receives an empty action list. Return that list with the actions for the placement, in display order:
-
-| Method | Placement | Default |
+| Resource method | Placement | Default |
 |---|---|---|
-| `record_actions(Actions<Self>)` | List rows | Edit and Delete in a menu |
-| `toolbar_actions(BulkActions<Self>)` | Toolbar and selection bar | Bulk Delete |
-| `index_header_actions(Actions<Self>)` | List header beside **New** | Configured export and import unless placed in the toolbar |
-| `create_header_actions(Actions<Self>)` | Create header | Empty |
-| `edit_header_actions(Actions<Self>)` | Edit header | View and Delete |
-| `view_header_actions(Actions<Self>)` | View header | Edit |
+| `record_actions` | List rows | Edit and Delete menu |
+| `toolbar_actions` | Toolbar and selection bar | Bulk Delete |
+| `index_header_actions` | List header | Configured export and import |
+| `create_header_actions` | Create header | Empty |
+| `edit_header_actions` | Edit header | View and Delete |
+| `view_header_actions` | View header | Edit |
 
-Declaring a method replaces its default list. Record headers combine actions on their record with resource actions that need no record.
-
-| List method | Adds |
-|---|---|
-| `add::<A>()` | Record action, or bulk action in `BulkActions` |
-| `add_with::<A>(\|definition\| ..)` | Action with placement-specific definition options |
-| `add_collection::<A>()` | [Collection action](bulk-actions.md#handle-the-selection-in-one-call) in `BulkActions` |
-| `add_resource_action::<A>()` | [Resource-wide action](#run-an-action-on-no-record) |
-| `add_url(action)` | [URL action](url-actions.md) |
-| `add_export()`, `add_import()` | Configured [export](../resources/exports.md) and [import](../resources/imports.md) |
-| `group(group)` | Menu of record or bulk actions |
-| `in_panel::<P>(\|actions\| ..)` | Actions restricted to panel `P`; see [panel-specific lists](#show-other-actions-in-each-panel) |
-
-The compiler checks resource membership. `Actions<OrderResource>` accepts an `Action<OrderResource>` and rejects an action implemented only for products. [Simple resources](../resources/simple-resources.md) open Edit in a list modal. [Nested resources](../resources/nested-resources.md) use the same lists under the parent URL.
-
-## Group actions in a menu
-
-Use `ActionGroup` to keep secondary record and URL actions together. Here shipping stays inline, and the menu separates the customer link from Edit and Delete:
+Declaring a method replaces that placement's defaults. Return its list in the desired order:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -77,51 +56,15 @@ fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
 # fn main() {}
 ```
 
-Record groups default to an **Open actions** icon button. `BulkActionGroup` defaults to a **Bulk actions** button. Both accept [trigger options](reference.md#triggers).
+`Actions<R>` accepts record actions with `add`, placement overrides with `add_with`, URLs with `add_url` and recordless work with `add_resource_action`. `BulkActions<R>` adds bulk and collection actions. Resource membership is checked at compilation.
 
-| `ActionGroup` method | Effect |
-|---|---|
-| `group(ActionGroup::new().label("..").add::<A>())` | Nested section with a divider and optional heading |
-| `button_group()` | Joined buttons, with nested sections as menus at the end |
-| `dropdown_placement(DropdownPlacement::TopStart)` | Menu position; defaults below the trigger, aligned to its end |
-| `dropdown_width(Width::Small)` | Explicit menu width; otherwise fits the longest label |
-| `max_height(240)` | Maximum height in pixels before scrolling |
+## Group actions in a menu
 
-Delete is separated from preceding menu items. Empty groups and sections disappear for records that offer none of their actions. Resource actions, exports and imports sit outside record groups. Each action name may occur only once in a placement.
-
-## Lay out a table's row actions
-
-Rows reserve consistent action slots so buttons align even when some records hide an action. At most one non-danger action or joined button group stays inline. The rest enter **Open actions**. Edit and View enter that menu when clicking the row already opens the record. Danger actions always enter the menu.
-
-Below 56 rem of table width, inline labels give way to icons, with labels retained as accessible names and tooltips. Action columns stay visible during horizontal scrolling. Cards on phones place actions at the bottom.
-
-The default position follows the data columns. `Table::record_actions_position(RecordActionsPosition::BeforeColumns)` puts actions after checkboxes but before data; `BeforeCells` puts them before checkboxes too. [Table layout](../tables/layout.md) covers the surrounding controls.
-
-Arrow keys move row focus; [key bindings](key-bindings.md) run on the focused row. Read-only tables omit their actions.
-
-## Fill a page's header
-
-Header actions occupy one row beside the title. As space narrows, secondary actions move into **More**. The primary action stays last and filled: **New** on lists, **Edit** on View pages, or the first colored action on a custom page. Other buttons are outlined.
-
-Danger actions finish the More menu behind a divider. Create and edit headers have no primary action because their form's Save is primary.
-
-## Offer an action beside a value
-
-Reuse registered actions beside values and in empty states:
-
-| Method | Placement and registration |
-|---|---|
-| `TextColumn::action::<A>()` | Turns a cell value into a trigger; `A` must be in `record_actions` |
-| Entry `suffix_action::<A>()` | Follows a View value; `A` must be in `record_actions` or `view_header_actions` |
-| Entry `suffix_url_action(action)` | Follows a View value with a [URL action](url-actions.md) |
-| `Table::empty_state_action::<A>()` | Appears beside **New** when empty; `A` must be in `index_header_actions` |
-| `TableWidget::record_actions()` | Enables authorized record actions on [table widget](../widgets/table-widgets.md) rows |
-
-These triggers share the registered action's access checks and modal. A cell trigger's accessible name includes its value and action, such as “Pending: Mark as shipped”. For direct single-field writes, use [editable columns](../tables/editable-cells.md).
+`ActionGroup` puts related record actions in a menu. Groups can contain groups and URL actions, or use `button_group` for adjacent buttons. Configure dropdown placement, width and maximum height on the group. An icon-only trigger keeps its label for assistive technology.
 
 ## Run an action on no record
 
-Implement `ResourceAction<R>` for work on the resource as a whole. This order action cancels overdue unpaid orders:
+Use `ResourceAction<R>` for a task over the resource without a target record:
 
 ```rust,standalone_crate {title="src/admin/actions/cancel_stale_orders.rs" preview="A Cancel stale orders confirmation over the orders list, saying that pending orders placed more than 30 days ago are cancelled."}
 # use app::*;
@@ -174,13 +117,11 @@ impl ResourceAction<OrderResource> for CancelStaleOrders {
 # fn main() {}
 ```
 
-Its definition is `ActionDefinition<(), I>`, and authorization and handling receive the user without a record. Register it with `add_resource_action::<CancelStaleOrders>()` in any resource header or the list toolbar. It runs at `/admin/orders/actions/cancel-stale-orders` without requiring a selection.
+Register it with `add_resource_action` on a resource header or toolbar. Its authorization receives the user alone. Resolve and authorize any records the handler subsequently changes; header access doesn't authorize an unbounded write.
 
-There is no record lock or automatic record transaction. Open a transaction in `handle` if the work needs one. Recordless actions cannot use `requires_version()` or `undoable()`.
+## On a page or a dashboard
 
-## Place an action on a page or dashboard [#on-a-page-or-a-dashboard]
-
-Implement `PageAction<P>` and register it in the page's `header_actions`. This applies to [schema pages](../pages/schema-pages.md), [custom pages](../pages/custom-pages.md) and [dashboards](../widgets/dashboards.md):
+A `PageAction<P>` targets a schema page, custom page or dashboard:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -238,21 +179,11 @@ fn header_actions(actions: PageActions<ShopDashboard>) -> PageActions<ShopDashbo
 # fn main() {}
 ```
 
-Within `impl Dashboard for ShopDashboard`, the list is `PageActions<Self>`. Use `PageActionGroup` for menus. The endpoint is `POST {panel}/{slug}/actions/{name}`. Page authorization runs before the action's authorization, visibility and disabled checks. Denied actions hide unless configured to [explain the denial](confirmation.md#show-what-a-denied-user-may-not-do).
+Register it in `header_actions(PageActions<Self>)`. Page groups use `PageActionGroup`. The endpoint checks page admission and the action's own authorization. A custom page uses the shared [header integration](../../shared/custom-pages.md) to display the registered actions.
 
-Page modals collect input and files. Relationship selects require a resource form and cannot appear here. Custom pages use the panel's header components regardless of how their content is rendered.
+## In the user menu
 
-## Place an action in a relation manager [#in-a-relation-manager]
-
-A [relation manager](../resources/relation-managers.md) uses `record_actions(Actions<Self>)` and `toolbar_actions(BulkActions<Self>)`. Its `header_actions(HeaderActions<Self>)` holds Create, Attach and Associate. Implement `Action` for the manager to reuse an action on its records.
-
-The manager restricts requests to its related records and checks the related policy's `update` alongside the action's authorization. On the owner's edit page it also requires the owner's `update`. A manager on the View page is read-only; a manager on a [relation page](../resources/record-pages.md) requires the owner's View access.
-
-Completed runs refresh the manager table. Manager actions support [queuing](queued-actions.md), [Undo](undo.md) and [optimistic patches](optimistic.md).
-
-## Place an action in the user menu [#in-the-user-menu]
-
-Implement `UserMenuAction<User>` to run work for the signed-in user:
+Implement `UserMenuAction<User>` for a task on the signed-in account:
 
 ```rust,standalone_crate {title="src/admin/actions/change_my_name.rs"}
 # use app::*;
@@ -301,13 +232,11 @@ impl UserMenuAction<User> for ChangeMyName {
 # fn main() {}
 ```
 
-Register `MenuItem::action::<ChangeMyName>()` with `user_menu_items`. The [user menu](../panels/user-menu.md) hides the action when authorization denies it. Its endpoint is `/admin/user-menu/actions/change-my-name`.
-
-Without fields or confirmation it runs immediately on selection. User menu modals accept neither uploads nor relationship selects.
+Place it through the panel's user-menu builder. Input belongs to that action; it doesn't receive a resource record or its upload scope.
 
 ## Show other actions in each panel
 
-A shared resource can register different actions and trigger styles for each [panel](../panels/multiple-panels.md). Use `in_panel::<P>` on `Actions`, `BulkActions` or `PageActions`:
+Use typed panel identity to specialize a shared resource's list:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -335,25 +264,11 @@ fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
 # fn main() {}
 ```
 
-A panel can run only actions registered there. The same action may have separate registrations for separate panels, as Edit does here. Registering it globally and again for one panel creates a duplicate and panics while building the list. Inside a handler or queued job, `halogen::is_panel::<Warehouse>()` identifies the originating panel.
-
-## Check invalid placements at boot [#what-the-boot-check-refuses]
-
-After the compiler checks trait membership, the boot check verifies placements in each panel. It rejects:
-
-- record actions without a record, or resource actions in rows;
-- exports or imports outside list headers and toolbars, without their configuration, or configured but displayed nowhere;
-- duplicate names within a placement, including reserved built-in names;
-- cycles between modal field expressions;
-- conflicting or unsupported [key bindings](key-bindings.md#what-the-boot-check-refuses);
-- `ImpersonateAction` without panel [impersonation](../users-and-access/impersonation.md);
-- queued actions without database notifications.
-
-[Boot checks and errors](../reference/boot-errors.md) lists the reports.
+Each panel still performs its own admission and destination checks. Relation managers use their own action lists with parent access checked before related operations. Entries and notification buttons reference typed record actions rather than duplicating their handlers.
 
 ## See also
 
 - How-to: [Act on many records](bulk-actions.md)
-- Reference: [Built-in actions](built-in-actions.md)
-- How-to: [Customize the user menu](../panels/user-menu.md)
+- How-to: [Link out with an action](url-actions.md)
+- Reference: [Action definitions and results](reference.md)
 - Testing: [Test actions](../testing/actions.md)

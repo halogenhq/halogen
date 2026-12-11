@@ -11,9 +11,7 @@ prerequisites:
   - getting-started/installation
 ---
 
-Customize generator templates so later `make:halogen-*` runs produce code matching your application's conventions.
-
-Before you start: [Console commands](../reference/commands.md) lists generators and their flags. Generated files become application code; templates affect subsequent generation.
+Make subsequent generator output match your application by overriding its templates. Start with the installed panel and selected renderer; generated files remain ordinary application code.
 
 ## Publish the templates
 
@@ -21,17 +19,11 @@ Before you start: [Console commands](../reference/commands.md) lists generators 
 laravel halogen:stubs
 ```
 
-For the React renderer, the command copies 40 Rust and custom-element templates plus six renderer templates:
-
-```text
-Copied 47 templates to stubs/halogen. The `make:halogen-*` commands write from them.
-```
-
-The copies live in `stubs/halogen/`. Each generator uses an application copy when present and its bundled template otherwise.
+`halogen:stubs` copies bundled templates into `stubs/halogen`. An application override wins when its exact filename exists; otherwise the generator uses the bundled copy. Renderer templates come from the selected renderer.
 
 ## Edit a template
 
-To generate catalog write policies restricted to Shop's admins, edit the policy stub:
+A catalog policy can allow staff reads while reserving writes for admins:
 
 ```text {title="stubs/halogen/policy.rs.stub"}
 use laravel::auth::policy;
@@ -61,97 +53,73 @@ impl {{ policy }} {
 {{ view }}}
 ```
 
-Placeholders such as `{{ policy }}`, `{{ model }}` and `{{ uses }}` are replaced by generator-provided values. Keep the placeholders the generated file needs. An unrecognized placeholder remains literal output.
-
-Generated and edited Rust files pass through rustfmt using the application's configuration. Module declarations and re-exports are inserted in sorted order.
+Keep required placeholders, including imports, model and policy names. Generator-provided values replace them; unknown placeholders remain literal. Generated Rust is formatted with the application's rustfmt configuration.
 
 ## Keep only what you change
 
-Delete unmodified copies so those templates follow the bundled definitions. Keep overrides in version control and review them when upgrading Halogen.
+Remove unmodified overrides so those templates continue to follow the installed package. Repeating `halogen:stubs` fills missing copies and preserves existing ones. `--force` overwrites them, so inspect a version-controlled diff before accepting replacements.
 
-```shell
-laravel halogen:stubs
-```
-
-Repeating the command fills missing templates and preserves existing copies. `--force` or `-F` overwrites them all. To compare bundled definitions with your overrides, run it on a clean working tree and inspect the diff.
+Review overrides during upgrades: a bundled template may reflect an API change that a local copy conceals.
 
 ## Choose the template
 
-Halogen supplies the Rust and custom-element templates:
-
-| Templates | Written by |
+| Family | Templates cover |
 |---|---|
-| `resource.rs.stub`, `resource.test.rs.stub`, `policy.rs.stub` | `make:halogen-resource`, with its test, and the policy of a model that has none |
-| `relation-manager.rs.stub` | `make:halogen-relation-manager` |
-| `action.rs.stub`, `action.bulk.rs.stub`, `action.page.rs.stub`, and a `.test.rs.stub` of each | `make:halogen-action`, for a row, a selection or a page's header, with its test |
-| `page.rs.stub`, `page.form.rs.stub`, `page.read-only.rs.stub`, `page.test.rs.stub`, `page.form.test.rs.stub` | `make:halogen-page`, a schema page and its test |
-| `page.custom.rs.stub` | `make:halogen-page --custom`, the Rust half of a custom page |
-| `page.profile.rs.stub`, `page.registration.rs.stub`, `page.tenant-registration.rs.stub`, `page.tenant-profile.rs.stub` | `make:halogen-page` with `--profile`, `--registration`, `--tenant-registration` or `--tenant-profile` |
-| `cluster.rs.stub` | `make:halogen-cluster` |
-| `dashboard.rs.stub` | `halogen:install`, the panel's home dashboard |
-| `widget.stats.rs.stub`, `widget.stats.model.rs.stub`, `widget.chart.rs.stub`, `widget.chart.model.rs.stub`, `widget.table.rs.stub` | `make:halogen-widget`, by kind, and from a model's records with `--model` |
-| `component.rs.stub`, `component.widget.rs.stub` | `make:halogen-component`, the Rust half of a custom component |
-| `element.field.js.stub`, `element.column.js.stub`, `element.entry.js.stub`, `element.widget.js.stub`, `element.hook.js.stub`, `element.page.js.stub` | `make:halogen-component --element` and `make:halogen-page --custom --element`, a [custom element](custom-elements.md) of each kind |
-| `panel.rs.stub` | `make:halogen-panel` |
-| `plugin.rs.stub`, `plugin.crate.rs.stub`, `plugin.crate.toml.stub`, `plugin.test.rs.stub` | `make:halogen-plugin`, in the application or as a crate, with its test |
+| Resource | Resource, policy and resource test |
+| Action | Record, bulk and page action, with their tests |
+| Page | Schema, form, read-only, account, tenant and custom-page declarations |
+| Widget | Stats, charts and tables |
+| Component | Rust declarations and custom-element implementations |
+| Panel and cluster | Registration and navigation declarations |
+| Plugin | Application-local and packaged plugin declarations |
+| Renderer | Field, column, entry, custom page, extension build and theme |
 
-The selected [renderer](../concepts/schema-and-renderers.md) supplies six frontend templates. React publishes these names:
-
-| Template | Written by |
-|---|---|
-| `component.field.tsx.stub`, `component.column.tsx.stub`, `component.entry.tsx.stub` | `make:halogen-component`, the component of a custom field, column or entry |
-| `page.custom.tsx.stub` | `make:halogen-page --custom`, a custom page's component |
-| `extensions.vite.config.stub` | The Vite configuration that builds the application's asset module, written with the first component |
-| `theme.css.stub` | `make:halogen-theme`, the theme's entry |
-
-Other renderers publish component and page files in their own extension. [Stubs](renderer-integration.md) gives the required contract names.
+The renderer contract requires six template names: `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`. File extensions follow the renderer. The [command reference](../reference/commands.md) lists each command's output and flags.
 
 ## Use the flags they share
 
-| Flag | Does |
+| Flag | Effect |
 |---|---|
-| `--model Product` | Names the model that the generated code is for. When the command also takes the model as its argument, the two must match |
-| `--path src/catalog/product.rs` | Reads the model from a file that the modules of `src/lib.rs` don't lead to |
-| `--generate`, `-G` | Fills the generated code in from the model's columns |
-| `--force`, `-F` | Overwrites the files that the command writes, which it otherwise refuses to touch |
+| `--model` | Select the model for commands that inspect one |
+| `--path` | Read a model file outside discovered modules |
+| `--generate`, `-G` | Fill supported output from model columns |
+| `--force`, `-F` | Replace existing generated files |
 
-Commands that read no model, including page, cluster and theme generators, reject model flags. Action, importer and widget generators also reject `--generate`. A table widget reads its resource's model, so it rejects `--model` and `--path`.
-
-Model discovery follows `mod` declarations from `src/lib.rs` or `src/main.rs` and follows re-exports. Generated imports use the paths exposed by those modules. Use `--path` when the source file isn't reachable through that module tree.
+Model discovery follows modules and re-exports from the crate root. Commands without models reject model flags. Actions, importers and widgets reject `--generate`; a table widget reads its resource model rather than accepting another model.
 
 ## Troubleshooting
 
-### "already exists. Pass --force to overwrite it."
+### An output file already exists
 
 ```text
 src/admin/resources/products.rs already exists. Pass --force to overwrite it.
 ```
 
-Commit the existing file before using `--force` to replace it.
+Preserve the existing file before choosing `--force`.
 
-### "reads no model, so it takes no --model"
+### A command reads no model
 
 ```text
 `make:halogen-page` reads no model, so it takes no --model.
 ```
 
-Remove the model flag from a command that doesn't inspect models.
+Remove model flags from commands that don't inspect a model.
 
-### "names the model … and --model names …"
+### The model is named twice
 
 ```text
 The command names the model `Product` and --model names `Order`: name it once.
 ```
 
-Supply matching names when both the positional argument and `--model` identify a model.
+Match the positional model and `--model`, or name it once.
 
-### A generated file ignores your template
+### An override is ignored
 
-Check the exact filename under `stubs/halogen/` at the application root. A moved or renamed override isn't found, so the generator uses its bundled template.
+Check the application-root path and exact stub filename. A differently named file isn't an override.
 
 ## See also
 
-- Reference: [Console commands](../reference/commands.md)
-- How-to: [Create a resource](../resources/create-a-resource.md)
-- Reference: [The renderer contract](renderer-integration.md)
-- How-to: [Write a custom field, column or entry](custom-components.md)
+- How-to: [Define a resource](../resources/create-a-resource.md)
+- How-to: [Integrate custom components](custom-components.md)
+- How-to: [Package a renderer](renderer-integration.md)
+- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)

@@ -12,36 +12,32 @@ prerequisites:
 filament: Actions
 ---
 
-Halogen supplies typed actions for record operations, related records, imports and exports; register them through the same lists as application actions.
+Built-in actions use the resource's forms, policies and write pipeline for common record operations. Register their types in the same lists as application actions.
 
 ## The actions
 
-| Action | Placement | Behavior | Authorization |
-|---|---|---|---|
-| `EditAction` | Rows, View header, relation rows | Opens Edit; simple resources and relation managers use an edit modal | `update` |
-| `ViewAction` | Rows, edit header, relation rows | Opens View; `in_modal()` shows a read-only modal | `view`, falling back to `update` when absent |
-| `DeleteAction` | Rows, edit header, relation rows | Confirms hard deletion and returns to the list; soft deletion offers Restore without confirmation | `delete` |
-| `DeleteBulkAction` | Selection bars | Deletes selected records and clears selection; soft deletion offers Restore | `delete` for each record |
-| `ReplicateAction` | Rows, edit and View headers | Creates a validated copy after confirmation | `create` |
-| `RestoreAction`, `RestoreBulkAction` | Soft-delete record placements and selection bars | Restores trashed records | `restore` |
-| `ForceDeleteAction`, `ForceDeleteBulkAction` | Soft-delete record placements and selection bars | Confirms permanent deletion of trashed records | `force_delete` |
-| `ImpersonateAction` | Rows and record headers of a user resource | Starts [impersonation](../users-and-access/impersonation.md) | `HasImpersonation` |
-| `SaveSectionAction` | Edit form section footer | Saves that section while leaving other edits unsaved | `update` |
-| `add_export()` | List header or toolbar | Opens the [export dialog](../resources/exports.md) for list matches | `view_any`, then `export` |
-| `ExportBulkAction` | Selection bar | Exports selected records | `view_any`, then `export` |
-| `add_import()` | List header or toolbar | Opens the [import dialog](../resources/imports.md) for CSV or Excel | `import`, falling back to `create` |
-| `CreateAction` | Relation header | Creates a record through the relation using its form | `create` |
-| `AttachAction`, `DetachAction` | Many-to-many relation header and rows | Links or unlinks existing records without deleting them | Related `update` |
-| `AssociateAction`, `DissociateAction` | Foreign-key relation header and rows | Sets or clears an existing record's owner key | Related `update` |
-| `DetachBulkAction`, `DissociateBulkAction` | Relation selection bar | Unlinks selected records | Related `update` |
+| Type or registration | Placement and result | Ability |
+|---|---|---|
+| `EditAction` | Rows and View headers; Edit page or supported edit modal | `update` |
+| `ViewAction` | Rows and Edit headers; View page or read-only modal | `view`, falling back to `update` |
+| `DeleteAction` | Record placements; delete and return to the list | `delete` |
+| `DeleteBulkAction` | Selection bar; delete and clear selection | `delete` per record |
+| `ReplicateAction` | Record placements; create a validated copy | `create` |
+| `RestoreAction`, `RestoreBulkAction` | Trashed records; restore | `restore` |
+| `ForceDeleteAction`, `ForceDeleteBulkAction` | Trashed records; permanently delete | `force_delete` |
+| `ImpersonateAction` | User records; begin impersonation | `HasImpersonation` |
+| `SaveSectionAction` | Edit section footer; save its fields | `update` |
+| `add_export()`, `ExportBulkAction` | Header, toolbar or selection; export | `view_any`, then `export` |
+| `add_import()` | Header or toolbar; import | `import`, falling back to `create` |
+| `CreateAction` | Relation header; create related record | `create` |
+| `AttachAction`, `DetachAction`, `DetachBulkAction` | Many-to-many manager; change links | Related `update` |
+| `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | Foreign-key manager; change owner | Related `update` |
 
-Import actions from `halogen::action`, except `ExportBulkAction` from `halogen::export`. Relation actions are also available in `halogen::relation_manager`. [Manage related records](../resources/relation-managers.md) describes their pickers and owner checks.
-
-Custom actions cannot use reserved built-in names. On a [record-store resource](../resources/record-stores.md), View, Edit and Delete use the store. Stores have no trash, export or import. Replicate fails because store records are created through the create page.
+Import actions from `halogen::action`; `ExportBulkAction` lives in `halogen::export`. Relation actions are also exported by `halogen::relation_manager`. Custom actions cannot take reserved built-in IDs.
 
 ## Adjust a built-in action
 
-Use `add_with` to customize the [definition](reference.md#actiondefinition) for one placement. This orders menu opens View in a slide-over:
+Override one placement through `add_with`:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -67,18 +63,11 @@ fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
 # fn main() {}
 ```
 
-Shop's orders also have a View page. `in_modal()` chooses the read-only modal for this trigger; it is accepted only on `ViewAction` and panics during registration on other actions. On [simple resources](../resources/simple-resources.md), Edit uses the configured modal width and slide-over options.
+`in_modal` belongs to View only. It opens a read-only modal even when the resource has a View page. Simple resources and relation managers can edit in modals; an ordinary Edit trigger navigates to its edit page.
 
 ## Copy a record
 
-[Copy a record](#copy-a-record) with `ReplicateAction`, starting from values exposed by the edit form. Password fields start blank, and has-many repeater records stay with the original. Configure the copy with:
-
-| Method | Effect |
-|---|---|
-| `excluded_attributes((Product::images,))` | Omit columns so form defaults can fill them |
-| `mutate_record_data_with(\|data, product: &Product\| ..)` | Change typed `FormData` using the original record |
-
-Give a product variant its own slug and SKU and leave out its images:
+Replication starts with exposed form values. Exclude attributes and mutate typed data to give the copy its own unique keys:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -107,37 +96,31 @@ fn record_actions(actions: Actions<ProductResource>) -> Actions<ProductResource>
 # fn main() {}
 ```
 
-The create policy, form validation, resource hooks and a dedicated transaction apply. A successful copy dispatches `RecordCreated`, shows the create toast and opens the copy's edit page. An invalid copy returns `422` and writes nothing; give unique columns distinct values in the mutation.
+Passwords start blank and has-many repeater records remain with the original. The create policy, form validation, hooks and dedicated transaction apply. Invalid copies return `422` without writing. A successful copy emits `RecordCreated` and opens its Edit page.
 
-These copy options belong only to `ReplicateAction`. Setting them on another action panics during registration.
+The copy options belong to `ReplicateAction`; another action rejects them during registration. Record-store resources create records through their create page and cannot replicate.
 
 ## Replace a built-in action's write
 
-Use resource-level `create_record`, `save_record` or `delete_record` to [replace writes throughout the resource](../resources/replacing-writes.md). To replace a write only where an action is registered, pass its `using` callback to `add_with`:
+| Callback | Replaces |
+|---|---|
+| `CreateAction::create_with` | Relation-header creation; receives data and user |
+| `EditAction::save_with` | Supported modal save; receives record, data and user |
+| `DeleteAction::delete_with` | Delete at that placement; receives record and user |
 
-| Method | Replacement | Callback arguments |
-|---|---|---|
-| `CreateAction::create_with(write)` | Relation header insert; returned record is related to the owner | Data and user |
-| `EditAction::save_with(write)` | Simple-resource or relation-manager modal update | Record, data and user |
-| `DeleteAction::delete_with(write)` | Delete in the registered row or header placement | Record and user |
-
-Callbacks are async functions or closures returning `laravel::Result` of the created record or `()`. Authorization, version checks, validation, mutation hooks, transactions, after hooks, events and [activity logging](../resources/activity-log.md) surround the replacement as usual. The delete callback runs between `before_delete` and `after_delete`.
-
-An Edit action that navigates to the edit page cannot use an action-specific replacement; this fails at boot. Set the resource's `save_record` for that page.
+These async callbacks return `laravel::Result` of the created record or `()`. Authorization, validation, version checks, hooks, transactions and events still surround them. A navigating Edit action rejects an action-specific save callback; use the resource's `save_record` for the edit page.
 
 ## Soft deletes
 
-Configure `soft_deletes` with the trash column and add a [`TrashedFilter`](../tables/trashed-filter.md). Delete then moves live records to trash; Restore and Force delete appear only on trashed records. The policy must implement `restore` and `force_delete` or the resource fails to compile.
-
-Restore reports “Restored.”; Force delete reports “Deleted permanently.”. [Delete, trash and restore records](../resources/soft-deletes.md) covers setup and recovery.
+Declare the resource's trash column and add its trash filter before offering Restore and Force delete. Policies must implement their corresponding abilities. Soft Delete offers Restore without hard-delete confirmation. Permanent deletion asks for confirmation and reports **Deleted permanently.**
 
 ## Testing
 
-Call built-ins by type, such as `call_action::<OrderResource, DeleteAction>(&order.number, ())`. `assert_resource_smoke` also checks resource writes, including deletion, for each role. [Test actions](../testing/actions.md) covers endpoint assertions.
+Call a built-in by type through `call_action::<R, A>`. Include allowed and denied roles, and check stored records after deletions and restores. [Test actions](../testing/actions.md) gives the request assertions.
 
 ## See also
 
 - How-to: [Place actions on pages](placing-actions.md)
 - How-to: [Delete, trash and restore records](../resources/soft-deletes.md)
 - How-to: [Manage related records](../resources/relation-managers.md)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
+- Explanation: [The life of a write](../concepts/writes.md)

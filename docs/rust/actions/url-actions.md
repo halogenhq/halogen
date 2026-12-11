@@ -3,23 +3,21 @@ title: Link out with an action
 description: Place record links in rows, headers and entries, prefill destination forms, and control who sees each link.
 type: how-to
 related:
+  - resources/linking
   - actions/placing-actions
-  - resources/linking
-  - resources/linking
   - actions/reference
+  - testing/actions
 prerequisites:
   - actions
 filament: Action
 roadmap: [P8]
 ---
 
-Add links beside records for tasks such as emailing a customer or opening an order form with that customer selected.
-
-Before you start: [Place actions on pages](placing-actions.md) describes the lists that accept URL actions.
+Place a customer email link or a prefilled order link beside a record. Read [action placements](placing-actions.md) before choosing where the link belongs.
 
 ## Add a URL action
 
-A `UrlAction` is a builder value with a label and a record URL. It has no server handler or action endpoint:
+Construct a `UrlAction` and supply its record URL with `url_with`:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -58,23 +56,21 @@ fn record_actions(actions: Actions<CustomerResource>) -> Actions<CustomerResourc
 # fn main() {}
 ```
 
-**Email** opens the customer's email address. **New order** uses `OrderResource::create_url_with` to prefill the customer and shipping country; saving still requires the destination form's authorization and validation. [Link to a resource's pages](../resources/linking.md) covers prefilling.
-
-The constructor's label supplies the kebab-case action name: `email` or `new-order`. Use the [trigger options](reference.md#triggers) to set its icon, color, tooltip or presentation.
+The label supplies its kebab-case name. There is no action handler or action endpoint. The destination enforces its own authorization. **New order** uses the resource's typed prefill URL, so its eventual save still follows the ordinary form path.
 
 ## Choose where it opens
 
-| Method | Behavior |
+| Option | Effect |
 |---|---|
-| `url(\|customer: &Customer\| ..)` | Supplies the URL; returning `None` hides the action |
-| `open_url_in_new_tab()` | Keeps the panel open and follows the URL in another tab |
-| `visible(\|customer: &Customer\| ..)` | Shows the action only where the predicate is true |
+| `url_with` | Computes a URL; `None` hides the action |
+| `visible_with` | Hides it when the record predicate is false |
+| `open_url_in_new_tab` | Opens a separate tab |
 
-Relative URLs and the `http`, `https`, `mailto` and `tel` schemes are accepted. An unsafe scheme such as `javascript:` hides the action.
+Relative paths and `http`, `https`, `mailto` and `tel` URLs are accepted. An unsafe scheme hides the action. Construct destinations from trusted routes and validated values; don't turn arbitrary stored text into a privileged URL.
 
 ## Place it
 
-Use `add_url` in record actions or edit and View headers, either directly or inside an `ActionGroup`. On a View page, place the email link after an entry's value:
+`add_url` accepts the builder in record actions and Edit or View headers. Groups accept URL actions beside server actions. Entries can append a link to their value:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -91,11 +87,11 @@ TextEntry::new(Customer::email).suffix_url_action(email())
 # fn main() {}
 ```
 
-This entry uses `suffix_url_action`. A [link to an action modal](../resources/linking.md) serves a different task: it opens a panel page where the user reviews and submits a server action.
+Use the shared trigger options for icons, labels, size and tooltips. An icon-only trigger retains its label as its accessible name.
 
 ## Show it only to users who may follow it
 
-Use `visible_for` with a policy ability when the link should appear only for users allowed to follow it. For example, **Add product** belongs on category rows only for users allowed to create products:
+An ability-based visibility check can keep a creation link to users permitted to create products:
 
 ```rust,ignore {title="src/admin/resources/categories.rs"}
 use halogen::Icon;
@@ -117,11 +113,11 @@ fn add_product() -> UrlAction<Category> {
 }
 ```
 
-The panel evaluates the ability for the signed-in user while building the page. Staff do not see **Add product** because Shop's product policy reserves catalog creation for admins. The destination must still authorize every request, including requests from users who construct the URL themselves.
+This check controls presentation. A destination must repeat authorization when visited. Shop's staff can read products but cannot create them, so the link and the destination follow that distinction.
 
 ## See also
 
-- How-to: [Link to a resource's pages](../resources/linking.md)
-- How-to: [Open an action from a link](../resources/linking.md)
-- Reference: [`UrlAction`](reference.md#urlaction)
+- How-to: [Link to resource pages and action modals](../resources/linking.md)
+- Reference: [Action definitions and results](reference.md)
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Testing: [Test actions](../testing/actions.md)

@@ -13,13 +13,11 @@ prerequisites:
 filament: Action
 ---
 
-Collect typed input in an action modal to receive stock, attach files or take a phone order in steps.
-
-Before you start: [Write an action](write-an-action.md) explains the action implementation these examples use.
+Collect stock quantities, customer changes or files before an action runs. Define the [action](write-an-action.md) first; its input struct supplies typed keys for the modal's fields.
 
 ## Give the action an input
 
-Define an input struct and bind its typed keys to fields in the modal:
+Derive `Input`, `Serialize` and `Deserialize` on the values the handler needs:
 
 ```rust,standalone_crate {title="src/admin/actions/restock.rs" preview="A Restock modal over the page of Pulse Sport Earbuds, with a Units received field measured in units and Add to stock and Cancel buttons."}
 # use app::*;
@@ -79,53 +77,33 @@ impl Action<ProductResource> for Restock {
 # fn main() {}
 ```
 
-Deriving `halogen::Input` supplies keys such as `RestockInput::quantity`. Also derive `Serialize` and `Deserialize`. `ActionDefinition::schema` supplies the fields, and `handle` receives their validated and decoded values.
-
-Field rules validate the submission; decoding failures become field errors. A failed submission keeps the modal open with errors or a refusal toast so the user can correct it. An action with `Input = ()` runs immediately unless it [requires confirmation](confirmation.md).
+`ActionDefinition::schema` binds fields to those keys. The submission is validated before decoding and calling `handle`. Invalid values keep the modal open with field errors. Use `()` for an action with no input.
 
 ## Choose fields the modal supports [#know-what-a-modals-fields-can-do]
 
-Use form [expressions](../forms/expressions.md) and [live fields](../forms/live-fields.md) in modals. Live hooks call the action endpoint under its authorization. The following configurations fail boot:
+Modal fields support [expressions](../forms/expressions.md), layouts and live hooks. Precognition validates requested fields without calling the handler; valid input returns `204`. Its requests skip the action counter and password confirmation, and use a separate throttle.
 
-| Configuration | Reason |
-|---|---|
-| `unique` | An input struct has no database table |
-| A [relationship select](../forms/relationship-select.md) without a matching select in the resource form | The modal must reuse that select's column, title, query scope and policy |
-| A relationship select on a page or user menu action | There is no resource form to supply its scope |
-| A [form action](../forms/form-actions.md) | Form actions operate on create or edit form state |
-| [File fields](#upload-files) on bulk or user menu actions | Those action kinds accept no uploads |
-
-Layouts follow the modal’s container width: `columns(2)` stacks fields in a narrow modal. Repeaters start with `min_items` blank items, or `default_items` when that count is larger.
-
-Action endpoints accept [Precognition](https://laravel.com/docs/precognition) requests. They authorize and validate the requested fields without running `handle`, returning `204` for valid input. Precognition skips action [rate limits](rate-limits.md) and password confirmation and has its own throttle of 60 requests per minute per user.
-
-When the panel enables unsaved-changes alerts, closing a dirty modal through **Cancel**, Escape, the close button or an outside click asks for confirmation.
+An input struct has no database table, so database uniqueness rules are rejected. Form actions belong to unsaved resource forms and cannot be placed inside action modals. Bulk and user menu actions accept no upload fields. A relationship select must reuse a compatible relationship in the resource form; page and user menu actions have no such resource scope.
 
 ## Shape the modal
 
-Configure presentation on the action definition:
-
-| Method | Purpose | Default |
+| Setting | Method | Result |
 |---|---|---|
-| `modal_heading` | Heading text | Action label plus record title, or selection count for a bulk action |
-| `modal_description` | Text below the heading | Confirmation question for a plain confirmation; otherwise empty |
-| `modal_submit_action_label` | Submit button text | Action label |
-| `modal_icon` | Heading icon | Warning sign for danger actions; otherwise none |
-| `modal_icon_color` | Heading icon color | Action color |
-| `modal_width` | Maximum width as `halogen::Width` | `Medium` for confirmations and slide-overs; `TwoExtraLarge` for dialogs with fields, content or footer actions |
-| `modal_alignment` | Header and button alignment as `halogen::schema::Alignment` | Centered at `Width::Small`; otherwise header at start and buttons at end |
-| `sticky_modal_header`, `sticky_modal_footer` | Keep heading or buttons visible during scrolling | Off |
-| `without_closing_by_clicking_away()` | Ignore outside clicks | Outside clicks close the modal |
-| `slide_over()` | Open from the side | Centered dialog |
-| `slide_over_position` | `SlideOverPosition::Start` or `End`, following writing direction | `End` |
+| Heading | `modal_heading`, `modal_heading_with` | Fixed text or text computed from the record |
+| Description | `modal_description`, `modal_description_with` | Consequence below the heading |
+| Submit label | `modal_submit_action_label` | Names the operation |
+| Icon and color | `modal_icon`, `modal_icon_color` | Marks the heading |
+| Width | `modal_width` | Caps the container width |
+| Alignment | `modal_alignment` | Aligns the heading and footer |
+| Sticky edges | `sticky_modal_header`, `sticky_modal_footer` | Keeps controls visible while scrolling |
+| Outside click | `without_closing_by_clicking_away` | Requires another closing control |
+| Side sheet | `slide_over`, `slide_over_position` | Opens from the chosen side |
 
-Widths run from `Width::Small` to `SevenExtraLarge`, with `Full` also available. Dialogs use bottom sheets below 40 rem; slide-overs keep their side placement. Footer buttons share a row, with excess buttons in **More**.
+Record modals use the action label and record title by default. Plain confirmations use medium width. Fields follow their container width, so columns stack in narrow dialogs. Dirty-modal closing follows the panel's unsaved-changes setting.
 
-The submit button uses the action’s color, including a solid red fill for `Color::Danger`. A modal with fields initially focuses its heading unless a field sets `autofocus()`.
+## Fill the input from the record
 
-## Open the modal on the record
-
-Use `fill` to start with values from the record. This action selects the order’s existing customer and includes its number in the heading:
+Use `fill_with` to return initial values from the record and user:
 
 ```rust,standalone_crate {title="src/admin/actions/change_customer.rs"}
 # use app::*;
@@ -184,18 +162,11 @@ impl Action<OrderResource> for ChangeCustomer {
 # fn main() {}
 ```
 
-Opening the modal requests the optional `actionModal` prop through a partial reload. Halogen reloads the record and checks access; a refusal shows a danger toast. The relationship select shares the scope of `Select::relationship(Order::customer_id, Customer::name)` in the resource form.
+The handler receives the submitted values after validation, rather than trusting the initial fill. Recordless actions cannot use a record-dependent fill.
 
-| Method | Record-dependent content |
-|---|---|
-| `fill(\|record, user\| Input { .. })` | Initial values, replacing field defaults; relationship labels are resolved and hidden fields receive no fill |
-| `modal_heading_with(\|record\| ..)` | Heading |
-| `modal_description_with(\|record\| ..)` | Description |
-| `content(Infolist::new().components((..)))` | Read-only entries above the fields; see [Confirm before running](confirmation.md#show-the-record-before-the-user-confirms) |
+## Reuse a relationship select
 
-The boot check verifies the user type accepted by `fill`. Record-dependent methods require one record, so bulk, resource, page and user menu actions reject them at boot.
-
-For a task that starts with an empty selection, use explicit options and a static heading:
+A modal customer selector can reuse the resource form's relationship and scope:
 
 ```rust,standalone_crate {title="src/admin/actions/change_customer.rs" preview="A Move order modal with an empty required Customer select and Change customer and Cancel buttons."}
 # use app::*;
@@ -252,9 +223,11 @@ impl Action<OrderResource> for ChangeCustomer {
 # fn main() {}
 ```
 
+The server checks selected keys against allowed options. Merely submitting another customer's key does not widen the query.
+
 ## Upload files
 
-Use a [`FileUpload`](../forms/file-upload.md) field in the action’s schema. This action appends uploaded photos to the product’s images:
+Declare file input and accept its stored values in the action:
 
 ```rust,standalone_crate {title="src/admin/actions/add_photos.rs" preview="An Add photos modal for Pulse Sport Earbuds with a drop zone that takes up to 8 files, and Add photos and Cancel buttons."}
 # use app::*;
@@ -313,15 +286,11 @@ impl Action<ProductResource> for AddPhotos {
 # fn main() {}
 ```
 
-Files upload separately to `{panel}/uploads`. The token belongs to the session, resource, action and field path. Upload authorization checks the action and the field’s visibility and editability; denial returns `403`.
+Record, resource and page actions can upload under their supported upload routes. Configure disk access and retention through [upload storage](../deployment/files.md). Upload permission doesn't replace action authorization.
 
-File fields accept fresh upload tokens. A stored path submitted instead causes a field `422`. Running the action revalidates uploads and copies them to the configured disk and directory under random names. `handle` receives the stored paths. Success keeps those files; failure removes the copies and leaves the uploads available for retry.
+## Divide the input into steps
 
-Uploads work on resource lists and record pages, and in schema page, custom page and dashboard headers. Relation manager and table widget actions lock file fields; upload from a resource page. Bulk and user menu modals reject file fields.
-
-## Split the modal into steps
-
-Supply `steps` with `halogen::form::Step` to divide a task into stages. This customer action takes a phone order and redirects to the order’s edit page for its items:
+Use `steps` instead of `schema` for a wizard:
 
 ```rust,standalone_crate {title="src/admin/actions/take_phone_order.rs" preview="The first of two steps of a Take phone order modal for Poppy Turner, with Number and Total fields and Next and Cancel buttons."}
 # use app::*;
@@ -398,11 +367,11 @@ impl Action<CustomerResource> for TakePhoneOrder {
 # fn main() {}
 ```
 
-`steps` replaces `schema`; declaring both panics when the action is built. **Next** validates the current step with Precognition before advancing. The last step submits the action. Reopening starts at the first step.
+The definition rejects both forms together. Each step uses the same typed input; the server validates the complete submission before handling it.
 
 ## Offer another action in the footer
 
-Register `extra_footer_action::<A>()` on the parent action. The alternate action implements `FooterAction<ParentInput>` to construct its input from the parent’s validated values. This **Restock** modal offers **Restock and activate** beside **Add to stock**:
+Implement `FooterAction<ParentInput>` on another record action to map the parent modal's current input:
 
 ```rust,standalone_crate {title="src/admin/actions/restock_and_activate.rs" preview="A Restock modal for Pulse Sport Earbuds with a required Units received field and Add to stock, Restock and activate and Cancel buttons."}
 # use app::*;
@@ -516,25 +485,11 @@ impl FooterAction<RestockInput> for RestockAndActivate {
 # fn main() {}
 ```
 
-The compiler checks that the parent input and resource types agree. **Add to stock** increases the stock; **Restock and activate** also sets the product’s status to active.
-
-Picking the extra footer button validates the parent’s input through Precognition, then opens the alternate modal above it. Cancelling returns to the parent and focuses the footer button. A successful alternate run closes both modals.
-
-The alternate enforces its own authorization, visibility and disabled state. Its endpoint combines action names, such as `restock.restock-and-activate`. Footer actions may nest, but repeating an action in the modal chain panics during definition building.
-
-## Troubleshooting
-
-### The panel doesn't boot after I add a relationship select to a modal
-
-Add a matching `Select::relationship` to the resource form with the same column name and title column. If the task needs another scope, use a plain [`Select`](../forms/select.md) with explicit options.
-
-### The modal shows a toast instead of opening
-
-Check the action’s `authorize`, `visible` and `disabled` rules for the record and signed-in user. Loading the modal’s record content requires the same access as running it.
+The secondary action retains its own authorization and validation. This lets the team choose **Restock and activate** without giving the parent action two meanings.
 
 ## See also
 
 - How-to: [Confirm before running](confirmation.md)
-- How-to: [Add inputs the record doesn’t store](../forms/extra-inputs.md)
-- Reference: [`Action` and `ActionDefinition`](reference.md#modal)
+- Reference: [Action definitions and results](reference.md)
+- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
 - Testing: [Test actions](../testing/actions.md)

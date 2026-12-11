@@ -12,13 +12,11 @@ prerequisites:
 filament: BulkAction
 ---
 
-Run slow actions in the background so users can continue working, track progress and cancel work that has not started.
-
-Before you start: configure [database notifications](../notifications/database.md) for completion summaries and run a [queue worker](../deployment/workers.md).
+Move a long action to the queue while the team keeps using the panel. Configure [database notifications](../notifications/database.md) first so completion has a stored destination.
 
 ## Queue the action
 
-Add `ActionDefinition::queued()` to move the handler's work onto the queue. This action archives selected products:
+Set `queued` on a record, bulk or collection action:
 
 ```rust,standalone_crate {title="src/admin/actions/archive_selected.rs"}
 # use app::*;
@@ -59,49 +57,39 @@ impl BulkAction<ProductResource> for ArchiveSelected {
 # fn main() {}
 ```
 
-The action keeps the same authorization, input and handler as an in-request run. Record actions and [collection actions](bulk-actions.md#handle-the-selection-in-one-call) also accept `queued()`.
+The request checks input and access before dispatching a batch. A record action creates one job. Bulk actions freeze route keys in chunks of 100, up to 100,000 records. A collection action creates one job and retains the resource's collection-selection limit.
 
-## Dispatch and authorize the work [#what-the-request-does-and-what-the-jobs-do]
+## Recheck access when jobs run [#how-a-queued-run-goes]
 
-The request authorizes the run, validates input, applies the [rate limit](rate-limits.md) and dispatches a queue batch. It returns before the jobs finish.
+Jobs reload the user and records, check panel admission and repeat action authorization. A record that becomes unavailable or forbidden while waiting is skipped. Relation-manager jobs also check owner access and the related resource policy.
 
-| Kind | Jobs and selection limit |
-|---|---|
-| Record action | One job |
-| Bulk action | Frozen route keys in chunks of 100; at most 100,000 records |
-| Collection action | One job for the allowed selection, under `max_selectable_records` |
-
-Jobs check panel access, validate input and authorize records again. Records the user cannot act on by execution time are skipped. A relation manager's jobs also check owner access and the related resource policy.
-
-Jobs retain the originating panel and tenant. `halogen::is_panel::<P>()` reflects that panel during execution. [Password confirmation](confirmation.md#ask-for-the-password-first) happens in the request and carries into its jobs. The resource and relation manager macros generate jobs and batch callbacks in the application crate.
-
-In-request bulk runs have a 20-second processing budget. Queued jobs do not use that budget, allowing longer selections to finish.
+The batch retains its originating panel and tenant. `is_panel::<P>()` therefore identifies that panel during execution. Password confirmation occurs in the request and carries into its jobs. Queued work doesn't use the in-request bulk action's 20-second budget.
 
 ## Follow and cancel a run
 
-While work continues, every panel page shows progress below the top bar and offers cancellation. A panel with [broadcasting](../realtime/set-up.md) receives progress on the user's channel; other panels poll.
+The panel shows progress below the top bar. Broadcasting delivers progress on the user's channel; otherwise the panel polls. Cancellation skips jobs that haven't started and doesn't undo completed writes.
 
-Cancellation skips jobs that have not started. At completion, a database notification summarizes successes, skipped records and reasons, and records not attempted, including cancelled work. It uses any configured [bulk notification titles](bulk-actions.md#report-each-records-outcome).
+The completion notification reports successes, refusals, failures and work not attempted. Bulk notification titles apply to that summary.
 
 ## Choose options that work on the queue [#know-what-a-queued-action-cant-do]
 
-A queued action cannot download a file, patch a row optimistically or offer an automatic undo. Combining `queued` with `downloads`, `optimistic` or `undoable` panics during registration:
+Downloads, optimistic patches and automatic Undo cannot be combined with queued actions. Registration reports the incompatible option:
 
 ```text
 the action `archive-selected` runs on the queue, after the request: it can't download a file, show its outcome at once or offer an undo
 ```
 
-Registering a queued action without `database_notifications()` also prevents boot because completion needs a notification destination.
+A queued action without a database notification store fails boot. Configure that store on every panel registering the action.
 
 ## Run the workers
 
-Start `queue:work` on the application's queue connection to process action batches. [Run queue workers, the scheduler and pruning](../deployment/workers.md) covers worker operation.
+Run `queue:work` against the application's configured connection. Apply the deployment guidance for [workers and pruning](../deployment/workers.md), including worker restarts after releases.
 
-For tests, the `sync` connection executes jobs and callbacks during the request, allowing assertions on records and notifications. With `laravel::queue::fake()`, use `assert_action_queued::<ArchiveSelected>()` and `assert_bulk_batch(n)` to check dispatch. `queued_run::<ProductResource, _>()` exposes jobs and the callback for tests that change records or access before execution. See [Test actions](../testing/actions.md).
+Use the queue fake and `assert_action_queued::<A>()` to test dispatch without executing background work. `queued_run::<R, A>()` exposes the generated jobs and callback for tests that change access between dispatch and execution. [Test actions](../testing/actions.md) covers those assertions.
 
 ## See also
 
 - How-to: [Act on many records](bulk-actions.md)
-- How-to: [Run queue workers, the scheduler and pruning](../deployment/workers.md)
-- Reference: [`queued`](reference.md#how-the-run-behaves)
-- Testing: [Test actions](../testing/actions.md)
+- How-to: [Broadcast live updates](../realtime/set-up.md)
+- Reference: [Action definitions and results](reference.md)
+- Explanation: [The life of a write](../concepts/writes.md)

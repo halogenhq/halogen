@@ -11,13 +11,11 @@ prerequisites:
   - realtime
 ---
 
-Connect the shop's panel to Reverb so team members see each other's saves on their open pages.
-
-Before you start: read [Realtime and collaboration](index.md) for the relationship between broadcasts and page reloads.
+Connect open Shop pages to Reverb so saves can refresh other browsers. Read [Realtime and collaboration](index.md) first and provide a queue connection for broadcasts.
 
 ## Turn broadcasting on
 
-Add `Panel::broadcasting()` to your panel:
+Register broadcasting on every panel that needs it:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -35,20 +33,18 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The panel broadcasts a `RecordsChanged` after a create, update, delete, record action or bulk action commits. It sends through the application's default broadcast connection to every subscribed browser except the tab that wrote. The event contains the panel, tenant segment where applicable, resource slug, record key, writer's key and deletion flag. Receiving pages reload through their own users' access checks.
-
-These broadcasts come from the panel's [write events](../concepts/writes.md). Writes made through jobs or other application routes need an application event; see [Refresh a list on your own event](live-data.md#refresh-a-list-on-your-own-event).
+After a panel write commits, `RecordsChanged` identifies its panel, tenant, resource, primary key, actor and deletion state. Recipients reload through their own access rules. Changes outside the panel need an application event or polling.
 
 ## Connect to Reverb
 
-Enable Laravel for Rust's `reverb` feature to run a local Reverb server:
+Enable the framework's Reverb support alongside your database driver:
 
 ```toml {title="Cargo.toml"}
 [dependencies]
 laravel-rust = { version = "0.3", features = ["database-postgres", "reverb"] }
 ```
 
-Set the connection and application credentials in `.env`:
+Configure the application credentials and connection:
 
 ```ini {title=".env"}
 BROADCAST_CONNECTION=reverb
@@ -60,50 +56,42 @@ REVERB_PORT=8080
 REVERB_SCHEME=http
 ```
 
-Start the server in a separate terminal:
+Start the server separately:
 
 ```shell
 laravel reverb:start
 ```
 
-Signed-in panel pages receive the public key, host, port and scheme. The secret stays on the server. The browser loads `pusher-js` when it subscribes, and the panel allows the Reverb origin in its Content Security Policy's `connect-src`. The framework's [broadcasting guide](https://laravel.com/rust/docs/0.x/broadcasting) and [WebSockets guide](https://laravel.com/rust/docs/0.x/websockets) describe the connection settings.
+The browser receives the public connection settings; the secret stays on the server. The panel adds the configured connection origin to its Content Security Policy. The framework's [broadcasting guide](https://laravel.com/rust/docs/0.x/broadcasting) covers application connection configuration.
 
-A default connection other than Reverb, or a Reverb connection with an empty key, supplies no browser connection. A broadcasting panel then polls lists every 15 seconds. Forms and badges load with the page; widgets use any polling interval you configure. A configured socket disconnecting doesn't turn on this fallback.
+A non-Reverb connection or empty Reverb key supplies no browser socket. Lists then poll every 15 seconds when the panel enables broadcasting. Forms and badges load with their page. A configured socket losing its connection doesn't enable polling.
 
 ## Run a queue worker
 
-Record-change broadcasts wait on the queue. Run a worker so committed saves reach other browsers. `laravel dev` starts a worker with the application; run `laravel reverb:start` alongside it. For deployment, follow [Run realtime in production](../deployment/realtime.md).
-
-A failed broadcast is reported to the error log. The committed write remains saved.
+Record-change broadcasts wait on the queue. Start the worker as well as Reverb. A delivery failure is logged after the record has committed; it doesn't reverse that write. Follow [realtime deployment](../deployment/realtime.md) for process supervision.
 
 ## Know the channels
 
-The panel authorizes subscriptions at `POST {panel}/broadcasting/auth` through its own middleware stack. Each channel checks access to the resource, record or page it serves:
+| Channel | Required access |
+|---|---|
+| `halogen.{panel}.{resource}` | Resource `view_any` |
+| `halogen.{panel}.{resource}.{key}` | Scoped record View or Edit access |
+| `presence-halogen.{panel}.{resource}.{key}` | The record's channel access |
+| `halogen-collaboration.{panel}.{resource}.{key}.{field}` | Record update and writable field |
+| `halogen.{panel}.{page}` | Page admission |
+| `halogen-user.{key}` | The matching user |
 
-| Channel | Purpose | Who may subscribe |
-|---|---|---|
-| `halogen.{panel}.{resource}` | Resource lists, widgets and badges | Users allowed by `view_any` |
-| `halogen.{panel}.{resource}.{key}` | Record changes and discussion messages | Users who may open the record's View or edit page within their query scope |
-| `presence-halogen.{panel}.{resource}.{key}` | Editors present and their focused fields | Users allowed on the record channel |
-| `halogen-collaboration.{panel}.{resource}.{key}.{field}` | A collaborative field's document updates | Users who may update the record and write the field |
-| `halogen.{panel}.{page}` | A page's discussion messages | Users who may open the page |
-| `halogen-user.{key}` | Broadcast notifications | The user with that key |
+The table omits the transport's private prefix. Authorization uses `POST {panel}/broadcasting/auth` through the panel middleware. Record channels use primary keys, even when page URLs use a different route key. A dot or unsupported channel character in a key prevents its record channel.
 
-Channel names in the table omit the transport's `private-` prefix; presence names include `presence-`.
-
-The panel segment is its path with outer slashes removed and inner slashes replaced by `;`: `/admin` becomes `admin`, and `/` becomes `root`. A panel on its own domain includes that domain: `ops.example.com;admin`. Resource slugs use the same slash replacement for cluster paths.
-
-A record channel uses the primary key, even when its URL uses another column. Order 42 therefore uses `halogen.admin.orders.42` when its order number changes. A key containing a dot or an unsupported channel character, such as a space, has no record channel. Its list still receives resource broadcasts, but its edit form isn't live.
+Panel paths remove outer slashes and replace inner slashes with semicolons. Domain-bound panels also include their domain. [Broadcasts](../../shared/broadcasts.md) defines the wire names and data.
 
 ## Broadcast under tenants
 
-A [tenant](../tenancy/index.md) adds its URL segment after the panel segment: `halogen.admin.acme.orders`. The page authorizes through `POST {panel}/{tenant}/broadcasting/auth`, on the tenant's host for tenant domains.
-
-This endpoint identifies the tenant, checks membership and authorizes only that tenant's channels. The panel endpoint without a tenant authorizes only the user's notification channel. Configure proxies to pass tenant authorization paths through alongside tenant pages.
+Tenant channels include the tenant's URL segment after the panel segment. Their authorization endpoint is `POST {panel}/{tenant}/broadcasting/auth`, with membership checked before subscription. The endpoint outside the tenant group authorizes only the user's notification channel.
 
 ## Send a notification to open tabs
 
-Use `Notification::broadcast(&user)` to show a toast in the user's open panel tabs and refresh the bell count:
+Broadcast a notification to its recipient:
 
 ```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
 # use app::*;
@@ -121,25 +109,15 @@ pub async fn tell_shipped(order: &Order, admin: &User) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-A closed tab misses the broadcast. Store the notification in the database too when it must wait for the user. A missing broadcast connection or queue failure returns an error without broadcasting. [Broadcast notifications](../notifications/broadcast.md) covers notification actions and database delivery.
+A closed tab misses live delivery. Store a database notification too when the message must wait for the user. [Broadcast a notification](../notifications/broadcast.md) covers combined delivery.
 
 ## Troubleshooting
 
-### The list never shows the refresh pill
-
-Check `BROADCAST_CONNECTION=reverb`, a nonempty `REVERB_APP_KEY`, the running Reverb server and the queue worker. A waiting broadcast can't reach the browser until a worker delivers it. Guest pages don't receive the signed-in connection.
-
-### The browser's console shows a 403 on `broadcasting/auth`
-
-Check the resource's `view_any` or the record's View and edit access. Under tenancy, also check that the request reaches the tenant endpoint; a proxy path rewrite can send it to the panel endpoint.
-
-### The socket is blocked by the Content Security Policy
-
-Check whether a proxy supplies another policy. Its `connect-src` must allow the Reverb origin too.
+A missing refresh pill can mean an idle queue, missing key or unavailable Reverb server. A `403` from channel authorization means the resource, record, panel or tenant check refused access. Check proxy routing and any additional `connect-src` policy when the connection is blocked.
 
 ## See also
 
-- Guide: [Keep lists, records and widgets live](live-data.md)
-- Guide: [Show who else is editing](presence.md)
-- Testing: [Test events, notifications and realtime](../testing/events-and-notifications.md)
-- Reference: [Routes](../reference/routes.md)
+- How-to: [Keep data live](live-data.md)
+- How-to: [Show other editors](presence.md)
+- Explanation: [The life of a write](../concepts/writes.md)
+- Testing: [Test events and notifications](../testing/events-and-notifications.md)

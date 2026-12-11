@@ -1,5 +1,5 @@
 ---
-title: Connect AI clients with OAuth
+title: Connect clients with OAuth
 description: Connect AI clients through the panel’s OAuth server with PKCE, scoped consent, rotating refresh tokens and revocation.
 type: how-to
 related:
@@ -11,13 +11,11 @@ prerequisites:
   - integrations
 ---
 
-Team members connect an AI client by signing in through the browser and approving what it may do. The client receives tokens that it refreshes on its own, and the user can revoke them at any time.
-
-Before you start: [Serve an MCP server](mcp-server.md). A client that can't sign in through OAuth uses a personal access token instead.
+Let staff connect a client through browser sign-in and scoped consent. Configure the [MCP server](mcp-server.md) and generated AI storage before enabling OAuth.
 
 ## Enable the authorization server
 
-Register the OAuth store on the panel and turn OAuth on for its MCP server with `Mcp::oauth()`:
+Register the client store and enable OAuth on MCP:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -37,7 +35,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`laravel halogen:install --ai` writes the store's five models and their migrations. The client model carries `#[halogen::oauth_store(user = User)]`, which makes it the store:
+`laravel halogen:install --ai` supplies five models and their migrations. The client model implements the store:
 
 ```rust,standalone_crate {title="src/models/oauth_client.rs"}
 # use app::*;
@@ -66,66 +64,50 @@ pub struct OauthClient {
 # fn main() {}
 ```
 
-The store finds its four companion models in `crate::models` by name: `OauthConsent`, `OauthAuthorizationCode`, `OauthToken` and `OauthIdentity`. The macro's `consents`, `codes`, `tokens` and `identities` arguments name other models in their place. The tables are `halogen_oauth_clients`, `halogen_oauth_consents`, `halogen_oauth_authorization_codes`, `halogen_oauth_tokens` and `halogen_oauth_identities`. Codes and token secrets are stored as SHA-256 hashes, never in plain text.
+Rust names these types `OauthClient`, `OauthConsent`, `OauthAuthorizationCode`, `OauthToken` and `OauthIdentity`. `#[halogen::oauth_store]` uses the four companion models from `crate::models`; its `consents`, `codes`, `tokens` and `identities` arguments can override their names. Codes and token secrets are hashed in storage.
 
 ## Find the endpoints
 
-| Endpoint | Purpose |
+| Route | Purpose |
 |---|---|
-| `/.well-known/oauth-authorization-server{panel}` | Authorization-server metadata, RFC 8414 |
-| `/.well-known/oauth-protected-resource{panel}/mcp` | Protected-resource metadata, RFC 9728 |
+| `/.well-known/oauth-authorization-server{panel}` | Authorization-server metadata |
+| `/.well-known/oauth-protected-resource{panel}/mcp` | MCP resource metadata |
 | `{panel}/oauth/authorize` | Sign-in and consent |
-| `{panel}/oauth/token` | Code exchange and token refresh |
-| `{panel}/oauth/revoke` | Token revocation, RFC 7009 |
-| `{panel}/oauth/register` | Dynamic Client Registration, when the panel turns it on |
+| `{panel}/oauth/token` | Code exchange and refresh |
+| `{panel}/oauth/revoke` | Revocation |
+| `{panel}/oauth/register` | Optional dynamic client registration |
 
-An MCP request without a credential receives `401` with a `WWW-Authenticate` challenge that points to the protected-resource metadata. That document names the authorization server, whose own metadata tells the client where to begin.
+An unauthenticated MCP challenge points to resource metadata, which identifies the authorization server. [Connect clients](../../shared/connect-clients.md) describes the client-side discovery and setup.
 
 ## Identify the client
 
-A client can use the HTTPS URL of its Client ID Metadata Document as its `client_id`. The server fetches the document for the client's name, logo and redirect URIs. The fetch refuses private, loopback and link-local addresses, follows no redirect, and stops at its size and time limits. A document that loads is cached.
+Clients can identify themselves by an HTTPS Client ID Metadata Document. Fetching it rejects private addresses, redirects and responses beyond its size and time limits. The declared redirect URI must match exactly.
 
-A client without a metadata document registers itself when the panel calls `Mcp::dynamic_client_registration()`, which opens the registration endpoint. Either way, a redirect URI must match one the client declared, character for character.
+`Mcp::dynamic_client_registration` enables registration for clients without metadata documents. Keep it disabled unless needed. `allowed_origins` explicitly permits browser origins beyond the panel's own; others receive `403`.
 
 ## Approve the requested access
 
-The consent page uses the panel's sign-in layout. It shows the client's name, logo and host, the redirect URI and the scopes it asks for. The user can untick scopes, narrow them to some resources, and choose **Allow** or **Deny**.
+Consent shows the client identity, destination and requested scopes. Users can narrow the grant to scopes and resources before choosing **Allow** or **Deny**. Existing consent covers its accepted scopes; elevation requires consent again.
 
-For example, Olivia grants Claude `read:orders` and `read:products`. When Claude later asks for `actions:orders`, the page asks her again. The server remembers each user's consent per client and asks only for scopes outside what that user granted.
-
-Consent needs a signed-in user who has passed the panel's [multi-factor authentication](../users-and-access/mfa.md). The page refuses cross-site requests and sends `frame-ancestors 'none'`. Every tool call still checks what the resource exposes and what the user's policies allow, so consent never opens an operation that the resource keeps closed.
+The user must pass panel admission and configured multi-factor authentication. Neither consent nor a credential can widen the user's policies. The consent response disallows framing and protects cross-site submissions.
 
 ## Exchange and refresh tokens
 
-The interactive flow uses authorization codes with PKCE `S256`. The server accepts neither the implicit nor the password grant. It echoes the client's `state` and adds `iss` to each authorization response. A code expires after five minutes and works once.
+Authorization codes require PKCE `S256`, expire after five minutes and work once. Implicit and password grants are refused. Responses echo `state` and include the issuer.
 
-The `resource` parameter names the panel's MCP URL and binds the access token to that audience. The resource server refuses a token issued for another audience, and it never takes a session cookie as a bearer credential.
-
-Access tokens are opaque and live one hour. Refresh tokens live 30 days and rotate on each use. A refresh token used a second time revokes every token of that client for that user. The server offers no `offline_access` scope. Token requests are throttled per client and per address.
+The `resource` parameter binds the opaque access token to the panel's MCP audience. Access tokens last one hour. Refresh tokens last 30 days and rotate; reuse revokes the user's tokens for that client. There is no `offline_access` scope.
 
 ## Revoke a client
 
-**Revoke** in the **AI access** section of the account page removes a client's grant and its tokens, and the client's next request receives `401`. An admin revokes another user's clients from that user's View page when the policy allows it, as [Give AI clients access](access.md#revoke-a-token) shows.
-
-Authorizing a client, widening its scopes and revoking it dispatch `AiClientAuthorized`, `AiScopeElevated` and `AiClientRevoked`.
+**AI access** lists connections on the account page. Revocation removes consent and tokens; the next request receives `401`. An authorized admin can revoke through the member's resource page. Security events identify authorization, elevation and revocation without storing token plaintext in their payloads.
 
 ## Make the endpoint reachable
 
-Hosted clients such as Claude and ChatGPT reach the panel from the internet, so the MCP endpoint needs a public HTTPS URL that matches the one in the metadata. A request whose `Origin` is neither the panel's own origin nor one of `Mcp::allowed_origins([..])` receives `403`.
-
-## Troubleshooting
-
-### The client says the server needs no authentication
-
-Check that the client receives the route's `401` with its `WWW-Authenticate` header. A proxy that replaces that response or strips the header hides the authorization server from the client.
-
-### The consent page says the client is unknown
-
-Check the client's metadata URL: it uses HTTPS, resolves to a public address and answers within the fetch's limits without a redirect. For a client without a metadata document, turn on Dynamic Client Registration.
+Hosted clients need a public HTTPS endpoint matching discovery metadata. Preserve `WWW-Authenticate` through proxies. If discovery cannot identify the client, inspect its metadata response and redirect URI rather than weakening token validation.
 
 ## See also
 
-- Guide: [Give AI clients access](access.md)
-- Guide: [Connect Claude, ChatGPT and VS Code](../../shared/connect-clients.md)
-- Guide: [Let your identity provider grant access](enterprise.md)
-- Reference: [Security](../concepts/security.md)
+- How-to: [Give clients scoped access](access.md)
+- How-to: [Let an identity provider grant access](enterprise.md)
+- Explanation: [Security boundaries](../concepts/security.md)
+- Testing: [Test MCP](../testing/mcp.md)

@@ -1,5 +1,5 @@
 ---
-title: Extending Halogen
+title: Choose an extension point
 description: Choose a component, custom element, render hook, theme, plugin, record store or renderer for the part of Halogen you want to extend.
 type: explanation
 related:
@@ -11,74 +11,50 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Halogen offers extension points for controls, layout content, styles and reusable panel features. Choose the part you need to supply; the panel keeps responsibility for its routes, authorization and schema.
+Extend the part of the panel your store needs while retaining its routing, authorization and write pipeline. Choose the boundary first: a control, content in a named place, styling, a reusable feature or a renderer.
 
 ## Extension points
 
-| Part of the panel | Extension |
+| Need | Choose |
 |---|---|
-| A form control, table cell or record value | A custom field, column or entry |
-| A component shared across renderers | A custom element |
-| Content around a page or in the navigation | A render hook |
-| A page with your own content | A [custom page](../pages/custom-pages.md) |
-| Utilities and design tokens | A theme |
-| Features installed together | A plugin |
-| Records outside the database | A [record store](../resources/record-stores.md) |
-| The framework that draws the panel | A renderer |
-| Code written by commands | Generator templates |
+| A stock control or record display | Custom field, column or entry |
+| One component across renderers | Custom element |
+| Content beside an existing region | Render hook |
+| An application-specific screen | Custom page |
+| Extra CSS and compiled utilities | Theme |
+| A reusable set of registrations | Plugin |
+| Records from another data source | Record store |
+| Another frontend drawing the panel | Renderer |
+| Different generated files | Generator templates |
 
-## Components and modules
+A Rust declaration supplies the component name and serializable props. Its asset module supplies the browser implementation and declares that name in its manifest. Boot checks require compatible registrations; JavaScript isn't executed at boot.
 
-A Rust type supplies a component name and a serializable props type. For example, a note below Shop's login form declares its contact address:
+## Server and browser responsibilities
 
-```rust,standalone_crate {title="src/admin/components/login_help.rs"}
-use halogen::HookComponent;
-use serde::Serialize;
+These guides cover types, registration, embedding and packaging in the Rust application. Shared's guides cover drawing components, custom-element events, CSS and renderer behavior. Keep custom props described by their JSON Schema and generated frontend types.
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LoginHelpProps {
-    pub contact: String,
-}
+## Why it works this way
 
-pub struct LoginHelp;
+Typed server declarations keep the record's column and props checked at compilation. Asset modules keep browser code independently buildable, while manifest checks expose missing registrations before requests. A custom element can serve different renderers without requiring a component implementation for each framework.
 
-impl HookComponent for LoginHelp {
-    const COMPONENT: &'static str = "LoginHelp";
-    type Props = LoginHelpProps;
-}
-# fn main() {}
-```
-
-An asset module registers the implementation under that name:
-
-```js {title="public/halogen/elements.js"}
-import { registerHalogenElement } from '@halogenhq/core/registry';
-
-registerHalogenElement('LoginHelp', 'app-login-help', () => import('./components/login-help.js'));
-```
-
-The implementation can be a component of the panel's renderer or a standard custom element. The Rust declaration works with either. Exported TypeScript props let your frontend check the data it receives.
-
-The module's target determines which renderer can load it. Modules targeting `CustomElements` work with every renderer; modules targeting `React` contain React components. The panel checks the manifest of component names before serving requests. A plugin supplies its own manifests and declares the schema version its assets use.
+Read [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md) before crossing that boundary.
 
 ## Guides
 
-- [Write a custom field, column or entry](custom-components.md)
-- [Write a component for every renderer](custom-elements.md)
+- [Integrate custom fields, columns and entries](custom-components.md)
+- [Integrate custom elements](custom-elements.md)
 - [Insert content with render hooks](render-hooks.md)
-- [Write a custom theme](themes.md)
-- [Build a plugin](../plugins/build.md)
-- [Publish a plugin](../plugins/publish.md)
-- [Write a renderer](renderer-integration.md)
+- [Load a custom theme](themes.md)
+- [Package and register a renderer](renderer-integration.md)
 - [Customize the generators](generators.md)
 
 ## Reference
 
-- [Renderers](../concepts/schema-and-renderers.md) explains the boundary between the schema and its drawing.
-- [The custom element contract](../../shared/element-contract.md)
-- [Render hook places](render-hooks.md)
-- [Asset modules](asset-modules.md)
-- [CSS hooks](../../shared/css-hooks.md)
-- [`Plugin`](../plugins/reference.md)
-- [The renderer contract](renderer-integration.md)
+- [Register and serve asset modules](asset-modules.md)
+
+## See also
+
+- How-to: [Integrate a custom page](../pages/custom-pages.md)
+- How-to: [Build a plugin](../plugins/build.md)
+- How-to: [Build a resource over other data](../resources/record-stores.md)
+- Testing: [Test server extensions](../testing/extensions.md)
