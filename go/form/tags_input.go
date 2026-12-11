@@ -188,7 +188,10 @@ func (t *TagsInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	if len(t.tagRules) > 0 {
 		own = append(own, rule.Each(t.tagRules...))
 	}
-	if !t.separated && !t.hasDefault {
+	if t.separated {
+		t.defaultWire = reflect.TypeFor[[]string]()
+	}
+	if !t.separated && !t.hasDefault && isList(column.Type) {
 		t.setDefault([]string{})
 	}
 	resolved, err := t.resolve(probe, own...)

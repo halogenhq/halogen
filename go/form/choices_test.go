@@ -208,6 +208,41 @@ func TestSeparatedTagsAreWrittenAsTextAndReadAsTags(t *testing.T) {
 	}
 }
 
+func TestTheDefaultOfSeparatedTagsIsTheirListWrittenAsText(t *testing.T) {
+	bound := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewSeparatedTagsInput(&i.Keywords, ",").Default("rust", "go"))
+	})
+	if got := component(t, bound, 0)["default"]; !reflect.DeepEqual(got, []any{"rust", "go"}) {
+		t.Errorf("the form's default is %v, not the tags rust and go", got)
+	}
+	input := bound.Inputs[0]
+	var tags []string
+	if err := json.Unmarshal(input.Default, &tags); err != nil {
+		t.Fatal(err)
+	}
+	column := reflect.New(reflect.TypeFor[*string]()).Elem()
+	if err := input.Dehydrate(reflect.ValueOf(tags), column); err != nil {
+		t.Fatal(err)
+	}
+	if got := column.Interface().(*string); got == nil || *got != "rust,go" {
+		t.Errorf("the default is written as %v", got)
+	}
+}
+
+func TestAListFieldOverAColumnThatHoldsNoListSaysSoOnce(t *testing.T) {
+	for name, build := range map[string]func(i *issue) *form.Form{
+		"checkbox list": func(i *issue) *form.Form {
+			return form.New(form.NewCheckboxList(&i.Status).Options(form.Option("web", "Website")))
+		},
+		"key-value": func(i *issue) *form.Form { return form.New(form.NewKeyValue(&i.Channels)) },
+	} {
+		_, err := bindIssue(t, build)
+		if err == nil || !strings.Contains(err.Error(), "can't hold") || strings.Contains(err.Error(), "the default of") {
+			t.Errorf("the %s's error is %v, not its column's alone", name, err)
+		}
+	}
+}
+
 func TestPairsAndListsInAJSONColumnBindAsTheirValues(t *testing.T) {
 	bound := mustBindIssue(t, func(i *issue) *form.Form {
 		return form.New(form.NewKeyValue(&i.Sources), form.NewTagsInput(&i.Channels).MaxItems(2))

@@ -106,8 +106,7 @@ func (k *KeyValue) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 	}
 	if pairs != reflect.TypeFor[map[string]string]() {
 		problems = append(problems, fmt.Errorf("the %s field edits pairs of text, which its column, a %s, can't hold: use a db.JSON[map[string]string]", column.Column, column.Type))
-	}
-	if !k.hasDefault {
+	} else if !k.hasDefault {
 		k.setDefault(map[string]string{})
 	}
 	resolved, err := k.resolve(probe)

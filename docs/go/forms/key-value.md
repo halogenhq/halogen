@@ -31,7 +31,6 @@ filament: KeyValue
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its form: the form's component 1: the newsletters field edits pairs of text, which its column, a *db.JSON[[]shop/models.Newsletter], can't hold: use a db.JSON[map[string]string]
-the default of the newsletters field, map[], isn't a value of its column, a *db.JSON[[]shop/models.Newsletter]
 ```
 
 </details>

@@ -201,7 +201,7 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	if c.relationship == nil {
 		own = append(own, c.rule())
 	}
-	if !c.hasDefault {
+	if !c.hasDefault && isList(column.Type) {
 		c.setDefault([]string{})
 	}
 	resolved, err := c.resolve(probe, own...)

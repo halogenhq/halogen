@@ -65,18 +65,22 @@ type field[F any] struct {
 	hasDefault          bool
 	defaultFunc         func(ctx context.Context) (any, error)
 	defaultType         reflect.Type
-	unique              bool
-	uniqueWhere         any
-	rules               []validation.Rule
-	columnRules         []func(probe *bind.Probe) (validation.Rule, error)
-	attribute           string
-	messages            map[string]string
-	visibleFor          func(ctx context.Context) (bool, error)
-	editableFor         func(ctx context.Context) (bool, error)
-	presentation        presentation
-	live                live
-	afterStateUpdated   func(ctx context.Context, state *State) error
-	problems            []error
+	// defaultWire, when set, is the type that the field's value binds to in
+	// place of its column's, such as the list of tags that a text column
+	// stores joined, which its default is a value of.
+	defaultWire       reflect.Type
+	unique            bool
+	uniqueWhere       any
+	rules             []validation.Rule
+	columnRules       []func(probe *bind.Probe) (validation.Rule, error)
+	attribute         string
+	messages          map[string]string
+	visibleFor        func(ctx context.Context) (bool, error)
+	editableFor       func(ctx context.Context) (bool, error)
+	presentation      presentation
+	live              live
+	afterStateUpdated func(ctx context.Context, state *State) error
+	problems          []error
 }
 
 func newField[F any](self F, ptr any) field[F] {
@@ -485,7 +489,7 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		base.DeriveFrom = derived
 	}
 	if f.hasDefault {
-		value, err := defaultOf(column, f.defaultValue)
+		value, err := defaultOf(column, f.defaultWire, f.defaultValue)
 		if err != nil {
 			problems = append(problems, err)
 		}
@@ -493,18 +497,22 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 	}
 	var defaultFunc func(ctx context.Context) (jsontext.Value, error)
 	if f.defaultFunc != nil {
+		takes := column.Type
+		if f.defaultWire != nil {
+			takes = f.defaultWire
+		}
 		switch {
 		case f.hasDefault:
 			problems = append(problems, fmt.Errorf("the %s field has a Default and a DefaultFunc: keep one", column.Column))
-		case !f.defaultType.AssignableTo(column.Type) && !f.defaultType.AssignableTo(valueType(column.Type)):
-			problems = append(problems, fmt.Errorf("the default of the %s field is a %s, which isn't a value of its column, a %s", column.Column, f.defaultType, column.Type))
+		case !f.defaultType.AssignableTo(takes) && !f.defaultType.AssignableTo(valueType(takes)):
+			problems = append(problems, fmt.Errorf("the default of the %s field is a %s, which isn't a value of its column, a %s", column.Column, f.defaultType, takes))
 		}
 		defaultFunc = func(ctx context.Context) (jsontext.Value, error) {
 			value, err := f.defaultFunc(ctx)
 			if err != nil {
 				return nil, err
 			}
-			return defaultOf(column, value)
+			return defaultOf(column, f.defaultWire, value)
 		}
 	}
 
@@ -576,14 +584,19 @@ func (f *field[F]) columnOf(probe *bind.Probe) (bind.Field, error) {
 }
 
 // defaultOf returns value, a field's default, as JSON, which must decode
-// into the column's type.
-func defaultOf(column bind.Field, value any) (jsontext.Value, error) {
+// into the column's type, or into wire, the type that the field's value
+// binds to, when it has one.
+func defaultOf(column bind.Field, wire reflect.Type, value any) (jsontext.Value, error) {
+	takes := column.Type
+	if wire != nil {
+		takes = wire
+	}
 	data, err := json.Marshal(value)
 	if err == nil {
-		err = json.Unmarshal(data, reflect.New(column.Type).Interface())
+		err = json.Unmarshal(data, reflect.New(takes).Interface())
 	}
 	if err != nil {
-		return nil, fmt.Errorf("the default of the %s field, %v, isn't a value of its column, a %s", column.Column, value, column.Type)
+		return nil, fmt.Errorf("the default of the %s field, %v, isn't a value of its column, a %s", column.Column, value, takes)
 	}
 
 	return data, nil

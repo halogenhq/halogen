@@ -31,7 +31,6 @@ filament: CheckboxList
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its form: the form's component 1: the country checkbox list chooses several values, which its column, a string, can't hold: use a list column, such as a db.JSON[[]string]
-the default of the country field, [], isn't a value of its column, a string
 ```
 
 </details>
@@ -174,7 +173,7 @@ The options fill across rows. `GridDirection` with `schema.GridDirectionColumn` 
 
 ## Many-to-many records [#checkboxlistbelongs_to_many]
 
-`form.NewBelongsToManyCheckboxList` takes a pointer to a belongs-to-many relationship's field and the related model's title column. It shows the first 50 related records, within the scope of the related model's resource in the panel, and syncs the relationship's join rows to the checked records when the record saves. A relationship select searches beyond those 50. The boot refuses `Options` and `DisabledOptionsFunc` on such a list.
+`form.NewBelongsToManyCheckboxList` takes a pointer to a belongs-to-many relationship's field and the related model's title column. It shows the first 50 related records, within the scope of the related model's resource in the panel, and syncs the relationship's join rows to the checked records when the record saves, in the save's transaction, so that a save that fails links nothing. A relationship select searches beyond those 50. The boot refuses `Options` and `DisabledOptionsFunc` on such a list.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/products.go#forms/checkbox-list/10]{meta='title="admin/products.go"'}
 

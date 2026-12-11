@@ -64,14 +64,12 @@ func (c *CodeEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	if isJSON || c.language == schema.LanguageJSON {
 		own = append(own, rule.JSON)
 	}
-	defaulted := c.hasDefault
 	if isJSON {
-		// The default is the editor's text, which the JSON column can't hold
-		// until it is parsed.
-		c.hasDefault = false
+		// The default is the editor's text, which the JSON column holds
+		// once it is parsed.
+		c.defaultWire = reflect.TypeFor[string]()
 	}
 	resolved, err := c.resolve(probe, own...)
-	c.hasDefault = defaulted
 	if err != nil {
 		return schema.Component{}, nil, err
 	}
@@ -79,13 +77,6 @@ func (c *CodeEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	setFlags(map[**bool]bool{&editor.Nullable: isNullable(column.Type)})
 	input := resolved.input
 	if isJSON {
-		if defaulted {
-			code, err := json.Marshal(c.defaultValue)
-			if err != nil {
-				return schema.Component{}, nil, err
-			}
-			editor.Default, input.Default = code, code
-		}
 		input.Wire = reflect.TypeFor[string]()
 		if isNullable(column.Type) {
 			input.Wire = reflect.TypeFor[*string]()
