@@ -89,6 +89,7 @@ func (m *MakeResource) Run(ctx context.Context, c *console.Console) error {
 		return err
 	}
 	c.Successf("Resource created at `%s`.", display)
+	c.Warnf("Its policy lets every panel user view, create, edit and delete every %s: narrow it to the application's rules before you deploy.", data["Label"])
 	c.Infof("List it with `.Resources(%s())` on the panel.", function)
 
 	return nil

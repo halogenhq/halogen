@@ -1,0 +1,187 @@
+package admin
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
+
+	"demo/models"
+	"demo/policies"
+)
+
+// Staff is the magazine's staff, shared by every title: a list that
+// searches and sorts them by name and counts each one's posts, and the form
+// of each one's profile, whose role only the record's own action changes.
+// Under a staff member's record, their posts and the posts they review, each
+// in a tab. A writer reaches their own record alone, and a moderator none.
+// A staff member who still writes posts stays until they're handed over.
+func Staff() *halogen.Resource[models.User, models.User] {
+	return halogen.NewResource[models.User, models.User]().
+		WithoutTenantScope().
+		Slug("staff").
+		ModelLabel("staff member").
+		PluralModelLabel("staff").
+		NavigationLabel("Staff").
+		RecordTitleAttribute(func(u *models.User) *string { return &u.Name }).
+		QueryFunc(func(query *model.Builder[models.User], user *models.User) *model.Builder[models.User] {
+			if user.Role.IsWriter() {
+				return query.Where("id", "=", user.ID)
+			}
+			return query
+		}).
+		Policy(halogen.Policy[models.User, models.User]{
+			ViewAny: policies.ViewAnyStaff,
+			Create:  policies.InviteStaff,
+			View:    policies.ViewStaffMember,
+			Update:  policies.UpdateStaffMember,
+			Delete:  policies.DeleteStaffMember,
+		}).
+		BeforeDelete(handedOver).
+		Form(func(u *models.User) *form.Form {
+			return form.New(
+				form.NewTextInput(&u.Name).Required().MaxLength(255),
+				form.NewTextInput(&u.Email).Email().Required().Unique(),
+				form.NewSelect(&u.Role).EnumOptions(roles...).Required().DisabledOn(halogen.OperationEdit),
+				form.NewTextarea(&u.Bio).Rows(3).MaxLength(500).HiddenOn(halogen.OperationCreate),
+			)
+		}).
+		Table(func(u *models.User) *table.Table {
+			return table.New(
+				table.NewTextColumn(&u.Name).Sortable().Searchable(),
+				table.NewTextColumn(&u.Email).Sortable().Searchable().Toggleable(),
+				table.NewTextColumn(&u.Role).Badge().Labels(roleLabels()...),
+				table.NewCountTextColumn(&u.Posts).Label("Posts").Sortable(),
+			)
+		}).
+		RelationManagers(StaffPosts(), Reviews())
+}
+
+// roles are the magazine's roles, in the order the role's select lists them.
+var roles = []models.Role{models.RoleAdmin, models.RoleEditor, models.RoleAuthor, models.RoleContributor, models.RoleModerator, models.RoleViewer}
+
+// roleLabels returns the label of each role, by its value.
+func roleLabels() []schema.ValueLabel {
+	labels := make([]schema.ValueLabel, len(roles))
+	for i, role := range roles {
+		labels[i] = table.ValueLabel(string(role), role.Label())
+	}
+
+	return labels
+}
+
+// handedOver refuses to delete a staff member who still writes posts, which
+// go with them: their posts are handed over first.
+func handedOver(ctx context.Context, member *models.User) error {
+	posts, err := model.Query[models.Post]().Where("user_id", "=", member.ID).Count(ctx)
+	if err != nil {
+		return err
+	}
+	if posts > 0 {
+		return web.Errorf(http.StatusConflict, "%s still writes %d posts. Hand them over before deleting them.", member.Name, posts)
+	}
+
+	return nil
+}
+
+// StaffPosts is a writer's work, under their staff record, whose modal files
+// and tags a post, and whose rows publish a draft as the posts list does. A
+// post created here is theirs. The tab counts the posts once the page shows,
+// and the table pages by previous and next only, without counting them
+// again. A moderator or a viewer writes nothing, so their record has no
+// Posts tab. Its posts never share an address, as the posts list's don't.
+func StaffPosts() *halogen.RelationManager[models.User, models.Post, models.User] {
+	return halogen.NewRelationManager[models.User](func(u *models.User) *[]models.Post { return &u.Posts }).
+		Icon("newspaper").
+		AfterCreate(uniqueSlug).
+		AfterSave(uniqueSlug).
+		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
+		BadgeFunc(func(ctx context.Context, owner *models.User) (*schema.NavigationBadge, error) {
+			posts, err := model.Related[models.Post](owner, "posts").Count(ctx)
+			if err != nil || posts == 0 {
+				return nil, err
+			}
+			return &schema.NavigationBadge{Label: strconv.Itoa(posts)}, nil
+		}).
+		VisibleFunc(func(owner *models.User) bool { return owner.Role.CanEdit() || owner.Role.IsWriter() }).
+		Form(func(p *models.Post) *form.Form {
+			return form.New(
+				form.NewTextInput(&p.Title).Required().MaxLength(255),
+				form.NewSelect(&p.Stage).EnumOptions(workflow...).Default(models.StagePitch),
+				form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Label("Category"),
+				form.NewBelongsToManySelect(&p.Tags, "name"),
+			)
+		}).
+		Table(func(p *models.Post) *table.Table {
+			return table.New(
+				table.NewTextColumn(&p.Title).Sortable().Searchable(),
+				table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...),
+				table.NewIconColumn(&p.Published).Boolean(),
+			).SimplePaginate()
+		}).
+		RecordActions(action.NewEditAction(), action.NewRecordAction(Publish{}), action.NewDeleteAction())
+}
+
+// Reviews is the posts a staff member reviews, which their record assigns to
+// them and releases, among the posts that the posts resource gives the user,
+// paged by cursor. A row opens the draft's title and excerpt in a modal, so
+// the reviewer reads what they review without leaving the staff record. The
+// tab counts the drafts that still await their review.
+func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
+	return halogen.NewRelationManager[models.User](func(u *models.User) *[]models.Post { return &u.ReviewedPosts }).
+		Label("Reviews").
+		Icon("clipboard-check").
+		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
+		BadgeFunc(func(ctx context.Context, owner *models.User) (*schema.NavigationBadge, error) {
+			awaiting, err := model.Related[models.Post](owner, "reviewed_posts").Where("published", "=", false).Count(ctx)
+			if err != nil || awaiting == 0 {
+				return nil, err
+			}
+			return &schema.NavigationBadge{Label: strconv.Itoa(awaiting), Color: schema.ColorWarning, Tooltip: new("Awaiting review")}, nil
+		}).
+		Form(func(p *models.Post) *form.Form {
+			return form.New(
+				form.NewTextInput(&p.Title).Required().MaxLength(255),
+				form.NewTextarea(&p.Excerpt).Rows(3),
+			)
+		}).
+		Table(func(p *models.Post) *table.Table {
+			return table.New(
+				table.NewTextColumn(&p.Title).Searchable(),
+				table.NewRelationshipTextColumn(&p.User, "name").Label("Author"),
+			).CursorPaginate()
+		}).
+		// A published post awaits no review.
+		HeaderActions(action.NewAssociateAction().QueryFunc(func(query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+			return query.Where("published", "=", false)
+		})).
+		RecordActions(action.NewViewAction(), action.NewDissociateAction())
+}
+
+// stageLabels returns the label of each stage, by its value.
+func stageLabels() []schema.ValueLabel {
+	labels := make([]schema.ValueLabel, len(workflow))
+	for i, stage := range workflow {
+		labels[i] = table.ValueLabel(string(stage), stage.Label())
+	}
+
+	return labels
+}
+
+// stageValueColors returns the color of each stage's badge, by its value.
+func stageValueColors() []schema.ValueColor {
+	colors := make([]schema.ValueColor, len(workflow))
+	for i, stage := range workflow {
+		colors[i] = table.ValueColor(string(stage), stage.Color())
+	}
+
+	return colors
+}

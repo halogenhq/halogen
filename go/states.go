@@ -87,10 +87,10 @@ func (r reach) isWritable(column string) bool {
 // form is on, the record's route key on the edit page, the field that
 // changed, and the form's state, by field, as the browser holds it.
 type formStateUpdate struct {
-	Action string                    `json:"action"`
-	Key    string                    `json:"key"`
-	Field  string                    `json:"field"`
-	State  map[string]jsontext.Value `json:"state"`
+	Action string         `json:"action"`
+	Key    string         `json:"key"`
+	Field  string         `json:"field"`
+	State  map[string]any `json:"state"`
 }
 
 // formState answers POST {resource}/form-state, a live field's change, with
@@ -129,7 +129,11 @@ func (pg *resourcePages[U]) formState(r *web.Request) *web.Response {
 	} else if _, err := pg.writes(r, nil, ""); err != nil {
 		return web.Fail(err)
 	}
-	patch, err := states.UpdateState(r, operation, update.Field, update.State)
+	state, err := stateOf(update.State)
+	if err != nil {
+		return web.Fail(err)
+	}
+	patch, err := states.UpdateState(r, operation, update.Field, state)
 	if err != nil {
 		return web.Fail(err)
 	}

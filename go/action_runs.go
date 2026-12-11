@@ -1,0 +1,929 @@
+package halogen
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"maps"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/event"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/rate"
+	"go.laravel.com/urls"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+// recordLocks is a resource whose runs read a record again, locked, to
+// compare its version with the one the page showed.
+type recordLocks interface {
+	// recordVersion returns record's version, as its edit page shows it.
+	recordVersion(ctx context.Context, record any) (schema.RecordVersion, error)
+	// lockRecord reads record again within the resource's scope, locked
+	// for update in ctx's transaction.
+	lockRecord(ctx context.Context, record any) (any, error)
+	// matchingKeys returns the route keys of the records that query
+	// matches but except, in key order, and false when they are more than
+	// most.
+	matchingKeys(ctx context.Context, query schema.TableQuery, except []string, most int) ([]string, bool, error)
+}
+
+func (r *Resource[M, U]) recordVersion(_ context.Context, record any) (schema.RecordVersion, error) {
+	attributes, err := r.editAttributes(record.(*M))
+	if err != nil {
+		return schema.RecordVersion{}, err
+	}
+
+	return r.versionOf(record.(*M), attributes)
+}
+
+func (r *Resource[M, U]) lockRecord(ctx context.Context, record any) (any, error) {
+	key, err := model.RouteKey(record, r.keyColumn)
+	if err != nil {
+		return nil, err
+	}
+	current, err := r.scoped(ctx).Where(r.keyColumn, "=", key).LockForUpdate().First(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return &current, r.loadLinks(ctx, &current)
+}
+
+func (r *Resource[M, U]) matchingKeys(ctx context.Context, query schema.TableQuery, except []string, most int) ([]string, bool, error) {
+	builder, err := r.matching(ctx, query)
+	if err != nil {
+		return nil, false, err
+	}
+	// One record more than most past those that except can hold tells
+	// whether the selection fits.
+	records, err := builder.OrderBy(r.keyColumn).Limit(most + len(except) + 1).Get(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	keys := []string{}
+	for i := range records {
+		key, err := r.RouteKey(&records[i])
+		if err != nil {
+			return nil, false, err
+		}
+		if !slices.Contains(except, key) {
+			keys = append(keys, key)
+		}
+	}
+
+	return keys, len(keys) <= most, nil
+}
+
+// placed returns the resource's actions in place, or the defaults of a
+// resource that declares none of its own.
+func (pg *resourcePages[U]) placed(place actionPlace) []bind.ActionItem {
+	if lists, ok := pg.resource.(actionLists); ok {
+		return lists.boundActions(place)
+	}
+
+	return defaultActions()[place]
+}
+
+// recordAction returns the action named name that a record offers on the
+// list's rows or in a record page's header.
+func (pg *resourcePages[U]) recordAction(name string) (*bind.Action, bool) {
+	for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader} {
+		if action, ok := findAction(pg.placed(place), name); ok {
+			return action, true
+		}
+	}
+
+	return nil, false
+}
+
+// authorizeAction checks whether the user may run action on record: a
+// built-in by the resource's policy, any other by its own Authorize. In a
+// relation manager, Detach and Dissociate need the related policy's Update,
+// as any other action does beside its own Authorize, since each changes the
+// record.
+func (pg *resourcePages[U]) authorizeAction(r *web.Request, action *bind.Action, record any) error {
+	ability := map[bind.Builtin]schema.RecordAbility{
+		bind.BuiltinView:       schema.RecordAbilityView,
+		bind.BuiltinEdit:       schema.RecordAbilityUpdate,
+		bind.BuiltinDelete:     schema.RecordAbilityDelete,
+		bind.BuiltinDetach:     schema.RecordAbilityUpdate,
+		bind.BuiltinDissociate: schema.RecordAbilityUpdate,
+	}[action.Builtin]
+	switch {
+	case ability == "" && action.Authorize != nil:
+		if err := action.Authorize(r, record); err != nil || pg.manager == nil {
+			return err
+		}
+		return pg.resource.Authorize(r, schema.RecordAbilityUpdate, record)
+	case ability == "":
+		return nil
+	case ability != schema.RecordAbilityView:
+		if _, ok := pg.resource.(ResourceWrites); !ok {
+			return auth.DenyAsNotFound()
+		}
+	}
+
+	return pg.resource.Authorize(r, ability, record)
+}
+
+// actionState returns what action is on record for the user, as the page
+// receives it, or nil when the record hides it: hidden when its VisibleFunc
+// says so, or when the policy denies it, unless the action shows the
+// denial's message as a tooltip or a toast; disabled when its DisabledFunc
+// says so. A URL action shows where it leads, and is hidden on a record
+// whose URL isn't one that the panel opens.
+func (pg *resourcePages[U]) actionState(r *web.Request, action *bind.Action, record any) (*schema.RecordActionState, error) {
+	if action.Visible != nil && !action.Visible(r, record) {
+		return nil, nil
+	}
+	if action.Kind == bind.ActionURL {
+		location, err := action.URL(r, record)
+		if err != nil || location == "" || !isSafeURL(location) {
+			return nil, err
+		}
+		return &schema.RecordActionState{URL: &location}, nil
+	}
+	denial, err := denialOf(pg.authorizeAction(r, action, record))
+	if err != nil {
+		return nil, err
+	}
+	if denial != nil {
+		message, ok := denialMessage(denial)
+		switch {
+		case ok && action.Denied == bind.DeniedTooltip:
+			return &schema.RecordActionState{Disabled: new(true), Tooltip: &message}, nil
+		case ok && action.Denied == bind.DeniedNotification:
+			return &schema.RecordActionState{AuthorizationNotification: &message}, nil
+		}
+		return nil, nil
+	}
+	if action.Disabled != nil && action.Disabled(r, record) {
+		return &schema.RecordActionState{Disabled: new(true)}, nil
+	}
+	state := &schema.RecordActionState{}
+	// A relation manager's Edit and View open its modals, at no page's URL.
+	if pg.manager == nil && (action.Builtin == bind.BuiltinView || action.Builtin == bind.BuiltinEdit) {
+		location, err := pg.recordURL(r, action.Builtin, record)
+		if err != nil {
+			return nil, err
+		}
+		state.URL = &location
+	}
+
+	return state, nil
+}
+
+// actionStates returns what each action of items is on record, by name,
+// with the record's version for the actions that require it.
+func (pg *resourcePages[U]) actionStates(r *web.Request, items []bind.ActionItem, record any) (map[string]schema.RecordActionState, error) {
+	states := map[string]schema.RecordActionState{}
+	for _, action := range bind.Actions(items) {
+		state, err := pg.actionState(r, action, record)
+		if err != nil {
+			return nil, err
+		}
+		if state == nil {
+			continue
+		}
+		if requiresVersion(action) {
+			if locks, ok := pg.resource.(recordLocks); ok {
+				version, err := locks.recordVersion(r, record)
+				if err != nil {
+					return nil, err
+				}
+				state.Version = &version
+			}
+		}
+		states[action.Schema.Name] = *state
+	}
+
+	return states, nil
+}
+
+// bulkNames returns the toolbar's actions that record allows: those that it
+// shows enabled, whose policy allows them.
+func (pg *resourcePages[U]) bulkNames(r *web.Request, record any) ([]string, error) {
+	names := []string{}
+	for _, action := range bind.Actions(pg.placed(placeToolbar)) {
+		allowed, err := pg.allows(r, action, record)
+		if err != nil {
+			return nil, err
+		}
+		if allowed {
+			names = append(names, action.Schema.Name)
+		}
+	}
+
+	return names, nil
+}
+
+// allows reports whether the user may run action on record: it shows there,
+// enabled, and its policy allows it.
+func (pg *resourcePages[U]) allows(r *web.Request, action *bind.Action, record any) (bool, error) {
+	if (action.Visible != nil && !action.Visible(r, record)) || (action.Disabled != nil && action.Disabled(r, record)) {
+		return false, nil
+	}
+
+	return isAllowed(pg.authorizeAction(r, action, record))
+}
+
+// recordURL returns the path of record's View page, or its edit page for
+// the built-in Edit.
+func (pg *resourcePages[U]) recordURL(r *web.Request, builtin bind.Builtin, record any) (string, error) {
+	key, err := pg.resource.RouteKey(record)
+	if err != nil {
+		return "", err
+	}
+	verb := "show"
+	if builtin == bind.BuiltinEdit {
+		verb = "edit"
+	}
+
+	location, err := urls.Route(r, pg.panel.routeName(pg.resource.Labels().Slug, verb), routeParams(r, "record", key)...)
+	if err != nil {
+		return "", err
+	}
+	// The page names a page of the panel by its path, as the navigation does.
+	parsed, err := url.Parse(location)
+	if err != nil {
+		return "", err
+	}
+
+	return parsed.RequestURI(), nil
+}
+
+// action runs a record's action, POST {record}/actions/{action}, with the
+// modal's input as the body: the built-in Delete deletes the record and goes
+// to the list, the built-in Edit and View go to its pages, and any other
+// action runs in a transaction, then shows its toast and goes where it
+// leads, or back. A precognitive run validates the modal's input and runs
+// nothing. An action that requires the record's version reads the
+// version that the page showed from the query string's version, and a
+// record that changed since is a 409, which shows as a danger toast. An
+// action that the record doesn't offer the user is a 403, an unknown action
+// or record a 404, invalid input a 422 and a run over the action's rate
+// limit a 429 with a toast that tells when to try again. Any other error of
+// the action's own that the user caused shows as a danger toast.
+func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
+	action, ok := pg.recordAction(r.PathValue("action"))
+	if !ok || action.Kind == bind.ActionURL {
+		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
+	}
+	key := r.PathValue("record")
+	record, err := pg.resource.Find(r, key)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := pg.offers(r, action, record); err != nil {
+		return web.Fail(err)
+	}
+	if _, ok := precognitionOf(r); ok {
+		_, err := action.Prepare(r)
+		return prepared(r, err)
+	}
+	switch action.Builtin {
+	case bind.BuiltinView, bind.BuiltinEdit:
+		location, err := pg.recordURL(r, action.Builtin, record)
+		if err != nil {
+			return web.Fail(err)
+		}
+		return web.Redirect(location)
+	case bind.BuiltinDelete:
+		return pg.delete(r, record)
+	}
+	input, err := action.Prepare(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	slug := pg.resource.Labels().Slug
+	if err := pg.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name+"|"+key); err != nil {
+		return web.Fail(err)
+	}
+	var result *bind.Result
+	err = pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
+		current, err := pg.current(r, action, record, r.URL.Query())
+		if err != nil {
+			return err
+		}
+		result, err = action.Handle(r, current, input)
+		if err != nil {
+			return err
+		}
+		return event.Dispatch(r, ActionRan{Panel: panelOf(r), Resource: slug, Key: key, Action: action.Schema.Name, Actor: auth.ID(r)})
+	})
+	if err != nil {
+		return pg.actionFailed(r, err)
+	}
+
+	return respond(r, result)
+}
+
+// delete deletes record, which the built-in Delete runs, and goes to the
+// list with a toast that says so.
+func (pg *resourcePages[U]) delete(r *web.Request, record any) *web.Response {
+	writes, err := pg.writes(r, record, schema.RecordAbilityDelete)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := pg.transaction(r, func(r *web.Request) error { return writes.Delete(r, record) }); err != nil {
+		return web.Fail(err)
+	}
+	NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Send(r)
+
+	return web.RedirectRoute(pg.panel.routeName(pg.resource.Labels().Slug, "index"), routeParams(r)...)
+}
+
+// offers checks that record offers action to the user: a 403 for one that
+// it hides or disables, with the policy's denial when that is why.
+func (pg *resourcePages[U]) offers(r *web.Request, action *bind.Action, record any) error {
+	if (action.Visible != nil && !action.Visible(r, record)) || (action.Disabled != nil && action.Disabled(r, record)) {
+		return web.Errorf(http.StatusForbidden, "Forbidden")
+	}
+
+	return pg.authorizeAction(r, action, record)
+}
+
+// runTransaction runs run in a database transaction, which a run that
+// compares the record's version needs for its lock, or else as the panel
+// runs its writes.
+func (pg *resourcePages[U]) runTransaction(r *web.Request, locks bool, run func(r *web.Request) error) error {
+	if !locks {
+		return pg.transaction(r, run)
+	}
+
+	return db.Transaction(r, func(ctx context.Context) error { return run(r.WithContext(ctx)) })
+}
+
+// current returns the record that a run of action runs on: record, or for
+// an action that requires the version that query sends, the record read
+// again and locked, once it is still the version the page showed and still
+// offers the action. A record that changed since is a 409.
+func (pg *resourcePages[U]) current(ctx *web.Request, action *bind.Action, record any, query url.Values) (any, error) {
+	locks, ok := pg.resource.(recordLocks)
+	if !requiresVersion(action) || !query.Has("version") || !ok {
+		return record, nil
+	}
+	current, err := locks.lockRecord(ctx, record)
+	if err != nil {
+		return nil, err
+	}
+	version, err := locks.recordVersion(ctx, current)
+	if err != nil {
+		return nil, err
+	}
+	if version.String() != query.Get("version") {
+		label := pg.resource.Labels().ModelLabel
+		return nil, web.Errorf(http.StatusConflict, "%s", pg.panel.trans(ctx, "actions.changed_since_opened", map[string]string{"label": label}))
+	}
+
+	return current, pg.offers(ctx, action, current)
+}
+
+// actionFailed answers a run that failed: an error that the user caused,
+// but a denial, a missing record, invalid input, a throttle and a lock,
+// shows as a danger toast on the page, and any other error stays as it is.
+func (pg *resourcePages[U]) actionFailed(r *web.Request, err error) *web.Response {
+	status := web.StatusOf(err)
+	kept := []int{http.StatusForbidden, http.StatusNotFound, http.StatusUnprocessableEntity, http.StatusTooManyRequests, http.StatusLocked}
+	if status < http.StatusBadRequest || status >= http.StatusInternalServerError || slices.Contains(kept, status) {
+		return web.Fail(err)
+	}
+	NewNotification(web.PublicMessage(r, err)).Status(StatusDanger).Send(r)
+
+	return web.Back()
+}
+
+// respond sends result's toast and goes where it leads, or back.
+func respond(r *web.Request, result *bind.Result) *web.Response {
+	if result == nil {
+		return web.Back()
+	}
+	if result.Send != nil {
+		result.Send(r)
+	}
+	if result.Redirect != "" {
+		return web.Redirect(result.Redirect)
+	}
+
+	return web.Back()
+}
+
+// throttle counts a run against limit under scope, for the user: a run over
+// it sends a toast that tells when to try again, and is a 429.
+func (pg *resourcePages[U]) throttle(r *web.Request, limit *rate.Limit, scope string) error {
+	if limit == nil {
+		return nil
+	}
+	_, err := rate.Attempt(r, "halogen.action:"+panelOf(r)+"|"+scope+"|"+auth.ID(r), *limit)
+	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+		seconds := max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)
+		NewNotification(pg.panel.trans(r, "actions.throttled.title", nil)).
+			Body(pg.panel.trans(r, "actions.throttled.body", map[string]string{"seconds": strconv.FormatInt(int64(seconds), 10)})).
+			Status(StatusDanger).
+			Send(r)
+	}
+
+	return err
+}
+
+// bulkRun is a bulk action's run: on the route keys in keys, or with all,
+// on every record that the query string's search, filters and tab match but
+// those in except, with the modal's input. versions holds the selected
+// rows' versions as the list showed them, for an action that requires them.
+type bulkRun struct {
+	Keys     []string       `json:"keys"`
+	All      bool           `json:"all"`
+	Except   []string       `json:"except"`
+	Versions map[string]any `json:"versions"`
+}
+
+// bulkAction runs a toolbar action, POST bulk-actions/{action}, on each
+// selected record, each in its own transaction, then goes back with a toast
+// that sums the run up, and the run's outcome on each record in the flash's
+// bulkOutcome. A record that the action doesn't offer the user is
+// rejected, rather than failing the whole selection, and so is a record
+// that changed since the user selected it, for an action that requires
+// the rows' versions, whose run on each record holds the record's lock in
+// a transaction of its own, whatever the panel's transactions. A
+// precognitive run validates the modal's input alone. A selection of more
+// records than the table's MaxSelectableRecords runs on none, and goes back
+// with a danger toast, as does all for an action that requires the rows'
+// versions, which only the rows on the page carry.
+func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
+	action, ok := findAction(pg.placed(placeToolbar), r.PathValue("action"))
+	if !ok {
+		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
+	}
+	input, err := action.Prepare(r)
+	if _, ok := precognitionOf(r); ok {
+		return prepared(r, err)
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	run, err := r.Bind[bulkRun]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if run.All && requiresVersion(action) {
+		NewNotification(pg.panel.trans(r, "bulk_actions.requires_selection", nil)).Status(StatusDanger).Send(r)
+		return web.Back()
+	}
+	keys, err := pg.selected(r, run)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if keys == nil {
+		return web.Back()
+	}
+	slug := pg.resource.Labels().Slug
+	if err := pg.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name); err != nil {
+		return web.Fail(err)
+	}
+	outcome := schema.BulkOutcome{Records: []schema.RecordOutcome{}}
+	for _, key := range keys {
+		err := pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
+			return pg.runOn(r, action, key, run.Versions, input)
+		})
+		outcome.Records = append(outcome.Records, pg.outcomeOf(r, key, err))
+	}
+	inertia.Flash(r, "bulkOutcome", outcome)
+	pg.bulkSummary(r, action, outcome).Send(r)
+
+	return web.Back()
+}
+
+// selected returns the route keys that run selects, in its order, each
+// once, or nil when they are more than the table's MaxSelectableRecords,
+// which a danger toast then tells.
+func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun) ([]string, error) {
+	declared, err := pg.resource.Declared(r)
+	if err != nil {
+		return nil, err
+	}
+	most := int(declared.Table.MaxSelectableRecords)
+	keys := []string{}
+	seen := map[string]bool{}
+	for _, key := range run.Keys {
+		if !seen[key] {
+			seen[key] = true
+			keys = append(keys, key)
+		}
+	}
+	fits := len(keys) <= most
+	if run.All {
+		locks, ok := pg.resource.(recordLocks)
+		if !ok {
+			return nil, web.Errorf(http.StatusNotFound, "Not Found")
+		}
+		keys, fits, err = locks.matchingKeys(r, pg.resource.Query(r), run.Except, most)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if !fits {
+		NewNotification(pg.panel.trans(r, "bulk_actions.too_many", map[string]string{"max": strconv.Itoa(most)})).
+			Status(StatusDanger).
+			Send(r)
+		return nil, nil
+	}
+
+	return keys, nil
+}
+
+// rejected is a record that a bulk run didn't run on, with the policy's
+// message when it denied the run.
+type rejected struct {
+	message string
+}
+
+func (e *rejected) Error() string {
+	return e.message
+}
+
+// runOn runs a bulk action on the record whose route key is key.
+func (pg *resourcePages[U]) runOn(r *web.Request, action *bind.Action, key string, versions map[string]any, input any) error {
+	record, err := pg.resource.Find(r, key)
+	if web.StatusOf(err) == http.StatusNotFound {
+		return &rejected{}
+	}
+	if err != nil {
+		return err
+	}
+	if sent, ok := versions[key]; ok && requiresVersion(action) {
+		if locks, ok := pg.resource.(recordLocks); ok {
+			if record, err = locks.lockRecord(r, record); err != nil {
+				return err
+			}
+			version, err := locks.recordVersion(r, record)
+			if err != nil {
+				return err
+			}
+			if version.String() != versionText(sent) {
+				return &bind.Skip{Reason: pg.panel.trans(r, "bulk_actions.changed_since_selected", nil)}
+			}
+		}
+	}
+	if (action.Visible != nil && !action.Visible(r, record)) || (action.Disabled != nil && action.Disabled(r, record)) {
+		return &rejected{}
+	}
+	denial, err := denialOf(pg.authorizeAction(r, action, record))
+	if err != nil {
+		return err
+	}
+	if denial != nil {
+		message, _ := denialMessage(denial)
+		return &rejected{message: message}
+	}
+	slug := pg.resource.Labels().Slug
+	switch action.Builtin {
+	case bind.BuiltinDelete:
+		writes, ok := pg.resource.(ResourceWrites)
+		if !ok {
+			return &rejected{}
+		}
+		return writes.Delete(r, record)
+	case bind.BuiltinDetach, bind.BuiltinDissociate:
+		links, ok := pg.resource.(linksRecords)
+		if !ok {
+			return &rejected{}
+		}
+		if err := links.unlink(r, action.Builtin, record); err != nil {
+			return err
+		}
+	default:
+		if _, err := action.Handle(r, record, input); err != nil {
+			return err
+		}
+	}
+
+	return event.Dispatch(r, BulkActionRan{Panel: panelOf(r), Resource: slug, Key: key, Action: action.Schema.Name, Actor: auth.ID(r)})
+}
+
+// outcomeOf returns the outcome of a bulk run on the record whose route key
+// is key, which ended with err.
+func (pg *resourcePages[U]) outcomeOf(r *web.Request, key string, err error) schema.RecordOutcome {
+	outcome := schema.RecordOutcome{Key: key, Outcome: schema.OutcomeSucceeded}
+	reason := func(text string) *string {
+		if text == "" {
+			return nil
+		}
+		return &text
+	}
+	if refused, ok := errors.AsType[*rejected](err); ok {
+		outcome.Outcome, outcome.Reason = schema.OutcomeRejected, reason(refused.message)
+	} else if skip, ok := errors.AsType[*bind.Skip](err); ok {
+		outcome.Outcome, outcome.Reason = schema.OutcomeRejected, reason(skip.Reason)
+	} else if fail, ok := errors.AsType[*bind.Fail](err); ok {
+		outcome.Outcome, outcome.Reason = schema.OutcomeFailed, reason(fail.Reason)
+	} else if err != nil {
+		r.Report(err)
+		outcome.Outcome = schema.OutcomeFailed
+	}
+
+	return outcome
+}
+
+// bulkSummary returns the toast of a bulk run: how many records it ran on,
+// and how many it didn't, with the records that it rejected, failed on or
+// didn't attempt in its body, grouped by reason. It is a success when it ran
+// on every record, a warning when it ran on some, and a danger when it ran
+// on none.
+func (pg *resourcePages[U]) bulkSummary(r *web.Request, action *bind.Action, outcome schema.BulkOutcome) *Notification {
+	type group struct {
+		outcome schema.Outcome
+		reason  string
+		count   int
+	}
+	var groups []*group
+	succeeded := 0
+	for _, record := range outcome.Records {
+		if record.Outcome == schema.OutcomeSucceeded {
+			succeeded++
+			continue
+		}
+		reason := ""
+		if record.Reason != nil {
+			reason = *record.Reason
+		}
+		at := slices.IndexFunc(groups, func(g *group) bool { return g.outcome == record.Outcome && g.reason == reason })
+		if at < 0 {
+			groups = append(groups, &group{outcome: record.Outcome, reason: reason})
+			at = len(groups) - 1
+		}
+		groups[at].count++
+	}
+	skipped := len(outcome.Records) - succeeded
+	label := action.Schema.Label
+	if action.LabelKey != "" {
+		label = pg.panel.trans(r, action.LabelKey, nil)
+	}
+	replace := map[string]string{"label": label, "count": strconv.Itoa(succeeded), "deleted": strconv.Itoa(succeeded), "skipped": strconv.Itoa(skipped)}
+	key := "bulk_actions.ran"
+	if action.Builtin == bind.BuiltinDelete {
+		key = "bulk_actions.deleted"
+	}
+	if skipped > 0 {
+		key += "_and_skipped"
+	}
+	status := StatusSuccess
+	switch {
+	case skipped > 0 && succeeded == 0:
+		status = StatusDanger
+	case skipped > 0:
+		status = StatusWarning
+	}
+	notification := NewNotification(pg.panel.trans(r, key, replace)).Status(status)
+	var reasons []string
+	for _, g := range groups {
+		key := map[schema.Outcome]string{schema.OutcomeFailed: "bulk_actions.failed", schema.OutcomeNotAttempted: "bulk_actions.not_attempted"}[g.outcome]
+		if key == "" {
+			key = "bulk_actions.skipped"
+		}
+		if g.reason != "" {
+			key += "_because"
+		}
+		reasons = append(reasons, pg.panel.trans(r, key, map[string]string{"records": strconv.Itoa(g.count), "reason": g.reason}))
+	}
+	if len(reasons) > 0 {
+		notification.Body(strings.Join(reasons, " "))
+	}
+
+	return notification
+}
+
+// formActionRun is a form action's run: the save of the page that the form
+// is on, the record's route key on the edit page, and the form's state, by
+// field, as the browser holds it.
+type formActionRun struct {
+	Action string         `json:"action"`
+	Key    string         `json:"key"`
+	State  map[string]any `json:"state"`
+}
+
+// formAction runs a form's action on the server, POST
+// form-actions/{action}, over the form's state, and answers what it changed
+// in the form, its toast and where it leads, a FormActionResult. It writes
+// nothing of the form, and is authorized as the page's save is: the
+// policy's Create, or its Update of the record whose route key is key,
+// within the resource's scope; then by the action's own Authorize. An
+// action that the page doesn't show the user, such as one beside a field
+// hidden from them, is a 404.
+func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
+	lists, ok := pg.resource.(actionLists)
+	if !ok {
+		return web.Abort(http.StatusNotFound)
+	}
+	var run formActionRun
+	if err := r.ValidateInto(&run, rule.Field(&run.Action, rule.Required, rule.In("create", "update"))); err != nil {
+		return web.Fail(err)
+	}
+	operation, record := schema.OperationCreate, any(nil)
+	if run.Action == "update" {
+		if run.Key == "" {
+			return web.Abort(http.StatusNotFound)
+		}
+		found, err := pg.resource.Find(r, run.Key)
+		if err != nil {
+			return web.Fail(err)
+		}
+		operation, record = schema.OperationEdit, found
+		if _, err := pg.writes(r, record, schema.RecordAbilityUpdate); err != nil {
+			return web.Fail(err)
+		}
+	} else if _, err := pg.writes(r, nil, ""); err != nil {
+		return web.Fail(err)
+	}
+	name := r.PathValue("action")
+	at := slices.IndexFunc(lists.boundFormActions(), func(action bind.FormAction) bool {
+		return action.IsServer() && action.Schema.Name == name
+	})
+	if at < 0 {
+		return web.Abort(http.StatusNotFound)
+	}
+	action := lists.boundFormActions()[at]
+	reach, err := pg.reach(r, operation)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if action.Field != "" && !reach.isShown(action.Field) {
+		return web.Abort(http.StatusNotFound)
+	}
+	if action.Authorize != nil {
+		if err := action.Authorize(r, record); err != nil {
+			return web.Fail(err)
+		}
+	}
+	scope := pg.resource.Labels().Slug + "|" + name
+	if err := pg.throttle(r, action.RateLimit, scope); err != nil {
+		return web.Fail(err)
+	}
+	state, err := stateOf(run.State)
+	if err != nil {
+		return web.Fail(err)
+	}
+	result, err := runFormAction(r, action, reach, state)
+	if err != nil {
+		return pg.actionFailed(r, err)
+	}
+
+	return web.JSON(result)
+}
+
+// runFormAction runs action on state, the values of the fields that the
+// user may see, and keeps of what it changed the values of the fields that
+// they may change and how the page shows those that they may see.
+func runFormAction(r *web.Request, action bind.FormAction, reach reach, state map[string]jsontext.Value) (schema.FormActionResult, error) {
+	values := maps.Clone(state)
+	maps.DeleteFunc(values, func(name string, _ jsontext.Value) bool { return !reach.isShown(name) })
+	if values == nil {
+		values = map[string]jsontext.Value{}
+	}
+	patch, result, err := action.Handle(r, reach.operation, values)
+	if err != nil {
+		return schema.FormActionResult{}, err
+	}
+	maps.DeleteFunc(patch.State, func(name string, _ jsontext.Value) bool { return !reach.isWritable(name) })
+	maps.DeleteFunc(patch.Fields, func(name string, _ schema.FieldPatch) bool { return !reach.isShown(name) })
+	answer := schema.FormActionResult{FormStatePatch: patch}
+	if result != nil {
+		answer.Notification = result.Notification
+		if result.Redirect != "" {
+			answer.Redirect = &result.Redirect
+		}
+	}
+
+	return answer, nil
+}
+
+// reach returns what the user may read and change of the resource's form
+// on operation's page.
+func (pg *resourcePages[U]) reach(ctx context.Context, operation schema.Operation) (reach, error) {
+	inputs, ok := pg.resource.(interface{ formInputs() []bind.Input })
+	if !ok {
+		return reach{operation: operation}, nil
+	}
+	access, err := bind.ResolveAccess(ctx, inputs.formInputs())
+	if err != nil {
+		return reach{}, err
+	}
+
+	return reach{inputs: inputs.formInputs(), access: access, operation: operation}, nil
+}
+
+// formActionStates returns what each of the form's actions that run on the
+// server is for the user on operation's page, by name: an action beside a
+// field that the page doesn't show them is left out, and so is one whose
+// Authorize denies them.
+func (pg *resourcePages[U]) formActionStates(r *web.Request, operation schema.Operation, record any) (map[string]schema.RecordActionState, error) {
+	states := map[string]schema.RecordActionState{}
+	lists, ok := pg.resource.(actionLists)
+	if !ok {
+		return states, nil
+	}
+	reach, err := pg.reach(r, operation)
+	if err != nil {
+		return nil, err
+	}
+	for _, action := range lists.boundFormActions() {
+		if !action.IsServer() || (action.Field != "" && !reach.isShown(action.Field)) {
+			continue
+		}
+		if action.Authorize != nil {
+			allowed, err := isAllowed(action.Authorize(r, record))
+			if err != nil {
+				return nil, err
+			}
+			if !allowed {
+				continue
+			}
+		}
+		states[action.Schema.Name] = schema.RecordActionState{}
+	}
+
+	return states, nil
+}
+
+func (r *Resource[M, U]) formInputs() []bind.Input {
+	return r.inputs
+}
+
+// stateOf returns a form's state as the request binds it, each field's
+// value as its JSON.
+func stateOf(bound map[string]any) (map[string]jsontext.Value, error) {
+	state := make(map[string]jsontext.Value, len(bound))
+	for name, value := range bound {
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			return nil, err
+		}
+		state[name] = encoded
+	}
+
+	return state, nil
+}
+
+// requiresVersion reports whether a run of action carries the record's
+// version as the page showed it.
+func requiresVersion(action *bind.Action) bool {
+	return action.Schema.RequiresVersion != nil && *action.Schema.RequiresVersion
+}
+
+// versionText returns a version as a run sends it back, as text.
+func versionText(version any) string {
+	switch version := version.(type) {
+	case string:
+		return version
+	case float64:
+		return strconv.FormatFloat(version, 'f', -1, 64)
+	default:
+		return fmt.Sprint(version)
+	}
+}
+
+// denialOf splits an authorization check's error into the policy's denial
+// and any other failure.
+func denialOf(err error) (*auth.Denial, error) {
+	if denial, ok := errors.AsType[*auth.Denial](err); ok {
+		return denial, nil
+	}
+
+	return nil, err
+}
+
+// denialMessage returns the words of a denial that the user may read: a
+// 403's own message, but the framework's for a policy that denied with no
+// words of its own.
+func denialMessage(denial *auth.Denial) (string, bool) {
+	if denial.Status != http.StatusForbidden || denial.Message == "" || denial.Message == auth.Allow(false).Error() {
+		return "", false
+	}
+
+	return denial.Message, true
+}
+
+// isSafeURL reports whether a URL action may open location: a relative URL,
+// or one over the web, mail or the phone.
+func isSafeURL(location string) bool {
+	parsed, err := url.Parse(location)
+	if err != nil {
+		return false
+	}
+
+	return parsed.Scheme == "" || slices.Contains([]string{"http", "https", "mailto", "tel"}, strings.ToLower(parsed.Scheme))
+}

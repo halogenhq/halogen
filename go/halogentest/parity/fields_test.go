@@ -241,7 +241,7 @@ func toggleButtons(t testing.TB) []any {
 		formCase("several choices, and a yes or no choice", halogen.OperationCreate,
 			formOf(t, func(p *story) *form.Form {
 				return form.New(
-					form.NewToggleButtons(&p.Channels).Options(form.Option("web", "Website"), form.Option("newsletter", "Newsletter")),
+					form.NewToggleButtons(&p.Channels).Options(form.Option("web", "Website"), form.Option("newsletter", "Newsletter")).Multiple(),
 					form.NewToggleButtons(&p.Sponsored).Boolean(),
 				)
 			}),

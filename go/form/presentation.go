@@ -1,8 +1,10 @@
 package form
 
 import (
+	"context"
 	"errors"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/markdown"
 	"halogenhq.dev/halogen/schema"
 )
@@ -36,6 +38,31 @@ func textOf[T TextOrMarkdown](text T) (words, html string) {
 	}
 
 	return "", ""
+}
+
+// wordsOf returns words as the schema shows them at boot, its message in en
+// for a catalog's label, with the label that a request reads in its locale.
+func wordsOf[T i18n.Words](words T) (string, *i18n.Label) {
+	if label, ok := any(words).(i18n.Label); ok {
+		return label.Message(context.Background()), &label
+	}
+
+	return any(words).(string), nil
+}
+
+// labelledTextOf returns text as words or as HTML, the other one empty, with
+// the label that a request reads in its locale for a catalog's.
+func labelledTextOf[T interface{ TextOrMarkdown | i18n.Label }](text T) (words, html string, label *i18n.Label) {
+	switch text := any(text).(type) {
+	case MarkdownText:
+		return "", text.html, nil
+	case i18n.Label:
+		return text.Message(context.Background()), "", &text
+	case string:
+		return text, "", nil
+	}
+
+	return "", "", nil
 }
 
 // Slot is a short text or an icon beside a field's label or below its
@@ -91,7 +118,7 @@ func (s *Slot) Color(color schema.Color) *Slot {
 type presentation struct {
 	afterLabel     []schema.FieldSlot
 	belowContent   []schema.FieldSlot
-	liveValidation bool
+	liveValidation *bool
 }
 
 // AfterLabel adds a slot after the field's label, such as a short note of
@@ -116,9 +143,18 @@ func (f *field[F]) BelowContent(slot *Slot) F {
 }
 
 // LiveValidation checks the field's value with the panel as the user leaves
-// it, through a precognitive request, rather than when the form submits.
+// it, through a precognitive request, rather than when the form submits,
+// whatever the panel's FormDefaults say.
 func (f *field[F]) LiveValidation() F {
-	f.presentation.liveValidation = true
+	f.presentation.liveValidation = new(true)
+
+	return f.self
+}
+
+// WithoutLiveValidation checks the field's value when the form submits
+// alone, which a panel whose FormDefaults have LiveValidation changes.
+func (f *field[F]) WithoutLiveValidation() F {
+	f.presentation.liveValidation = new(false)
 
 	return f.self
 }
@@ -127,7 +163,7 @@ func (f *field[F]) LiveValidation() F {
 func (p presentation) apply(base *schema.FieldBase) {
 	base.AfterLabel = p.afterLabel
 	base.BelowContent = p.belowContent
-	if p.liveValidation {
+	if p.liveValidation != nil && *p.liveValidation {
 		base.LiveValidation = new(true)
 	}
 }

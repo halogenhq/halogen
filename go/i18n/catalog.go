@@ -136,3 +136,33 @@ func (c *Catalog[K]) find(locale string) (string, bool) {
 
 	return "", false
 }
+
+// Label returns key's message as words that a builder shows, such as a
+// field's label, which reads in the locale of each request that shows it:
+//
+//	form.NewTextInput(&p.Title).Label(forge.Label(ForgeTitle))
+func (c *Catalog[K]) Label(key K) Label {
+	return Label{key: string(key), message: func(ctx context.Context) string { return c.Message(ctx, key) }}
+}
+
+// Label is a catalog's message that a builder shows, in the request's
+// locale, which a Catalog's Label gives.
+type Label struct {
+	key     string
+	message func(ctx context.Context) string
+}
+
+// Message returns the label's message in the locale of ctx.
+func (l Label) Message(ctx context.Context) string {
+	if l.message == nil {
+		return l.key
+	}
+
+	return l.message(ctx)
+}
+
+// Words is what a builder shows as a label or a placeholder: words, the same
+// in every locale, or a catalog's Label.
+type Words interface {
+	string | Label
+}

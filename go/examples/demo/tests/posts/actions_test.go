@@ -1,0 +1,107 @@
+package posts
+
+import (
+	"context"
+	"testing"
+
+	"go.laravel.com/eventtest"
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
+
+	"demo/models"
+	"demo/tests"
+)
+
+func TestAnEditorPublishesTheDraftAsTheirPageShowedIt(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	events := eventtest.New(client)
+
+	page := editor.Get("/admin/forge/posts/5/edit").AssertOK()
+	state := halogentest.AssertRecordActionVisible(t, page, "", "publish")
+	if state.Version == nil || state.Version.String() != "0" {
+		t.Fatalf("Publish carries the version %v, not the page's", state.Version)
+	}
+	halogentest.AssertRecordActionURL(t, page, "", "view", "/admin/forge/posts/5")
+
+	// A save since the page opened moves the post's version: the run
+	// publishes nothing.
+	editor.WithoutRedirects().PatchJSON("/admin/forge/posts/5", map[string]any{"title": "TypeScript 6, in practice"}).AssertFound()
+	halogentest.CallActionAsShown(editor.WithoutRedirects(), "/admin/forge/posts/5", "publish", *state.Version, nil).AssertFound()
+	if post := postWithID(t, ctx, 5); post.Published {
+		t.Fatal("a run from a version that a save overtook published the post")
+	}
+
+	state = halogentest.AssertRecordActionVisible(t, editor.Get("/admin/forge/posts/5/edit").AssertOK(), "", "publish")
+	halogentest.CallActionAsShown(editor.WithoutRedirects(), "/admin/forge/posts/5", "publish", *state.Version, nil).AssertFound()
+	if post := postWithID(t, ctx, 5); !post.Published || post.Stage != models.StageReady {
+		t.Fatalf("the run left the post %+v", post)
+	}
+	halogentest.AssertActionEvent(t, events, func(e halogen.ActionRan) bool { return e.Action == "publish" && e.Key == "5" })
+	halogentest.AssertRecordActionHidden(t, editor.Get("/admin/forge/posts/5/edit").AssertOK(), "", "publish")
+}
+
+func TestTheRowsOfferPublishToThoseWhoMayPublish(t *testing.T) {
+	client := tests.New(t)
+	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
+
+	// Post 2 is the contributor's draft, which an editor publishes.
+	contributor := actAs(client.Client.NewBrowser(), "contributor").Get("/admin/forge/posts?search=Laravel").AssertOK()
+	halogentest.AssertRecordActionHidden(t, contributor, "2", "publish")
+	halogentest.AssertBulkActionNotAllowed(t, contributor, "2", "publish-selected")
+	halogentest.AssertRecordActionEnabled(t, contributor, "2", "edit")
+
+	editor := actAs(client.Client.NewBrowser(), "editor").Get("/admin/forge/posts?search=Laravel").AssertOK()
+	halogentest.AssertRecordActionEnabled(t, editor, "2", "publish")
+	halogentest.AssertBulkActionAllowed(t, editor, "2", "publish-selected")
+}
+
+func TestPublishSelectedRunsOnTheReadyPostsAlone(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	events := eventtest.New(client)
+
+	halogentest.CallBulkAction(editor.WithoutRedirects(), "/admin/forge/posts", "publish-selected", []string{"1", "2", "4"}, nil).AssertFound()
+	page := editor.Get("/admin/forge/posts").AssertOK()
+	halogentest.AssertOutcome(t, page, "1", schema.OutcomeRejected)
+	if skipped := halogentest.AssertOutcome(t, page, "2", schema.OutcomeRejected); skipped.Reason == nil || *skipped.Reason != "not ready" {
+		t.Errorf("the draft was skipped for %v", skipped.Reason)
+	}
+	halogentest.AssertOutcome(t, page, "4", schema.OutcomeSucceeded)
+	halogentest.AssertActionEvent(t, events, func(e halogen.BulkActionRan) bool { return e.Key == "4" })
+	if post := postWithID(t, ctx, 2); post.Published {
+		t.Error("the run published a draft")
+	}
+}
+
+func TestPublishAtLeavesOutTheSecondsAsThePanelsPickersDo(t *testing.T) {
+	client := tests.New(t)
+	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+
+	for _, item := range editor.Get("/admin/forge/posts/5/edit").AssertOK().Prop[[]map[string]any]("headerActions") {
+		if item["name"] != "publish" {
+			continue
+		}
+		picker := item["schema"].([]any)[0].(map[string]any)
+		if picker["component"] != "DateTimePicker" || picker["withoutSeconds"] != true {
+			t.Errorf("Publish's modal picks %v", picker)
+		}
+		return
+	}
+	t.Fatal("the edit page offers no Publish")
+}
+
+func postWithID(t *testing.T, ctx context.Context, id int64) models.Post {
+	t.Helper()
+	post, err := model.Query[models.Post]().WhereEq("id", id).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return post
+}

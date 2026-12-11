@@ -47,6 +47,45 @@
 // with its frozen file, with the values of the case's "go" override in place, and validates each
 // part of each case it builds, as [CorpusParts] lists them, against the contract.
 //
+// # Lists
+//
+// [AssertCanSeeTableRecords], [AssertCanNotSeeTableRecords], [AssertCountTableRecords],
+// [AssertTableColumnExists] and [AssertTableFilterExists] read a resource's list page, a full
+// visit or an Inertia one, check its props against the contract, and assert the records that its
+// table shows by route key, how many it matches, and its columns and filters by name:
+//
+//	list := editor.Get("/admin/forge/posts?filter[stage]=draft").AssertOK()
+//	halogentest.AssertCanSeeTableRecords(t, list, 58, 2)
+//	halogentest.AssertTableFilterExists(t, list, "stage")
+//
+// # Pages
+//
+// [AssertRecordAllowed] and [AssertRecordForbidden] read the abilities that a list grants each
+// record, [AssertBulkActionVisible] and [AssertBulkActionHidden] its toolbar's actions, and
+// [AssertHeaderActionVisible], [AssertHeaderActionHidden] and [AssertActionHasLabel] the header's
+// actions of a list, an edit page or a View page. [AssertNotified], [AssertNotNotified] and
+// [AssertActionHalted] read the toasts that the page that followed a write or an action's run
+// shows:
+//
+//	page := editor.Get("/admin/forge/posts/5/edit").AssertOK()
+//	halogentest.AssertHeaderActionVisible(t, page, "publish")
+//	halogentest.AssertNotified(t, editor.Get("/admin/forge/posts"), halogen.StatusSuccess, "Saved.")
+//
+// # Relation managers
+//
+// [NewRelationManager] names a relation manager by its record's page and its relation, and sends
+// the requests that its tab, its modals and its actions send: [RelationManager.Page] and
+// [RelationManager.Reload] read its table, [RelationManager.Store], [RelationManager.Update] and
+// [RelationManager.Link] write, and [RelationManager.Linkable] lists what a link action offers.
+// [ReadRelationManager] reads its table from the page and asserts its records, their abilities
+// and its actions:
+//
+//	posts := halogentest.NewRelationManager("/admin/forge/staff/3", "posts")
+//	posts.Store(author, map[string]any{"title": "Rust in 2027"}).AssertFound()
+//	halogentest.ReadRelationManager(t, posts.Page(author), "posts").
+//		AssertCanSeeRecords(61).
+//		AssertRecordActionVisible(61, "publish")
+//
 // # Events
 //
 // A panel dispatches a write event for each record that it creates, saves or deletes, and a

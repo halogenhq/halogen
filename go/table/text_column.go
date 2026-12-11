@@ -55,6 +55,24 @@ func NewTextColumn[V any](field *V) *TextColumn {
 	return c
 }
 
+// NewRelationshipTextColumn returns a column that shows column, a column of
+// the record that relation, a pointer to the probe's field of a
+// relationship, relates to each record, or nothing when it relates none:
+//
+//	table.NewRelationshipTextColumn(&p.Author, "name")
+//
+// The column is named after the relationship and the column, author__name.
+// The list sorts and searches it through a belongs_to relationship, with
+// the records that relate none last in both directions, unless it pages by
+// cursor.
+func NewRelationshipTextColumn[R any](relation **R, column string) *TextColumn {
+	c := &TextColumn{}
+	c.column = newColumn(c, relation)
+	c.kind, c.relatedColumn = kindRelated, column
+
+	return c
+}
+
 // NewCountTextColumn returns a column that shows how many records relation,
 // a pointer to the probe's field of a relationship, relates to each record:
 //
@@ -71,7 +89,89 @@ func NewTextColumn[V any](field *V) *TextColumn {
 func NewCountTextColumn[R any](relation *R) *TextColumn {
 	c := &TextColumn{}
 	c.column = newColumn(c, relation)
-	c.counted = true
+	c.kind = kindCount
+
+	return c
+}
+
+// NewExistsTextColumn returns a column that shows whether relation, a
+// pointer to the probe's field of a relationship, relates any record to
+// each record, as Yes or No in the viewer's language. The column is named
+// after the relationship and _exists, comments_exists, which the model holds
+// in its field tagged model:"exists=comments":
+//
+//	CommentsExists *bool `json:"comments_exists,omitzero" model:"exists=comments"`
+//
+// [NewExistsIconColumn] shows it as a check or a cross.
+func NewExistsTextColumn[R any](relation *R) *TextColumn {
+	c := &TextColumn{}
+	c.column = newColumn(c, relation)
+	c.kind = kindExists
+
+	return c
+}
+
+// NewSumTextColumn returns a column that shows the sum of column over the
+// records that relation, a pointer to the probe's field of a relationship,
+// relates to each record, which is 0 when there are none. The column is
+// named after the relationship, _sum_ and the column, comments_sum_votes,
+// which the model holds in its field tagged model:"sum=comments.votes":
+//
+//	CommentsSumVotes *int64 `json:"comments_sum_votes,omitzero" model:"sum=comments.votes"`
+func NewSumTextColumn[R any](relation *R, column string) *TextColumn {
+	c := &TextColumn{}
+	c.column = newColumn(c, relation)
+	c.kind, c.relatedColumn = kindSum, column
+
+	return c
+}
+
+// NewAvgTextColumn returns a column that shows the average of column over
+// the records that relation, a pointer to the probe's field of a
+// relationship, relates to each record, or nothing when none has a value.
+// The column is named after the relationship, _avg_ and the column,
+// comments_avg_rating, which the model holds in its field tagged
+// model:"avg=comments.rating":
+//
+//	CommentsAvgRating *float64 `json:"comments_avg_rating,omitzero" model:"avg=comments.rating"`
+func NewAvgTextColumn[R any](relation *R, column string) *TextColumn {
+	c := &TextColumn{}
+	c.column = newColumn(c, relation)
+	c.kind, c.relatedColumn = kindAvg, column
+
+	return c
+}
+
+// NewComputedTextColumn returns a column named name that shows what state
+// computes from each record, which the list sorts by the columns that
+// SortableBy names and searches through those that SearchableBy names:
+//
+//	table.NewComputedTextColumn("words", func(p *models.Post) any { return wordCount(p.Content) })
+//
+// A value that doesn't encode as JSON shows nothing.
+func NewComputedTextColumn[M any](name string, state func(record *M) any) *TextColumn {
+	c := &TextColumn{}
+	c.column = newColumn[*TextColumn](c, nil)
+	c.kind, c.name, c.model = kindComputed, name, reflect.TypeFor[M]()
+	c.state = func(record any) any { return state(record.(*M)) }
+
+	return c
+}
+
+// SortableBy lets a computed column's header sort the table by it, which
+// orders the records by the model's columns of fields, pointers to fields
+// of the probe, in turn.
+func (c *TextColumn) SortableBy(fields ...any) *TextColumn {
+	c.sortableBy(fields)
+
+	return c
+}
+
+// SearchableBy makes the table's search look in a computed column through
+// the model's columns of fields, pointers to fields of the probe, that it
+// is computed from, such as a name from the first and the last name.
+func (c *TextColumn) SearchableBy(fields ...any) *TextColumn {
+	c.searchableBy(fields)
 
 	return c
 }
@@ -251,10 +351,11 @@ func (c *TextColumn) Default(value any) *TextColumn {
 }
 
 func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
-	field, base, counts, err := c.resolve(probe)
+	shown, base, err := c.resolve(probe)
 	if err != nil {
 		return bound{}, err
 	}
+	field := shown.field
 	var problems []error
 	text := &schema.TextColumn{
 		ColumnBase: base,
@@ -273,7 +374,7 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 			text.Description = new(description.Column)
 		}
 	}
-	if c.format != "" && !isMoment(field.Type) {
+	if c.format != "" && c.kind != kindComputed && !isMoment(field.Type) {
 		problems = append(problems, fmt.Errorf("the %s column shows a %s as a date, which only a time.Time or a date.Date column holds", field.Column, field.Type))
 	}
 	if c.timezone != "" {
@@ -326,7 +427,7 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 		text.Default = encoded
 	}
 
-	return bound{base: &text.ColumnBase, badge: c.badge, count: counts, builtin: schema.BuiltinColumn{TextColumn: text}}, errors.Join(problems...)
+	return bound{base: &text.ColumnBase, text: true, badge: c.badge, label: c.labelKey, source: shown, builtin: schema.BuiltinColumn{TextColumn: text}}, errors.Join(problems...)
 }
 
 // checkTimezone returns the problem of the column's time zone over field.

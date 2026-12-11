@@ -32,11 +32,13 @@ var vi []byte
 // the panel speaks the staff member's language, or else the browser's, and
 // shows times on Hanoi's clock, or on that of a staff member who works away
 // from it. Every write commits whole, with its hooks and its events, or not
-// at all.
+// at all. Posts are scheduled to the minute, so its pickers leave out the
+// seconds.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel()).
 		Renderer(react.New()).
 		DatabaseTransactions().
+		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
 		UserNameFunc(func(u *models.User) string { return u.Name + " (" + u.Role.Label() + ")" }).
 		Tenant[models.Publication]().
 		Timezone("Asia/Ho_Chi_Minh").
@@ -48,7 +50,7 @@ func Panel() *halogen.Panel[models.User] {
 		}).
 		Translations("vi", vi).
 		LocaleFunc(locale).
-		Resources(Posts(), Categories(), Tags())
+		Resources(Posts(), Categories(), Tags(), Staff())
 }
 
 // locale returns the staff member's language, or else a guest's browser's

@@ -20,6 +20,7 @@ import (
 // separator.
 type TagsInput struct {
 	field[*TagsInput]
+	textCleaning[*TagsInput]
 
 	separator              string
 	separated              bool
@@ -44,6 +45,7 @@ type TagsInput struct {
 func NewTagsInput[V any](field *V) *TagsInput {
 	t := &TagsInput{processing: maxItemsForProcessing}
 	t.field = newField(t, field)
+	t.textCleaning = textCleaning[*TagsInput]{self: t}
 
 	return t
 }
@@ -221,6 +223,7 @@ func (t *TagsInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	setFlags(map[**bool]bool{&tags.Reorderable: t.reorderable, &tags.ReorderableWithButtons: t.reorderableWithButtons})
 	input := resolved.input
 	input.Wire = reflect.TypeFor[[]string]()
+	input.Clean = t.cleaner(false, false)
 	input.Dehydrate = t.dehydrate
 	if t.separated {
 		input.Format = t.format
@@ -230,13 +233,14 @@ func (t *TagsInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	return component, []bind.Input{input}, err
 }
 
-// dehydrate writes the tags, trimmed and without the empty ones, to
-// column: as the list, or joined by the separator, null for none in a
-// nullable text column.
+// dehydrate writes the tags, which each tag's cleaning trimmed unless the
+// field keeps their whitespace, without the empty ones, to column: as the
+// list, or joined by the separator, null for none in a nullable text
+// column.
 func (t *TagsInput) dehydrate(wire, column reflect.Value) error {
 	var tags []string
 	for _, tag := range wire.Interface().([]string) {
-		if tag = strings.TrimSpace(tag); tag != "" {
+		if tag != "" {
 			tags = append(tags, tag)
 		}
 	}

@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/validation"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -34,17 +35,22 @@ type field[F any] struct {
 	column func(probe *bind.Probe) (bind.Field, error)
 
 	label               string
+	labelKey            *i18n.Label
 	required            bool
 	requiredOn          []halogen.Operation
 	disabled            bool
 	disabledOn          []halogen.Operation
 	hiddenOn            []halogen.Operation
+	visibleOn           []halogen.Operation
 	readOnly            bool
 	placeholder         string
+	placeholderKey      *i18n.Label
 	helperText          string
 	helperTextHTML      string
+	helperTextKey       *i18n.Label
 	hint                string
 	hintHTML            string
+	hintKey             *i18n.Label
 	hintIcon            schema.Icon
 	hintColor           schema.Color
 	hintIconTooltip     string
@@ -78,8 +84,10 @@ type field[F any] struct {
 	visibleFor        func(ctx context.Context) (bool, error)
 	editableFor       func(ctx context.Context) (bool, error)
 	presentation      presentation
+	actions           fieldActions
 	live              live
 	afterStateUpdated func(ctx context.Context, state *State) error
+	hooks             stateHooks
 	problems          []error
 }
 
@@ -88,9 +96,12 @@ func newField[F any](self F, ptr any) field[F] {
 }
 
 // Label sets the field's label in place of the one its column's name gives,
-// "Created at" for created_at.
-func (f *field[F]) Label(label string) F {
-	f.label = label
+// "Created at" for created_at: words, or a catalog's label, which reads in
+// the request's locale:
+//
+//	form.NewTextInput(&p.Title).Label(portal.Label(PortalTitle))
+func (f *field[F]) Label[T i18n.Words](label T) F {
+	f.label, f.labelKey = wordsOf(label)
 
 	return f.self
 }
@@ -164,6 +175,14 @@ func (f *field[F]) HiddenOn(operations ...halogen.Operation) F {
 	return f.self
 }
 
+// VisibleOn shows the field on the pages of operations alone, and hides it
+// on the others, as HiddenOn does. Each call adds to the earlier ones.
+func (f *field[F]) VisibleOn(operations ...halogen.Operation) F {
+	f.visibleOn = appendNew(f.visibleOn, operations...)
+
+	return f.self
+}
+
 // HiddenWhen hides the field while expression holds over the form's values.
 // A hidden field submits nothing, unless it is DehydratedWhenHidden.
 func (f *field[F]) HiddenWhen(expression *Expression) F {
@@ -206,7 +225,7 @@ func (f *field[F]) ReadOnly() F {
 //
 //	form.NewTextInput(&p.Fee).VisibleFor(policies.ViewFee)
 func (f *field[F]) VisibleFor[U any](ability func() auth.Ability[U]) F {
-	f.visibleFor = func(ctx context.Context) (bool, error) { return auth.Can(ctx, ability()) }
+	f.visibleFor = allows(ability)
 
 	return f.self
 }
@@ -215,31 +234,34 @@ func (f *field[F]) VisibleFor[U any](ability func() auth.Ability[U]) F {
 // VisibleFor lets them see it. Any other user sees it read-only, and the
 // panel neither validates nor writes it.
 func (f *field[F]) EditableFor[U any](ability func() auth.Ability[U]) F {
-	f.editableFor = func(ctx context.Context) (bool, error) { return auth.Can(ctx, ability()) }
+	f.editableFor = allows(ability)
 
 	return f.self
 }
 
-// Placeholder sets the text that the empty field shows.
-func (f *field[F]) Placeholder(placeholder string) F {
-	f.placeholder = placeholder
+// Placeholder sets the text that the empty field shows: words, or a
+// catalog's label, which reads in the request's locale.
+func (f *field[F]) Placeholder[T i18n.Words](placeholder T) F {
+	f.placeholder, f.placeholderKey = wordsOf(placeholder)
 
 	return f.self
 }
 
 // HelperText sets the text below the field that says what it holds, as
-// words or as form.Markdown:
+// words, as form.Markdown, or as a catalog's label, which reads in the
+// request's locale:
 //
 //	form.NewTextInput(&p.Title).HelperText(form.Markdown("Read [the style guide](https://theforge.test/style)."))
-func (f *field[F]) HelperText[T TextOrMarkdown](text T) F {
-	f.helperText, f.helperTextHTML = textOf(text)
+func (f *field[F]) HelperText[T interface{ TextOrMarkdown | i18n.Label }](text T) F {
+	f.helperText, f.helperTextHTML, f.helperTextKey = labelledTextOf(text)
 
 	return f.self
 }
 
-// Hint sets a short note beside the label, as words or as form.Markdown.
-func (f *field[F]) Hint[T TextOrMarkdown](hint T) F {
-	f.hint, f.hintHTML = textOf(hint)
+// Hint sets a short note beside the label, as words, as form.Markdown, or as
+// a catalog's label, which reads in the request's locale.
+func (f *field[F]) Hint[T interface{ TextOrMarkdown | i18n.Label }](hint T) F {
+	f.hint, f.hintHTML, f.hintKey = labelledTextOf(hint)
 
 	return f.self
 }
@@ -306,6 +328,16 @@ func (f *field[F]) ColumnSpan(columns int) F {
 // ColumnSpanFull spans every column of the form's grid.
 func (f *field[F]) ColumnSpanFull() F {
 	f.columnSpan = &schema.Responsive[schema.ColumnSpan]{Default: new(schema.ColumnSpanFull)}
+
+	return f.self
+}
+
+// ResponsiveColumnSpan spans columns of the form's grid by the container's
+// size, as ColumnSpan does at every size:
+//
+//	field.ResponsiveColumnSpan(schema.NewResponsive(schema.NewColumnSpan(1)).From(schema.ContainerSizeLG, schema.NewColumnSpan(2)))
+func (f *field[F]) ResponsiveColumnSpan(span schema.Responsive[schema.ColumnSpan]) F {
+	f.columnSpan = &span
 
 	return f.self
 }
@@ -409,6 +441,7 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 	if label == "" {
 		label = column.Label()
 	}
+	hiddenOn := f.hiddenOnAll()
 	required := f.required || (len(f.requiredOn) > 0 && !slices.ContainsFunc(operations, func(operation halogen.Operation) bool {
 		return !slices.Contains(f.requiredOn, operation)
 	}))
@@ -419,7 +452,7 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		Name:        column.Column,
 		Label:       label,
 		Required:    required,
-		HiddenOn:    f.hiddenOn,
+		HiddenOn:    hiddenOn,
 		ColumnSpan:  f.columnSpan,
 		ColumnStart: f.columnStart,
 		ColumnOrder: f.columnOrder,
@@ -526,12 +559,15 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		rules = append(rules, rule)
 	}
 	f.presentation.apply(&base)
+	if err := f.actions.apply(probe, column.Column, &base); err != nil {
+		problems = append(problems, err)
+	}
 	base.Live = f.live.wire(f.afterStateUpdated != nil)
 	requiredOn := f.requiredOn
 	if f.required {
 		requiredOn = operations
 	}
-	unwritten := slices.Concat(f.hiddenOn, f.disabledOn)
+	unwritten := slices.Concat(hiddenOn, f.disabledOn)
 	if f.disabled || f.readOnly {
 		unwritten = operations
 	}
@@ -546,7 +582,7 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		Rules:        rules,
 		Messages:     f.messages,
 		RequiredOn:   requiredOn,
-		HiddenOn:     f.hiddenOn,
+		HiddenOn:     hiddenOn,
 		Unwritten:    unwritten,
 		Conditions:   conditions,
 		Default:      base.Default,
@@ -559,6 +595,19 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 	}
 
 	return resolved{field: column, base: base, input: input}, errors.Join(problems...)
+}
+
+// hiddenOnAll returns the operations whose pages hide the field, by its
+// HiddenOn and its VisibleOn, in the order of operations.
+func (f *field[F]) hiddenOnAll() []halogen.Operation {
+	var hidden []halogen.Operation
+	for _, operation := range operations {
+		if slices.Contains(f.hiddenOn, operation) || (len(f.visibleOn) > 0 && !slices.Contains(f.visibleOn, operation)) {
+			hidden = append(hidden, operation)
+		}
+	}
+
+	return hidden
 }
 
 // attributeOf returns the name that a field's validation messages give it by

@@ -17,6 +17,10 @@ type Category struct {
 	Slug      string    `json:"slug"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+
+	Parent        *Category `json:"parent,omitzero" model:"belongs_to,foreign_key=parent_id"`
+	Products      []Product `json:"products,omitzero" model:"has_many"`
+	ProductsCount *int64    `json:"products_count,omitzero" model:"count"`
 }
 
 // ProductStatus is whether a product is on sale.
@@ -105,6 +109,16 @@ type Product struct {
 	// StructuredData is the JSON-LD that the store page adds to the
 	// product's own for search engines.
 	StructuredData *string `json:"structured_data"`
+	// SalePrice is the price while the product is on sale, from SaleStartsAt
+	// to SaleEndsAt.
+	SalePrice    *numeric.Decimal `json:"sale_price"`
+	SaleStartsAt *time.Time       `json:"sale_starts_at"`
+	SaleEndsAt   *time.Time       `json:"sale_ends_at"`
+	// Manual is the path of the product's manual, a PDF on the public disk,
+	// and ManualName the name its file had when it was uploaded, which the
+	// store downloads it under.
+	Manual     *string `json:"manual"`
+	ManualName *string `json:"manual_name"`
 
 	Category *Category `json:"category,omitzero" model:"belongs_to"`
 	Tags     []Tag     `json:"tags,omitzero" model:"belongs_to_many"`

@@ -4,9 +4,11 @@ import (
 	"cmp"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 )
 
 // Relation is a model's relationship that a builder named by a pointer to
@@ -22,8 +24,17 @@ type Relation struct {
 	Related reflect.Type
 	// ForeignKey is a belongs-to relationship's column of the probe's model,
 	// which holds the related record's key: the tag's foreign_key, or the
-	// relationship's name and _id.
+	// relationship's name and _id. Of a has-one or has-many relationship, it
+	// is the related model's column that holds the probe's record's local
+	// key: the tag's foreign_key, or the probe's model's name and _id.
 	ForeignKey string
+	// OwnerKey is a belongs-to relationship's column of the related model
+	// that the foreign key holds: the tag's owner_key, or its key's column.
+	OwnerKey string
+	// LocalKey is a has-one or has-many relationship's column of the probe's
+	// model that the related records' foreign key holds: the tag's
+	// local_key, or its key's column.
+	LocalKey string
 	// FieldName is the relationship's field of the model, such as Author.
 	FieldName string
 	// Index is the relationship's field's index path in the model.
@@ -56,14 +67,32 @@ func (p *Probe) Relation(ptr any) (Relation, error) {
 		for relation.Related.Kind() == reflect.Pointer || relation.Related.Kind() == reflect.Slice {
 			relation.Related = relation.Related.Elem()
 		}
-		if kind == "belongs_to" {
-			var foreignKey string
-			for option := range strings.SplitSeq(options, ",") {
-				if key, value, _ := strings.Cut(option, "="); key == "foreign_key" {
-					foreignKey = value
+		tagged := map[string]string{}
+		for option := range strings.SplitSeq(options, ",") {
+			key, value, _ := strings.Cut(option, "=")
+			tagged[key] = value
+		}
+		switch kind {
+		case "belongs_to":
+			relation.ForeignKey = cmp.Or(tagged["foreign_key"], relation.Name+"_id")
+			relation.OwnerKey = tagged["owner_key"]
+			if relation.OwnerKey == "" {
+				key, err := KeyColumn(relation.Related)
+				if err != nil {
+					return Relation{}, err
 				}
+				relation.OwnerKey = key
 			}
-			relation.ForeignKey = cmp.Or(foreignKey, relation.Name+"_id")
+		case "has_one", "has_many":
+			relation.ForeignKey = cmp.Or(tagged["foreign_key"], db.ColumnName(model.Name())+"_id")
+			relation.LocalKey = tagged["local_key"]
+			if relation.LocalKey == "" {
+				key, err := KeyColumn(model)
+				if err != nil {
+					return Relation{}, err
+				}
+				relation.LocalKey = key
+			}
 		}
 		if name := jsonName(model, field.Index); name != relation.Name {
 			return Relation{}, fmt.Errorf("%s's %s relationship is %q in JSON: tag it json:\"%s,omitzero\", the name its fields use", p.Model(), relation.Name, name, relation.Name)
@@ -97,4 +126,96 @@ func (p *Probe) Count(relation Relation) (Field, error) {
 	}
 
 	return Field{}, fmt.Errorf("%s has no field for the count of its %s: add %sCount *int64 `json:\"%s,omitzero\" model:\"count\"`", p.Model(), relation.Name, relation.FieldName, name)
+}
+
+// Aggregate returns the attribute that holds fn, an aggregate of the
+// records that relation relates to each record, of the related model's
+// column, which Laravel for Go's WithExists, WithSum and WithAvg load into
+// the model's field tagged model:"fn=relation.column", or model:"exists=
+// relation" for exists. Its name is the relationship's, then fn, then the
+// column: author_exists, comments_sum_votes. It fails when the model has no
+// such field, naming the field to add.
+func (p *Probe) Aggregate(relation Relation, fn, column string) (Field, error) {
+	model := p.value.Elem().Type()
+	tag, name := fn+"="+relation.Name, relation.Name+"_"+fn
+	if column != "" {
+		tag, name = tag+"."+column, name+"_"+column
+	}
+	for _, field := range reflect.VisibleFields(model) {
+		if kind, _, _ := strings.Cut(field.Tag.Get("model"), ","); kind != tag {
+			continue
+		}
+		if json := jsonName(model, field.Index); json != name {
+			return Field{}, fmt.Errorf("%s.%s is %q in JSON: tag it json:\"%s,omitzero\", the name its column uses", p.Model(), field.Name, json, name)
+		}
+
+		return Field{Column: name, Index: field.Index, Type: field.Type}, nil
+	}
+	kind := map[string]string{"exists": "*bool", "sum": "*int64", "avg": "*float64"}[fn]
+
+	return Field{}, fmt.Errorf("%s has no field for the %s of its %s: add %s %s `json:\"%s,omitzero\" model:\"%s\"`", p.Model(), fn, relation.Name, fieldName(name), kind, name, tag)
+}
+
+// fieldName returns the Go field name of a column, AuthorSumID for
+// author_sum_id.
+func fieldName(column string) string {
+	var name strings.Builder
+	for word := range strings.SplitSeq(column, "_") {
+		if word == "id" {
+			name.WriteString("ID")
+			continue
+		}
+		if word != "" {
+			name.WriteString(strings.ToUpper(word[:1]) + word[1:])
+		}
+	}
+
+	return name.String()
+}
+
+// KeyColumn returns the column of the key of the model t.
+func KeyColumn(t reflect.Type) (string, error) {
+	key, err := model.KeyField(t)
+	if err != nil {
+		return "", err
+	}
+	for _, field := range db.Fields(t) {
+		if slices.Equal(field.Index, key.Index) {
+			return field.Column, nil
+		}
+	}
+
+	return "", fmt.Errorf("%s's ID is no column", t.Name())
+}
+
+// TableOf returns the table of the model t, as Laravel for Go names it: its
+// TableName, or its name in snake case and in the plural.
+func TableOf(t reflect.Type) string {
+	if named, ok := reflect.New(t).Interface().(interface{ TableName() string }); ok {
+		return named.TableName()
+	}
+
+	return db.TableName(t.Name())
+}
+
+// Table returns the table of the probe's model.
+func (p *Probe) Table() string {
+	return TableOf(p.value.Elem().Type())
+}
+
+// ColumnOf returns the column named column of the model t, which must be
+// named so in JSON too, as the list reads a related record's attributes.
+func ColumnOf(t reflect.Type, column string) (Field, error) {
+	for _, field := range db.Fields(t) {
+		if field.Column != column {
+			continue
+		}
+		if name := jsonName(t, field.Index); name != column {
+			return Field{}, fmt.Errorf("%s's %s column is %q in JSON: tag it json:%q", t.Name(), column, name, column)
+		}
+
+		return Field{Column: column, Index: field.Index, Type: t.FieldByIndex(field.Index).Type}, nil
+	}
+
+	return Field{}, fmt.Errorf("%s has no %s column", t.Name(), column)
 }

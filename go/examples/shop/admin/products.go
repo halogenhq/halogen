@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"go.laravel.com/model"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -59,6 +61,12 @@ func Products() *halogen.Resource[models.Product, models.User] {
 							Suffix("units").
 							HelperText("Reordered below 10 units."),
 					),
+					form.NewSection("Sale").Columns(2).Schema(
+						form.NewTextInput(&p.SalePrice).Prefix("$").MinValue(0),
+						form.NewDateRangePicker(&p.SaleStartsAt, &p.SaleEndsAt).
+							Label("Runs").
+							MinutesStep(15),
+					),
 					form.NewSection("Search engines").Collapsible().Schema(
 						form.NewCodeEditor(&p.StructuredData).
 							Label("Structured data").
@@ -70,8 +78,8 @@ func Products() *halogen.Resource[models.Product, models.User] {
 					form.NewSection("Status").Schema(
 						form.NewToggleButtons(&p.Status).
 							EnumOptions(models.ProductStatuses...).
-							Colors(statusButtonColors()).
-							Icons(statusIcons()).
+							Colors(statusButtonColors(models.ProductStatuses)).
+							Icons(statusIcons(models.ProductStatuses)).
 							Default(models.ProductStatusDraft).
 							Grouped().
 							HiddenLabel(),
@@ -91,66 +99,19 @@ func Products() *halogen.Resource[models.Product, models.User] {
 				table.NewTextColumn(&p.Stock).Numeric(0).Sortable(),
 				table.NewTextColumn(&p.Status).
 					Badge().
-					Labels(statusLabels()...).
-					Colors(statusColors()...).
+					Labels(statusLabels(models.ProductStatuses)...).
+					Colors(statusColors(models.ProductStatuses)...).
 					Sortable(),
 			).Filters(
-				table.NewSelectFilter(&p.Status).Options(statusOptions()...),
+				table.NewSelectFilter(&p.Status).Options(statusOptions(models.ProductStatuses)...),
 				table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category"),
+				// The products to reorder, below 10 units.
+				table.NewQueryFilter("low_stock").
+					Label("Low stock").
+					Toggle().
+					QueryFunc(func(query *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
+						return query.WhereLt("stock", 10)
+					}),
 			)
 		})
-}
-
-// statusOptions are a product's statuses as a filter offers them.
-func statusOptions() []schema.SelectOption {
-	var options []schema.SelectOption
-	for _, status := range models.ProductStatuses {
-		options = append(options, form.Option(string(status), status.Label()))
-	}
-
-	return options
-}
-
-// statusLabels are the labels of a product's statuses, as its list shows
-// them.
-func statusLabels() []schema.ValueLabel {
-	var labels []schema.ValueLabel
-	for _, status := range models.ProductStatuses {
-		labels = append(labels, table.ValueLabel(status, status.Label()))
-	}
-
-	return labels
-}
-
-// statusColors are the colors of a product's statuses, as its list shows
-// them.
-func statusColors() []schema.ValueColor {
-	var colors []schema.ValueColor
-	for _, status := range models.ProductStatuses {
-		colors = append(colors, table.ValueColor(status, status.Color()))
-	}
-
-	return colors
-}
-
-// statusButtonColors are the colors of a product's statuses by their
-// values, as its status buttons show the chosen one.
-func statusButtonColors() map[string]schema.Color {
-	colors := map[string]schema.Color{}
-	for _, status := range models.ProductStatuses {
-		colors[string(status)] = status.Color()
-	}
-
-	return colors
-}
-
-// statusIcons are the icons of a product's statuses by their values, as its
-// status buttons show them.
-func statusIcons() map[string]schema.Icon {
-	icons := map[string]schema.Icon{}
-	for _, status := range models.ProductStatuses {
-		icons[string(status)] = status.Icon()
-	}
-
-	return icons
 }

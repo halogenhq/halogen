@@ -1,6 +1,7 @@
 package parity
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -54,6 +55,11 @@ type post struct {
 	Category    *string           `json:"category"`
 	AuthorID    int64             `json:"author_id"`
 	Author      *staff            `json:"author,omitzero" model:"belongs_to"`
+	// The aggregates of the author that the tables' relationship columns
+	// show, where Laravel for Go loads them.
+	AuthorCount  *int64 `json:"author_count,omitzero" model:"count"`
+	AuthorSumID  *int64 `json:"author_sum_id,omitzero" model:"sum=author.id"`
+	AuthorExists *bool  `json:"author_exists,omitzero" model:"exists=author"`
 }
 
 func (s staff) AuthIdentifier() string    { return "" }
@@ -69,13 +75,25 @@ type HTTPLogEntry struct {
 	Path string `json:"path"`
 }
 
+// allowAll is the policy of a case's resource, which lets every user do
+// everything, since a resource refuses to boot without a complete policy.
+func allowAll[M any]() halogen.Policy[M, staff] {
+	everyone := func() auth.Ability[staff] { return func(context.Context, *staff) error { return nil } }
+	each := func(*M) auth.Ability[staff] { return everyone() }
+
+	return halogen.Policy[M, staff]{ViewAny: everyone, Create: everyone, Update: each, Delete: each}
+}
+
 // resourceNames is a resource whose slug and labels derive from its model's
-// name by the contract's naming rule.
+// name by the contract's naming rule, with no actions.
 func resourceNames(t testing.TB) []any {
 	resource := halogen.NewResource[HTTPLogEntry, staff]().
+		Policy(allowAll[HTTPLogEntry]()).
 		Table(func(p *HTTPLogEntry) *table.Table {
 			return table.New(table.NewTextColumn(&p.Path))
-		})
+		}).
+		RecordActions().
+		ToolbarActions()
 	if err := resource.Boot(); err != nil {
 		t.Fatal(err)
 	}
