@@ -158,15 +158,17 @@ impl Module<'_> {
     fn create(&self, project: &Project, notes: &mut Vec<Note>) -> Result<String, String> {
         match self {
             Self::Extensions(renderer) => {
-                // The specifiers that the panel's import map resolves, so the build can't drift from it.
-                let external = renderer
-                    .shared_modules()
-                    .map(|(specifier, _)| format!("'{specifier}'"))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                let config = render(
-                    &project.renderer_stub(renderer, "extensions.vite.config"),
-                    &[("external", &external)],
+                let config = vite_config(
+                    project,
+                    renderer,
+                    &ModuleBuild {
+                        entry: EXTENSIONS,
+                        out_dir: "public/build",
+                        file_name: "halogen-extensions.js",
+                        chunks: "halogen/[name].js",
+                        build_script: "build:halogen",
+                        watch_script: "watch:halogen",
+                    },
                 );
                 if !project.exists(VITE_CONFIG) {
                     project.write(VITE_CONFIG, &config)?;
@@ -395,7 +397,7 @@ fn add_scripts(project: &Project, notes: &mut Vec<Note>) -> Result<(), String> {
 
 /// The npm packages that the module `source` imports, such as `vite` and `@scope/plugin` from
 /// `import plugin from '@scope/plugin/sub'`, in their order, without Node's own modules.
-fn imported_packages(source: &str) -> impl Iterator<Item = &str> {
+pub(super) fn imported_packages(source: &str) -> impl Iterator<Item = &str> {
     source
         .lines()
         .filter(|line| line.starts_with("import "))
@@ -410,6 +412,40 @@ fn imported_packages(source: &str) -> impl Iterator<Item = &str> {
                 .map_or(specifier.len(), |(at, _)| at);
             &specifier[..end]
         })
+}
+
+/// Where a Vite build of an asset module reads and writes, and the scripts that run it, which the
+/// renderer's `extensions.vite.config` template fills in.
+pub(super) struct ModuleBuild<'a> {
+    pub(super) entry: &'a str,
+    pub(super) out_dir: &'a str,
+    pub(super) file_name: &'a str,
+    /// The names of the chunks, from `out_dir`, such as `halogen/[name].js`.
+    pub(super) chunks: &'a str,
+    pub(super) build_script: &'a str,
+    pub(super) watch_script: &'a str,
+}
+
+/// The renderer's Vite configuration of `build`, with the specifiers that the panel's import map
+/// resolves left external, so that the build can't drift from it.
+pub(super) fn vite_config(project: &Project, renderer: &PanelRenderer, build: &ModuleBuild) -> String {
+    let external = renderer
+        .shared_modules()
+        .map(|(specifier, _)| format!("'{specifier}'"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    render(
+        &project.renderer_stub(renderer, "extensions.vite.config"),
+        &[
+            ("external", &external),
+            ("entry", build.entry),
+            ("out_dir", build.out_dir),
+            ("file_name", build.file_name),
+            ("chunks", build.chunks),
+            ("build_script", build.build_script),
+            ("watch_script", build.watch_script),
+        ],
+    )
 }
 
 /// The tag of the host's custom element `kebab`: Angular's `app-` prefix for an application's own

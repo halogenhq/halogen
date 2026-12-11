@@ -13,7 +13,7 @@ use crate::renderer::PanelRenderer;
 pub(super) const DIRECTORY: &str = "stubs/halogen";
 
 /// Halogen's own templates, by name. A `{{ key }}` is a value that the generator fills in.
-const STUBS: [(&str, &str); 41] = [
+const STUBS: [(&str, &str); 52] = [
     ("action.bulk.rs.stub", include_str!("stubs/action.bulk.rs.stub")),
     (
         "action.bulk.test.rs.stub",
@@ -63,7 +63,51 @@ const STUBS: [(&str, &str); 41] = [
         include_str!("stubs/page.tenant-registration.rs.stub"),
     ),
     ("panel.rs.stub", include_str!("stubs/panel.rs.stub")),
+    (
+        "plugin.crate.changelog.md.stub",
+        include_str!("stubs/plugin.crate.changelog.md.stub"),
+    ),
+    (
+        "plugin.crate.ci.yml.stub",
+        include_str!("stubs/plugin.crate.ci.yml.stub"),
+    ),
+    (
+        "plugin.crate.dependabot.yml.stub",
+        include_str!("stubs/plugin.crate.dependabot.yml.stub"),
+    ),
+    (
+        "plugin.crate.elements.test.ts.stub",
+        include_str!("stubs/plugin.crate.elements.test.ts.stub"),
+    ),
+    (
+        "plugin.crate.gitignore.stub",
+        include_str!("stubs/plugin.crate.gitignore.stub"),
+    ),
+    (
+        "plugin.crate.license-apache.stub",
+        include_str!("stubs/plugin.crate.license-apache.stub"),
+    ),
+    (
+        "plugin.crate.license-mit.stub",
+        include_str!("stubs/plugin.crate.license-mit.stub"),
+    ),
+    (
+        "plugin.crate.package.json.stub",
+        include_str!("stubs/plugin.crate.package.json.stub"),
+    ),
+    (
+        "plugin.crate.readme.md.stub",
+        include_str!("stubs/plugin.crate.readme.md.stub"),
+    ),
+    (
+        "plugin.crate.release.yml.stub",
+        include_str!("stubs/plugin.crate.release.yml.stub"),
+    ),
     ("plugin.crate.rs.stub", include_str!("stubs/plugin.crate.rs.stub")),
+    (
+        "plugin.crate.test.rs.stub",
+        include_str!("stubs/plugin.crate.test.rs.stub"),
+    ),
     ("plugin.crate.toml.stub", include_str!("stubs/plugin.crate.toml.stub")),
     ("plugin.rs.stub", include_str!("stubs/plugin.rs.stub")),
     ("plugin.test.rs.stub", include_str!("stubs/plugin.test.rs.stub")),
@@ -187,7 +231,7 @@ mod tests {
         assert_eq!(
             notes,
             [Note::Done(
-                "Copied 47 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
+                "Copied 58 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
             )]
         );
         // The renderer's, by their contract's names, with a component's and a page's in its extension.
