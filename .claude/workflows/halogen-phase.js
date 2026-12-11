@@ -1,10 +1,11 @@
 export const meta = {
   name: 'halogen-phase',
-  description: 'Run Halogen roadmap phases: plan lanes, implement them in parallel worktrees, integrate, Codex review, fix and record',
+  description: 'Run Halogen roadmap phases: plan lanes, research each from primary sources, implement them in parallel worktrees, integrate, Codex review, fix and record',
   whenToUse: 'When asked to run roadmap phases, e.g. args { "phase": "P8" } or { "phase": ["P6", "P7"] }, optionally { "tasks": ["T8.1"], "base": "main", "notes": "extra rules for every agent", "fast": true }',
   phases: [
     { title: 'Plan', detail: 'read the specs, pack open tasks into balanced lanes, warm the build seed' },
-    { title: 'Implement', detail: 'one agent per lane in its own worktree, targeted checks' },
+    { title: 'Research', detail: 'one agent per lane: every API, version and design it relies on, checked in primary sources' },
+    { title: 'Implement', detail: 'one agent per lane in its own worktree, on its research brief, targeted checks' },
     { title: 'Integrate', detail: 'merge the lanes, full checks once, E2E when the UI changed' },
     { title: 'Review', detail: 'Codex review and adversarial review, read-only' },
     { title: 'Fix', detail: 'verify and fix findings, full checks, record status' },
@@ -48,7 +49,7 @@ Follow AGENTS.md. In particular:
 - Repository: ${REPO}. In your worktree root, before any cargo or npm command, run: ${SETUP}
 - Keep the disk above 25 GB free (df -h /); never let rust/target grow past what a check needs, and run cargo clean in your worktree's rust/ when your last check is done.
 - Never commit to main, push or publish. Never modify ~/Workspaces/laravel-rust, use port 8000 or the 'laravel' database; E2E servers use a free port >= 8001.
-- Verify external APIs from primary sources (.claude/references, the laravel-rust docs, registries), never from memory.
+- Research before code, never from memory. Every external API, option, version, default and behaviour you rely on (laravel-rust, Laravel for Go, Inertia, React, UI SDK, TanStack, Vite, any crate, npm package or Go module) is checked in a primary source first: the installed source and docs of the resolved version (in rust/: node ../.agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs and ~/.cargo/registry/src/index.crates.io-*/; in go/: go list -m -f '{{.Dir}}' <module>; node_modules/<pkg>), the clones in .claude/references (Filament 5.x and 6.x, feat/inertia-pages, laravel-rust, laravel-go-framework, laravel-go, Inertia, shadcn, TanStack, Refine, React-Admin), registries and official docs. Halogen's own rules come from AGENTS.md, roadmap/decisions.md, the spec and the code as it is, read, not recalled. If no source confirms something, don't use it and don't guess: say so in notes. Never invent an API, a flag, a version, a file path, a behaviour or a test result.
 - rust/examples/demo is the reference app (AGENTS.md): put a feature where it belongs in the demo's domain, update the coverage map, and never add a resource, column or field that exists only to exercise it.
 - When the demo needs something Halogen (or laravel-rust) can't do yet, never fake it or work around it: leave that row unplaced and report it in gaps, with the place in the demo that needs it.
 - Standard over custom (AGENTS.md): use documented framework and library APIs and established tooling; no hand-rolled build plugins, generated maps, homegrown scripts or other custom machinery, even to save bytes. Optimize only through standard mechanisms.
@@ -82,6 +83,26 @@ const PLAN = {
   },
   required: ['specPaths', 'waves', 'acceptance', 'baseSha', 'skipped', 'blockers'],
 }
+const BRIEF = {
+  type: 'object',
+  properties: {
+    facts: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          claim: { type: 'string', description: 'One API, option, version, default, behaviour or Halogen rule the lane will rely on' },
+          source: { type: 'string', description: 'Where it was read: a file path with line numbers, or a URL, of the resolved version' },
+        },
+        required: ['claim', 'source'],
+      },
+    },
+    design: { type: 'string', description: 'How each task should be built, grounded in the facts: the references\' designs worth taking (and why Halogen differs), the files to change, the names by the vocabulary, the tests and docs pages' },
+    unverified: { type: 'array', items: { type: 'string' }, description: 'Anything the tasks need that no source confirmed: the implementer must not assume it' },
+  },
+  required: ['facts', 'design', 'unverified'],
+}
+
 const LANE_RESULT = {
   type: 'object',
   properties: {
@@ -96,6 +117,7 @@ const LANE_RESULT = {
       items: { type: 'string' },
       description: 'Each thing the demo needs that Halogen or laravel-rust cannot do yet, or a Halogen bug found: what is missing, the place in the demo that needs it, and the file or API that falls short',
     },
+    sources: { type: 'array', items: { type: 'string' }, description: 'The primary sources the code relies on beyond the brief: path:line or URL' },
     notes: { type: 'string' },
   },
   required: ['lane', 'branch', 'done', 'tasksDone', 'commits', 'outsideOwned', 'gaps', 'notes'],
@@ -161,7 +183,8 @@ ${RULES}
    A wave lasts as long as its heaviest lane, so balance them: estimate each lane's hours from its tasks (code, tests, docs pages to rewrite) and move or split tasks until no lane is more than about 1.5 times the lightest lane of its wave, unless one large task alone sets the floor.
    Don't let one heavy task run alone while it could run in parallel: when a task is far heavier than the rest of its wave, or a wave would hold a single lane of more than about a day, split that task across lanes by the files it owns. Until those lanes merge, type checks and tests may fail in files another lane owns; each lane fixes only its own files and lists the rest in its notes.
    Lanes in a wave must not own the same files. Copy each task's text verbatim into the lane's instructions.
-6. Warm the build seed (incremental): git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/seed-${p} ${base}; in its rust/ directory run ${codeOnly ? '' : 'CARGO_TARGET_DIR=${SEED} cargo test --workspace --no-run and '}CARGO_TARGET_DIR=${SEED} cargo clippy --workspace --all-targets; then remove the worktree. A failure here is not a blocker.
+6. Refresh the reference clones once for the lanes' research: for each directory in ${REPO}/.claude/references that is a git clone, git -C <dir> pull --depth 1 (a failure is not a blocker).
+7. Warm the build seed (incremental): git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/seed-${p} ${base}; in its rust/ directory run ${codeOnly ? '' : 'CARGO_TARGET_DIR=${SEED} cargo test --workspace --no-run and '}CARGO_TARGET_DIR=${SEED} cargo clippy --workspace --all-targets; then remove the worktree. A failure here is not a blocker.
 Return the plan, with every phase's acceptance criteria in "acceptance". Implement nothing.`,
   { label: `plan:${P}`, phase: 'Plan', schema: PLAN, effort: 'medium' },
 )
@@ -179,14 +202,31 @@ for (let w = 0; w < plan.waves.length; w++) {
   const lastWave = w === plan.waves.length - 1
 
   phase('Implement')
-  const results = await parallel(plan.waves[w].map((lane) => () => {
+  const results = await pipeline(plan.waves[w], (lane) => agent(
+    `Research lane ${lane.id} (${lane.title}) of Halogen phase(s) ${P} before anyone writes its code: tasks ${lane.tasks.join(', ')}.
+${RULES}
+Read only; change no file and make no commit. Work from ${REPO} at the commit of ${branch} (git -C ${REPO} show ${branch}:<path>, or read the files where they are unchanged).
+Read AGENTS.md, the relevant skills in .agents/skills, ${lane.specs.join(', ')}, roadmap/decisions.md for the decisions the tasks cite, and the code the lane will change and its callers.
+For every task, find out from primary sources, not memory:
+- each external API, option, version, default and behaviour the task needs, in the resolved version's source and docs, the registries and the official docs;
+- how the references in .claude/references build the same thing (Filament 5.x and 6.x and its feat/inertia-pages branch for coverage and names, the Laravel edition for the framework's way, Inertia, shadcn, UI SDK, TanStack, Refine, React-Admin where they apply), and where Halogen's design should differ and why;
+- Halogen's own rules that bind it: the vocabulary and setter grammar, the contract and its README, the conformance data, the demo's coverage map.
+Record each fact with its exact source (path:line or URL). List anything no source confirms in unverified. Then write the design for each task from those facts.
+
+Tasks:
+${lane.instructions}`,
+    { label: `research:${lane.id}`, phase: 'Research', schema: BRIEF, effort: 'high' },
+  ), (brief, lane) => {
     // Lane ids repeat across waves, and a later wave's lane starts from the integrated branch, not an earlier lane's.
     const laneBranch = `${branch}-${w ? `w${w + 1}-` : ''}${lane.id.toLowerCase()}`
+    const research = brief
+      ? `\nResearch brief for this lane, checked in primary sources. Build on it; when the code needs something the brief doesn't cover, check it in a primary source the same way and list it in sources; never use what it lists as unverified until a source confirms it.\nFacts:\n${brief.facts.map((f) => `- ${f.claim} (${f.source})`).join('\n')}\nDesign:\n${brief.design}\nUnverified:\n${brief.unverified.map((u) => `- ${u}`).join('\n') || '- none'}\n`
+      : '\nThe research step returned nothing: research each API and design in primary sources yourself before you write code.\n'
     return agent(
       `Implement lane ${lane.id} (${lane.title}) of Halogen phase(s) ${P}: tasks ${lane.tasks.join(', ')}, in order.
 ${RULES}${isFast(w) ? FAST : ''}
 You are in a fresh git worktree. Run: git switch -c ${laneBranch} ${branch} (or git switch ${laneBranch} if it exists, and continue its work).
-Read AGENTS.md, the relevant skills in .agents/skills and ${lane.specs.join(', ')} before coding.
+Read AGENTS.md, the relevant skills in .agents/skills and ${lane.specs.join(', ')} before coding.${research}
 You own: ${lane.owns.join(', ')}. When you strictly need a small change elsewhere (a module or route line, one field on a shared schema struct, an append-only test or demo line), make it minimally and list it in outsideOwned.
 
 Tasks:
@@ -203,7 +243,7 @@ Delete whatever your change supersedes: dead code, aliases, stale tests, docs an
 Commit on ${laneBranch}. List each finished task in tasksDone.`,
       { label: `lane:${lane.id}`, phase: 'Implement', schema: LANE_RESULT, isolation: 'worktree' },
     )
-  }))
+  })
   const finished = results.filter(Boolean)
   lanes.push(...finished)
   log(`wave ${w + 1}: ${finished.filter((r) => r.done).length}/${plan.waves[w].length} lanes done`)
@@ -271,7 +311,7 @@ const specs = plan.specPaths.map((s) => s.replace(`${REPO}/`, '')).join(', ')
 // A run based on its own phase branch diffs against the branch's commit from before the lanes merged: the branch's
 // name would review an empty diff.
 const reviewBase = base === branch ? plan.baseSha : base
-const focus = `Halogen phase(s) ${P}. Read AGENTS.md, ${specs} and roadmap/decisions.md. Challenge: correctness and edge cases; security (authorization on every write, input whitelisting, CSRF, mass assignment); data loss; weak or missing tests; AGENTS.md conventions; framework internals; dead, redundant, superseded or incorrect code, aliases or docs left behind (D36); unmet acceptance criteria: ${plan.acceptance}`
+const focus = `Halogen phase(s) ${P}. Read AGENTS.md, ${specs} and roadmap/decisions.md. Challenge: any API, option, version or behaviour that the code or docs use and that the installed version's source or official docs don't confirm (check each against the source, never memory); correctness and edge cases; security (authorization on every write, input whitelisting, CSRF, mass assignment); data loss; weak or missing tests; AGENTS.md conventions; framework internals; dead, redundant, superseded or incorrect code, aliases or docs left behind (D36); unmet acceptance criteria: ${plan.acceptance}`
 const review = await agent(
   `Run two Codex reviews of Halogen phase(s) ${P} and return their findings. Do not review the code yourself.
 1. git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/codex-review-${slug} ${branch}; cd into it.
