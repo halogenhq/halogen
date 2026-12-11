@@ -230,6 +230,7 @@ impl StaffResource {
                     .wrap_header()
                     .numeric(1)
                     .suffix(" min")
+                    .tooltip("Counted from the content of their posts")
                     .toggleable(),
             ))
             .column_borders()
