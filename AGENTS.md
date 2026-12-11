@@ -6,7 +6,7 @@ What passes between a backend and a renderer is Halogen's contract: JSON Schema 
 
 ## Layout
 
-The repository holds one root per toolchain: `rust/` is the Cargo workspace, `packages/` the npm packages, beside the contract in `contract/`, its test data in `conformance/`, the documentation in `docs/` and the roadmap in `roadmap/`. The npm workspace's root is the repository's root.
+The repository holds one root per toolchain: `rust/` is the Cargo workspace and `packages/` the npm packages, beside the contract in `contract/`, its test data in `conformance/`, the documentation in `docs/` and the roadmap in `roadmap/`. The npm workspace's root is the repository's root.
 
 | Path | Contents |
 |---|---|
@@ -63,10 +63,11 @@ Cargo runs in `rust/`, and npm at the repository's root.
   - Filament is a coverage and naming reference, not a spec to copy. When Rust, laravel-rust or the SPA allow a better design, use it and say why in the spec.
   - On the frontend, reach for Inertia 3 primitives (optimistic visits, cache tags, `optional` with `<WhenVisible>`, remembered forms, live props, Precognition) before hand-rolling an equivalent (D33).
 - **Names:**
-  - One concept, one word, in every language, on the wire and in the docs: `.agents/skills/halogen-components/references/vocabulary.md` lists Halogen's terms, the one meaning each has and the words never used for it.
-  - Reuse Filament 6.x names for shared concepts (`Panel`, `Resource`, `TextInput`, `max_length`, `hidden_on`), and never a name Filament deprecated.
+  - One concept, one word, in every language, on the wire and in the docs: `.agents/skills/halogen-components/references/vocabulary.md` lists Halogen's terms, the one meaning each has and the words never used for it, and states the setter grammar in full.
+  - Reuse Filament 6.x names for shared concepts (`Panel`, `Resource`, `TextInput`, `max_length`, `hidden_on`), and never a name Filament deprecated. Filament gives a concept its name; the language's own guidelines (the Rust API Guidelines, laravel-rust, Laravel for Go) give the name its form.
   - Write them in the language's form. In Rust, constructors are `new`; arguments are typed (`TextInput::new(Post::title)`, `hidden_on(Operation::Edit)`); actions are types, not strings (`call_action::<Publish>()`, D26); no `get_`.
-  - A setting that varies offers one family of setters, never one overloaded setter, with the same suffix for the same kind of input in every builder: `x` (a fixed value, or none for a flag), `x_on(Operation)`, `x_when(Expr)` (evaluated in the browser and on the server), `x_using(callback)` (on the server only) and `without_x` for an opt-out. Go spells them `X`, `XOn`, `XWhen`, `XUsing` and `WithoutX`. Laravel's validation names (`required_if`, `required_with` and the rest) keep Laravel's spelling.
+  - A setter is named by what it takes, and a setting that varies offers one family of setters, never one overloaded setter, with the same suffix for the same kind of argument in every builder: `x(value)` for a fixed value and `x()` for a flag, `without_x()` to turn off what is on by default, `x_on(Operation)`, `x_when(Expression)` (evaluated in the browser and on the server), `x_using(closure)` (run on the server alone), and `x_to(ability)` or `x_by(ability)` for a policy ability. No setter takes a `bool`. Go spells them `X`, `WithoutX`, `XOn`, `XWhen`, `XUsing`, `XTo` and `XBy`.
+  - Beside the families, `_with` names a closure that configures a builder that Halogen hands it (`add_with`, `page_with`, `custom_page_with`), a hook is named for its moment (`after_state_updated`, `before_create`), and Laravel's validation names (`required_if`, `required_with` and the rest) keep Laravel's spelling.
   - Predicates start with `is_`, `has_`, `can_` or `should_`; boxed trait objects start with `Box`.
 - **HTTP:**
   - Handler actions are `index`, `show`, `create`, `store`, `edit`, `update`, `destroy`; auth handlers are `show_login`, `login`, `logout`.
@@ -81,7 +82,7 @@ Cargo runs in `rust/`, and npm at the repository's root.
 - **Frontend:**
   - Inertia page names are `halogen_schema::PageComponent`'s variants, and a renderer's page files are PascalCase (`Halogen/Resources/Index` → `pages/Resources/Index.tsx`).
   - Components, layouts, hooks and lib files are kebab-case with named exports; pages and layouts are default exports.
-  - Wire types come from the contract: json-schema-to-typescript (`json2ts`) writes `contract/v1`'s definitions into `packages/core/src/contract.gen.ts`, beside core's hand-written types (`AnyComponent`, `isBuiltin`, the realtime names in `realtime.ts`); a renderer keeps only its framework's types. A host's or a plugin's component is typed the same way, from the `<name>.schema.json` beside it that the generators write.
+  - Wire types come from the contract: json-schema-to-typescript (`json2ts`) writes `contract/v1`'s definitions into `packages/core/src/contract.gen.ts`, beside core's hand-written types (`AnyComponent`, `isBuiltin`, the realtime names in `realtime.ts`); a renderer keeps only its framework's types. A host's or a plugin's component is typed the same way, from the `resources/js/halogen/<name>.schema.json` that the generators write with it, into `<name>.schema.d.ts`.
   - Flash messages use `inertia::flash("toast", ..)`.
 - **User docs and skills:**
   - This covers `docs/**`, the READMEs, `SECURITY.md`, the skills under `.agents/skills/**` and the bundled skill in `rust/halogen/resources/agents/**`.

@@ -11,7 +11,7 @@ prerequisites:
   - core-concepts
 ---
 
-Halogen checks declarations at compilation, checks their combinations at boot, and checks live values and access during requests. Each layer handles facts the earlier one cannot establish. Knowing which layer rejected a panel tells you whether to fix its Rust types, its configuration or the request itself.
+Halogen checks declarations at compilation, their combinations at boot, and live values and access during requests. Each layer handles what the layer before it can't know. Which layer rejected a panel tells you whether to fix its Rust types, its configuration or the request itself.
 
 ## Columns are typed
 
@@ -37,7 +37,7 @@ Here `stock` is an integer column, so `min_value(0)` sets an integer bound. `fea
 
 ## What the compiler catches
 
-A component's bounds reject a column it cannot represent. Binding a toggle to the product's name fails:
+A component's bounds reject a column it can't represent. Binding a toggle to the product's name fails:
 
 ```rust,compile_fail,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -64,9 +64,9 @@ error[E0277]: a number modifier or constraint can't apply to a column of type `S
   = note: `min_value`, `max_value`, `step` and `NumberConstraint::new` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `numeric()` and `integer()` check that text reads as a number
 ```
 
-Column names resolve as Rust items. A misspelled `Product::nmae` fails at that name; a field over `Customer::name` in `Form<Order>` fails the form's model bound. Actions have resource types too, so Shop's `MarkAsShipped` can't be called as a product action.
+Column names resolve as Rust items. A misspelled `Product::nmae` fails at that name, and a field over `Customer::name` in `Form<Order>` fails the form's model bound. Actions have resource types too, so Shop's `MarkAsShipped` can't be called as a product action.
 
-The resource macro recognizes its hook names. A misspelling can't silently become an unused hook:
+The resource macro knows its hook names, so a misspelled one can't quietly become a function that nothing calls:
 
 ```rust,compile_fail,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -96,26 +96,26 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Its diagnostic identifies the intended hook:
+Its diagnostic names the hook you meant:
 
 ```text
 error: `before_safe` isn't a function that the resource reads: did you mean `before_save`?
 ```
 
-A policy missing a required method also fails to build. The diagnostic names the required abilities: `view_any`, `create`, `update` and `delete`, with `view` when enabled and `restore` and `force_delete` for soft deletes. The macro's diagnostics point at the declaration that needs fixing rather than at each generated call site.
+A policy without a method that the resource needs fails to build too. The diagnostic names the abilities it needs: `view_any`, `create`, `update` and `delete`, with `view` when the resource enables it, and `restore` and `force_delete` for soft deletes. The macro's diagnostics point at the declaration to fix, not at each call site that it generates.
 
 ## What the boot check catches
 
-Well-typed declarations can still make an invalid panel. Two resources can choose the same slug, a relationship can lack the resource that scopes its choices, or a form can omit a value that a create must supply. Boot gathers these problems and refuses to serve the panel.
+Well-typed declarations can still make an invalid panel. Two resources can choose the same slug, a relationship can lack the resource that scopes its choices, or a form can leave out a value that a create must supply. Boot gathers these problems and refuses to serve the panel.
 
 For example, an SKU field that isn't required can leave a non-nullable column without a value:
 
 ```text
 the panel at `/admin` can't boot:
-- ProductResource: a create could leave out `sku`, whose column the model requires: show the field on create, with no condition that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or `#[default]`
+- ProductResource: a create could leave out `sku`, whose column the model requires: show the field on create, with no expression that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or `#[default]`
 ```
 
-The check also covers empty labels, reserved paths, fields the resource can't save, invalid regular expressions, cyclic field conditions, renderer compatibility, tenant ownership and feature dependencies such as database notifications for imports. [Boot checks and errors](../reference/boot-errors.md) gives the messages and fixes.
+The check also covers empty labels, reserved paths, fields the resource can't save, invalid regular expressions, fields whose expressions read one another in a cycle, renderer compatibility, tenant ownership, and features that depend on others, such as imports on database notifications. [Boot checks and errors](../reference/boot-errors.md) gives the messages and their fixes.
 
 The generated boot test runs those checks without starting a server:
 
@@ -128,31 +128,31 @@ fn panel_boots(_app: Application) {
 }
 ```
 
-Boot checks declarations. Database and environment checks, such as whether a unique field has a unique database index, belong to [`halogen:doctor`](../production/doctor.md).
+Boot checks declarations. Checks of the database and the environment, such as whether a unique field has a unique index, belong to [`halogen:doctor`](../production/doctor.md).
 
 ## What only a request can tell
 
-A compiled, bootable panel must still handle input and permissions that change while it runs:
+A panel that compiles and boots must still handle input and permissions that change while it runs:
 
-| Check | Result of failure |
+| Check | Result of a failure |
 |---|---|
-| Decode a field as its column type and validate its rules | A field error without the write |
-| Resolve a record inside the scope | `404` for a record outside it |
-| Authorize the operation | A denied page or a write returned with feedback |
-| Evaluate field conditions and field authorization | Hidden or unauthorized input is ignored |
+| Decode a field as its column's type and validate its rules | A field error, and no write |
+| Find the record inside the scope | `404` for a record outside it |
+| Authorize the operation | A denied page, or a write returned with feedback |
+| Evaluate the fields' expressions and field authorization | Hidden or unauthorized input is ignored |
 | Bound list and selection input | At most 100 records per page, 1,000 per selection and 1,000 search characters |
 
-These caps bound particular operations; they don't replace indexes, query design or rate limits. [Authorization](authorization.md) explains the access checks, and [Validate input](../forms/validation.md) covers request rules.
+These caps bound particular operations; they don't replace indexes, query design or rate limits. [Authorization](authorization.md) explains the access checks, and [Validate input](../forms/validation.md) covers the request's rules.
 
 ## Why it works this way
 
-A typed column makes its model and value type available where the builder is used. Renaming a model column exposes its callers at compile time, and a numeric constraint can't target a text column by accident. Filament's string-based column declarations defer those checks until the application runs.
+A typed column makes its model and value type available where the builder uses it. Renaming a model's column shows its callers at compile time, and a numeric constraint can't target a text column by accident. Filament's string-based column declarations leave those checks until the application runs.
 
 The columns are the framework's own. Halogen reads them through traits that it implements for every Laravel for Rust model, so a model declares nothing for the panel beyond its `#[model]` struct.
 
-Boot handles combinations the type system doesn't describe, while requests handle the database state, user and submitted values. Keeping those layers distinct avoids asking a compile-time check to predict runtime access.
+Boot handles the combinations that the type system doesn't describe, and requests handle the database's state, the user and the submitted values. Keeping those layers apart means no compile-time check has to predict who will have access at runtime.
 
-The trade-off is more work during a Rust build. Component tuples hold up to 32 entries; longer forms and tables call `.components(..)` or `.columns(..)` again.
+The trade-off is more work during a Rust build. Component tuples hold up to 32 entries; a longer form or table calls `.components(..)` or `.columns(..)` again.
 
 ## See also
 

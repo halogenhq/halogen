@@ -12,7 +12,7 @@ prerequisites:
 filament: Render hooks
 ---
 
-Place typed content around Shop's pages, from a public login note to a count of orders visible to authorized users.
+Place typed content around Shop's pages, from a public login note to a count of orders that only the users allowed to see orders receive.
 
 Before you start: [Write a custom field, column or entry](custom-components.md) covers component declarations. Read [Asset modules](asset-modules.md) and choose a place from [Render hook places](render-hook-places.md).
 
@@ -41,7 +41,7 @@ impl HookComponent for LoginHelp {
 # fn main() {}
 ```
 
-`HookComponent` supplies the registry name and props type. To scaffold this Rust type and a custom element, run `laravel make:halogen-component LoginHelp --hook --element`.
+`HookComponent` supplies the registry name and the props type. `laravel make:halogen-component LoginHelp --hook --element` scaffolds this Rust type, a custom element and `resources/js/halogen/login-help.schema.json`, the JSON Schema of the props. Give the schema a `contact` string property, then generate its TypeScript with `npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen`, which writes `login-help.schema.d.ts` for the component to import.
 
 ## Add it to a place
 
@@ -125,7 +125,7 @@ import { registerHalogenElement } from '@halogenhq/core/registry';
 registerHalogenElement('LoginHelp', 'app-login-help', () => import('./components/login-help.js'));
 ```
 
-A React implementation receives the same data through `RenderHookProps<LoginHelpProps>`:
+A React implementation receives the same data through `RenderHookProps<LoginHelpProps>`, with the props type from the same generated file:
 
 ```tsx {title="resources/js/halogen/components/login-help.tsx"}
 import type { RenderHookProps } from '@halogenhq/core';
@@ -189,7 +189,7 @@ Register every resource named by a scope on the panel. Unresolved resource types
 
 ## Compute the props for each user
 
-Count orders awaiting shipment when an authorized user views the top-bar hook:
+Count orders awaiting shipment when a user whose policy allows it views the top-bar hook:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -222,7 +222,7 @@ pub fn panel() -> Panel<User> {
                     count: orders.count().await?,
                 })
             })
-            .visible(OrderPolicy::view_any)
+            .visible_to(OrderPolicy::view_any)
         })
         .asset_module(
             AssetModule::new::<CustomElements>("/halogen/elements.js")
@@ -232,11 +232,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Register an `OrdersToShip` component that reads `props.count`. `visible(OrderPolicy::view_any)` checks access to both the component and its props. A denied user receives neither, and guests never receive hooks using `visible` or `props_using`.
+Register an `OrdersToShip` component that reads `props.count`. `visible_to(OrderPolicy::view_any)` checks the user's policy for both the component and its props. A denied user receives neither, and guests never receive hooks that use `visible_to` or `props_using`.
 
-Computed props arrive through the optional shared prop `renderHookProps`. A hook entering view requests it through `WhenVisible`, so the initial page doesn't wait for the query. The request computes all hooks allowed by their visibility checks, including hooks excluded from the current page by resource or page filters.
+Computed props arrive through the optional shared prop `renderHookProps`. A hook entering view requests it through `WhenVisible`, so the initial page doesn't wait for the query. The request computes every hook that its ability allows, including hooks that a resource or page filter keeps off the current page.
 
-In a [tenant panel](../panels/tenancy.md), the closure runs under the request's tenant. Keep authorization in `visible` and apply any record scoping the query needs.
+In a [tenant panel](../panels/tenancy.md), the closure runs under the request's tenant. Keep authorization in `visible_to` and apply any record scoping the query needs.
 
 ## Troubleshooting
 
@@ -250,7 +250,7 @@ Call `props` or `props_using` in the registration closure, even when the props s
 
 ### The component doesn't show for a guest
 
-Guest hooks are limited to document and guest-form places, with fixed props and no visibility ability. Use a public fixed-props component for those places.
+Guest hooks are limited to document and guest-form places, with fixed props and no policy ability. Use a public fixed-props component for those places.
 
 ### The component shows a notice in its place
 

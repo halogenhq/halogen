@@ -60,21 +60,21 @@ async fn staff_read_the_catalog_and_change_nothing(
 }
 ```
 
-A request exercises the combined policy, query scope, field and action checks. Shop's staff can list products but cannot edit them. The test checks both the visible create permission and an attempted write, then verifies the stored name.
+A request runs the policy, the query scope, and the field and action checks together. Shop's staff can list products but can't edit them, so the test checks the create permission that the list shows, then attempts a write and reads the stored name back.
 
-Give refused writes a `from` URL to inspect their redirect and danger toast. Follow the redirect or carry response cookies into a separate visit. Requests expecting JSON receive the refusal's HTTP status directly. Check stored data as well as the response to prove a denial prevented the write.
+Give a refused write a `from` URL to inspect its redirect and danger toast, then follow the redirect or carry the response's cookies into a separate visit. A request that expects JSON receives the refusal's HTTP status directly. Check the stored data as well as the response: only the data proves that the denial prevented the write.
 
 ## Check what each record allows
 
-`assert_record_allowed` and `assert_record_forbidden` read the list's row abilities for `RecordAbility::View`, `Update` and `Delete`. Check restoration and permanent deletion with `RestoreAction` and `ForceDeleteAction` [assertions](actions.md#check-what-the-page-offers).
+`assert_record_allowed` and `assert_record_forbidden` read the list's row abilities for `RecordAbility::View`, `Update` and `Delete`. Check restoration and permanent deletion with the `RestoreAction` and `ForceDeleteAction` [assertions](actions.md#check-what-the-page-offers).
 
-Query scopes and `Access::deny_as_not_found` hide records with `404`. A [locked form](../resources/stale-saves.md) refuses a save with `409` and the lock reason; a submission from the edit page presents that reason as a danger toast.
+Query scopes and `Access::deny_as_not_found` hide records with `404`. A [locked form](../resources/stale-saves.md) refuses a save with `409` and the lock's reason, which a submission from the edit page shows as a danger toast.
 
 ## Check fields and actions per role
 
-For a field protected by `visible_to`, use `assert_form_field_exists` for permitted roles and `assert_form_field_does_not_exist` for excluded roles. For `editable_by`, use `assert_form_field_read_only` when the user can see but cannot edit the field. Attempt a save and check that a forbidden field value is ignored.
+For a field that `visible_to` protects, use `assert_form_field_exists` for the roles it admits and `assert_form_field_does_not_exist` for the others. For `editable_by`, use `assert_form_field_read_only` when the user can see the field but not edit it. Then attempt a save and check that the forbidden field's value is ignored.
 
-Check a denied action with `assert_record_action_hidden` or `assert_record_action_disabled`, then attempt its run through `call_action`. The run must return `403`; the [action guide](actions.md#check-what-the-page-offers) explains the page assertions.
+Check a denied action with `assert_record_action_hidden` or `assert_record_action_disabled`, then attempt to run it through `call_action`. The run must return `403`; the [action guide](actions.md#check-what-the-page-offers) explains the page assertions.
 
 ## Keep each role's view in a snapshot
 
@@ -97,27 +97,27 @@ async fn staff_see_the_orders(_app: Application) -> laravel::Result<()> {
 }
 ```
 
-`assert_schema_snapshot::<R>(&user, role)` compares the role's resource schema with `tests/snapshots/<slug>.<role>.json` in the host crate. It captures the form and table after visibility rules, excluding relationship-filter options because those are records. The role must serialize to a string, as Shop's `Role` does.
+`assert_schema_snapshot::<R>(&user, role)` compares the role's resource schema with `tests/snapshots/<slug>.<role>.json` in the host crate. It captures the form and the table after their visibility rules, without the relationship filters' options, which are records. The role must serialize to a string, as Shop's `Role` does.
 
-A missing or differing snapshot is written and the assertion fails. Review the diff, then rerun the test. Separate role files make access changes visible in review: an admin-only field belongs only in the admin snapshot.
+A missing or different snapshot is written and the assertion fails, so review the diff and rerun the test. One file per role puts an access change in plain sight in review: a field that only admins see belongs in the admin's snapshot alone.
 
-The comparison redacts values that vary between users or runs:
+The comparison redacts the values that vary between users or runs:
 
-| Value | Snapshot representation |
+| Value | In the snapshot |
 |---|---|
-| URL starting with `APP_URL` | `{APP_URL}` prefix |
-| Date and time | `[timestamp]`; plain dates remain |
-| Field default supplied by `default_with` | `[default_with]` |
-| Value under a key ending in `token`, `csrf`, `xsrf`, `password`, `secret` or `apikey` | `[redacted]`; matching ignores case, underscores and hyphens |
-| URL `signature` parameter | `signature=[redacted]` |
+| A URL that starts with `APP_URL` | The `{APP_URL}` prefix |
+| A date and time | `[timestamp]`; a plain date stays |
+| A field's default that `default_using` computes | `[default_using]` |
+| A value under a key that ends in `token`, `csrf`, `xsrf`, `password`, `secret` or `apikey` | `[redacted]`; the match ignores case, underscores and hyphens |
+| A URL's `signature` parameter | `signature=[redacted]` |
 
-Snapshots evaluate the visible schema without a page request and need no tenant. The resource generator creates one snapshot test named `"user"`; replace that label with tests for your application's roles.
+A snapshot evaluates the visible schema without a page request and needs no tenant. The resource generator writes one snapshot test, labelled `"user"`; replace it with a test for each of your application's roles.
 
 ## Check who enters the panel
 
-Exercise the panel's access policy through a dashboard visit such as `page::<ShopDashboard>()`. A refused user receives `403`. Include users denied resource abilities in its [smoke test](smoke-tests.md#check-what-each-role-is-refused).
+Exercise the panel's access policy through a dashboard visit, such as `page::<ShopDashboard>()`. A refused user receives `403`. Include the users that a resource's abilities deny in its [smoke test](smoke-tests.md#check-what-each-role-is-refused).
 
-A guest request ordinarily redirects to login. For panels with [guest access](../users-and-access/guest-access.md), use the [guest access tests](accounts.md#test-what-a-guest-reaches) to check policy-authorized reads.
+A guest's request redirects to the login page. For a panel with [guest access](../users-and-access/guest-access.md), the [guest access tests](accounts.md#test-what-a-guest-reaches) check the reads that the policy allows a guest.
 
 ## See also
 
