@@ -33,7 +33,7 @@ On 2026-12-11 the maintainer decided that Halogen becomes one product over sever
   An accepted difference between languages is data in the case, with a note that says why. Shop stays the docs' app, with its boot and smoke tests alone; its smoke tests are written as HTTP cases, which the Go spike runs on Go Shop, while the full HTTP conformance runs on The Forge in each language.
 - **One vocabulary:** the same concept names in every language; only case and mechanism differ (D6, D7). The affixes around a name are mechanism and follow each language, as laravel-rust's `paginate_with` is Laravel for Go's `PaginateFunc`: Rust's `TextInput::new` is Go's `form.NewTextInput`, a closure setter's `_with` is Go's `Func`, and `is_` is `Is`. Rust writes `TextInput::new(Post::title)` over the resource macro and typed columns; Go writes `form.NewTextInput(&p.Title)` over field pointers on a probe value, which the compiler checks and Halogen resolves to columns at boot. The resource capabilities map one to one to Go interfaces of the same names. Wire IDs never depend on a language's type system; defaults derive from declared names by a contract rule, and each can be declared explicitly (D26).
 - **Docs and the apps:** the docs are two editions, Rust's and Go's, and one shared section, as Laravel's own docs are editions (D63). Rust samples stay doctests in Shop; Go samples are compiled files in Go Shop. The Forge and Shop exist in both languages, with the same domain and seed (D59).
-- **Timing:** the restructure (the contract, the layout, the conformance suites, the docs infrastructure and a Go spike) is P69, right after P68 lands and before wave V. The remaining v1 phases build on it in Rust, and full Go parity follows 1.0 as a wave of its own (D16).
+- **Timing:** the restructure (the contract, the layout, the conformance suites, the docs infrastructure and a Go spike) is P69, right after P68 lands and before wave V. The remaining v1 phases build on it in Rust. Go parity (P70) runs beside the 1.0 gate (P21) in waves on the Rust edition's order, as the maintainer decided on 2026-12-11; 1.0 ships the Rust edition, and the Go edition joins the release train at the release that completes its parity (D16).
 - **Releases and upstream:** the release tool is chosen on evidence inside P69, between Craft and release-please, and the commit style changes only if release-please wins. One upstream rule holds for both editions (D38): bug fixes and small public APIs are filed one at a time, each after a search of the open and closed pull requests and a verified reproduction, in neutral wording, and Halogen's own implementation stays until upstream ships. Halogen's asks of Laravel for Go are LG1–LG13 in the roadmap's Upstream section. The website, `halogenhq/website`, serves the `go-import` meta tag and the docs' editions (D63).
 
 The research is `roadmap/research/multi-language-2026-12-11.md`.
@@ -50,7 +50,7 @@ Amends:
 - **D6, D7:** each convention and form has a Go row beside Rust's.
 - **D8:** one version across npm, crates and Go; Go joins the release train with `go/vX.Y.Z` tags at the release that completes Go parity.
 - **D11, D13, D21, D37:** each states its mechanism in Go, where boot checks what Rust's compiler does.
-- **D16:** the must-v1 set adds P69; Go parity follows 1.0.
+- **D16:** the must-v1 set adds P69; Go parity (P70) runs beside the 1.0 gate and doesn't hold 1.0.
 - **D17, D19, D29, D41:** each edition's gaps, met by Halogen's own in both.
 - **D38:** one upstream rule for both editions: bug fixes and small public APIs, deduped, reproduced and neutrally worded, with Halogen's own implementation until upstream ships.
 - **D23:** native to each language rather than Rust-first.
@@ -529,7 +529,7 @@ Why one version: a renderer's bundle and a backend must agree on the contract ex
 
 ### D16: Must-v1 set
 
-Every phase in the roadmap's table that isn't marked "After 1.0" gates 1.0 (D8). 1.0 is the Rust edition's, built on the multi-language foundation (P69, D62); the Go edition reaches parity after it, in a wave of its own, held to the same conformance suites. v1 ships complete and production ready rather than as a minimum: full Filament 6.x parity (5.x where 6.x changed), the cross-language specification apart from its agent and API interfaces (D55), what Nova, React-Admin and Refine do better, a design system of Halogen's own (P44, P64), a renderer-neutral core with React as its renderer (P63), the plugin platform (P65), the multi-language foundation (P69), and Postgres, MySQL, MariaDB and SQLite as production targets, in English only (D17). No hacks, workarounds or quick wins. The Backlog holds only gaps that no phase owns; a gap found later becomes a task in the phase that owns it.
+Every phase in the roadmap's table that isn't marked "After 1.0" gates 1.0 (D8). 1.0 is the Rust edition's, built on the multi-language foundation (P69, D62); the Go edition reaches parity in P70, which runs beside the 1.0 gate without holding it, held to the same conformance suites. v1 ships complete and production ready rather than as a minimum: full Filament 6.x parity (5.x where 6.x changed), the cross-language specification apart from its agent and API interfaces (D55), what Nova, React-Admin and Refine do better, a design system of Halogen's own (P44, P64), a renderer-neutral core with React as its renderer (P63), the plugin platform (P65), the multi-language foundation (P69), and Postgres, MySQL, MariaDB and SQLite as production targets, in English only (D17). No hacks, workarounds or quick wins. The Backlog holds only gaps that no phase owns; a gap found later becomes a task in the phase that owns it.
 
 How the set came to be:
 - **2026-12-04:** the maintainer made v1 complete and production ready: the former should-v1 phases (P12, P15, P16, P26, P37–P42) moved into it (P20 was dropped the same day, D43), with the v1 audit's additions (`roadmap/research/v1-audit-2026-12-04.md`), about 380 lane-days by its estimate. MariaDB joined the production targets the same day (the audit's open decision 11), as a driver of its own in laravel-rust (`LR/docs/queries.md:36`) and in the CI matrix (P45). The parity research and the Rust-first research had defined and amended the first set.
@@ -537,7 +537,7 @@ How the set came to be:
 - **2026-12-06:** P63, the renderer-neutral core (D57), about 21.5 lane-days.
 - **2026-12-08:** P64, the design system rebuilt container-first (D45).
 - **2026-12-09:** a credible 1.0 first (D60): P54–P57 and P59 left the set, and the plugin platform (P65) joined it (D61).
-- **2026-12-11:** one Halogen over Laravel for Rust and Laravel for Go (D62): P69 joins the set, and Go parity follows 1.0.
+- **2026-12-11:** one Halogen over Laravel for Rust and Laravel for Go (D62): P69 joins the set. Once P69 closed the same day, the maintainer ran Go parity (P70) beside the 1.0 gate (P21) rather than after it.
 
 ### D60: A credible 1.0 first
 
