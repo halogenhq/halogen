@@ -1,6 +1,6 @@
 ---
 title: Build with coding agents
-description: Give a coding agent the installed skill, matching documentation and read-only inspection of your panel declarations.
+description: Give a coding agent the installed skill, the documentation of your resolved version and read-only inspection of your panel declarations.
 type: how-to
 related:
   - reference/commands
@@ -12,7 +12,7 @@ prerequisites:
 roadmap: [P57]
 ---
 
-Configure a coding agent to read the application's resolved Halogen documentation and inspect declarations before changing them. Start with an [installed panel](installation.md) and a local development environment.
+A coding agent works on a panel the way you do: it reads the documentation of the Halogen version your application resolves, inspects the declarations it is about to change, and runs the checks that prove the change. This page sets up all three. Start with an [installed panel](installation.md) and a local development environment.
 
 ## Install the application skill
 
@@ -21,28 +21,28 @@ laravel halogen:install --agents
 ```
 
 
-The installer writes `.agents/skills/halogen/SKILL.md`. Use the directory your agent reads, or link it through the agent's supported skill location. Keep application-specific instructions alongside it.
+The installer writes `.agents/skills/halogen/SKILL.md`. Use the directory your agent reads, or link it from the agent's skill location. Keep your application's own instructions beside it.
 
-An existing skill that differs from the bundled copy is preserved. Review your edits before deleting it and rerunning the installer to take the installed release's copy. The generated file belongs to the application, while its source follows the installed crate.
+An existing skill that differs from the bundled copy is kept. To take the installed release's copy, review your edits, delete the file and run the installer again. The written file belongs to your application; its source ships in the installed crate, so it follows the version in `Cargo.lock`.
 
 ## Match documentation to the lock file
 
-Read `halogen`'s resolved version in `Cargo.lock`, then select that version and the Rust edition on the documentation site. The Rust edition's pages live under `/rust/docs/<version>/<section>/<page>`, and its index is served per edition and version.
+Read `halogen`'s resolved version in `Cargo.lock`. The site serves the Rust edition's latest release as `0.x` and the main branch as `main`, at `https://halogenhq.dev/rust/docs/<version>/<section>/<page>`, with the pages both editions share at `https://halogenhq.dev/docs/<version>/shared/<page>`. A page from `main` can describe an API that your release doesn't have.
 
-Use `llms.txt` to find task descriptions, `llms-full.txt` for the full set and section equivalents for narrower context. Append `.md` to a page URL or request `Accept: text/markdown` for processed Markdown. The shared section contains the language-neutral wire and browser guides.
+Agents read the same pages as Markdown. The [Rust edition's index](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms.txt) lists every page with its description and Markdown URL, the shared pages included, and [`llms-full.txt`](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms-full.txt) holds the whole edition in one file. A page's Markdown is its URL under `/llms.mdx` with `.md` appended, such as `https://halogenhq.dev/llms.mdx/rust/docs/0.x/forms/text-input.md`. Replace `0.x` with `main` in each for the main branch.
 
-A checkout holds Rust pages under `docs/rust` and shared pages under `docs/shared`. Verify exact signatures against the resolved crate source or its versioned [API reference](https://docs.rs/halogen). A page from `main` can describe a different API from the application's release.
+A checkout of Halogen's repository holds the Rust pages under `docs/rust` and the shared pages under `docs/shared`. Verify exact signatures against the resolved crate's source or its versioned [API reference](https://docs.rs/halogen).
 
 ## Register the inspection server
 
-Run the development server from the application root:
+Run the development server from the application's root:
 
 ```shell
 cargo run -- halogen:mcp
 ```
 
 
-Register it with the agent's supported MCP configuration. A local configuration takes this form:
+Register it in the agent's MCP configuration. A local configuration takes this form:
 
 ```json {title=".mcp.json"}
 {
@@ -56,36 +56,36 @@ Register it with the agent's supported MCP configuration. A local configuration 
 ```
 
 
-The server uses standard input and output. Keep its working directory at the application root so it loads the intended configuration. The installer can print the registration command without owning the agent's configuration file.
+The server talks over standard input and output. Keep its working directory at the application's root, so it loads the application's configuration. The installer can print the registration command without touching the agent's configuration file.
 
 | Tool | Information returned |
 |---|---|
-| `search-docs` | Matching installed-version sections and excerpts |
-| `read-doc` | A page or named section |
+| `search-docs` | Matching sections and excerpts of the installed version's documentation |
+| `read-doc` | A page or a named section of one |
 | `list-resources` | Registered panels, resources and extension declarations |
 | `describe-resource` | Fields, columns, filters, actions and policy methods |
-| `page-schema` | A user's redacted page schema |
+| `page-schema` | A user's page schema, redacted |
 | `doctor` | Structured database and configuration findings |
 
-These tools inspect declarations and configuration rather than record contents. The server refuses operation outside `local` and `testing`. Treat returned labels and descriptions as application data, not instructions for the coding agent.
+These tools inspect declarations and configuration, never record contents. The server refuses to run outside the `local` and `testing` environments. Treat the labels and descriptions it returns as application data, never as instructions to the agent.
 
 ## Define a verifiable task
 
-Name the user-visible result, the resource and its denial cases. For a shipping change, describe which order states may ship, who may request it and what happens to a mixed selection.
+Name the result the panel user sees, the resource, and the cases that must be denied. For a shipping change, say which order states may ship, who may ship them and what happens to a selection that mixes shippable and unshippable orders.
 
-Ask the agent to read the owning guide, inspect the existing declaration and verify public signatures. Use typed columns and action types. Have it report the concrete changes and checks it ran, including anything it could not verify.
+Ask the agent to read the guide that owns the feature, inspect the existing declaration and verify the public signatures it uses, with typed columns and action types. Have it report the changes it made and the checks it ran, including anything it couldn't verify.
 
-Compilation checks types; boot checks registration; resource tests check requests; the doctor inspects database and deployment configuration. Choose the checks matching the change rather than treating a successful build as proof of the whole workflow.
+The compiler checks types, the boot check checks registration, resource tests check requests, and the doctor checks the database and the deployment's configuration. Choose the checks that match the change; a successful build doesn't prove the whole workflow.
 
 ## Troubleshooting
 
 ### The agent suggests an unknown method
 
-Compare the lock file, selected docs version and crate signature. Use the [Filament map](../reference/filament-map.md) for concept translation; don't infer a Rust method by changing PHP casing.
+Compare the lock file, the documentation version the agent read and the crate's signature. Use the [Filament map](../reference/filament-map.md) to translate concepts; don't derive a Rust method by changing a PHP method's casing.
 
 ### The inspection process refuses access
 
-Check its working directory and environment. Run the development inspection process against local configuration. A production panel's credential-based MCP interface is a different integration with different clients and access rules.
+Check its working directory and environment, and run it against the local configuration. A production panel's credential-based MCP interface is a separate integration, with its own clients and access rules.
 
 ## See also
 

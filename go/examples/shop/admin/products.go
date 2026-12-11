@@ -9,7 +9,7 @@ import (
 	"shop/policies"
 )
 
-//#region products-resource
+//#region getting-started/quickstart/6
 
 // Products is the catalog's products: a list that searches and sorts them,
 // and the form that names them, which an admin alone saves.
@@ -39,4 +39,4 @@ func Products() *halogen.Resource[models.Product, models.User] {
 		})
 }
 
-//#endregion products-resource
+//#endregion getting-started/quickstart/6

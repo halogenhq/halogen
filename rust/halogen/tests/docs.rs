@@ -1,7 +1,7 @@
 //! Checks Halogen's documentation in `docs/` at the repository's root against the rules of the
 //! `writing-halogen-docs` skill. The docs are three sets: the Rust edition (`docs/rust/`), the Go edition
 //! (`docs/go/`) and the pages both share (`docs/shared/`). The skill's outline names every page of the Rust
-//! edition and of the shared set, and each folder's `meta.json` lists the pages written so far in the
+//! edition and of the shared set, and each folder's `meta.json` lists its pages in the
 //! outline's order; every page's front matter is whole, its relative links and anchors resolve, its Rust
 //! samples compile as doctests of Shop (`rust/examples/shop/src/docs/`) unless they wait on a phase that
 //! isn't done, each sample's live preview has its scene, and its prose holds none of the skill's rejected

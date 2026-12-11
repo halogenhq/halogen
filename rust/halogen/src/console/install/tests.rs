@@ -646,9 +646,12 @@ fn writes_the_agent_skill_once_and_keeps_an_edited_one() {
     let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), AGENTS).unwrap();
     let skill = project.read(SKILL);
     assert!(skill.starts_with("---\nname: halogen\ndescription: "), "{skill}");
-    assert!(skill.contains("https://halogenhq.dev/llms.txt"), "{skill}");
     assert!(
-        skill.contains("https://halogenhq.dev/docs/forms/text-input.md"),
+        skill.contains("https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms.txt"),
+        "{skill}"
+    );
+    assert!(
+        skill.contains("https://halogenhq.dev/llms.mdx/rust/docs/0.x/forms/text-input.md"),
         "{skill}"
     );
     assert_eq!(skill, SKILL_SOURCE);

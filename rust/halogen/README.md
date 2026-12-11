@@ -42,7 +42,7 @@ pub fn panel() -> Panel<User> {
 
 ## Features
 
-- Typed form fields, layouts and conditions.
+- Typed form fields and layouts, with expressions that show, hide and disable fields in the browser and on the server.
 - Tables with search, sorting, filters, tabs and pagination.
 - Typed actions, View pages, relation managers, imports and exports.
 - A dashboard of widgets, schema and custom pages, database notifications and the auth pages.
@@ -53,12 +53,11 @@ Your policies authorize all of it.
 
 ## Documentation
 
-Read the documentation at [halogenhq.dev](https://halogenhq.dev/docs/getting-started/index). Start with [Installation](https://halogenhq.dev/docs/getting-started/installation), then follow the tutorial that builds Shop. The Markdown source lives in top-level `docs/` in the repository, versioned with the code. Coding agents use the same pages through [llms.txt](https://halogenhq.dev/llms.txt) and each page's `.md` URL. Select the version resolved in your `Cargo.lock`.
-
+Read the documentation of the Rust edition at [halogenhq.dev](https://halogenhq.dev/rust/docs/0.x/getting-started). Start with [Install Halogen](https://halogenhq.dev/rust/docs/0.x/getting-started/installation), then follow the tutorial that builds Shop. The site's `0.x` is the latest release and `main` the main branch, so read the one that your `Cargo.lock` resolves to. The Markdown source lives in the repository's `docs/rust`, with the pages that both editions share in `docs/shared`, versioned with the code. Coding agents read the same pages as Markdown, starting from [the Rust edition's `llms.txt`](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms.txt).
 
 ## Versioning
 
-Halogen follows Semantic Versioning, so before 1.0 a minor release may break your code. This crate, `halogen-react`, and Halogen's other crates and npm packages share one version. The panel refuses to boot with a renderer built for another schema version than its own. The schema carries a version of its own, `v`, which changes only when the schema's shape breaks. Halogen requires `laravel-rust` with a caret requirement from 0.3.0. The [version support policy](https://halogenhq.dev/docs/project/versions) has the details.
+Halogen follows Semantic Versioning, so before 1.0 a minor release may break your code. This crate, `halogen-react`, and Halogen's other crates and npm packages share one version. The panel refuses to boot with a renderer built for another schema version than its own. The schema carries a version of its own, `v`, which changes only when the schema's shape breaks. Halogen requires `laravel-rust` with a caret requirement from 0.3.0. The [release and support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) has the details.
 
 ## License
 
