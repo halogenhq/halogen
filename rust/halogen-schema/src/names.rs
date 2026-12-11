@@ -1,8 +1,9 @@
 //! The contract's naming rule (`contract/README.md`, "Wire IDs"): how a resource's slug and labels, an
 //! action's ID, a widget's name and a page's or a cluster's slug and title derive from the name that
-//! the host declares, the same in every language. Halogen's macros derive a type's IDs at compile
-//! time and its builders a model's labels at boot, both through these functions, and
-//! `conformance/vectors/names.json` holds the cases that every language passes.
+//! the host declares, and the keys of tabs, wizard steps, lazy sections, relation groups and actions
+//! from their labels, the same in every language. Halogen's macros derive a type's IDs at compile
+//! time and its builders a model's labels and a label's key at boot, all through these functions,
+//! and `conformance/vectors/names.json` holds the cases that every language passes.
 
 /// The words of a declared name: each run of letters and digits, split before a capital that
 /// follows a lowercase letter or a digit, and before the last capital of a run of capitals when a
@@ -33,8 +34,10 @@ pub fn words(name: &str) -> Vec<String> {
     words
 }
 
-/// A declared name in kebab case, its [`words`] joined by dashes: an action's ID, a widget's name, and
-/// a page's or a cluster's slug. `PublishSelected` is `publish-selected`.
+/// A declared name or a label in kebab case, its [`words`] joined by dashes: an action's ID, a
+/// widget's name, a page's or a cluster's slug, and the key of a label: a tab's, a wizard step's, a
+/// lazy section's, a relation group's and the name of an action built from its label.
+/// `PublishSelected` is `publish-selected`, and "View on blog" is `view-on-blog`.
 pub fn kebab(name: &str) -> String {
     words(name).join("-")
 }
@@ -97,6 +100,17 @@ mod tests {
         assert_eq!(kebab("r#Type"), "type");
         assert_eq!(kebab("API"), "api");
         assert_eq!(kebab(""), "");
+    }
+
+    #[test]
+    fn a_label_splits_at_every_other_character() {
+        assert_eq!(kebab("View on blog"), "view-on-blog");
+        assert_eq!(kebab("  Préview — draft "), "préview-draft");
+        assert_eq!(kebab("Dates, words and comments"), "dates-words-and-comments");
+        assert_eq!(kebab("Open original URL"), "open-original-url");
+        assert_eq!(kebab("SEO"), "seo");
+        assert_eq!(kebab("Editor's notes"), "editor-s-notes");
+        assert_eq!(kebab("GitHub"), "git-hub");
     }
 
     #[test]

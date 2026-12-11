@@ -46,7 +46,7 @@ use crate::form::OPTIONS_LIMIT;
 use crate::http::PanelUser;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
 use crate::resource::{BoxFuture, ModelResource, RecordOptions, Resource};
-use crate::schema::{self, ActionItem, BuiltinActionName, Icon, SelectOption};
+use crate::schema::{self, ActionItem, BuiltinActionName, Icon, SelectOption, names};
 use crate::{Badge, Width};
 
 /// The query string key that names the open manager tab, such as `?relation=posts`.
@@ -446,12 +446,13 @@ impl<R: ModelResource> std::fmt::Debug for RelationGroup<R> {
 }
 
 impl<R: ModelResource> RelationGroup<R> {
-    /// A group whose tab says `label`.
+    /// A group whose tab says `label`, and is named for it in kebab case by the contract's naming rule,
+    /// as "Writing work" is `writing-work`.
     pub fn new(label: impl Into<String>) -> Self {
         let label = label.into();
         Self {
             group: Arc::new(Group {
-                name: label.as_str().slug(),
+                name: names::kebab(&label),
                 label,
                 icon: None,
             }),
@@ -1067,6 +1068,12 @@ mod tests {
                 { "name": "tags", "label": "Tags" },
             ])
         );
+    }
+
+    #[test]
+    fn a_groups_name_is_its_label_by_the_contracts_naming_rule() {
+        let group = RelationGroup::<Tags>::new("Writer's GitHub work");
+        assert_eq!(group.group.name, "writer-s-git-hub-work");
     }
 
     #[test]

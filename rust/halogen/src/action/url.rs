@@ -1,7 +1,7 @@
 use super::definition::RecordFn;
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use crate::i18n::Label;
-use crate::schema;
+use crate::schema::{self, names};
 use crate::url::is_safe_url;
 
 /// A closure that gives a record's URL, or none.
@@ -18,7 +18,8 @@ pub(super) type UrlFn<M> = dyn Fn(&M) -> Option<String> + Send + Sync;
 /// ```
 ///
 /// A record whose URL is `None`, or whose URL has a scheme other than `http`, `https`, `mailto` or
-/// `tel`, hides the action. Its name is its label in kebab case, such as `view-on-blog`.
+/// `tel`, hides the action. Its name is its label in kebab case by the contract's naming rule, such as
+/// `view-on-blog`.
 pub struct UrlAction<M> {
     pub(crate) name: String,
     trigger: Trigger,
@@ -42,7 +43,7 @@ impl<M> UrlAction<M> {
     pub fn new(label: impl Into<String>) -> Self {
         let label = label.into();
         Self {
-            name: kebab_case(&label),
+            name: names::kebab(&label),
             trigger: Trigger {
                 label: Some(label.into()),
                 ..Trigger::default()
@@ -74,6 +75,12 @@ impl<M> UrlAction<M> {
     pub fn visible_with(mut self, visible: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
         self.visible = Some(Box::new(visible));
         self
+    }
+
+    /// The action as a duplicate name's panic names it, by its label: `UrlAction::new("View on blog")`.
+    pub(super) fn source(&self) -> String {
+        let label = self.trigger.label.as_ref().map(Label::text).unwrap_or_default();
+        format!("UrlAction::new({label:?})")
     }
 
     /// The trigger's label as the action gives it, which a record action words in each request's
@@ -120,16 +127,6 @@ pub(super) fn safe_url<M>(url: &UrlFn<M>, record: &M) -> Option<String> {
     url(record).filter(|url| is_safe_url(url))
 }
 
-/// A label as a name: lowercase words joined by `-`, as "View on blog" is `view-on-blog`.
-pub(crate) fn kebab_case(label: &str) -> String {
-    label
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .map(str::to_lowercase)
-        .collect::<Vec<_>>()
-        .join("-")
-}
-
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -145,6 +142,7 @@ mod tests {
     fn the_name_is_the_label_in_kebab_case() {
         assert_eq!(UrlAction::<Post>::new("View on blog").name, "view-on-blog");
         assert_eq!(UrlAction::<Post>::new("  Préview — draft ").name, "préview-draft");
+        assert_eq!(UrlAction::<Post>::new("Open on GitHub").name, "open-on-git-hub");
     }
 
     #[test]

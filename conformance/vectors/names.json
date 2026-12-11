@@ -1,5 +1,5 @@
 {
-    "description": "The contract's naming rule (contract/README.md, \"Wire IDs\"), case by case: a declared name, the ID and the title that a type with that name derives (an action's ID, a widget's name, a page's or a cluster's slug and title), and the slug and labels of a resource whose model has that name. Every language passes every case.",
+    "description": "The contract's naming rule (contract/README.md, \"Wire IDs\"), case by case. Each of `cases` is a declared name, the ID and the title that a type with that name derives (an action's ID, a widget's name, a page's or a cluster's slug and title), and the slug and labels of a resource whose model has that name. Each of `labels` is a label and the key that it derives, the same for a tab's key, a wizard step's key, a lazy section's key, a relation group's name and the name of a URL, client or notification action. Every language passes every case.",
     "cases": [
         { "name": "Post", "id": "post", "title": "Post", "slug": "posts", "modelLabel": "post", "pluralModelLabel": "posts", "navigationLabel": "Posts" },
         { "name": "BlogPost", "id": "blog-post", "title": "Blog Post", "slug": "blog-posts", "modelLabel": "blog post", "pluralModelLabel": "blog posts", "navigationLabel": "Blog Posts" },
@@ -30,5 +30,34 @@
         { "name": "Staff", "id": "staff", "title": "Staff", "slug": "staff", "modelLabel": "staff", "pluralModelLabel": "staff", "navigationLabel": "Staff" },
         { "name": "Equipment", "id": "equipment", "title": "Equipment", "slug": "equipment", "modelLabel": "equipment", "pluralModelLabel": "equipment", "navigationLabel": "Equipment" },
         { "name": "NewsletterIssue", "id": "newsletter-issue", "title": "Newsletter Issue", "slug": "newsletter-issues", "modelLabel": "newsletter issue", "pluralModelLabel": "newsletter issues", "navigationLabel": "Newsletter Issues" }
+    ],
+    "labels": [
+        { "label": "Details", "key": "details" },
+        { "label": "Search engines", "key": "search-engines" },
+        { "label": "Profile", "key": "profile" },
+        { "label": "Security", "key": "security" },
+        { "label": "Beats", "key": "beats" },
+        { "label": "Event", "key": "event" },
+        { "label": "Time", "key": "time" },
+        { "label": "Dates, words and comments", "key": "dates-words-and-comments" },
+        { "label": "Pricing & inventory", "key": "pricing-inventory" },
+        { "label": "Multi-factor authentication", "key": "multi-factor-authentication" },
+        { "label": "Writing work", "key": "writing-work" },
+        { "label": "Preview", "key": "preview" },
+        { "label": "Open original", "key": "open-original" },
+        { "label": "View on blog", "key": "view-on-blog" },
+        { "label": "Generate from title", "key": "generate-from-title" },
+        { "label": "Mark as shipped", "key": "mark-as-shipped" },
+        { "label": "  Préview — draft ", "key": "préview-draft" },
+        { "label": "Bài viết", "key": "bài-viết" },
+        { "label": "SEO", "key": "seo" },
+        { "label": "API access", "key": "api-access" },
+        { "label": "Open original URL", "key": "open-original-url" },
+        { "label": "Step 2", "key": "step-2" },
+        { "label": "Top10 posts", "key": "top10-posts" },
+        { "label": "GitHub", "key": "git-hub" },
+        { "label": "SEOSettings", "key": "seo-settings" },
+        { "label": "Editor's notes", "key": "editor-s-notes" },
+        { "label": "user@host", "key": "user-host" }
     ]
 }
