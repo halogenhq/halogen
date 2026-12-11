@@ -65,6 +65,7 @@ type Table struct {
 	filters               []Filter
 	filtersLayout         schema.FiltersLayout
 	tabs                  []*Tab
+	defaultTab            string
 	searchable            []any
 	defaultSort           []*Sort
 	poll                  time.Duration
@@ -112,6 +113,15 @@ func (t *Table) Filters(filters ...Filter) *Table {
 // Tabs adds tabs above the list, the first of which it opens on.
 func (t *Table) Tabs(tabs ...*Tab) *Table {
 	t.tabs = append(t.tabs, tabs...)
+
+	return t
+}
+
+// DefaultTab opens the tab named name until the user opens another, rather
+// than the first. A name that none of the table's tabs has keeps the panel
+// from booting.
+func (t *Table) DefaultTab(name string) *Table {
+	t.defaultTab = name
 
 	return t
 }
@@ -392,6 +402,12 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		table.Schema.Tabs = append(table.Schema.Tabs, tab)
 		table.Tabs = append(table.Tabs, bound)
 		adjust(&table, bind.TableAdjustment{Part: bind.TableTab, Index: len(table.Schema.Tabs) - 1, Label: messageOf(declared.labelKey)})
+	}
+	if t.defaultTab != "" {
+		if !slices.ContainsFunc(table.Tabs, func(tab bind.Tab) bool { return tab.Name == t.defaultTab }) {
+			problems = append(problems, fmt.Errorf("the table's DefaultTab names %s, which isn't one of its tabs", t.defaultTab))
+		}
+		table.Schema.DefaultTab = new(t.defaultTab)
 	}
 	for _, declared := range t.filters {
 		filter, bound, err := declared.bind(probe)

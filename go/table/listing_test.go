@@ -275,6 +275,32 @@ func TestATabKeepsItsConstraintsAndItsQuery(t *testing.T) {
 	}
 }
 
+func TestATableOpensItsDefaultTabUntilTheQueryNamesAnother(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).
+			Tabs(table.NewTab("review").Filter(&s.Status, "review"), table.NewTab("all")).
+			DefaultTab("all")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := bound.Schema.DefaultTab; got == nil || *got != "all" {
+		t.Errorf("the table's default tab is %v", got)
+	}
+	for name, want := range map[string]string{"": "all", "review": "review", "nowhere": "all"} {
+		if open, _ := bound.OpenTab(name); open.Name != want {
+			t.Errorf("a list on the tab %q opens %s, not %s", name, open.Name, want)
+		}
+	}
+
+	_, err = bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).Tabs(table.NewTab("all")).DefaultTab("drafts")
+	})
+	if err == nil || !strings.Contains(err.Error(), "the table's DefaultTab names drafts, which isn't one of its tabs") {
+		t.Errorf("a default tab that the table hasn't boots with %v", err)
+	}
+}
+
 func TestTheLabelsOfACatalogReadInEachRequest(t *testing.T) {
 	catalog := i18n.NewCatalog("newsroom", "headline", "featured", "words", "at_least", "long").
 		Messages("en", []byte(`{"headline": "Headline", "featured": "Featured", "words": "Words", "at_least": "At least", "long": "Long reads"}`)).
