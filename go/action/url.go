@@ -1,0 +1,81 @@
+package action
+
+import (
+	"context"
+	"fmt"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+// URLAction is an action that opens a URL of each record, such as the
+// post on the website, and runs nothing on the server. Its ID comes from its
+// label by the naming rule. A record whose URL is empty, or whose scheme is
+// none of http, https, mailto and tel, doesn't show it.
+type URLAction[M any] struct {
+	trigger[*URLAction[M]]
+
+	url       func(record *M) string
+	visible   func(record *M) bool
+	newTab    bool
+	labelText string
+}
+
+// NewURLAction returns an action labelled label that opens a URL of a
+// record of M, which URLFunc gives:
+//
+//	action.NewURLAction[models.Post]("Open original").URLFunc(func(p *models.Post) string { return p.CanonicalURL })
+func NewURLAction[M any](label string) *URLAction[M] {
+	a := &URLAction[M]{labelText: label}
+	a.self = a
+
+	return a
+}
+
+// URLFunc sets the URL that the action opens on a record. A record whose
+// URL is empty, or isn't relative nor over the web, mail or the phone,
+// hides the action.
+func (a *URLAction[M]) URLFunc(url func(record *M) string) *URLAction[M] {
+	a.url = url
+
+	return a
+}
+
+// VisibleFunc shows the action on the records for which visible holds.
+func (a *URLAction[M]) VisibleFunc(visible func(record *M) bool) *URLAction[M] {
+	a.visible = visible
+
+	return a
+}
+
+// OpenURLInNewTab opens the URL in a new tab.
+func (a *URLAction[M]) OpenURLInNewTab() *URLAction[M] {
+	a.newTab = true
+
+	return a
+}
+
+// BindAction binds the action over its resource.
+func (a *URLAction[M]) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+	name := halogen.Kebab(a.labelText)
+	if err := checkTarget[M, any](bind.ActionTarget{Model: target.Model}, name); err != nil {
+		return bind.ActionItem{}, err
+	}
+	if a.url == nil {
+		return bind.ActionItem{}, fmt.Errorf("the %s action has no URL: set it with URLFunc", name)
+	}
+	action := &bind.Action{
+		Kind:   bind.ActionURL,
+		Schema: schema.Action{Name: name, ShouldOpenURLInNewTab: flagOn(a.newTab)},
+		URL: func(_ context.Context, record any) (string, error) {
+			return a.url(record.(*M)), nil
+		},
+	}
+	if a.visible != nil {
+		action.Visible = func(_ context.Context, record any) bool { return a.visible(record.(*M)) }
+	}
+	a.apply(&action.Schema, a.labelText)
+
+	return bind.ActionItem{Action: action}, nil
+}

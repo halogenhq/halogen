@@ -17,6 +17,9 @@ import (
 type Form struct {
 	Schema schema.Form
 	Inputs []Input
+	// Actions is the form's actions, beside its fields, in its sections and
+	// among its components.
+	Actions []FormAction
 }
 
 // Input is a form field that writes its column from the request's value

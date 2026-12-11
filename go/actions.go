@@ -1,0 +1,250 @@
+package halogen
+
+import (
+	"context"
+	"fmt"
+	"reflect"
+	"sync"
+
+	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+// ActionItem is an action of a resource's pages, or a group of them, such as
+// an *action.RecordAction, an *action.ActionGroup or the built-in
+// action.NewEditAction(), which the resource binds over its model when the
+// panel registers.
+type ActionItem interface {
+	BindAction(target bind.ActionTarget) (bind.ActionItem, error)
+}
+
+// actionPlace is where a resource's actions show.
+type actionPlace int
+
+// The places of a resource's actions.
+const (
+	placeRecord actionPlace = iota
+	placeToolbar
+	placeEditHeader
+	placeViewHeader
+	places
+)
+
+// resourceActions is a resource's actions in each place, as the host lists
+// them, and once the panel registers, bound over its model.
+type resourceActions struct {
+	declared [places][]ActionItem
+	set      [places]bool
+	bound    [places][]bind.ActionItem
+	form     []bind.FormAction
+}
+
+// RecordActions sets the actions of each row of the resource's list, by
+// default a menu of the built-in Edit and Delete:
+//
+//	resource.RecordActions(action.NewRecordAction(Publish{}), action.NewActionGroup(action.NewEditAction(), action.NewDeleteAction()))
+func (r *Resource[M, U]) RecordActions(items ...ActionItem) *Resource[M, U] {
+	return r.placeActions(placeRecord, items)
+}
+
+// ToolbarActions sets the bulk actions of the list's toolbar, which run on
+// the selected records, by default the built-in bulk Delete.
+func (r *Resource[M, U]) ToolbarActions(items ...ActionItem) *Resource[M, U] {
+	return r.placeActions(placeToolbar, items)
+}
+
+// EditHeaderActions sets the actions in the header of a record's edit page,
+// by default the built-in View and Delete.
+func (r *Resource[M, U]) EditHeaderActions(items ...ActionItem) *Resource[M, U] {
+	return r.placeActions(placeEditHeader, items)
+}
+
+// ViewHeaderActions sets the actions in the header of a record's View page,
+// by default the built-in Edit.
+func (r *Resource[M, U]) ViewHeaderActions(items ...ActionItem) *Resource[M, U] {
+	return r.placeActions(placeViewHeader, items)
+}
+
+func (r *Resource[M, U]) placeActions(place actionPlace, items []ActionItem) *Resource[M, U] {
+	r.actions.declared[place], r.actions.set[place] = items, true
+
+	return r
+}
+
+// bootActions binds the resource's actions over its model's probe, and the
+// actions of its form, which form holds: a place that the host doesn't set
+// shows its defaults.
+func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error {
+	target := bind.ActionTarget{Probe: probe, Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
+	defaults := defaultActions()
+	what := [places]string{"record", "toolbar", "edit page's header", "View page's header"}
+	var problems []error
+	for place := range places {
+		if !r.actions.set[place] {
+			r.actions.bound[place] = defaults[place]
+			continue
+		}
+		r.actions.bound[place] = nil
+		for i, item := range r.actions.declared[place] {
+			bound, err := item.BindAction(target)
+			if err != nil {
+				problems = append(problems, fmt.Errorf("its %s action %d: %w", what[place], i+1, err))
+				continue
+			}
+			r.actions.bound[place] = append(r.actions.bound[place], bound)
+		}
+		seen := map[string]bool{}
+		for _, action := range bind.Actions(r.actions.bound[place]) {
+			bulk := action.Kind == bind.ActionBulk
+			if bulk != (place == placeToolbar) {
+				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, which runs on %s: move it to %s", what[place], action.Schema.Name, map[bool]string{true: "the selected records", false: "one record"}[bulk], map[bool]string{true: "ToolbarActions", false: "RecordActions or a page's header"}[bulk]))
+			}
+			if seen[action.Schema.Name] {
+				problems = append(problems, fmt.Errorf("its %s actions hold the %s action twice: show it once", what[place], action.Schema.Name))
+			}
+			seen[action.Schema.Name] = true
+		}
+	}
+	r.actions.form = form.Actions
+	names := map[string]bool{}
+	for _, action := range form.Actions {
+		if !action.IsServer() {
+			continue
+		}
+		if names[action.Schema.Name] {
+			problems = append(problems, fmt.Errorf("its form has the %s form action twice: show it once", action.Schema.Name))
+		}
+		names[action.Schema.Name] = true
+		if action.User != nil && action.User != target.User {
+			problems = append(problems, fmt.Errorf("its form's %s action takes a %s, but the panel's user is a %s", action.Schema.Name, action.User, target.User))
+		}
+	}
+
+	return problems
+}
+
+// defaultActions returns the actions that each place shows unless its
+// resource sets its own: a menu of Edit and Delete on each row, the bulk
+// Delete in the toolbar, View and Delete in the edit page's header and Edit
+// in the View page's.
+func defaultActions() [places][]bind.ActionItem {
+	return [places][]bind.ActionItem{
+		placeRecord: {{Group: &bind.ActionGroup{Items: []bind.ActionItem{
+			{Action: bind.NewBuiltinAction(bind.BuiltinEdit, bind.ActionRecord)},
+			{Action: bind.NewBuiltinAction(bind.BuiltinDelete, bind.ActionRecord)},
+		}}}},
+		placeToolbar: {{Action: bind.NewBuiltinAction(bind.BuiltinDelete, bind.ActionBulk)}},
+		placeEditHeader: {
+			{Action: bind.NewBuiltinAction(bind.BuiltinView, bind.ActionRecord)},
+			{Action: bind.NewBuiltinAction(bind.BuiltinDelete, bind.ActionRecord)},
+		},
+		placeViewHeader: {{Action: bind.NewBuiltinAction(bind.BuiltinEdit, bind.ActionRecord)}},
+	}
+}
+
+// declareActions sets the table's actions on declared, with each built-in's
+// label in ctx's locale.
+func (r *Resource[M, U]) declareActions(ctx context.Context, declared *schema.Resource) {
+	declared.Table.RecordActions = actionSchema(ctx, r.actions.bound[placeRecord])
+	declared.Table.ToolbarActions = actionSchema(ctx, r.actions.bound[placeToolbar])
+}
+
+// boundActions returns the resource's actions in place.
+func (r *Resource[M, U]) boundActions(place actionPlace) []bind.ActionItem {
+	return r.actions.bound[place]
+}
+
+// boundFormActions returns the actions of the resource's form.
+func (r *Resource[M, U]) boundFormActions() []bind.FormAction {
+	return r.actions.form
+}
+
+// actionLists is a resource with actions, as the panel's pages read them.
+type actionLists interface {
+	boundActions(place actionPlace) []bind.ActionItem
+	boundFormActions() []bind.FormAction
+}
+
+// actionSchema returns items as a page shows them, with each built-in's
+// label in ctx's locale.
+func actionSchema(ctx context.Context, items []bind.ActionItem) []schema.ActionItem {
+	shown := make([]schema.ActionItem, 0, len(items))
+	for _, item := range items {
+		switch {
+		case item.Action != nil:
+			action := item.Action.Schema
+			if item.Action.LabelKey != "" {
+				action.Label = translate(ctx, item.Action.LabelKey)
+			}
+			shown = append(shown, schema.ActionItem{Action: &action})
+		case item.Group != nil:
+			group := item.Group.Schema
+			group.Group = actionSchema(ctx, item.Group.Items)
+			shown = append(shown, schema.ActionItem{Group: &group})
+		}
+	}
+
+	return shown
+}
+
+// translate returns the message of key in ctx's locale, by the panel's
+// catalogs on a panel's request, or else in en.
+func translate(ctx context.Context, key string) string {
+	if panel, ok := ctx.Value(panelKey{}).(interface {
+		trans(ctx context.Context, key string, replace map[string]string) string
+	}); ok {
+		return panel.trans(ctx, key, nil)
+	}
+	translator, err := english()
+	if err != nil {
+		return key
+	}
+
+	return translator.Message(i18n.English, key)
+}
+
+// english is the translator of Halogen's en catalog alone.
+var english = sync.OnceValues(i18n.NewTranslator)
+
+// findAction returns the action named name in items, through their groups.
+func findAction(items []bind.ActionItem, name string) (*bind.Action, bool) {
+	for _, action := range bind.Actions(items) {
+		if action.Schema.Name == name {
+			return action, true
+		}
+	}
+
+	return nil, false
+}
+
+// Toast returns the toast as the page receives it.
+func (n *Notification) Toast() schema.Notification {
+	return n.toast
+}
+
+// Persistent keeps the toast on the page until the user closes it.
+func (n *Notification) Persistent() *Notification {
+	n.toast.Duration = &schema.NotificationDurationPersistent
+
+	return n
+}
+
+// ActionRan is a record action's run on a record of a resource.
+type ActionRan struct {
+	Panel    string
+	Resource string
+	Key      any
+	// Action is the action's name, such as "publish".
+	Action string
+	Actor  string
+}
+
+// BulkActionRan is a bulk action's run on one of the records that it ran on.
+type BulkActionRan struct {
+	Panel    string
+	Resource string
+	Key      any
+	Action   string
+	Actor    string
+}

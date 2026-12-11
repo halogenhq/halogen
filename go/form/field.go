@@ -78,6 +78,7 @@ type field[F any] struct {
 	visibleFor        func(ctx context.Context) (bool, error)
 	editableFor       func(ctx context.Context) (bool, error)
 	presentation      presentation
+	actions           fieldActions
 	live              live
 	afterStateUpdated func(ctx context.Context, state *State) error
 	problems          []error
@@ -526,6 +527,9 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		rules = append(rules, rule)
 	}
 	f.presentation.apply(&base)
+	if err := f.actions.apply(probe, column.Column, &base); err != nil {
+		problems = append(problems, err)
+	}
 	base.Live = f.live.wire(f.afterStateUpdated != nil)
 	requiredOn := f.requiredOn
 	if f.required {

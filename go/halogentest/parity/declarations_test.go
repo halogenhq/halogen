@@ -70,12 +70,14 @@ type HTTPLogEntry struct {
 }
 
 // resourceNames is a resource whose slug and labels derive from its model's
-// name by the contract's naming rule.
+// name by the contract's naming rule, with no actions.
 func resourceNames(t testing.TB) []any {
 	resource := halogen.NewResource[HTTPLogEntry, staff]().
 		Table(func(p *HTTPLogEntry) *table.Table {
 			return table.New(table.NewTextColumn(&p.Path))
-		})
+		}).
+		RecordActions().
+		ToolbarActions()
 	if err := resource.Boot(); err != nil {
 		t.Fatal(err)
 	}

@@ -90,7 +90,8 @@ func (f *Form) BindForm(probe *bind.Probe) (bind.Form, error) {
 			MaxWidth:        f.maxWidth,
 			TableOfContents: flagOn(f.tableOfContents),
 		},
-		Inputs: inputs,
+		Inputs:  inputs,
+		Actions: probe.TakeFormActions(),
 	}
 	problems := []error{err}
 	for i, input := range inputs {
