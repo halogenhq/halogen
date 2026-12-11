@@ -1,4 +1,4 @@
-import type { FilterValue, QueryBuilderProps, QueryConstraint, QueryOperator } from './schema.gen';
+import type { FilterValue, QueryBuilderProps, QueryConstraint, QueryOperator } from './contract.gen';
 
 /** The suffix of an operator that keeps the records its operator doesn't, as `contains.inverse`. */
 export const INVERSE = '.inverse';

@@ -761,7 +761,7 @@ pub(crate) fn head(modules: &[Versioned], renderer: &PanelRenderer) -> Html {
 }
 
 // The plugins of the tests add a custom page and a render hook.
-#[cfg(all(test, feature = "custom-components"))]
+#[cfg(test)]
 mod tests {
     use std::marker::PhantomData;
 

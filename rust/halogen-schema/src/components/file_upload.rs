@@ -1,8 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{FieldBase, is_false};
 
 /// A drop zone that uploads files as they are chosen. Each upload answers an opaque token, which the
@@ -13,7 +10,6 @@ use super::{FieldBase, is_false};
 /// cropped by the user in the image editor or to `automaticallyCropTo`, and scaled down to
 /// `automaticallyResizeToWidth`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct FileUpload {
     /// The props every field has.
@@ -107,7 +103,6 @@ builtin!(FileUpload);
 
 /// A shape, as its width over its height, such as 16:9.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct AspectRatio {
     /// The width's share.
     pub width: u32,
@@ -127,7 +122,6 @@ impl AspectRatio {
 
 /// The bounds of an image's width and height, in pixels, each optional.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ImageDimensions {
     /// How wide the image is at least.
@@ -182,7 +176,6 @@ impl ImageDimensions {
 
 /// How a file upload lays out its files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum PanelLayout {
     /// One file a row, with its name beside its thumbnail.

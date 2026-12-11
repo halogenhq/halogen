@@ -1,0 +1,68 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "NextMeetupData",
+    "description": "What the `NextMeetup` component receives.",
+    "type": "object",
+    "properties": {
+        "title": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "None when no meetup is planned."
+        },
+        "startsAt": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "When it starts, in RFC 3339."
+        },
+        "venue": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The venue's name, or none for an online meetup."
+        },
+        "location": {
+            "description": "The venue's place, as `{ lat, lng }`.",
+            "anyOf": [
+                {
+                    "type": "object",
+                    "properties": {
+                        "lat": {
+                            "type": "number"
+                        },
+                        "lng": {
+                            "type": "number"
+                        }
+                    },
+                    "required": [
+                        "lat",
+                        "lng"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        },
+        "calendarUrl": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The calendar of the meetup's month."
+        }
+    },
+    "required": [
+        "title",
+        "startsAt",
+        "venue",
+        "location",
+        "calendarUrl"
+    ],
+    "additionalProperties": false
+}

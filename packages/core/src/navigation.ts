@@ -1,4 +1,4 @@
-import type { NavigationGroup, NavigationItem, Panel } from './schema.gen';
+import type { NavigationGroup, NavigationItem, Panel } from './contract.gen';
 
 /**
  * Where the panel's navigation shows: in the sidebar, in the topbar with the sidebar opening over the page only on a

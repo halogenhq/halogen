@@ -1,14 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use crate::components::is_false;
 use crate::{Action, Color, Icon, Live};
 
 /// A group of the panel's sidebar. The items without a group form one group without a label.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct NavigationGroup {
     /// The group's heading, or none for the items without a group.
@@ -29,7 +25,6 @@ pub struct NavigationGroup {
 
 /// A link of the panel's sidebar, such as a resource's list.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct NavigationItem {
     /// The link's text.
@@ -63,7 +58,6 @@ pub struct NavigationItem {
 /// trigger. The navigation's badges load after the page, as the optional prop `navigationBadges`,
 /// keyed by the items' URLs.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct NavigationBadge {
     /// The badge's text.
@@ -79,7 +73,6 @@ pub struct NavigationBadge {
 /// How the sidebar collapses on a wide screen. On a narrow one, below its breakpoint, it opens over
 /// the page.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum SidebarCollapsible {
     /// To a strip of its icons, with a menu for each group that has an icon.
@@ -94,7 +87,6 @@ pub enum SidebarCollapsible {
 /// One of Tailwind's breakpoints, a width of the window: the shell alone lays out by it, while what
 /// the pages hold follows the width of its own container (see [`ContainerSize`](crate::ContainerSize)).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum ScreenSize {
     /// `sm`, 40rem.
@@ -110,7 +102,6 @@ pub enum ScreenSize {
 /// The panel's sidebar: how it collapses, its widths and breakpoint, and whether it is collapsed for
 /// this user.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Sidebar {
     /// How it collapses, to its icons unless set.
@@ -139,7 +130,6 @@ impl SidebarCollapsible {
 /// Where a record's sub-navigation shows beside its pages: its View and Edit pages, its relation
 /// pages and its custom pages.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum SubNavigationPosition {
     /// At the start of the page's content, beside it.
@@ -160,7 +150,6 @@ impl SubNavigationPosition {
 /// The user menu of the logged-in user: where it shows, and its items in groups, which its theme
 /// choice and logout follow.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct UserMenu {
     /// Where the menu shows, at the end of the bar above the page unless set.
@@ -173,7 +162,6 @@ pub struct UserMenu {
 
 /// Where the user menu shows.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum UserMenuPosition {
     /// At the foot of the sidebar.
@@ -192,7 +180,6 @@ impl UserMenuPosition {
 /// An item of the user menu: a link, such as to the user's profile, or an action that runs for the
 /// user, such as clearing their drafts, which posts to `{panel}/user-menu/actions/{name}`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MenuItem {
     /// The item's text.
@@ -216,7 +203,6 @@ pub struct MenuItem {
 
 /// The theme of the panel's pages, which the user menu's theme choice picks among.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum ThemeMode {
     /// Light.
@@ -237,7 +223,6 @@ impl ThemeMode {
 /// How much room the panel's controls, rows and sections take, as one set of the design system's
 /// tokens. Whatever the density, a control on a touch screen keeps a hit area of at least 44px.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Density {
     /// Controls, rows and gaps at their full size, the default.
@@ -249,7 +234,6 @@ pub enum Density {
 
 /// A link of a page's breadcrumbs: the page above it that it names, such as a record's list.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Breadcrumb {
     /// The page's name.
@@ -262,7 +246,6 @@ pub struct Breadcrumb {
 /// An item of a record's sub-navigation: one of the record's pages that the user may open, such as
 /// its View page, its edit page, a page of its own or a page of its related records.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct SubNavigationItem {
     /// The item's text.

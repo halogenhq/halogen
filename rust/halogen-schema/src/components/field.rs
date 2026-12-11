@@ -3,15 +3,11 @@ use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{Responsive, is_false};
 use crate::{Action, Color, Expr, Icon, Operation};
 
 /// The props every built-in field has.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct FieldBase {
     /// The column the field writes, which is also the input's key.
@@ -137,7 +133,6 @@ pub struct FieldBase {
 
 /// What a field shows in one of its slots: after its label, or under its input.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum FieldSlot {
     /// A short text, an icon, or both.
@@ -165,7 +160,6 @@ pub enum FieldSlot {
 /// on the server at `{form}/form-actions/{name}` with the form's state as the browser holds it, and
 /// answers with what it changed. With one, the browser runs the transform alone, without a request.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct FormAction {
     /// The action's trigger and its confirmation.
     #[serde(flatten)]
@@ -177,7 +171,6 @@ pub struct FormAction {
 
 /// What an action that runs in the browser alone does with the form's state.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum FormTransform {
     /// Sets `field` to the value of `from`, as `using` turns it into the field's, as if the user had
@@ -200,7 +193,6 @@ pub enum FormTransform {
 /// When a live field sends the form's state: as its value changes, unless it waits for the user to
 /// leave it or to stop typing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct LiveField {
     /// Whether it waits for the user to leave the field.
@@ -214,7 +206,6 @@ pub struct LiveField {
 /// Where a field takes its value from while the user hasn't edited it: another field's value, as
 /// `using` turns it into this one's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct DeriveFrom {
     /// The field whose value this one follows.
     pub field: String,
@@ -224,7 +215,6 @@ pub struct DeriveFrom {
 
 /// How a field's value follows another's, in the browser.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum Derive {
     /// The value as a URL slug, as `laravel::str::Str::slug` writes it: "Hello, World!" is `hello-world`.
@@ -244,7 +234,6 @@ pub enum Derive {
 
 /// How many grid columns a component spans: a number, or `"full"` for every column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(test, derive(TS), ts(type = "number | \"full\""))]
 pub enum ColumnSpan {
     /// That many of the grid's columns.
     Columns(u8),

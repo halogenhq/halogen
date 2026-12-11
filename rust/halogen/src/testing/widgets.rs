@@ -1,7 +1,6 @@
 use serde::de::DeserializeOwned;
 
 use crate::schema;
-#[cfg(feature = "custom-components")]
 use crate::widgets::CustomWidget;
 use crate::widgets::{ChartWidget, StatsOverviewWidget, WidgetContent};
 
@@ -25,7 +24,6 @@ impl WidgetData for ChartWidget {
     type Data = schema::Chart;
 }
 
-#[cfg(feature = "custom-components")]
 impl<P: CustomWidget + DeserializeOwned> WidgetData for P {
     type Data = P;
 }

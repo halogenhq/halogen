@@ -190,7 +190,7 @@ pub(crate) fn make(
     let title = base_name.headline();
     let tag = app_tag(&format!("{kebab}-page"));
     let (types, props) = (
-        format!("../../../resources/js/halogen/{kebab}.gen"),
+        format!("../../../resources/js/halogen/{kebab}.schema"),
         format!("{base_name}Props"),
     );
     let tenant = tenant.unwrap_or_default();
@@ -288,6 +288,9 @@ pub(crate) fn make(
         };
         project.write(&component, &render(&template, &values))?;
         notes.push(Note::Done(format!("Created {component}.")));
+        let schema = format!("resources/js/halogen/{kebab}.schema.json");
+        project.write(&schema, &render(&project.stub("component.schema.json.stub"), &values))?;
+        notes.push(Note::Done(format!("Created {schema}.")));
         module.register(
             &project,
             &admin,
@@ -299,11 +302,14 @@ pub(crate) fn make(
         )?;
         notes.push(Note::Warn(match module {
             Module::Extensions(_) => format!(
-                "Run `cargo test` to export `{props}` to resources/js/halogen/{kebab}.gen.ts, and `npm run build:halogen` to build {EXTENSIONS}."
+                "Describe `{props}` in resources/js/halogen/{kebab}.schema.json, from which `npx json2ts -i \
+                 'resources/js/halogen/*.schema.json' -o resources/js/halogen` generates its TypeScript, and run \
+                 `npm run build:halogen` to build {EXTENSIONS}."
             ),
             Module::Elements => format!(
-                "Run `cargo test` to export `{props}` to resources/js/halogen/{kebab}.gen.ts. {ELEMENTS} registers \
-                 the page."
+                "Describe `{props}` in resources/js/halogen/{kebab}.schema.json, from which `npx json2ts -i \
+                 'resources/js/halogen/*.schema.json' -o resources/js/halogen` generates its TypeScript. {ELEMENTS} \
+                 registers the page."
             ),
         }));
     }
@@ -371,7 +377,11 @@ mod tests {
         assert!(page.contains(r#"const COMPONENT: &'static str = "SalesReports";"#));
         assert!(page.contains(r#"const SLUG: &'static str = "sales-reports";"#));
         assert!(page.contains(r#"const TITLE: &'static str = "Sales Reports";"#));
-        assert!(page.contains(r#"export_to = "../resources/js/halogen/sales-reports.gen.ts""#));
+        assert!(
+            project
+                .read("resources/js/halogen/sales-reports.schema.json")
+                .contains(r#""title": "SalesReportsProps""#)
+        );
         assert_eq!(
             project.read("src/admin/pages/mod.rs"),
             "mod sales_reports;\n\npub use sales_reports::SalesReportsPage;\n"
@@ -438,7 +448,7 @@ mod tests {
         );
         assert!(
             element.contains(
-                "import('@halogenhq/core').HalogenPageElement<import('../../../resources/js/halogen/sales-reports.gen').SalesReportsProps>"
+                "import('@halogenhq/core').HalogenPageElement<import('../../../resources/js/halogen/sales-reports.schema').SalesReportsProps>"
             ),
             "{element}"
         );

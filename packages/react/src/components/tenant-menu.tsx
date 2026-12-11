@@ -3,7 +3,6 @@ import {
     colorClass,
     type MenuItem,
     type PanelTenant,
-    type SharedProps,
     type TenantItem,
     type TenantMenu as Menu,
 } from '@halogenhq/core';
@@ -42,7 +41,7 @@ const ENTRY =
  * field can't sit in a menu, whose items take the focus from it, so the menu is a popover of links and buttons.
  */
 export function TenantMenu({ placement }: { placement: 'sidebar' | 'topbar' }) {
-    const tenant = usePage<SharedProps>().props.panel.tenant;
+    const tenant = usePage().props.panel.tenant;
     if (!tenant?.menu) return null;
     return (
         <>
@@ -178,7 +177,7 @@ function TenantTrigger({ tenant }: { tenant: PanelTenant }) {
  */
 function TenantSwitcher({ open, onVisit }: { open: boolean; onVisit: () => void }) {
     const t = useTranslator();
-    const page = usePage<SharedProps>();
+    const page = usePage();
     const tenants = page.props.tenants;
     // The server leaves `rescuedProps` out when it rescued none.
     const loaded = tenants !== undefined || new Set(page.rescuedProps).has('tenants');

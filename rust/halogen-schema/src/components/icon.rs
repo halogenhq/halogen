@@ -1,15 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnSpan, Responsive, Visibility};
 use crate::Color;
 
 /// An icon among a form's components, which writes nothing. With a `label`, assistive technology
 /// reads it and a tooltip shows it; without one, it is decorative.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS), ts(rename = "IconPrime"))]
 #[serde(rename_all = "camelCase")]
 pub struct Icon {
     /// The icon.

@@ -12,11 +12,9 @@ categories.workspace = true
 include = ["/src", "/resources", "/README.md", "/LICENSE.md"]
 
 [features]
-default = ["xlsx", "custom-components", "generators", "passkeys"]
+default = ["xlsx", "generators", "passkeys"]
 # Excel workbooks: queued exports' `ExportFormat::Xlsx`, and imports of `.xlsx` files.
 xlsx = ["dep:rust_xlsxwriter", "dep:calamine", "dep:zip", "dep:tempfile"]
-# Fields, columns, entries, pages, widgets and render hooks that the host's own components render.
-custom-components = ["dep:ts-rs"]
 # `halogen:install`, `halogen:stubs` and the `make:halogen-*` commands.
 generators = ["dep:syn"]
 # Passkeys as a second factor (`halogen::auth::PasskeyAuthentication`), on WebAuthn.
@@ -47,7 +45,6 @@ base64 = "0.23.1"
 # sanitizes.
 pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
 # Types the props of the host's custom components (`halogen::custom`), which hosts derive through `halogen::TS`.
-ts-rs = { version = "12.0.1", features = ["serde-json-impl"], optional = true }
 # Writes a queued export's XLSX file, a row at a time through temporary files in its constant memory mode.
 rust_xlsxwriter = { version = "0.105.0", features = ["constant_memory"], optional = true }
 # The temporary file that a queued export's workbook is saved to before it goes to the files disk.

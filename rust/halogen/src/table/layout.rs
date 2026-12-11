@@ -2,7 +2,6 @@
 //! columns with [`Split`], [`Stack`] and [`Panel`], and the [`ColumnGroup`]s whose headings show
 //! over some of a table's columns.
 
-#[cfg(feature = "custom-components")]
 use crate::custom::HostColumn;
 use crate::form::tuples;
 use crate::schema::{self, Alignment, ColumnLayout, ContainerSize};
@@ -221,7 +220,6 @@ macro_rules! column_parts {
 }
 
 column_parts!(TextColumn<V, S>, IconColumn<V, S>, ColorColumn<V>);
-#[cfg(feature = "custom-components")]
 column_parts!(HostColumn<V>);
 
 impl<M: 'static, V: 'static> LayoutComponent<M> for ImageColumn<M, V, Described> {

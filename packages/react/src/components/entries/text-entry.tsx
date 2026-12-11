@@ -49,7 +49,7 @@ export function TextEntryContent({ component, value }: { component: TextEntry; v
     const hidden = component.limitList ? items.length - component.limitList : 0;
     const format = (item: unknown): TextFormat => ({
         ...component,
-        format: component.format ?? (typeof item === 'string' && instant.test(item) ? 'dateTime' : null),
+        format: component.format ?? (typeof item === 'string' && instant.test(item) ? 'dateTime' : undefined),
     });
     const type = cn(
         TEXT_SIZES[component.size ?? 'sm'],

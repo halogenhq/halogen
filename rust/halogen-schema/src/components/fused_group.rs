@@ -1,8 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnSpan, Responsive, Visibility};
 use crate::Component;
 
@@ -11,7 +8,6 @@ use crate::Component;
 /// technology alone, and their errors show under the box together. Where one row can't hold them,
 /// they stack as separate fields.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct FusedGroup {
     /// The label of the fused fields.

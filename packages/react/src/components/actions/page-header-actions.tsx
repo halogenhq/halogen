@@ -1,4 +1,4 @@
-import type { Action, ActionItem, SharedProps } from '@halogenhq/core';
+import type { Action, ActionItem } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
@@ -11,7 +11,7 @@ import { useActionKeyBindings } from '@/hooks/use-key-bindings';
  * (see `HeaderActionBar`), with the modal they open. The server sends only those that the user may see.
  */
 export function PageHeaderActions({ actions: items }: { actions: ActionItem[] }) {
-    const page = usePage<SharedProps>();
+    const page = usePage();
     const url = new URL(page.url, window.location.href).pathname;
     const runner = useActionRunner(url.slice(page.props.panel.path.length + 1), url, undefined, 'page');
     const actions = actionsOf(items);

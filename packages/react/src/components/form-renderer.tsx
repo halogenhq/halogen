@@ -20,7 +20,7 @@ import {
     type FormStoreValues,
     type LayoutComponent,
     type OptionLabels,
-    type Responsive,
+    type ResponsiveCount,
     type Tab,
 } from '@halogenhq/core';
 import { pageCards } from '@halogenhq/core/page-cards';
@@ -62,7 +62,7 @@ type Props = {
     /** The URLs that the record's entries link to, by name. */
     entryUrls?: Record<string, string>;
     /** The form's `columns`, or for components without a form's schema, as an action's modal, `formColumns`. */
-    columns?: Responsive<number>;
+    columns?: ResponsiveCount;
     /** The route key of the record being edited, which a relationship select that ignores it leaves out. */
     recordKey?: string;
     /**
@@ -83,7 +83,7 @@ type Props = {
  * The columns of components that come without a form's schema, as an action's modal does: those that a bare
  * `columns(2)` gives a form, as many of two as keep 14rem each.
  */
-const formColumns: Responsive<number> = { default: 1, md: 2 };
+const formColumns: ResponsiveCount = { default: 1, md: 2 };
 
 const AiAccessContent = lazyExport(chunks.AiAccess, 'AiAccessContent');
 const TabsLayout = lazyExport(chunks.Tabs, 'TabsLayout');
@@ -335,7 +335,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: F
     const { operation, errors } = context.store;
     const laidOut = (
         children: AnyComponent[],
-        own: Responsive<number> | undefined,
+        own: ResponsiveCount | undefined,
         context: FormContext,
         className?: string,
     ) => {
@@ -351,7 +351,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: F
             </grid.GridLayout>
         );
     };
-    const ownColumns = (children: AnyComponent[], columns: Responsive<number> | undefined, inner = context) => {
+    const ownColumns = (children: AnyComponent[], columns: ResponsiveCount | undefined, inner = context) => {
         const all = grid.gridColumns(columns ?? {});
         return (
             <grid.GridLayout columns={all}>

@@ -1,4 +1,4 @@
-import { colorClass, type Color, type JsonValue, type TextInputColumn } from '@halogenhq/core';
+import { colorClass, type Color, type TextInputColumn } from '@halogenhq/core';
 import { cn } from 'cn';
 import { useState, type KeyboardEvent } from 'react';
 import { CellControl, useCellWrite } from '@/components/columns/cell-write';
@@ -30,7 +30,7 @@ export function TextInputColumnCell({ column, value, write }: ColumnCellProps<Te
     const commit = () => {
         if (draft === shown) return;
         const blank = draft.trim() === '';
-        const next: JsonValue = blank && column.nullable === true ? null : number && !blank ? Number(draft) : draft;
+        const next = blank && column.nullable === true ? null : number && !blank ? Number(draft) : draft;
         save(next);
     };
     const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {

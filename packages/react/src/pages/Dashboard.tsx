@@ -6,6 +6,7 @@ import {
     userStorageKey,
     writeStorage,
     type DashboardProps,
+    type FormStoreValues,
     type SharedProps,
 } from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
@@ -37,7 +38,7 @@ export default function Dashboard({ dashboard, filters, filterErrors, optionLabe
                 <DashboardFilters
                     key={JSON.stringify(filters ?? {})}
                     dashboard={dashboard}
-                    values={filters ?? {}}
+                    values={(filters ?? {}) as FormStoreValues}
                     errors={filterErrors ?? {}}
                     optionLabels={optionLabels ?? undefined}
                 />
@@ -53,7 +54,7 @@ export default function Dashboard({ dashboard, filters, filterErrors, optionLabe
  * whose query string sets them shows those. Applying none forgets them, and invalid ones are never kept.
  */
 function useRememberedFilters(dashboard: DashboardProps['dashboard'], errors: DashboardProps['filterErrors']) {
-    const { url, props } = usePage<SharedProps>();
+    const { url, props } = usePage();
     const restored = useRef(false);
     const key = dashboard && userStorageKey('dashboard', props, dashboard.url);
     useEffect(() => {
@@ -108,7 +109,7 @@ Dashboard.layout = (props: Props & SharedProps): LayoutProps => {
         <DashboardFilterTrigger
             key={JSON.stringify(props.filters ?? {})}
             dashboard={dashboard}
-            values={props.filters ?? {}}
+            values={(props.filters ?? {}) as FormStoreValues}
             errors={props.filterErrors ?? {}}
             optionLabels={props.optionLabels ?? undefined}
         />

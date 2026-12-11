@@ -4,8 +4,6 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-#[cfg(test)]
-use ts_rs::TS;
 
 use super::{FileUrls, OptionLabels, ResourceRecord, SharedProps, WidgetData};
 use crate::{Breadcrumb, Dashboard, Page, RecordActionState, SubNavigationItem, TableWidgetData, Widget};
@@ -13,12 +11,10 @@ use crate::{Breadcrumb, Dashboard, Page, RecordActionState, SubNavigationItem, T
 /// The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard
 /// sends the shared ones alone.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct DashboardProps {
-    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    /// The props that every page shares.
     #[serde(flatten)]
-    #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
     /// The dashboard, with the widgets and header actions that the user may see.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -39,12 +35,10 @@ pub struct DashboardProps {
 
 /// The props of the page of a visit that failed, `Halogen/Error`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(deny_unknown_fields)]
 pub struct ErrorProps {
-    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    /// The props that every page shares.
     #[serde(flatten)]
-    #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
     /// The failure.
     #[serde(default)]
@@ -53,7 +47,6 @@ pub struct ErrorProps {
 
 /// Why a visit failed, as the error page tells it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(deny_unknown_fields)]
 pub struct PageError {
     /// The response's status, such as `404`.
@@ -65,12 +58,10 @@ pub struct PageError {
 
 /// The props of a schema page, `Halogen/Pages/Show`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct PagesShowProps {
-    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    /// The props that every page shares.
     #[serde(flatten)]
-    #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
     /// The page, with its form as the user may see it and the header actions they may run.
     #[serde(default)]

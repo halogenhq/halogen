@@ -72,7 +72,9 @@ export function RepeatableEntryContent({
                                                         {
                                                             ...child,
                                                             hiddenLabel: true,
-                                                            alignment: child.alignment ?? column.alignment,
+                                                            alignment:
+                                                                ('alignment' in child ? child.alignment : undefined) ??
+                                                                column.alignment,
                                                         } as AnyComponent,
                                                     ],
                                                     grid.gridColumns({}),

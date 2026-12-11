@@ -1402,7 +1402,7 @@ describe('DateRangePickerField', () => {
         minutesStep: 15,
         defaultFocusedDate: '2027-03-01',
     };
-    const ends = { ...starts, name: 'ends_at', label: 'Ends at', defaultFocusedDate: null };
+    const ends = { ...starts, name: 'ends_at', label: 'Ends at', defaultFocusedDate: undefined };
 
     /** Renders a range over a value for each end in React state, and records what each end writes. */
     function rangeOf(start: string | null, end: string | null, component = range) {

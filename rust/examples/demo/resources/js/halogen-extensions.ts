@@ -2,8 +2,8 @@
 // `npm run build:halogen` builds it into `public/build/halogen-extensions.js` with the panel's modules left external
 // (`vite.halogen.config.ts`), and the page's import map resolves `@halogenhq/core/registry` to the panel's own registry.
 // Its registrations import nothing of a framework: each component and page goes by its loader, which the panel's
-// renderer loads the first time a page shows it. The components are typed by the
-// `.gen.ts` files that `cargo test` exports beside them, and their utilities are in the demo's theme,
+// renderer loads the first time a page shows it. The components are typed by the `.schema.d.ts` files that
+// `npm run types:halogen` generates from the `.schema.json` beside them, and their utilities are in the demo's theme,
 // `public/build/halogen/theme.css`, which `npm run build:theme` compiles from `resources/css/halogen/theme.css`.
 import { registerHalogenComponent, registerHalogenPage } from '@halogenhq/core/registry';
 

@@ -11,8 +11,6 @@ use laravel::str::Str;
 use laravel::time::Span;
 use serde::Serialize;
 use serde_json::Value;
-#[cfg(feature = "custom-components")]
-use ts_rs::TS;
 
 use super::chart::{ChartFilter, filter_value};
 use super::table::{self, TableDefaults};
@@ -125,11 +123,10 @@ pub(crate) mod sealed {
 /// module registers under [`COMPONENT`](Self::COMPONENT) with
 /// `registerHalogenComponent('SalesMap', lazy(() => import('./sales-map')))`, as a
 /// [`CustomField`](crate::custom::CustomField)'s. The component receives them as `data`, beside its
-/// `widget`, typed by the same struct through ts-rs.
+/// `widget`, typed by the TypeScript generated from the `<name>.schema.json` that describes them.
 ///
 /// ```ignore
-/// #[derive(Serialize, halogen::TS)]
-/// #[ts(crate = "halogen::ts_rs", export, export_to = "../resources/js/halogen/sales-map.gen.ts")]
+/// #[derive(Serialize)]
 /// pub struct SalesMap {
 ///     pub regions: Vec<Region>,
 /// }
@@ -145,18 +142,15 @@ pub(crate) mod sealed {
 ///     // ..
 /// }
 /// ```
-#[cfg(feature = "custom-components")]
-pub trait CustomWidget: Serialize + TS + Send + 'static {
+pub trait CustomWidget: Serialize + Send + 'static {
     /// The name that the asset module registers the component under.
     const COMPONENT: &'static str;
 }
 
-#[cfg(feature = "custom-components")]
 impl<P: CustomWidget> sealed::Sealed for P {
     const CUSTOM: bool = true;
 }
 
-#[cfg(feature = "custom-components")]
 impl<P: CustomWidget> WidgetContent for P {
     const COMPONENT: &'static str = P::COMPONENT;
 

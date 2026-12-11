@@ -939,7 +939,8 @@
                     "type": "array"
                 },
                 "props": {
-                    "description": "What the component receives as `props`: `null` for a component whose props each visit\ncomputes, which `propsKey` names."
+                    "description": "What the component receives as `props`: `null` for a component whose props each visit\ncomputes, which `propsKey` names.",
+                    "tsType": "unknown"
                 },
                 "propsKey": {
                     "description": "The key of the component's props in the optional shared prop `renderHookProps`, which the\npage asks for once the component shows, when each visit computes them for the user.",

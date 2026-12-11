@@ -1,8 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnSpan, Responsive, Visibility, is_false};
 use crate::Component;
 
@@ -10,7 +7,6 @@ use crate::Component;
 /// one column below the first size that sets them. Each component spans one column unless it sets its
 /// `columnSpan`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Grid {
     /// The columns that the grid lays its children out in.

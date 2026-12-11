@@ -1,14 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnSpan, FormAction, Responsive, Visibility};
 
 /// A row of actions among a form's components, such as a button under the address fields that fills
 /// the venue's place on the map. It writes nothing.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Actions {
     /// The actions, in order.

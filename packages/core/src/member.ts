@@ -1,4 +1,4 @@
-import type { SharedProps } from './schema.gen';
+import type { SharedProps } from './contract.gen';
 
 /**
  * Whether the page's user is a member of the panel: the server sends its navigation only to a user that the panel lets

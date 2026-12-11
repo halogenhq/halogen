@@ -10,7 +10,10 @@
             "properties": {
                 "data": {
                     "type": "array",
-                    "description": "The page's items."
+                    "description": "The page's records.",
+                    "items": {
+                        "$ref": "./records.schema.json#/$defs/ResourceRecord"
+                    }
                 },
                 "path": {
                     "type": "string"
@@ -68,7 +71,10 @@
                 },
                 "data": {
                     "type": "array",
-                    "description": "The page's items."
+                    "description": "The page's records.",
+                    "items": {
+                        "$ref": "./records.schema.json#/$defs/ResourceRecord"
+                    }
                 },
                 "first_page_url": {
                     "type": "string"
@@ -187,61 +193,16 @@
         },
         "Records": {
             "title": "Records",
-            "description": "A table's page of records: numbered with a total, numbered without one, or by cursor, each item a `ResourceRecord`.",
+            "description": "A table's page of records: numbered with a total, numbered without one, or by cursor.",
             "anyOf": [
                 {
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/Paginator"
-                        },
-                        {
-                            "type": "object",
-                            "properties": {
-                                "data": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "./records.schema.json#/$defs/ResourceRecord"
-                                    }
-                                }
-                            }
-                        }
-                    ]
+                    "$ref": "#/$defs/Paginator"
                 },
                 {
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/SimplePaginator"
-                        },
-                        {
-                            "type": "object",
-                            "properties": {
-                                "data": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "./records.schema.json#/$defs/ResourceRecord"
-                                    }
-                                }
-                            }
-                        }
-                    ]
+                    "$ref": "#/$defs/SimplePaginator"
                 },
                 {
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/CursorPaginator"
-                        },
-                        {
-                            "type": "object",
-                            "properties": {
-                                "data": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "./records.schema.json#/$defs/ResourceRecord"
-                                    }
-                                }
-                            }
-                        }
-                    ]
+                    "$ref": "#/$defs/CursorPaginator"
                 }
             ]
         },
@@ -260,7 +221,10 @@
                 },
                 "data": {
                     "type": "array",
-                    "description": "The page's items."
+                    "description": "The page's records.",
+                    "items": {
+                        "$ref": "./records.schema.json#/$defs/ResourceRecord"
+                    }
                 },
                 "first_page_url": {
                     "type": "string"

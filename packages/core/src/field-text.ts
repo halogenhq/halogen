@@ -1,5 +1,5 @@
 import type { FormDataConvertible } from '@inertiajs/core';
-import type { FieldBase } from './schema.gen';
+import type { FieldBase } from './contract.gen';
 
 /**
  * Whether the field's label shows the required mark: the page requires a value, through `required`, `requiredOn` or a

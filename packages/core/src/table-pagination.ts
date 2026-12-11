@@ -1,6 +1,5 @@
 import type { Translator } from './i18n';
-import type { CursorPaginator, PaginatorLink, Records } from './paginator';
-import type { ResourceRecord } from './schema.gen';
+import type { CursorPaginator, PaginatorLink, Records, ResourceRecord } from './contract.gen';
 
 /**
  * The query-string changes of a visit to another page of a list. `undefined` drops a parameter. A visit to another
@@ -34,7 +33,7 @@ export function recordsTotal(records: Records, countLimit?: number | null): numb
 }
 
 /** Whether the list pages by cursor, with no page numbers and no total. */
-export function isCursorPaginator(records: Records): records is CursorPaginator<ResourceRecord> {
+export function isCursorPaginator(records: Records): records is CursorPaginator {
     return 'next_cursor' in records;
 }
 

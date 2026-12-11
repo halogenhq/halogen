@@ -1,14 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnSpan, Responsive, Visibility, is_false};
 use crate::Component;
 
 /// A labelled group of components in a border, laid out in its own columns.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Fieldset {
     /// The legend, on the border.

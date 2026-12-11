@@ -12,7 +12,7 @@ import {
 import { HttpResponseError } from '@inertiajs/core';
 import { Link, router, useHttp } from '@inertiajs/react';
 import { useState } from 'react';
-import type { CalendarDay, CalendarEvent, CalendarProps, MovedMeetup, MoveMeetupInput } from '../calendar.gen';
+import type { CalendarDay, CalendarEvent, CalendarProps, MovedMeetup, MoveMeetupInput } from '../calendar.schema';
 
 /**
  * The month's published posts and meetups, in a section of the panel's layout headed by the month, with links to the

@@ -1,8 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnSpan, Responsive, Visibility, is_false};
 use crate::{Color, Component, Icon};
 
@@ -10,7 +7,6 @@ use crate::{Color, Component, Icon};
 /// beside them when `vertical`. The page keeps the open tab's `key` in the `tab` query string, and
 /// marks each tab whose fields have errors.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Tabs {
     /// Whether the tabs read down a list beside their content, rather than across above it. Below
@@ -77,7 +73,6 @@ builtin!(Tabs);
 /// One tab of [`Tabs`], whose components are laid out in its own `columns`, or else like the
 /// form's.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Tab {
     /// The tab's value in the `tab` query string: the slug of its label.

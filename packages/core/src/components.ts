@@ -1,4 +1,4 @@
-import type { BuiltinComponent, Component, CustomEntry, CustomField } from './schema.gen';
+import type { BuiltinComponent, Component, CustomEntry, CustomField } from './contract.gen';
 
 /**
  * Any component a form holds: a built-in, or one that no built-in renders, such as a plugin's, whose props are

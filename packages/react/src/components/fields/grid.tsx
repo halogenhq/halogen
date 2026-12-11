@@ -1,4 +1,10 @@
-import type { ColumnSpan, GridDirection, Responsive } from '@halogenhq/core';
+import type {
+    ColumnSpan,
+    GridDirection,
+    ResponsiveColumnSpan,
+    ResponsiveCount,
+    ResponsiveOrder,
+} from '@halogenhq/core';
 import { cn } from 'cn';
 import type { ComponentProps, CSSProperties } from 'react';
 
@@ -71,7 +77,7 @@ const columnClasses: PerSize<string> = {
 };
 
 /** Each size's value: its own, or else the one below it, or else `fallback`. */
-function cascade<T>(values: Responsive<T> | undefined, fallback: T): PerSize<T> {
+function cascade<T>(values: Partial<PerSize<T>> | undefined, fallback: T): PerSize<T> {
     let value = fallback;
     const all = {} as PerSize<T>;
     for (const size of sizes) {
@@ -97,7 +103,7 @@ function responsiveStyle(values: PerSize<string>, property: string, classes: Per
 }
 
 /** A grid's number of columns at each container size, from the schema's steps: one below the first, and at least one. */
-export function gridColumns(columns: Responsive<number>): PerSize<number> {
+export function gridColumns(columns: ResponsiveCount): PerSize<number> {
     const all = cascade(columns, 1);
     for (const size of sizes) all[size] = Math.max(1, Math.floor(all[size]));
     return all;
@@ -179,7 +185,7 @@ export function choiceLayout(columns: PerSize<number>, direction?: GridDirection
  */
 export function gridItem(
     columns: PerSize<number>,
-    item: { columnSpan?: Responsive<ColumnSpan>; columnStart?: Responsive<number>; columnOrder?: Responsive<number> },
+    item: { columnSpan?: ResponsiveColumnSpan; columnStart?: ResponsiveCount; columnOrder?: ResponsiveOrder },
     fallback: ColumnSpan,
 ): { className: string; style: CSSProperties } {
     const spans = cascade(item.columnSpan, fallback);

@@ -6,26 +6,20 @@ use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-#[cfg(feature = "custom-components")]
 use laravel::auth::{Ability, Authenticatable};
-#[cfg(feature = "custom-components")]
 use serde::Serialize;
 use serde_json::Value;
-#[cfg(feature = "custom-components")]
-use ts_rs::TS;
 
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema;
 pub use crate::schema::RenderHook;
-#[cfg(feature = "custom-components")]
 use crate::{Panel, PanelId};
 
 /// A component of an asset module that renders in a [`RenderHook`], by the name that the module
 /// registers it under with `registerHalogenComponent`. The component receives `Props` as `props`:
 ///
 /// ```ignore
-/// #[derive(Serialize, halogen::TS)]
-/// #[ts(crate = "halogen::ts_rs", export, export_to = "../resources/js/halogen/redirects-notice.gen.ts")]
+/// #[derive(Serialize)]
 /// pub struct RedirectsNoticeProps {
 ///     pub status: u16,
 /// }
@@ -39,13 +33,12 @@ use crate::{Panel, PanelId};
 ///
 /// panel.render_hook::<RedirectsNotice>(RenderHook::SidebarNavEnd, RedirectsNoticeProps { status: 301 })
 /// ```
-#[cfg(feature = "custom-components")]
 pub trait HookComponent: 'static {
     /// The name that the asset module registers the component under.
     const COMPONENT: &'static str;
 
     /// What the component receives as `props`.
-    type Props: Serialize + TS;
+    type Props: Serialize;
 }
 
 /// The props that a hook's component receives for a user, which each visit computes.
@@ -78,7 +71,6 @@ impl<U> Clone for RegisteredHook<U> {
 /// How a component renders in a hook, which
 /// [`Panel::render_hook_using`](crate::Panel::render_hook_using) configures: its props, set
 /// once or computed per visit, who sees it, and the resources and pages it renders on.
-#[cfg(feature = "custom-components")]
 pub struct HookRegistration<U, C: HookComponent> {
     hook: RegisteredHook<U>,
     has_props: bool,
@@ -86,7 +78,6 @@ pub struct HookRegistration<U, C: HookComponent> {
     component: std::marker::PhantomData<fn() -> C>,
 }
 
-#[cfg(feature = "custom-components")]
 impl<U: Send + Sync + 'static, C: HookComponent> HookRegistration<U, C> {
     fn new(hook: RenderHook) -> Self {
         Self {
@@ -176,7 +167,6 @@ impl<U: Send + Sync + 'static, C: HookComponent> HookRegistration<U, C> {
     }
 }
 
-#[cfg(feature = "custom-components")]
 impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Renders the component `C` with `props` in `hook`, after the components that the hook already
     /// renders. Every page of the layout renders it, for every user that the hook shows to: the hooks
@@ -308,7 +298,6 @@ fn shows_to_guests(hook: RenderHook) -> bool {
 }
 
 /// The hook's name on the wire, such as `sidebarNavEnd`.
-#[cfg(feature = "custom-components")]
 fn hook_name(hook: RenderHook) -> String {
     serde_json::to_value(hook)
         .ok()
@@ -402,7 +391,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "custom-components")]
     fn a_hook_is_named_as_on_the_wire() {
         assert_eq!(hook_name(RenderHook::SidebarNavEnd), "sidebarNavEnd");
         assert_eq!(hook_name(RenderHook::PageHeaderHeadingAfter), "pageHeaderHeadingAfter");

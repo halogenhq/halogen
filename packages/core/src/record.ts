@@ -1,4 +1,4 @@
-import type { Breadcrumb, CellState, Resource, ResourceRecord } from './schema.gen';
+import type { Breadcrumb, CellState, Resource, ResourceRecord } from './contract.gen';
 import type { BreadcrumbItem } from './types';
 
 /** The record's route key, which its URLs and the list page's `can` props use. */

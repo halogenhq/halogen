@@ -1,8 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnSpan, ContainerSize, Responsive, Visibility};
 use crate::Component;
 
@@ -10,7 +7,6 @@ use crate::Component;
 /// In the row, a component whose `grow` is `false` keeps the fixed width of an aside, and the others
 /// share the room that is left, as a main column and a sidebar do.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Flex {
     /// The size of its container from which the components sit in a row. Without it, they always do.

@@ -1,14 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnBase, is_false};
 
 /// A column that shows the image at its value's URL, or a stack of the images of a list of URLs.
 /// Each image has `alt` as its text alternative, or is `decorative` and has none.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ImageColumn {
     /// The props every column has.

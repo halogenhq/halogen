@@ -1,14 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::FieldBase;
 use super::repeater::{allowed, is_allowed};
 
 /// An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct KeyValue {
     /// The props every field has.

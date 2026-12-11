@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
-type Props = ErrorProps & {
+type Props = Omit<ErrorProps, keyof SharedProps> & {
     /** What the page says in place of its status's message, as for a host's page that doesn't render. */
     description?: string;
 };
@@ -25,7 +25,7 @@ type Props = ErrorProps & {
  * home, named by what it leads to, which a page opened in a new tab offers alone; a guest is offered the login.
  */
 export default function Error({ error, description: own }: Props) {
-    const props = usePage<SharedProps>().props;
+    const props = usePage().props;
     const t = useTranslator();
     const { title, description } = describeError(t, error.status);
     const member = isMember(props);

@@ -14,15 +14,13 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::{BuiltinActionName, BuiltinColumn, BuiltinComponent, Expr, Form, Infolist, Operand, Resource, VERSION};
 use proptest::collection::{btree_map, vec};
 use proptest::prelude::*;
 use proptest::strategy::ValueTree;
 use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
-use ts_rs::TS;
-
-use crate::{BuiltinActionName, BuiltinColumn, BuiltinComponent, Expr, Form, Infolist, Operand, Resource, VERSION};
 
 /// The newest frozen schema version: every version up to it is frozen. The renderer accepts schema N-1, so the
 /// version before the current one is frozen by the time the current one ships.
@@ -215,12 +213,16 @@ fn is_query(query: &Value) -> bool {
     }
 }
 
-/// The names that the variants of the enum `T`, tagged by `component`, take.
-fn tags<T: TS + 'static>() -> BTreeSet<String> {
-    let decl = T::decl(&ts_rs::Config::new());
-    decl.split("\"component\": \"")
-        .skip(1)
-        .map(|rest| rest[..rest.find('"').unwrap()].to_owned())
+/// The names that the contract's union `definition` of built-ins, tagged by `component`, takes.
+fn tags(definition: &str) -> BTreeSet<String> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../contract/v1/schema.schema.json");
+    let contract: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+    let mut found = Vec::new();
+    objects(&contract["$defs"][definition], &mut found);
+    found
+        .iter()
+        .filter_map(|object| object.get("component")?.get("const")?.as_str())
+        .map(str::to_owned)
         .collect()
 }
 
@@ -238,8 +240,8 @@ fn objects<'a>(value: &'a Value, found: &mut Vec<&'a Map<String, Value>>) {
 
 #[test]
 fn the_current_corpus_holds_the_schema_and_covers_every_built_in() {
-    let components = tags::<BuiltinComponent>();
-    let columns = tags::<BuiltinColumn>();
+    let components = tags("BuiltinComponent");
+    let columns = tags("BuiltinColumn");
     let mut covered = BTreeSet::new();
     let mut actions = BTreeSet::new();
     for (name, case) in cases(VERSION) {

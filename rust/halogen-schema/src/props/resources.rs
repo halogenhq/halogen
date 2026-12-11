@@ -6,8 +6,6 @@ use std::fmt;
 use serde::de::{self, Deserializer, MapAccess, Visitor};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-#[cfg(test)]
-use ts_rs::TS;
 
 use super::{RelationManagerProp, ResourceRecord, SharedProps, WidgetData, WidgetProp};
 use crate::{
@@ -17,12 +15,10 @@ use crate::{
 
 /// The props of a resource's list, `Halogen/Resources/Index`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ResourcesIndexProps {
-    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    /// The props that every page shares.
     #[serde(flatten)]
-    #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
     /// The resource, as the user may see it.
     #[serde(default)]
@@ -30,11 +26,9 @@ pub struct ResourcesIndexProps {
     /// The table's filters with their related records, which each visit reads again, unlike the
     /// kept schema: none when the table has no relationship filter.
     #[serde(default)]
-    #[cfg_attr(test, ts(optional = nullable))]
     pub filters: Option<Vec<Filter>>,
     /// The page of records that the query asks for.
     #[serde(default)]
-    #[cfg_attr(test, ts(type = "Records"))]
     pub records: Value,
     /// What the user may do to each record of the page.
     #[serde(default)]
@@ -68,7 +62,6 @@ pub struct ResourcesIndexProps {
     /// How many records each tab with a badge keeps, by name, which load after the page: none
     /// when no tab counts.
     #[serde(default)]
-    #[cfg_attr(test, ts(optional = nullable))]
     pub tab_counts: Option<BTreeMap<String, u64>>,
     /// The views of the list that the user may apply, which the panel's `saved_views` keeps: none
     /// for a panel without them and for a table `without_saved_views`.
@@ -121,12 +114,10 @@ pub struct ResourcesIndexProps {
 
 /// The props of a resource's create page, `Halogen/Resources/Create`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ResourcesCreateProps {
-    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    /// The props that every page shares.
     #[serde(flatten)]
-    #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
     /// The resource, as the user may see it.
     #[serde(default)]
@@ -154,12 +145,10 @@ pub struct ResourcesCreateProps {
 
 /// The props of a record's edit page, `Halogen/Resources/Edit`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ResourcesEditProps {
-    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    /// The props that every page shares.
     #[serde(flatten)]
-    #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
     /// The resource, as the user may see it.
     #[serde(default)]
@@ -231,12 +220,10 @@ pub struct ResourcesEditProps {
 /// infolist with its lazy sections' entries, or else its form read-only with the labels and URLs
 /// that the form shows.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ResourcesViewProps {
-    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    /// The props that every page shares.
     #[serde(flatten)]
-    #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
     /// The resource, as the user may see it.
     #[serde(default)]
@@ -320,12 +307,10 @@ pub struct ResourcesViewProps {
 /// first, which filters them by actor, resource, event and date, searches them by record key, and
 /// expands each to its changes.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ActivityIndexProps {
-    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    /// The props that every page shares.
     #[serde(flatten)]
-    #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
     /// The log's table, as a resource whose slug is the page's path segment, `activity`.
     #[serde(default)]
@@ -333,7 +318,6 @@ pub struct ActivityIndexProps {
     /// The page of entries that the query asks for, each an `ActivityEntry` under `entry` beside the
     /// columns' values.
     #[serde(default)]
-    #[cfg_attr(test, ts(type = "Records"))]
     pub records: Value,
     /// What the user may do to each entry, which is nothing.
     #[serde(default)]
@@ -350,12 +334,10 @@ pub struct ActivityIndexProps {
 /// manager of the record, alone on a page of its own, whose rows' and header's actions run as the
 /// manager's do in a tab.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ResourcesRelatedProps {
-    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    /// The props that every page shares.
     #[serde(flatten)]
-    #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
     /// The owner record's resource, as the user may see it.
     #[serde(default)]
@@ -387,7 +369,6 @@ pub struct ResourcesRelatedProps {
 /// The props of a record's edit and View pages that are keyed by name: each relation manager's
 /// table and each widget's data. A prop of any other name is refused.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct RecordKeyedProps {
     /// The relation managers' tables.
     #[serde(flatten)]
@@ -435,19 +416,9 @@ impl<'de> Deserialize<'de> for RecordKeyedProps {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct RelationManagerTables(pub BTreeMap<RelationManagerProp, RelationManagerTable>);
 
-#[cfg(test)]
-keyed_props_ts!(
-    RelationManagerTables,
-    RelationManagerProp,
-    RelationManagerTable,
-    "The tables of a record's relation managers, each under its prop, which loads with the page when the manager is \
-     eager or its tab is open, and otherwise when its tab shows."
-);
-
 /// A relation manager's tab under a record's edit and View pages, which their `relationManagers`
 /// prop lists.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(deny_unknown_fields)]
 pub struct RelationManagerTab {
     /// The relation's name, which is also the tab's key.
@@ -466,7 +437,6 @@ pub struct RelationManagerTab {
 /// schema, with the header actions that the user may run, and a page of the owner's related
 /// records, with what the user may do to each.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RelationManagerTable {
     /// The manager's schema, as the user may see it.
@@ -474,7 +444,6 @@ pub struct RelationManagerTable {
     /// The labels of the records that the create modal's relationship selects start with.
     pub option_labels: OptionLabels,
     /// The page of related records that the manager's query asks for.
-    #[cfg_attr(test, ts(type = "Records"))]
     pub records: Value,
     /// What the user may do to each record of the page.
     pub can: RecordAbilities,
@@ -494,7 +463,6 @@ pub struct RelationManagerTable {
 
 /// A table's search, sort, group, filters, tab and page, as its query string sets them.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TableQuery {
     /// The search, `?search=..`.
@@ -524,7 +492,6 @@ pub struct TableQuery {
 /// The views of a list that a user may apply: their own, then those that others share with the
 /// team, each in name order.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SavedViews {
     /// The views.
@@ -536,7 +503,6 @@ pub struct SavedViews {
 /// A list's state saved under a name, which its owner applies, renames, updates, shares or
 /// deletes, and others apply or copy once it is shared.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SavedView {
     /// The view's key, a ULID.
@@ -555,7 +521,6 @@ pub struct SavedView {
 
 /// The state of a list that a saved view keeps: its query and the layout of its columns.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TableState {
     /// The list's query string without its `?`, as its URL holds it: the search, the filters, the
@@ -571,18 +536,15 @@ pub struct TableState {
 /// the rows are. The browser keeps it per user, panel and resource, and a saved view keeps it with
 /// its query. It names the table's columns only.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TableLayout {
     /// Whether each toggleable column shows, by column name.
-    #[cfg_attr(test, ts(type = "Record<string, boolean>"))]
     pub column_visibility: BTreeMap<String, bool>,
     /// The columns in the viewer's order, which the others follow in the table's.
     pub column_order: Vec<String>,
     /// The columns pinned at the start, in order.
     pub pinned: Vec<String>,
     /// The width of each column that the viewer resized, in pixels, by column name.
-    #[cfg_attr(test, ts(type = "Record<string, number>"))]
     pub column_sizing: BTreeMap<String, u32>,
     /// How much room the rows take.
     pub density: TableDensity,
@@ -591,7 +553,6 @@ pub struct TableLayout {
 /// A level of a table's sort, or its group, and its direction: `name` in the query string, or
 /// `-name` from the highest value down.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(deny_unknown_fields)]
 pub struct SortLevel {
     /// The column or the group.
@@ -603,7 +564,6 @@ pub struct SortLevel {
 /// The records of one group on a page of a grouped list: they follow each other from `start`, and a
 /// group goes on to the next page when the page ends inside it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RecordGroup {
     /// The group's value as text, which tells the groups apart, or none for the records without a
@@ -625,7 +585,6 @@ pub struct RecordGroup {
 /// `filter[name][]`, or the values of a filter's fields, keyed, for `filter[name][field]`, as a
 /// custom filter's form and a query builder's rules send them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(untagged)]
 pub enum FilterValue {
     /// One value.
@@ -638,7 +597,6 @@ pub enum FilterValue {
 
 /// What the user may do to a record, as the `can` props name it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum RecordAbility {
     /// Open the record's View page.
@@ -651,44 +609,37 @@ pub enum RecordAbility {
 
 /// What the user may do to each record of a table's page, by route key.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct RecordAbilities(pub BTreeMap<String, Vec<RecordAbility>>);
 
 /// The URLs that a table's `record_url` gives its rows, by route key: none for a row that isn't a
 /// link. A row the table gives no URL links to its record's page.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct RecordUrls(pub BTreeMap<String, Option<String>>);
 
 /// What each record action is on each record of a table's page, by route key, then by action
 /// name. A record doesn't show an action that it has no state for.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct RecordActionStates(pub BTreeMap<String, BTreeMap<String, RecordActionState>>);
 
 /// The names of the bulk actions that each record of the list's page allows, by route key. A
 /// record without any can't be selected.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct BulkActionNames(pub BTreeMap<String, Vec<String>>);
 
 /// The version token (D24) of each record of a table's page that a bulk action requiring versions
 /// may select, by route key, which the action's run sends back for the selected records.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
-pub struct RecordVersions(#[cfg_attr(test, ts(type = "Record<string, number | string>"))] pub BTreeMap<String, Value>);
+pub struct RecordVersions(pub BTreeMap<String, Value>);
 
 /// The labels of the records that a record's relationship fields have chosen, by field, or for a
 /// select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
 /// preload.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct OptionLabels(pub BTreeMap<String, OptionLabel>);
 
 /// What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`
 /// field's records, or the records that a select in a list's items chose across the items.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(untagged)]
 pub enum OptionLabel {
     /// The chosen record's label.
@@ -702,7 +653,6 @@ pub enum OptionLabel {
 /// fields that the user may not see, with the labels and the files that its fields hold, and the
 /// form of a locked record, which the modal shows read-only.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct RecordModal {
     /// The record that the modal edits, or none for a create.
@@ -722,7 +672,6 @@ pub struct RecordModal {
 /// The URLs of the files that a record's file fields hold, by field and then by path, which the
 /// edit and View pages preview them with. A private file's URL is signed, and expires.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct FileUrls(pub BTreeMap<String, BTreeMap<String, String>>);
 
 #[cfg(test)]

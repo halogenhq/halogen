@@ -7,7 +7,6 @@ import {
     type RecordAbilities,
     type RecordActionStates,
     type ResourceRecord,
-    type SharedProps,
     type TableQuery,
 } from '@halogenhq/core';
 import type {
@@ -184,6 +183,11 @@ function listProps({ resource, records, props }: ListScene) {
         from: records.length ? 1 : null,
         to: records.length || null,
         links: [],
+        path: '/admin/posts',
+        first_page_url: '/admin/posts?page=1',
+        last_page_url: '/admin/posts?page=1',
+        next_page_url: null,
+        prev_page_url: null,
         ...props?.paginator,
         data: records,
     };
@@ -341,7 +345,7 @@ function resourcePageProps(scene: ResourcePageScene): Record<string, unknown> {
 
 /** A resource's whole page in the panel's layout, which takes its header from the page's own `layout`. */
 function ResourcePage({ scene }: { scene: ResourcePageScene }) {
-    const props = usePage<SharedProps>().props as unknown as Record<string, unknown>;
+    const props = usePage().props as unknown as Record<string, unknown>;
     const Page = RESOURCE_PAGES[scene.resourcePage];
     return (
         <AppLayout {...Page.layout(props as never)}>

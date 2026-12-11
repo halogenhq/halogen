@@ -7,14 +7,15 @@ import MultiFactorChallenge from '@/pages/Auth/MultiFactorChallenge';
 
 afterEach(cleanup);
 
-const challenge: AuthMultiFactorChallengeProps = {
+// The page reads the shared props through `usePage`, so the case passes its own alone.
+const challenge = {
     providers: [{ id: 'app', label: 'Authenticator app', input: { type: 'code', length: 6 } }],
     provider: 'app',
     url: '/admin/multi-factor-authentication/challenge',
     hasRecovery: false,
     isLoggedIn: false,
     loginUrl: '/admin/login',
-};
+} as AuthMultiFactorChallengeProps;
 
 describe('auth pages', () => {
     it("put the challenge's way back right after its form, with nothing between to take the column's gaps", () => {

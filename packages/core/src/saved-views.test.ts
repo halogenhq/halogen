@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { activeView, sameViewQuery, savedViewsUrl, viewGroups, viewQuery, viewUrl } from './saved-views';
-import type { SavedView } from './schema.gen';
+import type { SavedView } from './contract.gen';
 
 const view = (id: string, query: string, isOwn = true): SavedView => ({
     id,

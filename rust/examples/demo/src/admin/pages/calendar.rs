@@ -15,14 +15,9 @@ use crate::models::{Meetup, MeetupPolicy, Post, PostPolicy, User};
 use crate::policies::AdminPolicy;
 use crate::write::Write;
 
-/// What the `Calendar` page component receives as `props`, which `cargo test` exports to
-/// `resources/js/halogen/calendar.gen.ts`.
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/calendar.gen.ts"
-)]
+/// What the `Calendar` page component receives as `props`, which
+/// `resources/js/halogen/calendar.schema.json` describes.
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CalendarProps {
     /// The month shown, as `2026-12`.
@@ -39,12 +34,7 @@ pub struct CalendarProps {
 
 /// A day of the grid, with what happens on it in the panel's time zone, the user's own or the
 /// newsroom's.
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/calendar.gen.ts"
-)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CalendarDay {
     /// The day, as `2026-12-04`.
@@ -56,12 +46,7 @@ pub struct CalendarDay {
 }
 
 /// A post published, or a meetup held, on a day of the month.
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/calendar.gen.ts"
-)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CalendarEvent {
     pub kind: CalendarEventKind,
@@ -71,17 +56,11 @@ pub struct CalendarEvent {
     /// The record's page that the user may open, or none.
     pub url: Option<String>,
     /// The meetup's key, when the user may move it to another day: a JSON number.
-    #[ts(type = "number | null")]
     pub meetup: Option<i64>,
 }
 
 /// What a calendar event is.
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/calendar.gen.ts"
-)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum CalendarEventKind {
     Post,
@@ -220,16 +199,9 @@ impl CalendarPage {
 /// The meetup that an organiser drops on another day of the calendar, and that day.
 #[laravel::input]
 #[validate(authenticated)]
-#[derive(halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/calendar.gen.ts"
-)]
 pub struct MoveMeetupInput {
     /// The meetup's key, a JSON number.
     #[validate(required)]
-    #[ts(type = "number")]
     pub meetup: i64,
     /// The day, as `2026-12-10`.
     #[validate(required, date)]
@@ -237,12 +209,7 @@ pub struct MoveMeetupInput {
 }
 
 /// What the calendar tells the organiser once the meetup moved.
-#[derive(Serialize, halogen::TS)]
-#[ts(
-    crate = "halogen::ts_rs",
-    export,
-    export_to = "../resources/js/halogen/calendar.gen.ts"
-)]
+#[derive(Serialize)]
 pub struct MovedMeetup {
     pub message: String,
 }

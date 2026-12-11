@@ -1,15 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnSpan, Responsive, Visibility};
 
 /// The place among a page's components where the user's AI access shows: their personal access
 /// tokens, with New token and Revoke, and the AI clients that they connected. The page sends the
 /// state as its `aiAccess` prop, which the component draws. It writes nothing.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct AiAccess {
     /// How many of its parent's grid columns the section spans. It defaults to all of them.

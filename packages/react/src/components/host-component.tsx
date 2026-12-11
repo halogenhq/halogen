@@ -1,4 +1,3 @@
-import type { SharedProps } from '@halogenhq/core';
 import { describeMissing, registeredElement } from '@halogenhq/core/registry';
 import { usePage } from '@inertiajs/react';
 import { type ReactNode } from 'react';
@@ -42,7 +41,7 @@ export function HostComponent<P extends object>({ name, props, fallback = null }
  * (`isBroken`): a notice that names it and says why (`describeMissing`).
  */
 export function UnknownComponent({ name, isBroken = false }: { name: string; isBroken?: boolean }) {
-    const { panel } = usePage<SharedProps>().props;
+    const { panel } = usePage().props;
     const t = useTranslator();
     return (
         <div role="alert" className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">

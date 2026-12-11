@@ -1,5 +1,5 @@
 import type { Translator } from './i18n';
-import type { Filter, FilterValue, FiltersFormComponent, FiltersLayout, Table } from './schema.gen';
+import type { Filter, FilterValue, FiltersFormComponent, FiltersLayout, Table } from './contract.gen';
 
 /** A choice of a select or ternary filter. */
 export type FilterOption = { value: string; label: string };

@@ -27,7 +27,6 @@ pub use chart::{ChartFilter, ChartWidget, Dataset};
 pub use stats::{EmptyState, ListUrl, Stat, StatsOverviewWidget};
 pub use table::{ModelQueryOf, TableWidget};
 pub(crate) use table::{TableDefaults, page as table_page};
-#[cfg(feature = "custom-components")]
 pub use widget::CustomWidget;
 pub use widget::{Context, Data, Widget, WidgetConfiguration, WidgetContent, WidgetOptions, WidgetPage, Widgets};
 pub(crate) use widget::{Location, name, placement_problems, prop_name, props, resource_props};

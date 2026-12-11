@@ -1,11 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 /// The records of one resource that a global search found, under the resource's plural model label.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct GlobalSearchResultGroup {
     /// The resource's slug.
@@ -19,7 +15,6 @@ pub struct GlobalSearchResultGroup {
 /// A record that a global search found: what the resource chose to show of it, and never the record
 /// itself.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct GlobalSearchResult {
     /// The record's title.
@@ -36,7 +31,6 @@ pub struct GlobalSearchResult {
 
 /// A line under a global search result's title.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct GlobalSearchResultDetail {
     /// What the value is, as "Author".
     pub label: String,
@@ -46,7 +40,6 @@ pub struct GlobalSearchResultDetail {
 
 /// A link beside a global search result, from a URL action of the resource.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct GlobalSearchResultAction {
     /// The action's name, unique among the result's actions.

@@ -1,5 +1,5 @@
 import type { Translator } from './i18n';
-import type { Column, DefaultSort, SortLevel } from './schema.gen';
+import type { Column, DefaultSort, SortLevel } from './contract.gen';
 
 /** The most levels that a list sorts by, as the server keeps them (`halogen::table::MAX_SORT_LEVELS`). */
 export const MAX_SORT_LEVELS = 5;

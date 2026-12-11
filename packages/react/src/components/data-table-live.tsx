@@ -4,7 +4,7 @@ import { RefreshCwIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
-import { RECORDS_CHANGED, type RecordsChanged } from '@/lib/realtime';
+import { RECORDS_CHANGED, type RecordsChanged } from '@halogenhq/core';
 
 /** How long the page's other props that a change feeds wait between two reloads, as the server throttles them. */
 const THROTTLE = 2000;

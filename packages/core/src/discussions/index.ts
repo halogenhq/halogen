@@ -3,7 +3,7 @@
 // starts after. Only the discussion's button and sheet import it, so it is an entry of its own, which the panel's
 // shell leaves out.
 import { http } from '@inertiajs/core';
-import type { DiscussionMessage, DiscussionPosted, DiscussionThread, DiscussionUser } from '../schema.gen';
+import type { DiscussionMessage, DiscussionPosted, DiscussionThread, DiscussionUser } from '../contract.gen';
 import { readStorage, type StorageOwner, userStorageKey, writeStorage } from '../user-storage';
 import { afterWrites } from '../writes';
 

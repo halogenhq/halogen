@@ -1,15 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{EntryBase, IconSize, ValueColor, ValueIcon, ValueLabel, is_false};
 use crate::{Color, Icon};
 
 /// An entry that shows its value as an icon, as an [`IconColumn`](super::IconColumn) does: a check
 /// or a cross for a `bool`, or the icon that `icons` names for the value.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct IconEntry {
     /// The props every entry has.

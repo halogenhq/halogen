@@ -77,10 +77,12 @@
                     "type": "boolean"
                 },
                 "new": {
-                    "description": "The value after the write, `null` for a delete."
+                    "description": "The value after the write, `null` for a delete.",
+                    "tsType": "unknown"
                 },
                 "old": {
-                    "description": "The value before the write, `null` for a create."
+                    "description": "The value before the write, `null` for a create.",
+                    "tsType": "unknown"
                 }
             },
             "required": [
@@ -522,7 +524,8 @@
                             "type": "string"
                         },
                         "passkeyOptions": {
-                            "description": "The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,\nwhen the provider is a passkey."
+                            "description": "The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,\nwhen the provider is a passkey.",
+                            "tsType": "unknown"
                         },
                         "provider": {
                             "description": "The second factor that the page asks for, by its ID, when the user has one.",
@@ -659,7 +662,8 @@
                             "type": "string"
                         },
                         "passkeyOptions": {
-                            "description": "The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,\nwhen the provider is a passkey."
+                            "description": "The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,\nwhen the provider is a passkey.",
+                            "tsType": "unknown"
                         },
                         "provider": {
                             "description": "The provider that the challenge asks for, by its ID.",
@@ -933,52 +937,6 @@
                 "mcpUrl"
             ],
             "type": "object"
-        },
-        "CustomPageProps": {
-            "title": "CustomPageProps",
-            "description": "The props of a host's custom page, which keeps the component name it registers: the shared props, its title, its content's width, the header actions that the user may see, and its own `props`, which its `Props` serializes: an extension point.",
-            "type": "object",
-            "allOf": [
-                {
-                    "$ref": "./shared.schema.json#/$defs/SharedProps"
-                },
-                {
-                    "type": "object",
-                    "properties": {
-                        "title": {
-                            "type": "string",
-                            "description": "The page's title."
-                        },
-                        "maxContentWidth": {
-                            "anyOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/Width"
-                                },
-                                {
-                                    "type": "null"
-                                }
-                            ],
-                            "description": "How wide the content is at most, when the page sets its own width."
-                        },
-                        "props": {
-                            "description": "The page's own props, as its `Props` serializes them."
-                        },
-                        "headerActions": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "./schema.schema.json#/$defs/ActionItem"
-                            },
-                            "description": "The actions in the page's header that the user may see."
-                        }
-                    },
-                    "required": [
-                        "title",
-                        "props",
-                        "headerActions"
-                    ]
-                }
-            ],
-            "unevaluatedProperties": false
         },
         "DashboardProps": {
             "title": "DashboardProps",
@@ -1349,6 +1307,53 @@
             "type": "object",
             "additionalProperties": false
         },
+        "HostPageProps": {
+            "title": "HostPageProps",
+            "description": "The props of a host's custom page, which keeps the component name it registers: the shared props, its title, its content's width, the header actions that the user may see, and its own `props`, which its `Props` serializes: an extension point.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "title": {
+                            "type": "string",
+                            "description": "The page's title."
+                        },
+                        "maxContentWidth": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/Width"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "How wide the content is at most, when the page sets its own width."
+                        },
+                        "props": {
+                            "description": "The page's own props, as its `Props` serializes them.",
+                            "tsType": "unknown"
+                        },
+                        "headerActions": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/ActionItem"
+                            },
+                            "description": "The actions in the page's header that the user may see."
+                        }
+                    },
+                    "required": [
+                        "title",
+                        "props",
+                        "headerActions"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
         "InertiaPage": {
             "title": "InertiaPage",
             "description": "The Inertia page object of a page of the panel, by its component: a page that every renderer provides, with its props, or a host's custom page. Inertia's own keys beside `component` and `props`, such as `url` and `version`, are Inertia's protocol, which the contract leaves open. A partial reload's props hold the props it asked for, each as the page's props describe it.",
@@ -1652,7 +1657,7 @@
                             }
                         },
                         "props": {
-                            "$ref": "#/$defs/CustomPageProps"
+                            "$ref": "#/$defs/HostPageProps"
                         }
                     },
                     "required": [

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { guessHeader, importHeaders, importMapping, isWorkbook } from './import';
-import type { Importer } from './schema.gen';
+import type { Importer } from './contract.gen';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 

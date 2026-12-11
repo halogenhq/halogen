@@ -1,5 +1,5 @@
 import type { Translator } from './i18n';
-import type { Table } from './schema.gen';
+import type { Table } from './contract.gen';
 
 /** How long, in milliseconds, a search input waits after the last keystroke when its table sets no debounce. */
 export const SEARCH_DEBOUNCE = 500;

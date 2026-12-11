@@ -1,8 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{FieldBase, is_false};
 
 /// A Markdown editor: a textarea with a toolbar that inserts Markdown, and a preview. Its value is
@@ -10,7 +7,6 @@ use super::{FieldBase, is_false};
 /// attaches uploads as a file upload's does, and goes in as `![name](token)` until the save stores
 /// the file and puts its public URL in the token's place.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MarkdownEditor {
     /// The props every field has.
@@ -45,7 +41,6 @@ builtin!(MarkdownEditor);
 
 /// A button of a Markdown editor's toolbar, named as Filament's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum MarkdownEditorTool {
     /// Wraps the selection in `**`.

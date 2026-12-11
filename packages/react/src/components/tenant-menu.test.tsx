@@ -171,7 +171,7 @@ describe('the tenant menu', () => {
         expect(trigger.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         cleanup();
 
-        renderMenu({ ...forge, menu: null }, { renderHooks });
+        renderMenu({ ...forge, menu: undefined }, { renderHooks });
         expect(screen.queryByRole('button')).toBeNull();
         expect(screen.queryByText('Before the menu')).toBeNull();
         expect(container.childElementCount).toBe(0);

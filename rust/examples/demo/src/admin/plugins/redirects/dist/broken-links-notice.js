@@ -5,7 +5,7 @@
  * props, which the panel computes on each visit, as the `props` property, which renders it again, into its light DOM,
  * where the plugin's stylesheet styles it.
  *
- * @typedef {import('../../../../../resources/js/halogen/broken-links-notice.gen').BrokenLinksNoticeProps} BrokenLinksNoticeProps
+ * @typedef {import('../../../../../resources/js/halogen/broken-links-notice.schema').BrokenLinksNoticeProps} BrokenLinksNoticeProps
  */
 class BrokenLinksNotice extends HTMLElement {
     /** @type {BrokenLinksNoticeProps | undefined} */

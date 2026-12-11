@@ -11,14 +11,9 @@ import type {
     CollaborationSync,
     CollaborationUpdate,
     CollaborationUpdated,
-} from '../schema.gen';
+} from '../contract.gen';
+import { CARET_AWARENESS, COLLABORATION_UPDATED } from '../realtime';
 import { afterWrites } from '../writes';
-
-/** The message that relays an update on the document's channel, `halogen::collaboration::sync::UPDATED`. */
-export const UPDATED = 'halogen.collaboration';
-
-/** The client event of a caret, an update of Yjs's awareness protocol. */
-export const AWARENESS = 'client-awareness';
 
 /** The event of each successful subscription to the channel: the first, and each again after the socket reconnects. */
 export const SUBSCRIBED = 'pusher:subscription_succeeded';
@@ -142,8 +137,8 @@ export class CollaborationProvider {
     connect(channel: CollaborationChannel): void {
         if (this.destroyed || this.channel) return;
         this.channel = channel;
-        channel.bind(UPDATED, this.onRelayed);
-        channel.bind(AWARENESS, this.onCaret);
+        channel.bind(COLLABORATION_UPDATED, this.onRelayed);
+        channel.bind(CARET_AWARENESS, this.onCaret);
         channel.bind(SUBSCRIBED, this.onSubscribed);
         if (channel.subscribed) this.onSubscribed();
     }
@@ -162,8 +157,8 @@ export class CollaborationProvider {
         clearTimeout(this.caret);
         this.doc.off('update', this.onUpdate);
         this.awareness.off('update', this.onAwareness);
-        this.channel?.unbind(UPDATED, this.onRelayed);
-        this.channel?.unbind(AWARENESS, this.onCaret);
+        this.channel?.unbind(COLLABORATION_UPDATED, this.onRelayed);
+        this.channel?.unbind(CARET_AWARENESS, this.onCaret);
         this.channel?.unbind(SUBSCRIBED, this.onSubscribed);
         this.awareness.destroy();
     }
@@ -291,7 +286,7 @@ export class CollaborationProvider {
         this.carets.clear();
         if (!channel?.subscribed || !this.whispers || clients.length === 0) return;
         const update = encodeAwarenessUpdate(this.awareness, clients);
-        this.whispers = channel.trigger(AWARENESS, { update: toBase64(update) });
+        this.whispers = channel.trigger(CARET_AWARENESS, { update: toBase64(update) });
     }
 
     private wait(): Promise<void> {

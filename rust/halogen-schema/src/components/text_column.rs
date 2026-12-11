@@ -1,16 +1,12 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnBase, ValueColor, ValueLabel, is_false};
 use crate::{Color, Icon};
 
 /// A column that shows its value as text, or as a badge, a number in the viewer's locale and a
 /// timestamp as a date. A list shows its items, separated by commas or one per line.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TextColumn {
     /// The props every column has.
@@ -122,7 +118,6 @@ builtin_column!(TextColumn);
 
 /// The size of a [`TextColumn`]'s text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub enum TextSize {
     /// Extra small, as a caption.
     #[serde(rename = "xs")]
@@ -140,7 +135,6 @@ pub enum TextSize {
 
 /// The weight of a [`TextColumn`]'s text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum FontWeight {
     /// 100.
@@ -165,7 +159,6 @@ pub enum FontWeight {
 
 /// The font of a [`TextColumn`]'s text, one of the panel's three.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum FontFamily {
     /// The panel's sans-serif, the default.
@@ -179,7 +172,6 @@ pub enum FontFamily {
 /// How long a date or a time is written in the viewer's locale, as the `dateStyle` and `timeStyle`
 /// of the browser's `Intl.DateTimeFormat` write it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum DateStyle {
     /// As in "3/4/26" and "2:30 PM".
@@ -197,7 +189,6 @@ pub enum DateStyle {
 /// No variant is named `Date`, `DateTime` or `Time`: compiler errors would then spell the host's
 /// `civil::Date` and Halogen's `DateTime` bound by their full paths.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub enum DateFormat {
     /// The date without the time, as in "Mar 4, 2026".
     #[serde(rename = "date")]
@@ -215,7 +206,6 @@ pub enum DateFormat {
 
 /// How a [`TextColumn`] shows a number, with the browser's `Intl.NumberFormat`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct NumberFormat {
     /// How many digits follow the decimal separator. It defaults to the locale's, or to the

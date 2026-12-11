@@ -1,7 +1,7 @@
 // `@halogenhq/core/image`: what the browser does to an image before a file field uploads it. It brings UI SDK's image
 // code, so it is an entry of its own, which only a renderer's file field imports, and the panel's shell leaves out.
 import { cropImage, type ImageCrop } from '@ui-sdk/core/image';
-import type { AspectRatio, FileUpload } from './schema.gen';
+import type { AspectRatio, FileUpload } from './contract.gen';
 
 /** The largest region of `ratio` in the middle of an image of `width` by `height` pixels. */
 export function centeredCrop(width: number, height: number, ratio: AspectRatio): ImageCrop {

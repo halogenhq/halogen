@@ -23,7 +23,7 @@ import type {
     RecordActionState,
     TextInput,
     Textarea,
-} from './schema.gen';
+} from './contract.gen';
 
 /** The form's values by field name, as the JSON the server receives. */
 export type FormStoreValues = Record<string, FormDataConvertible>;

@@ -1,0 +1,164 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "CalendarProps",
+    "description": "What the `Calendar` page component receives as `props`.",
+    "type": "object",
+    "properties": {
+        "month": {
+            "type": "string",
+            "description": "The month shown, as `2026-12`."
+        },
+        "previousMonth": {
+            "type": "string",
+            "description": "The month before it, which the page's `month` parameter takes."
+        },
+        "nextMonth": {
+            "type": "string",
+            "description": "The month after it, which the page's `month` parameter takes."
+        },
+        "weeks": {
+            "type": "array",
+            "items": {
+                "type": "array",
+                "items": {
+                    "$ref": "#/$defs/CalendarDay"
+                }
+            },
+            "description": "The month's grid: whole weeks from Monday to Sunday, so the first and last start and end in the months around it."
+        },
+        "moveUrl": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Where a meetup that the user drops on another day moves, for those who organise meetups."
+        }
+    },
+    "required": [
+        "month",
+        "previousMonth",
+        "nextMonth",
+        "weeks",
+        "moveUrl"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+        "CalendarDay": {
+            "title": "CalendarDay",
+            "description": "A day of the grid, with what happens on it in the panel's time zone, the user's own or the newsroom's.",
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string",
+                    "description": "The day, as `2026-12-04`."
+                },
+                "inMonth": {
+                    "type": "boolean",
+                    "description": "Whether the day is in the month shown. The others have no events."
+                },
+                "events": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/CalendarEvent"
+                    },
+                    "description": "The posts published and the meetups held on the day, by time."
+                }
+            },
+            "required": [
+                "date",
+                "inMonth",
+                "events"
+            ],
+            "additionalProperties": false
+        },
+        "CalendarEvent": {
+            "title": "CalendarEvent",
+            "description": "A post published, or a meetup held, on a day of the month.",
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "$ref": "#/$defs/CalendarEventKind"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "at": {
+                    "type": "string",
+                    "description": "When it happens, in RFC 3339."
+                },
+                "url": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "The record's page that the user may open, or none."
+                },
+                "meetup": {
+                    "anyOf": [
+                        {
+                            "type": "integer",
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "description": "The meetup's key, when the user may move it to another day: a JSON number."
+                }
+            },
+            "required": [
+                "kind",
+                "title",
+                "at",
+                "url",
+                "meetup"
+            ],
+            "additionalProperties": false
+        },
+        "CalendarEventKind": {
+            "title": "CalendarEventKind",
+            "description": "What a calendar event is.",
+            "enum": [
+                "post",
+                "meetup"
+            ]
+        },
+        "MoveMeetupInput": {
+            "title": "MoveMeetupInput",
+            "description": "The meetup that an organiser drops on another day of the calendar, and that day.",
+            "type": "object",
+            "properties": {
+                "meetup": {
+                    "type": "integer",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "description": "The meetup's key, a JSON number."
+                },
+                "day": {
+                    "type": "string",
+                    "description": "The day, as `2026-12-10`."
+                }
+            },
+            "required": [
+                "meetup",
+                "day"
+            ],
+            "additionalProperties": false
+        },
+        "MovedMeetup": {
+            "title": "MovedMeetup",
+            "description": "What the calendar tells the organiser once the meetup moved.",
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "message"
+            ],
+            "additionalProperties": false
+        }
+    }
+}

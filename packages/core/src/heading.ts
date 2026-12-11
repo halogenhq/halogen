@@ -1,4 +1,4 @@
-import type { PageHeading } from './schema.gen';
+import type { PageHeading } from './contract.gen';
 import type { LayoutProps } from './types';
 
 /**

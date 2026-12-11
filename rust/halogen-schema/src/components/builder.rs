@@ -1,8 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::repeater::{allowed, is_allowed};
 use super::{Alignment, FieldBase, Responsive, is_false};
 use crate::{Component, Icon, Width};
@@ -11,7 +8,6 @@ use crate::{Component, Icon, Width};
 /// JSON array of `{ "type": .., "data": .. }` objects, `data` holding the values of the block's
 /// fields by name, and a block's errors are keyed by its path, such as `content.0.data.title`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Builder {
     /// The props every field has.
@@ -116,7 +112,6 @@ builtin!(Builder);
 /// A type of block of a [`Builder`]: the `type` its blocks carry, and the form of its `children`
 /// that their `data` fills, laid out in its `columns`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct BuilderBlock {
     /// The block's type, which each item stores beside its data.

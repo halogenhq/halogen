@@ -207,8 +207,8 @@ function Control({ component, state, context }: BuiltinFieldProps) {
                                   ...component,
                                   options,
                                   optionGroups: [],
-                                  relationship: null,
-                                  optionsFrom: null,
+                                  relationship: undefined,
+                                  optionsFrom: undefined,
                                   disabledOptions,
                               }
                             : { ...component, disabledOptions }

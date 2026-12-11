@@ -1,14 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnSpan, Responsive, is_false};
 use crate::{Component, Expr, Operation};
 
 /// Lays out components in its own columns, without any chrome: one unless `columns` sets more.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Group {
     /// The number of columns at each size of their container, one below the first size that sets them.
@@ -44,7 +40,6 @@ builtin!(Group);
 /// it, and the conditions over the form's values that show or hide it. Its fields carry them too, so
 /// that a field it hides submits nothing. A layout whose every component hides hides too.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Visibility {
     /// The pages that leave the layout out.

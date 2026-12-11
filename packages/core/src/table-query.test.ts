@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Filter, Table, TableQuery } from './schema.gen';
+import type { Filter, Table, TableQuery } from './contract.gen';
 import { listParams, namespaced, querySearches, sameSearches, searchParams, withoutNamespace } from './table-query';
 
 const table = { columns: [], filters: [], recordActions: [] } as unknown as Table;

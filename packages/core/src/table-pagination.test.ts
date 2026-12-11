@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CursorPaginator, Paginator, SimplePaginator } from './paginator';
+import type { CursorPaginator, Paginator, SimplePaginator } from './contract.gen';
 import type { Translator } from './i18n';
-import type { ResourceRecord } from './schema.gen';
 import {
     cappedTotal,
     extremePages,
@@ -24,7 +23,12 @@ const numbered = (current_page: number, last_page: number) =>
         from: 1,
         to: 10,
         links: [],
-    }) as Paginator<ResourceRecord>;
+        path: '/admin/posts',
+        first_page_url: '/admin/posts?page=1',
+        last_page_url: `/admin/posts?page=${last_page}`,
+        next_page_url: null,
+        prev_page_url: null,
+    }) satisfies Paginator;
 
 const link = (page: number | null) => ({
     url: null,
@@ -71,7 +75,7 @@ describe('table pagination', () => {
             per_page: 10,
             from: 1,
             to: 10,
-        } as unknown as SimplePaginator<ResourceRecord>;
+        } as unknown as SimplePaginator;
         expect(pageTurn(simple, 2)).toEqual({ page: 2 });
     });
 
@@ -91,14 +95,17 @@ describe('table pagination', () => {
             per_page: 10,
             from: 31,
             to: 40,
-        } as unknown as SimplePaginator<ResourceRecord>;
+        } as unknown as SimplePaginator;
         expect(extremePages(simple)).toEqual({ first: { page: 1 }, last: null });
         const cursor = {
             data: [],
+            path: '/admin/posts',
             per_page: 10,
             next_cursor: 'b',
+            next_page_url: '/admin/posts?cursor=b',
             prev_cursor: 'a',
-        } as CursorPaginator<ResourceRecord>;
+            prev_page_url: '/admin/posts?cursor=a',
+        } satisfies CursorPaginator;
         expect(extremePages(cursor)).toEqual({
             first: { cursor: undefined },
             last: null,
@@ -124,9 +131,12 @@ describe('table pagination', () => {
         const page = { ...numbered(1, 1), data: [{ id: 1 }, { id: 2 }], total: 2, to: 2 };
         expect(shownRecords(page, [])).toMatchObject({ data: [], total: 0, from: null, to: null, last_page: 1 });
         expect(shownRecords(page, [{ id: 2 }])).toMatchObject({ total: 1, from: 1, to: 1 });
-        const simple: SimplePaginator<ResourceRecord> = {
+        const simple: SimplePaginator = {
             data: [{ id: 1 }],
             current_page: 1,
+            current_page_url: '/admin/posts?page=1',
+            first_page_url: '/admin/posts?page=1',
+            path: '/admin/posts',
             per_page: 10,
             from: 1,
             to: 1,
@@ -143,9 +153,9 @@ describe('table pagination', () => {
             'table.pagination.capped_range {"from":1,"to":10,"count":50}',
         );
         expect(paginationSummary({ ...numbered(1, 0), total: 0 }, t)).toBe('table.pagination.empty {}');
-        const cursor = { data: [{}, {}], next_cursor: null } as unknown as CursorPaginator<ResourceRecord>;
+        const cursor = { data: [{}, {}], next_cursor: null } as unknown as CursorPaginator;
         expect(paginationSummary(cursor, t)).toBe('table.pagination.results {"count":2}');
-        const simple = { data: [], from: 11, to: null } as unknown as SimplePaginator<ResourceRecord>;
+        const simple = { data: [], from: 11, to: null } as unknown as SimplePaginator;
         expect(paginationSummary(simple, t)).toBe('table.pagination.simple_range {"from":11,"to":11}');
     });
 });

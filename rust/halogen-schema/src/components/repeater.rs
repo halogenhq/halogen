@@ -1,8 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{Alignment, FieldBase, FormAction, Responsive, is_false};
 use crate::Component;
 
@@ -11,7 +8,6 @@ use crate::Component;
 /// are keyed by its path, such as `members.0.name`. The items show as cards, one under another or
 /// in its `grid`, as the rows of its `table`, or, `simple`, as their one field each.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Repeater {
     /// The props every field has.
@@ -92,7 +88,6 @@ pub struct Repeater {
 
 /// A column of a [`Repeater`]'s `table`, which heads the cells of one of its components.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct RepeaterColumn {
     /// The header, which screen readers read out even when it is hidden.

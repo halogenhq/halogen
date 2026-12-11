@@ -36,15 +36,32 @@
         },
         "BroadcastEvent": {
             "title": "BroadcastEvent",
-            "description": "The names that the panel's broadcasts arrive under, each with its payload: `RecordsChanged` a `RecordsChanged`, `DiscussionChanged` a `DiscussionChanged`, `halogen.notification` a `Notification`, `halogen.queued-run` a `QueuedRunProgress`, `halogen.collaboration` a `CollaborationUpdated`, and the whisper `client-focus` a `FieldFocus`. A presence channel's member info is a `PresenceMember`.",
+            "description": "The names that the panel's broadcasts arrive under, each with its payload: `RecordsChanged` a `RecordsChanged`, `DiscussionChanged` a `DiscussionChanged`, `halogen.notification` a `Notification`, `halogen.queued-run` a `QueuedRunProgress`, `halogen.collaboration` a `CollaborationUpdated`, and the client events that browsers send each other, `client-focus` a `FieldFocus` and `client-awareness` a `CaretAwareness`. A presence channel's member info is a `PresenceMember`.",
             "enum": [
                 "RecordsChanged",
                 "DiscussionChanged",
                 "halogen.notification",
                 "halogen.queued-run",
                 "halogen.collaboration",
-                "client-focus"
+                "client-focus",
+                "client-awareness"
             ]
+        },
+        "CaretAwareness": {
+            "title": "CaretAwareness",
+            "description": "The carets of a collaborative field's editors, which each browser sends the others on the field's channel.",
+            "type": "object",
+            "properties": {
+                "update": {
+                    "type": "string",
+                    "contentEncoding": "base64",
+                    "description": "An update of Yjs's awareness protocol, in base64."
+                }
+            },
+            "required": [
+                "update"
+            ],
+            "additionalProperties": false
         },
         "CollaborationAccepted": {
             "title": "CollaborationAccepted",

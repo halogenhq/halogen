@@ -1,0 +1,18 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "LocationProps",
+    "description": "What the `LocationColumn` and `LocationEntry` components receive besides their own props.",
+    "type": "object",
+    "properties": {
+        "zoom": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How close the map that the location links to is.",
+            "maximum": 255
+        }
+    },
+    "required": [
+        "zoom"
+    ],
+    "additionalProperties": false
+}

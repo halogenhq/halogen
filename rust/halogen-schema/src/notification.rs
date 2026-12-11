@@ -3,14 +3,10 @@ use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use crate::{Action, Color, Icon};
 
 /// A message shown to the user as a toast, such as "Saved.", or kept in their notifications.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Notification {
     /// The notification's heading.
@@ -42,7 +38,6 @@ pub struct Notification {
 
 /// How a [`Notification`] is shown: its color and icon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Status {
     /// Something went well.
@@ -58,7 +53,6 @@ pub enum Status {
 /// Where the toasts show: on the top or the bottom edge of the page, at its start, its center or its
 /// end, which follow the writing direction.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "kebab-case")]
 pub enum NotificationsPosition {
     /// The top edge, at its start.
@@ -85,7 +79,6 @@ impl NotificationsPosition {
 
 /// Where the bell that opens the users' notifications sits: in the header, or in the sidebar.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "lowercase")]
 pub enum DatabaseNotificationsPosition {
     /// The header above the page's content.
@@ -104,7 +97,6 @@ impl DatabaseNotificationsPosition {
 
 /// How long a toast shows: a number of milliseconds, or `"persistent"` until the user dismisses it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(test, derive(TS), ts(type = "number | \"persistent\""))]
 pub enum NotificationDuration {
     /// That many milliseconds.
     Milliseconds(u64),
@@ -141,7 +133,6 @@ impl<'de> Deserialize<'de> for NotificationDuration {
 
 /// A notification that a user keeps in their notifications until they remove it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct DatabaseNotification {
     /// The notification's key.

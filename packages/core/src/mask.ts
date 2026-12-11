@@ -1,4 +1,4 @@
-import type { Mask } from './schema.gen';
+import type { Mask } from './contract.gen';
 
 /** A money mask's separators and the digits of its fraction. */
 export type MoneyMask = Extract<Mask, { money: unknown }>['money'];

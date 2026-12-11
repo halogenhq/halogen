@@ -1,15 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{FieldBase, is_false};
 use crate::Color;
 
 /// An input that collects tags, each typed and added on its own. The wire carries them as a list of
 /// strings, which a text column stores joined by the `separator`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TagsInput {
     /// The props every field has.
@@ -52,7 +48,6 @@ builtin!(TagsInput);
 
 /// A key that adds the tag typed so far, written as the `KeyboardEvent.key` it matches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub enum SplitKey {
     /// The Tab key, which adds the tag rather than moving on while the input holds text.
     #[serde(rename = "Tab")]

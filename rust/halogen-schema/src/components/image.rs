@@ -1,14 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnSpan, Responsive, Visibility};
 
 /// An image among a form's components, which writes nothing: one with its text alternative, or a
 /// decorative one, which assistive technology skips.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS), ts(rename = "ImagePrime"))]
 #[serde(rename_all = "camelCase")]
 pub struct Image {
     /// The image's URL.

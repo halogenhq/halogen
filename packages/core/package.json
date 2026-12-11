@@ -139,7 +139,8 @@
         "types:check": "tsc --noEmit",
         "lint": "oxlint --deny-warnings",
         "format": "oxfmt",
-        "check": "oxfmt --check && oxlint --deny-warnings",
+        "contract:types": "json2ts -i '../../contract/v1/*.schema.json' --unreachableDefinitions --no-declareExternallyReferenced --no-additionalProperties --bannerComment '' --style.singleQuote --style.tabWidth 4 --style.printWidth 120 > src/contract.gen.ts",
+        "check": "oxfmt --check && oxlint --deny-warnings && npm run contract:types && git diff --exit-code -- src/contract.gen.ts",
         "test": "vitest run",
         "prepublishOnly": "npm run build"
     },
@@ -158,6 +159,7 @@
         "@types/node": "^24.19.4",
         "culori": "^4.0.2",
         "jsdom": "^31.0.1",
+        "json-schema-to-typescript": "^16.0.0",
         "oxfmt": "^0.81.0",
         "oxlint": "^1.96.0",
         "typescript": "^5.9.3",

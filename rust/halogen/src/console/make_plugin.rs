@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 
 use laravel::console::{Console, command};
 use laravel::prelude::Inject;
@@ -119,9 +119,8 @@ pub(crate) fn make(
                  .components([{plugin}Notice::COMPONENT])\n                    .schema({schema}),\n            )"
             ),
             format!(
-                "\n/// What `{plugin}Notice` receives as `props`, which `cargo test` exports to\n/// \
-                 `resources/js/halogen/{kebab}-notice.gen.ts`.\n#[derive(Serialize, halogen::TS)]\n#[ts(crate = \
-                 \"halogen::ts_rs\", export, export_to = \"../resources/js/halogen/{kebab}-notice.gen.ts\")]\n#[serde(\
+                "\n/// What `{plugin}Notice` receives as `props`, which\n/// \
+                 `resources/js/halogen/{kebab}-notice.schema.json` describes.\n#[derive(Serialize)]\n#[serde(\
                  rename_all = \"camelCase\")]\npub struct {plugin}NoticeProps {{}}\n\n/// The {title} plugin's notice at \
                  the end of the sidebar's navigation, a custom element of the plugin's\n/// module, which every \
                  renderer hosts.\npub struct {plugin}Notice;\n\nimpl HookComponent for {plugin}Notice {{\n    const \
@@ -276,12 +275,32 @@ fn write_module(
         ),
     )?;
     let types = match module.starts_with("packages/") {
-        true => format!("../resources/js/halogen/{kebab}-notice.gen"),
-        false => format!("../../../../../resources/js/halogen/{kebab}-notice.gen"),
+        true => format!("../resources/js/halogen/{kebab}-notice.schema"),
+        false => format!("../../../../../resources/js/halogen/{kebab}-notice.schema"),
     };
     let tag = format!("{kebab}-notice");
     let name = format!("{plugin}Notice");
     let props = format!("{plugin}NoticeProps");
+    // The props' schema is the one that the element's types import, beside the host's components.
+    let schema = Path::new(notice)
+        .parent()
+        .unwrap_or(Path::new(""))
+        .join(format!("{types}.json"))
+        .components()
+        .fold(PathBuf::new(), |mut path, part| {
+            match part {
+                Component::ParentDir => drop(path.pop()),
+                part => path.push(part),
+            }
+            path
+        });
+    project.write(
+        &schema.to_string_lossy(),
+        &render(
+            &project.stub("component.schema.json.stub"),
+            &[("name", &name), ("props", &props)],
+        ),
+    )?;
     project.write(
         notice,
         &render(
@@ -489,8 +508,9 @@ mod tests {
             "{plugin}"
         );
         assert!(
-            plugin.contains(r#"export_to = "../resources/js/halogen/link-checker-notice.gen.ts""#),
-            "{plugin}"
+            project
+                .read("resources/js/halogen/link-checker-notice.schema.json")
+                .contains(r#""title": "LinkCheckerNoticeProps""#)
         );
         let dist = "src/admin/plugins/link_checker/dist";
         let module = project.read(&format!("{dist}/link-checker.js"));
@@ -509,7 +529,7 @@ mod tests {
         );
         assert!(
             notice.contains(
-                "HalogenHookElement<import('../../../../../resources/js/halogen/link-checker-notice.gen').\
+                "HalogenHookElement<import('../../../../../resources/js/halogen/link-checker-notice.schema').\
                  LinkCheckerNoticeProps>"
             ),
             "{notice}"
@@ -533,7 +553,12 @@ mod tests {
         assert!(
             project
                 .read("packages/shop/dist/shop-notice.js")
-                .contains("import('../resources/js/halogen/shop-notice.gen').ShopNoticeProps")
+                .contains("import('../resources/js/halogen/shop-notice.schema').ShopNoticeProps")
+        );
+        assert!(
+            project
+                .read("packages/shop/resources/js/halogen/shop-notice.schema.json")
+                .contains(r#""title": "ShopNoticeProps""#)
         );
         assert!(notes.contains(&Note::Done("Created packages/shop/dist/shop-notice.js.".into())));
         // Its custom elements run on every renderer, so it needs none.

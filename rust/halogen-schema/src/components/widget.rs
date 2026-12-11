@@ -1,9 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use super::{ColumnSpan, ContainerSize, NumberFormat, Responsive, is_false};
 use crate::props::{RecordAbilities, RecordActionStates, TableQuery};
 use crate::{ActionItem, Color, Form, Icon, Resource, Version};
@@ -11,11 +8,9 @@ use crate::{ActionItem, Color, Form, Icon, Resource, Version};
 /// A dashboard of the panel: its widgets, and the form of the filters that they read, which the
 /// query string carries as `filters[name]`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Dashboard {
     /// The schema version, always [`VERSION`](crate::VERSION).
-    #[cfg_attr(test, ts(type = "1"))]
     pub v: Version,
     /// The dashboard's heading and title.
     pub title: String,
@@ -45,7 +40,6 @@ pub struct Dashboard {
 /// page prop `widget:{name}`, which loads right after the page, in a group of its own, unless the
 /// widget is eager.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Widget {
     /// The widget's key, which names its page prop `widget:{name}`.
@@ -84,7 +78,6 @@ pub struct Widget {
 /// What a widget shows when it has nothing to show: a heading, with a description, an icon and a
 /// link to where its data comes from.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct WidgetEmptyState {
     /// What has nothing to show, as in "No meetups held yet".
     pub heading: String,
@@ -101,7 +94,6 @@ pub struct WidgetEmptyState {
 
 /// A link of a widget to a page of the panel.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct WidgetLink {
     /// The link's text.
     pub label: String,
@@ -113,13 +105,11 @@ pub struct WidgetLink {
 /// manager's tab receives them, with the record actions that the widget offers, and whether the
 /// table has a pager.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TableWidgetData {
     /// The resource, as the user may see it, with the columns that the widget shows.
     pub resource: Resource,
     /// The page of records that the widget's query asks for.
-    #[cfg_attr(test, ts(type = "Records"))]
     pub records: Value,
     /// What the user may do to each record of the page.
     pub can: RecordAbilities,
@@ -133,7 +123,6 @@ pub struct TableWidgetData {
 
 /// The data of a `StatsOverviewWidget`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct StatsOverview {
     /// The stats, in order.
@@ -145,14 +134,12 @@ pub struct StatsOverview {
 
 /// One labelled figure of a stats overview.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Stat {
     /// What the stat counts.
     pub label: String,
     /// A number, or under `numeric` the text of an exact one, as a sum of a decimal column arrives,
     /// which the renderer formats in the page's locale; any other text shows as it is.
-    #[cfg_attr(test, ts(type = "number | string | null"))]
     pub value: Value,
     /// How the renderer formats a number, such as an amount of money in a currency.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -189,7 +176,6 @@ pub struct Stat {
 /// How a stat's value, an aggregate over the last `days`, compares with the same aggregate over the
 /// `days` before them, which the renderer words as "+12% vs the previous 30 days".
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct StatComparison {
     /// The change as a fraction of the previous value, as `0.12` for 12% more, or none when the
     /// previous value was zero or none.
@@ -200,7 +186,6 @@ pub struct StatComparison {
 
 /// The kind of a `ChartWidget`'s chart.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum ChartType {
     /// A line through the values.
@@ -227,7 +212,6 @@ pub enum ChartType {
 /// The span of time that each value of a chart over time counts, from the start of the bucket that
 /// its label names.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum Interval {
     /// A minute.
@@ -247,7 +231,6 @@ pub enum Interval {
 
 /// How a line or an area joins its values.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum Curve {
     /// Straight lines, which never suggest a value between two that didn't happen, as counts need.
@@ -269,7 +252,6 @@ impl Curve {
 /// chart, each dataset's points. A pie, doughnut or polar area chart shows its first dataset, a
 /// slice per label.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Chart {
     /// How the chart draws its data.
@@ -320,7 +302,6 @@ pub struct Chart {
 
 /// A series of a chart, with a value per label, or with points.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct ChartDataset {
     /// The series' name, in the legend and the table of values.
     pub label: String,
@@ -337,7 +318,6 @@ pub struct ChartDataset {
 
 /// A point of a scatter or bubble chart.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct ChartPoint {
     /// Its value along the horizontal axis.
     pub x: f64,
@@ -351,7 +331,6 @@ pub struct ChartPoint {
 /// A chart's filter: the option that the chart shows, and the options that the viewer picks from,
 /// which the query string carries as `{widget}[filter]=value`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct ChartFilter {
     /// The value of the option that the chart shows.
     pub value: String,
@@ -361,7 +340,6 @@ pub struct ChartFilter {
 
 /// An option of a chart's filter.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct ChartFilterOption {
     /// What the query string carries.
     pub value: String,

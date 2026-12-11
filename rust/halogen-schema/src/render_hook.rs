@@ -1,15 +1,11 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use crate::PageComponent;
 
 /// A place in the panel's layout where a component of an asset module renders, as Filament's
 /// `PanelsRenderHook` names them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum RenderHook {
     /// In the document's `<head>`, which takes the `<meta>`, `<link>` and `<title>` that the
@@ -90,7 +86,6 @@ pub enum RenderHook {
 /// A component that a [`RenderHook`] renders, by the name its asset module registers it under, and
 /// the pages it renders on.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct RenderHookComponent {
     /// Where it renders.

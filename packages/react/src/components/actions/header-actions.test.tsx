@@ -52,7 +52,12 @@ const records = {
     from: null,
     to: null,
     links: [],
-} as Records;
+    path: '/admin/posts',
+    first_page_url: '/admin/posts?page=1',
+    last_page_url: '/admin/posts?page=1',
+    next_page_url: null,
+    prev_page_url: null,
+} satisfies Records;
 
 beforeEach(() => {
     vi.mocked(usePage).mockReturnValue({

@@ -5,7 +5,7 @@ import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import type { Presence } from '@/hooks/use-field-focus';
 import { useLiveRecord } from '@/hooks/use-live-record';
-import { RECORDS_CHANGED } from '@/lib/realtime';
+import { RECORDS_CHANGED } from '@halogenhq/core';
 
 const store = { values: {}, processing: false, mergeRecord: () => {} } as unknown as FormStore;
 const presence = { members: [], member: () => undefined, focusedOn: () => [], focus: () => {} } satisfies Presence;

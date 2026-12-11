@@ -2,8 +2,6 @@
 //! `Halogen/OAuth/Authorize`, where a user lets an MCP client act as them.
 
 use serde::{Deserialize, Serialize};
-#[cfg(test)]
-use ts_rs::TS;
 
 use crate::props::SharedProps;
 
@@ -11,7 +9,6 @@ use crate::props::SharedProps;
 /// describe, list, read and search, `write` to create and update, `delete`, and `actions` to run the
 /// resource's actions. A scope narrowed to one resource adds its slug, as `read:posts`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "snake_case")]
 pub enum AiScope {
     /// Describe a resource, and list, read and search its records.
@@ -29,12 +26,10 @@ pub enum AiScope {
 /// asks for, which the user may untick, and the resources that the user may narrow them to, before
 /// Allow or Deny.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct OAuthAuthorizeProps {
-    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    /// The props that every page shares.
     #[serde(flatten)]
-    #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
     /// Where the answer posts, as `{ request, allow, scopes, resources }`.
     #[serde(default)]
@@ -67,7 +62,6 @@ pub struct OAuthAuthorizeProps {
 
 /// The client that asks for a user's consent, from its metadata document or its registration.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct OAuthClientInfo {
     /// The client's name, such as `Claude`.
@@ -87,7 +81,6 @@ pub struct OAuthClientInfo {
 
 /// A scope that a client asks for, as the consent page lists it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ConsentScope {
     /// The scope.
@@ -101,7 +94,6 @@ pub struct ConsentScope {
 
 /// A resource that the consent page offers to narrow the scopes to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ConsentResource {
     /// The resource's slug, which a narrowed scope names, as `posts` in `read:posts`.

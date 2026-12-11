@@ -3,15 +3,11 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-#[cfg(test)]
-use ts_rs::TS;
-
 use crate::{Notification, SelectOption};
 
 /// What a live field's `after_state_updated` changed in its form, which the form merges into what
 /// the user sees: the values it set, and what it changed in how the page shows each field.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct FormStatePatch {
     /// The values set, by field, as the fields submit them.
     #[serde(default, skip_serializing_if = "Map::is_empty")]
@@ -24,7 +20,6 @@ pub struct FormStatePatch {
 /// What a live field's `after_state_updated` changed in how the page shows one field. A key that it
 /// left out keeps what the schema and the field's conditions show.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct FieldPatch {
     /// The options that the select offers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -43,7 +38,6 @@ pub struct FieldPatch {
 /// What a form action that ran on the server answers: what it changed in the form, which the form
 /// merges as a live field's patch, and the toast it shows and the page it leads to, if any.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(test, derive(TS))]
 pub struct FormActionResult {
     /// What the action changed in the form.
     #[serde(flatten)]
