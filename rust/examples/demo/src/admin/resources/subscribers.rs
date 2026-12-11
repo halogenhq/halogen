@@ -1,6 +1,6 @@
 use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::entries::{Infolist, TextEntry};
-use halogen::export::{ExportAction, ExportBulkAction, ExportFormat};
+use halogen::export::{Csv, ExportAction, ExportBulkAction, Xlsx};
 use halogen::form::{CheckboxList, Form, Hidden, Operation, Radio, Select, TextInput, Toggle, field};
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{
@@ -237,7 +237,7 @@ impl SubscriberResource {
     /// or as a CSV file. A workbook can't stream, so the list opens again and the file arrives as a
     /// notification.
     fn export(action: ExportAction<Subscriber>) -> ExportAction<Subscriber> {
-        action.formats([ExportFormat::Xlsx, ExportFormat::Csv])
+        action.formats((Xlsx, Csv))
     }
 
     /// The sign-up sheets of the meetups, which the organizers keep in Excel, and the lists of partner

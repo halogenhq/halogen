@@ -11,6 +11,7 @@ use laravel::rate_limit::Limit;
 use laravel::task;
 
 use crate::PanelId;
+use crate::global_search::safe_results;
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::schema::GlobalSearchResultGroup;
@@ -33,14 +34,16 @@ pub(crate) fn throttle() -> Throttle {
 }
 
 /// The records that `?search=` finds across the panel's searchable resources, as JSON groups, one per
-/// resource with results, under its plural model label (see [`crate::global_search`]).
+/// resource with results, under its plural model label, then one per global search provider with
+/// results, under its label (see [`crate::global_search`]).
 ///
 /// Each resource searches as its [`ResourceGlobalSearch::search`](crate::ResourceGlobalSearch::search)
 /// does: only for a user whom its policy lets `view_any`, otherwise without a query. The groups follow the resources'
 /// `global_search_sort`, a resource without one at 0, and then the order the panel registered them
-/// in. The search is trimmed and cut to 1,000 characters, as the list's is, and an empty one answers
-/// `[]` without a query. The resources search concurrently within a budget of two seconds, and one
-/// that runs over it is left out and logged. The answer is never cached.
+/// in; the providers' groups follow, in the order the panel added them. The search is trimmed and cut
+/// to 1,000 characters, as the list's is, and an empty one answers `[]` without a query. The resources
+/// search concurrently, then the providers, within one budget of two seconds, and a resource or a
+/// provider that runs over it is left out and logged. The answer is never cached.
 pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -92,8 +95,34 @@ async fn groups<U: PanelUser>(
         }
     })
     .await?;
+    let providers = panel
+        .global_search
+        .as_ref()
+        .map(|search| search.providers.as_slice())
+        .unwrap_or_default();
+    let provided = task::map(providers.iter(), CONCURRENCY, async |provider| -> laravel::Result<_> {
+        let left = deadline.saturating_duration_since(Instant::now());
+        let id = provider.id();
+        match task::timeout(left, provider.results(user, search)).await {
+            Ok(results) => Ok(Some(GlobalSearchResultGroup {
+                resource: None,
+                provider: Some(id.to_owned()),
+                label: provider.label().text(),
+                results: safe_results(id, results?),
+            })),
+            Err(_) => {
+                tracing::warn!(
+                    provider = id,
+                    "the global search left out a provider whose search ran over its budget"
+                );
+                Ok(None)
+            }
+        }
+    })
+    .await?;
     Ok(found
         .into_iter()
+        .chain(provided)
         .flatten()
         .filter(|group| !group.results.is_empty())
         .collect())

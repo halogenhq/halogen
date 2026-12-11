@@ -106,12 +106,15 @@ pub use self::events::{assert_security_event, assert_write_event};
 pub use self::form_action::TestFormAction;
 pub use self::form_data::{FormData, IntoInput};
 pub use self::form_state::{FormStateResponse, TestFormState};
-pub use self::global_search::{AssertableGlobalSearch, AssertsGlobalSearch, SearchedResource};
+pub use self::global_search::{
+    AssertableGlobalSearch, AssertsGlobalSearch, FakeGlobalSearchProvider, SearchedResource,
+};
 pub use self::http_case::{HttpCase, HttpCases};
 pub use self::impersonation::{AssertsImpersonation, ImpersonatesUsers};
 pub use self::json::AssertsHalogenJson;
 pub use self::multi_factor_authentication::{
-    EmailAuthenticationCodes, PassesMultiFactorChallenges, app_authentication_code,
+    EmailAuthenticationCodes, FakeMultiFactorAuthenticationProvider, PassesMultiFactorChallenges,
+    app_authentication_code,
 };
 pub use self::page::AssertableHalogenPage;
 pub use self::panel::{Of, TableOf, TestPanel, TestRelationManager};
@@ -120,13 +123,13 @@ pub use self::plugin::{assert_plugin_conforms, assert_plugin_conforms_in};
 pub use self::plugin_app::{FixtureUser, plugin_app};
 pub use self::queue::{QueueAssertions, RunsImportWorkflows};
 pub use self::renderer::assert_renderer_conforms;
-pub use self::rows::{ExportChoice, ImportMapping, ImportOutcome};
+pub use self::rows::{ExportChoice, FakeExportFormat, ImportMapping, ImportOutcome};
 pub use self::saved_views::SavedViewChoice;
 pub use self::smoke::assert_resource_smoke;
 pub use self::snapshot::assert_schema_snapshot;
 pub use self::store::{StoreFixtures, assert_store_conforms};
 pub use self::tenancy::{assert_tenant_isolation, assert_tenant_owns};
-pub use self::widgets::WidgetData;
+pub use self::widgets::{WidgetData, dashboard_schema};
 
 /// The traits that give an `Application`, a `TestRequest`, a `TestResponse`, the notification, mail
 /// and broadcast fakes their Halogen methods, the forms' typed input, the messages of discussions,

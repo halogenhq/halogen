@@ -51,7 +51,7 @@ pub(crate) fn make(base: &Path, model: &str, flags: &Flags, xlsx: bool) -> Resul
         items.push("ExportColumn");
     }
     if xlsx {
-        items.push("ExportFormat");
+        items.push("Xlsx");
     }
     let method = stub::export_method(&target.model.name, &columns, xlsx);
     let mut notes = target.add(base, &method, &[("halogen::export", &items)])?;
@@ -235,7 +235,7 @@ pub(super) mod tests {
             );
         }
         assert!(!resource.contains("ExportColumn::new(Post::title)") && !resource.contains("Post::secret"));
-        assert!(resource.contains(".formats([ExportFormat::Xlsx])"));
+        assert!(resource.contains(".formats(Xlsx)"));
     }
 
     #[test]

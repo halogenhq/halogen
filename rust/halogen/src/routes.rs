@@ -17,10 +17,10 @@ use crate::http::handlers::{
     access_tokens, action_runs, activity, ai_clients, app_authentication, assets, auth, authorization_server,
     bulk_action_runs, column_updates, dashboard, database_notifications, discussions, email_authentication,
     email_authentication_codes, exports, field_options, filter_options, form_action_runs, form_states, global_search,
-    imports, locales, manifest, multi_factor_challenge, multi_factor_set_up, oauth_clients, oauth_consents,
-    oauth_tokens, password_confirmations, passwords, protected_resource, recovery_codes, relation_managers,
-    relation_pages, resource_action_runs, resources, saved_views, tenant_menu_actions, undo, uploads,
-    user_menu_actions,
+    imports, locales, manifest, multi_factor_challenge, multi_factor_provider_actions, multi_factor_set_up,
+    oauth_clients, oauth_consents, oauth_tokens, password_confirmations, passwords, protected_resource, recovery_codes,
+    relation_managers, relation_pages, resource_action_runs, resources, saved_views, tenant_menu_actions, undo,
+    uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     AllowGuests, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
@@ -150,6 +150,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         email: mfa.email.is_some(),
         #[cfg(feature = "passkeys")]
         passkeys: mfa.passkeys.is_some(),
+        hosted: mfa.hosted.iter().any(|hosted| !hosted.actions.is_empty()),
     });
     // An import's form holds its file, the largest that an import of the panel reads, and a mapping.
     let largest_import = panel
@@ -510,6 +511,7 @@ struct MultiFactorRoutes {
     email: bool,
     #[cfg(feature = "passkeys")]
     passkeys: bool,
+    hosted: bool,
 }
 
 impl MultiFactorRoutes {
@@ -538,6 +540,14 @@ impl MultiFactorRoutes {
             route.get(&format!("{base}/passkeys/create"), passkeys::create::<U, I>);
             route.post(&format!("{base}/passkeys"), passkeys::store::<U, I>);
             route.delete(&format!("{base}/passkeys/{{id}}"), passkeys::destroy::<U, I>);
+        }
+        if self.hosted {
+            route
+                .post(
+                    &format!("{base}/{{provider}}/actions/{{action}}"),
+                    multi_factor_provider_actions::store::<U, I>,
+                )
+                .middleware(HandlePrecognitiveRequests);
         }
     }
 }

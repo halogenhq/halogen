@@ -25,6 +25,7 @@ pub(crate) mod imports;
 pub(crate) mod locales;
 pub(crate) mod manifest;
 pub(crate) mod multi_factor_challenge;
+pub(crate) mod multi_factor_provider_actions;
 pub(crate) mod multi_factor_set_up;
 pub(crate) mod oauth_clients;
 pub(crate) mod oauth_consents;

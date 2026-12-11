@@ -454,7 +454,7 @@ pub(super) fn export_method(model: &str, columns: &[&str], xlsx: bool) -> String
         out += "            ))";
     }
     if xlsx {
-        out += "\n            .formats([ExportFormat::Xlsx])";
+        out += "\n            .formats(Xlsx)";
     }
     out += "\n    }\n";
     out
@@ -806,7 +806,7 @@ impl TagResource {
                 ExportColumn::new(Post::slug),
                 ExportColumn::new(Post::views),
             ))
-            .formats([ExportFormat::Xlsx])
+            .formats(Xlsx)
     }
 "
         );

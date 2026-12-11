@@ -198,7 +198,13 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
             #[::laravel::queue::callback]
             impl #export_finished {
                 async fn then(self) -> ::laravel::Result<()> {
-                    let notification = self.export.finish::<#user>().await?;
+                    // The file's format is one of the export's, which the resource declares.
+                    let resource = #resource::new();
+                    let action = resource
+                        .export
+                        .as_ref()
+                        .ok_or_else(|| ::laravel::Error::msg("the resource no longer has an export"))?;
+                    let notification = self.export.finish::<#user, _>(action).await?;
                     (&Notifies(&self.user)).send(notification).await
                 }
 
@@ -380,6 +386,10 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
 
             fn export_file_disk(&self) -> ::core::option::Option<&str> {
                 self.export.as_ref().and_then(::halogen::export::ExportAction::file_disk_name)
+            }
+
+            fn export_content_type(&self, extension: &str) -> ::core::option::Option<&'static str> {
+                self.export.as_ref().and_then(|export| export.file_content_type(extension))
             }
 
             fn has_queued_export(&self) -> bool {

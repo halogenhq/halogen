@@ -759,6 +759,10 @@ pub trait ResourceExports<U>: Send + Sync {
     /// The disk that the export's `file_disk` named, if any, which holds its queued files.
     fn export_file_disk(&self) -> Option<&str>;
 
+    /// The media type of the export's files that end in `extension`, which a queued export's
+    /// download sends, when one of the formats that the export offers writes them.
+    fn export_content_type(&self, extension: &str) -> Option<&'static str>;
+
     /// Whether the export may run over a queue batch whatever the list's size, as a `queued` export
     /// and one that offers an XLSX file do, so that the panel needs database notifications to boot.
     fn has_queued_export(&self) -> bool;
