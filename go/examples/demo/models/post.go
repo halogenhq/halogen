@@ -22,6 +22,22 @@ const (
 	StageReady Stage = "ready"
 )
 
+// Label returns the stage's name, as the panel shows it.
+func (s Stage) Label() string {
+	switch s {
+	case StagePitch:
+		return "Pitch"
+	case StageDraft:
+		return "Draft"
+	case StageInReview:
+		return "In review"
+	case StageReady:
+		return "Ready"
+	}
+
+	return string(s)
+}
+
 // Visibility is who may read a published post on the website.
 type Visibility string
 

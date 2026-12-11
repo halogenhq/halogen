@@ -6,6 +6,7 @@
 package models
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"strconv"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 )
 
 // Role is what a staff member does at the magazine, which decides what the
@@ -39,6 +41,27 @@ const (
 	// subscribers and writes nothing.
 	RoleViewer Role = "viewer"
 )
+
+// Label returns the role's name, as the panel shows it beside the staff
+// member's.
+func (r Role) Label() string {
+	switch r {
+	case RoleAdmin:
+		return "Admin"
+	case RoleEditor:
+		return "Editor"
+	case RoleAuthor:
+		return "Author"
+	case RoleContributor:
+		return "Contributor"
+	case RoleModerator:
+		return "Moderator"
+	case RoleViewer:
+		return "Viewer"
+	}
+
+	return string(r)
+}
 
 // CanEdit reports whether the role runs the magazine's content: posts, the
 // taxonomy, issues, settings and the events' programme.
@@ -137,4 +160,37 @@ func (u User) AuthRememberToken() string {
 // IsAdmin reports whether the staff member is an admin.
 func (u *User) IsAdmin() bool {
 	return u.Role == RoleAdmin
+}
+
+// Tenants returns the titles that the staff member works for, by name,
+// which the panel lets them open.
+func (u *User) Tenants(ctx context.Context) ([]Publication, error) {
+	return u.publications().OrderBy("name").Get(ctx)
+}
+
+// DefaultTenant returns the title that the staff member joined first, which
+// the panel opens on, or nil for none.
+func (u *User) DefaultTenant(ctx context.Context) (*Publication, error) {
+	first, err := u.publications().OrderBy("created_at").OrderBy("id").Limit(1).Get(ctx)
+	if err != nil || len(first) == 0 {
+		return nil, err
+	}
+
+	return &first[0], nil
+}
+
+// CanAccessTenant reports whether the staff member works for publication:
+// any other title's pages are a 404 to them.
+func (u *User) CanAccessTenant(ctx context.Context, publication *Publication) (bool, error) {
+	return u.publications().Where("id", "=", publication.ID).Exists(ctx)
+}
+
+// publications returns the titles that the staff member works for: every
+// title for an admin, whether or not it lists them.
+func (u *User) publications() *model.Builder[Publication] {
+	if u.IsAdmin() {
+		return model.Query[Publication]()
+	}
+
+	return model.Related[Publication](u, "publications")
 }

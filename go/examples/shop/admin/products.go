@@ -15,9 +15,10 @@ import (
 // Crème" gives café-crème.
 const slugPattern = `^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+)*$`
 
-// Products is the catalog: a list that searches the products by name and
-// sorts them, with each one's price, stock and status, and the form that
-// writes them, which an admin alone saves.
+// Products is the catalog: a list that searches the products by name, sorts
+// them and filters them by status and category, with each one's price,
+// stock and status, and the form that writes them, which an admin alone
+// saves.
 func Products() *halogen.Resource[models.Product, models.User] {
 	return halogen.NewResource[models.Product, models.User]().
 		Policy(halogen.Policy[models.Product, models.User]{
@@ -60,8 +61,21 @@ func Products() *halogen.Resource[models.Product, models.User] {
 					Labels(statusLabels()...).
 					Colors(statusColors()...).
 					Sortable(),
+			).Filters(
+				table.NewSelectFilter(&p.Status).Options(statusOptions()...),
+				table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category"),
 			)
 		})
+}
+
+// statusOptions are a product's statuses as a filter offers them.
+func statusOptions() []schema.SelectOption {
+	var options []schema.SelectOption
+	for _, status := range models.ProductStatuses {
+		options = append(options, form.Option(string(status), status.Label()))
+	}
+
+	return options
 }
 
 // statusLabels are the labels of a product's statuses, as its list shows
