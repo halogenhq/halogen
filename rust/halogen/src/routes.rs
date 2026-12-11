@@ -55,9 +55,16 @@ pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel
 /// The panel's routes under its path.
 fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     // The browser writes the theme's and the sidebar's cookies, which the server reads as they are.
-    let web = MiddlewareGroup::new()
-        .with(compression())
-        .with(EncryptCookies::except([COOKIE, SCHEME_COOKIE, SIDEBAR_COOKIE]))
+    let mut web = MiddlewareGroup::new().with(compression()).with(EncryptCookies::except([
+        COOKIE,
+        SCHEME_COOKIE,
+        SIDEBAR_COOKIE,
+    ]));
+    // Around the session, which is read before the request and written back after it.
+    if let Some(lock) = panel.session_lock {
+        web = web.with(lock);
+    }
+    let web = web
         .with(StartSession)
         .with(SetLocale(panel.clone()))
         .with(HandleAppearance(panel.branding.theme))

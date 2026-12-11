@@ -3,6 +3,7 @@ use tower_http::compression::CompressionLayer;
 use tower_http::compression::predicate::{And, DefaultPredicate, NotForContentType, Predicate as _};
 
 mod authenticate;
+mod block_session;
 mod ensure_multi_factor_authentication_is_enabled;
 mod handle_appearance;
 mod handle_inertia_requests;
@@ -17,6 +18,7 @@ mod set_locale;
 
 pub(crate) use authenticate::{AllowGuests, Authenticate};
 pub(crate) use authenticate::{deny_guest, note_denial, panel_access};
+pub(crate) use block_session::BlockSession;
 pub(crate) use ensure_multi_factor_authentication_is_enabled::EnsureMultiFactorAuthenticationIsEnabled;
 pub(crate) use ensure_multi_factor_authentication_is_enabled::SET_UP_PATH;
 pub(crate) use handle_appearance::{COOKIE, HandleAppearance, SCHEME_COOKIE, appearance, is_dark};

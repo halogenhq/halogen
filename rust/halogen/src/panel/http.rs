@@ -3,6 +3,7 @@
 //! its readiness route.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use laravel::auth::Authenticatable;
 use laravel::http::IntoMiddleware;
@@ -228,4 +229,62 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         self.has_readiness_route = true;
         self
     }
+
+    /// Holds the lock that runs one request of a session at a time for at most `lock`, rather than
+    /// 10 seconds, as in `.session_lock(30.seconds())`: a request that runs longer lets the next
+    /// request of its session in.
+    ///
+    /// The panel's requests hold the lock as Laravel's `Route::block()` does, from before the session is
+    /// read until after it is written back, so that of two requests of one session, such as a save and
+    /// the poll of a list, the second reads what the first wrote rather than writing back what it read
+    /// before. The lock lives in the default cache store, which every process of the application must
+    /// share: the `memory` store's locks hold within one process, and the `discard` store's never do.
+    /// The `cookie` session driver keeps the session in the browser, so its requests take no lock.
+    ///
+    /// # Panics
+    ///
+    /// When `lock` is shorter than a second, or counts months or years, whose length varies, so that
+    /// the panel fails to build.
+    #[track_caller]
+    pub fn session_lock(mut self, lock: Span) -> Self {
+        let seconds = seconds(lock, "session lock");
+        assert!(seconds >= 1.0, "the session lock `{lock}` is shorter than a second");
+        self.checks.sets("session_lock");
+        self.session_lock.get_or_insert_default().lock = Duration::from_secs_f64(seconds);
+        self
+    }
+
+    /// Lets a request wait at most `wait` for the lock that another request of its session holds,
+    /// rather than 10 seconds, as in `.session_lock_wait(5.seconds())`. A request that doesn't get it
+    /// in time answers `423 Locked` with `Retry-After: 1`, after which the renderer sends a visit once
+    /// more. A wait of zero answers at once.
+    ///
+    /// # Panics
+    ///
+    /// When `wait` is negative, or counts months or years, whose length varies, so that the panel
+    /// fails to build.
+    #[track_caller]
+    pub fn session_lock_wait(mut self, wait: Span) -> Self {
+        let seconds = seconds(wait, "session lock's wait");
+        assert!(seconds >= 0.0, "the session lock's wait `{wait}` is negative");
+        self.checks.sets("session_lock_wait");
+        self.session_lock.get_or_insert_default().wait = Duration::from_secs_f64(seconds);
+        self
+    }
+
+    /// Lets the requests of one session overlap, as they do outside the panel: each writes back the
+    /// whole session it read, so of two that overlap, the one that ends last undoes what the other
+    /// wrote, such as a save's toast or a logout.
+    pub fn without_session_lock(mut self) -> Self {
+        self.checks.sets("without_session_lock");
+        self.session_lock = None;
+        self
+    }
+}
+
+/// The seconds of `span`, whose days are 24 hours long.
+#[track_caller]
+fn seconds(span: Span, what: &str) -> f64 {
+    span.total(SpanTotal::from(Unit::Second).days_are_24_hours())
+        .unwrap_or_else(|error| panic!("the {what} `{span}` has no fixed length: {error}"))
 }
