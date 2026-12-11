@@ -7,9 +7,9 @@
 use app::admin::panel;
 use app::admin::plugins::Redirects;
 use app::admin::plugins::redirects::RedirectsConfig;
-use app::models::{Post, Redirect, RedirectStatus, Role};
-use halogen::Plugin;
+use app::models::{Post, Redirect, RedirectStatus, Role, User};
 use halogen::testing::prelude::*;
+use halogen::{AnyPanel, Plugin};
 use laravel::Application;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -121,11 +121,15 @@ async fn a_post_path_that_ends_nowhere_stops_the_boot() {
         search_console_property: String::new(),
     };
     let panel = panel();
-    let error = Redirects.boot(&panel, &config).await.expect_err("the boot refuses it");
+    let panel: &AnyPanel<User> = &panel;
+    let error = Redirects::default()
+        .boot(panel, &config)
+        .await
+        .expect_err("the boot refuses it");
     assert!(error.to_string().contains("REDIRECTS_POST_PATH `/posts`"), "{error}");
-    Redirects
+    Redirects::default()
         .boot(
-            &panel,
+            panel,
             &RedirectsConfig {
                 post_path: "/posts/".into(),
                 ..config

@@ -1,21 +1,23 @@
 //! The panel's plugins: the Redirects plugin conforms to the plugin contract, its banner's props are
 //! what the banner's `.schema.json` describes, and it adds its banner on the edit pages of posts, its
-//! asset module and its Search Console link to the shell of the staff it shows to. Misuse that names
-//! the plugin fails at boot: the plugin added twice, a slug of the panel's that the
-//! plugin takes, and widgets whose component none of the plugin's asset modules lists, whose fixtures
-//! are a plugin and a resource of this test.
+//! asset module and its Search Console link to the shell of the staff it shows to, under the group
+//! that the magazine gives it in code. The plugin's code reads the value that the panel added, and
+//! its boot refuses a post path under the panel's own. Misuse that names the plugin fails at boot:
+//! the plugin added twice, a slug of the panel's that the plugin takes, and widgets whose component
+//! none of the plugin's asset modules lists, whose fixtures are a plugin and a resource of this test.
 
 use app::admin::dashboard::AdminDashboard;
 use app::admin::navigation::WebsiteCluster;
 use app::admin::panel;
 use app::admin::plugins::Redirects;
+use app::admin::plugins::redirects::RedirectsConfig;
 use app::admin::widgets::NextMeetupData;
 use app::models::{Category, CategoryPolicy, Publication, Role, User};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::widgets::{Context, Widget, Widgets};
-use halogen::{AssetModule, Panel, Plugin};
+use halogen::{AnyPanel, AssetModule, Panel, Plugin};
 use halogen_react::React;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -232,4 +234,63 @@ async fn the_editors_find_lost_links_in_search_console(app: Application) -> lara
         "viewers keep no links"
     );
     Ok(())
+}
+
+#[laravel::test]
+async fn the_search_console_link_files_under_the_group_that_the_magazine_gives_it(
+    app: Application,
+) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let dashboard = app.get("/admin/forge").acting_as_staff(&editor).await;
+    let groups = dashboard
+        .assert_halogen()
+        .prop("panel.navigation")
+        .cloned()
+        .expect("the panel shares its navigation");
+    let group = groups
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|group| {
+            group["items"]
+                .as_array()
+                .is_some_and(|items| items.iter().any(|item| item["label"] == "Search Console"))
+        })
+        .expect("editors find Search Console");
+    assert_eq!(group["label"], "Administration");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_plugins_code_reads_the_plugin_that_the_panel_added(_app: Application) -> laravel::Result<()> {
+    halogen::plugin::<Redirects>().await?;
+    let error = halogen::plugin::<Meetups>()
+        .await
+        .err()
+        .expect("no panel adds the meetups plugin");
+    assert!(
+        error.to_string().contains("no panel has the plugin `Meetups`"),
+        "{error}"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_post_path_under_the_panels_path_stops_the_boot() {
+    let panel = panel();
+    let panel: &AnyPanel<User> = &panel;
+    let config = RedirectsConfig {
+        post_path: "/admin/posts/".into(),
+        search_console_property: String::new(),
+    };
+    let error = Redirects::default()
+        .boot(panel, &config)
+        .await
+        .expect_err("the boot refuses it");
+    assert!(
+        error
+            .to_string()
+            .contains("REDIRECTS_POST_PATH `/admin/posts/` is under the panel's path `/admin`"),
+        "{error}"
+    );
 }

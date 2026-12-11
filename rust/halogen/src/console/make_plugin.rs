@@ -101,22 +101,16 @@ pub(crate) fn make(
     };
     // A crate's plugin serves any panel, whatever its ID type.
     match as_crate {
-        true => halogen.extend(["Panel", "PanelId", "Plugin"]),
+        true => halogen.extend(["Panel", "PanelId", "PanelUser", "Plugin"]),
         false => halogen.extend(["Panel", "Plugin"]),
     }
     let mut uses = vec![format!("use halogen::{{{}}};", halogen.join(", "))];
     match as_crate {
         false => uses.push("use laravel::config::Section;".into()),
-        true => uses.extend([
-            "use laravel::auth::Authenticatable;".into(),
-            "use laravel::config::{Config, Env, Section};".into(),
-        ]),
+        true => uses.push("use laravel::config::{Config, Env, Section};".into()),
     }
     uses.push("use laravel::embed::Embedded;".into());
-    if as_crate {
-        uses.push("use laravel::foundation::ServiceProvider;".into());
-    }
-    if element || as_crate {
+    if element {
         uses.push("use serde::Serialize;".into());
     }
     // The plugin and its module say the schema version that its bundle is built for, this Halogen's.
@@ -145,18 +139,23 @@ pub(crate) fn make(
         ),
     };
     let uses = uses.join("\n");
+    // A crate's custom element serializes its props, which nothing else of the crate does.
+    let serde = match element {
+        true => "\nserde = { version = \"1\", features = [\"derive\"] }",
+        false => "",
+    };
     let values = [
         ("plugin", plugin.as_str()),
         ("title", &title),
         ("id", &kebab),
         ("snake", &snake),
         ("env", &snake.to_uppercase()),
-        ("crate", &snake),
         ("crate_name", &kebab),
         ("user", "User"),
         ("user_module", user_module),
         ("halogen", env!("CARGO_PKG_VERSION")),
         ("laravel", laravel::VERSION),
+        ("serde", serde),
         ("uses", &uses),
         ("dist", &embedded),
         ("register", &register),
@@ -239,10 +238,6 @@ pub(crate) fn make(
             notes.push(Note::Snippet(
                 "Add the crate to the application".into(),
                 format!("cargo add --path packages/{kebab}"),
-            ));
-            notes.push(Note::Snippet(
-                "Discover its config section from its provider, in `with_providers` of src/app.rs".into(),
-                format!("providers.add({snake}::{plugin}ServiceProvider);"),
             ));
             notes.push(Note::Snippet(
                 format!("Add the plugin to the panel in {admin}"),
@@ -452,17 +447,14 @@ mod tests {
         );
         let lib = project.read("packages/link-checker/src/lib.rs");
         assert!(
-            lib.contains("impl ServiceProvider for LinkCheckerServiceProvider {"),
+            lib.contains("impl<U: PanelUser, P: PanelId> Plugin<U, P> for LinkChecker {"),
             "{lib}"
         );
         assert!(
             lib.contains("config.discover(env!(\"CARGO_CRATE_NAME\"), env);"),
             "{lib}"
         );
-        assert!(
-            lib.contains("impl<U: Authenticatable + Serialize, P: PanelId> Plugin<U, P> for LinkChecker {"),
-            "{lib}"
-        );
+        assert!(!lib.contains("ServiceProvider"), "{lib}");
         assert!(
             lib.contains(r#"const BUNDLE: Embedded = laravel::embed!("dist");"#),
             "{lib}"

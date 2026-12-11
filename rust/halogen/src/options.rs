@@ -29,6 +29,14 @@ pub trait HasLabel {
     fn label(&self) -> String;
 }
 
+/// A reference labels as its value does, so that a group that a plugin receives as
+/// `&'static (dyn HasLabel + Sync)` files a navigation item as the value would.
+impl<T: HasLabel + ?Sized> HasLabel for &T {
+    fn label(&self) -> String {
+        (**self).label()
+    }
+}
+
 /// A type whose every value is an option, such as each variant of an enum, which
 /// `#[derive(HasOptions)]` lists in their order. A select, a radio or a checkbox list on a column of
 /// the type offers them with `enum_options()`, and a form writes the column from the option's

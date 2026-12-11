@@ -4,6 +4,10 @@
 //! reader's link leads. A writer reads, under the heading of the post they edit, that a rename keeps
 //! the old link working, and an editor reads at the end of the sidebar's navigation how many
 //! redirects lead to a post that no longer exists, with the list of them to download.
+//!
+//! The plugin installs itself as a plugin crate does: the panel that adds it runs its migration,
+//! registers its listeners and reads its section from the environment, with no service provider of
+//! its own and nothing in the application's `database/migrations`.
 
 mod broken_links;
 mod page;
@@ -11,10 +15,13 @@ mod resource;
 
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::schema::PageComponent;
-use halogen::{AssetModule, CustomElements, HookComponent, Icon, NavigationItem, Panel, Plugin, RenderHook};
-use laravel::config::Section;
+use halogen::{
+    AnyPanel, AssetModule, CustomElements, HasLabel, HookComponent, Icon, NavigationItem, Panel, Plugin, RenderHook,
+};
+use laravel::config::{Config, Env, Section};
+use laravel::container::Registrar;
 use laravel::embed::Embedded;
-use laravel::event::{Event, listener};
+use laravel::event::Event;
 use laravel::model::{create, update};
 use laravel::str::Str;
 use serde::Serialize;
@@ -22,7 +29,6 @@ use serde::Serialize;
 pub use self::broken_links::{BrokenLinksNotice, BrokenLinksNoticeProps, broken_links};
 pub use self::page::{CheckLink, CheckLinkInput, CheckLinkPage};
 pub use self::resource::RedirectResource;
-use crate::admin::navigation::Desk;
 use crate::admin::resources::PostResource;
 use crate::models::{Redirect, RedirectPolicy, RedirectStatus, User};
 
@@ -42,10 +48,25 @@ pub struct RedirectsConfig {
 /// no copy of it in `public`.
 const BUNDLE: Embedded = laravel::embed!("src/admin/plugins/redirects/dist");
 
+laravel::db::migrations!(fn migrations = "src/admin/plugins/redirects/database/migrations");
+
 /// Keeps the old links of renamed posts, with the `Redirect` resource, the Check a link page and a
-/// link to Search Console, where editors find the links that readers no longer reach.
+/// link to Search Console, where editors find the links that readers no longer reach. The host
+/// configures it in code for its panel, as
+/// `.plugin_with(Redirects::default().navigation_group(&Desk::Administration))`.
 #[derive(Default)]
-pub struct Redirects;
+pub struct Redirects {
+    navigation_group: Option<&'static (dyn HasLabel + Sync)>,
+}
+
+impl Redirects {
+    /// Files the link to Search Console under the host's sidebar `group`, which is otherwise among
+    /// the items that lead the sidebar.
+    pub fn navigation_group(mut self, group: &'static (dyn HasLabel + Sync)) -> Self {
+        self.navigation_group = Some(group);
+        self
+    }
+}
 
 impl Plugin<User> for Redirects {
     const ID: &'static str = "redirects";
@@ -53,23 +74,38 @@ impl Plugin<User> for Redirects {
     const SCHEMA: u32 = 1;
     type Config = RedirectsConfig;
 
+    fn config(&self, config: &mut Config, env: &Env) {
+        config.discover(env!("CARGO_CRATE_NAME"), env);
+    }
+
+    /// The `redirects` table, and the listeners that keep a renamed post's old link in the save's
+    /// transaction.
+    fn services(&self, app: &mut Registrar) {
+        app.migrations().add(migrations());
+        app.events()
+            .listen_at_dispatch(keep_old_post_links)
+            .listen_at_dispatch(reserve_old_links);
+    }
+
     fn register(&self, panel: Panel<User>, config: &RedirectsConfig) -> Panel<User> {
         let property = config.search_console_property.clone();
+        let search_console = NavigationItem::new("Search Console")
+            .url_with(move |_| {
+                Ok(format!(
+                    "https://search.google.com/search-console/index?resource_id={property}"
+                ))
+            })
+            .open_url_in_new_tab()
+            .icon(Icon::SearchCheck)
+            .visible_for(RedirectPolicy::create);
+        let search_console = match self.navigation_group {
+            Some(group) => search_console.group(group),
+            None => search_console,
+        };
         panel
             .resource::<RedirectResource>()
             .page::<CheckLinkPage>()
-            .navigation_item(
-                NavigationItem::new("Search Console")
-                    .url_with(move |_| {
-                        Ok(format!(
-                            "https://search.google.com/search-console/index?resource_id={property}"
-                        ))
-                    })
-                    .open_url_in_new_tab()
-                    .icon(Icon::SearchCheck)
-                    .group(Desk::Administration)
-                    .visible_for(RedirectPolicy::create),
-            )
+            .navigation_item(search_console)
             .render_hook_with::<RedirectsNotice>(RenderHook::PageHeaderHeadingAfter, |hook| {
                 hook.props(RedirectsNoticeProps {
                     post_path: config.post_path.clone(),
@@ -93,15 +129,24 @@ impl Plugin<User> for Redirects {
     }
 
     /// Refuses to start with a post path that the website can't serve a post under, which would keep
-    /// every rename's old link as a redirect that leads nowhere.
-    async fn boot(&self, _panel: &Panel<User>, config: &RedirectsConfig) -> laravel::Result<()> {
+    /// every rename's old link as a redirect that leads nowhere: one that doesn't end before a slug,
+    /// or one under the panel's own path on the website's host, where the panel answers instead.
+    async fn boot(&self, panel: &AnyPanel<User>, config: &RedirectsConfig) -> laravel::Result<()> {
         let path = &config.post_path;
-        match path.starts_with('/') && path.ends_with('/') && !path.contains(['?', '#']) {
-            true => Ok(()),
-            false => Err(laravel::Error::msg(format!(
+        if !path.starts_with('/') || !path.ends_with('/') || path.contains(['?', '#']) {
+            return Err(laravel::Error::msg(format!(
                 "REDIRECTS_POST_PATH `{path}` isn't a path that ends before a post's slug, such as `/posts/`"
-            ))),
+            )));
         }
+        let panel_path = panel.path().trim_end_matches('/');
+        if panel.domain().is_none() && path.starts_with(&format!("{panel_path}/")) {
+            return Err(laravel::Error::msg(format!(
+                "REDIRECTS_POST_PATH `{path}` is under the panel's path `{}`, where the panel answers rather \
+                 than the website: choose a path outside it, such as `/posts/`",
+                panel.path(),
+            )));
+        }
+        Ok(())
     }
 }
 
@@ -125,7 +170,6 @@ impl HookComponent for RedirectsNotice {
 
 /// Keeps the old link of a post whose headline, and with it its slug, a save of the panel changed, in
 /// the save's transaction.
-#[listener(at_dispatch)]
 pub async fn keep_old_post_links(event: Event<RecordUpdated>) -> laravel::Result<()> {
     let Some(title) = event.change("title").filter(|_| event.resource == "posts") else {
         return Ok(());
@@ -141,7 +185,6 @@ pub async fn keep_old_post_links(event: Event<RecordUpdated>) -> laravel::Result
 }
 
 /// Refuses a new post a link that leads elsewhere, in the save's transaction.
-#[listener(at_dispatch)]
 pub async fn reserve_old_links(event: Event<RecordCreated>) -> laravel::Result<()> {
     let title = event.change("title").filter(|_| event.resource == "posts");
     match title.and_then(|title| title.new.as_str()) {

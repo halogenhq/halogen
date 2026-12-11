@@ -1,7 +1,7 @@
 //! The Stock alerts plugin: the admins, who keep the catalog, read at the end of the sidebar how many
 //! active products run low on stock, and download their list to reorder them.
 
-use halogen::{AssetModule, CustomElements, HookComponent, Panel, Plugin, RenderHook};
+use halogen::{AnyPanel, AssetModule, CustomElements, HookComponent, Panel, Plugin, RenderHook};
 use laravel::auth::Authenticated;
 use laravel::config::Section;
 use laravel::db::Builder;
@@ -23,9 +23,20 @@ pub struct StockAlertsConfig {
 /// needs no copy of them in `public`. The panel serves them at `/vendor/stock-alerts/`.
 const BUNDLE: Embedded = laravel::embed!("src/admin/plugins/stock_alerts/dist");
 
-/// Counts the products that run low on stock, at the end of the sidebar, for those who reorder them.
+/// Counts the products that run low on stock, at the end of the sidebar unless the panel places it
+/// elsewhere, for those who reorder them.
 #[derive(Default)]
-pub struct StockAlerts;
+pub struct StockAlerts {
+    place: Option<RenderHook>,
+}
+
+impl StockAlerts {
+    /// Shows the notice at `hook` rather than at the end of the sidebar's navigation.
+    pub fn render_hook(mut self, hook: RenderHook) -> Self {
+        self.place = Some(hook);
+        self
+    }
+}
 
 impl Plugin<User> for StockAlerts {
     const ID: &'static str = "stock-alerts";
@@ -36,7 +47,7 @@ impl Plugin<User> for StockAlerts {
     fn register(&self, panel: Panel<User>, config: &StockAlertsConfig) -> Panel<User> {
         let threshold = config.threshold;
         panel
-            .render_hook_with::<StockAlertsNotice>(RenderHook::SidebarNavEnd, |hook| {
+            .render_hook_with::<StockAlertsNotice>(self.place.unwrap_or(RenderHook::SidebarNavEnd), |hook| {
                 hook.props_with(move |_admin: User| async move {
                     Ok(StockAlertsNoticeProps {
                         count: low_on_stock(threshold).count().await?,
@@ -58,7 +69,7 @@ impl Plugin<User> for StockAlerts {
     }
 
     /// Refuses to start with a threshold that no product could run below.
-    async fn boot(&self, _panel: &Panel<User>, config: &StockAlertsConfig) -> laravel::Result<()> {
+    async fn boot(&self, _panel: &AnyPanel<User>, config: &StockAlertsConfig) -> laravel::Result<()> {
         match config.threshold > 0 {
             true => Ok(()),
             false => Err(laravel::Error::msg(format!(

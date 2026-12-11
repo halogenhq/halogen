@@ -26,7 +26,7 @@ class RedirectsNotice extends HTMLElement {
     #render() {
         if (!this.isConnected || !this.#props) return;
         const notice = this.querySelector('p') ?? this.appendChild(document.createElement('p'));
-        notice.className = 'redirects-banner';
+        notice.className = 'mt-2 rounded-lg border border-border bg-inset px-3 py-2 text-sm text-muted-foreground';
         notice.dataset.redirectsNotice = '';
         notice.textContent = `Renamed posts keep their old ${this.#props.postPath} links.`;
     }

@@ -78,6 +78,7 @@ pub use halogen_schema::{
     Color, DatabaseNotificationsPosition, Density, Icon, IconAlias, Key, KeyBinding, NotificationsPosition, ScreenSize,
     Status, SubNavigationPosition, ThemeMode, UserMenuPosition, Width,
 };
+pub use http::PanelUser;
 pub use http::handlers::passwords::check_current_password;
 pub use model_column::{
     Boolean, Code, DateTime, FileNames, FilePath, HasRelation, IntoModelColumns, ModelColumn, Numeric, RichContent,
@@ -87,9 +88,9 @@ pub use navigation::{Badge, MenuItem, NavigationBuilder, NavigationGroup, Naviga
 pub use notification::{Notification, NotificationAction};
 pub use options::{EnumColumn, HasColor, HasDescription, HasIcon, HasLabel, HasOptions};
 pub use page::{NestedResource, Page, PageOptions, PageTable, PanelPage, RecordPage, SubNavigation, SubNavigationPage};
-pub use panel::{HalogenServiceProvider, Panel, any_user};
+pub use panel::{AnyPanel, HalogenServiceProvider, Panel, any_user};
 pub use panel_id::{Admin, PanelId, is_panel};
-pub use plugin::{AssetModule, ModuleTarget, Plugin};
+pub use plugin::{AssetModule, ModuleTarget, Plugin, plugin};
 pub use render_hook::RenderHook;
 pub use render_hook::{HookComponent, HookRegistration};
 pub use renderer::Renderer;

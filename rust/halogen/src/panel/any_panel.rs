@@ -44,6 +44,75 @@ impl<U> AnyPanel<U> {
     }
 }
 
+/// What a plugin's [`boot`](crate::Plugin::boot) and the panel's [`on_boot`](crate::Panel::on_boot)
+/// read of the panel, as its builder and its plugins made it, as Filament's `Panel::getPath` and
+/// `Panel::hasPlugin`.
+impl<U> AnyPanel<U> {
+    /// The panel's ID, its ID type's [`PanelId::ID`](crate::PanelId::ID), such as `admin`.
+    pub fn id(&self) -> &'static str {
+        self.id.id
+    }
+
+    /// The panel's path, such as `/admin`.
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    /// The host that the panel answers on alone, if it has one.
+    pub fn domain(&self) -> Option<&str> {
+        self.domain.as_deref()
+    }
+
+    /// The ID of the renderer that draws the panel's pages, as its [`Renderer::ID`](crate::Renderer::ID),
+    /// such as `react`, if the panel has one.
+    pub fn renderer(&self) -> Option<&'static str> {
+        self.renderer.map(|renderer| renderer.id())
+    }
+
+    /// The locale that the panel speaks unless a request's resolver picks another, such as `en`.
+    pub fn locale(&self) -> &str {
+        &self.locale
+    }
+
+    /// The tags of the locales that the panel has messages for, `en` among them.
+    pub fn locales(&self) -> Vec<&str> {
+        self.translator.locales()
+    }
+
+    /// Whether the panel's users work inside tenants ([`tenant`](crate::Panel::tenant)).
+    pub fn has_tenancy(&self) -> bool {
+        self.tenancy.is_enabled()
+    }
+
+    /// The type of the panel's tenants' model, when it has tenants: compare it with
+    /// `TypeId::of::<Team>()`.
+    pub fn tenant_model(&self) -> Option<TypeId> {
+        self.tenancy.model().map(|(model, _)| model)
+    }
+
+    /// The panel's resources, its plugins' among them, in the order they registered.
+    pub fn resources(&self) -> impl Iterator<Item = &dyn Resource<U>> {
+        self.resources.iter().map(|resource| &**resource)
+    }
+
+    /// Whether the panel registered the resource `R`.
+    pub fn has_resource<R: 'static>(&self) -> bool {
+        self.resource_slugs.contains_key(&TypeId::of::<R>())
+    }
+
+    /// The IDs of the panel's plugins, in the order they registered.
+    pub fn plugin_ids(&self) -> impl Iterator<Item = &'static str> {
+        self.installed_plugins.iter().map(|plugin| plugin.id)
+    }
+
+    /// Whether the panel added the plugin `P`, as a plugin that builds on another checks for it.
+    pub fn has_plugin<P: 'static>(&self) -> bool {
+        self.installed_plugins
+            .iter()
+            .any(|plugin| plugin.type_id == TypeId::of::<P>())
+    }
+}
+
 impl<U: Authenticatable + Serialize> AnyPanel<U> {
     /// The message of `key` in the request's locale, with its `:name` placeholders replaced.
     pub(crate) fn trans(&self, key: &str, replacements: &[(&str, &dyn Display)]) -> String {
@@ -95,7 +164,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         Ok(self.formatting_locale.as_deref().unwrap_or(locale).to_owned())
     }
 
-    /// The panel's name, which its registration gives it.
     /// The asset modules that the page loads: those of the panel's renderer, and the custom-element
     /// modules. A plugin's module for another renderer is left out, and so is a host's, which fails
     /// the boot.
@@ -408,6 +476,7 @@ impl<U> Clone for AnyPanel<U> {
             asset_modules: self.asset_modules.clone(),
             render_hooks: self.render_hooks.clone(),
             stylesheets: self.stylesheets.clone(),
+            installed_plugins: self.installed_plugins.clone(),
             broadcasting: self.broadcasting,
             routes: self.routes.clone(),
             authenticated_routes: self.authenticated_routes.clone(),

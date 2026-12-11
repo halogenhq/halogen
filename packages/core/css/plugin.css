@@ -1,0 +1,23 @@
+/*
+ * The entry of a plugin's stylesheet, which a plugin's own CSS imports and compiles with the Tailwind CLI, and lists in
+ * its asset module (`AssetModule::stylesheets`):
+ *
+ *     @import '@halogenhq/core/plugin.css';
+ *     @source '../elements';
+ *
+ * It gives the plugin's markup Halogen's utilities, such as `bg-inset`, `text-muted-foreground`, `p-section` or
+ * `rounded-lg`, the variants, such as `in-data-[collapsible=icon]:hidden`, and the patterns, such as `section-card`,
+ * and nothing more: no preflight, which the panel's stylesheet already applies, and none of the tokens' values or
+ * Tailwind's theme variables, which the panel's stylesheet or the host's theme sets. The theme and the preset are
+ * references, so a utility reads the page's variable, as `var(--inset)` or `var(--spacing, 0.25rem)`, and follows the
+ * panel's light and dark modes, its density, `Panel::colors` and a host's theme. Only the classes that the plugin's
+ * own sources name are compiled, since core's own sources, which the preset lists, are left out.
+ *
+ * The utilities sit in the `components` layer, which the panel's stylesheet declares below `utilities`, so a utility
+ * of the panel or of the host's theme wins over a plugin's, whatever order the page links them in.
+ */
+@layer theme, base, components, utilities;
+@reference 'tailwindcss/theme.css';
+@import 'tailwindcss/utilities.css' layer(components) source(none);
+@reference './preset.css';
+@source not '../src';
