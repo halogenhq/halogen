@@ -1,6 +1,6 @@
 use std::marker::PhantomData;
 
-use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
+use laravel::validation::{self, Message, Rule, RuleError, ValidationRule};
 
 use crate::form::{Field, field};
 use crate::model_column::{ModelColumn, Text};
@@ -125,8 +125,8 @@ impl Notation {
 impl ValidationRule for Notation {
     async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
         match field.value {
-            None | Some(InputValue::Null) => Ok(()),
-            Some(InputValue::String(text)) if self.reads(text) => Ok(()),
+            None => Ok(()),
+            Some(value) if value.is_null() || value.as_str().is_some_and(|text| self.reads(text)) => Ok(()),
             _ => Err(field.reject(Message::new("The :attribute field must be a valid color."))),
         }
     }

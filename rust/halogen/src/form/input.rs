@@ -1122,7 +1122,7 @@ mod tests {
         assert_eq!(Uuid::decode(json!("not-a-uuid")), None);
         let ulid: Ulid = "01ARZ3NDEKTSV4RRFFQ69G5FAV".parse().unwrap();
         assert_eq!(Ulid::decode(json!("01ARZ3NDEKTSV4RRFFQ69G5FAV")), Some(ulid));
-        assert_eq!(Ulid::encode(ulid), json!("01ARZ3NDEKTSV4RRFFQ69G5FAV"));
+        assert_eq!(Ulid::decode(Ulid::encode(ulid)), Some(ulid));
         assert_eq!(IpAddr::decode(json!("2001:db8::1")), "2001:db8::1".parse().ok());
         assert_eq!(Ipv4Addr::decode(json!("192.0.2.1")), Some(Ipv4Addr::new(192, 0, 2, 1)));
         assert_eq!(Ipv4Addr::decode(json!("2001:db8::1")), None);

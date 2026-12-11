@@ -111,10 +111,9 @@ struct Bounds {
 
 impl Bounds {
     fn number(value: &InputValue) -> Option<f64> {
-        match value {
-            InputValue::Number(number) => number.as_f64(),
-            InputValue::String(text) => text.trim().parse().ok(),
-            _ => None,
+        match value.as_number() {
+            Some(number) => number.as_f64(),
+            None => value.as_str().and_then(|text| text.trim().parse().ok()),
         }
     }
 }
@@ -124,7 +123,10 @@ impl ValidationRule for Bounds {
         let [min, max] = *self.bounds.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let values: Vec<f64> = match (self.range, field.value) {
             (false, Some(value)) => Self::number(value).into_iter().collect(),
-            (true, Some(InputValue::Array(ends))) => ends.iter().filter_map(Self::number).collect(),
+            (true, Some(value)) => match value.as_array() {
+                Some(ends) => ends.iter().filter_map(Self::number).collect(),
+                None => return Ok(()),
+            },
             _ => return Ok(()),
         };
         if values.iter().any(|value| !(min..=max).contains(value)) {

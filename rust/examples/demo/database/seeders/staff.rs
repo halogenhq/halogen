@@ -2,9 +2,8 @@ use halogen::ai::{Grant, Scope};
 use laravel::db::{Json, seeder};
 use laravel::model::create;
 use laravel::storage;
-use laravel::str::Ulid;
 
-use super::at;
+use super::{at, ulid_at};
 use crate::models::{AccessToken, Role, User};
 
 /// The SHA-256 of the secret of the token that Bao Le forgot, a secret that the seed never knew, so
@@ -149,7 +148,7 @@ async fn forgotten_token() -> laravel::Result<()> {
     let bao = member("contributor@example.com").await?;
     let created_at = at(-80, 8, 0)?;
     create!(AccessToken {
-        id: Ulid::from_parts(created_at.as_millisecond().unsigned_abs(), 0),
+        id: ulid_at(created_at)?,
         user_id: bao.id,
         name: "Old laptop script",
         token_hash: FORGOTTEN_TOKEN_HASH,

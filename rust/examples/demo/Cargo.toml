@@ -24,6 +24,8 @@ halogen = { path = "../../halogen" }
 halogen-react = { path = "../../halogen-react" }
 laravel-rust = { workspace = true, features = ["reverb"] }
 mimalloc = "0.1"
+# The seed's ULID keys, made from the moments that order their rows.
+ulid = { version = "3.0.0", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
 
@@ -54,3 +56,7 @@ yrs = "0.28.2"
 name = "panel"
 path = "benches/panel/main.rs"
 harness = false
+
+# The seed, which `src/lib.rs` includes from `database/seeders`, outside the `src/` that cargo-machete reads.
+[package.metadata.cargo-machete]
+ignored = ["ulid"]

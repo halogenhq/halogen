@@ -261,7 +261,14 @@ async fn prune_panel(files: &PanelFiles, console: &mut Console) -> bool {
 /// with.
 fn imports_before(now: i64, seconds: i64) -> String {
     let millis = now.saturating_sub(seconds.saturating_mul(1000));
-    laravel::str::Ulid::from_parts(u64::try_from(millis).unwrap_or_default(), 0).to_string()
+    ulid_text(u64::try_from(millis).unwrap_or_default(), 0)
+}
+
+/// The text of the ULID made of `millis` and `random`, in the case that `laravel::str::ulid()` writes an
+/// import's id in, which laravel-rust chooses: ids only sort by time against text of the same case.
+fn ulid_text(millis: u64, random: u128) -> String {
+    let text = ulid::Ulid::from_parts(millis, random).to_string();
+    text.parse::<laravel::str::Ulid>().map_or(text, |id| id.to_string())
 }
 
 /// Deletes the entries of the activity log of `panel` written more than `retention` ago, counted back
@@ -316,7 +323,7 @@ mod tests {
 
     #[test]
     fn the_imports_before_a_moment_are_those_whose_ids_sort_below_it() {
-        let started = laravel::str::Ulid::from_parts(1_800_000_000_000, u128::MAX).to_string();
+        let started = ulid_text(1_800_000_000_000, u128::MAX);
         assert!(
             imports_before(1_800_000_000_000, 3600) < started,
             "an import is kept for an hour"
@@ -330,6 +337,14 @@ mod tests {
             "00000000000000000000000000",
             "before the epoch"
         );
+    }
+
+    #[test]
+    fn an_import_id_that_laravel_rust_writes_sorts_against_the_bound_by_its_time() {
+        let id = laravel::str::ulid();
+        let millis = i64::try_from(id.timestamp_ms()).unwrap();
+        assert!(imports_before(millis, 0) <= id.to_string());
+        assert!(imports_before(millis + 1, 0) > id.to_string());
     }
 
     /// The drafts of one test, by panel and when an edit last changed them.
