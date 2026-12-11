@@ -563,9 +563,9 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views
     route.post("/{resource}/exports", exports::store::<U, I>);
     route.get("/{resource}/exports/{file}", exports::files::show::<U, I>);
     route
-        .post("/{resource}/import", imports::store::<U, I>)
+        .post("/{resource}/imports", imports::store::<U, I>)
         .middleware(import_uploads);
-    route.get("/{resource}/import/example", imports::example::show::<U, I>);
+    route.get("/{resource}/imports/example", imports::example::show::<U, I>);
     if has_saved_views {
         route.post("/{resource}/saved-views", saved_views::store::<U, I>);
         route.patch("/{resource}/saved-views/{id}", saved_views::update::<U, I>);

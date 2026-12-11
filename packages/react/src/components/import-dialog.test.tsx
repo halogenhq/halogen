@@ -18,7 +18,7 @@ describe('ImportDialog', () => {
         render(
             <ImportDialog
                 importer={importer}
-                url="/admin/posts/import"
+                url="/admin/posts/imports"
                 slug="posts"
                 label="posts"
                 open

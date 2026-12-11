@@ -6289,7 +6289,7 @@
         },
         "Importer": {
             "title": "Importer",
-            "description": "An import of a list's records from a CSV file or an Excel workbook, whose dialog maps the file's\ncolumns to the importer's. `GET {panel}/{resource}/import/example` downloads a CSV file of its\ncolumns' labels and examples.",
+            "description": "An import of a list's records from a CSV file or an Excel workbook, whose dialog maps the file's\ncolumns to the importer's. `GET {panel}/{resource}/imports/example` downloads a CSV file of its\ncolumns' labels and examples.",
             "properties": {
                 "columns": {
                     "description": "The columns that the import writes, in the dialog's order.",

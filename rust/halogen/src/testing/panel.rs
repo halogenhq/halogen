@@ -454,7 +454,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             false => "import.csv",
         };
         self.app
-            .post(self.url::<R>("/import"))
+            .post(self.url::<R>("/imports"))
             .form(mapping)
             .attach("file", Attachment::from_data(file.as_ref().to_vec(), name))
     }
