@@ -386,6 +386,10 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                 self.export.as_ref().and_then(::halogen::export::ExportAction::file_disk_name)
             }
 
+            fn export_content_type(&self, extension: &str) -> ::core::option::Option<&'static str> {
+                self.export.as_ref().and_then(|export| export.file_content_type(extension))
+            }
+
             fn has_queued_export(&self) -> bool {
                 self.export.as_ref().is_some_and(::halogen::export::ExportAction::can_queue)
             }

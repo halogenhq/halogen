@@ -188,7 +188,13 @@ const CAPABILITIES: [Capability; 13] = [
     Capability::of(
         "exports",
         "ResourceExports",
-        &["export", "queue_export", "export_file_disk", "has_queued_export"],
+        &[
+            "export",
+            "queue_export",
+            "export_file_disk",
+            "export_content_type",
+            "has_queued_export",
+        ],
     )
     .optional(),
     Capability::of(

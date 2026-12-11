@@ -236,6 +236,15 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
         self.file_disk.as_deref()
     }
 
+    /// The media type of the files that end in `extension`, of the first format that the export
+    /// offers with that extension, which a queued export's download sends.
+    pub fn file_content_type(&self, extension: &str) -> Option<&'static str> {
+        self.formats
+            .iter()
+            .find(|format| format.extension() == extension)
+            .map(|format| format.content_type())
+    }
+
     /// The most rows the export streams.
     pub fn row_cap(&self) -> u64 {
         self.max_rows

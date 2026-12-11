@@ -198,7 +198,7 @@ pub(crate) mod files {
 
     use crate::Panel;
     use crate::events::{ExportDownloaded, dispatch_security};
-    use crate::export::{Csv, ExportFormat, file_path, origin_owner, owner};
+    use crate::export::{file_path, origin_owner, owner};
     use crate::form::disk;
     use crate::http::PanelUser;
     use crate::origin::Origin;
@@ -247,10 +247,13 @@ pub(crate) mod files {
             file: Some(file),
         })
         .await;
-        // A CSV file says its encoding; any other's media type comes from its extension.
-        Ok(match extension.as_str() {
-            "csv" => download.content_type(Csv.content_type()).into_response(),
-            _ => download.into_response(),
+        // A file of a format that the export no longer offers takes the media type of its name.
+        let content_type = resource
+            .exports()
+            .and_then(|exports| exports.export_content_type(&extension));
+        Ok(match content_type {
+            Some(content_type) => download.content_type(content_type).into_response(),
+            None => download.into_response(),
         })
     }
 
