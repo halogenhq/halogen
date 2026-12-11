@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -262,7 +261,7 @@ func (d *DateRangePicker) bind(probe *bind.Probe) (schema.Component, []bind.Inpu
 		return schema.Component{}, nil, err
 	}
 	end := &inputs[1]
-	end.Rules = append(slices.Clone(end.Rules), endsFromStart{start: columns[0].Column, label: strings.ToLower(inputs[0].Label)})
+	end.Rules = append(slices.Clone(end.Rules), endsFromStart{start: columns[0].Column, label: inputs[0].Attribute})
 	first := inputs[0]
 	rangePicker := &schema.DateRangePicker{
 		Children:    children,
