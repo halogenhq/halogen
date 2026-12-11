@@ -28,7 +28,9 @@ import (
 	keyvalue "shop/docs/forms/key-value/admin"
 	slider "shop/docs/forms/slider/admin"
 	tagsinput "shop/docs/forms/tags-input/admin"
+	textinput "shop/docs/forms/text-input/admin"
 	toggle "shop/docs/forms/toggle/admin"
+	gridandflex "shop/docs/layouts/grid-and-flex/admin"
 	queryfilter "shop/docs/tables/query-filter/admin"
 	"shop/models"
 	"shop/policies"
@@ -71,10 +73,21 @@ var scenes = map[string]func() resource{
 	"forms/tags-input/7":         customer(tagsinput.ColoredTagsForm),
 	"forms/tags-input/9":         customer(tagsinput.OrderedTagsForm),
 	"forms/tags-input/10":        customer(tagsinput.MovableTagsForm),
+	"forms/text-input/1":         func() resource { return textinput.Customers() },
+	"forms/text-input/17":        order(textinput.NumberForm),
+	"forms/text-input/18":        product(textinput.UnitsForm),
+	"forms/text-input/19":        customer(textinput.EmailIconForm),
+	"forms/text-input/20":        customer(textinput.CountryIconForm),
+	"forms/text-input/23":        product(textinput.GeneratedSlugForm),
+	"forms/text-input/24":        product(textinput.DollarsForm),
 	"forms/toggle/1":             func() resource { return toggle.Products() },
 	"forms/toggle/5":             product(toggle.StarredForm),
 	"forms/toggle/6":             product(toggle.ColoredForm),
 	"forms/toggle/7":             product(toggle.LabelAboveForm),
+	"layouts/grid-and-flex/1":    func() resource { return gridandflex.Products() },
+	"layouts/grid-and-flex/2":    product(gridandflex.NameAndSKUForm),
+	"layouts/grid-and-flex/3":    customer(gridandflex.CustomerForm),
+	"layouts/grid-and-flex/4":    product(gridandflex.DetailsBesideStatusForm),
 	"tables/query-filter/4":      orderTable(queryfilter.OrdersTable),
 }
 
@@ -225,5 +238,14 @@ func orderActions(actions ...halogen.ActionItem) func() resource {
 			Form(func(o *models.Order) *form.Form { return form.New(form.NewTextInput(&o.Number)) }).
 			Table(func(o *models.Order) *table.Table { return table.New(table.NewTextColumn(&o.Number)) }).
 			RecordActions(actions...)
+	}
+}
+
+// order returns the resource of a sample's form of an order.
+func order(build func(o *models.Order) *form.Form) func() resource {
+	return func() resource {
+		return orders().
+			Form(build).
+			Table(func(o *models.Order) *table.Table { return table.New(table.NewTextColumn(&o.Number)) })
 	}
 }

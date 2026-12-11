@@ -7,6 +7,8 @@
     "---Build---",
     "panels",
     "forms",
+    "layouts",
+    "tables",
     "actions",
     "---Connect people and clients---",
     "users-and-access",

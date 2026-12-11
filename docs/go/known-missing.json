@@ -178,14 +178,9 @@
       "reason": "the usage sample's table has a ColorColumn (T70.13)"
     },
     {
-      "page": "forms/date-range-picker",
-      "phase": "P70",
-      "reason": "DateRangePicker has no Seconds or AfterDate setters"
-    },
-    {
       "page": "forms/date-time-picker",
       "phase": "P70",
-      "reason": "DateTimePicker has no Seconds, AfterDate, BeforeDate, After or Before setters"
+      "reason": "its test region runs against Go Shop's orders, whose day placed has no BeforeDate"
     },
     {
       "page": "forms/dependent-options",
@@ -222,11 +217,6 @@
       "page": "forms/form-actions",
       "phase": "P70",
       "reason": "halogentest has no form action call (T70.11), and there are no schema pages (T70.15)"
-    },
-    {
-      "page": "forms/form-state",
-      "phase": "P70",
-      "reason": "fields have no DehydrateStateFunc, MutateDehydratedStateFunc, AfterStateHydrated or FormatStateFunc, and resources no MutateBefore hooks"
     },
     {
       "page": "forms/hidden",
@@ -271,41 +261,22 @@
       "phase": "P70"
     },
     {
-      "page": "forms/tags-input",
-      "phase": "P70",
-      "reason": "TagsInput has no Trim, WithoutTrim or StripCharacters setters"
-    },
-    {
-      "page": "forms/text-input",
-      "phase": "P70",
-      "reason": "TextInput has no CurrentPassword, MultipleOf, GT to LTE setters, or prefix and suffix actions (T70.9)"
-    },
-    {
       "page": "forms/textarea",
       "phase": "P70"
     },
     {
       "page": "forms/time-picker",
       "phase": "P70",
-      "reason": "TimePicker has no Seconds setter and panels no time picker default (T70.7)"
-    },
-    {
-      "page": "forms/toggle",
-      "phase": "P70"
+      "reason": "its samples and test region run against Go Shop's orders, whose form has no TimePicker for the delivery time"
     },
     {
       "page": "forms/toggle-buttons",
       "phase": "P70"
     },
     {
-      "page": "forms/transforming-values",
-      "phase": "P70",
-      "reason": "fields have no DehydrateStateFunc, MutateDehydratedStateFunc, AfterStateHydrated or FormatStateFunc, and resources no MutateBefore hooks"
-    },
-    {
       "page": "forms/tree-selects",
       "phase": "P70",
-      "reason": "TreeSelect has no IgnoreRecord, QueryFunc or check against a record under itself (T70.5)"
+      "reason": "TreeSelect has no QueryFunc (T70.45)"
     },
     {
       "page": "forms/validation",
@@ -425,11 +396,6 @@
       "reason": "its samples use Repeater (T70.14)"
     },
     {
-      "page": "layouts/grid-and-flex",
-      "phase": "P70",
-      "reason": "a field's column span takes no value by container size, as Rust's does (T70.7)"
-    },
-    {
       "page": "layouts/index",
       "phase": "P70",
       "reason": "it describes sections' header and footer actions (T70.9) and infolists' layouts (T70.15)"
@@ -520,7 +486,7 @@
     {
       "page": "panels/languages",
       "phase": "P70",
-      "reason": "a sample words a column's label from an application's catalog key, and Go's builders take labels as words alone (T70.7)"
+      "reason": "ModelLabel, PluralModelLabel and NavigationLabel take words alone, not a catalog key, and panels have no language switcher (T70.38)"
     },
     {
       "page": "panels/layout",
@@ -831,10 +797,6 @@
       "phase": "P70"
     },
     {
-      "page": "tables/query-filter",
-      "phase": "P70"
-    },
-    {
       "page": "tables/relationship-columns",
       "phase": "P70"
     },
@@ -868,10 +830,6 @@
     },
     {
       "page": "tables/tabs",
-      "phase": "P70"
-    },
-    {
-      "page": "tables/ternary-filter",
       "phase": "P70"
     },
     {
