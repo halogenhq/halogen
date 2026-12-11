@@ -142,15 +142,17 @@ func (r *Resource[M, U]) update(req *web.Request, record *M) error {
 		}
 	}
 	before := *record
-	r.apply(record, written)
+	// Update writes the values that differ from record's fields, and reads
+	// them back into record.
 	values := db.Values{}
 	for _, input := range written.inputs {
-		values[input.Field.Column] = reflect.ValueOf(record).Elem().FieldByIndex(input.Field.Index).Interface()
+		values[input.Field.Column] = written.scratch.Elem().FieldByIndex(input.Field.Index).Interface()
 	}
 	if r.versionField != nil {
-		field := reflect.ValueOf(record).Elem().FieldByIndex(r.versionField.Index)
-		field.SetInt(field.Int() + 1)
-		values[r.versionField.Column] = field.Interface()
+		current := reflect.ValueOf(record).Elem().FieldByIndex(r.versionField.Index)
+		next := reflect.New(current.Type()).Elem()
+		next.SetInt(current.Int() + 1)
+		values[r.versionField.Column] = next.Interface()
 	}
 	if err := model.Update(req, record, values); err != nil {
 		return err

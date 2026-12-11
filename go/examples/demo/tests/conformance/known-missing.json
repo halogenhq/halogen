@@ -9,7 +9,6 @@
         { "case": "protected-state/forged-values", "phase": "P70" },
         { "case": "protected-state/hidden-by-expression", "phase": "P70" },
         { "case": "uploads/cover", "phase": "P70" },
-        { "case": "writes/conflict", "phase": "P70" },
         { "case": "writes/create", "phase": "P70" },
         { "case": "writes/edit", "phase": "P70" }
     ]
