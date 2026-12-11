@@ -1,18 +1,20 @@
 ---
 title: Dashboards and widgets
-description: Build panel dashboards from independently loaded widgets that show figures, charts and resource tables.
+description: Combine independently loaded summaries, charts and resource tables on dashboards and record pages.
 type: explanation
 related:
-  - widgets/dashboards
   - widgets/write-a-widget
   - widgets/stats
   - widgets/charts
+  - testing/pages-and-widgets
 prerequisites:
   - concepts/authorization
 filament: Dashboard
 ---
 
-A dashboard brings the figures and records your team needs onto one panel page. Shop uses its home dashboard to show revenue, order totals, customer signups and average order value, followed by weekly revenue and orders by status. Widgets can also appear above or below resource pages and schema pages.
+Dashboards collect the figures and records the team needs for a decision. Shop's home page combines revenue, order counts, customer signups and average order value with weekly revenue and order statuses.
+
+Start with [authorization](../concepts/authorization.md): a widget's query and visibility must match its audience. Choose a stats overview for figures, a chart for a pattern and a table for records needing action.
 
 ```text
 Shop dashboard
@@ -23,9 +25,9 @@ Shop dashboard
 └────────────────────┴─────────────────────┘
 ```
 
-## A dashboard in one type
+## Page and content
 
-`PanelPage` identifies the dashboard's user model and URL slug. `Dashboard` supplies its widgets, in display order:
+A dashboard identifies the panel user, URL and filters. It registers widget types in display order:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -56,29 +58,32 @@ impl Dashboard for ShopDashboard {
 # fn main() {}
 ```
 
-Register it with `.dashboard::<ShopDashboard>()` on the panel. The empty slug makes it the home page at `/admin`. Give another dashboard its own slug, title and authorization to provide a separate page for part of the team.
+The empty slug makes this the panel's home dashboard after registration with `dashboard::<ShopDashboard>()`. Additional dashboards use distinct slugs and their own authorization. Widgets can also sit above or below a resource's List, Edit or View page and on schema pages.
 
-## Widgets and their data
+## Why it works this way
 
-A widget implements `Widget`. Its `Content` selects a stats overview, chart, resource table or custom component. Its `content` function computes the data in Rust. The context supplies the user and the dashboard's validated filters, or the surrounding resource page's table query or record key.
+Each widget owns its data while the dashboard owns shared filters and layout. This separates a summary's query from the page that places it, as Filament separates dashboard pages and widget classes. Rust checks that each widget's user and filters match its page.
 
-Use `context.scope::<Order>(Order::query())` to apply the orders resource's query scope, including tenant ownership. Scope an aggregate's query explicitly; an aggregate does not infer the viewer's scope.
+Content loads independently, so a chart query needn't delay the page. Most widgets defer their data; charts wait until visible. Eager registration includes content in the first response. A failed content request displays an error and retry control within that widget.
 
-Halogen checks widget visibility before computing content. Each allowed widget receives a separate page prop. Most widgets load after the page; charts wait until they scroll into view. `eager()` includes data in the initial response, as Shop does for its figures. A failure stays within the affected widget, which offers a retry.
-
-The dashboard controls the grid and shared filters. Each widget controls its content, while registration options control placement, authorization, caching and refreshes. The compiler requires every widget's filters type to match its dashboard's.
+Scope aggregate queries explicitly with `context.scope`. Visibility controls whether the server computes and sends the widget; responsive hiding controls only its display. These choices address different needs.
 
 ## Guides
 
-- [Build a dashboard](dashboards.md): register pages, arrange the grid and add shared filters.
-- [Write a widget](write-a-widget.md): compute data, restrict visibility and configure loading.
-- [Add widgets to a resource's pages](../resources/widgets.md): place widgets around a list or record.
-- [Test pages, dashboards and widgets](../testing/pages-and-widgets.md): assert visibility and data.
+- [Build a dashboard](dashboards.md): choose home and additional pages, layout and shared filters.
+- [Write a widget](write-a-widget.md): compute scoped data and configure loading, caching and refreshes.
 
 ## Reference
 
-- [Stats widgets](stats.md): labelled figures, comparisons and sparklines.
-- [Chart widgets](charts.md): datasets, trends, partitions and chart filters.
-- [Table widgets](table-widgets.md): a resource's scoped table.
+- [Stats widgets](stats.md): labelled values, comparisons, descriptions and sparklines.
+- [Chart widgets](charts.md): datasets, time buckets, grouped values and chart filters.
+- [Table widgets](table-widgets.md): a resource's records and actions inside a widget.
 
-Custom content uses a [custom widget component](../extending/custom-components.md) registered by an asset module.
+[Test pages, dashboards and widgets](../testing/pages-and-widgets.md) covers visibility and content assertions. [Resource widgets](../resources/widgets.md) explains the surrounding record and table context.
+
+
+## See also
+
+- How-to: [Add widgets to resource pages](../resources/widgets.md)
+- How-to: [Build a page from fields, tables and widgets](../pages/schema-pages.md)
+- Testing: [Test pages, dashboards and widgets](../testing/pages-and-widgets.md)

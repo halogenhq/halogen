@@ -1,5 +1,5 @@
 ---
-title: Add widgets to a resource's pages
+title: Add widgets to resource pages
 description: Register resource widgets, restrict their pages and users, and query figures within resource and tenant scopes.
 type: how-to
 related:
@@ -12,13 +12,13 @@ prerequisites:
 filament: Resource widgets
 ---
 
-Place stats, charts and tables above or below a resource's list and record pages.
+Place contextual summaries above or below a resource's List, Edit and View content.
 
-Before you start: [Write a widget](../widgets/write-a-widget.md) describes the `Widget` contract.
+[Write a widget](../widgets/write-a-widget.md) supplies the widget declaration. [Authorization](../concepts/authorization.md) explains the access boundary its data queries must respect.
 
-## Show a widget above the list
+## Register a list summary
 
-Register widgets through `header_widgets` or `footer_widgets`. Both use `Widgets<User>`, as a dashboard does:
+Return `Widgets<User>` from `header_widgets` or `footer_widgets`:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -85,23 +85,23 @@ impl ProductResource {
 # fn main() {}
 ```
 
-This stock summary appears between the products heading and table. Its data loads after the page, so the list can display before the count finishes.
+The stock summary appears between the product heading and table. Deferred data lets records display before the count finishes. `eager` moves computation into the initial response when the page must wait for it.
 
-## Choose the pages that show a widget
+## Select resource page kinds
 
-Without a page restriction, resource widgets appear on Index, Edit and View. Call `on` for each page you want to include:
+Without restrictions, registrations appear on Index, Edit and View. Repeat `on` for every included page:
 
 | Page | Context |
 |---|---|
-| `WidgetPage::Index` | `context.table_query()` supplies search, filters, sorting and tab |
-| `WidgetPage::Edit` | `context.record_key()` supplies the record's route key |
-| `WidgetPage::View` | `context.record_key()` supplies the record's route key |
+| `WidgetPage::Index` | `table_query()` gives table state. |
+| `WidgetPage::Edit` | `record_key()` gives the route key. |
+| `WidgetPage::View` | `record_key()` gives the route key. |
 
-For example, `.on(WidgetPage::Edit).on(WidgetPage::View)` excludes the list. Excluded pages don't load or compute the widget. `context.page()` identifies the resource page and is `None` on a dashboard.
+Excluded pages receive neither widget content nor component code. `page()` identifies the resource context and returns `None` on a dashboard.
 
-## Show a record's figures under its pages
+## Compute record-specific figures
 
-Use the record key to query data for the record being read or edited:
+Use the route key to narrow the widget's own query:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -163,17 +163,15 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-Keys arrive as text. Parse a customer's key as `i64`; a product uses its slug. The page authorizes and scopes its record before loading widgets, but each widget must still narrow its own queries.
+Keys arrive as text: a customer key parses as `i64`, while products use slugs. The surrounding page authorizes its record before loading widgets, but doesn't automatically narrow arbitrary queries made by widget content.
 
-## Count only what the user may see
+## Retain scope and current filters
 
-`context.scope::<M>(query)` applies the model resource's [scope](scoping.md) and the request's [tenant](../tenancy/index.md). A model without a registered resource retains the supplied query.
+`context.scope::<M>(query)` applies the registered model resource's user and tenant scope. Without a registered resource, it leaves the query unchanged. On Index, also account for `table_query()` when the figure should match current search, filters and tabs. Access scope and table selection are separate restrictions.
 
-On Index, use `context.table_query()` as well when a figure should follow the list's search, filters, tab or sort. Those conditions are separate from the access scope.
+## Set audience and refreshes
 
-## Set a widget's other options
-
-Use `add_with` for access and refresh options. This registration limits the widget to permitted users and polls once a minute:
+Configure registrations with `add_with`:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -201,21 +199,15 @@ fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
 # fn main() {}
 ```
 
-Dashboard options also apply here: `visible_for`, `poll`, `live`, `cache`, `eager`, `visible_from` and `column_span`. A user who can't view a widget receives neither its display nor its computed data.
+`visible_for` checks before sending schema or data. Shared widget options cover polling, live refresh, caching, responsive visibility and column span. Responsive hiding alone doesn't authorize content.
 
-## What the boot checks
+Overlapping registration of the same widget in header and footer fails boot. Use distinct `on` page sets to place it differently on different pages. Dashboard widgets can't use `on`; store-backed resources reject widget hooks. Nested widgets retain their parent context.
 
-Registering the same widget above and below the same page prevents boot. Use `on` to put those registrations on different pages. Dashboard registrations can't use `on`, and custom widget components must be registered by an asset module.
+Check visibility and content from each registered resource page with the [widget assertions](../testing/pages-and-widgets.md), including a user denied access to the figures.
 
-[Nested resource](nested-resources.md) widgets run under their parent context. A [store-backed resource](record-stores.md) doesn't accept widget functions.
-
-## Test the widgets
-
-Read widget data from the list, Edit or View props with the panel test helpers in [Test pages, dashboards and widgets](../testing/pages-and-widgets.md).
 
 ## See also
 
-- How-to: [Write a widget](../widgets/write-a-widget.md)
 - Reference: [Stats widgets](../widgets/stats.md)
-- How-to: [Customize the List page](list-page.md)
-- Testing: [Test pages, dashboards and widgets](../testing/pages-and-widgets.md)
+- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
+- Testing: [Test resource pages and writes](../testing/resources.md)

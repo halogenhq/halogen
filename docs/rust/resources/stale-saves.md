@@ -11,13 +11,13 @@ prerequisites:
   - concepts/writes
 ---
 
-Protect a record from overlapping edits and let the user resolve competing field values before saving again.
+Compare the edited record's version with storage before saving, then let the user resolve overlapping field changes.
 
-Before you start: resources check versions by default. Add an integer version column when timestamp precision isn't sufficient for your records.
+Read [The life of a write](../concepts/writes.md). Version checks are enabled by default; an integer counter avoids timestamp precision limits.
 
-## Count the saves
+## Add a save counter
 
-Create a counter with a default value:
+Create a defaulted integer column:
 
 ```rust,standalone_crate {title="database/migrations/2026_12_10_004001_add_lock_version_to_orders_table.rs"}
 use laravel::db::Transaction;
@@ -32,7 +32,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-Add `#[default] pub lock_version: i64` to the model and select it on the resource:
+Add the model field and select it as the resource version:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -62,45 +62,37 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Resource saves increment this counter, including [replacement saves](replacing-writes.md). Keep it out of the form. Application writes outside the panel must increment it too.
+Resource saves increment it, including replacement saves. Keep it out of editable fields and increment it in writes made outside the panel too.
 
-Without an explicit counter, the token uses `updated_at`, then falls back to a hash of the edit projection. Timestamp checks can miss writes within their precision; the hash doesn't observe columns absent from that projection.
+Without a declared counter, the token uses `updated_at`, then a hash of the edit projection. Timestamp precision can miss close writes; a projection hash doesn't observe columns absent from that projection. Has-many form data contributes to tokens so related changes can invalidate a save.
 
-## What happens on every save
+## Resolve competing edits
 
-Edit sends the version it received with the record. The update locks the row and compares the token before writing. A mismatch leaves fields and relationships untouched and dispatches no write event.
+Edit submits its received version. A versioned update compares it while holding the write lock. A mismatch leaves values and relationships untouched and emits no write event.
 
-The form takes uncontested changes from the stored record. For fields both writers changed, **Someone else saved this record** offers **Keep mine** and **Take theirs**. **Keep editing** closes the dialog so the user can decide in the form.
+The form merges uncontested changes. For fields both writers changed, **Someone else saved this record** offers **Keep mine** and **Take theirs**. **Keep editing** returns to the form. A retry uses the refreshed version and may conflict again if another write intervenes.
 
-The next save uses the refreshed version and can encounter another conflict if the record changes again.
+A request omitting the version doesn't receive this check. Include the token when building custom update clients.
 
-## Where the version travels
+## Cover other edit paths
 
-[Simple-resource](simple-resources.md) and [relation-manager](relation-managers.md) edit modals, [record pages](record-pages.md) and section saves carry versions too. A conflicting [autosave](../forms/drafts-and-autosave.md) opens the merge dialog. Restored drafts are discarded if their stored version differs from the record's.
+Simple-resource modals, manager modals, record pages and section saves also carry versions. A conflicting autosave opens the merge dialog. A restored draft with a different version is discarded.
 
-Actions opt into this check with `requires_version()`. A mismatch stops before `handle` and produces a danger toast such as "The order changed since you opened it."
+Custom actions opt in with `requires_version()`. A mismatch stops before their handler and produces a danger message. Store-backed resources compare their external tokens in `update`; a store without a token gets an edit-projection hash check before the call.
 
-An update request that omits a version doesn't receive a version check.
+## Choose last-write-wins explicitly
 
-## Turn the check off
-
-`without_version_check` permits last-write-wins updates and removes version tokens used by actions. It can't be combined with `version`:
+`without_version_check` omits update checks and action version tokens. It can't accompany `version`:
 
 ```text
 `version` names the column that versions the records, which `without_version_check` doesn't check: remove one of them
 ```
 
-Use this opt-out only when accepting overwritten edits is appropriate for the resource.
+Use it only for data where overwritten edits are acceptable. Model version updates use transactions; database locks retain the comparison boundary through the write.
 
-## How it holds on every database
+## Test conflicting requests
 
-Version-checked model updates run in transactions that retain their locks through the write. PostgreSQL, MySQL and MariaDB use row locks. SQLite write transactions obtain the write lock before reading, so concurrent writers serialize before comparing versions.
-
-A [record store](record-stores.md) compares its own tokens in `update`. If it supplies none, Halogen checks a hash of the edit projection before calling it.
-
-## Test a conflict
-
-Read `record.version` from Edit props and send it as `version` with both updates. The second request redirects with conflict data:
+Read Edit's `record.version` and submit it twice:
 
 ```rust,no_run,test_harness {title="tests/conflicts.rs"}
 use app::admin::resources::OrderResource;
@@ -164,11 +156,11 @@ async fn a_save_another_save_overtook_writes_nothing(
 }
 ```
 
-[Test resource pages and writes](../testing/resources.md) describes the typed request helpers.
+The second request carries conflict data after the first changes storage. Assert that its attempted value didn't overwrite the first write, not only that a conflict prop exists.
+
 
 ## See also
 
-- Concept: [The life of a write](../concepts/writes.md)
 - How-to: [Keep drafts and autosave](../forms/drafts-and-autosave.md)
-- Reference: [`#[halogen::resource]`](definition.md#arguments)
+- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

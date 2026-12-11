@@ -11,13 +11,13 @@ prerequisites:
   - concepts/writes
 ---
 
-Perform an insert, update or delete with application code while retaining the resource's checks and write events.
+Perform the model write with application code while the resource retains checks, relationship synchronization, events and hooks.
 
-Before you start: [The life of a write](../concepts/writes.md) describes the pipeline. [Lifecycle hooks](lifecycle-hooks.md) surround a write; the functions here replace the write itself.
+Read [The life of a write](../concepts/writes.md). [Lifecycle hooks](lifecycle-hooks.md) surround a write; a replacement performs it.
 
-## Replace a create
+## Replace creation
 
-Return a created model from `create_record(data, user)`. This example supplies an order number on the server:
+Return the created model from validated `FormData`:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -69,17 +69,17 @@ async fn next_number() -> laravel::Result<String> {
 # fn main() {}
 ```
 
-The replacement receives valid `FormData<M>`. It is responsible for required model columns, so boot doesn't require every nonoptional, nondefaulted column to have a form field.
+The replacement supplies all required model columns. Boot therefore doesn't require the form to supply every required column when your create function handles construction.
 
-## Replace an update or a delete
+## Replace saving or deletion
 
-| Function | Arguments | Result inside `laravel::Result` |
+| Function | Inputs | Result |
 |---|---|---|
-| `create_record` | Valid form data, user | Created model |
-| `save_record` | Stored record, valid form data, user | Saved model |
-| `delete_record` | Record, user | `()` |
+| `create_record` | Validated data, user | Created model. |
+| `save_record` | Stored record, validated data, user | Saved model. |
+| `delete_record` | Record, user | Unit. |
 
-Each function may be async. `delete_record` replaces either permanent deletion or the move to the [trash](soft-deletes.md). This example erases a customer's contact information while keeping their order references:
+Return each result through `laravel::Result`; these functions may be async. A deletion replacement can retain a customer's order references while erasing contact data:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -112,21 +112,17 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-Resource replacements apply to its pages, modals and built-in actions. Create and save replacements also apply to [import rows](imports.md).
+The resource replacement applies to pages, modals and built-in actions. Create/save replacements also apply to import rows. A delete replacement replaces the actual deletion or trash move.
 
-## What still runs around it
+## Retain the surrounding guarantees
 
-Authorization, [form locks](edit-page.md), [version checks](stale-saves.md), validation and resource rules run before the replacement. So do data mutations and before hooks. Transactions cover the replacement when the resource's write path requires them.
+Authorization, form locks, version comparison, validation, data mutations and before hooks precede your function. Stale updates stop before invoking it. After it returns, the resource synchronizes relationships, advances an explicit version counter, dispatches events and runs after hooks.
 
-For column-owned [tenant records](../tenancy/index.md), the data contains the request's tenant key. Halogen checks ownership of the returned record and refuses a mismatched tenant with `403`.
+Column-owned tenant data includes the current tenant key. A returned record belonging to another tenant is refused with `403`. Required transaction boundaries still cover the replacement, while external side effects need their own commit strategy.
 
-After the replacement, Halogen syncs form relationships, advances an explicit version counter, dispatches the record event, records [activity](activity-log.md) and runs the after hook.
+## Replace one action's write
 
-A [relation manager](relation-managers.md) can declare the same replacement functions for its writes.
-
-## Replace the write of one action
-
-Configure a built-in action through `add_with` and its `create_with`, `save_with` or `delete_with` when only that action should use a different write:
+Use a built-in action's replacement option for a single placement:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -167,25 +163,19 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The `erase` helper is an ordinary resource method. It runs between the same checks and hooks as the resource replacement.
+`create_with` belongs to manager creation, which must attach the returned record to its owner. `save_with` belongs to manager or simple edit modals; an Edit action that opens a page rejects it at boot. `delete_with` changes that deletion action.
 
-| Action option | Supported placement and behavior |
-|---|---|
-| `CreateAction::create_with` | Manager header; the returned record is attached or given the owner's foreign key |
-| `EditAction::save_with` | Manager or simple-resource edit modal; page-opening Edit actions reject it at boot |
-| `DeleteAction::delete_with` | That action's row or header placement |
+Signatures match the corresponding resource replacement. Import rows use resource replacements rather than action-specific callbacks. Managers can declare resource-style replacements too.
 
-Each option accepts an async function or closure with the corresponding resource replacement signature. Manager creation fails boot if the manager can't relate the returned record to its owner. Imports use resource replacements, not action-specific ones. [Simple resources](simple-resources.md) describes list modals.
+## Respect other resource kinds
 
-## Know the limits
+Nested creation supplies the parent key itself and rejects `create_record`. Store-backed resources delegate to their store and reject replacement-write hooks. Use a store when the record source itself differs from a model.
 
-[Nested resources](nested-resources.md) supply their parent key during creation and reject `create_record`. [Store-backed resources](record-stores.md) delegate writes to the store and reject all three replacement functions.
+Test the ordinary write and replacement failure paths. Returning an error should preserve the expected resource checks and transaction outcome rather than reporting a completed operation.
 
-A stale update stops before calling its replacement.
 
 ## See also
 
-- How-to: [Run code before and after a write](lifecycle-hooks.md)
-- Concept: [The life of a write](../concepts/writes.md)
 - Reference: [Built-in actions](../actions/built-in-actions.md)
-- How-to: [Build a resource over other data](record-stores.md)
+- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
+- Testing: [Test resource pages and writes](../testing/resources.md)

@@ -5,21 +5,21 @@ type: how-to
 related:
   - panels/command-palette
   - resources/authorization
-  - tables/search
-  - resources/definition
+  - resources/scoping
+  - testing/resources
 prerequisites:
   - resources
 filament: Global search
 roadmap: [P12]
 ---
 
-Find orders and customers from any panel page through the command palette.
+Let users find records from any panel page through the command palette.
 
-Before you start: [Create a resource](create-a-resource.md). Search results appear in the [command palette](../panels/command-palette.md).
+Register the resource first and read [the command palette guide](../panels/command-palette.md). [Authorization](../concepts/authorization.md) explains why search uses both query scope and record access.
 
-## Make a resource searchable
+## Choose searchable columns
 
-List the columns the search looks in with `globally_searchable_attributes`:
+Opt in with typed attributes:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -49,13 +49,11 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-Open the palette with `Cmd+K`, `Ctrl+K` or the top bar's search trigger. Matching customers appear beneath the navigation results in a group of their own. The group's heading is the resource's navigation label, **Customers**, the words its sidebar item shows. Each result is titled by the [`record_title_attribute`](definition.md#arguments). It opens the View page when `view = true` and the policy permits it, and otherwise the Edit page when the user may update the record.
+`Cmd+K`, `Ctrl+K` and the topbar trigger open the palette. Results appear under the resource navigation label and use its record title. The default destination is permitted View when `view = true`, otherwise permitted Edit. Resources without searchable attributes aren't queried.
 
-The columns are typed, so a misspelled name or a column of another model fails to compile. A resource without the argument isn't searched. Each resource shows at most 10 results; [limit and order the results](#limit-and-order-the-results) to change that.
+## Match related values
 
-## Search a related record's column
-
-Pair a belongs-to relation with the related model's column:
+A belongs-to relation can contribute a column:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -82,15 +80,15 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Each result is still one order. Another kind of relation, or a relation of another model, fails to compile:
+The result remains the owning order. A relation from another model or of an unsupported kind fails compilation:
 
 ```text
 a related column is `(Order::relation, Related::column)`, through a `#[belongs_to]` relation of `Order`
 ```
 
-## Show details under each result
+## Add useful result details
 
-Return labelled values from `global_search_result_details`. Each label is a [`Label`](https://docs.rs/halogen/latest/halogen/i18n/struct.Label.html): words, or a key of your [catalog](../panels/languages.md#label-your-own-fields-from-a-catalog), which the panel words in the request's locale. Use `modify_global_search_query` to eager-load the relations that the details read:
+Return labelled strings and eager-load relations those strings need:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -133,13 +131,11 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The palette shows lines such as **Customer: Olivia Martin** under the title. The eager load spares a relation query per result. The query hook runs after the [resource's scope](scoping.md) and the search's conditions.
+Labels may be text or catalog keys resolved in the request locale. The query modification runs after resource scope and search conditions. Format detail dates and amounts for the request yourself; the palette displays supplied strings.
 
-A detail's value is yours to format. Format a date or an amount in the request's locale and time zone yourself, as the panel's own pages do, since the palette shows the value as it arrives.
+## Change titles and destinations
 
-## Change a result's title or URL
-
-Override the title and the destination in the resource:
+Override the result hooks:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -171,13 +167,9 @@ fn global_search_result_url(order: &Order) -> Option<String> {
 # fn main() {}
 ```
 
-`None` from the URL hook keeps the default destination. Only a record that the user may view or update becomes a result, whatever URL the hook returns.
+`None` preserves the default URL. A custom destination doesn't bypass the record view/update check. Unsafe schemes drop the result and report the problem. Relative URLs and `http`, `https`, `mailto` and `tel` are accepted.
 
-The hook may return a relative URL or one with the `http`, `https`, `mailto` or `tel` scheme. Any other scheme drops the result and reports the mistake through `laravel::report`.
-
-## Add actions to a result
-
-Return [URL actions](../actions/url-actions.md) to place links beside a result:
+Add navigation actions beside the result:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -212,11 +204,11 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-These actions only navigate. Server actions run from the record's pages.
+These are URL actions. Server actions run from the record workflow under their own checks.
 
-## Limit and order the results
+## Bound result groups [#limit-and-order-the-results]
 
-Set the resource's limit, its group's position and how the search splits its terms:
+Configure a positive result cap, group order and term splitting:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -243,29 +235,19 @@ impl OrderResource {
 # fn main() {}
 ```
 
-| Argument | Default | Meaning |
-|---|---|---|
-| `global_search_results_limit` | 10 | The most results the group shows, at least 1 |
-| `global_search_sort` | 0 | The group's place, lowest first; ties keep the order of registration |
-| `split_global_search_terms` | The table's setting | `false` matches the whole search text |
-
-The palette neither counts nor pages the results. These arguments need searchable attributes:
+The default limit is ten, the sort position is zero and splitting follows the table. Equal positions retain registration order. Search doesn't count or paginate groups. Search options require searchable attributes:
 
 ```text
 `global_search_results_limit` tunes the global search, which needs the columns it looks in: `globally_searchable_attributes = [Order::title, (Order::user, User::name)]`
 ```
 
-## What the search shows to whom
+A denied `view_any` skips the resource without querying it. Search excludes trash, applies tenant and resource scopes, and searches only columns available to the user. Each result needs record view or update access. Only titles, details and links reach the browser.
 
-A denied `view_any` skips the resource without a query. The search starts inside the resource's scope and the request's [tenant](../tenancy/index.md), and leaves the trash out. Each matching record then needs the user's view or update ability.
+Terms include quoted phrases; each must match an accessible searchable column. More than 50 terms are treated as one. Full-text/engine indexes apply when their indexed columns match the accessible search columns; other text searches fall back to the table mode, using Contains for unsupported index coverage.
 
-A searchable column that `visible_for` withholds from a user isn't searched for that user. The browser receives titles, details and links, never the serialized models.
+## Configure request behaviour
 
-The terms split as the table splits them, quoted phrases included. Each term must match one of the columns the user may search. More than 50 terms count as one. Full-text and engine searches read their indexes when the global columns are the ones those indexes cover. Other text columns use the table's [search mode](../tables/search.md), with Contains standing in for FullText and Engine.
-
-## Set the panel's search
-
-Set the debounce and the key bindings on the panel, or turn the record search off:
+Set panel shortcuts and debounce, or disable record search while retaining palette commands:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -287,13 +269,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The debounce defaults to 500 ms and can't exceed five seconds. The default shortcut is the primary key with K, shown as `Cmd+K` or `Ctrl+K`. An empty list of key bindings stops the boot. `without_global_search()` keeps the palette's navigation and action commands.
+Debounce defaults to 500 milliseconds and can't exceed five seconds. Empty shortcuts fail boot. Requests trim and cap search at 1,000 characters; empty text runs no query. Resources execute four at a time within two seconds; slow groups are omitted and logged. Sixty searches per user per minute are allowed before `429`.
 
-Each request trims the search and keeps its first 1,000 characters. Empty text runs no query. Resources run four at a time within a total budget of two seconds, and a slow one is left out and logged. The endpoint takes 60 searches per user per minute, then answers `429`, which the palette shows as throttled.
+## Include nested records
 
-## Search a nested resource's records
-
-Declare the searchable columns on the [nested resource](nested-resources.md):
+Declare search attributes on the nested resource:
 
 ```rust,ignore {title="src/admin/resources/order_items.rs"}
 #[halogen::resource(
@@ -308,11 +288,9 @@ impl OrderItemResource {
 }
 ```
 
-Its search joins the parent's scope and checks that the user may view the parent. A child whose parent is missing or out of reach isn't a result. Each link leads under the matching parent record.
+Nested search joins the parent scope and requires parent View. Inaccessible or missing parents exclude their children; links retain the matching parent path.
 
-## Test the search
-
-Run the palette's request through the test helpers:
+## Test inclusion and exclusion
 
 ```rust,no_run,test_harness {title="tests/global_search.rs"}
 use app::admin::resources::{CustomerResource, OrderResource};
@@ -344,21 +322,11 @@ async fn the_team_finds_an_order_by_its_customer(
 }
 ```
 
-`assert_global_search_result_missing` checks that a record is left out, and `assert_global_search_group_missing` that a group is absent. [Test resource pages and writes](../testing/resources.md) covers these assertions.
+Use missing-result and missing-group assertions for denied users. A listed record may still be absent from search because its record ability or searchable field access is denied. Slow queries also omit groups; inspect logs before widening access.
 
-## Troubleshooting
-
-### A resource's group never shows
-
-Check the searchable attributes, the policy's `view_any` and the panel's search setting. A query that runs past the search's budget also leaves its group out, with a warning in the log.
-
-### A record the list shows isn't a result
-
-Check the user's view or update ability on the record and their access to the searched columns. Being in the list doesn't open the record's pages.
 
 ## See also
 
-- Reference: [`#[halogen::resource]`](definition.md)
-- Concept: [Authorization](../concepts/authorization.md)
-- How-to: [Scope the records a user sees](scoping.md)
-- Reference: [Command palette and keyboard shortcuts](../panels/command-palette.md)
+- Reference: [Resource definition](definition.md)
+- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
+- Testing: [Test resource pages and writes](../testing/resources.md)

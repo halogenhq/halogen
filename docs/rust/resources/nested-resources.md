@@ -13,13 +13,13 @@ filament: Nested resource
 roadmap: [P50]
 ---
 
-Give related records full pages beneath their parent, such as an order's items at `/admin/orders/10263/order-items`.
+Give child records full List, Create, Edit and View pages under their parent record's URL.
 
-Before you start: use a [relation manager](relation-managers.md) when modal editing on the parent is sufficient. Nest the resource when each related record needs its own pages.
+Use a [relation manager](relation-managers.md) for short modal edits. Choose nesting when child records need their own pages. [Resources](index.md) explains the shared record workflow.
 
-## Nest the resource
+## Declare the parent relationship
 
-Name the parent resource and the child's belongs-to relation, then add the nested list to the parent's sub-navigation:
+Name the parent resource and the child's belongs-to relationship together, then register the nested list in parent sub-navigation:
 
 ```rust,standalone_crate {title="src/admin/resources/order_items.rs"}
 # use app::*;
@@ -103,9 +103,9 @@ impl OrderItemPolicy {
 # fn main() {}
 ```
 
-Register both resources with the panel. `parent_relationship` must target the parent resource's model; a different model fails compilation. The parent's record pages gain an **Items** link.
+Register both resources on the panel. A relationship targeting a different model fails compilation. The parent gains its **Items** destination.
 
-## Know the URLs
+## Follow parent-scoped routes
 
 | Page | URL |
 |---|---|
@@ -114,43 +114,33 @@ Register both resources with the panel. `parent_relationship` must target the pa
 | View | `/admin/orders/10263/order-items/{key}` |
 | Edit | `/admin/orders/10263/order-items/{key}/edit` |
 
-Breadcrumbs lead through the parent's list and record. The typed URL helper takes the parent key first: `OrderItemResource::url(&order.number, ResourcePage::Index)`. See [Link to a resource's pages](linking.md).
+Typed links take the parent key first: `OrderItemResource::url(&order.number, ResourcePage::Index)`. Breadcrumbs lead through the parent's list and record.
 
-## Know how the parent guards its records
+Each request finds the parent inside its scope and tenant, checks parent View, then checks the child's operation. A child requested under another parent returns `404`. Creation supplies the parent foreign key regardless of submitted values; nested declarations reject `create_record`.
 
-Each request finds the parent inside its [resource scope](scoping.md) and tenant, then checks the parent's View ability. The nested policy authorizes the requested child operation.
+## Retain parent context in other operations
 
-Child queries are restricted to that parent. Asking for an item beneath a different order answers `404`. Creation supplies `order_id` on the server regardless of submitted input, so a nested resource doesn't accept `create_record`.
+The boundary also reaches actions, bulk actions, imports, exports, managers, widgets and sub-navigation. It accompanies live form requests, uploads, relationship options, editable cells and saved views. Child query hooks and validation narrow work within that boundary.
 
-## Use everything a resource has
+## Reuse the declaration in a manager
 
-Parent context accompanies nested requests for list actions, bulk actions, exports, imports, relation managers, sub-navigation and widgets. It also accompanies live fields, form actions, uploads, selects, editable cells and saved views. These operations retain the same parent checks as the record pages.
-
-The resource's query, rules and hooks apply inside the parent boundary. [Smoke-test every resource](../testing/smoke-tests.md) covers `assert_resource_smoke`, including the parent fixture used for nested pages.
-
-## Reuse the nested resource in a manager
-
-Point a relation manager or relation page at the nested resource to share its table, actions and policy:
+A manager or relation page can use the nested resource's table and policy:
 
 ```rust,ignore {title="src/admin/resources/orders.rs"}
 RelationManager::resource::<OrderItemResource>()
 ```
 
-Both interfaces use its parent-scoped records. A child belonging to another parent answers `404` from either interface.
+Both entry points restrict records to the same parent. Test an item belonging to another order from either route.
 
-## Know what a nested resource can't be
+## Check configuration and indexes
 
-A nested resource has full pages under its parent and no navigation item. `navigation = true`, `simple`, `cluster` and `soft_deletes` therefore fail compilation.
+Nested resources have no standalone navigation item. They reject `navigation = true`, `simple`, `cluster` and `soft_deletes`. Their slug must avoid `create` and built-in parent record routes; collisions fail boot.
 
-Its slug must avoid `create` and the parent's record routes: `edit`, `actions`, `columns`, `relations` and `discussion`. A collision prevents boot.
+Index the parent foreign key used by every child query, such as `order_items(order_id)`. Tenant-owned data also needs an index serving its tenant boundary. [The doctor](../deployment/doctor.md) reports unsupported nested sort paths.
 
-## Index the parent's key
-
-Index the foreign key used on every nested query, such as `order_items(order_id)`. For column-owned tenant records, include the tenant column too, in either order. [`halogen:doctor`](../deployment/doctor.md) reports nested sort paths without a supporting index.
 
 ## See also
 
-- How-to: [Manage related records](relation-managers.md)
 - How-to: [Add pages under a record](record-pages.md)
-- Reference: [`#[halogen::resource]`](definition.md)
+- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)
