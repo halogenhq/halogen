@@ -538,7 +538,7 @@ impl FormInput {
     /// read-only, and on edit only those (see [`ImportAction`](crate::import::ImportAction)); the
     /// pages pass none. Once they
     /// pass, a select whose options depend on other fields must choose among those of their
-    /// values (see [`Select::options_from`](crate::form::Select::options_from)). The errors
+    /// values (see [`Select::options_using`](crate::form::Select::options_using)). The errors
     /// are the usual `422`: Laravel redirects an Inertia visit back with the error bag, and answers a
     /// JSON request with the errors.
     ///
@@ -979,8 +979,8 @@ mod tests {
     #[test]
     fn only_the_validated_fields_go_through_their_typed_mutations() {
         let form = Form::<Post>::new().components((
-            TextInput::new(Post::TITLE).mutate_dehydrated_state(|title: String| title.to_uppercase()),
-            TextInput::new(Post::VIEWS).mutate_dehydrated_state(|views: i32| views + 1),
+            TextInput::new(Post::TITLE).mutate_dehydrated_state_using(|title: String| title.to_uppercase()),
+            TextInput::new(Post::VIEWS).mutate_dehydrated_state_using(|views: i32| views + 1),
         ));
         let Value::Object(mut values) = json!({ "title": "rust", "views": "not yet a number" }) else {
             unreachable!()

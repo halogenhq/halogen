@@ -33,10 +33,10 @@ use crate::table::{FilterValue, SortDirection, TAB};
 ///     async fn content(context: &Context<'_, Self>) -> laravel::Result<TableWidget<OrderResource>> {
 ///         Ok(TableWidget::new()
 ///             .columns((Order::number, Order::total))
-///             .query(|query| query.filter(Order::status.eq(Status::Open)))
+///             .query_using(|query| query.filter(Order::status.eq(Status::Open)))
 ///             .default_sort(Order::created_at, SortDirection::Desc)
 ///             .limit(5)
-///             .with_actions())
+///             .record_actions())
 ///     }
 /// }
 /// ```
@@ -85,11 +85,11 @@ impl<R: ModelResource> TableWidget<R> {
         self
     }
 
-    /// Narrows the records to those that `query` keeps of the resource's query scope for the user,
+    /// Narrows the records to those that `query_using` keeps of the resource's query scope for the user,
     /// such as `|query| query.filter(Comment::status.eq(Status::Pending))`. The table's search,
     /// filters and sort apply within them. The closure captures what it reads of the widget's
     /// context.
-    pub fn query(mut self, query: impl Fn(ModelQueryOf<R>) -> ModelQueryOf<R> + Send + Sync + 'static) -> Self
+    pub fn query_using(mut self, query: impl Fn(ModelQueryOf<R>) -> ModelQueryOf<R> + Send + Sync + 'static) -> Self
     where
         R::Model: HasQuery,
     {
@@ -135,7 +135,7 @@ impl<R: ModelResource> TableWidget<R> {
 
     /// Offers the table's record actions on each row, which run and are authorized as they are on
     /// the resource's list.
-    pub fn with_actions(mut self) -> Self {
+    pub fn record_actions(mut self) -> Self {
         self.defaults.with_actions = true;
         self
     }

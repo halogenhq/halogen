@@ -29,7 +29,7 @@ impl Action<MeetupsRelationManager> for CancelMeetup {
             .icon(Icon::CalendarX)
             .color(Color::Danger)
             .slide_over()
-            .modal_description_with(|meetup| format!("“{}” comes off the calendar.", meetup.title))
+            .modal_description_using(|meetup| format!("“{}” comes off the calendar.", meetup.title))
             .schema((Textarea::new(CancelMeetupInput::reason)
                 .label("Reason")
                 .helper_text("The event page tells the registrants.")
@@ -37,7 +37,7 @@ impl Action<MeetupsRelationManager> for CancelMeetup {
                 .max_length(500)
                 .rows(4),))
             .modal_submit_action_label("Cancel meetup")
-            .visible(|meetup| meetup.cancelled_at.is_none() && meetup.starts_at > Timestamp::now())
+            .visible_using(|meetup| meetup.cancelled_at.is_none() && meetup.starts_at > Timestamp::now())
     }
 
     async fn authorize(user: &User, meetup: &Meetup) -> laravel::Result<Access> {

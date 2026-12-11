@@ -44,7 +44,7 @@ impl Plugin<User> for StockAlerts {
                         url: laravel::url::route(download, ())?,
                     })
                 })
-                .visible(ProductPolicy::create)
+                .visible_to(ProductPolicy::create)
             })
             .authenticated_routes(|route| {
                 route.get("/stock-alerts/low-stock", download);

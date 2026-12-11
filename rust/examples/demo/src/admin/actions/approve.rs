@@ -23,7 +23,7 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for Approve {
             .color(Color::Success)
             .icon_button()
             .tooltip("Show on the website")
-            .modal_heading_with(|comment| format!("Approve {}'s comment?", comment.author_name))
+            .modal_heading_using(|comment| format!("Approve {}'s comment?", comment.author_name))
             .content(Infolist::new().components((
                 TextEntry::new(Comment::body).hidden_label(),
                 TextEntry::new(Comment::created_at).label("Posted").since(),
@@ -31,9 +31,9 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for Approve {
             .modal_submit_action_label("Approve")
             .modal_icon(Icon::Check)
             .modal_icon_color(Color::Success)
-            .visible(|comment| comment.status != CommentStatus::Approved)
+            .visible_using(|comment| comment.status != CommentStatus::Approved)
             .key_bindings([KeyBinding::new(Key::A)])
-            .optimistic(|_| RowPatch::new().set(Comment::status, CommentStatus::Approved))
+            .optimistic_using(|_| RowPatch::new().set(Comment::status, CommentStatus::Approved))
             .undoable()
     }
 
@@ -59,7 +59,7 @@ impl BulkAction<CommentResource> for ApproveSelected {
         definition
             .label("Approve")
             .icon(Icon::Check)
-            .visible(|comment| comment.status != CommentStatus::Approved)
+            .visible_using(|comment| comment.status != CommentStatus::Approved)
             .undoable()
     }
 

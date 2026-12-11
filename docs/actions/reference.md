@@ -41,16 +41,16 @@ Authorization and handling are async and return `laravel::Result`. The synchrono
 | Method | Argument | Effect |
 |---|---|---|
 | `label` | `impl Into<Label>` | Override the sentence-case type label |
-| `label_with` | `Fn(&M) -> impl Into<Label>` | Compute the record label and default modal heading |
-| `icon`, `icon_with` | `Icon`, `Fn(&M) -> Icon` | Set a shared or record-specific icon |
-| `color`, `color_with` | `Color`, `Fn(&M) -> Color` | Color the trigger; danger actions receive destructive menu placement |
+| `label_using` | `Fn(&M) -> impl Into<Label>` | Compute the record label and default modal heading |
+| `icon`, `icon_using` | `Icon`, `Fn(&M) -> Icon` | Set a shared or record-specific icon |
+| `color`, `color_using` | `Color`, `Fn(&M) -> Color` | Color the trigger; danger actions receive destructive menu placement |
 | `button`, `link`, `icon_button`, `badge` | None | Choose trigger presentation |
 | `outlined` | None | Outline a button instead of filling it |
 | `size` | `ActionSize` | `ExtraSmall`, `Small` (default), `Medium` or `Large` |
 | `icon_position` | `IconPosition` | Place the icon before or after the label |
 | `labeled_from` | `ContainerSize` | Show the label at this container size and above |
 | `count_badge` | `Badge` | Add a corner count |
-| `badge_with` | `Fn(&M) -> Option<Badge>` | Compute a corner count per record |
+| `badge_using` | `Fn(&M) -> Option<Badge>` | Compute a corner count per record |
 | `tooltip` | `impl Into<String>` | Text on hover or focus, including a disabled reason |
 | `visible` | `Fn(&M) -> bool` | Hide records where false |
 | `disabled` | `Fn(&M) -> bool` | Disable records where true |
@@ -58,7 +58,7 @@ Authorization and handling are async and return `laravel::Result`. The synchrono
 
 Icon-only triggers retain their label as an accessible name and default tooltip. Touch targets remain at least 44 pixels. `ActionSize`, `IconPosition` and `ContainerSize` are in `halogen::schema`.
 
-The record-dependent `label_with`, `icon_with`, `color_with` and `badge_with` options are rejected during registration on bulk, resource, page, user menu and form actions.
+The record-dependent `label_using`, `icon_using`, `color_using` and `badge_using` options are rejected during registration on bulk, resource, page, user menu and form actions.
 
 ### Modal
 
@@ -68,8 +68,8 @@ The record-dependent `label_with`, `icon_with`, `color_with` and `badge_with` op
 | `steps` | `IntoIterator<Item = Step>` | Collect input in a wizard; mutually exclusive with `schema` |
 | `fill` | `Fn(&M, &User) -> I` | Initialize input from the record and user |
 | `content` | `Infolist<M>` | Show read-only record entries above fields |
-| `modal_heading`, `modal_heading_with` | Text, `Fn(&M) -> String` | Set a fixed or record-specific heading |
-| `modal_description`, `modal_description_with` | Text, `Fn(&M) -> String` | Set a fixed or record-specific description |
+| `modal_heading`, `modal_heading_using` | Text, `Fn(&M) -> String` | Set a fixed or record-specific heading |
+| `modal_description`, `modal_description_using` | Text, `Fn(&M) -> String` | Set a fixed or record-specific description |
 | `modal_submit_action_label` | Text | Set the submit button label |
 | `modal_icon`, `modal_icon_color` | `Icon`, `Color` | Set the heading icon and color |
 | `modal_width` | `Width` | Limit modal width |
@@ -102,8 +102,8 @@ The record-dependent `label_with`, `icon_with`, `color_with` and `badge_with` op
 | `undoable` | None | Offer automatic [Undo](undo.md); record and bulk actions |
 | `queued` | None | [Queue](queued-actions.md) record, bulk or collection work |
 | `rate_limit` | `u32` | Limit attempts per minute |
-| `rate_limit_with` | `Limit` | Use another framework rate limit |
-| `rate_limited_notification` | `Fn(ExactDuration) -> Notification` | Customize refusal after setting a limit; see [Rate limits](rate-limits.md) |
+| `rate_limit` | `Limit` | Use another framework rate limit |
+| `rate_limited_notification_using` | `Fn(ExactDuration) -> Notification` | Customize refusal after setting a limit; see [Rate limits](rate-limits.md) |
 | `downloads` | None | Enable [file results](results.md#hand-the-user-a-file) on record actions |
 | `atomic` | None | Roll back bulk work on failure; see [Atomic runs](bulk-actions.md#run-on-all-or-none) |
 | `success_notification_title`, `failure_notification_title` | `impl Into<Label>` | Title complete or incomplete bulk outcomes |

@@ -97,7 +97,7 @@ fn main() {
 | [`trim`](#trim), [`without_trim`](#without_trim) | | Turns trimming on or off for this field |
 | [`strip_characters`](#strip_characters) | characters | Removes characters before the rules run |
 | [`derive_from`](#derive_from), [`derive_from_template`](#derive_from_template) | columns and a `Derive` or a template | Fills the field from others as the user types |
-| [`default`](#default), [`default_with`](#default_with) | text or a number, or `Fn(&User) -> V` | The value a create page starts with |
+| [`default`](#default), [`default_using`](#default_using) | text or a number, or `Fn(&User) -> V` | The value a create page starts with |
 
 `TextInput` also takes every [field option](field-basics.md#options) and, on text columns, the [text rules](validation.md#text-rules).
 
@@ -634,7 +634,7 @@ TextInput::new(Customer::country).autocomplete(Autocomplete::CountryName)
 
 ## Cleaning the value
 
-Character removal and trimming precede `dehydrate_state` and validation. [Transform values on the way in and out](transforming-values.md) explains the full sequence.
+Character removal and trimming precede `dehydrate_state_using` and validation. [Transform values on the way in and out](transforming-values.md) explains the full sequence.
 
 ### `trim`
 
@@ -745,7 +745,7 @@ TextInput::new(Customer::country).default("United States")
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.default)
 
-### `default_with`
+### `default_using`
 
 Computes the create value from the panel user when the page opens.
 
@@ -754,11 +754,11 @@ Computes the create value from the panel user when the page opens.
 use halogen::form::TextInput;
 use crate::models::{Order, User};
 # fn main() { let _ =
-TextInput::new(Order::notes).default_with(|user: &User| format!("Taken by {}", user.name))
+TextInput::new(Order::notes).default_using(|user: &User| format!("Taken by {}", user.name))
 # ; }
 ```
 
-[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.default_with)
+[`default_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.default_using)
 
 ## Testing
 

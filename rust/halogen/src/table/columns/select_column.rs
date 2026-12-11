@@ -15,7 +15,7 @@ use crate::table::{Column, TableColumn, column};
 /// rules and the row's version, and the cell rolls back when the write fails.
 ///
 /// ```ignore
-/// SelectColumn::new(Comment::status).enum_options().disable_option_when(|value| value == "spam")
+/// SelectColumn::new(Comment::status).enum_options().disable_option_using(|value| value == "spam")
 /// ```
 pub struct SelectColumn<M, V> {
     column: Column,
@@ -103,7 +103,7 @@ impl<M, V> SelectColumn<M, V> {
 
     /// Shows the options whose value `disabled` holds for, as text, but keeps them from being
     /// chosen, and a write from choosing them.
-    pub fn disable_option_when(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+    pub fn disable_option_using(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
         self.disabled = Some(Box::new(disabled));
         self
     }
@@ -190,7 +190,7 @@ mod tests {
     fn an_enums_options_are_its_values_and_a_disabled_one_shows() {
         let stage = SelectColumn::new(Stage)
             .enum_options()
-            .disable_option_when(|value| value == "published")
+            .disable_option_using(|value| value == "published")
             .searchable_options();
         assert!(stage.column().is_editable());
         let stage = schema(stage);

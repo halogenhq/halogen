@@ -919,7 +919,7 @@ mod tests {
             ContentBlock::SPACER,
             |block| {
                 block.components((TextInput::new(Spacer::HEIGHT)
-                    .format_state(|height| json!(height.as_i64().map(|height| height * 10))),))
+                    .format_state_using(|height| json!(height.as_i64().map(|height| height * 10))),))
             },
         ),));
         assert_eq!(

@@ -32,13 +32,13 @@ use crate::models::{Customer, Order};
 fn email() -> UrlAction<Customer> {
     UrlAction::new("Email")
         .icon(Icon::Mail)
-        .url(|customer: &Customer| Some(format!("mailto:{}", customer.email)))
+        .url_using(|customer: &Customer| Some(format!("mailto:{}", customer.email)))
 }
 
 fn new_order() -> UrlAction<Customer> {
     UrlAction::new("New order")
         .icon(Icon::ShoppingCart)
-        .url(|customer: &Customer| {
+        .url_using(|customer: &Customer| {
             OrderResource::create_url_with(|data| {
                 data.set(Order::customer_id, customer.id);
                 data.set(Order::shipping_country, customer.country.clone());
@@ -81,7 +81,7 @@ Use `add_url` in record actions or edit and View headers, either directly or ins
 # use halogen::action::UrlAction;
 # use crate::models::Customer;
 # fn email() -> UrlAction<Customer> {
-#     UrlAction::new("Email").url(|customer: &Customer| Some(format!("mailto:{}", customer.email)))
+#     UrlAction::new("Email").url_using(|customer: &Customer| Some(format!("mailto:{}", customer.email)))
 # }
 use halogen::entries::TextEntry;
 
@@ -107,7 +107,7 @@ use crate::models::{Category, Product, ProductPolicy};
 fn add_product() -> UrlAction<Category> {
     UrlAction::new("Add product")
         .icon(Icon::Plus)
-        .url(|category: &Category| {
+        .url_using(|category: &Category| {
             ProductResource::create_url_with(|data| {
                 data.set(Product::category_id, category.id);
             })

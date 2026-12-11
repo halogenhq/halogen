@@ -259,7 +259,7 @@ impl<R: ModelResource> Action<R> for EditAction {
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
         definition
             .icon(Icon::Pencil)
-            .url(|record| R::record_url(record, RecordPage::Edit).ok())
+            .url_using(|record| R::record_url(record, RecordPage::Edit).ok())
     }
 
     async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {
@@ -277,7 +277,7 @@ impl<R: ModelResource> Action<R> for ViewAction {
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
         definition
             .icon(Icon::Eye)
-            .url(|record| R::record_url(record, RecordPage::View).ok())
+            .url_using(|record| R::record_url(record, RecordPage::View).ok())
     }
 
     async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {
@@ -296,7 +296,7 @@ impl<R: ModelResource<User: PanelUser>> Action<R> for DeleteAction {
         let definition = definition.icon(Icon::Trash).color(Color::Danger);
         // A delete that the trash keeps is undone from its toast, so it doesn't ask first (D40).
         match R::SOFT_DELETES {
-            true => definition.visible(|record| !R::is_trashed(record)),
+            true => definition.visible_using(|record| !R::is_trashed(record)),
             false => definition.requires_confirmation(),
         }
     }

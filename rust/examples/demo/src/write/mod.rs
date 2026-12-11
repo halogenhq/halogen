@@ -59,7 +59,7 @@ pub fn panel() -> Panel<User, Write> {
         .custom_page_with::<CalendarPage>(|page| {
             page.navigation_label("Gặp mặt")
                 .without_navigation_group()
-                .navigation_badge(|_| Box::pin(CalendarPage::week_badge("Gặp mặt tuần này")))
+                .navigation_badge_using(|_| Box::pin(CalendarPage::week_badge("Gặp mặt tuần này")))
         })
         .asset_module(AssetModule::new::<React>("/build/halogen-extensions.js").pages([CalendarPage::COMPONENT]))
         .theme("/build/halogen/theme.css")

@@ -29,7 +29,7 @@ impl Action<PostResource> for CopyCategoryToSelected {
             .modal_description("The selected posts take this post's category and subcategory.")
             .modal_submit_action_label("Copy category")
             .access_selected_records(CopyCategoryInput::posts)
-            .visible(|post| post.category_id.is_some())
+            .visible_using(|post| post.category_id.is_some())
     }
 
     async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {

@@ -275,7 +275,7 @@ fn form(form: Form<Order>) -> Form<Order> {
 
 ### Visibility
 
-Tabs accept operation, condition and policy restrictions, and disappear when none of their children are visible. A policy ability can exclude both a tab and its field values:
+Tabs accept operation, expression and policy restrictions, and disappear when none of their children are visible. A policy ability can exclude both a tab and its field values:
 
 ```rust,standalone_crate
 # use app::*;

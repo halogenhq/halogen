@@ -12,7 +12,7 @@ use crate::form::FormValue;
 /// Each cell becomes the value that the form's field sends for the column, as a query string's text
 /// does: `"true"` or `"1"` for a boolean, `"5"` for a number, and a blank cell `null`. A list column,
 /// such as `Json<Vec<String>>`, takes its items separated by commas, or by its
-/// [`separator`](Self::separator). [`cast`](Self::cast) rewrites a cell first, as a date in another
+/// [`separator`](Self::separator). [`cast_using`](Self::cast_using) rewrites a cell first, as a date in another
 /// order. The import then writes the value through the form, whose field validates it with its typed
 /// rules, so a column needs a field in the resource's form.
 pub struct ImportColumn<M> {
@@ -20,7 +20,7 @@ pub struct ImportColumn<M> {
     model: PhantomData<fn() -> M>,
 }
 
-/// A column's rewrite of a cell's text, from [`ImportColumn::cast`].
+/// A column's rewrite of a cell's text, from [`ImportColumn::cast_using`].
 type BoxCast = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
 /// An import column without its model's type.
@@ -115,7 +115,7 @@ impl<M> ImportColumn<M> {
     /// Rewrites each cell's text before the column reads it, as a partner's `07/12/2026` into the
     /// `2026-12-07` that a date field reads. `None` leaves the cell blank, which the field's rules
     /// then judge, as a required field refuses it.
-    pub fn cast(mut self, cast: impl Fn(&str) -> Option<String> + Send + Sync + 'static) -> Self {
+    pub fn cast_using(mut self, cast: impl Fn(&str) -> Option<String> + Send + Sync + 'static) -> Self {
         self.column.cast = Some(Arc::new(cast));
         self
     }
@@ -220,10 +220,10 @@ mod tests {
     #[test]
     fn a_cast_rewrites_the_cell_and_a_list_splits_at_its_separator() {
         let reversed = ImportColumn::<Post>::new(Post::TITLE)
-            .cast(|cell| Some(cell.chars().rev().collect()))
+            .cast_using(|cell| Some(cell.chars().rev().collect()))
             .column;
         assert_eq!(reversed.value(" olleH "), json!("Hello"));
-        let refused = ImportColumn::<Post>::new(Post::TITLE).cast(|_| None).column;
+        let refused = ImportColumn::<Post>::new(Post::TITLE).cast_using(|_| None).column;
         assert_eq!(refused.value("anything"), Value::Null);
         let tags = ImportColumn::<Post>::new(Post::TAGS).separator("|").column;
         assert_eq!(tags.value("rust| web, async"), json!(["rust", "web, async"]));

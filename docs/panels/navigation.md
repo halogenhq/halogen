@@ -89,7 +89,7 @@ pub fn panel() -> Panel<User> {
                 .icon(Icon::CirclePlus)
                 .group(Department::Sales)
                 .sort(0)
-                .visible(OrderPolicy::create),
+                .visible_to(OrderPolicy::create),
         )
         .navigation_item(
             NavigationItem::new("Storefront")

@@ -81,7 +81,7 @@ fn main() {
 | [`trim`](#trim), [`without_trim`](#without_trim) | | Turns trimming on or off for this field |
 | [`strip_characters`](#strip_characters) | characters | Removes characters before the rules run |
 | [`derive_from`](#derive_from), [`derive_from_template`](#derive_from_template) | columns and a `Derive` or a template | Fills the box from other fields as the user types |
-| [`default`](#default), [`default_with`](#default_with) | text, or `Fn(&User) -> impl Into<String>` | The text a create page starts with |
+| [`default`](#default), [`default_using`](#default_using) | text, or `Fn(&User) -> impl Into<String>` | The text a create page starts with |
 
 `Textarea` also takes every [field option](field-basics.md#options) and [text rule](validation.md#text-rules).
 
@@ -253,7 +253,7 @@ Textarea::new(Order::notes).default("Leave at the front desk.")
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Textarea.html#method.default)
 
-### `default_with`
+### `default_using`
 
 Computes the create text from the panel user. The closure returns a value convertible to `String`.
 
@@ -263,11 +263,11 @@ use halogen::form::Textarea;
 use crate::models::{Order, User};
 # fn main() { let _ =
 Textarea::new(Order::notes)
-    .default_with(|user: &User| format!("Taken by {} by phone.", user.name))
+    .default_using(|user: &User| format!("Taken by {} by phone.", user.name))
 # ; }
 ```
 
-[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Textarea.html#method.default_with)
+[`default_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Textarea.html#method.default_using)
 
 ## Testing
 

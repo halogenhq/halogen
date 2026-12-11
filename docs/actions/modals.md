@@ -160,10 +160,10 @@ impl Action<OrderResource> for ChangeCustomer {
             .label("Customer")
             .searchable()
             .required(),))
-            .fill(|order: &Order, _user: &User| ChangeCustomerInput {
+            .fill_using(|order: &Order, _user: &User| ChangeCustomerInput {
                 customer_id: order.customer_id,
             })
-            .modal_heading_with(|order: &Order| format!("Move order #{}", order.number))
+            .modal_heading_using(|order: &Order| format!("Move order #{}", order.number))
             .modal_description("The order, its items and its total go to this customer.")
             .modal_width(Width::Medium)
     }
@@ -189,8 +189,8 @@ Opening the modal requests the optional `actionModal` prop through a partial rel
 | Method | Record-dependent content |
 |---|---|
 | `fill(\|record, user\| Input { .. })` | Initial values, replacing field defaults; relationship labels are resolved and hidden fields receive no fill |
-| `modal_heading_with(\|record\| ..)` | Heading |
-| `modal_description_with(\|record\| ..)` | Description |
+| `modal_heading_using(\|record\| ..)` | Heading |
+| `modal_description_using(\|record\| ..)` | Description |
 | `content(Infolist::new().components((..)))` | Read-only entries above the fields; see [Confirm before running](confirmation.md#show-the-record-before-the-user-confirms) |
 
 The boot check verifies the user type accepted by `fill`. Record-dependent methods require one record, so bulk, resource, page and user menu actions reject them at boot.

@@ -12,7 +12,7 @@ use crate::schema;
 use crate::table::FilterValue;
 
 /// A chip above the list that says what a custom filter keeps, which the filter's
-/// [`indicators`](crate::table::QueryFilter::indicators) give for its input.
+/// [`indicators`](crate::table::QueryFilter::indicators_using) give for its input.
 ///
 /// ```ignore
 /// Indicator::new(format!("Reading time from {min} min")).removing(ReadingTime::min)

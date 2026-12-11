@@ -1137,7 +1137,7 @@ mod tests {
         let form = Form::<Post>::new().components((
             TextInput::new(Post::TITLE),
             Grid::new().schema((Textarea::new(Post::BODY), TextEntry::new(Post::CREATED_AT))),
-            TextEntry::state("notice", |_| "Shown as it is."),
+            TextEntry::computed("notice", |_| "Shown as it is."),
         ));
         let table = Table::<Post>::new().columns((
             TextColumn::new(Post::TITLE).description(Post::BODY),

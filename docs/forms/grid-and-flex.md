@@ -201,7 +201,7 @@ Flex::new().from(ContainerSize::Xl3).schema((
 
 [`Flex` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Flex.html)
 
-Both layouts pass [section visibility options](section-and-fieldset.md#visibility) to their children, including page, condition and policy restrictions.
+Both layouts pass [section visibility options](section-and-fieldset.md#visibility) to their children, including page, expression and policy restrictions.
 
 ## Testing
 

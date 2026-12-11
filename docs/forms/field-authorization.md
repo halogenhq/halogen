@@ -172,8 +172,8 @@ These restrictions apply even to requests constructed outside the panel interfac
 | `visible_to` denies | Nowhere: neither the field nor its value reaches the browser | Nothing | No |
 | `editable_by` denies | Read-only | Nothing | No |
 | Its page hides, disables or shows read-only | As the page says | Nothing | No |
-| A condition hides | Hidden | Nothing, unless `dehydrated_when_hidden` | Only with `dehydrated_when_hidden` |
-| A condition disables | Disabled | Nothing | No |
+| An expression hides | Hidden | Nothing, unless `dehydrated_when_hidden` | Only with `dehydrated_when_hidden` |
+| An expression disables | Disabled | Nothing | No |
 
 Repeater items and builder blocks enforce field restrictions within every item. [Live hooks](live-fields.md) read visible fields and patch editable ones. [Form actions](form-actions.md) require the same authorization as the page's save.
 

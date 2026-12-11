@@ -118,7 +118,7 @@ pub enum PageBlock {
 # fn main() {}
 ```
 
-The form starts empty on Create. The browser submits an array of objects shaped like `{ "type": "banner", "data": { .. } }`. Each block's form validates its `data`, and local conditions read that block's values. Errors name the block and field, such as `page.0.data.heading`; an undeclared type fails at `page.0`.
+The form starts empty on Create. The browser submits an array of objects shaped like `{ "type": "banner", "data": { .. } }`. Each block's form validates its `data`, and local expressions read that block's values. Errors name the block and field, such as `page.0.data.heading`; an undeclared type fails at `page.0`.
 
 Block forms obey [repeater item rules](repeater.md#schema). Paths for uploads and relationship options include the type, such as `page.product.product_id`, so the server can resolve the declared field.
 

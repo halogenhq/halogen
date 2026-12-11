@@ -191,7 +191,7 @@ fn a_field_that_a_condition_hides_is_neither_validated_nor_written() {
     assert_eq!(
         errors(&form, Operation::Edit, json!({})).len(),
         1,
-        "the rules alone leave conditions out"
+        "the rules alone leave expressions out"
     );
 }
 
@@ -518,9 +518,9 @@ fn a_required_column_must_be_required_on_create() {
     assert_eq!(error, SchemaError::ConditionCycle(vec!["title", "body"]));
     assert_eq!(
         error.to_string(),
-        "the conditions that hide or disable `title`, `body` read one another in a cycle (`title` → `body` → \
+        "the expressions that hide or disable `title`, `body` read one another in a cycle (`title` → `body` → \
          `title`), so the form could never settle which fields it submits: a field's `visible_when`, \
-         `hidden_when` and `disabled_when` can't read the field itself, nor a field whose own conditions read it"
+         `hidden_when` and `disabled_when` can't read the field itself, nor a field whose own expressions read it"
     );
     let unchecked =
         Form::<Post>::new().components((TextInput::new(Post::TITLE), DateTimePicker::new(Post::CREATED_AT)));

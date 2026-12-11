@@ -80,11 +80,11 @@ For model foreign-key fields, boot requires a matching `#[belongs_to]` relation 
 | [`Select::belongs_to_many`](#selectbelongs_to_many) | a relation, a title column | Picks several records of a many-to-many relation |
 | [`Select::tree`](#selecttree) | a foreign key, a title and a parent column | Picks a record in a tree |
 | [`preload`](#preload) | | Loads the first options as the select shows |
-| [`modify_query`](#modify_query) | `Fn(Query, &User) -> Query` | Narrows the records offered |
+| [`query_using`](#query_using) | `Fn(Query, &User) -> Query` | Narrows the records offered |
 | [`searchable_columns`](#searchable_columns) | columns of the related model | Searches other columns than the title |
-| [`option_label`](#option_label) | `Fn(&Customer) -> String` | Labels each option from its record |
-| [`option_description`](#option_description) | `Fn(&Customer) -> Option<String>` | A line under each option's label |
-| [`option_image`](#option_image) | `Fn(&Category) -> Option<String>` | An image before each option's label |
+| [`option_label_using`](#option_label_using) | `Fn(&Customer) -> String` | Labels each option from its record |
+| [`option_description_using`](#option_description_using) | `Fn(&Customer) -> Option<String>` | A line under each option's label |
+| [`option_image_using`](#option_image_using) | `Fn(&Category) -> Option<String>` | An image before each option's label |
 | [`options_limit`](#options_limit) | `u64` | How many records one load brings |
 | [`ignore_record`](#ignore_record) | | Leaves out the record being edited |
 | [`expanded`](#expanded) | | Opens every branch of a tree |
@@ -185,7 +185,7 @@ Select::tree(Product::category_id, Category::name, Category::parent_id)
 
 The tree fetches at most 1,000 scoped categories and sorts siblings by title. It expands the selected record's ancestors and permits clearing nullable keys. The compiler rejects an incompatible parent-key type.
 
-Use `modify_query` to narrow the tree, `ignore_record` to exclude the edited record, or `expanded` to open branches. A resource's tree list is covered by [Show records as a tree](../resources/trees.md).
+Use `query_using` to narrow the tree, `ignore_record` to exclude the edited record, or `expanded` to open branches. A resource's tree list is covered by [Show records as a tree](../resources/trees.md).
 
 [`Select::tree` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.tree)
 
@@ -197,9 +197,9 @@ Use `modify_query` to narrow the tree, `ignore_record` to exclude the edited rec
 
 [`preload` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.preload)
 
-### `modify_query`
+### `query_using`
 
-`Select::modify_query` narrows the query already scoped by the related resource. Its closure receives the query and panel user:
+`Select::query_using` narrows the query already scoped by the related resource. Its closure receives the query and panel user:
 
 ```rust,standalone_crate
 # use app::*;
@@ -209,7 +209,7 @@ Use `modify_query` to narrow the tree, `ignore_record` to exclude the edited rec
 #     form.components((
 // The phone line serves Canada, so its orders go to Canadian customers.
 Select::relationship(Order::customer_id, Customer::name)
-    .modify_query(|query, _user: &User| query.filter(Customer::country.eq("Canada")))
+    .query_using(|query, _user: &User| query.filter(Customer::country.eq("Canada")))
 #     ,))
 # }
 # fn main() {}
@@ -217,7 +217,7 @@ Select::relationship(Order::customer_id, Customer::name)
 
 The same restriction governs submitted keys. If the closure adds ordering, title ordering follows it.
 
-[`modify_query` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.modify_query)
+[`query_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.query_using)
 
 ### `searchable_columns`
 
@@ -238,28 +238,9 @@ Select::relationship(Order::customer_id, Customer::name)
 
 [`searchable_columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.searchable_columns)
 
-### `option_label`
+### `option_label_using`
 
-`Select::option_label` computes the displayed label from the related record.
-
-```rust,standalone_crate
-# use app::*;
-# use halogen::form::{Form, Select};
-# use crate::models::{Customer, Order};
-# fn form(form: Form<Order>) -> Form<Order> {
-#     form.components((
-Select::relationship(Order::customer_id, Customer::name)
-    .option_label(|customer: &Customer| format!("{} ({})", customer.name, customer.email))
-#     ,))
-# }
-# fn main() {}
-```
-
-[`option_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.option_label)
-
-### `option_description`
-
-`Select::option_description` computes a supporting line beneath the record's label.
+`Select::option_label_using` computes the displayed label from the related record.
 
 ```rust,standalone_crate
 # use app::*;
@@ -268,17 +249,36 @@ Select::relationship(Order::customer_id, Customer::name)
 # fn form(form: Form<Order>) -> Form<Order> {
 #     form.components((
 Select::relationship(Order::customer_id, Customer::name)
-    .option_description(|customer: &Customer| Some(customer.email.clone()))
+    .option_label_using(|customer: &Customer| format!("{} ({})", customer.name, customer.email))
 #     ,))
 # }
 # fn main() {}
 ```
 
-[`option_description` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.option_description)
+[`option_label_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.option_label_using)
 
-### `option_image`
+### `option_description_using`
 
-`Select::option_image` displays the URL returned by its closure before the option label.
+`Select::option_description_using` computes a supporting line beneath the record's label.
+
+```rust,standalone_crate
+# use app::*;
+# use halogen::form::{Form, Select};
+# use crate::models::{Customer, Order};
+# fn form(form: Form<Order>) -> Form<Order> {
+#     form.components((
+Select::relationship(Order::customer_id, Customer::name)
+    .option_description_using(|customer: &Customer| Some(customer.email.clone()))
+#     ,))
+# }
+# fn main() {}
+```
+
+[`option_description_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.option_description_using)
+
+### `option_image_using`
+
+`Select::option_image_using` displays the URL returned by its closure before the option label.
 
 ```rust,standalone_crate
 # use app::*;
@@ -287,7 +287,7 @@ Select::relationship(Order::customer_id, Customer::name)
 # fn form(form: Form<Product>) -> Form<Product> {
 #     form.components((
 Select::relationship(Product::category_id, Category::name)
-    .option_image(|category: &Category| {
+    .option_image_using(|category: &Category| {
         category.image.as_ref().map(|path| format!("/storage/{path}"))
     })
 #     ,))
@@ -295,7 +295,7 @@ Select::relationship(Product::category_id, Category::name)
 # fn main() {}
 ```
 
-[`option_image` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.option_image)
+[`option_image_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.option_image_using)
 
 ### `options_limit`
 

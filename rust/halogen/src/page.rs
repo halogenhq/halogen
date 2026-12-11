@@ -563,9 +563,9 @@ impl<U> PageOptions<U> {
     /// The badge of its sidebar item in this panel, for each user, in place of the page's own:
     ///
     /// ```ignore
-    /// page.navigation_badge(|user: &User| Box::pin(async move { Ok(Some(Badge::new(open_meetups(user).await?))) }))
+    /// page.navigation_badge_using(|user: &User| Box::pin(async move { Ok(Some(Badge::new(open_meetups(user).await?))) }))
     /// ```
-    pub fn navigation_badge<F>(mut self, badge: F) -> Self
+    pub fn navigation_badge_using<F>(mut self, badge: F) -> Self
     where
         F: for<'a> Fn(&'a U) -> BoxFuture<'a, Option<Badge>> + Send + Sync + 'static,
     {

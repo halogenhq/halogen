@@ -3,6 +3,7 @@ use halogen::form::FormState;
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Notification, Status};
 use laravel::auth::Access;
 use laravel::http::client;
+use laravel::rate_limit::Limit;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -39,7 +40,10 @@ impl FormAction<Venue> for LocateOnMap {
     type User = User;
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-        definition.label("Locate on map").icon(Icon::MapPin).rate_limit(10)
+        definition
+            .label("Locate on map")
+            .icon(Icon::MapPin)
+            .rate_limit(Limit::per_minute(10))
     }
 
     async fn authorize(user: &User, venue: Option<&Venue>) -> laravel::Result<Access> {

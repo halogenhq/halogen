@@ -96,7 +96,7 @@ This customer list makes phone numbers optional and restricts spending figures t
 | [`wrap_header`](#wrap_header) | | Breaks a long header over several lines |
 | [`sort_nulls`](#sort_nulls) | `Nulls` | Puts the records without a value first |
 | [`card_title`](#card_title-card_description-card_badge-card_meta), [`card_description`](#card_title-card_description-card_badge-card_meta), [`card_badge`](#card_title-card_description-card_badge-card_meta), [`card_meta`](#card_title-card_description-card_badge-card_meta) | | Places the column on a record's card on a phone |
-| [`url`](#url) | `Fn(&M) -> Option<String>` | Links each cell |
+| [`url_using`](#url_using) | `Fn(&M) -> Option<String>` | Links each cell |
 | [`url_to_related`](#url_to_related) | | Links a relationship's cell to the related record |
 
 Type-specific methods belong to [`TextColumn`](text-column.md), [`IconColumn`](icon-column.md), [`ImageColumn`](image-column.md), [`ColorColumn`](color-column.md) and the [editable columns](editable-cells.md).
@@ -391,16 +391,16 @@ TextColumn::new(Order::number).card_title()
 
 Rows open the edit page by default, or the View page for a user who has view access alone. A cell can link to another destination.
 
-### `url`
+### `url_using`
 
 Return an optional cell URL from the record. Supported destinations are relative URLs and the `http`, `https`, `mailto` and `tel` schemes. `None` leaves the value unlinked. A cell link takes precedence over its row link.
 
 ```rust,ignore
 TextColumn::new(Customer::email)
-    .url(|customer: &Customer| Some(format!("mailto:{}", customer.email)))
+    .url_using(|customer: &Customer| Some(format!("mailto:{}", customer.email)))
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.url)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.url_using)
 
 ### `url_to_related`
 

@@ -420,7 +420,7 @@ pub trait ResourceReads<U>: Send + Sync {
 
     /// The options of the select on `field` whose options depend on other fields, for `parent`,
     /// the value of the one field or a list of the fields' values in order (see
-    /// [`Select::options_from`](crate::form::Select::options_from)). None when `field` isn't such a
+    /// [`Select::options_using`](crate::form::Select::options_using)). None when `field` isn't such a
     /// select.
     fn dependent_options<'a>(
         &'a self,

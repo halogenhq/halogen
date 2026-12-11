@@ -32,7 +32,7 @@ impl<R: ModelResource<Model = Post, User = User>> Action<R> for SubmitForReview 
             .icon(Icon::ScanEye)
             .color(Color::Warning)
             .requires_confirmation()
-            .modal_description_with(|post| format!("The editors review “{}” before it's published.", post.title))
+            .modal_description_using(|post| format!("The editors review “{}” before it's published.", post.title))
     }
 
     async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {

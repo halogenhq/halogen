@@ -205,7 +205,7 @@ The browser remembers layouts per user, panel and resource, and clears them on l
 
 `heading` gives the list a title and accessible name, and `description` supplies supporting text. `striped()` shades alternate rows; `column_borders()` draws vertical borders.
 
-`record_color` runs a typed closure for each returned record and tints its row or card. This product list highlights stock below 30 units:
+`record_color_using` runs a typed closure for each returned record and tints its row or card. This product list highlights stock below 30 units:
 
 ```rust,standalone_crate
 # use app::*;
@@ -220,7 +220,7 @@ fn table(table: Table<Product>) -> Table<Product> {
             TextColumn::new(Product::stock),
         ))
         .striped()
-        .record_color(|product: &Product| (product.stock < 30).then_some(Color::Danger))
+        .record_color_using(|product: &Product| (product.stock < 30).then_some(Color::Danger))
 }
 # fn main() {}
 ```

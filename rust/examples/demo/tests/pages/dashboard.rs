@@ -475,7 +475,7 @@ async fn a_trend_buckets_rows_by_their_calendar_date(_app: Application) -> larav
         [("2026-11-23".into(), 1.0), ("2026-11-30".into(), 4.0)]
     );
     assert_eq!(
-        trend(weekly().week_starts_on(Weekday::Sunday)).await?,
+        trend(weekly().first_day_of_week(Weekday::Sunday)).await?,
         [
             ("2026-11-22".into(), 0.0),
             ("2026-11-29".into(), 5.0),

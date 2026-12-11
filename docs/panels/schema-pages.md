@@ -148,7 +148,7 @@ impl LowStockPage {
         PageTable::resource(
             TableWidget::<ProductResource>::new()
                 .columns((Product::name, Product::sku, Product::stock))
-                .query(|query| query.filter(Product::stock.lt(10)))
+                .query_using(|query| query.filter(Product::stock.lt(10)))
                 .default_sort(Product::stock, SortDirection::Asc),
         )
     }

@@ -75,7 +75,7 @@ impl<M: 'static> LayoutChild for dyn InfolistComponent<M> {
 /// Infolist::new().components((
 ///     TextEntry::new(Post::title),
 ///     TextEntry::new(Post::fee).money("VND").visible_to(PostPolicy::view_fee),
-///     Section::new("Activity").lazy().schema((TextEntry::state("comments", |post: &Post| post.comment_count()),)),
+///     Section::new("Activity").lazy().schema((TextEntry::computed("comments", |post: &Post| post.comment_count()),)),
 /// ))
 /// ```
 ///
@@ -429,20 +429,20 @@ mod tests {
 
     fn infolist() -> Infolist<Post> {
         Infolist::new().columns(3).components((
-            TextEntry::new(Post::TITLE).url(|_: &Post| "/blog/hello".to_owned()),
-            TextEntry::state("secret", |_: &Post| "hush").hidden_on(Operation::View),
+            TextEntry::new(Post::TITLE).url_using(|_: &Post| "/blog/hello".to_owned()),
+            TextEntry::computed("secret", |_: &Post| "hush").hidden_on(Operation::View),
             Grid::new().schema((TextEntry::new(Post::VIEWS),)),
             Group::new()
                 .hidden_on(Operation::View)
-                .schema((TextEntry::state("hidden", |_: &Post| 1),)),
+                .schema((TextEntry::computed("hidden", |_: &Post| 1),)),
             Section::new("Activity").lazy().schema((
                 TextEntry::new(Post::CREATED_AT),
-                Fieldset::new("Inner").schema((TextEntry::state("words", |_: &Post| 3),)),
+                Fieldset::new("Inner").schema((TextEntry::computed("words", |_: &Post| 3),)),
                 Section::new("Deeper")
                     .lazy()
-                    .schema((TextEntry::state("deep", |_: &Post| true),)),
+                    .schema((TextEntry::computed("deep", |_: &Post| true),)),
             )),
-            Tabs::new().tab(Tab::new("More").schema((TextEntry::state("tabbed", |_: &Post| "yes"),))),
+            Tabs::new().tab(Tab::new("More").schema((TextEntry::computed("tabbed", |_: &Post| "yes"),))),
         ))
     }
 

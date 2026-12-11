@@ -158,7 +158,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// ```
     ///
     /// An item of a resource or a page still shows only to the users whom its policy lets open it,
-    /// and an item's [`visible`](NavigationItem::visible) still applies. An item that names a
+    /// and an item's [`visible`](NavigationItem::visible_to) still applies. An item that names a
     /// resource or a page that the panel doesn't register fails the request that builds it.
     pub fn navigation_using<F>(mut self, build: F) -> Self
     where

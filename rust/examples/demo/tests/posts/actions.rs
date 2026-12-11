@@ -873,8 +873,9 @@ impl Action<HandedPostResource> for HandOverTransformed {
     type Input = HandOverInput;
 
     fn definition(definition: ActionDefinition<Post, HandOverInput>) -> ActionDefinition<Post, HandOverInput> {
-        definition
-            .schema((Select::relationship(HandOverInput::user_id, User::name).dehydrate_state(|_| json!(NOBODY)),))
+        definition.schema((
+            Select::relationship(HandOverInput::user_id, User::name).dehydrate_state_using(|_| json!(NOBODY)),
+        ))
     }
 
     async fn authorize(_user: &User, _post: &Post) -> laravel::Result<Access> {

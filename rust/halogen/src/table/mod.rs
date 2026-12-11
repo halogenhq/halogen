@@ -246,7 +246,7 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
 /// The search looks in the [`searchable`](TextColumn::searchable) columns and those that
 /// [`searchable`](Self::searchable) adds. It splits the search into words, and finds the records
 /// where each word matches one of those columns, unless
-/// [`split_search_terms(false)`](Self::split_search_terms) searches for it as a whole.
+/// [`without_split_search_terms`](Self::without_split_search_terms) searches for it as a whole.
 pub struct Table<M> {
     /// The columns but the hidden ones, and once `visible_to` checked them for a user, but those the
     /// user may not see.
@@ -259,7 +259,7 @@ pub struct Table<M> {
     relation_keys: Vec<RelationKey>,
     /// The model columns that `searchable` adds to the search.
     searched_columns: Vec<&'static str>,
-    split_search_terms: bool,
+    pub(crate) split_search_terms: bool,
     search_method: Option<&'static str>,
     search_mode: SearchMode,
     search_language: Option<&'static str>,
@@ -338,7 +338,7 @@ enum ReadOnly {
 pub enum RecordUrl {
     /// The record's edit page, or its View page when the user may view but not update it.
     Page,
-    /// The URL that [`Table::record_url`] gives the record.
+    /// The URL that [`Table::record_url_using`] gives the record.
     Url(String),
     /// Nowhere: the row isn't a link.
     Disabled,

@@ -97,8 +97,8 @@ impl<M, V, R> TreeSelect<M, V, R> {
 
 impl<M, V, R: HasQuery> TreeSelect<M, V, R> {
     /// Narrows the records that the tree offers, and that a write may choose, as
-    /// [`Select::modify_query`] does.
-    pub fn modify_query<U, F>(mut self, modify: F) -> Self
+    /// [`Select::query_using`] does.
+    pub fn query_using<U, F>(mut self, modify: F) -> Self
     where
         U: Send + Sync + 'static,
         F: Fn(R::Query, &U) -> R::Query + Send + Sync + 'static,

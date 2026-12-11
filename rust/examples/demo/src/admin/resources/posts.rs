@@ -246,7 +246,7 @@ impl PostResource {
                             .editable_by(CategoryPolicy::view_any),
                         Select::new(Post::subcategory_id)
                             .label("Subcategory")
-                            .options_from(Post::category_id, subcategories)
+                            .options_using(Post::category_id, subcategories)
                             .editable_by(CategoryPolicy::view_any),
                     )),
                     // Writers see the reviewer an editor chose but can't change it. Only verified staff
@@ -254,10 +254,10 @@ impl PostResource {
                     Select::relationship(Post::reviewer_id, User::name)
                         .label("Reviewer")
                         .editable_by(PostPolicy::assign_reviewer)
-                        .modify_query(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
+                        .query_using(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
                         .searchable_columns([User::name, User::email])
-                        .option_label(|reviewer: &User| format!("{} ({})", reviewer.name, reviewer.email))
-                        .option_image(User::avatar_url)
+                        .option_label_using(|reviewer: &User| format!("{} ({})", reviewer.name, reviewer.email))
+                        .option_image_using(User::avatar_url)
                         .visible_when(field(Post::stage).is_in(["in_review", "ready"])),
                     Textarea::new(Post::excerpt)
                         .rows(3)
@@ -371,7 +371,7 @@ impl PostResource {
                         .label("Created")
                         .date_time()
                         .hidden_on(Operation::Create),
-                    TextEntry::state("word_count", word_count)
+                    TextEntry::computed("word_count", word_count)
                         .label("Words")
                         .hidden_on(Operation::Create),
                 )),
@@ -511,7 +511,7 @@ impl PostResource {
             Section::new("Dates, words and comments").lazy().collapsible().schema((
                 TextEntry::new(Post::created_at).label("Created").since(),
                 TextEntry::new(Post::updated_at).label("Updated").date_time(),
-                TextEntry::state("word_count", word_count)
+                TextEntry::computed("word_count", word_count)
                     .label("Words")
                     .tooltip("Counted from the content"),
                 RepeatableEntry::relationship(Post::comments)
@@ -632,7 +632,7 @@ impl PostResource {
                                 .suffix("min"),
                         ))
                     })
-                    .indicators(|input: &ReadingTime| {
+                    .indicators_using(|input: &ReadingTime| {
                         let mut chips = Vec::new();
                         if let Some(min) = input.min {
                             chips
@@ -723,7 +723,7 @@ impl PostResource {
                     .example("Rust"),
                 ImportColumn::new(Post::expires_on)
                     .label("Licence ends")
-                    .cast(day_first)
+                    .cast_using(day_first)
                     .example("31/12/2026"),
             ])
             .resolve_record(Post::canonical_url)

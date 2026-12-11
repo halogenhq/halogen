@@ -87,7 +87,7 @@ OrderResource's SelectColumn `status` writes through the form's field of its nam
 | [`options`](#options-1) | `(value, label)` pairs | Sets the options, in order |
 | [`enum_options`](#enum_options) | | Sets an enum's values as the options |
 | [`SelectColumn::relationship`](#selectcolumnrelationship) | a foreign key and a title column | Offers the related model's records |
-| [`disable_option_when`](#disable_option_when) | `Fn(&str) -> bool` | Shows some options but keeps them from being chosen |
+| [`disable_option_using`](#disable_option_using) | `Fn(&str) -> bool` | Shows some options but keeps them from being chosen |
 | [`searchable_options`](#searchable_options) | | Lets the user filter the options by typing |
 | [`placeholder`](#placeholder) | `impl Into<String>` | The text while nothing is chosen |
 | [`without_selectable_placeholder`](#without_selectable_placeholder) | | Keeps a choice from being cleared |
@@ -123,7 +123,7 @@ Uses the column enum's `HasOptions` values in variant order, labelled through `H
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.enum_options)
 
-### `disable_option_when`
+### `disable_option_using`
 
 Disables options for which the typed closure returns `true`. It receives each option as text, including an enum's serde value. Disabled options remain visible and are rejected by the server.
 
@@ -134,11 +134,11 @@ Disables options for which the typed closure returns `true`. It receives each op
 // An order ships through Mark as shipped, which also records when it left.
 SelectColumn::new(Order::status)
     .enum_options()
-    .disable_option_when(|value: &str| value == "shipped");
+    .disable_option_using(|value: &str| value == "shipped");
 # }
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.disable_option_when)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.disable_option_using)
 
 ## SelectColumn::relationship
 

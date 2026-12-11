@@ -75,11 +75,11 @@ impl<M, V: FormValue> Hidden<M, V> {
     }
 
     /// Sets the value the create page starts with for the user who opens it, which `default` gives,
-    /// as in `default_with(|user: &User| user.team_id)`. A create also writes it when the input leaves
+    /// as in `default_using(|user: &User| user.team_id)`. A create also writes it when the input leaves
     /// the field out, as with [`default`](Self::default).
     ///
     /// A value that isn't one the column takes is a server error when the page opens.
-    pub fn default_with<U, O>(mut self, default: impl Fn(&U) -> O + Send + Sync + 'static) -> Self
+    pub fn default_using<U, O>(mut self, default: impl Fn(&U) -> O + Send + Sync + 'static) -> Self
     where
         U: Send + Sync + 'static,
         O: Serialize,

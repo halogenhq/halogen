@@ -35,7 +35,7 @@ impl<R: SoftDeletes<User: PanelUser>> Action<R> for ForceDeleteAction {
             .icon(Icon::Trash)
             .color(Color::Danger)
             .requires_confirmation()
-            .visible(R::is_trashed)
+            .visible_using(R::is_trashed)
     }
 
     async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {

@@ -1,6 +1,6 @@
 ---
 title: Show, hide and disable fields
-description: Show, hide, require or disable fields from other values, and choose which operations display them.
+description: Show, hide, require or disable fields from other values with expressions, and choose which operations display them.
 type: how-to
 related:
   - forms/field-basics
@@ -13,13 +13,13 @@ prerequisites:
 filament: Conditional fields
 ---
 
-Control field visibility, requirements and editing with conditions over the values in the same form. The browser evaluates them as users type; the server enforces them on save.
+Show, hide, require and disable fields with expressions over the values in the same form. The browser evaluates an expression as users type, and the server evaluates it again on save.
 
-Before you start: read [Field basics](field-basics.md) and [Lay out a form](layout.md) for fields and their containers.
+Before you start: read [Field basics](field-basics.md) and [Lay out a form](layout.md) for fields and the layouts that hold them.
 
 ## Show a field while another holds a value
 
-Declare both the status and ship-date fields. Selecting a shipped status can reveal the date and require it:
+Declare both the status and the ship-date fields. Choosing a shipped status reveals the date and requires it:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order form with #10263, Shipped chosen among the status buttons and a required Shipped at picker holding its November 15 ship date."}
 # use app::*;
@@ -56,13 +56,15 @@ impl OrderResource {
 # fn main() {}
 ```
 
-`visible_when` evaluates locally as the status changes. On save, the server evaluates it again and excludes a hidden field from validation and writes, even if the request supplies a value. `hidden_when` reverses the visibility test.
+`visible_when` evaluates in the browser as the status changes. On save, the server evaluates it again and leaves a hidden field out of validation and writes, even when the request supplies a value for it. `hidden_when` takes the same expression and hides the field while it holds.
 
-## Write a condition
+Every setter that ends in `_when` takes an expression, which runs in both places. A setter that ends in `_using` takes a closure that the server alone runs, and one that ends in `_on` takes an [operation](#show-a-field-on-some-pages-only).
 
-Build a condition with `halogen::form::field` and a typed column. Its column type controls which predicates compile:
+## Write an expression
 
-| Condition | On columns of | Holds when the field's value |
+Build an expression with `halogen::form::field` and a typed column. The column's type decides which comparisons compile:
+
+| Expression | On columns of | Holds when the field's value |
 |---|---|---|
 | `field(Order::status).eq("shipped")` | Every type | Equals the value |
 | `field(Order::status).is_in(["pending", "processing"])` | Every type | Equals one of the values. A list matches when any of its items does. |
@@ -72,13 +74,13 @@ Build a condition with `halogen::form::field` and a typed column. Its column typ
 | `field(Customer::email).contains("@example.com")`, `.starts_with("+1")` | `String`, `Option<String>` | Contains the text, or starts with it, case-sensitively |
 | `field(Product::images).count_gt(1)` | Lists | Holds more items than the count |
 
-Enums compare by their serde text, so `eq("shipped")` matches `OrderStatus::Shipped`. Numeric selects compare numbers.
+Each of them returns an `Expression<M>` over the form's model. Enums compare by their serde text, so `eq("shipped")` matches `OrderStatus::Shipped`, and numeric selects compare numbers.
 
-Ordered comparisons accept a literal or another field: `field(Order::shipped_at).gte(field(Order::placed_at))`. Numbers can compare across numeric types; dates must have the same date kind. Incompatible comparisons fail compilation. A missing value fails every ordered comparison, so negating that comparison succeeds.
+Ordered comparisons take a literal or another field: `field(Order::shipped_at).gte(field(Order::placed_at))`. Numbers compare across numeric types, while dates must be of the same kind, and a comparison of incompatible types fails to compile. A missing value fails every ordered comparison, so the comparison's `not` holds for it.
 
-## Combine conditions
+## Combine expressions
 
-Combine predicates with `and`, `or` and `not`, or negate one with `!`. This form displays the featured switch for an active product with stock available:
+Combine expressions with `and`, `or` and `not`, or negate one with `!`. This form shows the featured switch for an active product with stock left:
 
 ```rust,standalone_crate {preview="An Active status select and Stock input holding 25 above the Featured switch, which is on."}
 # use app::*;
@@ -98,9 +100,9 @@ fn form(form: Form<Product>) -> Form<Product> {
 # fn main() {}
 ```
 
-## Require a field under a condition
+## Require a field while an expression holds
 
-`required_when` adds a required mark and a server requirement while the condition holds. Include the status field so that users can change the condition:
+`required_when` adds a required mark in the browser and a requirement on the server while its expression holds. Include the status field, so that users can change what the expression reads:
 
 ```rust,standalone_crate {preview="A Shipped status select and a Notes textarea without a required mark."}
 # use app::*;
@@ -118,11 +120,11 @@ fn form(form: Form<Order>) -> Form<Order> {
 # fn main() {}
 ```
 
-`required_if(Order::status, OrderStatus::Cancelled)` is the typed equality shorthand. [Require a value](validation.md#require-a-value) covers the other shorthands. Requirements accumulate: any matching requirement requires a value.
+`required_if(Order::status, OrderStatus::Cancelled)` is Laravel's rule for the same typed equality. [Require a value](validation.md#require-a-value) covers its siblings. Requirements add up: any one that holds requires a value.
 
-## Disable a field under a condition
+## Disable a field while an expression holds
 
-`disabled_when` leaves a control visible while excluding its value from submission, validation and writes. A shipped order keeps its stored shipping country:
+`disabled_when` keeps a control on the page while leaving its value out of the submission, validation and writes. A shipped order keeps its stored shipping country:
 
 ```rust,standalone_crate {preview="A Shipped status select above a disabled Shipping country input holding United States."}
 # use app::*;
@@ -141,7 +143,7 @@ fn form(form: Form<Order>) -> Form<Order> {
 
 ## Show or hide a group of fields
 
-A layout’s condition governs all its children. Declare the controlling fields alongside it; the stock field also controls this form’s warning:
+A layout's expression governs every component inside it. Declare the fields it reads beside it; here the stock field also decides the form's warning:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="Aria Wireless Headphones with Active status, Stock 25 units and the Featured switch on, with no Running low warning."}
 # use app::*;
@@ -179,11 +181,11 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Conditions work on `Section`, `Grid`, `Flex`, `Group`, `Fieldset`, `FusedGroup`, `Tabs`, tabs and wizard steps. A layout with no visible children disappears, and a [wizard](wizard.md) skips hidden steps.
+`Section`, `Grid`, `Flex`, `Group`, `Fieldset`, `FusedGroup`, `Tabs`, a tab and a wizard step all take `visible_when` and `hidden_when`. A layout whose components are all hidden hides itself, and a [wizard](wizard.md) skips a hidden step.
 
 ## Keep a hidden field's value
 
-`dehydrated_when_hidden()` keeps a condition-hidden field available to other conditions and includes it in validation and writes:
+`dehydrated_when_hidden()` keeps the value of a field that an expression hides: other expressions still read it, and it is validated and written:
 
 ```rust,standalone_crate
 # use app::*;
@@ -200,11 +202,11 @@ fn form(form: Form<Product>) -> Form<Product> {
 # fn main() {}
 ```
 
-The featured choice survives when a user selects Archived. Without this option, a condition-hidden field submits nothing and other conditions read it as `null`. Page-hidden, disabled and read-only fields stay excluded.
+The featured choice survives when a user picks Archived. Without it, a field that an expression hides submits nothing, and other expressions read it as `null`. A field hidden on its page, disabled or read-only stays out either way.
 
 ## Show a field on some pages only
 
-Use `Operation` to restrict a field by page. The form keeps a status field available to its ship-date condition:
+Restrict a field by page with an `Operation`. This form keeps the status field that the ship date's expression reads:
 
 ```rust,standalone_crate {preview="An order’s Edit form with Number 10263 and Customer id Ethan Carter disabled, Shipped status and a Shipped at date of November 15, 2026."}
 # use app::*;
@@ -227,7 +229,7 @@ fn form(form: Form<Order>) -> Form<Order> {
 # fn main() {}
 ```
 
-`hidden_on` excludes the named operation. `visible_on` limits a field to the operations named by repeated calls:
+`hidden_on` leaves out the named operation, and `visible_on` keeps a field to the operations that its repeated calls name:
 
 ```rust,standalone_crate {preview="A Shipped status select and Shipped at picker on the order’s Edit form."}
 # use app::*;
@@ -245,11 +247,11 @@ fn form(form: Form<Order>) -> Form<Order> {
 # fn main() {}
 ```
 
-[Field basics](field-basics.md#hide-and-disable) describes the operation restrictions and their write behavior.
+[Field basics](field-basics.md#hide-and-disable) describes the operations' restrictions and what they do to writes.
 
 ## Disable the whole form
 
-`Form::disabled_when` reads the stored record to lock an Edit form. Include the status in the form so its reason is visible:
+`Form::disabled_when` evaluates its expression over the stored record to lock an Edit form. Include the status in the form, so that its reason shows:
 
 ```rust,standalone_crate
 # use app::*;
@@ -265,27 +267,25 @@ fn form(form: Form<Order>) -> Form<Order> {
 # fn main() {}
 ```
 
-A matching form offers no Save button, save shortcut or autosave, and the server writes none of its fields. Create stays enabled because there is no stored record. The resource’s [`form_locked`](field-authorization.md#lock-a-form) can consult the user and supply a reason.
+A form whose expression holds offers no Save button, save shortcut or autosave, and the server writes none of its fields. Create stays enabled, since it has no stored record. The resource's [`form_locked`](field-authorization.md#lock-a-form) can ask about the user and give a reason.
 
-## How conditions run
+## How expressions run
 
-The browser evaluates conditions while users edit. The server evaluates submitted values after create defaults are applied. Both evaluators share a test corpus.
+The browser evaluates expressions while users edit, and the server evaluates the submitted values after a create's defaults apply. Both evaluators pass one shared set of test cases, so they agree.
 
-Hidden and disabled values read as `null`, except condition-hidden values retained with `dehydrated_when_hidden`. Conditions inside repeater items or builder blocks read that item's values. Cycles among visibility or disabling dependencies stop boot, including dependencies introduced through field comparisons.
+Hidden and disabled fields read as `null`, except a hidden field kept with `dehydrated_when_hidden`. An expression inside a repeater's item or a builder's block reads that item's values. A cycle among the fields that hide or disable one another, comparisons between fields included, stops the boot.
 
-Use a [live field](live-fields.md) when a decision needs database access. A hook can load values that a condition then evaluates.
+Use a [live field](live-fields.md) when a decision needs the database: its hook can load values that an expression then reads.
 
 ## Troubleshooting
 
-
-
 ### A field shows in the browser but its value isn't saved
 
-Check the field’s page restrictions and the submitted values its server condition reads. Compare enum serde values, such as `"shipped"`, rather than display labels.
+Check the field's page restrictions and the submitted values that the server's evaluation reads. Compare enum serde values, such as `"shipped"`, rather than their labels.
 
-### The panel doesn't boot after adding a condition
+### The panel doesn't boot after adding an expression
 
-A cycle prevents dependent states from settling. Remove a dependency so fields do not read one another in a loop.
+A cycle keeps the fields' states from settling. Remove one dependency, so that no fields read one another in a loop.
 
 ## See also
 

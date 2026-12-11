@@ -77,7 +77,7 @@ error[E0277]: a boolean component can't show a column of type `Option<String>`
 
 | Method | Takes | Does |
 |---|---|---|
-| [`default`](#default), [`default_with`](#default_with) | `bool`, or `Fn(&User) -> bool` | Whether a create form starts with it checked |
+| [`default`](#default), [`default_using`](#default_using) | `bool`, or `Fn(&User) -> bool` | Whether a create form starts with it checked |
 | [`accepted`](#accepted) | | Requires the box checked |
 | [`declined`](#declined) | | Requires the box unchecked |
 
@@ -103,11 +103,11 @@ Checkbox::new(Order::gift_wrap).default(true)
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.default)
 
-### `default_with`
+### `default_using`
 
-`Checkbox::default_with` derives the create default from the panel user. Its closure takes `&User` and returns `bool`.
+`Checkbox::default_using` derives the create default from the panel user. Its closure takes `&User` and returns `bool`.
 
-[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.default_with)
+[`default_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.default_using)
 
 ## Rules
 

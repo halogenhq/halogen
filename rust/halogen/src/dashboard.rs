@@ -65,7 +65,7 @@ use crate::widgets::{Location, WidgetConfiguration, Widgets, filters, props};
 /// the defaults. A relationship select among the filters offers the records of its related model's
 /// resource, under that resource's query scope and policy, through the dashboard's own
 /// `{dashboard}/fields/{field}/options`, and a select whose options follow another filter
-/// ([`Select::options_from`](crate::form::Select::options_from)) loads them there too.
+/// ([`Select::options_using`](crate::form::Select::options_using)) loads them there too.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a dashboard",
     label = "no `impl halogen::Dashboard` for this type",

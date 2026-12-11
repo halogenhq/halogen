@@ -35,7 +35,7 @@ impl<R: SoftDeletes<User: PanelUser>> Action<R> for RestoreAction {
     type Input = ();
 
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
-        definition.icon(Icon::RotateCcw).visible(R::is_trashed)
+        definition.icon(Icon::RotateCcw).visible_using(R::is_trashed)
     }
 
     async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {

@@ -42,7 +42,7 @@ impl Widget for OrdersToPack {
         Ok(TableWidget::new()
             .filter(TAB, "processing")
             .default_sort(Order::placed_at, SortDirection::Asc)
-            .with_actions())
+            .record_actions())
     }
 }
 # fn main() {}
@@ -72,7 +72,7 @@ In a broadcasting panel, writes to the resource refresh its table widgets while 
 | [`per_page`](#per_page) | `u64` | Supplies the default page size. |
 | [`limit`](#limit) | `u64` | Caps the records and removes the pager. |
 | [`without_pagination`](#without_pagination) | | Shows the first page without a pager. |
-| [`with_actions`](#with_actions) | | Offers the resource's record actions. |
+| [`record_actions`](#record_actions) | | Offers the resource's record actions. |
 
 Use the shared [widget options](write-a-widget.md#place-and-load-a-widget) for loading, visibility and layout.
 
@@ -82,7 +82,7 @@ Use the shared [widget options](write-a-widget.md#place-and-load-a-widget) for l
 
 Start with the resource's table. The command `make:halogen-widget --table --resource OrderResource` generates a widget with this constructor.
 
-Embedded rows don't navigate when clicked, and editable cells are disabled. Record actions appear when you enable `with_actions`.
+Embedded rows don't navigate when clicked, and editable cells are disabled. Record actions appear when you enable `record_actions`.
 
 [`TableWidget` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.TableWidget.html)
 
@@ -117,7 +117,7 @@ Narrow the resource model's query with a closure that takes and returns its buil
 # fn table() -> TableWidget<OrderResource> {
 // The large orders, which the team checks before they ship.
 TableWidget::<OrderResource>::new()
-    .query(|orders| orders.filter(Order::total.ge(Decimal::from(500))))
+    .query_using(|orders| orders.filter(Order::total.ge(Decimal::from(500))))
 # }
 # fn main() {}
 ```
@@ -217,7 +217,7 @@ Show the first page without pagination controls. The effective page size determi
 
 ## Record actions
 
-### `with_actions`
+### `record_actions`
 
 Offer the resource's record actions on each row, such as **Mark as shipped**. Each action uses the resource's action endpoint and authorization rules. Editable cells stay disabled.
 
@@ -225,7 +225,7 @@ A record action's modal opens over the dashboard. When it needs record-specific 
 
 After a run, the dashboard reloads only the originating widget's prop and `navigationBadges`. For this example, those props are `widget:orders-to-pack` and `navigationBadges`. The widget keeps its tab, search, filters, sort and page or cursor. Other widgets keep their loaded data, so you can work through successive rows without reloading the dashboard.
 
-[`with_actions` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.TableWidget.html#method.with_actions)
+[`record_actions` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.TableWidget.html#method.record_actions)
 
 ## Testing
 

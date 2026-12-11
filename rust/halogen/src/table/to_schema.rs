@@ -136,7 +136,7 @@ impl<M: 'static> Table<M> {
         problems.extend(self.search_problems(owner));
         if self.poll_toggle && self.poll.is_none() {
             problems.push(format!(
-                "{owner}'s `with_polling_toggle()` toggles nothing: add `poll(..)` to the table"
+                "{owner}'s `polling_toggle()` toggles nothing: add `poll(..)` to the table"
             ));
         }
         problems

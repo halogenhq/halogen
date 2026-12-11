@@ -89,7 +89,7 @@ error[E0277]: a text field can't edit a column of type `laravel::numeric::Decima
 | [`file_attachments_directory`](#file_attachments_directory) | `&str` | The directory on that disk |
 | [`file_attachments_accepted_file_types`](#file_attachments_accepted_file_types) | MIME types | The images the editor takes |
 | [`file_attachments_max_size_kb`](#file_attachments_max_size_kb) | `u32` | The largest image it takes |
-| [`default`](#default), [`default_with`](#default_with) | text, or `Fn(&User) -> S` | The text a create form starts with |
+| [`default`](#default), [`default_using`](#default_using) | text, or `Fn(&User) -> S` | The text a create form starts with |
 
 Use the shared [field options](field-basics.md) and [text rules](validation.md) for labels, access and length constraints.
 
@@ -223,9 +223,9 @@ MarkdownEditor::new(Order::notes).default("**Gift wrap:** no")
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.default)
 
-### `default_with`
+### `default_using`
 
-`MarkdownEditor::default_with` derives Create text from the panel user when the page opens. A result incompatible with the column causes a server error:
+`MarkdownEditor::default_using` derives Create text from the panel user when the page opens. A result incompatible with the column causes a server error:
 
 ```rust,standalone_crate
 # use app::*;
@@ -233,12 +233,12 @@ MarkdownEditor::new(Order::notes).default("**Gift wrap:** no")
 # use crate::models::{Order, User};
 # fn form(form: Form<Order>) -> Form<Order> { form.components((
 MarkdownEditor::new(Order::notes)
-    .default_with(|user: &User| format!("Taken by {}.", user.name))
+    .default_using(|user: &User| format!("Taken by {}.", user.name))
 # ,)) }
 # fn main() {}
 ```
 
-[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.default_with)
+[`default_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.default_using)
 
 ## Testing
 

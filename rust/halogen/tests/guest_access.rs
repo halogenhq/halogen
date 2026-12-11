@@ -179,12 +179,12 @@ fn panel() -> Panel<User> {
         .navigation_item(
             NavigationItem::new("Newsletter")
                 .url("https://example.com/newsletter")
-                .visible(LinkPolicy::anyone),
+                .visible_to(LinkPolicy::anyone),
         )
         .navigation_item(
             NavigationItem::new("Handbook")
                 .url("https://example.com/handbook")
-                .visible(LinkPolicy::staff),
+                .visible_to(LinkPolicy::staff),
         )
         .navigation_item(NavigationItem::new("My page").url_using(|user: &User| Ok(format!("/people/{}", user.id))))
 }

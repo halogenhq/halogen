@@ -89,8 +89,8 @@ error[E0277]: `laravel::model::Column<Customer, std::string::String>` isn't a co
 | [`default`](#default) | a value, or a list of values | Opens the list filtered |
 | [`SelectFilter::relationship`](#selectfilterrelationship) | a relation and a title column | Offers the related records |
 | [`preload`](#preload) | | Loads a searchable relationship filter's first records with the page |
-| [`modify_query`](#modify_query) | `Fn(Builder<R>, &User) -> Builder<R>` | Narrows the related records offered |
-| [`option_label`](#option_label) | `Fn(&R) -> impl Into<String>` | Labels each related record |
+| [`query_using`](#query_using) | `Fn(Builder<R>, &User) -> Builder<R>` | Narrows the related records offered |
+| [`option_label_using`](#option_label_using) | `Fn(&R) -> impl Into<String>` | Labels each related record |
 
 `SelectFilter` also accepts the shared [filter options](filter-basics.md).
 
@@ -212,31 +212,31 @@ SelectFilter::relationship(Order::customer, Customer::name)
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.preload)
 
-### `modify_query`
+### `query_using`
 
 Narrows the related resource's already-scoped query with a closure receiving that query and the panel user. Choices retain title ordering. URL keys outside the narrowed set do not filter the list.
 
 ```rust,ignore {title="src/admin/resources/products.rs"}
 SelectFilter::relationship(Product::category, Category::name)
     .label("Category")
-    .modify_query(|query: Builder<Category>, _user: &User| {
+    .query_using(|query: Builder<Category>, _user: &User| {
         query.filter(Category::parent_id.is_not_null())
     })
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.modify_query)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.query_using)
 
-### `option_label`
+### `option_label_using`
 
 Computes each related choice's label, for example a customer name plus email. Search continues to match the title column.
 
 ```rust,ignore {title="src/admin/resources/orders.rs"}
 SelectFilter::relationship(Order::customer, Customer::name)
     .searchable()
-    .option_label(|customer: &Customer| format!("{} ({})", customer.name, customer.email))
+    .option_label_using(|customer: &Customer| format!("{} ({})", customer.name, customer.email))
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.option_label)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.option_label_using)
 
 ## Testing
 

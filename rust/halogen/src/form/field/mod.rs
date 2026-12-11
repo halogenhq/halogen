@@ -1,4 +1,4 @@
-//! [`Field`]: what every form field shares, the column it writes, its label, visibility, conditions
+//! [`Field`]: what every form field shares, the column it writes, its label, visibility, expressions
 //! and rules, with the closures it keeps for them.
 
 mod macros;
@@ -32,7 +32,7 @@ use crate::schema::{Color, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon
 /// The pages a field can be on.
 pub(crate) const OPERATIONS: [Operation; 3] = [Operation::Create, Operation::Edit, Operation::View];
 
-/// What every form field shares: the column it writes, its label, visibility and conditions, and
+/// What every form field shares: the column it writes, its label, visibility and expressions, and
 /// the rules that validate its input. The write path reads it to know which columns a form may write.
 #[derive(Debug, Clone)]
 pub struct Field {
@@ -60,7 +60,7 @@ pub struct Field {
     nullable: bool,
     needs_value: bool,
     default: Option<Value>,
-    default_with: Option<UserDefault>,
+    default_using: Option<UserDefault>,
     fill_on_create: Option<UserDefault>,
     rules: FieldRules,
     password: bool,
@@ -138,7 +138,7 @@ impl Field {
             nullable,
             needs_value: false,
             default: None,
-            default_with: None,
+            default_using: None,
             fill_on_create: None,
             rules: FieldRules::default(),
             password: false,
@@ -264,14 +264,14 @@ impl Field {
     }
 
     /// Whether `operation` may write the field: its page shows it, and neither disabled nor
-    /// read-only. A field that the user may not change, or that a condition hides or disables, is
+    /// read-only. A field that the user may not change, or that an expression hides or disables, is
     /// still left out on the request (see [`Form::access`](super::Form::access)).
     pub fn is_writable_on(&self, operation: Operation) -> bool {
         !self.is_hidden_on(operation) && !self.is_disabled_on(operation) && !self.read_only
     }
 
     /// Whether a create can leave the field out: it is hidden, disabled or read-only on the create
-    /// page, a condition can hide or disable it, or a policy method can keep a user from seeing or
+    /// page, an expression can hide or disable it, or a policy method can keep a user from seeing or
     /// changing it.
     pub(crate) fn can_be_left_out(&self) -> bool {
         !self.is_writable_on(Operation::Create)
@@ -291,12 +291,12 @@ impl Field {
     /// Whether a create gives the column a value without the user: a `default`, one per user, or one
     /// that the server fills in.
     pub(crate) fn has_default(&self) -> bool {
-        self.default.is_some() || self.default_with.is_some() || self.fill_on_create.is_some()
+        self.default.is_some() || self.default_using.is_some() || self.fill_on_create.is_some()
     }
 
-    /// The value the create page starts with for `user`, when a `default_with` gives one.
-    pub(crate) fn default_with(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
-        self.default_with.as_ref().map(|default| (default.0)(user)).transpose()
+    /// The value the create page starts with for `user`, when a `default_using` gives one.
+    pub(crate) fn default_using(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
+        self.default_using.as_ref().map(|default| (default.0)(user)).transpose()
     }
 
     /// Whether the server alone sets the field, as a
@@ -393,15 +393,15 @@ impl Field {
         Ok(self.format_state(value))
     }
 
-    /// The value the create page starts with for `user`, from `default_with` or `default`, after
+    /// The value the create page starts with for `user`, from `default_using` or `default`, after
     /// the field's `after_state_hydrated` hooks, when it has any: a value that the hooks leave as it
     /// is needs no entry beside the schema's `default`.
     ///
     /// # Errors
     ///
-    /// A `500` when `default_with` or a hook can't give or read the value as its column's.
+    /// A `500` when `default_using` or a hook can't give or read the value as its column's.
     pub(crate) fn hydrated_default(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
-        let default = match self.default_with(user)? {
+        let default = match self.default_using(user)? {
             Some(default) => default,
             None if self.hydrated.is_empty() => return Ok(None),
             None => match &self.default {
@@ -427,7 +427,7 @@ impl Field {
             .try_fold(value, |value, hook| (hook.0)(value))
     }
 
-    /// Whether a condition that hides the field keeps its value: the form submits it, and the
+    /// Whether an expression that hides the field keeps its value: the form submits it, and the
     /// server validates and writes it.
     pub fn is_dehydrated_when_hidden(&self) -> bool {
         self.dehydrated_when_hidden
@@ -515,7 +515,7 @@ impl Field {
         }
     }
 
-    /// Whether the field has any condition, which the server then evaluates on the input.
+    /// Whether the field has any expression, which the server then evaluates on the input.
     pub(crate) fn has_conditions(&self) -> bool {
         self.visible_when.is_some()
             || self.hidden_when.is_some()
@@ -523,7 +523,7 @@ impl Field {
             || self.required_when.is_some()
     }
 
-    /// The fields whose values the conditions that can hide or disable this field read.
+    /// The fields whose values the expressions that can hide or disable this field read.
     pub(crate) fn excluded_by(&self) -> Vec<&str> {
         let mut names = Vec::new();
         for expr in [&self.visible_when, &self.hidden_when, &self.disabled_when]
@@ -535,7 +535,7 @@ impl Field {
         names
     }
 
-    /// What the field's conditions make of it over the form's `values`.
+    /// What the field's expressions make of it over the form's `values`.
     pub(crate) fn state(&self, values: &Map<String, Value>) -> FieldState {
         let holds = |expr: &Option<Expr>| expr.as_ref().map(|expr| expr.evaluate(values));
         FieldState {
@@ -668,7 +668,7 @@ impl Field {
         default: impl Fn(&U) -> O + Send + Sync + 'static,
         value: impl Fn(O) -> Option<Value> + Send + Sync + 'static,
     ) {
-        self.default_with = Some(UserDefault::new(self.name, default, value));
+        self.default_using = Some(UserDefault::new(self.name, default, value));
     }
 
     pub(crate) fn set_fill_on_create(&mut self, fill: UserDefault) {
@@ -1011,7 +1011,7 @@ impl fmt::Debug for TypedStateFn {
 type DefaultFn = dyn Fn(&(dyn Any + Send + Sync)) -> laravel::Result<Value> + Send + Sync;
 
 /// A field's default that depends on the user who opens the create page, from a field's
-/// `default_with`. Like a [`FieldAbility`], it is boxed over any user: a user of another type than
+/// `default_using`. Like a [`FieldAbility`], it is boxed over any user: a user of another type than
 /// the one it takes is a server error.
 #[derive(Clone)]
 pub(crate) struct UserDefault(Arc<DefaultFn>);

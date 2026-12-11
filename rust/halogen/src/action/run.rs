@@ -330,7 +330,7 @@ pub(super) fn erase_fill<R: ModelResource, I: Input>(name: &str, fill: Fill<R::M
 
 /// Counts a run of an action by `user` against its `rate_limit`, under the panel, the user and
 /// `scope`, which names the resource, the action and its records. A run over the limit is a `429`
-/// with the action's [`rate_limited_notification`](super::ActionDefinition::rate_limited_notification), or
+/// with the action's [`rate_limited_notification_using`](super::ActionDefinition::rate_limited_notification_using), or
 /// else the toast that [`throttle`](crate::http::throttle) answers it with. A Precognition request
 /// runs nothing, so it isn't counted: the Precognition middleware's own throttle bounds it.
 pub(super) async fn throttle<U: PanelUser>(

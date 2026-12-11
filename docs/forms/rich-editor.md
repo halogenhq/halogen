@@ -441,7 +441,7 @@ A block form using `unique`, uploads, relationship fields or field-policy method
 
 ### `mentions`
 
-`RichEditor::mentions` offers record choices after the user types `@`, returning up to 50 title matches. Use `Mentions::searchable_columns` to change searched columns and `modify_query` to narrow the scoped query:
+`RichEditor::mentions` offers record choices after the user types `@`, returning up to 50 title matches. Use `Mentions::searchable_columns` to change searched columns and `query_using` to narrow the scoped query:
 
 ```rust,standalone_crate
 # use app::*;
@@ -558,7 +558,7 @@ RichEditor::new(Product::description).collaborative()
 # fn main() {}
 ```
 
-Joining requires permission to update the record and an editable field when Edit opens, including its policies and conditions. Otherwise the user receives an ordinary editor. Shared editing uses Reverb and `Panel::collaboration_drafts`; without broadcasting, the editor remains ordinary. Repeater-item and builder-block editors also remain ordinary. [Write rich text together](../realtime-and-collaboration/collaborative-editing.md) explains setup and draft storage.
+Joining requires permission to update the record and an editable field when Edit opens, including its policies and expressions. Otherwise the user receives an ordinary editor. Shared editing uses Reverb and `Panel::collaboration_drafts`; without broadcasting, the editor remains ordinary. Repeater-item and builder-block editors also remain ordinary. [Write rich text together](../realtime-and-collaboration/collaborative-editing.md) explains setup and draft storage.
 
 [`collaborative` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.collaborative)
 
@@ -585,7 +585,7 @@ pub enum CustomerTag {
 async fn message(text: &str, customer: &Customer, order: &Order) -> laravel::Result<Html> {
     let first_name = customer.name.split(' ').next().unwrap_or_default().to_owned();
     rich_content::render(text)
-        .merge_tags(move |tag: CustomerTag| match tag {
+        .merge_tags_using(move |tag: CustomerTag| match tag {
             CustomerTag::FirstName => first_name.clone(),
             CustomerTag::OrderNumber => order.number.clone(),
         })
@@ -595,7 +595,7 @@ async fn message(text: &str, customer: &Customer, order: &Order) -> laravel::Res
 # fn main() {}
 ```
 
-Register the same custom blocks to call their `render`; other block types are dropped. Supply a `merge_tags` resolver for escaped replacement text. Unrecognized tags and tags without a resolver display as `{{ name }}`. Mention labels stay as stored.
+Register the same custom blocks to call their `render`; other block types are dropped. Supply a `merge_tags_using` resolver for escaped replacement text. Unrecognized tags and tags without a resolver display as `{{ name }}`. Mention labels stay as stored.
 
 Use `file_attachments_disk` to resolve paths that lack image URLs. Private URLs last 30 minutes unless visibility selects public URLs. Match the editor's `text_colors`, `link_protocols` and plugins to retain its permitted content.
 
