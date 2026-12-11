@@ -1,0 +1,156 @@
+package form_test
+
+import (
+	"encoding/json/v2"
+	"strings"
+	"testing"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
+)
+
+func TestALayoutHidesItsFieldsWhereItHides(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewToggle(&s.Published),
+			form.NewSection("Publishing").
+				HiddenOn(halogen.OperationCreate).
+				VisibleWhen(form.Field(&s.Published).IsTrue()).
+				Schema(
+					form.NewGroup().
+						HiddenWhen(form.Field(&s.Status).Eq("archived")).
+						Schema(form.NewDateTimePicker(&s.PublishedAt).
+							HiddenOn(halogen.OperationView).
+							VisibleWhen(form.Field(&s.Words).Gt(0))),
+				),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := json.Marshal(bound.Schema.Components[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	published := `{"op":"isTrue","field":"published"}`
+	archived := `{"op":"eq","field":"status","value":"archived"}`
+	want := `{"component":"Section","heading":"Publishing","hiddenOn":["create"],"visibleWhen":` + published + `,"children":[` +
+		`{"component":"Group","hiddenOn":["create"],"visibleWhen":` + published + `,"hiddenWhen":` + archived + `,"children":[` +
+		`{"component":"DateTimePicker","name":"published_at","label":"Published at","required":false,"inputWidth":"10rem",` +
+		`"hiddenOn":["view","create"],` +
+		`"visibleWhen":{"op":"and","exprs":[{"op":"gt","field":"words","than":{"value":0}},` + published + `]},` +
+		`"hiddenWhen":` + archived + `}]}]}`
+	if !equalJSON(t, got, want) {
+		t.Errorf("the section is\n%s\nnot\n%s", got, want)
+	}
+
+	picker := bound.Inputs[1]
+	if picker.Writes(halogen.OperationCreate) || !picker.Writes(halogen.OperationEdit) {
+		t.Error("the picker is written on the create page, or not on the edit page")
+	}
+	conditions, err := json.Marshal(picker.Conditions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(conditions), `"op":"and"`) || !strings.Contains(string(conditions), `"archived"`) {
+		t.Errorf("the picker's conditions are %s", conditions)
+	}
+}
+
+func TestEachConditionOfALayoutMustHold(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewCallout("Live").
+			VisibleWhen(form.Field(&s.Published).IsTrue()).
+			VisibleWhen(form.Field(&s.Words).Gt(0)).
+			HiddenWhen(form.Field(&s.Status).Eq("archived")).
+			HiddenWhen(form.Field(&s.Status).Eq("draft")))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := json.Marshal(bound.Schema.Components[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"component":"Callout","heading":"Live",` +
+		`"visibleWhen":{"op":"and","exprs":[{"op":"isTrue","field":"published"},{"op":"gt","field":"words","than":{"value":0}}]},` +
+		`"hiddenWhen":{"op":"or","exprs":[{"op":"eq","field":"status","value":"archived"},{"op":"eq","field":"status","value":"draft"}]}}`
+	if !equalJSON(t, got, want) {
+		t.Errorf("the callout is\n%s\nnot\n%s", got, want)
+	}
+}
+
+func TestAFormRefusesTwoFieldsOfOneColumnAcrossItsLayouts(t *testing.T) {
+	_, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewTabs().
+				Tab(form.NewTab("Content").Schema(form.NewTextInput(&s.Title))).
+				Tab(form.NewTab("Search").Schema(form.NewSection("Title").Schema(form.NewTextInput(&s.Title)))),
+		)
+	})
+	if err == nil || !strings.Contains(err.Error(), "the form has two fields of story's title column") {
+		t.Errorf("the error is %v", err)
+	}
+}
+
+func TestAFieldOfALayoutThatIsntAColumnNamesTheLayout(t *testing.T) {
+	var outside string
+	_, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewWizard().Step(form.NewStep("Draft").Schema(form.NewTextInput(&outside))))
+	})
+	if err == nil || !strings.HasPrefix(err.Error(), `the form's component 1: the "Draft" step's component 1: `) {
+		t.Errorf("the error is %v", err)
+	}
+}
+
+func TestTabsAndAWizardOpenAtAPositionThatTheyHave(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewTabs().ActiveTab(3).
+				Tab(form.NewTab("Content").Schema(form.NewTextInput(&s.Title))).
+				Tab(form.NewTab("Search engines").Schema(form.NewTextInput(&s.Status))),
+			form.NewWizard().StartOnStep(2).
+				Step(form.NewStep("Draft").Schema(form.NewToggle(&s.Published))).
+				Step(form.NewStep("Step 2").Schema(form.NewTextInput(&s.Words).Integer())),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tabs, wizard := bound.Schema.Components[0], bound.Schema.Components[1]
+	if _, ok := tabs.Props["activeTab"]; ok {
+		t.Errorf("the tabs open at %s, a tab they don't have", tabs.Props["activeTab"])
+	}
+	if got := string(wizard.Props["startStep"]); got != `"step-2"` {
+		t.Errorf("the wizard starts at %s", got)
+	}
+	var children []schema.Tab
+	if err := json.Unmarshal(tabs.Props["children"], &children); err != nil {
+		t.Fatal(err)
+	}
+	if children[1].Key != "search-engines" {
+		t.Errorf("the second tab's key is %q", children[1].Key)
+	}
+}
+
+func TestATabCountsARelationshipAlone(t *testing.T) {
+	_, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewTabs().Tab(form.NewTab("Words").BadgeCount(&s.Words).Schema(form.NewTextInput(&s.Title))))
+	})
+	if err == nil || !strings.Contains(err.Error(), `the "Words" tab's badge count: story.Words isn't a relationship`) {
+		t.Errorf("the error is %v", err)
+	}
+}
+
+func TestAnImageHasNoNegativeSize(t *testing.T) {
+	_, err := bindForm(t, func(*story) *form.Form {
+		return form.New(form.NewDecorativeImage("/rule.png").Width(-1))
+	})
+	if err == nil || !strings.Contains(err.Error(), "the image at /rule.png has a negative width, -1") {
+		t.Errorf("the error is %v", err)
+	}
+}
