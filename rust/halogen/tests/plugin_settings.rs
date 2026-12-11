@@ -15,7 +15,7 @@ use halogen::testing::prelude::*;
 use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget, WidgetPage, Widgets};
 use halogen::{
     Colors, Dashboard, Density, HasLabel, Icon, NavigationGroup, NavigationItem, Page, Panel, PanelId, PanelPage,
-    PanelUser, Plugin, Renderer, any_user, schema,
+    PanelUser, Plugin, Renderer, ThemeMode, any_user, schema,
 };
 use laravel::auth::{Access, Authenticatable, UserProvider};
 use laravel::embed::Embedded;
@@ -274,7 +274,7 @@ impl<U: PanelUser, P: PanelId> Plugin<U, P> for Sunset {
     }
 }
 
-/// Another theme plugin, which sets the density too.
+/// Another theme plugin, which sets the density too, and shows every page dark by default.
 #[derive(Default)]
 struct Dusk;
 
@@ -284,7 +284,7 @@ impl<U: PanelUser, P: PanelId> Plugin<U, P> for Dusk {
     type Config = ();
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
-        panel.density(Density::Comfortable)
+        panel.density(Density::Comfortable).default_theme_mode(ThemeMode::Dark)
     }
 }
 
@@ -482,6 +482,12 @@ fn a_plugin_that_sets_what_the_host_set_is_named_in_the_boot_report() {
     let report = boot_report(&panel().plugin::<Sunset>().plugin::<Dusk>());
     assert!(
         report.contains("the `dusk` plugin: it sets `density`, which the `sunset` plugin sets as well"),
+        "{report}"
+    );
+
+    let report = boot_report(&panel().force_dark_mode().plugin::<Dusk>());
+    assert!(
+        report.contains("the `dusk` plugin: it sets `default_theme_mode`, which the panel sets as well"),
         "{report}"
     );
 

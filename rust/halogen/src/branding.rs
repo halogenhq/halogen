@@ -133,6 +133,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// [`brand_logo`](Self::brand_logo) has no room.
     pub fn brand_logo_collapsed(mut self, url: impl Into<Cow<'static, str>>) -> Self {
         self.branding.logo_collapsed = Some(url.into());
+        self.checks.sets("brand_logo_collapsed");
         self
     }
 
@@ -140,6 +141,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// `/apple-touch-icon.png`, a 180 px square PNG.
     pub fn touch_icon(mut self, url: impl Into<Cow<'static, str>>) -> Self {
         self.branding.touch_icon = Some(url.into());
+        self.checks.sets("touch_icon");
         self
     }
 
@@ -148,6 +150,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// the panel installs as an app of its own.
     pub fn manifest(mut self) -> Self {
         self.branding.has_manifest = true;
+        self.checks.sets("manifest");
         self
     }
 
@@ -155,6 +158,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// dark mode: `ThemeColor::new("#f8f9fb").dark("#0d0e11")`, the page's own.
     pub fn theme_color(mut self, color: impl Into<ThemeColor>) -> Self {
         self.branding.theme.color = Some(color.into());
+        self.checks.sets("theme_color");
         self
     }
 
@@ -162,6 +166,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// follows the system's color scheme, unless set, as Filament's `defaultThemeMode`.
     pub fn default_theme_mode(mut self, mode: ThemeMode) -> Self {
         self.branding.theme.default_mode = mode;
+        self.checks.sets("default_theme_mode");
         self
     }
 
@@ -169,6 +174,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     pub fn without_dark_mode(mut self) -> Self {
         self.branding.theme.default_mode = ThemeMode::Light;
         self.branding.theme.has_switcher = false;
+        self.checks.sets("default_theme_mode");
         self
     }
 
@@ -177,6 +183,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     pub fn force_dark_mode(mut self) -> Self {
         self.branding.theme.default_mode = ThemeMode::Dark;
         self.branding.theme.has_switcher = false;
+        self.checks.sets("default_theme_mode");
         self
     }
 
@@ -184,6 +191,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// [`default_theme_mode`](Self::default_theme_mode), whatever a user chose before.
     pub fn without_theme_switcher(mut self) -> Self {
         self.branding.theme.has_switcher = false;
+        self.checks.sets("theme_switcher");
         self
     }
 
@@ -191,6 +199,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// `Font::new("Lexend").url("/fonts/lexend.css")`.
     pub fn font(mut self, font: Font) -> Self {
         self.branding.fonts.sans = Some(font);
+        self.checks.sets("font");
         self
     }
 
@@ -198,6 +207,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// `monoFont`.
     pub fn mono_font(mut self, font: Font) -> Self {
         self.branding.fonts.mono = Some(font);
+        self.checks.sets("mono_font");
         self
     }
 
@@ -205,6 +215,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// `serifFont`.
     pub fn serif_font(mut self, font: Font) -> Self {
         self.branding.fonts.serif = Some(font);
+        self.checks.sets("serif_font");
         self
     }
 }
