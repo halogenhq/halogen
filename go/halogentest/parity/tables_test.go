@@ -2,9 +2,14 @@ package parity
 
 import (
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"maps"
 	"testing"
 
+	"go.laravel.com/pagination"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/internal/bind"
@@ -14,10 +19,11 @@ import (
 
 func init() {
 	maps.Copy(declarations, halogentest.Declarations{
-		"tables/text-column":    textColumn,
-		"tables/icon-column":    iconColumn,
-		"tables/column-details": columnDetails,
-		"tables/filters":        filters,
+		"tables/text-column":      textColumn,
+		"tables/icon-column":      iconColumn,
+		"tables/column-details":   columnDetails,
+		"tables/filters":          filters,
+		"tables/table-pagination": tablePagination,
 	})
 }
 
@@ -201,4 +207,52 @@ func iconColumn(t testing.TB) []any {
 		posts,
 		role("columnheader", "Published"), role("columnheader", "Featured"), role("columnheader", "Status"),
 	)}
+}
+
+// onPage puts listed on page of a list of total posts, ten to a page, as
+// the paginator of the page's props, without its records.
+func onPage(t testing.TB, listed map[string]any, page, total int) map[string]any {
+	t.Helper()
+	var records []jsontext.Value
+	if err := json.Unmarshal(posts, &records); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(pagination.New(records, total, pagination.Page{Number: page, Size: 10}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paginator map[string]any
+	if err := json.Unmarshal(encoded, &paginator); err != nil {
+		t.Fatal(err)
+	}
+	delete(paginator, "data")
+
+	return withProps(listed, map[string]any{"paginator": paginator})
+}
+
+func tablePagination(t testing.TB) []any {
+	titled := func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }
+
+	return []any{
+		onPage(t, listCase(t, "links to the first and last pages, and a field that goes to a typed page",
+			func(p *post) *table.Table { return titled(p).ExtremePaginationLinks() }, posts,
+			roleNamed("button", "table.pagination.first"),
+			roleNamed("button", "table.pagination.last"),
+			roleNamed("spinbutton", "table.pagination.jump"),
+		), 15, 300),
+		clicking(listCase(t, "a page size of every record a selection holds",
+			func(p *post) *table.Table { return titled(p).Paginated(10, 25).AllPaginationPageOption() }, posts,
+			roleNamed("option", "table.pagination.all"),
+		), roleNamed("combobox", "table.pagination.per_page")),
+		onPage(t, clicking(actionsCase(t, "every matching record selected but one",
+			func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
+				return r.RecordActions().ToolbarActions(action.NewBulkAction(PublishSelected{}))
+			}, posts,
+			map[string]any{"text": map[string]any{"message": "table.selection.all_matching_except", "replace": map[string]any{"count": "119", "records": "120 posts"}}},
+		),
+			roleNamed("checkbox", "table.selection.select_page"),
+			map[string]any{"role": "button", "name": map[string]any{"message": "table.selection.select_all", "replace": map[string]any{"records": "120 posts"}}},
+			roleNamed("checkbox", "table.selection.select_row"),
+		), 1, 120),
+	}
 }

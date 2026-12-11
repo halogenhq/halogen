@@ -138,11 +138,6 @@
         },
         {
             "language": "go",
-            "declaration": "tables/table-pagination",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "tables/saved-views",
             "phase": "P70"
         },
