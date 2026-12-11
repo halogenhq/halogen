@@ -84,6 +84,7 @@ cases! {
     lists_filters => "lists/filters",
     lists_query_filters => "lists/query-filters",
     lists_tab_counts => "lists/tab-counts",
+    lists_cursor => "lists/cursor",
     writes_create => "writes/create",
     writes_validation => "writes/validation",
     writes_edit => "writes/edit",

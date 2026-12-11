@@ -1,0 +1,68 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A list that pages by cursor sends ten records a page and the cursor of the next while there is one, under the namespace of its relation manager: the editor's Reviews hold more than ten posts, so the first page has a next cursor and no previous one, and a search of the Reviews for the six reviewed posts “in practice” fits one page, with no next cursor.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/2/edit", "query": { "relation": "reviewed_posts" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:reviewed_posts": {
+                        "records": {
+                            "data": [
+                                { "id": 1, "$etc": true },
+                                { "id": 4, "$etc": true },
+                                { "id": 6, "$etc": true },
+                                { "id": 8, "$etc": true },
+                                { "id": 9, "$etc": true },
+                                { "id": 12, "$etc": true },
+                                { "id": 14, "$etc": true },
+                                { "id": 16, "$etc": true },
+                                { "id": 17, "$etc": true },
+                                { "id": 20, "$etc": true }
+                            ],
+                            "per_page": 10,
+                            "next_cursor": "$any",
+                            "prev_cursor": null,
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/2/edit",
+                "query": { "relation": "reviewed_posts", "reviewed_posts[search]": "in practice" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:reviewed_posts": {
+                        "records": {
+                            "data": [
+                                { "id": 1, "title": "Rust 1.92 in practice", "$etc": true },
+                                { "id": 4, "title": "PostgreSQL 18 in practice", "$etc": true },
+                                { "id": 6, "title": "WebAssembly components in practice", "$etc": true },
+                                { "id": 8, "title": "Accessible forms in practice", "$etc": true },
+                                { "id": 9, "title": "Property-based testing in practice", "$etc": true },
+                                { "id": 12, "title": "Open-source funding in practice", "$etc": true }
+                            ],
+                            "next_cursor": null,
+                            "prev_cursor": null,
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}
