@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/model"
@@ -15,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -277,56 +279,126 @@ func (f *QueryFilter) bind(*bind.Probe) (schema.Filter, bind.Filter, error) {
 }
 
 // decodeInput returns the input I that value's fields decode to, each
-// field's text read as its field's type takes it, once inputs' rules pass
-// on it, and false when value holds no fields, or fields that don't decode
-// or fail the rules.
+// field's value, its text, its list or its own fields, read as its field's
+// wire type takes it, once inputs' rules pass on it, and false when value
+// holds no fields, or fields that don't decode or fail the rules.
 func decodeInput[I any](ctx context.Context, inputs []bind.Input, value schema.FilterValue) (any, bool, error) {
 	if value.Fields == nil {
 		return nil, false, nil
 	}
 	values := map[string]any{}
 	for _, input := range inputs {
-		text := value.Fields[input.Field.Column].Value
-		if text == "" {
+		sent, ok := value.Fields[input.Field.Column]
+		if !ok {
 			continue
 		}
-		decoded, ok := decode(text, input.Field.Type)
+		decoded, ok := filterJSON(sent, input.WireType())
 		if !ok {
 			return nil, false, nil
 		}
-		values[input.Field.Column] = decoded
+		if decoded != nil {
+			values[input.Field.Column] = decoded
+		}
 	}
 	encoded, err := json.Marshal(values)
 	if err != nil {
 		return nil, false, err
 	}
-	input := new(I)
-	if json.Unmarshal(encoded, input, json.RejectUnknownMembers(false)) != nil {
+	wire := validate.Wire(inputs, schema.OperationCreate)
+	if json.Unmarshal(encoded, wire.Interface(), json.RejectUnknownMembers(false)) != nil {
 		return nil, false, nil
 	}
-	target := reflect.ValueOf(input)
 	rules := make([]validation.FieldRules, 0, len(inputs))
-	for _, field := range inputs {
-		rules = append(rules, inputRules{field: field.Field.In(target), rules: field.RulesOn(schema.OperationCreate, false), label: field.Attribute})
+	for i, field := range inputs {
+		rules = append(rules, validate.Field{Ptr: wire.Elem().Field(i).Addr().Interface(), Rules: field.RulesOn(schema.OperationCreate, false), Label: field.Attribute})
 	}
-	failures, err := validation.Validate(ctx, input, rules...)
+	failures, err := validation.Validator{}.Validate(ctx, validation.Input{Target: wire.Interface(), Fields: rules})
 	if err != nil || len(failures) > 0 {
 		return nil, false, err
+	}
+	input := new(I)
+	target := reflect.ValueOf(input).Elem()
+	for i, field := range inputs {
+		if _, ok := values[field.Field.Column]; !ok {
+			continue
+		}
+		column := target.FieldByIndex(field.Field.Index)
+		if field.Dehydrate == nil {
+			column.Set(wire.Elem().Field(i))
+			continue
+		}
+		if err := field.Dehydrate(wire.Elem().Field(i), column); err != nil {
+			return nil, false, err
+		}
 	}
 
 	return input, true, nil
 }
 
-// inputRules are the rules of a filter form's field over its input.
-type inputRules struct {
-	field any
-	rules []validation.Rule
-	label string
+// filterJSON returns a field's value in a filter's form as the JSON of t,
+// the type that the field binds: each item of a list, each field of a
+// struct or a map, or its text, or nil when it holds nothing, and false
+// when it doesn't decode.
+func filterJSON(value schema.FilterValue, t reflect.Type) (any, bool) {
+	for t != nil && t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	switch {
+	case t != nil && (t.Kind() == reflect.Slice || t.Kind() == reflect.Array):
+		items := value.Values
+		if items == nil && value.Value != "" {
+			items = []string{value.Value}
+		}
+		if items == nil {
+			return nil, true
+		}
+		list := make([]any, 0, len(items))
+		for _, item := range items {
+			decoded, ok := decode(item, t.Elem())
+			if !ok {
+				return nil, false
+			}
+			list = append(list, decoded)
+		}
+		return list, true
+	case value.Fields != nil:
+		fields := map[string]any{}
+		for key, field := range value.Fields {
+			decoded, ok := filterJSON(field, memberType(t, key))
+			if !ok {
+				return nil, false
+			}
+			if decoded != nil {
+				fields[key] = decoded
+			}
+		}
+		return fields, true
+	case value.Value == "":
+		return nil, true
+	}
+
+	return decode(value.Value, t)
 }
 
-// FieldSpec returns the field's pointer, rules and label.
-func (r inputRules) FieldSpec() (ptr any, rules []validation.Rule, label, invalid string) {
-	return r.field, r.rules, r.label, ""
+// memberType returns the type of t's member key: a map's values', or the
+// struct field's that JSON names key, or nil when t has none.
+func memberType(t reflect.Type, key string) reflect.Type {
+	switch {
+	case t == nil:
+		return nil
+	case t.Kind() == reflect.Map:
+		return t.Elem()
+	case t.Kind() != reflect.Struct:
+		return nil
+	}
+	for field := range t.Fields() {
+		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		if name == key || (name == "" && field.Name == key) {
+			return field.Type
+		}
+	}
+
+	return nil
 }
 
 // Indicator is a chip above the list that says what a query filter with a

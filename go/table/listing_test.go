@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/form"
@@ -159,6 +160,10 @@ type span struct {
 
 type staff struct{}
 
+func (staff) AuthIdentifier() string    { return "1" }
+func (staff) AuthPassword() string      { return "" }
+func (staff) AuthRememberToken() string { return "" }
+
 func TestAQueryFilterNarrowsTheListByItsFormsInput(t *testing.T) {
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(table.NewTextColumn(&s.Title)).Filters(
@@ -217,6 +222,48 @@ func TestAQueryFilterNarrowsTheListByItsFormsInput(t *testing.T) {
 	}
 	if mine.Query == nil || mine.Query.User != reflect.TypeFor[staff]() || mine.Query.Model != reflect.TypeFor[story]() {
 		t.Errorf("the mine filter's query is %+v", mine.Query)
+	}
+}
+
+// pick is the input of a query filter's form whose fields hold lists.
+type pick struct {
+	Stages []string `json:"stages"`
+	Topics string   `json:"topics"`
+}
+
+func TestAQueryFilterReadsTheListsThatItsFieldsHold(t *testing.T) {
+	var got pick
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).Filters(
+			table.NewQueryFilter("picked").
+				Schema(func(i *pick) *form.Form {
+					return form.New(
+						form.NewSelect(&i.Stages).Options(form.Option("draft", "Draft"), form.Option("ready", "Ready")).Multiple(),
+						form.NewSeparatedTagsInput(&i.Topics, ","),
+					)
+				}).
+				QueryWithFunc(func(query *model.Builder[story], _ *staff, i *pick) *model.Builder[story] {
+					got = *i
+					return query
+				}),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	value := schema.FilterValue{Fields: map[string]schema.FilterValue{
+		"stages": {Values: []string{"draft", "ready"}},
+		"topics": {Values: []string{"go", "rust"}},
+	}}
+	constraints, err := bound.Filters[0].Constrain(context.Background(), value)
+	if err != nil || len(constraints) != 1 || constraints[0].Op != bind.ConstraintScope {
+		t.Fatalf("the filter keeps %+v (%v)", constraints, err)
+	}
+	if _, err := constraints[0].Scope(auth.WithUser(context.Background(), &staff{}), model.Query[story]()); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got.Stages, []string{"draft", "ready"}) || got.Topics != "go,rust" {
+		t.Errorf("the query reads %+v", got)
 	}
 }
 
