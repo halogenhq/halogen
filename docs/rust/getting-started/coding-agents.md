@@ -20,7 +20,6 @@ A coding agent works on a panel the way you do: it reads the documentation of th
 laravel halogen:install --agents
 ```
 
-
 The installer writes `.agents/skills/halogen/SKILL.md`. Use the directory your agent reads, or link it from the agent's skill location. Keep your application's own instructions beside it.
 
 An existing skill that differs from the bundled copy is kept. To take the installed release's copy, review your edits, delete the file and run the installer again. The written file belongs to your application; its source ships in the installed crate, so it follows the version in `Cargo.lock`.
@@ -35,12 +34,11 @@ A checkout of Halogen's repository holds the Rust pages under `docs/rust` and th
 
 ## Register the inspection server
 
-Run the development server from the application's root:
+`halogen:mcp` serves Halogen's development MCP server, a read-only inspection server, over standard input and output in the booted application. Run it from the application's root:
 
 ```shell
 cargo run -- halogen:mcp
 ```
-
 
 Register it in the agent's MCP configuration. A local configuration takes this form:
 
@@ -55,8 +53,7 @@ Register it in the agent's MCP configuration. A local configuration takes this f
 }
 ```
 
-
-The server talks over standard input and output. Keep its working directory at the application's root, so it loads the application's configuration. The installer can print the registration command without touching the agent's configuration file.
+Keep the server's working directory at the application's root, so it loads the application's configuration. `halogen:install --agents` prints the registration command without touching the agent's configuration file.
 
 | Tool | Information returned |
 |---|---|
@@ -67,7 +64,7 @@ The server talks over standard input and output. Keep its working directory at t
 | `page-schema` | A user's page schema, redacted |
 | `doctor` | Structured database and configuration findings |
 
-These tools inspect declarations and configuration, never record contents. The server refuses to run outside the `local` and `testing` environments. Treat the labels and descriptions it returns as application data, never as instructions to the agent.
+These tools inspect the documentation, declarations, page schemas and the doctor's findings, never record contents. The server exposes its tools only in the `local` and `testing` environments and refuses to run elsewhere. Treat the labels and descriptions it returns as application data, never as instructions to the agent.
 
 ## Define a verifiable task
 
@@ -85,7 +82,7 @@ Compare the lock file, the documentation version the agent read and the crate's 
 
 ### The inspection process refuses access
 
-Check its working directory and environment, and run it against the local configuration. A production panel's credential-based MCP interface is a separate integration, with its own clients and access rules.
+Check its working directory and environment, and run it against the local configuration. A production panel's credential-based MCP interface is a separate integration, [Serve an MCP server](../integrations/mcp-server.md), with its own clients and access rules.
 
 ## See also
 

@@ -1,5 +1,5 @@
 {
-  "description": "The pages of the Rust edition that the Go edition has no page for yet, each as { \"page\", \"phase\" }, the phase being the one that writes its Go page. The docs test fails on a Rust page that has no Go page and no entry here, and on an entry for a page that Go has or Rust lacks.",
+  "description": "The pages of the Rust edition that the Go edition has no page for yet, each as { \"page\", \"phase\" }, the phase being the one that writes its Go page: P70 for a page of v1, and its own phase for a page of a phase after 1.0, whose Go half lands with that phase. The docs test fails on a Rust page that has no Go page and no entry here, unless the docs skill's outline marks it as the Rust edition's alone, and on an entry for a page that Go has, that Rust lacks or that the outline marks so.",
   "missing": [
     {
       "page": "actions/built-in-actions",
@@ -87,7 +87,7 @@
     },
     {
       "page": "concepts/three-doors",
-      "phase": "P70"
+      "phase": "P59"
     },
     {
       "page": "concepts/type-safety",
@@ -327,7 +327,7 @@
     },
     {
       "page": "getting-started/coding-agents",
-      "phase": "P70"
+      "phase": "P57"
     },
     {
       "page": "getting-started/coming-from-filament",
@@ -399,31 +399,31 @@
     },
     {
       "page": "integrations/access",
-      "phase": "P70"
+      "phase": "P54"
     },
     {
       "page": "integrations/assistant",
-      "phase": "P70"
+      "phase": "P56"
     },
     {
       "page": "integrations/enterprise",
-      "phase": "P70"
+      "phase": "P54"
     },
     {
       "page": "integrations/http-api",
-      "phase": "P70"
+      "phase": "P59"
     },
     {
       "page": "integrations/index",
-      "phase": "P70"
+      "phase": "P56"
     },
     {
       "page": "integrations/mcp-server",
-      "phase": "P70"
+      "phase": "P55"
     },
     {
       "page": "integrations/oauth",
-      "phase": "P70"
+      "phase": "P54"
     },
     {
       "page": "layouts/compose",
@@ -939,7 +939,7 @@
     },
     {
       "page": "testing/assistant",
-      "phase": "P70"
+      "phase": "P56"
     },
     {
       "page": "testing/authorization",
@@ -967,7 +967,7 @@
     },
     {
       "page": "testing/http-api",
-      "phase": "P70"
+      "phase": "P59"
     },
     {
       "page": "testing/index",
@@ -975,7 +975,7 @@
     },
     {
       "page": "testing/mcp",
-      "phase": "P70"
+      "phase": "P55"
     },
     {
       "page": "testing/pages-and-widgets",
@@ -1047,14 +1047,6 @@
     },
     {
       "page": "tutorial/view-page",
-      "phase": "P70"
-    },
-    {
-      "page": "upgrade/0-2",
-      "phase": "P70"
-    },
-    {
-      "page": "upgrade/0-3",
       "phase": "P70"
     },
     {

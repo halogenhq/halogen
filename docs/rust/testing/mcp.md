@@ -17,7 +17,7 @@ Test credential boundaries and tool results as the user who grants access. Confi
 
 Register `access_tokens::<AccessToken>()` before using `access_token(&user)`. Configure scopes, resource restrictions, name and lifetime, then create the credential. The helper bypasses profile password confirmation. Its default grants Read over every resource for the longest panel token lifetime.
 
-Test missing, expired and revoked credentials (`401`), refused origins and panel users (`403`), and session-only requests. Shop’s authenticated transport returns `501`. The access profile and security events expose creation and revocation without token secrets.
+Test missing, expired and revoked credentials (`401`), refused origins and panel users (`403`), and session-only requests. Shop’s authenticated transport returns `501`. The access profile and the [token events](../integrations/access.md#follow-token-and-client-events) expose creation and revocation without token secrets.
 
 ```rust,no_run,test_harness {title="tests/ai_access.rs"}
 use app::admin::pages::ProfilePage;
@@ -113,6 +113,15 @@ async fn an_ai_client_ships_an_open_order(app: Application) -> laravel::Result<(
 | `assert_input_required()` | Confirmation for deletion or a confirming or destructive action |
 | `tools().assert_listed([..])`, `assert_not_listed([..])` | Tools available to the credential |
 | `assert_task_started::<A>()` | A queued-action task under `queue::fake()` |
+
+## Helpers
+
+Credential helpers ship with AI access; the MCP client follows the server's declaration. Both start from `app.halogen()`, beside the [testing helpers and assertions](reference.md) of the rest of the panel.
+
+| Helper | Does |
+|---|---|
+| [`app.halogen().access_token(&user)`](#create-an-access-token) | Creates a personal access token with `scopes`, `only::<R>()` and `expires_in`, and returns its plain text |
+| [`app.halogen().mcp(&user).scopes(..)`](#call-the-mcp-servers-tools) | A client over the panel's MCP server, with `tool`, `tools`, `accept` and `decline` |
 
 ## See also
 

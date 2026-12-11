@@ -1,13 +1,13 @@
 ---
 title: "Provide a profile and account page"
-description: Provide a typed profile form with password updates, second-factor management and optional client-access controls.
+description: Provide a typed profile form with account details, password updates and second-factor management.
 type: how-to
 related:
   - users-and-access/email-change
   - users-and-access/mfa
   - pages/schema-pages
-  - integrations/access
   - panels/user-menu
+  - testing/accounts
 prerequisites:
   - pages/schema-pages
 filament: profile
@@ -21,11 +21,11 @@ Give each user one account page for details, password changes and enrolled facto
 cargo run -- make:halogen-page Profile --profile
 ```
 
-Shop's profile collects account details and requests verification when the email changes:
+This profile collects the account details and asks for verification when the email changes:
 
 ```rust,standalone_crate {title="src/admin/pages/profile.rs"}
 # use app::*;
-use halogen::form::{AiAccess, Form, TextInput};
+use halogen::form::{Form, TextInput};
 use halogen::json::{Map, Value};
 use halogen::{ActionResult, Input};
 use laravel::validation::{DatabaseRules, Rule, Rules};
@@ -58,7 +58,6 @@ impl ProfilePage {
                 .password()
                 .current_password()
                 .hint("Needed to change your email address."),
-            AiAccess::new(),
         ))
     }
 
@@ -94,7 +93,7 @@ impl ProfilePage {
 # fn main() {}
 ```
 
-Register the profile and email-change flow:
+Register the profile and the email-change flow:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -112,11 +111,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`profile::<ProfilePage>()` places the page in the user menu rather than the sidebar. Its URL is `/admin/profile`, or under the selected tenant. The default menu icon is `CircleUser`; the page's label and icon may override it.
+`profile::<ProfilePage>()` places the page in the user menu rather than the sidebar. Its URL is `/admin/profile`, or under the selected tenant. The default menu icon is `CircleUser`; the page's label and icon may override it. The same page can list the user's AI clients and personal access tokens, which [Give clients scoped access](../integrations/access.md#let-users-create-tokens) adds to it.
 
 ## Save details through typed input
 
-`mount` reads the authenticated user; `submit` receives that user and validated input. Add any extra attribute to the data type, form, mount and update together.
+`mount` reads the authenticated user; `submit` receives that user and validated input. Add any extra attribute to the data type, form, mount and update together. Keep stored secrets out of the data type, since its values reach the browser.
 
 `current_password()` validates a supplied password with the shared five-checks-per-minute user budget. Require a value explicitly when the email changes. `request_email_change` leaves the original address stored until verification completes.
 
@@ -132,38 +131,9 @@ The MFA section lists configured providers and enrollment state. Authenticator s
 
 A panel offering MFA requires a profile at boot. [Configure multi-factor authentication](mfa.md) covers storage, enrollment requirements and challenge limits.
 
-## Manage AI access
-
-Place `AiAccess` among profile components:
-
-```rust,standalone_crate {title="src/admin/pages/profile.rs"}
-# use app::*;
-# use app::admin::pages::Profile;
-use halogen::form::AiAccess;
-use halogen::form::{Form, TextInput};
-
-fn components(form: Form<Profile>) -> Form<Profile> {
-    form.components((
-        TextInput::new(Profile::name).required().max_length(255),
-        TextInput::new(Profile::email)
-            .email()
-            .required()
-            .max_length(255),
-        AiAccess::new(),
-    ))
-}
-# fn main() {}
-```
-
-A registered token store supplies personal tokens; the OAuth store supplies connected clients. Tokens show creation, last-use and expiry information and a revocation control. Creation requires recent identity confirmation and displays the token once.
-
-The dialog restricts grants to resources and scopes the user may access. Expiry is required, with 7, 30 or 90 day choices bounded by `Mcp::max_token_lifetime`; the default maximum is 90 days. A grant narrows user access and cannot expand it.
-
-On another user's record, `revoke_ai_access` controls viewing and revocation. Keep storage secrets out of serialized profile values.
-
-
 ## See also
 
 - Explanation: [Users and access](index.md)
-- How-to: [Give clients access](../integrations/access.md)
+- How-to: [Verify email changes](email-change.md)
+- How-to: [Configure multi-factor authentication](mfa.md)
 - Testing: [Test account flows](../testing/accounts.md)
