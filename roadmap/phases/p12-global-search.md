@@ -19,14 +19,14 @@
 
 **Result URLs and authorization**
 - A record becomes a result only if the policy lets the user `view` or `update` it, checked per record after the query, as the list's row abilities are. Its URL is the View page when the resource has `view = true` and `view` allows, else the Edit page when `update` allows; `global_search_result_url` may replace that URL but never admits a record the policy would drop. A custom URL is relative or `http(s)`, as P22's `Table::record_url`.
-- A searchable column that is a table column with a `visible_to` ability is searched only for users who pass it. Otherwise a search on a hidden column, such as a writer's fee, would tell its value through which records match.
+- A searchable column that is a table column with a `visible_for` ability is searched only for users who pass it. Otherwise a search on a hidden column, such as a writer's fee, would tell its value through which records match.
 - Results carry only the title, the details the host returns, the URL and the actions' labels and URLs: no projected row (D11). `UrlAction` URLs keep P8's scheme allow-list.
 - Each resource searches as its table does: P24's term splitting (`Table::search_terms`, quoted phrases kept) and, when P40 is merged, the table's `SearchMode` over the global columns, so a full-text table searches globally by relevance.
 
 **Acceptance**
 - An author's search for a word in another author's post title returns no post, and a contributor's result for their own post links to its Edit page, never to the View page their policy denies (feature tests).
 - A user without `view_any` on Subscribers gets no Subscribers group, and its query never runs (feature test with a query log).
-- A search on a `visible_to` column matches only for a user who may see that column (feature test).
+- A search on a `visible_for` column matches only for a user who may see that column (feature test).
 - A `global_search_result_url` that returns a `javascript:` URL drops that result and reports it through `laravel::report`; one on a record the user can't `view` or `update` doesn't add it (unit and feature tests).
 - The 61st search in a minute is a `429`, and the palette shows the throttled state.
 - `globally_searchable_attributes = [Post::nope]` and a has-many relation in the list fail to compile (trybuild).

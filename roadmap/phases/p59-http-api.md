@@ -28,7 +28,7 @@
 
 **T59.2 notes**
 - **Opt-in, reads included.** `Resource::api() -> ApiAccess<Self>` is `ApiAccess::none()` by default; `.read()`, `.create()`, `.update()`, `.delete()`, `.action::<A>()`, `.bulk_action::<A>()`, `.relation_manager::<M>()` and `.without_fields([..])` over typed columns open it. MCP's default is read under the policies (D49), but an API route has no per-client consent, so the API opens nothing by default.
-- **Representation.** A record's representation defaults to the View page's projection (D11) for one record and the table's for a list, narrowed by `visible_to` and `without_fields`. `.representation::<R>()` replaces it with a host type, `R: Serialize + JsonSchema` built from the record, and `.input::<I>()` replaces the form's input for writes with `I: Input` and `Into` the form's state, so the API takes a simpler or stabler shape than the form without changing it (S-IX-03).
+- **Representation.** A record's representation defaults to the View page's projection (D11) for one record and the table's for a list, narrowed by `visible_for` and `without_fields`. `.representation::<R>()` replaces it with a host type, `R: Serialize + JsonSchema` built from the record, and `.input::<I>()` replaces the form's input for writes with `I: Input` and `Into` the form's state, so the API takes a simpler or stabler shape than the form without changing it (S-IX-03).
 - **No UI needed.** A resource in an API-only panel declares its representation and input this way and needs no form or table (S-IX-04); its policy and `scope` stay the resource's.
 
 **T59.3 notes**

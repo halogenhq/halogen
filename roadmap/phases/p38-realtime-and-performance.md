@@ -39,7 +39,7 @@
 
 **T38.7 notes**
 - **Live record forms (S-CA-01, S-CA-05, S-CA-06).** When `RecordsChanged` arrives for the record an open form edits, the form reloads its `record` prop alone, so the user's projection and policy still run on the server, and merges field by field against the values it loaded: an untouched field takes the saved value; a field the user changed keeps their value and shows who saved it, with T22.4's per-field choice; input typed while the reload is in flight is kept, because the merge compares with the snapshot taken when the reload began. The form adopts the new version only when no changed field conflicts, so a save before the user resolves a conflict still meets T22.4's `409`. T38.3's banner remains for a form whose record was deleted.
-- **Field focus (S-CA-03).** On the record's presence channel (T38.3), a form sends a client event (Reverb's whisper over the Pusher protocol, `LR/docs/websockets.md`) with the focused field's path and never its value; the others see the user's avatar on that field until blur, leave or a timeout. A field behind `visible_to` or `visible_when` sends no event, so the indicator never tells a user about a field they can't see. Without client events allowed, focus indicators are off and the rest works.
+- **Field focus (S-CA-03).** On the record's presence channel (T38.3), a form sends a client event (Reverb's whisper over the Pusher protocol, `LR/docs/websockets.md`) with the focused field's path and never its value; the others see the user's avatar on that field until blur, leave or a timeout. A field behind `visible_for` or `visible_when` sends no event, so the indicator never tells a user about a field they can't see. Without client events allowed, focus indicators are off and the rest works.
 - **Live stats and badges (S-CA-01).** A stats widget or a navigation badge over a resource that broadcasts reloads its own prop on `RecordsChanged` for that resource, throttled, keeping the widget's filters and the page's input, in place of polling; `.poll(..)` stays for data that doesn't come from a resource.
 - **Test kit (D35).** `halogen::testing` asserts that a save broadcasts to the record's channel and that a focus payload carries no value.
 - **Demo.** Two editors on one post: one saves the excerpt while the other edits the title, whose untouched excerpt updates and whose title stays; each sees the other's avatar on the field they're in. The Comments badge and the dashboard's pending comments follow new comments live.
@@ -67,5 +67,5 @@
 
 **Acceptance of the D55 additions**
 - When another editor saves a post, an untouched field shows the saved value, a field edited locally keeps it with the conflict marker, and text typed during the reload is not lost (E2E with two browsers and a delayed response).
-- A focus event carries a field path and no value, and a `visible_to` field sends none (unit test of the payload, E2E).
+- A focus event carries a field path and no value, and a `visible_for` field sends none (unit test of the payload, E2E).
 - The Comments badge updates on a new comment without polling (E2E).
