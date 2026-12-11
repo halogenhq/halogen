@@ -55,7 +55,8 @@ test('the focus stays clear of the sticky layers', async ({ page }) => {
     await walk(page, 40, 'Shift+Tab');
 
     const links = page.getByRole('navigation', { name: 'Contents' });
-    const toolbar = page.getByRole('toolbar').first();
+    // The Tags input, a toolbar of its chips, comes first in the form.
+    const toolbar = page.getByRole('toolbar', { name: 'Formatting of Content' });
     await toolbar.scrollIntoViewIfNeeded();
     await page.mouse.wheel(0, 600);
     const [nav, bar] = [await links.boundingBox(), await toolbar.boundingBox()];
