@@ -1,0 +1,37 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Precognition validates the fields that `Precognition-Validate-Only` names, as the browser asks about a slug before the name is typed, and writes nothing: a taken slug answers 422 with its error alone, a free one 204.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories",
+                "headers": { "precognition": "true", "precognition-validate-only": "slug" },
+                "json": { "name": "", "slug": "news" }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "precognition": "true" },
+                "json": { "message": "$any", "errors": { "slug": ["The slug has already been taken."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories",
+                "headers": { "precognition": "true", "precognition-validate-only": "slug" },
+                "json": { "name": "", "slug": "guides" }
+            },
+            "response": { "status": 204, "headers": { "precognition": "true", "precognition-success": "true" } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "data": ["$any", "$any", "$any", "$any", "$any", "$any", "$any"], "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

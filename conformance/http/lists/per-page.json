@@ -1,0 +1,29 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "`per_page` picks one of the list's page sizes; a size that the list doesn't offer falls back to its default.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "query": { "per_page": "25" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": { "per_page": 25, "last_page": 1, "from": 1, "to": 12, "total": 12, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "query": { "per_page": "7" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": { "per_page": 10, "last_page": 2, "from": 1, "to": 10, "total": 12, "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

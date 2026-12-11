@@ -1,0 +1,75 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin lists the products' tags and creates one in the list's modal; the staff read them and create none.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/tags"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/tags",
+                "persona": "staff",
+                "inertia": true,
+                "from": "/admin/tags",
+                "json": {
+                    "name": "Sale",
+                    "slug": "sale"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/tags"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/tags",
+                "persona": "staff"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "Only an admin changes the catalog."
+                        }
+                    ]
+                },
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/tags",
+                "inertia": true,
+                "from": "/admin/tags",
+                "json": {
+                    "name": "Sale",
+                    "slug": "sale"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/tags"
+            }
+        }
+    ]
+}

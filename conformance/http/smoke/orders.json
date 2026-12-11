@@ -1,0 +1,86 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin walks the orders through their list, pages and delete; the staff, who run the orders, never delete one.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/orders"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 320,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/orders/create"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/orders/10001/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/orders/10001/actions/delete",
+                "persona": "staff",
+                "json": {}
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/orders/10001/actions/delete",
+                "json": {},
+                "inertia": true,
+                "from": "/admin/orders/10001/edit"
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/orders"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/orders/10001/edit"
+            },
+            "response": {
+                "status": 404
+            }
+        }
+    ]
+}

@@ -1,0 +1,86 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin walks the catalog's products through their list, pages and delete; the staff read them and delete none.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/products"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 18,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/products/create"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/products/linen-apron/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/products/linen-apron/actions/delete",
+                "persona": "staff",
+                "json": {}
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/products/linen-apron/actions/delete",
+                "json": {},
+                "inertia": true,
+                "from": "/admin/products/linen-apron/edit"
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/products"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/products/linen-apron/edit"
+            },
+            "response": {
+                "status": 404
+            }
+        }
+    ]
+}

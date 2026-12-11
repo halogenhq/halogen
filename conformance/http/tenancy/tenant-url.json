@@ -1,0 +1,23 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A title's pages live under its slug: a writer of The Forge alone finds The Anvil's as a title that doesn't exist, and The Anvil's own post under The Forge's URL as no post at all, while the section editor who serves both titles lists The Anvil's posts under its slug.",
+    "persona": "author",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/anvil/posts" },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/61/edit" },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/anvil/posts", "persona": "editor" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 6, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

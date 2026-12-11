@@ -1,0 +1,86 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin walks the customers through their list, pages and delete; the staff never delete one.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/customers"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 60,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/customers/create"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/customers/60/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/customers/60/actions/delete",
+                "persona": "staff",
+                "json": {}
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/customers/60/actions/delete",
+                "json": {},
+                "inertia": true,
+                "from": "/admin/customers/60/edit"
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/customers"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/customers/60/edit"
+            },
+            "response": {
+                "status": 404
+            }
+        }
+    ]
+}

@@ -1,0 +1,51 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A staff member without a second factor logs in through the panel's form: a wrong password goes back to the form with the error on the email, the right one opens the panel at its home, the title the member works for.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/login" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/Login",
+                "props": { "url": "http://localhost/admin/login", "form": "$any", "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "inertia": true,
+                "from": "/admin/login",
+                "json": { "email": "author@example.com", "password": "wrong", "remember": false }
+            },
+            "response": { "status": 302, "redirect": "/admin/login" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/login", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/Login",
+                "errors": { "email": "These credentials do not match our records." },
+                "props": { "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "inertia": true,
+                "from": "/admin/login",
+                "json": { "email": "author@example.com", "password": "password", "remember": false }
+            },
+            "response": { "status": 302, "redirect": "/admin" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin", "inertia": true, "followRedirects": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": { "auth": { "user": { "name": "An Pham (Author)", "$etc": true } }, "$etc": true }
+            }
+        }
+    ]
+}

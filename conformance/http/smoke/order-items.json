@@ -1,0 +1,62 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "One of the staff, who keep the orders' lines, walks a line through its list, pages and delete.",
+    "persona": "staff",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/order-items"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/order-items/create"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/order-items/1/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/order-items/1/actions/delete",
+                "json": {},
+                "inertia": true,
+                "from": "/admin/order-items/1/edit"
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/order-items"
+            }
+        }
+    ]
+}

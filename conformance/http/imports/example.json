@@ -1,0 +1,21 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An import's example sheet is at `imports/example` under its resource, with the collection's plural as Laravel's resource routes name it: the community team downloads the subscribers' one, a CSV with a reader in each column, which a writer may not.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers/imports/example" },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/csv; charset=utf-8",
+                    "content-disposition": "attachment; filename=\"subscribers-example.csv\""
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers/imports/example", "persona": "author" },
+            "response": { "status": 403 }
+        }
+    ]
+}

@@ -1,0 +1,48 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A freelance writer's save of their own draft carries forged values for every field that they may not write: the read-only author, the disabled canonical URL, the fee and the featured flag that their abilities hide, the published flag that only an editor sets for them, and the publication date that the form hides while the post isn't published. The save writes the title alone.",
+    "persona": "contributor",
+    "steps": [
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/2",
+                "inertia": true,
+                "from": "/admin/forge/posts/2/edit",
+                "json": {
+                    "title": "Laravel for Rust at work",
+                    "user_id": 1,
+                    "canonical_url": "https://elsewhere.example/laravel-for-rust",
+                    "fee": 9999999,
+                    "featured": true,
+                    "published": true,
+                    "published_at": "2026-01-01T09:00:00Z",
+                    "version": 0
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/2/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/2/edit", "persona": "admin" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 2,
+                        "title": "Laravel for Rust at work",
+                        "user_id": 4,
+                        "canonical_url": null,
+                        "fee": 2000000,
+                        "featured": false,
+                        "published": false,
+                        "published_at": null,
+                        "version": 1,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

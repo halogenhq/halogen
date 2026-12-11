@@ -1,0 +1,43 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "`filter[name]` applies a list's filter, and filters combine: The Forge's drafts, then those of its drafts that are published, which none is.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "filter[stage]": "draft" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 58, "stage": "draft", "$etc": true },
+                            { "id": 50, "stage": "draft", "$etc": true },
+                            { "id": 42, "stage": "draft", "$etc": true },
+                            { "id": 34, "stage": "draft", "$etc": true },
+                            { "id": 26, "stage": "draft", "$etc": true },
+                            { "id": 18, "stage": "draft", "$etc": true },
+                            { "id": 10, "stage": "draft", "$etc": true },
+                            { "id": 2, "stage": "draft", "$etc": true }
+                        ],
+                        "total": 8,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": { "filter[stage]": "draft", "filter[published]": "true" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "data": [], "total": 0, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

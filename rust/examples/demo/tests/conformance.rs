@@ -1,0 +1,98 @@
+//! The HTTP conformance cases of `conformance/http`, which every language's Forge passes: each one a
+//! test of its own, on The Forge's seed in a database of its own, acting as the persona that the
+//! case names, a seeded staff member of that `Role`. Shop runs the cases of `smoke/`.
+
+mod support;
+
+use std::path::PathBuf;
+
+use app::models::{Role, User};
+use halogen::testing::HttpCases;
+use laravel::Application;
+use laravel::testing::TestRequest;
+use serde_json::Value;
+
+use crate::support::ActingAsStaff;
+
+fn cases() -> HttpCases {
+    HttpCases::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../conformance/http"))
+}
+
+/// The Forge, seeded as a visitor of the demo finds it: seeded once for each copy of the database, so
+/// that its records keep the keys that the cases name, and with a key of its own, which encrypts the
+/// seed's secrets the same in every run that reads them.
+fn seeded() -> Application {
+    app::testing::configure()
+        .with_env("APP_KEY", "base64:dGhlLWZvcmdlLWNvbmZvcm1hbmNlLWNhc2VzLWtleSE=")
+        .seed_once(app::seeders::database)
+        .create()
+}
+
+/// The seeded staff member who first took `persona`, a `Role`, such as `editor`.
+async fn member(persona: &str) -> User {
+    let role: Role = serde_json::from_value(Value::String(persona.to_owned()))
+        .unwrap_or_else(|_| panic!("the persona {persona} isn't a role of The Forge's"));
+    User::query()
+        .filter(User::role.eq(role))
+        .order_by(User::id)
+        .first_or_fail()
+        .await
+        .unwrap_or_else(|error| panic!("the seed has no {persona}: {error}"))
+}
+
+async fn passes(app: &Application, name: &str) {
+    cases()
+        .case(name)
+        .assert_passes(app, async |request: TestRequest, persona: &str| {
+            request.acting_as_staff(&member(persona).await)
+        })
+        .await;
+}
+
+/// A test for each case, by its name under `conformance/http`, and a check that the list names them
+/// all but Shop's.
+macro_rules! cases {
+    ($($test:ident => $name:literal,)*) => {
+        $(
+            #[laravel::test(app = seeded)]
+            async fn $test(app: Application) {
+                passes(&app, $name).await;
+            }
+        )*
+
+        #[test]
+        fn every_case_runs() {
+            let listed = [$($name),*];
+            let cases = cases();
+            let missing: Vec<&str> = cases
+                .names()
+                .filter(|name| !name.starts_with("smoke/") && !listed.contains(name))
+                .collect();
+            assert!(missing.is_empty(), "add a test for each of these cases: {missing:?}");
+        }
+    };
+}
+
+cases! {
+    authentication_login => "authentication/login",
+    authentication_logout => "authentication/logout",
+    authentication_throttle => "authentication/throttle",
+    authentication_csrf_token_mismatch => "authentication/csrf-token-mismatch",
+    lists_search => "lists/search",
+    lists_sort_and_pages => "lists/sort-and-pages",
+    lists_per_page => "lists/per-page",
+    lists_filters => "lists/filters",
+    writes_create => "writes/create",
+    writes_validation => "writes/validation",
+    writes_edit => "writes/edit",
+    writes_conflict => "writes/conflict",
+    visits_partial_reload => "visits/partial-reload",
+    visits_stale_asset_version => "visits/stale-asset-version",
+    uploads_cover => "uploads/cover",
+    precognition_validate_only => "precognition/validate-only",
+    tenancy_tenant_url => "tenancy/tenant-url",
+    protected_state_forged_values => "protected-state/forged-values",
+    protected_state_hidden_by_expression => "protected-state/hidden-by-expression",
+    imports_example => "imports/example",
+    imports_import => "imports/import",
+}

@@ -5,8 +5,9 @@
 //! queue; [`AssertableHalogenPage`] asserts on the pages Halogen renders, typed by their resource;
 //! [`assert_panel_boots`] runs the checks of the panel's boot, [`assert_resource_smoke`] walks a
 //! resource through every page and write, as an allowed user and as denied ones, and
-//! [`assert_schema_snapshot`] keeps what each role may see of a resource in a file of its own, and
-//! [`TestAccessToken`] creates a user's personal access token for a test's requests as an AI client.
+//! [`assert_schema_snapshot`] keeps what each role may see of a resource in a file of its own,
+//! [`TestAccessToken`] creates a user's personal access token for a test's requests as an AI client,
+//! and [`HttpCases`] runs the HTTP conformance cases of `conformance/http` against the host.
 //! Import them with the framework's own test prelude:
 //!
 //! ```ignore
@@ -58,6 +59,7 @@ mod form_action;
 mod form_data;
 mod form_state;
 mod global_search;
+mod http_case;
 mod impersonation;
 mod multi_factor_authentication;
 mod page;
@@ -95,6 +97,7 @@ pub use self::form_action::TestFormAction;
 pub use self::form_data::{FormData, IntoInput};
 pub use self::form_state::{FormStateResponse, TestFormState};
 pub use self::global_search::{AssertableGlobalSearch, AssertsGlobalSearch, SearchedResource};
+pub use self::http_case::{HttpCase, HttpCases};
 pub use self::impersonation::{AssertsImpersonation, ImpersonatesUsers};
 pub use self::multi_factor_authentication::{
     EmailAuthenticationCodes, PassesMultiFactorChallenges, app_authentication_code,
