@@ -1,0 +1,193 @@
+package form_test
+
+import (
+	"context"
+	"encoding/json/v2"
+	"strings"
+	"testing"
+	"time"
+
+	"go.laravel.com/date"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+type author struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type story struct {
+	ID          int64      `json:"id"`
+	Title       string     `json:"title"`
+	Status      string     `json:"status"`
+	Published   bool       `json:"published"`
+	PublishedAt *time.Time `json:"published_at"`
+	EmbargoOn   date.Date  `json:"embargo_on"`
+	Words       int        `json:"words"`
+	AuthorID    int64      `json:"author_id"`
+	Author      *author    `json:"author,omitzero" model:"belongs_to"`
+}
+
+func bindForm(t *testing.T, build func(s *story) *form.Form) (bind.Form, error) {
+	t.Helper()
+	probe, s := bind.NewProbe[story]()
+
+	return build(s).BindForm(probe)
+}
+
+func TestAToggleAndAnIntegerInputSendWhatTheirColumnsGive(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewToggle(&s.Published), form.NewTextInput(&s.Words).MinValue(0))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(bound.Schema.Components)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `[{"component":"Toggle","default":false,"label":"Published","name":"published","required":false},` +
+		`{"component":"TextInput","inputMode":"numeric","label":"Words","minValue":0,"name":"words","required":false,"type":"number"}]`
+	if !equalJSON(t, got, want) {
+		t.Errorf("the fields are\n%s\nnot\n%s", got, want)
+	}
+	if len(bound.Inputs[1].Rules) != 2 {
+		t.Errorf("the integer input has %d rules, not its integer and minimum rules", len(bound.Inputs[1].Rules))
+	}
+}
+
+func TestASelectOfABelongsToRelationshipLoadsItsOptionsFromTheServer(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").Preload())
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(bound.Schema.Components[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"component":"Select","label":"Author id","name":"author_id","relationship":{"preload":true,"titleAttribute":"name"},"required":false}`
+	if !equalJSON(t, got, want) {
+		t.Errorf("the select is\n%s\nnot\n%s", got, want)
+	}
+	if bound.Inputs[0].Options == nil || bound.Inputs[0].OptionLabels == nil {
+		t.Error("the select finds neither its options nor its chosen option's label")
+	}
+}
+
+func TestASelectRefusesARelationshipThatIsntItsColumns(t *testing.T) {
+	tests := map[string]struct {
+		build func(s *story) *form.Form
+		want  string
+	}{
+		"a pointer outside the probe": {
+			func(s *story) *form.Form {
+				return form.New(form.NewSelect(&s.AuthorID).Relationship(new(*author), "name"))
+			},
+			"isn't a relationship of story",
+		},
+		"another column than the foreign key": {
+			func(s *story) *form.Form {
+				return form.New(form.NewSelect(&s.Words).Relationship(&s.Author, "name"))
+			},
+			"the author relationship's foreign key is author_id, not the select's words column",
+		},
+		"a title that isn't a column": {
+			func(s *story) *form.Form {
+				return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "nickname"))
+			},
+			"has no nickname column",
+		},
+		"no source of options": {
+			func(s *story) *form.Form { return form.New(form.NewSelect(&s.Status)) },
+			"needs one source of options",
+		},
+		"a multiple select of one value": {
+			func(s *story) *form.Form {
+				return form.New(form.NewSelect(&s.Status).Options(form.Option("draft", "Draft")).Multiple())
+			},
+			"chooses several options",
+		},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := bindForm(t, test.build)
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Errorf("the error is %v, not one that says %q", err, test.want)
+			}
+		})
+	}
+}
+
+func TestAPickerOfADateTakesNoTimeZone(t *testing.T) {
+	_, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewDateTimePicker(&s.EmbargoOn).Timezone("Europe/Paris"))
+	})
+	if err == nil || !strings.Contains(err.Error(), "which no time zone shifts") {
+		t.Errorf("the error is %v", err)
+	}
+}
+
+func TestAHiddenFieldFilledOnCreateIsNeverWrittenFromTheRequest(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewHidden(&s.AuthorID).FillOnCreateFunc(func(context.Context) (int64, error) { return 3, nil }))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := bound.Inputs[0]
+	if input.Writes(halogen.OperationCreate) || input.FillOnCreate == nil {
+		t.Error("the hidden field takes the request's value")
+	}
+	value, err := input.FillOnCreate(t.Context())
+	if err != nil || value != int64(3) {
+		t.Errorf("the field fills %v, %v", value, err)
+	}
+
+	_, err = bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewHidden(&s.AuthorID).FillOnCreateFunc(func(context.Context) (string, error) { return "3", nil }))
+	})
+	if err == nil || !strings.Contains(err.Error(), "with a string") {
+		t.Errorf("the error is %v", err)
+	}
+}
+
+func TestExpressionsFlattenTheirOperandsAndUnwrapADoubleNot(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		published := form.Field(&s.Published).IsTrue()
+		return form.New(
+			form.NewTextInput(&s.Title).VisibleWhen(published.And(form.Field(&s.Words).Gt(10)).And(form.Field(&s.Status).Eq("draft"))),
+			form.NewTextInput(&s.Status).HiddenWhen(form.Field(&s.Title).Blank().Not()),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	title, status := bound.Inputs[0].Conditions, bound.Inputs[1].Conditions
+	if title.VisibleWhen.Op != schema.ExprOpAnd || len(title.VisibleWhen.Exprs) != 3 {
+		t.Errorf("the conjunction is %+v", title.VisibleWhen)
+	}
+	if status.HiddenWhen.Op != schema.ExprOpFilled {
+		t.Errorf("not not filled is %+v", status.HiddenWhen)
+	}
+}
+
+func TestATemplateTakesABraceForEachOfItsFields(t *testing.T) {
+	for template, want := range map[string]string{
+		"{} and {} and {}": "more {} than fields",
+		"{}":               "a {} for each of its fields",
+		"{ } {}":           "a lone",
+	} {
+		_, err := bindForm(t, func(s *story) *form.Form {
+			return form.New(form.NewTextInput(&s.Title).DeriveFromTemplate(template, &s.Status, &s.Title))
+		})
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the template %q fails with %v, not one that says %q", template, err, want)
+		}
+	}
+}

@@ -1,36 +1,64 @@
 package form
 
 import (
+	"fmt"
 	"reflect"
-	"slices"
+	"regexp"
+	"strings"
 
+	"go.laravel.com/numeric"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
-// Scalar is the type of a column that a [TextInput] edits: text or a number,
-// or a pointer to one for a nullable column.
+// Scalar is the type of a column that a [TextInput] edits: text or a
+// number, a decimal, or a pointer to one for a nullable column.
 type Scalar interface {
-	~string | ~int | ~int32 | ~int64 | ~float64 |
-		*string | *int | *int32 | *int64 | *float64
+	~string | ~int | ~int32 | ~int64 | ~float32 | ~float64 | numeric.Decimal |
+		*string | *int | *int32 | *int64 | *float32 | *float64 | *numeric.Decimal
 }
 
-// TextInput is a field that edits a column as a line of text.
+// tel is Filament's pattern of a phone number.
+const tel = `^[+]*[(]{0,1}[0-9]{1,4}[)]{0,1}[-\s\./0-9]*$`
+
+// numberRule is the rule that checks that the input is a number.
+type numberRule int
+
+const (
+	decimalNumber numberRule = iota + 1
+	integerNumber
+)
+
+// TextInput is a field that edits a column as a line of text, or as a
+// number on a number column.
 type TextInput struct {
-	field       any
-	label       string
-	required    bool
-	requiredOn  []halogen.Operation
-	disabled    bool
-	disabledOn  []halogen.Operation
-	hiddenOn    []halogen.Operation
-	maxLength   int
-	placeholder string
-	helperText  string
+	field[*TextInput]
+
+	inputType      schema.TextInputType
+	inputMode      schema.InputMode
+	number         numberRule
+	password       bool
+	revealable     bool
+	copyable       bool
+	autocomplete   schema.Autocomplete
+	autocapitalize schema.Autocapitalize
+	datalist       []string
+	mask           *schema.Mask
+	currency       string
+	minValue       *float64
+	maxValue       *float64
+	step           *float64
+	prefix         string
+	suffix         string
+	prefixIcon     schema.Icon
+	suffixIcon     schema.Icon
+	maxLength      int
+	minLength      int
+	patterns       []string
+	textRules      []validation.Rule
 }
 
 // NewTextInput returns a field that edits the column of field, a pointer to
@@ -38,54 +66,201 @@ type TextInput struct {
 //
 //	form.NewTextInput(&p.Name)
 //
-// Its label derives from the column's name, "Name" for name.
+// Its label derives from the column's name, "Name" for name. A number
+// column's input takes a number, a whole one on an integer column, and a
+// decimal column's reads as one while it stays text, so that no float
+// rounds its digits.
 func NewTextInput[V Scalar](field *V) *TextInput {
-	return &TextInput{field: field}
-}
-
-// Label sets the field's label in place of the one its column's name gives.
-func (t *TextInput) Label(label string) *TextInput {
-	t.label = label
-
-	return t
-}
-
-// Required requires a value on every page the field is on.
-func (t *TextInput) Required() *TextInput {
-	t.required = true
-
-	return t
-}
-
-// RequiredOn requires a value on the pages of operations alone, such as a
-// password that the edit page may leave as it is:
-//
-//	form.NewTextInput(&u.Password).RequiredOn(halogen.OperationCreate)
-func (t *TextInput) RequiredOn(operations ...halogen.Operation) *TextInput {
-	t.requiredOn = append(t.requiredOn, operations...)
+	t := &TextInput{}
+	t.field = newField(t, field)
+	switch valueType(reflect.TypeFor[V]()).Kind() {
+	case reflect.Int, reflect.Int32, reflect.Int64:
+		t.inputType = schema.TextInputTypeNumber
+		t.Integer()
+	case reflect.Float32, reflect.Float64:
+		t.inputType = schema.TextInputTypeNumber
+		t.Numeric()
+	case reflect.Struct:
+		t.Numeric()
+	}
 
 	return t
 }
 
-// Disabled shows the field without letting the user change it, and the
-// panel never writes it, whatever value a request carries for it.
-func (t *TextInput) Disabled() *TextInput {
-	t.disabled = true
+// Email requires an email address, and asks the browser for one.
+func (t *TextInput) Email() *TextInput {
+	t.inputType = schema.TextInputTypeEmail
+	t.textRules = append(t.textRules, rule.Email)
 
 	return t
 }
 
-// DisabledOn disables the field on the pages of operations alone.
-func (t *TextInput) DisabledOn(operations ...halogen.Operation) *TextInput {
-	t.disabledOn = append(t.disabledOn, operations...)
+// Tel requires a phone number, and shows a keyboard for one.
+func (t *TextInput) Tel() *TextInput {
+	t.inputMode = schema.InputModeTel
+	t.textRules = append(t.textRules, rule.Regex(tel))
 
 	return t
 }
 
-// HiddenOn hides the field on the pages of operations, where the panel never
-// writes it.
-func (t *TextInput) HiddenOn(operations ...halogen.Operation) *TextInput {
-	t.hiddenOn = append(t.hiddenOn, operations...)
+// URL requires an http or https URL, and shows a keyboard for one.
+func (t *TextInput) URL() *TextInput {
+	t.inputMode = schema.InputModeURL
+	t.textRules = append(t.textRules, rule.URL)
+
+	return t
+}
+
+// Password masks the input, and never fills it with the record's value. A
+// blank password isn't written, so that leaving it empty on the edit page
+// keeps the current one.
+func (t *TextInput) Password() *TextInput {
+	t.password = true
+	t.inputType = schema.TextInputTypePassword
+
+	return t
+}
+
+// Revealable adds a button that shows and hides the typed password.
+func (t *TextInput) Revealable() *TextInput {
+	t.revealable = true
+
+	return t
+}
+
+// Confirmed requires the same value in the field named after this one's
+// column and _confirmation, as Laravel's confirmed rule does.
+func (t *TextInput) Confirmed() *TextInput {
+	t.textRules = append(t.textRules, rule.Confirmed)
+
+	return t
+}
+
+// Copyable adds a button that copies the value to the clipboard, as for a
+// token that the user pastes elsewhere.
+func (t *TextInput) Copyable() *TextInput {
+	t.copyable = true
+
+	return t
+}
+
+// Autocomplete sets what the browser may fill the input with, such as
+// schema.AutocompleteUsername. A password otherwise asks for a new-password.
+func (t *TextInput) Autocomplete(token schema.Autocomplete) *TextInput {
+	t.autocomplete = token
+
+	return t
+}
+
+// Autocapitalize sets how a touch keyboard capitalizes what is typed.
+func (t *TextInput) Autocapitalize(autocapitalize schema.Autocapitalize) *TextInput {
+	t.autocapitalize = autocapitalize
+
+	return t
+}
+
+// Datalist offers the browser's suggestions as the user types, from
+// suggestions. The user may still type another value.
+func (t *TextInput) Datalist(suggestions ...string) *TextInput {
+	t.datalist = append(t.datalist, suggestions...)
+
+	return t
+}
+
+// Numeric requires a number, and shows a keyboard for one. A number column
+// always does.
+func (t *TextInput) Numeric() *TextInput {
+	if t.number == 0 {
+		t.number = decimalNumber
+		t.inputMode = schema.InputModeDecimal
+	}
+
+	return t
+}
+
+// Integer requires a whole number, and shows a keyboard for one, as an
+// integer column always does. A number input then steps by 1.
+func (t *TextInput) Integer() *TextInput {
+	t.number = integerNumber
+	t.inputMode = schema.InputModeNumeric
+
+	return t
+}
+
+// Money takes an amount of currency, an ISO 4217 code such as "VND": the
+// input reads what is typed in the page's formatting locale, groups it once
+// the input loses focus, shows the currency's symbol where the locale writes
+// it, and submits the number.
+func (t *TextInput) Money(currency string) *TextInput {
+	if len(currency) != 3 || strings.IndexFunc(currency, func(r rune) bool { return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') }) >= 0 {
+		t.problems = append(t.problems, fmt.Errorf("the currency %q isn't an ISO 4217 code, such as \"EUR\"", currency))
+	}
+	t.currency = strings.ToUpper(currency)
+
+	return t.Numeric()
+}
+
+// Mask writes what is typed through mask: a sum of money with fixed
+// separators on a number column, which keeps its number, or a fixed shape of
+// text, in which 9 stands for a digit, a for a letter and * for either,
+// which the server requires too.
+func (t *TextInput) Mask(mask schema.Mask) *TextInput {
+	if mask.Pattern != nil {
+		t.Regex(patternRegex(*mask.Pattern))
+	}
+	t.mask = &mask
+
+	return t
+}
+
+// MinValue requires a number of at least min.
+func (t *TextInput) MinValue(min float64) *TextInput {
+	t.minValue = &min
+
+	return t
+}
+
+// MaxValue requires a number of at most max.
+func (t *TextInput) MaxValue(max float64) *TextInput {
+	t.maxValue = &max
+
+	return t
+}
+
+// Step sets the interval that the input's arrows step by, such as 0.01 for
+// money. Only the browser checks it.
+func (t *TextInput) Step(step float64) *TextInput {
+	t.step = &step
+
+	return t
+}
+
+// Prefix shows text before the input, such as https:// or a currency sign.
+// It isn't part of the value.
+func (t *TextInput) Prefix(prefix string) *TextInput {
+	t.prefix = prefix
+
+	return t
+}
+
+// Suffix shows text after the input, such as a unit. It isn't part of the
+// value.
+func (t *TextInput) Suffix(suffix string) *TextInput {
+	t.suffix = suffix
+
+	return t
+}
+
+// PrefixIcon shows an icon before the input, after the prefix.
+func (t *TextInput) PrefixIcon(icon schema.Icon) *TextInput {
+	t.prefixIcon = icon
+
+	return t
+}
+
+// SuffixIcon shows an icon after the input, before the suffix.
+func (t *TextInput) SuffixIcon(icon schema.Icon) *TextInput {
+	t.suffixIcon = icon
 
 	return t
 }
@@ -98,81 +273,149 @@ func (t *TextInput) MaxLength(length int) *TextInput {
 	return t
 }
 
-// Placeholder sets the text that the empty field shows.
-func (t *TextInput) Placeholder(placeholder string) *TextInput {
-	t.placeholder = placeholder
+// MinLength requires at least length characters, in the browser and in the
+// panel's validation.
+func (t *TextInput) MinLength(length int) *TextInput {
+	t.minLength = length
 
 	return t
 }
 
-// HelperText sets the text below the field that says what it holds.
-func (t *TextInput) HelperText(text string) *TextInput {
-	t.helperText = text
+// Regex requires a value that pattern matches, in the browser and in the
+// panel's validation, such as a slug's ^[a-z0-9]+(?:-[a-z0-9]+)*$.
+func (t *TextInput) Regex(pattern string) *TextInput {
+	if _, err := regexp.Compile(pattern); err != nil {
+		t.problems = append(t.problems, fmt.Errorf("the pattern %q doesn't compile: %w", pattern, err))
+		return t
+	}
+	t.patterns = append(t.patterns, pattern)
+	t.textRules = append(t.textRules, rule.Regex(pattern))
+
+	return t
+}
+
+// Default sets the value the create page starts with, a value of the
+// field's column, which a create also writes when the request leaves the
+// field out.
+func (t *TextInput) Default(value any) *TextInput {
+	t.setDefault(value)
 
 	return t
 }
 
 func (t *TextInput) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
-	field, err := probe.Resolve(t.field)
+	var own []validation.Rule
+	switch t.number {
+	case decimalNumber:
+		own = append(own, rule.Numeric)
+	case integerNumber:
+		own = append(own, rule.Integer)
+	}
+	if t.minLength > 0 {
+		own = append(own, rule.Min(t.minLength))
+	}
+	if t.maxLength > 0 {
+		own = append(own, rule.Max(t.maxLength))
+	}
+	if t.minValue != nil {
+		own = append(own, rule.Min(*t.minValue))
+	}
+	if t.maxValue != nil {
+		own = append(own, rule.Max(*t.maxValue))
+	}
+	own = append(own, t.textRules...)
+	resolved, err := t.resolve(probe, own...)
 	if err != nil {
 		return schema.Component{}, bind.Input{}, err
 	}
-	label := t.label
-	if label == "" {
-		label = field.Label()
-	}
-	component, err := schema.ComponentOf(schema.BuiltinComponent{TextInput: t.schema(field, label)})
-	if err != nil {
+	if err := t.check(resolved.field); err != nil {
 		return schema.Component{}, bind.Input{}, err
 	}
-
-	return component, t.input(field, label), nil
-}
-
-func (t *TextInput) schema(field bind.Field, label string) *schema.TextInput {
 	input := &schema.TextInput{
-		FieldBase: schema.FieldBase{
-			Name:       field.Column,
-			Label:      label,
-			Required:   t.required,
-			RequiredOn: t.requiredOn,
-			HiddenOn:   t.hiddenOn,
-			DisabledOn: t.disabledOn,
-		},
+		FieldBase:      resolved.base,
+		Type:           t.inputType,
+		InputMode:      t.inputMode,
+		Autocomplete:   t.autocomplete,
+		Autocapitalize: t.autocapitalize,
+		Datalist:       t.datalist,
+		Mask:           t.mask,
+		MinValue:       t.minValue,
+		MaxValue:       t.maxValue,
+		Step:           t.step,
+		PrefixIcon:     t.prefixIcon,
+		SuffixIcon:     t.suffixIcon,
 	}
-	if t.disabled {
-		input.Disabled = new(true)
+	if t.revealable {
+		input.Revealable = new(true)
 	}
-	if t.placeholder != "" {
-		input.Placeholder = new(t.placeholder)
+	if t.copyable {
+		input.Copyable = new(true)
 	}
-	if t.helperText != "" {
-		input.HelperText = new(t.helperText)
+	for value, text := range map[**string]string{&input.Prefix: t.prefix, &input.Suffix: t.suffix, &input.Currency: t.currency} {
+		if text != "" {
+			*value = new(text)
+		}
 	}
 	if t.maxLength > 0 {
 		input.MaxLength = new(int64(t.maxLength))
 	}
-	if field.Type.Kind() == reflect.Pointer {
+	if t.minLength > 0 {
+		input.MinLength = new(int64(t.minLength))
+	}
+	switch len(t.patterns) {
+	case 0:
+	case 1:
+		input.Pattern = new(t.patterns[0])
+	default:
+		var all strings.Builder
+		for _, pattern := range t.patterns {
+			all.WriteString("(?=(?:" + pattern + ")$)")
+		}
+		all.WriteString(".*")
+		input.Pattern = new(all.String())
+	}
+	if isNullable(resolved.field.Type) {
 		input.Nullable = new(true)
 	}
+	component, err := schema.ComponentOf(schema.BuiltinComponent{TextInput: input})
 
-	return input
+	return component, resolved.input, err
 }
 
-// input returns what the field writes: its column, from a value that its
-// rules pass, on every page where it shows enabled.
-func (t *TextInput) input(field bind.Field, label string) bind.Input {
-	var rules []validation.Rule
-	if t.required {
-		rules = append(rules, rule.Required)
-	}
-	if t.maxLength > 0 {
-		rules = append(rules, rule.Max(t.maxLength))
-	}
-	unwritten := slices.Concat(t.hiddenOn, t.disabledOn)
-	if t.disabled {
-		unwritten = []halogen.Operation{halogen.OperationCreate, halogen.OperationEdit, halogen.OperationView}
+// check returns what the input's setters ask of its column that the column
+// can't give.
+func (t *TextInput) check(column bind.Field) error {
+	kind := valueType(column.Type).Kind()
+	numeric := kind != reflect.String
+	switch {
+	case !numeric && (t.minValue != nil || t.maxValue != nil || t.step != nil):
+		return fmt.Errorf("the %s field is text, which MinValue, MaxValue and Step can't bound: use MinLength and MaxLength", column.Column)
+	case numeric && (t.inputType == schema.TextInputTypeEmail || t.inputType == schema.TextInputTypePassword || t.inputMode == schema.InputModeTel || t.inputMode == schema.InputModeURL):
+		return fmt.Errorf("the %s field is a number, which Email, Password, Tel and URL can't write", column.Column)
+	case t.revealable && !t.password:
+		return fmt.Errorf("the %s field reveals a password that it doesn't mask: call Password before Revealable", column.Column)
 	}
 
-	return bind.Input{Field: field, Label: label, Rules: rules, RequiredOn: t.requiredOn, Unwritten: unwritten}
+	return nil
+}
+
+// patternRegex returns the regular expression that a value of a mask's
+// pattern matches, with each literal character quoted as both Go's and the
+// browser's regular expressions read it.
+func patternRegex(pattern string) string {
+	var body strings.Builder
+	for _, r := range pattern {
+		switch r {
+		case '9':
+			body.WriteString("[0-9]")
+		case 'a':
+			body.WriteString("[A-Za-z]")
+		case '*':
+			body.WriteString("[A-Za-z0-9]")
+		default:
+			body.WriteString(regexp.QuoteMeta(string(r)))
+		}
+	}
+
+	return "^" + body.String() + "$"
 }
