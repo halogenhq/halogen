@@ -98,15 +98,44 @@ pub fn read_orders() -> Grant {
 # fn main() {}
 ```
 
-This produces `read:orders` and `read:products`. Bare `read` covers all resources; there is no wildcard syntax. `halogen::ai::can` checks exposure first, grant second and policy third. Its decision distinguishes a closed operation, insufficient scope and policy denial.
+This produces `read:orders` and `read:products`. Bare `read` covers all resources; there is no wildcard syntax.
+
+## How a grant meets the policies
+
+An operation from a client runs only when three checks allow it: the resource exposes it to the client, the credential's grant covers it, and the user's own policy permits it. `halogen::ai::can` checks them in that order. Its decision tells a closed operation, an insufficient scope and a policy denial apart.
+
+Record checks still apply after the grant: resource and tenant scopes resolve the record, and its ability decides. A grant can narrow what the user may do but never widen it, so a token with `Scope::Delete` held by a user whose policy denies deletion deletes nothing.
+
+Users manage their own grants on their account page. Another user's grants belong to the `revoke_ai_access` ability of the [user's policy](../users-and-access/policies.md#resource-abilities), which is denied unless your policy allows it.
 
 ## Offer tokens on the account page [#let-users-create-tokens]
 
-Place `halogen::form::AiAccess::new()` on the signed-in user's profile or account schema page. The profile generator includes it. It lists tokens and OAuth clients when their stores are configured.
+Place `AiAccess` among the components of the signed-in user's [profile](../users-and-access/profile.md) or another account schema page:
 
-**New token** asks for a name, scope, resources and expiry. Scope and lifetime choices are checked again on submission; forged choices return `422`. Creation requires recent password confirmation and shows the credential once with a copy button. The response uses `Cache-Control: no-store`.
+```rust,standalone_crate {title="src/admin/pages/profile.rs"}
+# use app::*;
+# use app::admin::pages::Profile;
+use halogen::form::AiAccess;
+use halogen::form::{Form, TextInput};
 
-The secret must not enter logs, URLs or browser storage. Closing the modal discards its displayed copy. Resource exposure and policies still restrict every later call.
+fn components(form: Form<Profile>) -> Form<Profile> {
+    form.components((
+        TextInput::new(Profile::name).required().max_length(255),
+        TextInput::new(Profile::email)
+            .email()
+            .required()
+            .max_length(255),
+        AiAccess::new(),
+    ))
+}
+# fn main() {}
+```
+
+The profile generator includes it. A registered token store supplies the personal tokens and the OAuth store the connected clients. Each token shows its creation, last use and expiry, with a **Revoke** control.
+
+**New token** asks for a name, scope, resources and expiry. The dialog offers only the resources and scopes the user may access. Expiry is required, with 7, 30 or 90 day choices bounded by `Mcp::max_token_lifetime`. Scope and lifetime choices are checked again on submission; forged choices return `422`. Creation requires recent password confirmation and shows the credential once with a copy button. The response uses `Cache-Control: no-store`.
+
+The secret must not enter logs, URLs or browser storage, and stored secrets stay out of the page's serialized values. Closing the modal discards its displayed copy. Resource exposure and policies still restrict every later call.
 
 ## Send the bearer credential
 
@@ -146,6 +175,21 @@ impl UserPolicy {
 ```
 
 That record page offers revocation without token creation. Its `access-tokens` and `ai-clients` record-page slugs are reserved. `halogen:prune` removes credentials expired or revoked more than a day ago.
+
+## Follow token and client events
+
+Each grant and revocation dispatches an event, which logs through tracing before listeners run, as the [security events](../reference/events.md#security-events) do. The events carry grant metadata, never a token's secret. A refused grant names its issuer and reason without the assertion. An event with an actor can enter the [activity log](../resources/activity-log.md) without a record.
+
+| Event | Dispatched when | Payload beyond `panel: String` | Level |
+|---|---|---|---|
+| `AccessTokenCreated` | A user creates a personal token | `actor: Value`, `token: String`, `name: String`, `grant: Grant`, `expires_at: Timestamp` | `info` |
+| `AccessTokenRevoked` | A user or administrator revokes a token | `actor: Value`, `user: Value`, `token: String` | `info` |
+| `AiClientAuthorized` | Consent or an identity provider grants client access | `actor: Value`, `client: String`, `grant: Grant`, `issuer: Option<String>` | `info` |
+| `AiClientRevoked` | A user or administrator revokes client access and its tokens | `actor: Value`, `user: Value`, `client: String` | `info` |
+| `AiScopeElevated` | A user grants additional scopes | `actor: Value`, `client: String`, `added: Grant` | `info` |
+| `AiGrantRefused` | An identity-provider grant is refused | `issuer: Option<String>`, `client: String`, `reason: String`, `ip: String` | `warn` |
+
+Assert them with `assert_security_event` under the event fake, as [Test the MCP server](../testing/mcp.md#create-an-access-token) does for a created token.
 
 ## Test token authentication
 

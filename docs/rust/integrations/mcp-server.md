@@ -42,7 +42,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`POST {panel}/mcp` authenticates bearer credentials rather than session cookies. Personal tokens and OAuth tokens identify the user. The shared [MCP tools reference](../../shared/mcp-tools.md) owns transport, messages and result shapes.
+`Panel::mcp` registers `POST {panel}/mcp`, and `{panel}/{tenant}/mcp` under a tenant, among the panel's own routes, with OAuth's well-known metadata beside them. The route authenticates bearer credentials rather than session cookies: personal tokens and OAuth tokens identify the user. It is a separate door from the browser's routes and the [HTTP API](http-api.md), into the same access boundary, so each resource opens to clients only what it declares below. The shared [MCP tools reference](../../shared/mcp-tools.md) owns transport, messages and result shapes, and [HTTP routes and endpoint behavior](../../shared/routes.md#client-protocols) the routes beside it and their limits.
 
 ## Choose what each resource exposes
 
@@ -94,7 +94,23 @@ Lists use table projections and reads use View projections. Field authorization,
 
 Tool writes reuse resource handlers, validation, transactions, hooks and write events. Relationship inputs must resolve to allowed keys. Unsupported upload requirements make creation unavailable rather than bypassing validation.
 
-Updates need the version returned by a record read. Stale input writes nothing. Destructive or confirmation-requiring actions ask the user before execution; the accepted answer is bound to that user and exact arguments for five minutes.
+Updates need the version returned by a record read. Stale input writes nothing.
+
+## Confirm destructive runs
+
+Mark an action destructive to have the client ask its user before the tool runs it:
+
+```rust,ignore {title="src/admin/actions/refund_order.rs"}
+fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
+    definition
+        .label("Refund")
+        .color(Color::Danger)
+        .requires_password_confirmation()
+        .destructive()
+}
+```
+
+Deletion and an action that is destructive or [requires confirmation](../actions/confirmation.md) ask the user through the client before execution. The accepted answer binds that user and the exact arguments for five minutes; other arguments ask again. A credential's grant alone never confirms an operation. [MCP tools](../../shared/mcp-tools.md) describes the exchange with the client.
 
 ## Follow queued actions
 
@@ -142,4 +158,5 @@ Check allowed tools, omitted fields, policy denials and version failures. [Test 
 
 - How-to: [Connect clients](../../shared/connect-clients.md)
 - How-to: [Connect clients with OAuth](oauth.md)
+- How-to: [Confirm before running](../actions/confirmation.md)
 - Explanation: [One panel, three interfaces](../concepts/three-doors.md)

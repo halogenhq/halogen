@@ -1,6 +1,6 @@
 ---
 title: Server events
-description: Look up write, security, account, credential and realtime event payloads.
+description: Look up write, security, account and realtime event payloads.
 type: reference
 related:
   - reference/index
@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Panel events expose writes and access decisions to application listeners. [The write lifecycle](../concepts/writes.md) explains transaction boundaries.
+Panel events expose writes and access decisions to application listeners. [The write lifecycle](../concepts/writes.md) explains transaction boundaries. The events of personal access tokens and AI clients are on [Give clients scoped access](../integrations/access.md#follow-token-and-client-events).
 
 ## Write events
 
@@ -92,19 +92,6 @@ Account events use the same dispatch and logging rules. Actor and impersonated k
 | `ImpersonationStopped` | A user stopped acting as another | `panel`, `actor`, `impersonated` | `info` |
 | `PasswordConfirmed` | A user [confirmed it's them](../users-and-access/password-confirmation.md), with their password or second factor | `panel`, `actor`, `ip` | `info` |
 | `PasswordConfirmationFailed` | A confirmation with a wrong password, code or passkey | `panel`, `actor`, `ip` | `warn` |
-
-## AI events
-
-Credential events carry grant metadata without token secrets. Refused grants identify issuer and reason without the assertion. Actor-associated events can enter the activity log without a record association.
-
-| Event | Dispatched when | Payload beyond `panel: String` | Level |
-|---|---|---|---|
-| `AccessTokenCreated` | A user creates a personal token | `actor: Value`, `token: String`, `name: String`, `grant: Grant`, `expires_at: Timestamp` | `info` |
-| `AccessTokenRevoked` | A user or administrator revokes a token | `actor: Value`, `user: Value`, `token: String` | `info` |
-| `AiClientAuthorized` | Consent or an identity provider grants client access | `actor: Value`, `client: String`, `grant: Grant`, `issuer: Option<String>` | `info` |
-| `AiClientRevoked` | A user or administrator revokes client access and its tokens | `actor: Value`, `user: Value`, `client: String` | `info` |
-| `AiScopeElevated` | A user grants additional scopes | `actor: Value`, `client: String`, `added: Grant` | `info` |
-| `AiGrantRefused` | An identity-provider grant is refused | `issuer: Option<String>`, `client: String`, `reason: String`, `ip: String` | `warn` |
 
 ## Realtime events
 

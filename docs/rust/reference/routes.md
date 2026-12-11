@@ -64,7 +64,7 @@ Authentication and challenge flows use the panel’s outer path. Their typed pag
 
 ## The panel's own routes
 
-The panel reserves its built-in route names. A resource or page claiming a reserved name fails the boot check. The [shared route catalogue](../../shared/routes.md) defines methods, responses and query grammar.
+The panel reserves its built-in route names. A resource or page claiming a reserved name fails the boot check. The [shared route catalogue](../../shared/routes.md) defines methods, responses and query grammar. The MCP server and the HTTP API add their routes when the panel turns them on, outside the browser's session: [Serve an MCP server](../integrations/mcp-server.md#enable-the-server) and [Serve an HTTP API](../integrations/http-api.md#enable-the-api) list them.
 
 ## Pages, dashboards and clusters
 
@@ -90,10 +90,6 @@ pub fn edit_order(order: &Order) -> laravel::Result<String> {
 ## Under a tenant
 
 Select the tenant before constructing URLs. Path tenancy adds its segment; domain tenancy selects its host instead. Parent-record context also shapes nested-resource routes. Foreign parent or tenant records remain outside scope.
-
-## AI and API routes
-
-MCP transport, authorization and API routes are independent doors into the panel’s access boundary. Configure resource access explicitly. The [shared protocol references](../../shared/http-api.md) define client-visible responses.
 
 ## Throttles
 

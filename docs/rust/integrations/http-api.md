@@ -6,7 +6,7 @@ related:
   - shared/http-api
   - integrations/access
   - integrations/mcp-server
-  - testing/mcp
+  - testing/http-api
 prerequisites:
   - integrations
 roadmap: [P59]
@@ -36,7 +36,7 @@ pub fn panel() -> Panel<User> {
 }
 ```
 
-Routes live under `{panel}/api`, without sessions, CSRF or Inertia. Missing credentials receive an authentication challenge. The shared [HTTP API reference](../../shared/http-api.md) defines requests, responses and errors.
+`Panel::api` registers its routes under `{panel}/api` among the panel's own routes, without sessions, CSRF or Inertia. Missing credentials receive an authentication challenge. The API is a separate door from the browser's routes and the [MCP server](mcp-server.md), into the same access boundary: each resource opens to scripts only what it declares, and its policies decide each request. The shared [HTTP API reference](../../shared/http-api.md) defines requests, responses and errors.
 
 ## Expose resource operations
 
@@ -125,7 +125,13 @@ Tenant endpoints use `{panel}/{tenant}/api`. Membership and tenant scope apply b
 
 ## Export the API description
 
-`GET {panel}/api/openapi.json` describes exposed resources. `laravel halogen:openapi` exports that document for CI or client generation. The protocol reference supplies its endpoint and error contract.
+`GET {panel}/api/openapi.json` serves an OpenAPI 3.1 document of the exposed resources. The `halogen:openapi` command writes the same document from the booted application, for client generation and CI:
+
+```shell
+laravel halogen:openapi
+```
+
+The [protocol reference](../../shared/http-api.md#openapi) supplies the document's endpoint and error contract.
 
 ## Test an API request
 
@@ -146,4 +152,5 @@ app.halogen()
 
 - How-to: [Serve an MCP server](mcp-server.md)
 - How-to: [Scope records](../resources/scoping.md)
+- Reference: [Console commands](../reference/commands.md)
 - Explanation: [The life of a write](../concepts/writes.md)
