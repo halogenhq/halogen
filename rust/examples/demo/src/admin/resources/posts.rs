@@ -13,9 +13,9 @@ use halogen::i18n::{Catalog, Label};
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::rich_content::Mentions;
 use halogen::table::{
-    Alignment, ColumnGroup, ColumnManagerLayout, ContainerSize, FilterValue, FiltersGrid, FiltersLayout, FontFamily,
-    FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode, SelectFilter, Sort, Sum,
-    Tab, Table, TernaryFilter, TextColumn, TextSize,
+    Alignment, CheckboxColumn, ColumnGroup, ColumnManagerLayout, ContainerSize, FilterValue, FiltersGrid,
+    FiltersLayout, FontFamily, FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode,
+    SelectFilter, Sort, Sum, Tab, Table, TernaryFilter, TextColumn, TextInputColumn, TextSize, ToggleColumn,
 };
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{
@@ -575,13 +575,17 @@ impl PostResource {
                         .sortable()
                         .card_meta(),
                     TextColumn::new(Post::expires_on).date().toggleable(),
+                    // Editors pin a post to the home page from the list as they plan the front page.
+                    ToggleColumn::new(Post::featured)
+                        .on_icon(Icon::Pin)
+                        .off_icon(Icon::PinOff)
+                        .visible_for(PostPolicy::feature),
                 ),
             ))
             .columns((
-                TextColumn::new(Post::reading_time)
-                    .numeric(0)
-                    .suffix(" min")
-                    .tooltip("Counted from the content")
+                // A writer corrects the counted reading time in the row, under the form's rules.
+                TextInputColumn::new(Post::reading_time)
+                    .suffix("min")
                     .visible_from(ContainerSize::Xl3)
                     .toggleable_hidden_by_default(),
                 // Staff writers' posts carry no fee, and show 0 ₫, written as the staff member's
@@ -593,6 +597,8 @@ impl PostResource {
                     .summarize(Sum::new().label("Fees"))
                     .visible_for(PostPolicy::view_fee),
                 TextColumn::count(Post::comments).label("Comments").numeric(0),
+                // A post that draws abuse closes its comments from the list.
+                CheckboxColumn::new(Post::comments_enabled).label("Comments open"),
                 // Covers are landscape, as the website crops them.
                 ImageColumn::new(Post::cover)
                     .alt("Cover")

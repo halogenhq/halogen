@@ -36,7 +36,9 @@ use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage,
 /// widgets and its tabs' counts. Each prop that reads more than the schema is a closure, which runs
 /// only when the visit asks for its prop, so that a partial reload, such as the bell's or a widget's,
 /// lists no records. The states of the table's expansion on the record that the query string's
-/// `expand` names load as an optional prop, which a row asks for as it expands.
+/// `expand` names load as an optional prop, which a row asks for as it expands. A partial reload of
+/// a list that scrolls infinitely reads the row of the record that the query string's [`ROW`] names
+/// alone, which the list matches to the row it holds by its route key (see [`row_query`]).
 ///
 /// A table that is read-only for the user lists its records without their record actions, bulk
 /// actions and versions, so that no row offers an action or a selection. A panel with
@@ -69,9 +71,16 @@ async fn list<U: PanelUser>(
     }
     let query_string = request.uri().query().unwrap_or_default();
     let query = applied(TableQuery::parse(query_string), &schema.table).with_defaults(&schema.table, query_string);
+    let row = row_key(query_string)
+        .filter(|_| schema.table.infinite_scroll && request.header("x-inertia-partial-data").is_some());
+    let query = match &row {
+        Some(_) => row_query(query),
+        None => query,
+    };
+    let row = row.as_deref();
     if !resource.authorization().can_view_any(Some(&user)).await? {
         // Listing the records fails with the policy's denial and its message.
-        records(&resource, Some(&user), &query).await?;
+        records(&resource, Some(&user), &query, row).await?;
     }
     render_hook::enter(HookPage::resource(resource.identity().slug()));
     let counted: Vec<String> = schema
@@ -104,7 +113,8 @@ async fn list<U: PanelUser>(
     let cluster_navigation = cluster_navigation_prop(panel, &user, &resource, sub_navigation.is_empty());
     let read_only = schema.table.read_only;
     let infinite = schema.table.infinite_scroll;
-    let page = (&resource, Some(&user), &query);
+    let route_key = schema.record_route_key_name.clone();
+    let page = (&resource, Some(&user), &query, row);
     // In a panel that broadcasts, each write of a record reloads the rows of a list that pages. A list that
     // scrolls infinitely merges its rows, which a live prop can't, so its counts alone are live, and the page
     // reloads its rows from the first page on the event they bring.
@@ -126,10 +136,7 @@ async fn list<U: PanelUser>(
             resource => schema_prop,
             filters => filters,
             records => match infinite {
-                true => {
-                    let page = records(&resource, Some(&user), &query);
-                    inertia::scroll_with(async move || page.await.map(ScrollPage))
-                }
+                true => scrolled(records(&resource, Some(&user), &query, row), &route_key),
                 false => live(records_prop(page, |page| page.records.clone()), &listeners),
             },
             can => row_prop(|page| json(&page.can)),
@@ -150,7 +157,7 @@ async fn list<U: PanelUser>(
             summaries => live(records_prop(page, |page| json(&page.summaries)), &listeners),
             lazyStates => lazy_states_prop(Some(&user), &resource, &query),
             query => inertia::lazy({
-                let (query, page) = (query.clone(), records(&resource, Some(&user), &query));
+                let (query, page) = (query.clone(), records(&resource, Some(&user), &query, row));
                 async move || page.await.map(|page| with_current_page(query, &page))
             }),
             filterIndicators => records_prop(page, |page| page.filter_indicators.clone()),
@@ -214,15 +221,12 @@ async fn guest_list<U: PanelUser>(
             inertia::defer(async move || tab_counts(&*resource, None, counted).await)
         }
     };
-    let page = (&resource, None, &query);
+    let page = (&resource, None, &query, None);
     let props = props! {
         resource => schema_prop,
         filters => inertia::null(),
         records => match schema.table.infinite_scroll {
-            true => {
-                let page = records(&resource, None, &query);
-                inertia::scroll_with(async move || page.await.map(ScrollPage))
-            }
+            true => scrolled(records(&resource, None, &query, None), &schema.record_route_key_name),
             false => records_prop(page, |page| page.records.clone()),
         },
         can => records_prop(page, |page| json(&page.can)),
@@ -234,7 +238,7 @@ async fn guest_list<U: PanelUser>(
         summaries => records_prop(page, |page| json(&page.summaries)),
         lazyStates => lazy_states_prop(None, &resource, &query),
         query => inertia::lazy({
-            let (query, page) = (query.clone(), records(&resource, None, &query));
+            let (query, page) = (query.clone(), records(&resource, None, &query, None));
             async move || page.await.map(|page| with_current_page(query, &page))
         }),
         filterIndicators => records_prop(page, |page| page.filter_indicators.clone()),
@@ -345,25 +349,69 @@ fn with_current_page(mut query: TableQuery, page: &IndexRecords) -> TableQuery {
     query
 }
 
-/// The page of the list's records that `query` asks for, for `user` or a guest, which a request
-/// lists once however many of the list's props read it.
+/// The page of the list's records that `query` asks for, for `user` or a guest, or the row of the
+/// record whose route key is `row` alone, which a request lists once however many of the list's
+/// props read it.
 fn records<U: PanelUser>(
     resource: &Arc<dyn Resource<U>>,
     user: Option<&U>,
     query: &TableQuery,
+    row: Option<&str>,
 ) -> impl Future<Output = laravel::Result<Arc<IndexRecords>>> + Send + 'static {
-    let inputs = (Arc::clone(resource), user.cloned(), query.clone());
+    let inputs = (
+        Arc::clone(resource),
+        user.cloned(),
+        query.clone(),
+        row.map(str::to_owned),
+    );
     memo::once(
         resource.identity().slug().to_owned(),
         inputs,
-        |(resource, user, query)| async move {
+        |(resource, user, query, row)| async move {
+            let narrowing = match row {
+                Some(key) => Narrowing::of_rows(vec![key]),
+                None => Narrowing::of_list(LazyStates::Deferred),
+            };
             resource
                 .reads()
-                .index(user.as_ref(), query, Narrowing::of_list(LazyStates::Deferred))
+                .index(user.as_ref(), query, narrowing)
                 .await
                 .map(Arc::new)
         },
     )
+}
+
+/// The query-string key that names the record whose row a partial reload of a list that scrolls
+/// infinitely reads alone, as the write of one of its cells goes back to the list with it.
+pub(crate) const ROW: &str = "row";
+
+/// The route key that the query string's [`ROW`] names, if any.
+fn row_key(query: &str) -> Option<String> {
+    form_urlencoded::parse(query.as_bytes())
+        .filter(|(name, _)| name == ROW)
+        .last()
+        .map(|(_, key)| key.into_owned())
+        .filter(|key| !key.is_empty())
+}
+
+/// `query` as the row of one record reads it: from the first of its records, which the query's
+/// cursor would skip. The read keeps the trash filter's choice alone of the search, the filters and
+/// the tab, so that a record that a cell's write moved out of the list's query comes back with its
+/// fresh values and version.
+fn row_query(query: TableQuery) -> TableQuery {
+    TableQuery {
+        cursor: None,
+        page: None,
+        total: None,
+        ..query
+    }
+}
+
+/// The records of a list that scrolls infinitely, as an infinite scroll prop over `page`, whose rows
+/// the browser matches by their route key, `route_key`: a reload of one row replaces it where it is,
+/// and a next page appends the rows it doesn't hold.
+fn scrolled(page: impl Future<Output = laravel::Result<Arc<IndexRecords>>> + Send + 'static, route_key: &str) -> Prop {
+    inertia::scroll_with(async move || page.await.map(ScrollPage)).match_on(format!("data.{route_key}"))
 }
 
 /// A page of the list's records with the cursors of the pages around it, as the records prop of a
@@ -400,12 +448,13 @@ fn live(prop: Prop, listeners: &[inertia::LiveListener]) -> Prop {
     }
 }
 
-/// A prop of the list that `pick` reads from the page of its records (see [`records`]).
+/// A prop of the list that `pick` reads from the page of its records, or the row of one of them
+/// (see [`records`]).
 fn records_prop<U: PanelUser, T: Serialize + Send + 'static>(
-    (resource, user, query): (&Arc<dyn Resource<U>>, Option<&U>, &TableQuery),
+    (resource, user, query, row): (&Arc<dyn Resource<U>>, Option<&U>, &TableQuery, Option<&str>),
     pick: fn(&IndexRecords) -> T,
 ) -> Prop {
-    let page = records(resource, user, query);
+    let page = records(resource, user, query, row);
     inertia::lazy(async move || page.await.map(|page| pick(&page)))
 }
 
@@ -1567,5 +1616,15 @@ mod tests {
         for page in [RedirectPage::Edit, RedirectPage::View] {
             assert_eq!(saved_path("posts", &saved(&[]), page), "/posts");
         }
+    }
+
+    #[test]
+    fn a_row_reload_reads_the_last_row_that_the_query_names_from_the_first_record() {
+        assert_eq!(row_key("tab=pending&row=7"), Some("7".to_owned()));
+        assert_eq!(row_key("row=7&row=a%20b"), Some("a b".to_owned()));
+        assert_eq!(row_key("row=&search=rust"), None);
+        let query = row_query(TableQuery::parse("search=rust&tab=pending&cursor=abc&page=2&total=40"));
+        assert_eq!((query.cursor, query.page, query.total), (None, None, None));
+        assert_eq!(query.search.as_deref(), Some("rust"));
     }
 }

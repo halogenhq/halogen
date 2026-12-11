@@ -41,7 +41,10 @@ export function recordTitle(resource: Resource, record: ResourceRecord) {
  */
 export const CELL_STATES = '$cells';
 
-/** What the closures of the column `name` give the record's cell: its own tooltip, color, icon or description. */
+/**
+ * What the closures of the column `name` give the record's cell: its own tooltip, color, icon or description, or the
+ * disabled control of an editable column.
+ */
 export function cellState(record: ResourceRecord, name: string): CellState | undefined {
     const cells = record[CELL_STATES];
     if (!cells || typeof cells !== 'object' || Array.isArray(cells)) return undefined;
