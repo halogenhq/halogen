@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"go.laravel.com/webtest"
+	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen/halogentest"
 
@@ -28,9 +28,9 @@ func TestTheForgeAnswersEveryCase(t *testing.T) {
 	all := halogentest.ReadHTTPCases(t, cases)
 	forge := slices.DeleteFunc(all.Names(), func(name string) bool { return strings.HasPrefix(name, "smoke/") })
 	missing := halogentest.ReadKnownMissing(t, "known-missing.json")
-	all.RunEach(t, forge, missing, func(t *testing.T) (*webtest.Client, halogentest.ActAs) {
+	all.RunEach(t, forge, missing, func(t *testing.T) (*laraveltest.Client, halogentest.ActAs) {
 		client := tests.New(t)
 
-		return client.Client, halogentest.ActAsFirst[models.User](t, client.Context(), "role")
+		return client, halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 	})
 }

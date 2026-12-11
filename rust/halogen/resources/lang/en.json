@@ -14,6 +14,8 @@
     "layout.user_menu.theme.light": "Light",
     "layout.user_menu.theme.dark": "Dark",
     "layout.user_menu.theme.system": "System",
+    "layout.user_menu.language": "Language",
+    "layout.user_menu.unknown_locale": "Choose one of the panel's languages.",
     "layout.user_menu.logout": "Log out",
     "tenancy.menu.label": "Switch tenant",
     "tenancy.menu.switch": "Switch to",

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"net/http"
+	"reflect"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -54,17 +55,33 @@ func sessionStack(m *laravel.Middleware) (session web.Stack, csrf web.Middleware
 	return session, csrf
 }
 
-// panelKey is the context key of the path of the panel that a request is
-// for, which its write events name.
+// panelKey is the context key of the panel that a request is for.
 type panelKey struct{}
 
+// requestPanel is the panel that a request is for, as what its handlers
+// call reads it from the request's context.
+type requestPanel interface {
+	// panelPath returns the panel's path, which its write events name.
+	panelPath() string
+	// resourceOf returns the panel's resource of model, whose scope the
+	// records that a relationship to model chooses keep to.
+	resourceOf(model reflect.Type) (scopedResource, bool)
+}
+
+// panelPath returns the panel's path, such as /admin.
+func (p *Panel[U]) panelPath() string {
+	return p.path
+}
+
 // stack returns the panel's middleware stack, around every route of the
-// panel: the application's session, the user's guard, Inertia, the root
-// view's data, the request's toasts and the CSRF check.
+// panel: the application's session, the user's guard, the request's locale
+// and time zone, Inertia, the root view's data, the request's toasts and the
+// CSRF check.
 func (p *Panel[U]) stack() web.Stack {
 	session, csrf := sessionStack(p.web)
 	stack := append(session,
 		auth.Session[U]{Username: p.loginField},
+		web.MiddlewareFunc(p.localize),
 		inertia.Middleware{
 			RootView:       p.viewNamespace() + "::app",
 			Share:          p.share,
@@ -96,7 +113,7 @@ func (p *Panel[U]) rootView(r *web.Request, next web.Next) *web.Response {
 	inertia.ViewData(r, "assets", namespace)
 	inertia.ViewData(r, "preloads", preloads)
 
-	return next(r.WithContext(context.WithValue(r.Context(), panelKey{}, p.path)))
+	return next(r.WithContext(context.WithValue(r.Context(), panelKey{}, requestPanel(p))))
 }
 
 // expirePage runs the application's CSRF check, and answers an Inertia
@@ -112,7 +129,7 @@ func (p *Panel[U]) expirePage(csrf web.Middleware) func(r *web.Request, next web
 			return res
 		}
 		if r.Header.Get("X-Inertia") != "" && r.Header.Get("Precognition") == "" {
-			NewNotification(p.trans("errors.expired", nil)).Status(StatusDanger).Send(r)
+			NewNotification(p.trans(r, "errors.expired", nil)).Status(StatusDanger).Send(r)
 
 			return web.Back()
 		}

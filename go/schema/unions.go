@@ -28,16 +28,44 @@ type Column struct {
 	Props map[string]jsontext.Value `json:",embed"`
 }
 
-// BuiltinComponent is a component that Halogen ships, with typed props, which the renderer tells
-// apart by its "component". It holds one of its fields.
+// BuiltinComponent is a component that Halogen ships, a field or a layout, with typed props, which
+// the renderer tells apart by its "component". It holds one of its fields.
 type BuiltinComponent struct {
-	Checkbox       *Checkbox
-	DateTimePicker *DateTimePicker
-	Hidden         *Hidden
-	Select         *Select
-	Textarea       *Textarea
-	TextInput      *TextInput
-	Toggle         *Toggle
+	Checkbox        *Checkbox
+	CheckboxList    *CheckboxList
+	CodeEditor      *CodeEditor
+	ColorPicker     *ColorPicker
+	DateRangePicker *DateRangePicker
+	DateTimePicker  *DateTimePicker
+	Hidden          *Hidden
+	KeyValue        *KeyValue
+	Radio           *Radio
+	Select          *Select
+	Slider          *Slider
+	TagsInput       *TagsInput
+	Textarea        *Textarea
+	TextInput       *TextInput
+	TimePicker      *TimePicker
+	Toggle          *Toggle
+	ToggleButtons   *ToggleButtons
+	TreeSelect      *TreeSelect
+
+	Callout       *Callout
+	EmptyState    *EmptyState
+	Fieldset      *Fieldset
+	Flex          *Flex
+	FusedGroup    *FusedGroup
+	Grid          *Grid
+	Group         *Group
+	Icon          *IconPrime
+	Image         *ImagePrime
+	Section       *Section
+	Step          *Step
+	Tab           *Tab
+	Tabs          *Tabs
+	Text          *TextPrime
+	UnorderedList *UnorderedList
+	Wizard        *Wizard
 }
 
 // ComponentOf converts a built-in into the open component that a form carries.
@@ -56,18 +84,72 @@ func (b BuiltinComponent) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch {
 	case b.Checkbox != nil:
 		return encodeTagged(enc, "Checkbox", b.Checkbox)
+	case b.CheckboxList != nil:
+		return encodeTagged(enc, "CheckboxList", b.CheckboxList)
+	case b.CodeEditor != nil:
+		return encodeTagged(enc, "CodeEditor", b.CodeEditor)
+	case b.ColorPicker != nil:
+		return encodeTagged(enc, "ColorPicker", b.ColorPicker)
+	case b.DateRangePicker != nil:
+		return encodeTagged(enc, "DateRangePicker", b.DateRangePicker)
 	case b.DateTimePicker != nil:
 		return encodeTagged(enc, "DateTimePicker", b.DateTimePicker)
 	case b.Hidden != nil:
 		return encodeTagged(enc, "Hidden", b.Hidden)
+	case b.KeyValue != nil:
+		return encodeTagged(enc, "KeyValue", b.KeyValue)
+	case b.Radio != nil:
+		return encodeTagged(enc, "Radio", b.Radio)
 	case b.Select != nil:
 		return encodeTagged(enc, "Select", b.Select)
+	case b.Slider != nil:
+		return encodeTagged(enc, "Slider", b.Slider)
+	case b.TagsInput != nil:
+		return encodeTagged(enc, "TagsInput", b.TagsInput)
 	case b.Textarea != nil:
 		return encodeTagged(enc, "Textarea", b.Textarea)
 	case b.TextInput != nil:
 		return encodeTagged(enc, "TextInput", b.TextInput)
+	case b.TimePicker != nil:
+		return encodeTagged(enc, "TimePicker", b.TimePicker)
 	case b.Toggle != nil:
 		return encodeTagged(enc, "Toggle", b.Toggle)
+	case b.ToggleButtons != nil:
+		return encodeTagged(enc, "ToggleButtons", b.ToggleButtons)
+	case b.TreeSelect != nil:
+		return encodeTagged(enc, "TreeSelect", b.TreeSelect)
+	case b.Callout != nil:
+		return encodeTagged(enc, "Callout", b.Callout)
+	case b.EmptyState != nil:
+		return encodeTagged(enc, "EmptyState", b.EmptyState)
+	case b.Fieldset != nil:
+		return encodeTagged(enc, "Fieldset", b.Fieldset)
+	case b.Flex != nil:
+		return encodeTagged(enc, "Flex", b.Flex)
+	case b.FusedGroup != nil:
+		return encodeTagged(enc, "FusedGroup", b.FusedGroup)
+	case b.Grid != nil:
+		return encodeTagged(enc, "Grid", b.Grid)
+	case b.Group != nil:
+		return encodeTagged(enc, "Group", b.Group)
+	case b.Icon != nil:
+		return encodeTagged(enc, "Icon", b.Icon)
+	case b.Image != nil:
+		return encodeTagged(enc, "Image", b.Image)
+	case b.Section != nil:
+		return encodeTagged(enc, "Section", b.Section)
+	case b.Step != nil:
+		return encodeTagged(enc, "Step", b.Step)
+	case b.Tab != nil:
+		return encodeTagged(enc, "Tab", b.Tab)
+	case b.Tabs != nil:
+		return encodeTagged(enc, "Tabs", b.Tabs)
+	case b.Text != nil:
+		return encodeTagged(enc, "Text", b.Text)
+	case b.UnorderedList != nil:
+		return encodeTagged(enc, "UnorderedList", b.UnorderedList)
+	case b.Wizard != nil:
+		return encodeTagged(enc, "Wizard", b.Wizard)
 	default:
 		return errEmptyUnion
 	}
@@ -83,24 +165,105 @@ func (b *BuiltinComponent) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "Checkbox":
 		*b = BuiltinComponent{Checkbox: new(Checkbox)}
 		return decodeTagged(value, b.Checkbox)
+	case "CheckboxList":
+		*b = BuiltinComponent{CheckboxList: new(CheckboxList)}
+		return decodeTagged(value, b.CheckboxList)
+	case "CodeEditor":
+		*b = BuiltinComponent{CodeEditor: new(CodeEditor)}
+		return decodeTagged(value, b.CodeEditor)
+	case "ColorPicker":
+		*b = BuiltinComponent{ColorPicker: new(ColorPicker)}
+		return decodeTagged(value, b.ColorPicker)
+	case "DateRangePicker":
+		*b = BuiltinComponent{DateRangePicker: new(DateRangePicker)}
+		return decodeTagged(value, b.DateRangePicker)
 	case "DateTimePicker":
 		*b = BuiltinComponent{DateTimePicker: new(DateTimePicker)}
 		return decodeTagged(value, b.DateTimePicker)
 	case "Hidden":
 		*b = BuiltinComponent{Hidden: new(Hidden)}
 		return decodeTagged(value, b.Hidden)
+	case "KeyValue":
+		*b = BuiltinComponent{KeyValue: new(KeyValue)}
+		return decodeTagged(value, b.KeyValue)
+	case "Radio":
+		*b = BuiltinComponent{Radio: new(Radio)}
+		return decodeTagged(value, b.Radio)
 	case "Select":
 		*b = BuiltinComponent{Select: new(Select)}
 		return decodeTagged(value, b.Select)
+	case "Slider":
+		*b = BuiltinComponent{Slider: new(Slider)}
+		return decodeTagged(value, b.Slider)
+	case "TagsInput":
+		*b = BuiltinComponent{TagsInput: new(TagsInput)}
+		return decodeTagged(value, b.TagsInput)
 	case "Textarea":
 		*b = BuiltinComponent{Textarea: new(Textarea)}
 		return decodeTagged(value, b.Textarea)
 	case "TextInput":
 		*b = BuiltinComponent{TextInput: new(TextInput)}
 		return decodeTagged(value, b.TextInput)
+	case "TimePicker":
+		*b = BuiltinComponent{TimePicker: new(TimePicker)}
+		return decodeTagged(value, b.TimePicker)
 	case "Toggle":
 		*b = BuiltinComponent{Toggle: new(Toggle)}
 		return decodeTagged(value, b.Toggle)
+	case "ToggleButtons":
+		*b = BuiltinComponent{ToggleButtons: new(ToggleButtons)}
+		return decodeTagged(value, b.ToggleButtons)
+	case "TreeSelect":
+		*b = BuiltinComponent{TreeSelect: new(TreeSelect)}
+		return decodeTagged(value, b.TreeSelect)
+	case "Callout":
+		*b = BuiltinComponent{Callout: new(Callout)}
+		return decodeTagged(value, b.Callout)
+	case "EmptyState":
+		*b = BuiltinComponent{EmptyState: new(EmptyState)}
+		return decodeTagged(value, b.EmptyState)
+	case "Fieldset":
+		*b = BuiltinComponent{Fieldset: new(Fieldset)}
+		return decodeTagged(value, b.Fieldset)
+	case "Flex":
+		*b = BuiltinComponent{Flex: new(Flex)}
+		return decodeTagged(value, b.Flex)
+	case "FusedGroup":
+		*b = BuiltinComponent{FusedGroup: new(FusedGroup)}
+		return decodeTagged(value, b.FusedGroup)
+	case "Grid":
+		*b = BuiltinComponent{Grid: new(Grid)}
+		return decodeTagged(value, b.Grid)
+	case "Group":
+		*b = BuiltinComponent{Group: new(Group)}
+		return decodeTagged(value, b.Group)
+	case "Icon":
+		*b = BuiltinComponent{Icon: new(IconPrime)}
+		return decodeTagged(value, b.Icon)
+	case "Image":
+		*b = BuiltinComponent{Image: new(ImagePrime)}
+		return decodeTagged(value, b.Image)
+	case "Section":
+		*b = BuiltinComponent{Section: new(Section)}
+		return decodeTagged(value, b.Section)
+	case "Step":
+		*b = BuiltinComponent{Step: new(Step)}
+		return decodeTagged(value, b.Step)
+	case "Tab":
+		*b = BuiltinComponent{Tab: new(Tab)}
+		return decodeTagged(value, b.Tab)
+	case "Tabs":
+		*b = BuiltinComponent{Tabs: new(Tabs)}
+		return decodeTagged(value, b.Tabs)
+	case "Text":
+		*b = BuiltinComponent{Text: new(TextPrime)}
+		return decodeTagged(value, b.Text)
+	case "UnorderedList":
+		*b = BuiltinComponent{UnorderedList: new(UnorderedList)}
+		return decodeTagged(value, b.UnorderedList)
+	case "Wizard":
+		*b = BuiltinComponent{Wizard: new(Wizard)}
+		return decodeTagged(value, b.Wizard)
 	default:
 		return fmt.Errorf("schema: %q is no built-in component that Go types", name)
 	}

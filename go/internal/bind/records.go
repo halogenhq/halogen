@@ -1,7 +1,10 @@
 package bind
 
 import (
+	"cmp"
 	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"reflect"
 	"slices"
@@ -24,11 +27,17 @@ type Records struct {
 	Options func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error)
 	// Labels finds the records of the keys values.
 	Labels func(ctx context.Context, values []string) ([]schema.SelectOption, error)
+	// KeysOf returns the keys of the records in stored, a JSON list of them
+	// as a loaded relationship writes it, as text, in the keys' order.
+	KeysOf func(stored jsontext.Value) ([]string, error)
+	// Parse converts keys, as text, to the key's type.
+	Parse func(keys []string) ([]any, error)
 }
 
 // NewRecords returns the options of R's records shown by titleColumn, which
-// must be one of R's columns.
-func NewRecords[R any](titleColumn string) (Records, error) {
+// must be one of R's columns, each passed through decorate, which may give
+// it a description or an image of the record.
+func NewRecords[R any](titleColumn string, decorate ...func(record *R, option *schema.SelectOption)) (Records, error) {
 	t := reflect.TypeFor[R]()
 	key, err := model.KeyField(t)
 	if err != nil {
@@ -55,11 +64,45 @@ func NewRecords[R any](titleColumn string) (Records, error) {
 				Value: fmt.Sprint(record.FieldByIndex(key.Index).Interface()),
 				Label: fmt.Sprint(record.FieldByIndex(title).Interface()),
 			}
+			for _, d := range decorate {
+				d(&found[i], &options[i])
+			}
 		}
 		return options
 	}
 
+	keyType := t.FieldByIndex(key.Index).Type
+
 	return Records{
+		KeysOf: func(stored jsontext.Value) ([]string, error) {
+			var found []R
+			if len(stored) > 0 {
+				if err := json.Unmarshal(stored, &found); err != nil {
+					return nil, err
+				}
+			}
+			slices.SortFunc(found, func(a, b R) int {
+				return compareKeys(reflect.ValueOf(a).FieldByIndex(key.Index), reflect.ValueOf(b).FieldByIndex(key.Index))
+			})
+			keys := make([]string, len(found))
+			for i, option := range of(found) {
+				keys[i] = option.Value
+			}
+			return keys, nil
+		},
+		Parse: func(keys []string) ([]any, error) {
+			parsed := make([]any, len(keys))
+			for i, text := range keys {
+				value := reflect.New(keyType)
+				if keyType.Kind() == reflect.String {
+					value.Elem().SetString(text)
+				} else if err := json.Unmarshal([]byte(text), value.Interface()); err != nil {
+					return nil, fmt.Errorf("%q isn't a key of %s: %w", text, t, err)
+				}
+				parsed[i] = value.Elem().Interface()
+			}
+			return parsed, nil
+		},
 		Options: func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error) {
 			b := model.Query[R]()
 			if base, ok := query.Base.(*model.Builder[R]); ok {
@@ -83,4 +126,17 @@ func NewRecords[R any](titleColumn string) (Records, error) {
 			return of(found), nil
 		},
 	}, nil
+}
+
+// compareKeys orders two keys of one type as their column does: integers by
+// value, and any other key by its text.
+func compareKeys(a, b reflect.Value) int {
+	switch a.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return cmp.Compare(a.Int(), b.Int())
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return cmp.Compare(a.Uint(), b.Uint())
+	default:
+		return cmp.Compare(fmt.Sprint(a.Interface()), fmt.Sprint(b.Interface()))
+	}
 }

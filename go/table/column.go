@@ -16,6 +16,9 @@ import (
 type column[C any] struct {
 	self C
 	ptr  any
+	// counted is whether ptr points to a relationship whose records the
+	// column counts, rather than to a column.
+	counted bool
 
 	label                  string
 	sortable               bool
@@ -104,11 +107,12 @@ func (c *column[C]) Alignment(alignment schema.Alignment) C {
 	return c.self
 }
 
-// resolve resolves the column over probe and returns its base schema.
-func (c *column[C]) resolve(probe *bind.Probe) (bind.Field, schema.ColumnBase, error) {
-	field, err := probe.Resolve(c.ptr)
+// resolve resolves the column over probe and returns its base schema, and
+// for a count, the relationship that it counts.
+func (c *column[C]) resolve(probe *bind.Probe) (bind.Field, schema.ColumnBase, string, error) {
+	field, counts, err := c.field(probe)
 	if err != nil {
-		return bind.Field{}, schema.ColumnBase{}, err
+		return bind.Field{}, schema.ColumnBase{}, "", err
 	}
 	label := c.label
 	if label == "" {
@@ -133,14 +137,43 @@ func (c *column[C]) resolve(probe *bind.Probe) (bind.Field, schema.ColumnBase, e
 		base.HeaderTooltip = new(c.headerTooltip)
 	}
 
-	return field, base, errors.Join(c.problems...)
+	return field, base, counts, errors.Join(c.problems...)
+}
+
+// field returns the model's column that the column shows, or for a count,
+// the attribute that holds it and the relationship that it counts.
+func (c *column[C]) field(probe *bind.Probe) (bind.Field, string, error) {
+	if !c.counted {
+		field, err := probe.Resolve(c.ptr)
+
+		return field, "", err
+	}
+	relation, err := probe.Relation(c.ptr)
+	if err != nil {
+		return bind.Field{}, "", err
+	}
+	if relation.Kind == "morph_to" {
+		return bind.Field{}, "", fmt.Errorf("the %s relationship is a morph_to, which relates one record: count a relationship's records", relation.Name)
+	}
+	field, err := probe.Count(relation)
+	if err != nil {
+		return bind.Field{}, "", err
+	}
+	if c.searchable {
+		return bind.Field{}, "", fmt.Errorf("the %s column counts records, which a search can't look in: leave Searchable off", field.Column)
+	}
+
+	return field, relation.Name, nil
 }
 
 // bound is a column once its model's column is known: its base, which the
-// table's cards place, whether it shows as a badge, and its schema.
+// table's cards place, whether it shows as a badge, the relationship that it
+// counts, and its schema.
 type bound struct {
-	base    *schema.ColumnBase
-	badge   bool
+	base  *schema.ColumnBase
+	badge bool
+	// count is the relationship whose records the column counts, if any.
+	count   string
 	builtin schema.BuiltinColumn
 }
 

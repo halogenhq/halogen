@@ -1,0 +1,256 @@
+package form
+
+import (
+	"fmt"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/schema"
+)
+
+// Section is a titled group of components, which the user may collapse when
+// it is Collapsible. It lays its components out in its own columns, or else
+// in the form's.
+type Section struct {
+	placed[*Section]
+
+	heading          string
+	description      string
+	icon             schema.Icon
+	columns          *schema.Responsive[int]
+	aside            bool
+	compact          bool
+	secondary        bool
+	collapsible      bool
+	collapsed        bool
+	persistCollapsed bool
+	inlineLabel      bool
+	withoutGrow      bool
+	components       []Component
+}
+
+// NewSection returns a section headed by heading:
+//
+//	form.NewSection("Publishing").Schema(form.NewToggle(&p.Published))
+func NewSection(heading string) *Section {
+	s := &Section{heading: heading}
+	s.self = s
+
+	return s
+}
+
+// Schema adds components to the section.
+func (s *Section) Schema(components ...Component) *Section {
+	s.components = append(s.components, components...)
+
+	return s
+}
+
+// Description sets the text under the heading.
+func (s *Section) Description(description string) *Section {
+	s.description = description
+
+	return s
+}
+
+// Icon sets the icon before the heading.
+func (s *Section) Icon(icon schema.Icon) *Section {
+	s.icon = icon
+
+	return s
+}
+
+// Columns lays the section's components out in as many of columns as its
+// container fits, one on a narrow screen.
+func (s *Section) Columns(columns int) *Section {
+	s.columns = new(grid.Columns(columns))
+
+	return s
+}
+
+// ResponsiveColumns lays the section's components out in columns that
+// follow the container's size.
+func (s *Section) ResponsiveColumns(columns schema.Responsive[int]) *Section {
+	s.columns = &columns
+
+	return s
+}
+
+// Aside puts the heading and the description beside the components, from the
+// md container size up, rather than above them.
+func (s *Section) Aside() *Section {
+	s.aside = true
+
+	return s
+}
+
+// Compact draws the section tighter, as for one in a narrow column.
+func (s *Section) Compact() *Section {
+	s.compact = true
+
+	return s
+}
+
+// Secondary draws the section with less weight than the others, on the
+// inset surface.
+func (s *Section) Secondary() *Section {
+	s.secondary = true
+
+	return s
+}
+
+// Collapsible lets the user collapse the section.
+func (s *Section) Collapsible() *Section {
+	s.collapsible = true
+
+	return s
+}
+
+// Collapsed starts the section collapsed, which makes it collapsible.
+func (s *Section) Collapsed() *Section {
+	s.collapsible, s.collapsed = true, true
+
+	return s
+}
+
+// PersistCollapsed has the browser remember that the user collapsed or
+// expanded the section, for their next visit, which makes it collapsible.
+func (s *Section) PersistCollapsed() *Section {
+	s.collapsible, s.persistCollapsed = true, true
+
+	return s
+}
+
+// InlineLabel puts the labels of the fields inside beside their inputs,
+// unless a nested layout says otherwise, from the sm container size up.
+func (s *Section) InlineLabel() *Section {
+	s.inlineLabel = true
+
+	return s
+}
+
+// WithoutGrow keeps the fixed width of an aside in a [Flex] row, rather than
+// taking the room that the row leaves.
+func (s *Section) WithoutGrow() *Section {
+	s.withoutGrow = true
+
+	return s
+}
+
+func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
+	what := fmt.Sprintf("the %q section", s.heading)
+	shown, err := s.visibility(probe, outer, what)
+	children, inputs, childErr := bindChildren(probe, shown, what, s.components)
+
+	return builtin(schema.BuiltinComponent{Section: &schema.Section{
+		Visibility:       shown.schema(),
+		Aside:            flagOn(s.aside),
+		Children:         children,
+		Collapsed:        flagOn(s.collapsed),
+		Collapsible:      flagOn(s.collapsible),
+		ColumnOrder:      s.columnOrder,
+		ColumnSpan:       s.columnSpan,
+		ColumnStart:      s.columnStart,
+		Columns:          s.columns,
+		Compact:          flagOn(s.compact),
+		Description:      textOrNil(s.description),
+		Grow:             grows(s.withoutGrow),
+		Heading:          s.heading,
+		Icon:             s.icon,
+		InlineLabel:      flagOn(s.inlineLabel),
+		PersistCollapsed: flagOn(s.persistCollapsed),
+		Secondary:        flagOn(s.secondary),
+	}}, inputs, err, childErr)
+}
+
+// Fieldset is a labelled group of components in a border, laid out in its
+// own columns: two, unless it sets others.
+type Fieldset struct {
+	placed[*Fieldset]
+
+	label         string
+	columns       schema.Responsive[int]
+	withoutBorder bool
+	inlineLabel   bool
+	components    []Component
+}
+
+// NewFieldset returns a fieldset whose legend is label:
+//
+//	form.NewFieldset("Address").Schema(form.NewTextInput(&v.Street), form.NewTextInput(&v.City))
+func NewFieldset(label string) *Fieldset {
+	f := &Fieldset{label: label, columns: grid.Columns(2)}
+	f.self = f
+
+	return f
+}
+
+// Schema adds components to the fieldset.
+func (f *Fieldset) Schema(components ...Component) *Fieldset {
+	f.components = append(f.components, components...)
+
+	return f
+}
+
+// Columns lays the fieldset's components out in as many of columns as its
+// container fits, one on a narrow screen.
+func (f *Fieldset) Columns(columns int) *Fieldset {
+	f.columns = grid.Columns(columns)
+
+	return f
+}
+
+// ResponsiveColumns lays the fieldset's components out in columns that
+// follow the container's size.
+func (f *Fieldset) ResponsiveColumns(columns schema.Responsive[int]) *Fieldset {
+	f.columns = columns
+
+	return f
+}
+
+// WithoutBorder leaves out the border, while the legend still heads the
+// components.
+func (f *Fieldset) WithoutBorder() *Fieldset {
+	f.withoutBorder = true
+
+	return f
+}
+
+// InlineLabel puts the labels of the fields inside beside their inputs,
+// unless a nested layout says otherwise, from the sm container size up.
+func (f *Fieldset) InlineLabel() *Fieldset {
+	f.inlineLabel = true
+
+	return f
+}
+
+func (f *Fieldset) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
+	what := fmt.Sprintf("the %q fieldset", f.label)
+	shown, err := f.visibility(probe, outer, what)
+	children, inputs, childErr := bindChildren(probe, shown, what, f.components)
+	fieldset := &schema.Fieldset{
+		Visibility:  shown.schema(),
+		Children:    children,
+		ColumnOrder: f.columnOrder,
+		ColumnSpan:  f.columnSpan,
+		ColumnStart: f.columnStart,
+		Columns:     f.columns,
+		InlineLabel: flagOn(f.inlineLabel),
+		Label:       f.label,
+	}
+	if f.withoutBorder {
+		fieldset.Contained = new(false)
+	}
+
+	return builtin(schema.BuiltinComponent{Fieldset: fieldset}, inputs, err, childErr)
+}
+
+// grows returns the grow prop of a component in a Flex row: false without
+// grow, and absent, as it grows by default, otherwise.
+func grows(withoutGrow bool) *bool {
+	if !withoutGrow {
+		return nil
+	}
+
+	return new(false)
+}

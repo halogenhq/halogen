@@ -1,6 +1,7 @@
 // Package seeders is Shop's seed: fixed rows from the tables below, with no
-// fake data, so that every run gives the same records, keys and order, the
-// same as Rust Shop's team and catalog.
+// fake data, and times at fixed distances from the moment it runs, so that
+// every run gives the same records, keys and order, the same as Rust Shop's
+// team, catalog and sales.
 package seeders
 
 import (
@@ -18,6 +19,9 @@ func database(ctx context.Context) error {
 	if err := team(ctx); err != nil {
 		return err
 	}
+	if err := catalog(ctx); err != nil {
+		return err
+	}
 
-	return catalog(ctx)
+	return sales(ctx)
 }

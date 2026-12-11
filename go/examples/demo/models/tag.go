@@ -17,4 +17,5 @@ type Tag struct {
 
 	Publication *Publication `json:"publication,omitzero" model:"belongs_to"`
 	Posts       []Post       `json:"posts,omitzero" model:"belongs_to_many"`
+	PostsCount  *int64       `json:"posts_count,omitzero" model:"count"`
 }

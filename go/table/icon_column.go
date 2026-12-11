@@ -96,7 +96,7 @@ func (c *IconColumn) Size(size schema.IconSize) *IconColumn {
 }
 
 func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
-	field, base, err := c.resolve(probe)
+	field, base, _, err := c.resolve(probe)
 	if err != nil {
 		return bound{}, err
 	}

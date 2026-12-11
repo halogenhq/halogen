@@ -1,0 +1,67 @@
+package i18n_test
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"halogenhq.dev/halogen/i18n"
+)
+
+type forge string
+
+const (
+	forgeCalendar forge = "calendar"
+	forgeStartsAt forge = "starts_at"
+	forgeWeek     forge = "meetups.this_week"
+)
+
+func forgeCatalog() *i18n.Catalog[forge] {
+	return i18n.NewCatalog("forge", forgeCalendar, forgeStartsAt, forgeWeek).
+		Messages("en", []byte(`{"calendar": "Calendar", "starts_at": "Starts", "meetups.this_week": ":count meetups this week"}`)).
+		Messages("vi", []byte(`{"calendar": "Lịch", "starts_at": "Bắt đầu", "meetups.this_week": ":count buổi gặp tuần này"}`))
+}
+
+func TestAnApplicationsKeyReadsInTheRequestsLocale(t *testing.T) {
+	catalog := forgeCatalog()
+	vi := i18n.WithLocale(context.Background(), "vi")
+	if got := catalog.Message(vi, forgeCalendar); got != "Lịch" {
+		t.Errorf("vi's calendar is %q", got)
+	}
+	if got := catalog.Message(context.Background(), forgeCalendar); got != "Calendar" {
+		t.Errorf("en's calendar is %q", got)
+	}
+	if got := catalog.Message(i18n.WithLocale(context.Background(), "fr"), forgeStartsAt); got != "Starts" {
+		t.Errorf("a locale that the catalog lacks reads %q", got)
+	}
+	if got := catalog.MessageWith(vi, forgeWeek, map[string]string{"count": "3"}); got != "3 buổi gặp tuần này" {
+		t.Errorf("the message is %q", got)
+	}
+	if got := catalog.Message(vi, forge("nowhere")); got != "nowhere" {
+		t.Errorf("an undeclared key reads %q", got)
+	}
+}
+
+func TestACatalogHasEveryKeyInEveryLocaleOfThePanel(t *testing.T) {
+	if problems := forgeCatalog().Problems([]string{"en", "vi"}); len(problems) > 0 {
+		t.Errorf("the catalog has problems: %v", problems)
+	}
+	catalog := i18n.NewCatalog("forge", forgeCalendar, forgeStartsAt).
+		Messages("en", []byte(`{"calendar": "Calendar", "starts_at": "Starts"}`)).
+		Messages("vi", []byte(`{"calendar": "Lịch", "startsat": "Bắt đầu"}`)).
+		Messages("de", []byte(`[]`))
+	var got []string
+	for _, problem := range catalog.Problems([]string{"en", "vi", "pt-BR"}) {
+		got = append(got, problem.Error())
+	}
+	for _, want := range []string{
+		`the forge catalog's de messages aren't a JSON object of messages: `,
+		`the forge catalog's vi messages lack "starts_at"`,
+		`the forge catalog has no pt-BR messages, a locale of the panel: add them with Messages("pt-BR", ...)`,
+		`the forge catalog's vi messages name keys that it doesn't declare: "startsat"`,
+	} {
+		if !strings.Contains(strings.Join(got, "\n"), want) {
+			t.Errorf("the problems don't say %s:\n%s", want, strings.Join(got, "\n"))
+		}
+	}
+}

@@ -46,18 +46,21 @@ type States struct {
 }
 
 // ResolveStates evaluates the conditions of inputs over values, the
-// submitted input by column, on operation. An input that the operation
-// doesn't write submits nothing, and so does one that an expression hides,
-// unless it is dehydrated when hidden, or disables, which can change the
-// other inputs' expressions, so this repeats until no input's state changes,
-// as the browser does before it submits. Expressions that read one another
-// in a cycle may never settle: when a round per input, and one more, leave
-// some input's state still changing, ResolveStates returns the columns
-// whose state the last round changed, in form order, and false.
-func ResolveStates(inputs []Input, values map[string]any, operation schema.Operation) (States, []string, bool) {
+// submitted input by column, on operation. A column that no input writes on
+// operation, or that access locks, submits nothing, and so does one whose
+// input an expression hides, unless it is dehydrated when hidden, or
+// disables, which can change the other inputs' expressions, so this repeats
+// until no input's state changes, as the browser does before it submits.
+// Expressions that read one another in a cycle may never settle: when a
+// round per input, and one more, leave some input's state still changing,
+// ResolveStates returns the columns whose state the last round changed, in
+// form order, and false.
+func ResolveStates(all []Input, values map[string]any, operation schema.Operation, access Access) (States, []string, bool) {
+	inputs := slices.DeleteFunc(slices.Clone(all), func(input Input) bool { return !input.Writes(operation) })
 	locked := map[string]bool{}
-	for _, input := range inputs {
-		if !input.Writes(operation) {
+	for _, input := range all {
+		if !slices.ContainsFunc(inputs, func(writes Input) bool { return writes.Field.Column == input.Field.Column }) ||
+			access.IsLocked(input.Field.Column) {
 			locked[input.Field.Column] = true
 		}
 	}

@@ -6,6 +6,8 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+
+	"halogenhq.dev/halogen/schema"
 )
 
 // Stage is where a post is in the editorial workflow, before it's published.
@@ -38,7 +40,34 @@ func (s Stage) Label() string {
 	return string(s)
 }
 
-// Visibility is who may read a published post on the website.
+// Color returns the color of the stage's button on the form.
+func (s Stage) Color() schema.Color {
+	switch s {
+	case StageInReview:
+		return schema.ColorWarning
+	case StageReady:
+		return schema.ColorSuccess
+	}
+
+	return schema.ColorGray
+}
+
+// Icon returns the icon of the stage's button on the form.
+func (s Stage) Icon() schema.Icon {
+	switch s {
+	case StagePitch:
+		return "lightbulb"
+	case StageInReview:
+		return "scan-eye"
+	case StageReady:
+		return "circle-check"
+	}
+
+	return "pencil-line"
+}
+
+// Visibility is who may read a published post on the website, which the
+// form's radio describes.
 type Visibility string
 
 // Who may read a published post.
@@ -50,6 +79,30 @@ const (
 	// VisibilityPrivate is only the staff.
 	VisibilityPrivate Visibility = "private"
 )
+
+// Label returns the visibility's name, as the panel shows it.
+func (v Visibility) Label() string {
+	switch v {
+	case VisibilityMembers:
+		return "Members"
+	case VisibilityPrivate:
+		return "Private"
+	}
+
+	return "Public"
+}
+
+// Description returns who reads a post of the visibility, under its label.
+func (v Visibility) Description() string {
+	switch v {
+	case VisibilityMembers:
+		return "Readers who are signed in."
+	case VisibilityPrivate:
+		return "Only the staff."
+	}
+
+	return "Anyone on the website."
+}
 
 // Post is an article of the magazine, from pitch to publication. The slug is
 // never a form field: the hooks keep it in sync with the title.

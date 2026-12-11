@@ -43,7 +43,7 @@ func TestShopPassesItsSmokeCases(t *testing.T) {
 				t.Skipf("Go Shop passes it from %s", phase)
 			}
 			client := tests.New(t)
-			all.Case(t, name).Run(t, client.Client, func(browser *webtest.Client, persona string) *webtest.Client {
+			all.Case(t, name).Run(t, client, func(browser *webtest.Client, persona string) *webtest.Client {
 				user := member(t, client, persona)
 				return browser.WithContext(func(ctx context.Context) context.Context {
 					return auth.WithUser(ctx, &user)

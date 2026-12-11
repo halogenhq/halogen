@@ -36,6 +36,7 @@ const (
 // number on a number column.
 type TextInput struct {
 	field[*TextInput]
+	textCleaning[*TextInput]
 
 	inputType      schema.TextInputType
 	inputMode      schema.InputMode
@@ -73,6 +74,7 @@ type TextInput struct {
 func NewTextInput[V Scalar](field *V) *TextInput {
 	t := &TextInput{}
 	t.field = newField(t, field)
+	t.textCleaning = textCleaning[*TextInput]{self: t}
 	switch valueType(reflect.TypeFor[V]()).Kind() {
 	case reflect.Int, reflect.Int32, reflect.Int64:
 		t.inputType = schema.TextInputTypeNumber
@@ -206,7 +208,9 @@ func (t *TextInput) Money(currency string) *TextInput {
 // which the server requires too.
 func (t *TextInput) Mask(mask schema.Mask) *TextInput {
 	if mask.Pattern != nil {
-		t.Regex(patternRegex(*mask.Pattern))
+		browser, server := patternRegex(*mask.Pattern)
+		t.patterns = append(t.patterns, browser)
+		t.textRules = append(t.textRules, rule.Regex(server))
 	}
 	t.mask = &mask
 
@@ -303,7 +307,7 @@ func (t *TextInput) Default(value any) *TextInput {
 	return t
 }
 
-func (t *TextInput) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
+func (t *TextInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) {
 	var own []validation.Rule
 	switch t.number {
 	case decimalNumber:
@@ -326,10 +330,10 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, bind.Input, error
 	own = append(own, t.textRules...)
 	resolved, err := t.resolve(probe, own...)
 	if err != nil {
-		return schema.Component{}, bind.Input{}, err
+		return schema.Component{}, nil, err
 	}
 	if err := t.check(resolved.field); err != nil {
-		return schema.Component{}, bind.Input{}, err
+		return schema.Component{}, nil, err
 	}
 	input := &schema.TextInput{
 		FieldBase:      resolved.base,
@@ -378,8 +382,9 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, bind.Input, error
 		input.Nullable = new(true)
 	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{TextInput: input})
+	resolved.input.Clean = t.cleaner(isNullable(resolved.field.Type), t.password)
 
-	return component, resolved.input, err
+	return component, []bind.Input{resolved.input}, err
 }
 
 // check returns what the input's setters ask of its column that the column
@@ -399,23 +404,28 @@ func (t *TextInput) check(column bind.Field) error {
 	return nil
 }
 
-// patternRegex returns the regular expression that a value of a mask's
-// pattern matches, with each literal character quoted as both Go's and the
-// browser's regular expressions read it.
-func patternRegex(pattern string) string {
-	var body strings.Builder
+// patternRegex returns the regular expressions that a value of a mask's
+// pattern matches: the browser's, which writes each literal character as
+// \u{hex}, as a JavaScript pattern with the v flag reads it, and the
+// server's, which writes it as Go's \x{hex}.
+func patternRegex(pattern string) (browser, server string) {
+	var b, g strings.Builder
 	for _, r := range pattern {
 		switch r {
 		case '9':
-			body.WriteString("[0-9]")
+			b.WriteString("[0-9]")
+			g.WriteString("[0-9]")
 		case 'a':
-			body.WriteString("[A-Za-z]")
+			b.WriteString("[A-Za-z]")
+			g.WriteString("[A-Za-z]")
 		case '*':
-			body.WriteString("[A-Za-z0-9]")
+			b.WriteString("[A-Za-z0-9]")
+			g.WriteString("[A-Za-z0-9]")
 		default:
-			body.WriteString(regexp.QuoteMeta(string(r)))
+			fmt.Fprintf(&b, "\\u{%x}", r)
+			fmt.Fprintf(&g, "\\x{%x}", r)
 		}
 	}
 
-	return "^" + body.String() + "$"
+	return "^" + b.String() + "$", "^" + g.String() + "$"
 }

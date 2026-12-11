@@ -43,7 +43,7 @@ func TestARecordsKeyPastJavaScriptsIntegersReachesThePageAsItsRouteKey(t *testin
 	// Two adjacent keys, which a JavaScript number can't tell apart.
 	for _, id := range []int64{9007199254740992, 9007199254740993} {
 		record := &entry{ID: id, Title: "Ledger"}
-		attributes, err := resource.Attributes(record)
+		attributes, err := resource.Attributes(t.Context(), record)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -56,7 +56,7 @@ func TestARecordsKeyPastJavaScriptsIntegersReachesThePageAsItsRouteKey(t *testin
 		}
 	}
 
-	attributes, err := resource.Attributes(&entry{ID: 42, Title: "Ledger"})
+	attributes, err := resource.Attributes(t.Context(), &entry{ID: 42, Title: "Ledger"})
 	if err != nil {
 		t.Fatal(err)
 	}

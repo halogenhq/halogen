@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/date"
+
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -24,6 +26,7 @@ type story struct {
 	Status      string     `json:"status"`
 	Featured    bool       `json:"featured"`
 	PublishedAt *time.Time `json:"published_at"`
+	EmbargoOn   *date.Date `json:"embargo_on"`
 	Fee         *float64   `json:"fee"`
 	Words       int        `json:"words"`
 	WriterID    *int64     `json:"writer_id"`
@@ -65,6 +68,18 @@ func TestColumnsSendTheirFormatsAndTheirPlacesOnACard(t *testing.T) {
 	}
 }
 
+func TestAColumnShowsAnInstantInItsOwnTimeZone(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.PublishedAt).DateTime().Timezone("America/New_York"))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if zone := string(bound.Schema.Columns[0].Props["timezone"]); zone != `"America/New_York"` {
+		t.Errorf("the column's time zone is %s", zone)
+	}
+}
+
 func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 	tests := map[string]struct {
 		build func(s *story) *table.Table
@@ -87,6 +102,24 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 				return table.New(table.NewTextColumn(&s.Title)).Filters(table.NewTernaryFilter(&s.Title))
 			},
 			"neither a bool nor nullable",
+		},
+		"a time zone of a date": {
+			func(s *story) *table.Table {
+				return table.New(table.NewTextColumn(&s.EmbargoOn).Date().Timezone("Asia/Ho_Chi_Minh"))
+			},
+			"holds a date, which no time zone shifts",
+		},
+		"a time zone of text": {
+			func(s *story) *table.Table {
+				return table.New(table.NewTextColumn(&s.Title).Timezone("Asia/Ho_Chi_Minh"))
+			},
+			"which only a time.Time column holds",
+		},
+		"a time zone that isn't one": {
+			func(s *story) *table.Table {
+				return table.New(table.NewTextColumn(&s.PublishedAt).Timezone("Mars/Olympus"))
+			},
+			`the published_at column's time zone: "Mars/Olympus" isn't a time zone of the IANA database`,
 		},
 		"a poll of a millisecond": {
 			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Title)).Poll(time.Millisecond) },
@@ -181,5 +214,65 @@ func TestATableSendsItsTabsSortPollAndEmptyState(t *testing.T) {
 	}
 	if !reflect.DeepEqual(bound.Searchable, []string{"status"}) || !bound.Cursor || !reflect.DeepEqual(bound.PageSizes, []int{20, 50}) {
 		t.Errorf("the list searches %v, pages by cursor %v, by %v", bound.Searchable, bound.Cursor, bound.PageSizes)
+	}
+}
+
+// desk is a fixture of a count column: a desk's stories, whose count it
+// holds where Laravel for Go loads it.
+type desk struct {
+	ID           int64   `json:"id"`
+	Name         string  `json:"name"`
+	Stories      []story `json:"stories,omitzero" model:"has_many"`
+	StoriesCount *int64  `json:"stories_count,omitzero" model:"count"`
+}
+
+// bareDesk is a desk with no field for its stories' count.
+type bareDesk struct {
+	ID      int64   `json:"id"`
+	Stories []story `json:"stories,omitzero" model:"has_many"`
+}
+
+func TestACountColumnShowsItsRelationshipsCount(t *testing.T) {
+	probe, d := bind.NewProbe[desk]()
+	bound, err := table.New(
+		table.NewTextColumn(&d.Name),
+		table.NewCountTextColumn(&d.Stories).Sortable(),
+	).BindTable(probe, "name")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !reflect.DeepEqual(bound.Counts, map[string]string{"stories_count": "stories"}) || !reflect.DeepEqual(bound.Sortable, []string{"stories_count"}) {
+		t.Errorf("the table counts %v and sorts %v", bound.Counts, bound.Sortable)
+	}
+	got, err := json.Marshal(bound.Schema.Columns[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"component":"TextColumn","name":"stories_count","label":"Stories count","sortable":true,"searchable":false,"toggleable":false,"card":"meta"}`
+	if !equalJSON(t, got, want) {
+		t.Errorf("the count column is\n%s\nnot\n%s", got, want)
+	}
+}
+
+func TestACountColumnRefusesWhatItCantShow(t *testing.T) {
+	bareProbe, bare := bind.NewProbe[bareDesk]()
+	if _, err := table.New(table.NewCountTextColumn(&bare.Stories)).BindTable(bareProbe, ""); err == nil ||
+		!strings.Contains(err.Error(), "StoriesCount *int64 `json:\"stories_count,omitzero\" model:\"count\"`") {
+		t.Errorf("a model with no count field fails with %v", err)
+	}
+
+	probe, d := bind.NewProbe[desk]()
+	for name, build := range map[string]*table.Table{
+		"a column": table.New(table.NewCountTextColumn(&d.Name)),
+		"a search": table.New(table.NewCountTextColumn(&d.Stories).Searchable()),
+		"a cursor": table.New(table.NewCountTextColumn(&d.Stories).Sortable()).CursorPagination(),
+	} {
+		if _, err := build.BindTable(probe, ""); err == nil {
+			t.Errorf("a count with %s binds", name)
+		}
+	}
+	if _, err := table.New(table.NewCountTextColumn(&d.Stories)).CursorPagination().BindTable(probe, ""); err != nil {
+		t.Errorf("an unsortable count under a cursor fails with %v", err)
 	}
 }

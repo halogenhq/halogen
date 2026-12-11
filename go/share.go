@@ -9,21 +9,15 @@ import (
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 )
 
-// The panel's locale and time zone, en and UTC, until the panel sets its
-// languages and time zones (T70.7).
-const (
-	locale   = "en"
-	timezone = "UTC"
-)
-
 // share returns the props that every page of the panel shares: the user,
-// the panel and the catalog of its locale, which the browser keeps from
-// page to page until a message changes. The user's data goes only to a
-// user whom the panel lets in, since a denied user's error page shares
-// these props too.
+// the panel and the catalog of the request's locale, which the browser keeps
+// from page to page until the locale or one of its messages changes. The
+// user's data goes only to a user whom the panel lets in, since a denied
+// user's error page shares these props too.
 func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	logged := auth.User[U](r)
 	var user *schema.PanelUser
@@ -49,11 +43,12 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	if logged == nil {
 		panel.LoginURL = new(urls.To(r, p.path+"/login"))
 	}
+	catalog := p.languages.catalog(r)
 
 	return inertia.Props{
 		"auth":         schema.Auth{User: user},
 		"panel":        panel,
-		"translations": inertia.Once(p.translations).As(p.catalogKey),
+		"translations": inertia.Once(catalog.messages).As(catalog.key),
 	}, nil
 }
 
@@ -67,11 +62,11 @@ func (p *Panel[U]) panel(r *web.Request, member bool) (schema.Panel, error) {
 	panel := schema.Panel{
 		BrandName:        p.brandName,
 		Density:          schema.DensityComfortable,
-		FormattingLocale: locale,
-		Locale:           locale,
+		FormattingLocale: i18n.FormattingLocale(r),
+		Locale:           i18n.Locale(r),
 		LoginField:       p.loginField,
 		Path:             p.path,
-		Timezone:         timezone,
+		Timezone:         i18n.Timezone(r).String(),
 	}
 	if !member {
 		return panel, nil

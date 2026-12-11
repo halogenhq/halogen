@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"reflect"
 	"slices"
@@ -83,6 +84,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	filters      []bind.Filter
 	tabs         []bind.Tab
 	cursor       bool
+	counts       map[string]string
 	indexColumns []string
 	ownerField   *bind.Field
 	versionField *bind.Field
@@ -204,7 +206,8 @@ func (r *Resource[M, U]) BeforeCreate(hook func(ctx context.Context) error) *Res
 
 // AfterCreate sets the hook that runs once the resource created record. An
 // error halts the request, and rolls the create back in a panel with
-// database transactions.
+// database transactions, or when the form links records through a
+// belongs-to-many field.
 func (r *Resource[M, U]) AfterCreate(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
 	r.afterCreate = hook
 
@@ -222,7 +225,8 @@ func (r *Resource[M, U]) BeforeSave(hook func(ctx context.Context, record *M) er
 
 // AfterSave sets the hook that runs once the resource saved record. An
 // error halts the request, and rolls the save back in a panel with database
-// transactions.
+// transactions, or when the save sends the record's version or the form
+// links records through a belongs-to-many field.
 func (r *Resource[M, U]) AfterSave(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
 	r.afterSave = hook
 
@@ -320,10 +324,13 @@ func (r *Resource[M, U]) boot() []error {
 		if input.Field.Column == "version" && !r.withoutVersionCheck {
 			problems = append(problems, fmt.Errorf("its form has a field named version, the key that a save's version takes: rename its column, or opt out with WithoutVersionCheck"))
 		}
+		if _, ok := input.UniqueWhere.(func(*model.Builder[M]) *model.Builder[M]); input.UniqueWhere != nil && !ok {
+			problems = append(problems, fmt.Errorf("its %s field's UniqueWhere narrows a query of another model than %s: write it over *model.Builder[%s]", input.Field.Column, modelType.Name(), modelType.Name()))
+		}
 	}
 
 	r.inputs, r.sortable, r.searchable, r.pageSizes = form.Inputs, table.Sortable, table.Searchable, table.PageSizes
-	r.filters, r.tabs, r.cursor = table.Filters, table.Tabs, table.Cursor
+	r.filters, r.tabs, r.cursor, r.counts = table.Filters, table.Tabs, table.Cursor, table.Counts
 	// The default sort's columns are the table's to sort by, as its sortable
 	// columns are.
 	defaultSort := table.Schema.DefaultSortThen
@@ -422,9 +429,23 @@ func (r *Resource[M, U]) NavigationItem(base string) schema.NavigationItem {
 	return schema.NavigationItem{Label: r.labels.NavigationLabel, URL: url, ActivePattern: url + "*"}
 }
 
-// Declared returns the resource's schema.
-func (r *Resource[M, U]) Declared() schema.Resource {
-	return r.declared
+// Declared returns the resource's schema as the user on ctx sees it:
+// without the fields that their VisibleFor hides, and with those that their
+// EditableFor locks read-only.
+func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) {
+	access, err := bind.ResolveAccess(ctx, r.inputs)
+	if err != nil {
+		return schema.Resource{}, err
+	}
+	declared := r.declared
+	declared.Form, err = bind.Defaults(ctx, r.inputs, access.Form(declared.Form))
+
+	return declared, err
+}
+
+// fieldAccess returns what the user on ctx may do with the form's fields.
+func (r *Resource[M, U]) fieldAccess(ctx context.Context) (bind.Access, error) {
+	return bind.ResolveAccess(ctx, r.inputs)
 }
 
 // scoped returns the query of the records that the user may reach in ctx's
@@ -551,10 +572,14 @@ func filterValue(values url.Values, name string) (schema.FilterValue, bool) {
 // Index returns the page of records that query asks for, within the
 // resource's scope: those whose searchable columns contain each word of the
 // search, that its filters and its open tab keep, in the sort's order and
-// then the ID's, so that a page holds the same records each time, each with
-// its route key and the table's columns alone.
+// then the ID's, in the direction of the sort's last level, so that a page
+// holds the same records each time, each with its route key, the table's
+// columns and the counts that they show alone.
 func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listing, error) {
 	builder := r.scoped(req)
+	if len(r.counts) > 0 {
+		builder = builder.WithCount(slices.Compact(slices.Sorted(maps.Values(r.counts)))...)
+	}
 	if query.Search != nil {
 		builder = bind.Search(req, builder, r.searchable, *query.Search)
 	}
@@ -568,8 +593,20 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 			builder = bind.Constrain(builder, tab.Constraints)
 		}
 	}
+	var sorted []string
+	descending := false
 	for _, level := range query.Sort {
+		if slices.Contains(sorted, level.Name) {
+			continue
+		}
+		sorted = append(sorted, level.Name)
+		descending = level.Descending
+		relation, counts := r.counts[level.Name]
 		switch {
+		case counts && level.Descending:
+			builder = builder.OrderByCountDesc(relation)
+		case counts:
+			builder = builder.OrderByCount(relation)
 		case !r.cursor:
 			builder = bind.OrderBy(req, builder, level.Name, level.Descending)
 		case level.Descending:
@@ -580,7 +617,13 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 			builder = builder.OrderBy(level.Name)
 		}
 	}
-	builder = builder.OrderBy(r.keyColumn)
+	switch {
+	case slices.Contains(sorted, r.keyColumn):
+	case descending:
+		builder = builder.OrderByDesc(r.keyColumn)
+	default:
+		builder = builder.OrderBy(r.keyColumn)
+	}
 
 	page := req.Page(int(*query.PerPage))
 	if r.cursor {
@@ -650,7 +693,23 @@ func (r *Resource[M, U]) Find(ctx context.Context, key string) (any, error) {
 		return nil, err
 	}
 
-	return &record, nil
+	return &record, r.loadLinks(ctx, &record)
+}
+
+// loadLinks loads the belongs-to-many relationships that record's form
+// fields choose the records of.
+func (r *Resource[M, U]) loadLinks(ctx context.Context, record *M) error {
+	var relations []string
+	for _, input := range r.inputs {
+		if input.Link != nil {
+			relations = append(relations, input.Link.Relation)
+		}
+	}
+	if len(relations) == 0 {
+		return nil
+	}
+
+	return model.Load(ctx, record, relations...)
 }
 
 // routeValue is a route key as model.FromRouteBy reads a route parameter,
@@ -665,10 +724,15 @@ func (v routeValue) PathValue(string) string {
 	return v.key
 }
 
-// Attributes returns the record as its edit and View pages receive it: its
-// route key and its form's fields, by their columns, a key past
-// JavaScript's exact integers as its text, and its version.
-func (r *Resource[M, U]) Attributes(record any) (schema.ResourceRecord, error) {
+// Attributes returns the record as its edit and View pages receive it for
+// the user on ctx: its route key and the form's fields that they may see,
+// by their columns, a key past JavaScript's exact integers as its text, and
+// its version, which every user's page gives alike.
+func (r *Resource[M, U]) Attributes(ctx context.Context, record any) (schema.ResourceRecord, error) {
+	access, err := bind.ResolveAccess(ctx, r.inputs)
+	if err != nil {
+		return nil, err
+	}
 	attributes, err := r.editAttributes(record.(*M))
 	if err != nil {
 		return nil, err
@@ -677,6 +741,7 @@ func (r *Resource[M, U]) Attributes(record any) (schema.ResourceRecord, error) {
 	if err != nil {
 		return nil, err
 	}
+	access.Hide(attributes)
 	encoded, err := json.Marshal(version)
 	if err != nil {
 		return nil, err
@@ -696,8 +761,23 @@ func (r *Resource[M, U]) editAttributes(record *M) (schema.ResourceRecord, error
 	for _, input := range r.inputs {
 		columns = append(columns, input.Field.Column)
 	}
+	projected := project(all, columns)
+	for _, input := range r.inputs {
+		if input.Format == nil {
+			continue
+		}
+		formatted, err := input.Format(projected[input.Field.Column])
+		if err != nil {
+			return nil, err
+		}
+		if formatted == nil {
+			delete(projected, input.Field.Column)
+		} else {
+			projected[input.Field.Column] = formatted
+		}
+	}
 
-	return project(all, columns), nil
+	return projected, nil
 }
 
 // AuthorizeViewAny returns nil when the user may list the resource's

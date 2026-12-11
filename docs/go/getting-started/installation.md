@@ -1,6 +1,6 @@
 ---
 title: Install Halogen
-description: Add Halogen and its renderer to a Laravel for Go application, register the panel and sign in.
+description: Add Halogen and its renderer to a Laravel Go application, register the panel and sign in.
 type: how-to
 related:
   - getting-started/development
@@ -11,87 +11,101 @@ prerequisites:
   - getting-started/compatibility
 ---
 
-Install Halogen into an existing Laravel for Go application to serve a panel at `/admin`. You need the [supported toolchain](compatibility.md), a database driver in `laravel.Options.Drivers` and a `models.User` that implements `auth.Authenticatable`, as Laravel for Go's starter application has.
+Add a panel at `/admin` to your Laravel Go application, then create a user and sign in. Before you start, check the [supported toolchain](compatibility.md) and configure a database driver in `laravel.Options.Drivers`. Your `models.User` must implement `auth.Authenticatable`, as it does in the Laravel Go starter application.
 
 ## Add the dependencies and command provider
 
-Add the module, which holds the panel, its console commands and the React renderer:
+Install the module containing Halogen's panel, console commands and React renderer:
 
 ```shell
 go get halogenhq.dev/halogen
 ```
 
-List Halogen's commands in your application's options, in `bootstrap/app.go`. `console.Commands` takes your user model as its type argument, so `make:halogen-user` creates users of it. Shop's options, with its panel already installed, are:
+Add `console.Commands[models.User]()` to your application's options in `bootstrap/app.go`. The user type tells `make:halogen-user` which model to create. Shop's options include both the commands and its installed panel:
 
 ::include[../../../go/examples/shop/bootstrap/app.go#getting-started/installation/2]{meta='title="bootstrap/app.go"'}
 
-Keep the existing migrations, seeders, routes and middleware. The `Commands` entry stays after installation: it gives the application `halogen:install`, `make:halogen-resource` and `make:halogen-user`, and the panel doesn't add them itself, since an application may hold several panels and Laravel for Go refuses two packages' commands of one name. `console` here is `halogenhq.dev/halogen/console`; import it under another name if the file already uses Laravel for Go's `go.laravel.com/console`.
+Keep your migrations, seeders, routes and middleware configuration. Leave the `Commands` entry in place after installation: it supplies `halogen:install`, `make:halogen-resource` and `make:halogen-user`. Panels don't register these commands themselves because an application can have several panels, and Laravel Go rejects duplicate command names.
+
+The `console` import is `halogenhq.dev/halogen/console`. Give it an alias if your file also imports Laravel Go's `go.laravel.com/console`.
 
 ## Generate the panel
+
+Run the installer from your application, naming the renderer's package:
 
 ```shell
 laravel halogen:install --renderer halogenhq.dev/halogen/react
 ```
 
-`--renderer` names the import path of the renderer's package. The installer writes the panel's package, `admin/panel.go`, under the module path that your `go.mod` declares, and never overwrites a file that's already there. `--dir` writes it to another package directory, which is also the panel's path.
+The installer writes `admin/panel.go`, using the module path from your `go.mod` for application imports. It preserves an existing file. Use `--dir` to choose another package directory, which also determines the panel's path.
 
-The installer prints the line that registers the panel. List the renderer and the panel in `Packages`, the renderer first, as `Packages: []laravel.Package{react.New(), admin.Panel()}` in Shop's options above.
+In an interactive terminal, the installer then asks whether to star `halogenhq/halogen` on GitHub, when the GitHub CLI `gh` is signed in and you haven't starred the repository yet. Enter means Yes. A No is kept in `~/.halogen/declined-stars` and isn't asked again, and with `-n` or piped input nothing is asked.
 
-The panel checks its declaration and its resources' as the application starts. A misconfigured panel stops the application with one error that lists every problem, each with its fix, rather than serving pages that fail later.
+Follow the printed registration instructions in `bootstrap/app.go`. List the renderer before the panel in `Packages`, as Shop does with `Packages: []laravel.Package{react.New(), admin.Panel()}`.
+
+At startup, the panel checks its declaration and its resources. If it finds configuration problems, the application stops with an error listing the problems and their fixes.
 
 ## Define panel entry
 
-The generated access ability admits signed-in users while `APP_ENV` is `local` or `testing`, and refuses everyone in any other environment:
+The generated access ability admits signed-in users when `APP_ENV` is `local` or `testing`. It refuses everyone in other environments:
 
 ::include[../../../go/examples/shop/docs/getting-started/installation/admin/panel.go#getting-started/installation/4]{meta='title="admin/panel.go"'}
 
-`config.From(ctx).App.Env` holds `APP_ENV`, and Laravel for Go's tests always run in `config.Testing`. The rule denies production entry until you supply the application's own. For a Shop application whose users carry `Role`, an admin-only ability is:
+`config.From(ctx).App.Env` holds the environment, and Laravel Go tests run in `config.Testing`. Define your application's access rule before deploying to production. For users with Shop's `Role`, you can admit admins with this ability:
 
 ::include[../../../go/examples/shop/docs/getting-started/installation/policies/admin.go#getting-started/installation/5]{meta='title="policies/admin.go"'}
 
-Pass it to `halogen.NewPanel` in place of `viewPanel()`, as `halogen.NewPanel("admin", policies.ViewPanel())`. A panel access rule controls entry, at login and on every page of the panel. Resource policies separately control reading and changing records. Follow [panel access](../users-and-access/panel-access.md) when your accounts include people outside the team.
+Pass the ability to `halogen.NewPanel` in place of `viewPanel()`: `halogen.NewPanel("admin", policies.ViewPanel())`. Panel access is checked at login and on every panel page. Resource policies decide what admitted users may read and change. Follow [Decide who may use a panel](../users-and-access/panel-access.md) to configure access for your accounts.
 
 ## Create a user and sign in
 
-Migrate before querying the user table:
+Run migrations before creating a user:
 
 ```shell
 laravel migrate
 laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --verified
 ```
 
-The command asks for the password and for any value its flags leave out, and hides the password as you type it. `--verified` needs an `email_verified_at` column. The command fills the name, email address, password and verification time alone; every other column of the user takes its Go zero value, so a column that needs a real value, such as Shop's `role`, needs your own command or seeder. Shop seeds its team.
+The command prompts for a password and any values omitted from its flags. It hides the password as you type. The `--verified` flag requires an `email_verified_at` column.
+
+The command fills only the name, email, password and verification time. Other user fields keep their Go zero values. Use your own command or seeder for fields that need a different value, such as Shop's `role`. Shop seeds its team.
+
+Start the application:
 
 ```shell
 laravel dev
 ```
 
-Open `/admin` at the address that `laravel dev` prints. A guest reaches `/admin/login`; successful authentication opens the dashboard. Add records to manage with `laravel make:halogen-resource Product --generate`, which writes `admin/products.go` from the model and its table, and list the resource with `Resources(Products())` on the panel.
+Open `/admin` at the address printed during startup. Guests reach `/admin/login`, and successful authentication opens the dashboard. Add records to manage with `laravel make:halogen-resource Product --generate`, which writes `admin/products.go` from the model and its table. Register the resource with `Resources(Products())` on the panel.
 
 ## Troubleshooting
 
 ### Credentials are refused
 
-A missing account, a wrong password and a user whom the panel's access ability refuses receive the same message at login, **These credentials do not match our records.** Check `APP_ENV` and the ability that `halogen.NewPanel` takes before changing the password.
+A missing account, wrong password or panel access denial produces the same login message: **These credentials do not match our records.** Check `APP_ENV` and the ability passed to `halogen.NewPanel` before changing the password.
 
 ### The renderer is missing
+
+A panel without a renderer reports:
 
 ```text
 laravel: the package *halogen.Panel[app/models.User]: halogen: the admin panel has no renderer: set one with Renderer, and list the same renderer in the application's packages
 ```
 
-Call `Renderer(react.New())` on the panel, and list `react.New()` in `Packages` before the panel, so that the application serves the bundle that the panel's pages load.
+Call `Renderer(react.New())` on the panel and list `react.New()` before it in `Packages`. The renderer package serves the bundle that the panel's pages load.
 
 ### A generator cannot find the model
+
+A missing product model produces:
 
 ```text
 the models package declares no Product struct
 ```
 
-`make:halogen-resource` reads the model from the `models` directory at the application's root, where Laravel for Go's starter keeps its models. Declare the model as an exported struct there. With `--generate`, it also reads the model's table from the database, so run the migrations first.
+Declare the model as an exported struct in your application's root `models` directory, where the Laravel Go starter keeps models. With `--generate`, the resource generator also reads the model's database table, so run migrations first.
 
 ## See also
 
-- Reference: [Requirements and compatibility](compatibility.md)
 - How-to: [Decide who may use a panel](../users-and-access/panel-access.md)
 - Explanation: [Laravel foundations](new-to-laravel.md)
+- Reference: [Requirements and compatibility](compatibility.md)

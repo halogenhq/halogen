@@ -3,6 +3,7 @@ package table_test
 import (
 	"encoding/json/v2"
 	"slices"
+	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -54,6 +55,46 @@ func TestATableRefusesAFieldThatIsntAColumn(t *testing.T) {
 	elsewhere := product{}
 	if _, err := table.New(table.NewTextColumn(&elsewhere.Name)).BindTable(probe, ""); err == nil {
 		t.Error("a pointer outside the probe resolved")
+	}
+}
+
+func TestATableSortsByItsDefaultLevelsInTurn(t *testing.T) {
+	probe, p := bind.NewProbe[product]()
+	bound, err := table.New(table.NewTextColumn(&p.Name).Sortable()).
+		DefaultSortBy(
+			table.NewSort(&p.Stock, table.SortDirectionAsc),
+			table.NewSort(&p.Price, table.SortDirectionDesc),
+			table.NewSort(&p.Name, table.SortDirectionAsc),
+		).
+		BindTable(probe, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := json.Marshal(bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sort struct {
+		DefaultSort     any `json:"defaultSort"`
+		DefaultSortThen any `json:"defaultSortThen"`
+	}
+	if err := json.Unmarshal(got, &sort, json.RejectUnknownMembers(false)); err != nil {
+		t.Fatal(err)
+	}
+	levels, _ := json.Marshal(sort)
+	want := `{"defaultSort":{"column":"stock","descending":false},` +
+		`"defaultSortThen":[{"column":"price","descending":true},{"column":"name","descending":false}]}`
+	if !equalJSON(t, levels, want) {
+		t.Errorf("the default sort is\n%s\nnot\n%s", levels, want)
+	}
+
+	elsewhere := product{}
+	_, err = table.New(table.NewTextColumn(&p.Name)).
+		DefaultSortBy(table.NewSort(&p.Stock, table.SortDirectionAsc), table.NewSort(&elsewhere.Price, table.SortDirectionAsc)).
+		BindTable(probe, "")
+	if err == nil || !strings.Contains(err.Error(), "level 2") {
+		t.Errorf("a level outside the probe fails with %v", err)
 	}
 }
 

@@ -1,0 +1,1 @@
+import{k as e}from"./app-DvTWjEPZ.js";function t(){return e().props.panel.timezone}function n(){return e().props.panel.formattingLocale}export{t as n,n as t};

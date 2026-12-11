@@ -13,7 +13,7 @@ Halogen's documentation is three sets, as Laravel's own docs are two editions (D
 | The Go edition | `docs/go/<section>/<page>.md` | `/go/docs/<version>/<section>/<page>` |
 | The shared section | `docs/shared/<page>.md` | `/docs/<version>/shared/<page>` |
 
-The version is `0.x` for the latest release and `main` for the development line. The two editions have the same sections, slugs, titles, headings and sidebar order; the Rust edition holds every page of the outline, and the Go edition only the pages whose Go counterpart is written and verified. The shared pages hold what both editions share, written once, with no Rust or Go, and both editions' sidebars list them. The Fumadocs site at halogenhq.dev renders the three sets for people and serves the same source as Markdown and `llms.txt` for agents, so one account works for both readers.
+The version is `0.x` for the latest release and `main` for the development line. The two editions have the same sections, slugs, titles, headings and sidebar order; the Rust edition holds every page of the outline, and the Go edition only the pages whose Go counterpart is written and verified, with every other page that has a Go edition in `docs/go/known-missing.json`. The shared pages hold what both editions share, written once, with no Rust or Go, and both editions' sidebars list them. The Fumadocs site at halogenhq.dev renders the three sets for people and serves the same source as Markdown and `llms.txt` for agents, so one account works for both readers.
 
 Read [outline.md](outline.md) for the approved pages, their titles, types, groups, Go marks, sources and scope, and where each old page's content sits. Read [shop.md](shop.md) for Shop's panel, models, policies, actions, widgets, logins and extension rules, and for Go Shop beside it. This file governs how to research, write, illustrate and check the pages. Use `halogen-frontend` for the preview frame and `testing-halogen` for its verification.
 
@@ -29,9 +29,9 @@ Repeat that process for a first draft, a review, a code sync, a merge resolution
 
 ## Establish behaviour and scope
 
-Describe the whole roadmap in the present tense as available. Implemented facts come from public builders, handlers and tests. For unbuilt APIs, read the owning phase under `roadmap/phases/` and its decisions in `roadmap/decisions.md`; resolve uncertain names, signatures, defaults, messages and limits before writing. Don't invent an API or put availability labels in the body. Hidden `roadmap` front matter identifies the samples that the harness can't compile yet.
+Describe the whole roadmap in the present tense as available. Implemented facts come from public builders, handlers and tests. For unbuilt APIs, read the owning phase under `roadmap/phases/` and its decisions in `roadmap/decisions.md`; resolve uncertain names, signatures, defaults, messages and limits before writing. Don't invent an API or put availability labels in the body. Hidden `roadmap` front matter identifies the samples that the harness can't compile yet. The Go edition is the exception: a Go page documents only what Go's module does when it's written, as [Write a Go page](#write-a-go-page) says.
 
-Follow `AGENTS.md` for external primary sources. The outline's From column names the pages at commit `1ae687901` that feed each page; read them with `git show 1ae687901:docs/<page>.md` as material, never as text to keep. Find the resolved Laravel for Rust documentation with `node ../.agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`, run in `rust/` because it reads `cargo metadata`; Laravel for Go's is its own repository's `docs/`.
+Follow `AGENTS.md` for external primary sources. The outline's From column names the pages at commit `1ae687901` that feed each page; read them with `git show 1ae687901:docs/<page>.md` as material, never as text to keep. Find the resolved Laravel for Rust documentation with `node ../.agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`, run in `rust/` because it reads `cargo metadata`; Laravel for Go's is the `docs/` directory of the module that `go list -m -f '{{.Dir}}' go.laravel.com` prints, run in `go/`.
 
 Use Shop: products, categories, orders, order items, customers and users with `Role::Admin` or `Role::Staff`, together with the models its guides need. Keep The Forge's magazine domain out of these samples. Don't introduce `Foo`, `MyModel` or fictitious users. Extend missing store data under [shop.md](shop.md). The tutorial starts from a fresh Laravel application and finishes a defined store workflow; Shop and The Forge (`getting-started/example-apps`) compares its result with the finished Shop, and the testing chapter tests what the chapters built, never features copied in from the finished app.
 
@@ -59,7 +59,7 @@ Each folder has a titled Fumadocs `meta.json` that lists its written pages in th
 {"title": "Forms", "pages": ["index", "---Guides---", "validation", "---Reference---", "field-basics", "---Fields---", "text-input"]}
 ```
 
-Every page of the outline is written and listed. A page added to the outline lands in the same change as its file, its `meta.json` entry and its Shop attachment, so the outline never names a page that doesn't exist. No page is an empty stub.
+Every page of the outline is written in the Rust edition and listed. A page added to the outline lands in the same change as its file, its `meta.json` entry and its Shop attachment, so the outline never names a page that doesn't exist. No page is an empty stub.
 
 Every page has front matter:
 
@@ -80,15 +80,15 @@ filament: TextInput
 
 `title` is the outline's title and supplies the site heading, so begin the body without an H1. Reference titles use API names without backticks. Quote titles beginning with `#` or `@`, or containing `: `. `description` is a standalone sentence of at most 25 words, used by search, `llms.txt` and agents. `type` is the outline's: `tutorial`, `how-to`, `explanation` or `reference`.
 
-List three to five `related` pages, most useful first, and the explanation pages a reader needs as `prerequisites`, rarely more than two. An entry is a page's path in its edition without `.md` (`forms/validation`), a section for its landing page (`forms`), or `shared/<page>` for a shared page. A shared page names an edition page the same way, and the site resolves it in the reader's edition. Supply the Filament 6 equivalent as `filament` where one exists. An unbuilt sample also needs a one-line list such as `roadmap: [P55, P59]`, naming its unfinished phases; a Go page never has one, since it documents only what Go does.
+List three to five `related` pages, most useful first, and the explanation pages a reader needs as `prerequisites`, rarely more than two. An entry is a page's path in its edition without `.md` (`forms/validation`), a section for its landing page (`forms`), or `shared/<page>` for a shared page. The docs test looks an edition entry up in the Rust edition, which holds every page, and the site resolves it in the reader's edition, so a Go page may name a page whose Go page isn't written yet. A shared page names an edition page the same way. Supply the Filament 6 equivalent as `filament` where one exists. An unbuilt sample also needs a one-line list such as `roadmap: [P55, P59]`, naming its unfinished phases; a Go page never has one, since it documents only what Go does.
 
 These are the only accepted keys. Write scalars on one line and `related` and `prerequisites` as block lists; the harness reads them line by line. A preview is an attribute of a sample's fence.
 
 ## Headings
 
-H2 and H3 headings name their subject in words, never in an API's spelling: “Maximum length”, “Search limits”, “Creating related records”, not `max_length`. A Rust page and its Go page have the same H2 and H3 headings in the same order, so their anchors match and the switcher lands on the same section; the docs test compares them. The exact method of each edition lives in the page's option table and prose: the Rust page writes `TextInput::max_length`, the Go page `MaxLength`. A heading that only one edition could write, such as a feature of a phase after 1.0, sits on that feature's own page, as [Features of the phases after 1.0](#features-of-the-phases-after-10) says.
+H2 and H3 headings name their subject in words, never in an API's spelling: “Maximum length”, “Search limits”, “Creating related records”, not `max_length`. A Rust page and its Go page have the same H2 and H3 anchors in the same order, so the switcher lands on the same section; the docs test compares them. The exact method of each edition lives in the page's option table and prose: the Rust page writes `TextInput::max_length`, the Go page `MaxLength`. A heading that only one edition could write, such as a feature of a phase after 1.0, sits on that feature's own page, as [Features of the phases after 1.0](#features-of-the-phases-after-10) says.
 
-Use task headings that stand alone as links on a how-to (“Export the selected records”), noun phrases on an explanation (“Why policies run on every read”) and outcome headings on a tutorial chapter (“The list shows the pending orders first”). Preserve an established anchor when renaming a heading with an explicit ID: `## Export some columns [#export-only-some-columns]`. H4 headings are free to differ between editions and aren't anchors the switcher keeps.
+Use task headings that stand alone as links on a how-to (“Export the selected records”), noun phrases on an explanation (“Why policies run on every read”) and outcome headings on a tutorial chapter (“The list shows the pending orders first”). Preserve an established anchor when renaming a heading with an explicit ID: `## Export some columns [#export-only-some-columns]`. The same ID keeps a Go heading on its Rust page's anchor where Go's words differ, as the Go edition's `## Run the Go checks [#run-the-rust-checks]` does. H4 headings are free to differ between editions and aren't anchors the switcher keeps.
 
 ## Rust samples
 
@@ -184,41 +184,60 @@ The Rust test calls each marked sample's builder, writes missing or changed scen
 
 A Go page is the Rust page written for Go. Start from the Rust page's structure, never from a blank outline of your own:
 
-- Keep the title, the type and the H2 and H3 headings with their order. Write the description, the prose and the tables for Go, with Go's spellings from the vocabulary (`.agents/skills/halogen-components/references/vocabulary.md`): `form.NewTextInput(&p.Name)`, `XOn`, `XWhen`, `XFunc`, `XFor`, `XFrom`.
-- On a page marked † in the outline, follow the Rust page's headings but write each step as Go does it: `go get`, a package's `Register`, `tests.New`, Go's deployment. Laravel for Go's own docs are the model.
-- Where Go checks at boot what Rust's compiler checks, say so where the Rust page names the compile error, with the exact boot error.
-- Write a Go page only when every section of it is true in Go and its samples compile. Never publish a placeholder, a translated page for an API Go lacks, or a note that a section doesn't apply: until the whole page holds, the page stays in `docs/go/known-missing.json` with the phase that writes it, P70 for a page of v1 and its own phase for a page of a phase after 1.0. Writing it takes it off that list and adds it to the Go section's `meta.json`.
+- Keep the title, the type and the H2 and H3 headings in their order, with their anchors: where Go's words for a heading differ, keep the Rust anchor with an explicit ID, as [Headings](#headings) shows. Write the description, the prose and the tables for Go, with Go's spellings from the vocabulary (`.agents/skills/halogen-components/references/vocabulary.md`): `form.NewTextInput(&p.Name)`, `XOn`, `XWhen`, `XFunc`, `XFor`, `XFrom`.
+- On a page marked † in the outline, follow the Rust page's headings but write each step as Go does it: `go get`, the options in `bootstrap/app.go`, a package's `Register`, `laravel dev`, `tests.New`, Go's deployment. Laravel for Go's own docs are the model.
+- Where Go checks at boot what Rust's compiler checks, say so where the Rust page names the compile error, with the exact boot error: the text that `laravel.New` returns, every problem that the panel's `Register` found joined with `errors.Join`.
+- Link in the body only the Go pages that are written and the shared pages. The docs test resolves every link on disk, so a link to an unwritten Go page fails it; choose the next page among those the Go edition has, as the written Go pages' See also sections do.
+- Write a Go page only when every section of it is true in Go and its samples compile. A section waits on every piece it shows: the builders and setters that its samples and its option table name, the Go Shop models that its samples declare over and the `halogentest` helpers that its tests call. Never publish a placeholder, a translated page for an API Go lacks, or a note that a section doesn't apply: until the whole page holds, the page stays in `docs/go/known-missing.json` with the phase that writes it, P70 for a page of v1 and its own phase for a page of a phase after 1.0.
+- Writing a page takes it off that list and adds it to its section's `meta.json` in the Go edition, in the outline's order and groups. A section's first Go page brings the section's folder, its titled `meta.json` and the section's entry in `docs/go/meta.json` under its band.
 - The historic upgrade guides are Rust's, which the outline's Go column marks `Rust only`; such a page has neither a Go page nor a known-missing entry. A Go guide exists only for a release with a real Go migration, and a later guide of a release with none takes the mark. `reference/optional-features` documents Go's own mechanism, never a counterpart of Cargo features.
 
 ### Go samples are regions of Go Shop
 
-Go has no Markdown doctests, so a Go sample is code of Go Shop that the page includes, never code typed into the page. Each Go sample translates one Rust sample and carries that sample's ID, its scene name: the Rust page's path in its edition without `.md` and the fence's place among the page's fenced code blocks, from 1, as `rust/examples/shop/build.rs` counts them. The sixth block of `docs/rust/getting-started/quickstart.md` is `getting-started/quickstart/6`.
+Go has no Markdown doctests, so a Go sample is code of Go Shop that the page includes, never code typed into the page. Each Go sample translates one Rust sample and carries that sample's ID, its scene name: the Rust page's path in its edition without `.md` and the fence's place among the page's fenced code blocks, from 1, as `rust/examples/shop/build.rs` counts them. Only a `rust` fence's ID names a region. The second block of `docs/rust/getting-started/installation.md`, the application's options, is `getting-started/installation/2`.
 
-Put the translation in the Go Shop file where the reader's application would hold it, between markers that name the ID:
+A sample has one of two homes, by whether Shop runs it:
 
-```go {title="go/examples/shop/admin/products.go"}
-//#region getting-started/quickstart/6
+- **Shop's own code** is a region of the Go Shop file that holds it. `bootstrap/app.go`'s options, which list Halogen's commands and the panel, are the region `getting-started/installation/2`.
+- **A variant that Shop doesn't run**, such as an admin-only access ability, is a package of its own under `go/examples/shop/docs/<section>/<page>/<dir>/`. `<dir>` is the directory that a reader's application holds the file in (`admin`, `policies`, `tests`), or a word for the variant when the page shows several of one file: `users-and-access/panel-access` holds `policies/`, `reason/` and `development/`, three packages named `policies`. The package keeps the reader's package name, and its package comment names the page it serves.
 
-// Products is the catalog's products: a list that searches and sorts them,
-// and the form that names them, which an admin alone saves.
-func Products() *halogen.Resource[models.Product, models.User] {
-	// …
+The region's markers name the ID and enclose what the reader writes, imports included:
+
+```go {title="go/examples/shop/docs/getting-started/installation/policies/admin.go"}
+// Package policies holds the admin-only access ability of the Go edition's
+// page "Install Halogen" (docs/go/getting-started/installation.md).
+package policies
+
+//#region getting-started/installation/5
+import (
+	"context"
+
+	"go.laravel.com/auth"
+
+	"shop/models"
+)
+
+// ViewPanel lets the shop's admins into the panel.
+func ViewPanel() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		return auth.Allow(user.Role == models.RoleAdmin)
+	}
 }
 
-//#endregion getting-started/quickstart/6
+//#endregion getting-started/installation/5
 ```
 
-The Go page includes the region in the Rust sample's place with Fumadocs' include directive, whose path is relative to the page, whose fragment after the last `#` is the ID, and whose `meta` gives the block its app-root file title:
+The Go page includes the region in the Rust sample's place with Fumadocs' include directive. Its path is relative to the page, its fragment after the last `#` is the ID, and its `meta` titles the block with the file's path in the reader's application, never in Go Shop:
 
 ```md
-::include[../../../go/examples/shop/admin/products.go#getting-started/quickstart/6]{meta='title="admin/products.go"'}
+::include[../../../go/examples/shop/docs/getting-started/installation/policies/admin.go#getting-started/installation/5]{meta='title="policies/admin.go"'}
 ```
 
-Fumadocs (`remarkInclude` in `fumadocs-core`) draws the region as a code block in the file's language, dedented, without its markers; a missing file or region fails the site's build. A Go sample of a test is a region of a test file of Go Shop, which `go test` runs. Shell commands, configuration, JSON and output stay fences of the page, as on the Rust page.
+Fumadocs' `remarkInclude` (`packages/core/src/mdx-plugins/remark-include.ts` in fumadocs) splits the specifier at its last `#`, draws the region as a code block in the file's language, dedented and without its markers, and fails the site's build when the file or the region is missing. A test's sample is a region of a `_test.go` file of Go Shop, which `go test` runs; Shop's `tests.New(t)` boots the application on its seed and fails the test with every problem that the panel's `Register` returns. Shell commands, configuration, JSON and output stay fences of the page, as on the Rust page.
 
-A Go page's sample IDs are its Rust page's, and every region of Go Shop carries the ID of a Rust sample. A previewed Go sample's scene is built through builder parity and must equal the Rust scene of the same ID, so a Go sample has no `preview` of its own: the Rust scene stands for both. Adding or removing a fence on the Rust page renumbers the IDs after it, so the change that renumbers them renames Go Shop's regions too, and the docs test fails until it does.
+A Go page's sample IDs are its Rust page's, and every region of Go Shop carries the ID of a Rust sample. Adding or removing a fence on the Rust page renumbers the IDs after it, so the change that renumbers them renames Go Shop's regions too, and the docs test fails until it does.
 
-Go Shop holds one region, `getting-started/quickstart/6`, the quickstart's products resource, and the Go edition holds no page: the quickstart's Go page waits for Go's builders to cover everything its Rust page declares, and `docs/go/known-missing.json` lists every page with the phase that writes it.
+A Go sample has no `preview` of its own: the Rust scene of its ID stands for both editions. Go Shop's scene test, `go/examples/shop/tests/scenes`, comes with the first Go sample whose Rust sample is previewed. It builds each such sample with the Go builders, as builder parity builds a corpus case, and compares what they produce, the form, the table, the infolist, the resource, the action, the widget or the toast, with the same part of the Rust scene in `rust/examples/shop/previews`. The scene's records, options and props are Rust Shop's sample data, which both editions share.
 
 ## Write a shared page
 
@@ -235,7 +254,7 @@ cargo test -p halogen --test docs
 cargo test -p halogen-shop --doc
 ```
 
-Filter doctests by section or item, such as `forms::` or `forms::TextInput`. Changed preview samples also require scene generation and the renderer test above. A change to Go Shop runs `go vet ./...` and `go test ./...` in `go/examples/shop`.
+Filter doctests by section or item, such as `forms::` or `forms::TextInput`. Changed preview samples also require scene generation and the renderer test above. A change to Go Shop runs `go vet ./...` and `go test ./...` in `go/examples/shop`, on SQLite in memory when `DATABASE_URL` is unset, or on the PostgreSQL database it names.
 
 The structural test checks:
 
@@ -245,13 +264,13 @@ The structural test checks:
 - **Shared pages hold no Rust or Go fence.**
 - **Every page:** titled navigation; existing pages and folders listed once; required front matter, known types and keys, `related` and `prerequisites` that name pages; nonempty bodies; relative links and anchors that resolve; language-labelled fences with rustdoc attributes and valid title and preview blocks; preview markers only on compiled `rust,standalone_crate` samples (never `compile_fail`) of the Rust edition's eight previewed sections, each with its committed scene; ignored samples only on pages whose `roadmap` names unfinished phases, and every Rust sample of a historic upgrade guide ignored, with no `roadmap`; no rejected word in prose, title, description or alt text; every Rust page attached to Shop; the checked READMEs' links; and the Forge coverage map's rows linking their pages.
 
-Compilation belongs to Shop's doctests and Go Shop's build: the docs test reads Go Shop's regions without compiling them. Go Shop's scene test, `go/examples/shop/tests/scenes`, which the first previewed Go sample brings, builds each previewed Go sample's scene through builder parity and compares it with the Rust scene of the same ID in `rust/examples/shop/previews`.
+Compilation belongs to Shop's doctests and Go Shop's build: the docs test reads Go Shop's regions without compiling them, and Go Shop's scene test holds the previewed Go samples to their Rust scenes.
 
-When a phase ships, read the implementation and rewrite the affected pages whole in the same change. Compile their applicable ignored samples, remove finished phase IDs and omit `roadmap` when none remain. Removing a marker or changing a fence alone isn't a docs rewrite.
+When a phase ships, read the implementation and rewrite the affected pages whole in the same change. Compile their applicable ignored samples, remove finished phase IDs and omit `roadmap` when none remain. Removing a marker or changing a fence alone isn't a docs rewrite. When a Go wave ships, write the Go pages whose every section it makes true, and leave the rest in `docs/go/known-missing.json`.
 
 ## Links
 
-Use relative `.md` links within the docs, such as `[Validate input](../forms/validation.md#text-rules)` or `[trim](#trim)`. Between sets, link up through `docs/`: a Rust page links a shared page as `../../shared/glossary.md`, and a shared page links a Rust page as `../rust/forms/validation.md`. Fumadocs resolves them with `createRelativeLink`; they also work in editors and on GitHub. Absolute site paths such as `/rust/docs/0.x/forms/validation` are rejected. An edition page links only its own edition and the shared set.
+Use relative `.md` links within the docs, such as `[Validate input](../forms/validation.md#text-rules)` or `[trim](#trim)`. Between sets, link up through `docs/`: a Rust page links a shared page as `../../shared/glossary.md`, and a shared page links a Rust page as `../rust/forms/validation.md`. Fumadocs resolves them with `createRelativeLink`; they also work in editors and on GitHub. Absolute site paths such as `/rust/docs/0.x/forms/validation` are rejected. An edition page links only its own edition and the shared set, and a Go page only the Go pages that are written.
 
 Anchors follow GitHub: lowercase, strip punctuation, replace spaces with hyphens and suffix duplicate headings with `-1`, `-2`, and so on. `### Maximum length` gives `#maximum-length`.
 
@@ -275,7 +294,7 @@ Every section opens with `index.md`, under 600 words: what the section helps the
 
 Open with what the chapter adds to Shop and a screenshot of the result. Follow with “Before you start” linking the previous chapter, then three to six outcome-named steps. Each step has one or two sentences, a whole changed file or function with a file title, and a screenshot, observed output or passing test. Finish with “What you built” (three to five outcomes) and “Next” (the next chapter).
 
-Link explanations instead of teaching them again. Shiki `// [!code ++]` can mark changed lines while remaining a Rust comment. Match the finished chapter to Shop. A callout belongs only where a step can go wrong, such as a destructive migration.
+Link explanations instead of teaching them again. Shiki `// [!code ++]` can mark changed lines while remaining a Rust or Go comment. Match the finished chapter to Shop. A callout belongs only where a step can go wrong, such as a destructive migration.
 
 ### How-to
 
@@ -329,11 +348,11 @@ Limit notes to two per page and the Filament comparison to one misleading habit.
 
 ## Code and voice
 
-Use app-root file titles, relative to the application's own root as a reader's project has it: `src/admin/resources/products.rs`, `src/models/order.rs`, `src/admin/actions/mark_as_shipped.rs`, `tests/smoke.rs`, `resources/js/components/rating-field.tsx`. Shell commands have neither titles nor `$` prompts; output has a separate block. The site labels `compile_fail` samples “Doesn't compile”.
+Use app-root file titles, relative to the application's own root as a reader's project has it: `src/admin/resources/products.rs`, `src/models/order.rs`, `src/admin/actions/mark_as_shipped.rs`, `tests/smoke.rs`, `resources/js/components/rating-field.tsx` in Rust, and `admin/products.go`, `policies/admin.go`, `bootstrap/app.go`, `tests/panel_test.go` in Go. Shell commands have neither titles nor `$` prompts; output has a separate block. The site labels `compile_fail` samples “Doesn't compile”.
 
-Show imports in the first sample and give enough prose context for later chains. Include signatures that teach types. Use typed columns, constructors and action types: `TextInput::new(Product::name)`, `hidden_on(Operation::Edit)`, `call_action::<MarkAsShipped>()`. Show informative closure arguments such as `|order: &Order| order.status.is_open()`. Propagate application errors with `?`; reserve `unwrap` and `expect` for tests. Use async only for async APIs and never await builders.
+Show imports in the first sample and give enough prose context for later chains. Include signatures that teach types. Use typed columns, constructors and action types: `TextInput::new(Product::name)`, `hidden_on(Operation::Edit)`, `call_action::<MarkAsShipped>()`. Show informative closure arguments such as `|order: &Order| order.status.is_open()`. Propagate application errors with `?`; reserve `unwrap` and `expect` for tests. Use async only for async APIs and never await builders. A Go sample takes its fields as pointers into the probe (`form.NewToggle(&p.Featured)`), returns errors rather than panicking, and takes `ctx context.Context` first in a callback that does I/O.
 
-Follow rustfmt and fit samples within 90 columns. Comments explain non-obvious reasons. Use only a few Shiki attention marks per page. For a server and frontend pair, define the server's props first on the edition page and the TSX in Shared. Tabs present alternatives such as engines or operating systems, and served Markdown labels each block. Follow visible behaviour with a live preview or light and dark interaction screenshots; show test output when it teaches a readable outcome.
+Follow rustfmt and fit Rust samples within 90 columns; Go Shop's regions are `gofmt`'s. Comments explain non-obvious reasons. Use only a few Shiki attention marks per page. For a server and frontend pair, define the server's props first on the edition page and the TSX in Shared. Tabs present alternatives such as engines or operating systems, and served Markdown labels each block. Follow visible behaviour with a live preview or light and dark interaction screenshots; show test output when it teaches a readable outcome.
 
 Write developer to developer in second person, present tense, active voice and contractions. Describe the panel user and their result with exact APIs, messages, units and limits. Use one idea per sentence and one subject per paragraph. Replace adjectives and unsupported claims with evidence; state limits and the places where Filament leads.
 

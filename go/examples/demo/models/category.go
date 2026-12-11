@@ -19,6 +19,7 @@ type Category struct {
 	Publication *Publication `json:"publication,omitzero" model:"belongs_to"`
 	Parent      *Category    `json:"parent,omitzero" model:"belongs_to,foreign_key=parent_id"`
 	Posts       []Post       `json:"posts,omitzero" model:"has_many"`
+	PostsCount  *int64       `json:"posts_count,omitzero" model:"count"`
 }
 
 // RouteKeyName names a section in its URLs by its slug.
