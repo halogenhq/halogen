@@ -5,6 +5,7 @@
 
 use std::any::TypeId;
 use std::collections::HashSet;
+use std::sync::{Arc, OnceLock};
 
 use cssparser::{
     AtRuleParser, CowRcStr, DeclarationParser, ParseError, Parser, ParserState, QualifiedRuleParser,
@@ -74,6 +75,8 @@ pub(crate) struct Preset {
     pub(crate) assets: Embedded,
     pub(crate) density: Option<Density>,
     pub(crate) colors: Colors,
+    /// The hash of its stylesheets, worked out once, as its files are the binary's.
+    version: Arc<OnceLock<Option<String>>>,
 }
 
 impl Preset {
@@ -85,6 +88,7 @@ impl Preset {
             assets: T::ASSETS,
             density: T::DENSITY,
             colors: T::colors(),
+            version: Arc::default(),
         }
     }
 
@@ -98,9 +102,20 @@ impl Preset {
         laravel::url::vendor_asset(self.id, STYLESHEET)
     }
 
-    /// The hash of the theme's stylesheet, which joins the panel's Inertia version.
+    /// The hash of the theme's stylesheets, `theme.css` and those that it imports from the theme's files, which
+    /// joins the panel's Inertia version, so that a deploy that changes any of them reloads the open pages.
     pub(crate) fn version(&self) -> Option<String> {
-        self.assets.get(STYLESHEET).map(content_hash)
+        self.version
+            .get_or_init(|| {
+                self.assets.get(STYLESHEET)?;
+                let (sheets, _) = self.stylesheets(&ContentSecurityPolicy::default());
+                let hashes: String = sheets
+                    .iter()
+                    .filter_map(|sheet| self.assets.get(&sheet.path).map(content_hash))
+                    .collect();
+                Some(content_hash(hashes.as_bytes()))
+            })
+            .clone()
     }
 
     /// The theme's stylesheets as the browser applies them, those that `theme.css` imports from the theme's files
@@ -490,6 +505,7 @@ mod tests {
             assets,
             density: None,
             colors: Colors::new(),
+            version: Arc::default(),
         }
     }
 
@@ -564,6 +580,25 @@ mod tests {
         assert_eq!(problems, Vec::<String>::new());
         let paths: Vec<&str> = sheets.iter().map(|sheet| sheet.path.as_str()).collect();
         assert_eq!(paths, ["density.css", "theme.css"]);
+    }
+
+    #[test]
+    fn a_change_to_a_stylesheet_that_the_theme_imports_changes_its_version() {
+        let version = |assets| {
+            preset("imports", assets)
+                .version()
+                .expect("the theme has its stylesheet")
+        };
+        let before = version(laravel::embed!("tests/support/themes/imports"));
+        let after = version(laravel::embed!("tests/support/themes/imports-changed"));
+        assert_ne!(
+            before, after,
+            "the two themes differ in the stylesheet that `theme.css` imports alone"
+        );
+        assert_eq!(
+            preset("empty", laravel::embed!("tests/support/themes/soft/fonts")).version(),
+            None
+        );
     }
 
     #[test]
