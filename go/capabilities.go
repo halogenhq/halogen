@@ -57,8 +57,10 @@ type ResourceNavigation interface {
 
 // ResourceSchema is the schema that a resource's pages draw.
 type ResourceSchema interface {
-	// Declared returns the resource's schema: its labels, form and table.
-	Declared() schema.Resource
+	// Declared returns the resource's schema, its labels, form and table,
+	// as the user on ctx sees it: without the fields that they may not see,
+	// and with those that they may not change read-only.
+	Declared(ctx context.Context) (schema.Resource, error)
 }
 
 // ResourceReads is how a resource reads its records, each read within the
@@ -74,10 +76,10 @@ type ResourceReads interface {
 	// Find returns the record whose route key is key, or an error that
 	// answers 404 when the scope holds none.
 	Find(ctx context.Context, key string) (any, error)
-	// Attributes returns the record as its edit and View pages receive it:
-	// its route key and its form's fields, by their columns, and its
-	// version.
-	Attributes(record any) (schema.ResourceRecord, error)
+	// Attributes returns the record as its edit and View pages receive it
+	// for the user on ctx: its route key and the form's fields that they may
+	// see, by their columns, and its version.
+	Attributes(ctx context.Context, record any) (schema.ResourceRecord, error)
 }
 
 // Listing is a page of a resource's records: as the list's records prop

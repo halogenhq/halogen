@@ -30,6 +30,7 @@ type story struct {
 	Words       int        `json:"words"`
 	AuthorID    int64      `json:"author_id"`
 	Author      *author    `json:"author,omitzero" model:"belongs_to"`
+	Editors     []author   `json:"editors,omitzero" model:"belongs_to_many"`
 }
 
 func bindForm(t *testing.T, build func(s *story) *form.Form) (bind.Form, error) {
@@ -77,6 +78,22 @@ func TestASelectOfABelongsToRelationshipLoadsItsOptionsFromTheServer(t *testing.
 	}
 	if bound.Inputs[0].Options == nil || bound.Inputs[0].OptionLabels == nil {
 		t.Error("the select finds neither its options nor its chosen option's label")
+	}
+}
+
+func TestABelongsToManySelectPreloadsItsOptions(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewBelongsToManySelect(&s.Editors, "name").Preload())
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	relationship, err := json.Marshal(component(t, bound, 0)["relationship"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"preload":true,"titleAttribute":"name"}`; !equalJSON(t, relationship, want) {
+		t.Errorf("the select's relationship is %s, not %s", relationship, want)
 	}
 }
 
@@ -188,6 +205,30 @@ func TestATemplateTakesABraceForEachOfItsFields(t *testing.T) {
 		})
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("the template %q fails with %v, not one that says %q", template, err, want)
+		}
+	}
+}
+
+func TestADefaultFuncIsAValueOfItsColumnAndTheOnlyDefault(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewTextInput(&s.Words).DefaultFunc(func(context.Context) (int, error) { return 250, nil }))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, err := bound.Inputs[0].DefaultFunc(t.Context()); err != nil || string(value) != "250" {
+		t.Errorf("the default is %s, %v", value, err)
+	}
+	for _, build := range []func(s *story) *form.Form{
+		func(s *story) *form.Form {
+			return form.New(form.NewTextInput(&s.Words).DefaultFunc(func(context.Context) (string, error) { return "many", nil }))
+		},
+		func(s *story) *form.Form {
+			return form.New(form.NewTextInput(&s.Words).Default(1).DefaultFunc(func(context.Context) (int, error) { return 2, nil }))
+		},
+	} {
+		if _, err := bindForm(t, build); err == nil {
+			t.Error("a default that isn't the column's, or a second one, binds")
 		}
 	}
 }

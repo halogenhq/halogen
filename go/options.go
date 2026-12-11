@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -56,10 +57,16 @@ type ResourceOptions interface {
 }
 
 // scopedResource is a resource over a model whose scope another resource's
-// relationship options keep to.
+// relationship options, and the records that its writes choose, keep to.
 type scopedResource interface {
+	AnyResource
 	modelType() reflect.Type
 	scopedQuery(ctx context.Context) any
+	// holds reports whether the user may reach the record whose key is key.
+	holds(ctx context.Context, key any) (bool, error)
+	// holdsAll reports whether the user may reach each record of keys, which
+	// are distinct.
+	holdsAll(ctx context.Context, keys []any) (bool, error)
 }
 
 // modelType returns the resource's model.
@@ -71,6 +78,32 @@ func (r *Resource[M, U]) modelType() reflect.Type {
 // ctx's request, a *model.Builder[M].
 func (r *Resource[M, U]) scopedQuery(ctx context.Context) any {
 	return r.scoped(ctx)
+}
+
+// holds reports whether the user may reach the record whose key is key in
+// ctx's request.
+func (r *Resource[M, U]) holds(ctx context.Context, key any) (bool, error) {
+	return r.scoped(ctx).Where(r.keyColumn, "=", key).Exists(ctx)
+}
+
+// holdsAll reports whether the user may reach each record of keys, which
+// are distinct, in ctx's request.
+func (r *Resource[M, U]) holdsAll(ctx context.Context, keys []any) (bool, error) {
+	count, err := r.scoped(ctx).WhereIn(r.keyColumn, keys).Count(ctx)
+
+	return count == len(keys), err
+}
+
+// resourceOf returns the panel's resource of model, whose scope the options
+// of a relationship to model keep to, the first if the panel has several.
+func (p *Panel[U]) resourceOf(model reflect.Type) (scopedResource, bool) {
+	for _, resource := range p.resources {
+		if scoped, ok := resource.(scopedResource); ok && scoped.modelType() == model {
+			return scoped, true
+		}
+	}
+
+	return nil, false
 }
 
 // FieldRelated returns the model whose records the select field chooses,
@@ -125,12 +158,36 @@ func (r *Resource[M, U]) FilterOptions(ctx context.Context, filter string, query
 }
 
 // OptionLabels returns the labels of the records that record's
-// relationship selects hold, by field.
+// relationship selects hold, by field, but of the fields hidden from the
+// user on ctx.
 func (r *Resource[M, U]) OptionLabels(ctx context.Context, record any) (schema.OptionLabels, error) {
+	access, err := bind.ResolveAccess(ctx, r.inputs)
+	if err != nil {
+		return nil, err
+	}
 	labels := schema.OptionLabels{}
 	fields := reflect.ValueOf(record.(*M)).Elem()
 	for _, input := range r.inputs {
-		if input.OptionLabels == nil || input.Related == nil {
+		if input.OptionLabels == nil || input.Related == nil || access.IsHidden(input.Field.Column) {
+			continue
+		}
+		if _, ok := labels[input.Field.Column]; ok {
+			continue
+		}
+		if input.Link != nil {
+			attributes, err := r.editAttributes(record.(*M))
+			if err != nil {
+				return nil, err
+			}
+			var keys []string
+			if err := json.Unmarshal(attributes[input.Field.Column], &keys); err != nil {
+				return nil, err
+			}
+			found, err := input.OptionLabels(ctx, keys)
+			if err != nil {
+				return nil, err
+			}
+			labels[input.Field.Column] = schema.OptionLabel{Options: nonNil(found)}
 			continue
 		}
 		value := fields.FieldByIndex(input.Field.Index)
@@ -169,7 +226,9 @@ func boundQuery(ctx context.Context, query OptionsQuery) bind.OptionsQuery {
 // scope of the related model's resource in the panel, which must let the
 // user list them; a select whose options depend on other fields' gets them
 // for ?parent=, and the user must be allowed to list or create the
-// resource's records. Any other field is a 404.
+// resource's records. A field hidden from the user, or a relationship
+// select that they may not change, is a 403, which shows its choice from
+// the page's option labels and never searches. Any other field is a 404.
 func (pg *resourcePages[U]) fieldOptions(r *web.Request) *web.Response {
 	options, ok := pg.resource.(ResourceOptions)
 	if !ok {
@@ -179,6 +238,17 @@ func (pg *resourcePages[U]) fieldOptions(r *web.Request) *web.Response {
 	related, ok := options.FieldRelated(field)
 	if !ok {
 		return web.Abort(http.StatusNotFound)
+	}
+	if fields, ok := pg.resource.(interface {
+		fieldAccess(ctx context.Context) (bind.Access, error)
+	}); ok {
+		access, err := fields.fieldAccess(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if access.IsHidden(field) || related != nil && access.IsLocked(field) {
+			return web.Abort(http.StatusForbidden)
+		}
 	}
 	query := optionsQuery(r)
 	if related != nil {
@@ -244,20 +314,19 @@ func (pg *resourcePages[U]) filterOptions(r *web.Request) *web.Response {
 // related returns the resource of model in the panel when the user may
 // list its records, and otherwise an error that answers 403.
 func (pg *resourcePages[U]) related(r *web.Request, model reflect.Type) (AnyResource, error) {
-	for _, resource := range pg.panel.resources {
-		if scoped, ok := resource.(scopedResource); ok && scoped.modelType() == model {
-			allowed, err := isAllowed(resource.AuthorizeViewAny(r))
-			if err != nil {
-				return nil, err
-			}
-			if allowed {
-				return resource, nil
-			}
-			break
-		}
+	resource, ok := pg.panel.resourceOf(model)
+	if !ok {
+		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
+	}
+	allowed, err := isAllowed(resource.AuthorizeViewAny(r))
+	if err != nil {
+		return nil, err
+	}
+	if !allowed {
+		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
 	}
 
-	return nil, web.Errorf(http.StatusForbidden, "Forbidden")
+	return resource, nil
 }
 
 // optionsQuery returns what r's query string asks of the options.

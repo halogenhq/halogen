@@ -10,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -38,6 +39,7 @@ type post struct {
 	Title       string            `json:"title"`
 	Slug        string            `json:"slug"`
 	Excerpt     *string           `json:"excerpt"`
+	Content     *string           `json:"content"`
 	Status      string            `json:"status"`
 	Published   bool              `json:"published"`
 	Featured    bool              `json:"featured"`
@@ -80,11 +82,23 @@ func resourceNames(t testing.TB) []any {
 
 	return []any{map[string]any{
 		"name":     "the empty list of a resource named by the contract's rule",
-		"resource": resource.Declared(),
+		"resource": declared(t, resource),
 		"records":  []any{},
 		"expect": []any{map[string]any{"text": map[string]any{
 			"message": "table.empty_state.heading",
 			"replace": map[string]any{"label": "http log entries"},
 		}}},
 	}}
+}
+
+// declared returns resource's schema, as a user with no field hidden from
+// them sees it.
+func declared(t testing.TB, resource halogen.ResourceSchema) schema.Resource {
+	t.Helper()
+	declared, err := resource.Declared(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return declared
 }

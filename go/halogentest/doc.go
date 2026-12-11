@@ -5,14 +5,14 @@
 //
 // The cases of conformance/http are requests that a panel answers the same in every language,
 // each a JSON file in the format of case.schema.json. [ReadHTTPCases] reads them, and
-// [HTTPCase.Run] sends a case's steps to an application through a [webtest.Client], which serves
-// any [net/http.Handler]: laraveltest's client carries one as its embedded Client.
+// [HTTPCase.Run] sends a case's steps to an application through its [laraveltest.Client], to the
+// host of its URL, APP_URL, as laravel-rust's test client sends them.
 //
 //	cases := halogentest.ReadHTTPCases(t, "../../../conformance/http/smoke")
 //	for _, name := range cases.Names() {
 //		t.Run(name, func(t *testing.T) {
 //			client := newApp(t) // a laraveltest.Client on the app's seed, in a database of its own
-//			cases.Case(t, name).Run(t, client.Client, actAs(client))
+//			cases.Case(t, name).Run(t, client, actAs(client))
 //		})
 //	}
 //

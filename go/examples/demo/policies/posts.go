@@ -58,6 +58,35 @@ func DeletePost(post *models.Post) auth.Ability[models.User] {
 	}
 }
 
+// PublishPosts lets the editors publish the posts they reach, and an author
+// their own: the form's publishing fields are read-only to anyone else.
+func PublishPosts() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		switch user.Role {
+		case models.RoleAdmin, models.RoleEditor, models.RoleAuthor:
+			return nil
+		case models.RoleContributor:
+			return auth.Deny("An editor publishes your posts.")
+		default:
+			return auth.Deny("You can only publish your own posts.")
+		}
+	}
+}
+
+// FeaturePosts lets the editors pin a post to the home page.
+func FeaturePosts() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		return auth.Allow(user.Role.CanEdit())
+	}
+}
+
+// ViewFee lets the admins see what the magazine pays for a post.
+func ViewFee() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		return auth.Allow(user.IsAdmin())
+	}
+}
+
 // writes reports whether user edits post: an editor any, and a writer their
 // own.
 func writes(user *models.User, post *models.Post) bool {

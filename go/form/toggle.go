@@ -1,6 +1,7 @@
 package form
 
 import (
+	"errors"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
@@ -16,6 +17,7 @@ type Toggle struct {
 	onColor, offColor schema.Color
 	withoutInline     bool
 	accepted          bool
+	declined          bool
 }
 
 // NewToggle returns a switch that writes the bool column of field, a
@@ -79,14 +81,26 @@ func (t *Toggle) Accepted() *Toggle {
 	return t
 }
 
-func (t *Toggle) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
+// Declined requires the switch off.
+func (t *Toggle) Declined() *Toggle {
+	t.declined = true
+
+	return t
+}
+
+func (t *Toggle) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) {
 	var own []validation.Rule
-	if t.accepted {
+	switch {
+	case t.accepted && t.declined:
+		return schema.Component{}, nil, errors.New("a toggle can't require both on and off: keep Accepted or Declined")
+	case t.accepted:
 		own = append(own, rule.Accepted)
+	case t.declined:
+		own = append(own, rule.Declined)
 	}
 	resolved, err := t.resolve(probe, append(own, rule.Boolean)...)
 	if err != nil {
-		return schema.Component{}, bind.Input{}, err
+		return schema.Component{}, nil, err
 	}
 	toggle := &schema.Toggle{
 		FieldBase: resolved.base,
@@ -106,5 +120,5 @@ func (t *Toggle) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
 	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{Toggle: toggle})
 
-	return component, resolved.input, err
+	return component, []bind.Input{resolved.input}, err
 }

@@ -3,6 +3,7 @@ package halogen
 import (
 	"strings"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -40,10 +41,14 @@ type shellGroup struct {
 // shellOf returns the shell of the page component with props, as the root
 // view's halogenShell function reads them.
 func shellOf(component string, props map[string]any) shell {
-	painted := shell{Locale: locale, Direction: "ltr", Breakpoint: string(schema.ScreenSizeLG)}
+	painted := shell{Locale: i18n.English, Direction: "ltr", Breakpoint: string(schema.ScreenSizeLG)}
 	translations, _ := props["translations"].(map[string]string)
 	if direction := translations["layout.direction"]; direction != "" {
 		painted.Direction = direction
+	}
+	panel, ok := props["panel"].(schema.Panel)
+	if ok {
+		painted.Locale = panel.Locale
 	}
 	switch {
 	case component == errorPage:
@@ -54,11 +59,9 @@ func shellOf(component string, props map[string]any) shell {
 	}
 
 	painted.Kind = "app"
-	panel, ok := props["panel"].(schema.Panel)
 	if !ok {
 		return painted
 	}
-	painted.Locale = panel.Locale
 	painted.BrandName = panel.BrandName
 	painted.WithNavigation = !isTrue(panel.TopNavigation) && !isTrue(panel.WithoutNavigation)
 	painted.WithTopbar = !isTrue(panel.WithoutTopbar)

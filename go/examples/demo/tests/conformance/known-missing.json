@@ -1,26 +1,8 @@
 {
     "description": "The HTTP cases of conformance/http that The Forge in Go doesn't pass yet, each with the phase that passes it. A case leaves the list in the change that makes it pass, since the runner fails a listed case that passes.",
     "missing": [
-        { "case": "authentication/csrf-token-mismatch", "phase": "P70" },
-        { "case": "authentication/login", "phase": "P70" },
-        { "case": "authentication/logout", "phase": "P70" },
-        { "case": "authentication/throttle", "phase": "P70" },
         { "case": "imports/example", "phase": "P70" },
         { "case": "imports/import", "phase": "P70" },
-        { "case": "lists/filters", "phase": "P70" },
-        { "case": "lists/per-page", "phase": "P70" },
-        { "case": "lists/search", "phase": "P70" },
-        { "case": "lists/sort-and-pages", "phase": "P70" },
-        { "case": "precognition/validate-only", "phase": "P70" },
-        { "case": "protected-state/forged-values", "phase": "P70" },
-        { "case": "protected-state/hidden-by-expression", "phase": "P70" },
-        { "case": "tenancy/tenant-url", "phase": "P70" },
-        { "case": "uploads/cover", "phase": "P70" },
-        { "case": "visits/partial-reload", "phase": "P70" },
-        { "case": "visits/stale-asset-version", "phase": "P70" },
-        { "case": "writes/conflict", "phase": "P70" },
-        { "case": "writes/create", "phase": "P70" },
-        { "case": "writes/edit", "phase": "P70" },
-        { "case": "writes/validation", "phase": "P70" }
+        { "case": "uploads/cover", "phase": "P70" }
     ]
 }

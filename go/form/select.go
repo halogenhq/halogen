@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
+	"time"
 
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -21,8 +21,8 @@ func Option(value, label string) schema.SelectOption {
 	return schema.SelectOption{Value: value, Label: label}
 }
 
-// Group returns a group of a select's options under label.
-func Group(label string, options ...schema.SelectOption) schema.OptionGroup {
+// OptionGroup returns a group of a select's options under label.
+func OptionGroup(label string, options ...schema.SelectOption) schema.OptionGroup {
 	return schema.OptionGroup{Label: label, Options: options}
 }
 
@@ -40,28 +40,51 @@ type Labeled interface {
 type Select struct {
 	field[*Select]
 
-	options         []schema.SelectOption
-	groups          []schema.OptionGroup
-	disabledOptions []string
-	disabledFunc    func(value string) bool
-	boolean         bool
-	multiple        bool
-	searchable      bool
-	preload         bool
-	minItems        int
-	maxItems        int
-	relationship    func(probe *bind.Probe, column bind.Field) (selectSource, error)
-	optionsFrom     []any
-	optionsFunc     func(ctx context.Context, parents []string) ([]schema.SelectOption, error)
+	options            []schema.SelectOption
+	groups             []schema.OptionGroup
+	disabledOptions    []string
+	disabledFunc       func(value string) bool
+	boolean            bool
+	multiple           bool
+	searchable         bool
+	preload            bool
+	minItems           int
+	maxItems           int
+	relationship       func(probe *bind.Probe, column bind.Field) (selectSource, error)
+	link               func(probe *bind.Probe) (linked, error)
+	titleColumn        string
+	optionsFrom        []any
+	optionsFunc        func(ctx context.Context, parents []string) ([]schema.SelectOption, error)
+	descriptions       map[string]string
+	icons              map[string]schema.Icon
+	decorators         []decorator
+	reorderable        bool
+	withoutWrapping    bool
+	withoutPlaceholder bool
+	position           schema.SelectPosition
+	prefix             string
+	prefixIcon         schema.Icon
+	suffix             string
+	suffixIcon         schema.Icon
+	searchDebounce     time.Duration
+	messages           map[string]string
+}
+
+// decorator gives a relationship's option more of its record, such as its
+// description or its image, for records of the type related.
+type decorator struct {
+	related  reflect.Type
+	decorate func(record any, option *schema.SelectOption)
 }
 
 // selectSource is where a select's options come from when the server finds
-// them: its relationship, if any, its validation, and the queries of the
-// field-options endpoint and of the chosen options' labels.
+// them: its relationship, if any, with the rule that its value exists, and
+// the queries of the field-options endpoint and of the chosen options'
+// labels.
 type selectSource struct {
 	relationship *schema.Relationship
 	related      reflect.Type
-	rules        []validation.Rule
+	exists       validation.Rule
 	options      func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error)
 	labels       func(ctx context.Context, values []string) ([]schema.SelectOption, error)
 }
@@ -96,7 +119,7 @@ func (s *Select) EnumOptions[E Labeled](values ...E) *Select {
 }
 
 // OptionGroups sets the options in groups under their labels, as
-// form.Group("Engineering", form.Option("go", "Go")) gives them.
+// form.OptionGroup("Engineering", form.Option("go", "Go")) gives them.
 func (s *Select) OptionGroups(groups ...schema.OptionGroup) *Select {
 	s.groups = append(s.groups, groups...)
 
@@ -171,8 +194,9 @@ func (s *Select) MaxItems(count int) *Select {
 //	form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Searchable()
 //
 // The options come from the field-options endpoint, which searches the
-// title column as the user types, and the panel requires a record that
-// exists.
+// title column as the user types, within the scope of the related model's
+// resource in the panel, and a write chooses one of them, or keeps the
+// record's value.
 func (s *Select) Relationship[R any](relation **R, titleColumn string) *Select {
 	s.relationship = func(probe *bind.Probe, column bind.Field) (selectSource, error) {
 		found, err := probe.Relation(relation)
@@ -185,7 +209,11 @@ func (s *Select) Relationship[R any](relation **R, titleColumn string) *Select {
 		if found.ForeignKey != column.Column {
 			return selectSource{}, fmt.Errorf("the %s relationship's foreign key is %s, not the select's %s column", found.Name, found.ForeignKey, column.Column)
 		}
-		records, err := bind.NewRecords[R](titleColumn)
+		decorate, err := decoratorsOf[R](s.decorators)
+		if err != nil {
+			return selectSource{}, err
+		}
+		records, err := bind.NewRecords[R](titleColumn, decorate...)
 		if err != nil {
 			return selectSource{}, err
 		}
@@ -193,7 +221,7 @@ func (s *Select) Relationship[R any](relation **R, titleColumn string) *Select {
 		return selectSource{
 			relationship: &schema.Relationship{TitleAttribute: titleColumn},
 			related:      reflect.TypeFor[R](),
-			rules:        []validation.Rule{model.Exists[R]()},
+			exists:       model.Exists[R](),
 			options:      records.Options,
 			labels:       records.Labels,
 		}, nil
@@ -202,9 +230,184 @@ func (s *Select) Relationship[R any](relation **R, titleColumn string) *Select {
 	return s
 }
 
+// NewBelongsToManySelect returns a multiple select of the records that the
+// belongs-to-many relationship of relation links, a pointer to the probe's
+// field of it, shown by their titleColumn, whose join rows a write syncs:
+//
+//	form.NewBelongsToManySelect(&p.Tags, "name").Searchable()
+//
+// The options come from the field-options endpoint, within the scope of the
+// related model's resource in the panel, and a write chooses among them.
+func NewBelongsToManySelect[R any](relation *[]R, titleColumn string) *Select {
+	s := &Select{multiple: true, titleColumn: titleColumn}
+	s.field = newField(s, relation)
+	s.link = func(probe *bind.Probe) (linked, error) {
+		decorate, err := decoratorsOf[R](s.decorators)
+		if err != nil {
+			return linked{}, err
+		}
+		link, err := linkTo(relation, titleColumn)(probe)
+		if err != nil {
+			return linked{}, err
+		}
+		link.records, err = bind.NewRecords[R](titleColumn, decorate...)
+		return link, err
+	}
+	s.column = func(probe *bind.Probe) (bind.Field, error) {
+		link, err := s.link(probe)
+		return link.field, err
+	}
+
+	return s
+}
+
+// Descriptions shows a line under the labels of the fixed options of their
+// values.
+func (s *Select) Descriptions(descriptions map[string]string) *Select {
+	s.descriptions = descriptions
+
+	return s
+}
+
+// Icons shows an icon before the labels of the fixed options of their
+// values.
+func (s *Select) Icons(icons map[string]schema.Icon) *Select {
+	s.icons = icons
+
+	return s
+}
+
+// OptionDescriptionFunc shows a line under each relationship option's label,
+// which describe gives from its record, an R of the relationship.
+func (s *Select) OptionDescriptionFunc[R any](describe func(record *R) string) *Select {
+	s.decorators = append(s.decorators, decorator{related: reflect.TypeFor[R](), decorate: func(record any, option *schema.SelectOption) {
+		if text := describe(record.(*R)); text != "" {
+			option.Description = new(text)
+		}
+	}})
+
+	return s
+}
+
+// OptionImageFunc shows an image before each relationship option's label,
+// such as a person's avatar, whose URL image gives from its record, an R of
+// the relationship.
+func (s *Select) OptionImageFunc[R any](image func(record *R) string) *Select {
+	s.decorators = append(s.decorators, decorator{related: reflect.TypeFor[R](), decorate: func(record any, option *schema.SelectOption) {
+		if url := image(record.(*R)); url != "" {
+			option.Image = new(url)
+		}
+	}})
+
+	return s
+}
+
+// Reorderable lets the user reorder a multiple select's chosen options.
+func (s *Select) Reorderable() *Select {
+	s.reorderable = true
+
+	return s
+}
+
+// SearchPrompt sets the text that a searchable select shows before the user
+// types.
+func (s *Select) SearchPrompt(text string) *Select {
+	return s.message("searchPrompt", text)
+}
+
+// NoSearchResultsMessage sets the text shown when a search finds nothing.
+func (s *Select) NoSearchResultsMessage(text string) *Select {
+	return s.message("noSearchResults", text)
+}
+
+// NoOptionsMessage sets the text shown when the select has no options.
+func (s *Select) NoOptionsMessage(text string) *Select {
+	return s.message("noOptions", text)
+}
+
+// LoadingMessage sets the text shown while the options load.
+func (s *Select) LoadingMessage(text string) *Select {
+	return s.message("loading", text)
+}
+
+// SearchingMessage sets the text shown while a search runs.
+func (s *Select) SearchingMessage(text string) *Select {
+	return s.message("searching", text)
+}
+
+func (s *Select) message(key, text string) *Select {
+	if s.messages == nil {
+		s.messages = map[string]string{}
+	}
+	s.messages[key] = text
+
+	return s
+}
+
+// Position opens the list of options above the select, with
+// schema.SelectPositionTop, or below it, rather than where it fits.
+func (s *Select) Position(position schema.SelectPosition) *Select {
+	s.position = position
+
+	return s
+}
+
+// WithoutOptionLabelWrapping keeps each option's label on one line.
+func (s *Select) WithoutOptionLabelWrapping() *Select {
+	s.withoutWrapping = true
+
+	return s
+}
+
+// WithoutSelectablePlaceholder doesn't let the user choose the placeholder
+// to clear the choice.
+func (s *Select) WithoutSelectablePlaceholder() *Select {
+	s.withoutPlaceholder = true
+
+	return s
+}
+
+// Prefix shows text before the select.
+func (s *Select) Prefix(text string) *Select {
+	s.prefix = text
+
+	return s
+}
+
+// PrefixIcon shows an icon before the select.
+func (s *Select) PrefixIcon(icon schema.Icon) *Select {
+	s.prefixIcon = icon
+
+	return s
+}
+
+// Suffix shows text after the select.
+func (s *Select) Suffix(text string) *Select {
+	s.suffix = text
+
+	return s
+}
+
+// SuffixIcon shows an icon after the select.
+func (s *Select) SuffixIcon(icon schema.Icon) *Select {
+	s.suffixIcon = icon
+
+	return s
+}
+
+// SearchDebounce waits for the user to stop typing for wait before a
+// relationship's search asks the server, in place of the renderer's wait.
+func (s *Select) SearchDebounce(wait time.Duration) *Select {
+	s.searchDebounce = wait
+
+	return s
+}
+
 // OptionsFunc finds the options from the values of fields, other fields of
 // the form, which the browser sends to the field-options endpoint as the
-// user changes them, in order:
+// user changes them, in order. A write chooses one of the options of the
+// values that it submits, or on an edit, of the record's for a parent that
+// it leaves out:
 //
 //	form.NewSelect(&p.City).OptionsFunc(func(ctx context.Context, parents []string) ([]schema.SelectOption, error) {
 //		return citiesOf(ctx, parents[0])
@@ -225,14 +428,14 @@ func (s *Select) Default(value any) *Select {
 	return s
 }
 
-func (s *Select) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
-	column, err := probe.Resolve(s.ptr)
+func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) {
+	column, err := s.columnOf(probe)
 	if err != nil {
-		return schema.Component{}, bind.Input{}, err
+		return schema.Component{}, nil, err
 	}
 	var problems []error
 	kind := valueType(column.Type).Kind()
-	list := kind == reflect.Slice || kind == reflect.Array || isJSONList(valueType(column.Type))
+	list := isList(column.Type)
 	if s.multiple && !list {
 		problems = append(problems, fmt.Errorf("the %s select chooses several options, which its column, a %s, can't hold: use a list column", column.Column, column.Type))
 	}
@@ -264,8 +467,17 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
 			return s.optionsFunc(ctx, values)
 		}
 	}
+	var link linked
+	if s.link != nil {
+		if link, err = s.link(probe); err != nil {
+			problems = append(problems, err)
+		}
+	}
+	if len(s.decorators) > 0 && s.relationship == nil && s.link == nil {
+		problems = append(problems, fmt.Errorf("the %s select describes its relationship's options, but it has no relationship: call Relationship", column.Column))
+	}
 	sources := 0
-	for _, set := range []bool{len(s.options) > 0 || len(s.groups) > 0, s.boolean, s.relationship != nil, s.optionsFunc != nil} {
+	for _, set := range []bool{len(s.options) > 0 || len(s.groups) > 0, s.boolean, s.relationship != nil || s.link != nil, s.optionsFunc != nil} {
 		if set {
 			sources++
 		}
@@ -274,10 +486,21 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
 		problems = append(problems, fmt.Errorf("the %s select needs one source of options: Options, EnumOptions, OptionGroups, Boolean, Relationship or OptionsFunc", column.Column))
 	}
 
-	fixed := slices.Clone(s.options)
+	options := slices.Clone(s.options)
+	for i, option := range options {
+		if text, ok := s.descriptions[option.Value]; ok {
+			options[i].Description = new(text)
+		}
+		if icon, ok := s.icons[option.Value]; ok {
+			options[i].Icon = icon
+		}
+	}
+	fixed := slices.Clone(options)
 	for _, group := range s.groups {
 		fixed = append(fixed, group.Options...)
 	}
+	described := choices{options: fixed}
+	problems = append(problems, described.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(s.descriptions), "icon": keysOf(s.icons)})...)
 	disabled := slices.Clone(s.disabledOptions)
 	if s.disabledFunc != nil {
 		for _, option := range fixed {
@@ -309,25 +532,26 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
 		}
 		own = append(own, rule.In(allowed...))
 	}
-	if s.optionsFunc != nil {
-		own = append(own, optionsRule{options: s.optionsFunc, parents: optionsFrom.Fields})
-	}
-	own = append(own, source.rules...)
-
 	resolved, err := s.resolve(probe, own...)
 	if err != nil {
 		problems = append(problems, err)
 	}
 	if err := errors.Join(problems...); err != nil {
-		return schema.Component{}, bind.Input{}, err
+		return schema.Component{}, nil, err
 	}
 	sel := &schema.Select{
 		FieldBase:       resolved.base,
-		Options:         s.options,
+		Options:         options,
+		Position:        s.position,
+		PrefixIcon:      s.prefixIcon,
+		SuffixIcon:      s.suffixIcon,
 		OptionGroups:    s.groups,
 		DisabledOptions: disabled,
 		Relationship:    source.relationship,
 		OptionsFrom:     optionsFrom,
+	}
+	if s.link != nil {
+		sel.Relationship = relationshipOf(s.titleColumn)
 	}
 	if s.preload && sel.Relationship != nil {
 		sel.Relationship.Preload = new(true)
@@ -343,23 +567,48 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
 			sel.MaxItems = new(s.maxItems)
 		}
 	}
-	for value, set := range map[**bool]bool{
-		&sel.Boolean:    s.boolean,
-		&sel.Multiple:   s.multiple,
-		&sel.Searchable: s.searchable,
-		&sel.Nullable:   isNullable(column.Type),
+	setFlags(map[**bool]bool{
+		&sel.Boolean:                      s.boolean,
+		&sel.Multiple:                     s.multiple,
+		&sel.Searchable:                   s.searchable,
+		&sel.Nullable:                     isNullable(column.Type) && s.link == nil,
+		&sel.Reorderable:                  s.reorderable,
+		&sel.WithoutOptionLabelWrapping:   s.withoutWrapping,
+		&sel.WithoutSelectablePlaceholder: s.withoutPlaceholder,
+	})
+	for value, text := range map[**string]string{
+		&sel.SearchPrompt:           s.messages["searchPrompt"],
+		&sel.NoSearchResultsMessage: s.messages["noSearchResults"],
+		&sel.NoOptionsMessage:       s.messages["noOptions"],
+		&sel.LoadingMessage:         s.messages["loading"],
+		&sel.SearchingMessage:       s.messages["searching"],
+		&sel.Prefix:                 s.prefix,
+		&sel.Suffix:                 s.suffix,
 	} {
-		if set {
-			*value = new(true)
+		if text != "" {
+			*value = new(text)
 		}
 	}
+	if s.searchDebounce > 0 {
+		sel.SearchDebounce = new(s.searchDebounce.Milliseconds())
+	}
 	input := resolved.input
+	if s.link != nil {
+		input = link.input(input)
+		component, err := schema.ComponentOf(schema.BuiltinComponent{Select: sel})
+		return component, []bind.Input{input}, err
+	}
+	input.Wire, input.Dehydrate = unwrapped(column.Type)
 	input.Related = source.related
+	input.Exists = source.exists
 	input.Options = source.options
 	input.OptionLabels = source.labels
+	if optionsFrom != nil {
+		input.Parents = optionsFrom.Fields
+	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{Select: sel})
 
-	return component, input, err
+	return component, []bind.Input{input}, err
 }
 
 // parents returns the columns of the fields that the options depend on.
@@ -379,42 +628,16 @@ func (s *Select) parents(probe *bind.Probe) ([]string, error) {
 	return parents, nil
 }
 
-// optionsRule requires one of the options that a select's function finds
-// from the submitted values of the fields that they depend on.
-type optionsRule struct {
-	options func(ctx context.Context, parents []string) ([]schema.SelectOption, error)
-	parents []string
-}
-
-func (r optionsRule) Validate(ctx context.Context, field validation.Field) error {
-	if field.Empty() {
-		return nil
-	}
-	parents := make([]string, len(r.parents))
-	for i, parent := range r.parents {
-		if value := field.Other(parent).Value; value != nil {
-			parents[i] = fmt.Sprint(value)
+// decoratorsOf returns decorators over records of R, failing on one over
+// another model's records.
+func decoratorsOf[R any](decorators []decorator) ([]func(record *R, option *schema.SelectOption), error) {
+	var typed []func(record *R, option *schema.SelectOption)
+	for _, d := range decorators {
+		if d.related != reflect.TypeFor[R]() {
+			return nil, fmt.Errorf("an option's function takes a %s, but the relationship's records are %s", d.related, reflect.TypeFor[R]())
 		}
-	}
-	options, err := r.options(ctx, parents)
-	if err != nil {
-		return err
-	}
-	allowed := make([]string, len(options))
-	for i, option := range options {
-		allowed[i] = option.Value
+		typed = append(typed, func(record *R, option *schema.SelectOption) { d.decorate(record, option) })
 	}
 
-	return rule.In(allowed...).Validate(ctx, field)
-}
-
-// isJSONList reports whether t is Laravel for Go's db.JSON over a list,
-// such as db.JSON[[]string], which a multiple select's column may be.
-func isJSONList(t reflect.Type) bool {
-	if t.Kind() != reflect.Struct || t.PkgPath() != "go.laravel.com/db" || !strings.HasPrefix(t.Name(), "JSON[") {
-		return false
-	}
-	value, ok := t.FieldByName("V")
-
-	return ok && (value.Type.Kind() == reflect.Slice || value.Type.Kind() == reflect.Array)
+	return typed, nil
 }

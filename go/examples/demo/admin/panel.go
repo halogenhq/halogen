@@ -6,6 +6,11 @@
 package admin
 
 import (
+	_ "embed"
+
+	"go.laravel.com/web"
+	"golang.org/x/text/language"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
 
@@ -13,15 +18,49 @@ import (
 	"demo/policies"
 )
 
+// vi is the Vietnamese message of each of Halogen's, the same file as the
+// Rust edition's resources/lang/halogen/vi.json.
+//
+//go:embed lang/halogen/vi.json
+var vi []byte
+
 // Panel returns the admin panel at /admin, which every staff member enters,
 // named after the application, APP_NAME. Each title's pages are under its
 // slug, as /admin/forge, and a staff member opens the titles they work for
 // alone. The panel names each staff member with their role, which tells a
-// section editor from a writer in the user menu.
+// section editor from a writer in the user menu. The newsroom is in Hanoi:
+// the panel speaks the staff member's language, or else the browser's, and
+// shows times on Hanoi's clock, or on that of a staff member who works away
+// from it. Every write commits whole, with its hooks and its events, or not
+// at all.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel()).
 		Renderer(react.New()).
+		DatabaseTransactions().
 		UserNameFunc(func(u *models.User) string { return u.Name + " (" + u.Role.Label() + ")" }).
 		Tenant[models.Publication]().
+		Timezone("Asia/Ho_Chi_Minh").
+		TimezoneFunc(func(u *models.User) string {
+			if u.Timezone == nil {
+				return ""
+			}
+			return *u.Timezone
+		}).
+		Translations("vi", vi).
+		LocaleFunc(locale).
 		Resources(Posts(), Categories(), Tags())
+}
+
+// locale returns the staff member's language, or else a guest's browser's
+// first, such as vi-VN, which Halogen matches to the vi messages.
+func locale(r *web.Request, user *models.User) (string, error) {
+	if user != nil {
+		return user.Locale, nil
+	}
+	languages, _, err := language.ParseAcceptLanguage(r.Header.Get("Accept-Language"))
+	if err != nil || len(languages) == 0 {
+		return "", nil
+	}
+
+	return languages[0].String(), nil
 }

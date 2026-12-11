@@ -24,6 +24,10 @@ type Relation struct {
 	// which holds the related record's key: the tag's foreign_key, or the
 	// relationship's name and _id.
 	ForeignKey string
+	// FieldName is the relationship's field of the model, such as Author.
+	FieldName string
+	// Index is the relationship's field's index path in the model.
+	Index []int
 }
 
 // Relation returns the relationship that ptr, a pointer to a field of the
@@ -48,7 +52,7 @@ func (p *Probe) Relation(ptr any) (Relation, error) {
 		if !ok || kind == "count" || strings.Contains(kind, "=") {
 			return Relation{}, fmt.Errorf("%s.%s isn't a relationship: tag it model:\"belongs_to\" or another relationship's kind", p.Model(), field.Name)
 		}
-		relation := Relation{Name: db.ColumnName(field.Name), Kind: kind, Related: field.Type}
+		relation := Relation{Name: db.ColumnName(field.Name), Kind: kind, Related: field.Type, FieldName: field.Name, Index: field.Index}
 		for relation.Related.Kind() == reflect.Pointer || relation.Related.Kind() == reflect.Slice {
 			relation.Related = relation.Related.Elem()
 		}
@@ -69,4 +73,28 @@ func (p *Probe) Relation(ptr any) (Relation, error) {
 	}
 
 	return Relation{}, fmt.Errorf("a %s isn't a relationship of %s: pass a pointer to one of its relationships' fields, such as &p.Author", target.Type().Elem(), p.Model())
+}
+
+// Count returns the attribute that holds the number of records that
+// relation, a relationship of the probe's model, relates to each record: its
+// name and _count, such as comments_count, which Laravel for Go's WithCount
+// loads into the model's field tagged model:"count" and named for the
+// relationship and Count. It fails when the model has no such field, naming
+// the field to add.
+func (p *Probe) Count(relation Relation) (Field, error) {
+	model := p.value.Elem().Type()
+	name := relation.Name + "_count"
+	for _, field := range reflect.VisibleFields(model) {
+		tag, ok := field.Tag.Lookup("model")
+		if !ok || tag != "count" || db.ColumnName(field.Name) != name {
+			continue
+		}
+		if json := jsonName(model, field.Index); json != name {
+			return Field{}, fmt.Errorf("%s.%s is %q in JSON: tag it json:\"%s,omitzero\", the name its column uses", p.Model(), field.Name, json, name)
+		}
+
+		return Field{Column: name, Index: field.Index, Type: field.Type}, nil
+	}
+
+	return Field{}, fmt.Errorf("%s has no field for the count of its %s: add %sCount *int64 `json:\"%s,omitzero\" model:\"count\"`", p.Model(), relation.Name, relation.FieldName, name)
 }

@@ -1,0 +1,313 @@
+package form
+
+import (
+	"errors"
+	"fmt"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+// Callout is a notice among a form's components, such as a warning about
+// what saving does, which writes nothing. Its status gives it a color and an
+// icon, which Color and Icon replace.
+type Callout struct {
+	placed[*Callout]
+
+	heading     string
+	description string
+	status      halogen.Status
+	icon        schema.Icon
+	color       schema.Color
+}
+
+// NewCallout returns a notice headed by heading:
+//
+//	form.NewCallout("Saving publishes the post").Status(halogen.StatusWarning).VisibleWhen(form.Field(&p.Published).IsTrue())
+func NewCallout(heading string) *Callout {
+	c := &Callout{heading: heading}
+	c.self = c
+
+	return c
+}
+
+// Description sets the text below the heading.
+func (c *Callout) Description(description string) *Callout {
+	c.description = description
+
+	return c
+}
+
+// Status says what kind of notice it is, which gives it its color and icon,
+// and which screen readers announce before the heading.
+func (c *Callout) Status(status halogen.Status) *Callout {
+	c.status = status
+
+	return c
+}
+
+// Icon sets the icon beside the text, rather than the status's.
+func (c *Callout) Icon(icon schema.Icon) *Callout {
+	c.icon = icon
+
+	return c
+}
+
+// Color colors the notice, rather than in its status's color, or gray
+// without one.
+func (c *Callout) Color(color schema.Color) *Callout {
+	c.color = color
+
+	return c
+}
+
+func (c *Callout) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
+	shown, err := c.visibility(probe, outer, fmt.Sprintf("the %q callout", c.heading))
+
+	return builtin(schema.BuiltinComponent{Callout: &schema.Callout{
+		Visibility:  shown.schema(),
+		Color:       c.color,
+		ColumnOrder: c.columnOrder,
+		ColumnSpan:  c.columnSpan,
+		ColumnStart: c.columnStart,
+		Description: textOrNil(c.description),
+		Heading:     c.heading,
+		Icon:        c.icon,
+		Status:      c.status,
+	}}, nil, err)
+}
+
+// EmptyState is a placeholder among a form's components for something that
+// has nothing to show yet, with an icon, a heading and a description. It
+// writes nothing.
+type EmptyState struct {
+	placed[*EmptyState]
+
+	heading     string
+	description string
+	icon        schema.Icon
+}
+
+// NewEmptyState returns a placeholder headed by heading, which says what has
+// nothing to show.
+func NewEmptyState(heading string) *EmptyState {
+	e := &EmptyState{heading: heading}
+	e.self = e
+
+	return e
+}
+
+// Description sets the text under the heading, such as what to do next.
+func (e *EmptyState) Description(description string) *EmptyState {
+	e.description = description
+
+	return e
+}
+
+// Icon sets the icon above the heading.
+func (e *EmptyState) Icon(icon schema.Icon) *EmptyState {
+	e.icon = icon
+
+	return e
+}
+
+func (e *EmptyState) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
+	shown, err := e.visibility(probe, outer, fmt.Sprintf("the %q empty state", e.heading))
+
+	return builtin(schema.BuiltinComponent{EmptyState: &schema.EmptyState{
+		Visibility:  shown.schema(),
+		ColumnOrder: e.columnOrder,
+		ColumnSpan:  e.columnSpan,
+		ColumnStart: e.columnStart,
+		Description: textOrNil(e.description),
+		Heading:     e.heading,
+		Icon:        e.icon,
+	}}, nil, err)
+}
+
+// Text is a line of text among a form's components, in the muted text's
+// color unless Color sets one.
+type Text struct {
+	placed[*Text]
+
+	content string
+	color   schema.Color
+}
+
+// NewText returns a line of content.
+func NewText(content string) *Text {
+	t := &Text{content: content}
+	t.self = t
+
+	return t
+}
+
+// Color sets the text's color.
+func (t *Text) Color(color schema.Color) *Text {
+	t.color = color
+
+	return t
+}
+
+func (t *Text) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
+	shown, err := t.visibility(probe, outer, "a text")
+
+	return builtin(schema.BuiltinComponent{Text: &schema.TextPrime{
+		Visibility:  shown.schema(),
+		Color:       t.color,
+		ColumnOrder: t.columnOrder,
+		ColumnSpan:  t.columnSpan,
+		ColumnStart: t.columnStart,
+		Content:     t.content,
+	}}, nil, err)
+}
+
+// Icon is an icon among a form's components, in the muted text's color unless
+// Color sets one. It is decorative unless Label says what it means.
+type Icon struct {
+	placed[*Icon]
+
+	icon  schema.Icon
+	color schema.Color
+	label string
+}
+
+// NewIcon returns the icon icon.
+func NewIcon(icon schema.Icon) *Icon {
+	i := &Icon{icon: icon}
+	i.self = i
+
+	return i
+}
+
+// Color sets the icon's color.
+func (i *Icon) Color(color schema.Color) *Icon {
+	i.color = color
+
+	return i
+}
+
+// Label says what the icon means, for assistive technology and in a
+// tooltip.
+func (i *Icon) Label(label string) *Icon {
+	i.label = label
+
+	return i
+}
+
+func (i *Icon) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
+	shown, err := i.visibility(probe, outer, fmt.Sprintf("the %q icon", i.icon))
+
+	return builtin(schema.BuiltinComponent{Icon: &schema.IconPrime{
+		Visibility:  shown.schema(),
+		Color:       i.color,
+		ColumnOrder: i.columnOrder,
+		ColumnSpan:  i.columnSpan,
+		ColumnStart: i.columnStart,
+		Icon:        i.icon,
+		Label:       textOrNil(i.label),
+	}}, nil, err)
+}
+
+// Image is an image among a form's components, which fills its column unless
+// Width or Height sets its size.
+type Image struct {
+	placed[*Image]
+
+	url    string
+	alt    string
+	width  int
+	height int
+}
+
+// NewImage returns the image at url, which alt describes for those who can't
+// see it.
+func NewImage(url, alt string) *Image {
+	i := &Image{url: url, alt: alt}
+	i.self = i
+
+	return i
+}
+
+// NewDecorativeImage returns the image at url, which only decorates, so that
+// assistive technology passes over it.
+func NewDecorativeImage(url string) *Image {
+	return NewImage(url, "")
+}
+
+// Width sets the image's width in CSS pixels.
+func (i *Image) Width(width int) *Image {
+	i.width = width
+
+	return i
+}
+
+// Height sets the image's height in CSS pixels. Without it, the image keeps
+// its proportions.
+func (i *Image) Height(height int) *Image {
+	i.height = height
+
+	return i
+}
+
+func (i *Image) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
+	what := fmt.Sprintf("the image at %s", i.url)
+	shown, err := i.visibility(probe, outer, what)
+	problems := []error{err}
+	image := &schema.ImagePrime{
+		Visibility:  shown.schema(),
+		Alt:         textOrNil(i.alt),
+		ColumnOrder: i.columnOrder,
+		ColumnSpan:  i.columnSpan,
+		ColumnStart: i.columnStart,
+		URL:         i.url,
+	}
+	for _, size := range []struct {
+		name  string
+		value int
+		into  **int
+	}{{"width", i.width, &image.ImageWidth}, {"height", i.height, &image.ImageHeight}} {
+		switch {
+		case size.value < 0:
+			problems = append(problems, fmt.Errorf("%s has a negative %s, %d", what, size.name, size.value))
+		case size.value > 0:
+			*size.into = new(size.value)
+		}
+	}
+
+	return builtin(schema.BuiltinComponent{Image: image}, nil, errors.Join(problems...))
+}
+
+// UnorderedList is a bulleted list of lines among a form's components.
+type UnorderedList struct {
+	placed[*UnorderedList]
+
+	items []string
+}
+
+// NewUnorderedList returns a list of items, in order:
+//
+//	form.NewUnorderedList("Pick the date", "Check the cover")
+func NewUnorderedList(items ...string) *UnorderedList {
+	l := &UnorderedList{items: items}
+	l.self = l
+
+	return l
+}
+
+func (l *UnorderedList) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
+	shown, err := l.visibility(probe, outer, "a list")
+	items := l.items
+	if items == nil {
+		items = []string{}
+	}
+
+	return builtin(schema.BuiltinComponent{UnorderedList: &schema.UnorderedList{
+		Visibility:  shown.schema(),
+		ColumnOrder: l.columnOrder,
+		ColumnSpan:  l.columnSpan,
+		ColumnStart: l.columnStart,
+		Items:       items,
+	}}, nil, err)
+}

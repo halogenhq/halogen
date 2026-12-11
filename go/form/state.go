@@ -1,0 +1,237 @@
+package form
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"time"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+// State is the state of a form as the browser holds it when one of its live
+// fields changes, which the field's AfterStateUpdated reads and changes: the
+// values of the fields that the user may see, by the pointers into the
+// model that the form's function receives, and how the page shows each
+// field.
+//
+// What the hook changes is what the page shows: the save validates by the
+// fields' own rules and expressions, which the server evaluates again. A
+// field that a save must leave out or require takes VisibleWhen,
+// DisabledWhen or RequiredWhen, and a hook sets the values that they read.
+type State struct {
+	operation halogen.Operation
+	values    map[string]jsontext.Value
+	patch     schema.FormStatePatch
+	probe     *bind.Probe
+	problems  []error
+}
+
+// Operation returns the page that the form is on: the create page or the
+// edit page.
+func (s *State) Operation() halogen.Operation {
+	return s.operation
+}
+
+// Get returns the value of field's field, decoded into its column's type,
+// and false when the state holds none that the column takes, such as the
+// value of a field that the user may not see. A number that the browser
+// holds as text, as an input holds it, decodes into a numeric column.
+func (s *State) Get[V any](field *V) (V, bool) {
+	var value V
+	column, ok := s.column(field)
+	if !ok {
+		return value, false
+	}
+	raw, ok := s.values[column]
+	if !ok {
+		return value, false
+	}
+	if json.Unmarshal(raw, &value) == nil {
+		return value, true
+	}
+	var text string
+	if json.Unmarshal(raw, &text) == nil && json.Unmarshal([]byte(text), &value) == nil {
+		return value, true
+	}
+	var zero V
+
+	return zero, false
+}
+
+// Set sets the value of field's field, which the page shows as if the user
+// had entered it.
+func (s *State) Set[V any](field *V, value V) {
+	column, ok := s.column(field)
+	if !ok {
+		return
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		s.problems = append(s.problems, fmt.Errorf("the value set in the %s field: %w", column, err))
+		return
+	}
+	s.values[column] = data
+	if s.patch.State == nil {
+		s.patch.State = map[string]jsontext.Value{}
+	}
+	s.patch.State[column] = data
+}
+
+// SetOptions replaces the options that field's select offers. The save
+// still checks the choice against the select's own options, so these narrow
+// them.
+func (s *State) SetOptions[V any](field *V, options ...schema.SelectOption) {
+	s.change(field, func(patch *schema.FieldPatch) {
+		patch.Options = append([]schema.SelectOption{}, options...)
+	})
+}
+
+// SetHidden hides field's field from the page, or shows it again, whatever
+// its schema says. Its expressions still hide it while they hold.
+func (s *State) SetHidden[V any](field *V, hidden bool) {
+	s.change(field, func(patch *schema.FieldPatch) { patch.Hidden = &hidden })
+}
+
+// SetRequired shows field's field required on the page, or not. Its rules
+// and expressions still require it on the save.
+func (s *State) SetRequired[V any](field *V, required bool) {
+	s.change(field, func(patch *schema.FieldPatch) { patch.Required = &required })
+}
+
+// SetDisabled shows field's field disabled on the page, or not, so that it
+// submits nothing while disabled. Its schema and expressions still disable
+// it.
+func (s *State) SetDisabled[V any](field *V, disabled bool) {
+	s.change(field, func(patch *schema.FieldPatch) { patch.Disabled = &disabled })
+}
+
+// change applies set to what the patch changes of field's field.
+func (s *State) change(field any, set func(patch *schema.FieldPatch)) {
+	column, ok := s.column(field)
+	if !ok {
+		return
+	}
+	if s.patch.Fields == nil {
+		s.patch.Fields = map[string]schema.FieldPatch{}
+	}
+	patch := s.patch.Fields[column]
+	set(&patch)
+	s.patch.Fields[column] = patch
+}
+
+// column returns the column of field, a pointer into the model that the
+// form's function receives, and records a problem for any other pointer.
+func (s *State) column(field any) (string, bool) {
+	column, err := s.probe.Resolve(field)
+	if err != nil {
+		s.problems = append(s.problems, fmt.Errorf("a field of the form's state: %w", err))
+		return "", false
+	}
+
+	return column.Column, true
+}
+
+// live is when a live field sends its form's state: as its value changes,
+// unless it waits for the user to leave it or to stop typing.
+type live struct {
+	onBlur   bool
+	debounce time.Duration
+}
+
+// Live sends the form's state for the field's AfterStateUpdated as its
+// value changes, at once, which a field with one does unless told
+// otherwise.
+func (f *field[F]) Live() F {
+	f.live = live{}
+
+	return f.self
+}
+
+// LiveOnBlur sends the form's state for the field's AfterStateUpdated once
+// the user leaves the field, rather than as they type.
+func (f *field[F]) LiveOnBlur() F {
+	f.live = live{onBlur: true}
+
+	return f.self
+}
+
+// LiveDebounced sends the form's state for the field's AfterStateUpdated
+// once its value has stopped changing for delay, as in
+// LiveDebounced(500 * time.Millisecond).
+func (f *field[F]) LiveDebounced(delay time.Duration) F {
+	f.live = live{debounce: delay}
+
+	return f.self
+}
+
+// AfterStateUpdated runs hook on the server each time the user changes the
+// field, with the form's state as the browser holds it, without writing the
+// record. hook reads and sets the other fields' values by their pointers
+// into the model that the form's function receives, and changes how the
+// page shows them:
+//
+//	form.NewSelect(&m.VenueID).Relationship(&m.Venue, "name").AfterStateUpdated(func(ctx context.Context, state *form.State) error {
+//		venue, ok := state.Get(&m.VenueID)
+//		if !ok || venue == nil {
+//			return nil
+//		}
+//		found, err := model.Find[models.Venue](ctx, *venue)
+//		if err != nil {
+//			return err
+//		}
+//		state.Set(&m.Capacity, found.Capacity)
+//		return nil
+//	})
+//
+// The page merges what it changed, and drops an answer that a later change
+// overtook. The field sends the state as its value changes, unless
+// LiveOnBlur or LiveDebounced says otherwise. The request is authorized as a
+// save of the page is: the policy's Create, or its Update of the record, and
+// the fields' VisibleFor and EditableFor. hook reads only the fields that
+// the user may see, and sets only those that they may change.
+func (f *field[F]) AfterStateUpdated(hook func(ctx context.Context, state *State) error) F {
+	f.afterStateUpdated = hook
+
+	return f.self
+}
+
+// wire returns when the field sends its form's state, or nil for a field
+// without an AfterStateUpdated, which has nothing to send it for.
+func (l live) wire(hooked bool) *schema.LiveField {
+	if !hooked {
+		return nil
+	}
+	field := &schema.LiveField{}
+	if l.onBlur {
+		field.OnBlur = new(true)
+	}
+	if l.debounce > 0 {
+		field.Debounce = new(l.debounce.Milliseconds())
+	}
+
+	return field
+}
+
+// stateUpdated returns the bound form of hook over probe.
+func stateUpdated(probe *bind.Probe, hook func(ctx context.Context, state *State) error) func(context.Context, schema.Operation, map[string]jsontext.Value) (schema.FormStatePatch, error) {
+	if hook == nil {
+		return nil
+	}
+
+	return func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, error) {
+		state := &State{operation: operation, values: values, probe: probe}
+		if err := hook(ctx, state); err != nil {
+			return schema.FormStatePatch{}, err
+		}
+		if err := errors.Join(state.problems...); err != nil {
+			return schema.FormStatePatch{}, err
+		}
+
+		return state.patch, nil
+	}
+}

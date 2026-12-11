@@ -15,6 +15,105 @@ type Checkbox struct {
 	Accepted *bool `json:"accepted,omitzero"`
 }
 
+// CheckboxList is a choice of several options shown as checkboxes, or of several records of a
+// related model. The wire carries the chosen options' values as a list.
+type CheckboxList struct {
+	FieldBase
+
+	// BulkToggleable is whether the list offers to check or uncheck every option at once.
+	BulkToggleable *bool `json:"bulkToggleable,omitzero"`
+	// Columns is how many columns the checkboxes are laid out in at each size of their container.
+	Columns *Responsive[int] `json:"columns,omitzero"`
+	// Descriptions is the text shown under an option's label, keyed by the option's value.
+	Descriptions map[string]string `json:"descriptions,omitzero"`
+	// DisabledOptions is the values of the options that show but can't be checked, which the server
+	// refuses too.
+	DisabledOptions []string `json:"disabledOptions,omitzero"`
+	// GridDirection is the order the options fill the columns in. It defaults to across, row by row.
+	GridDirection GridDirection `json:"gridDirection,omitzero"`
+	// MaxItems is the most options that may be checked.
+	MaxItems *int `json:"maxItems,omitzero"`
+	// MinItems is the fewest options that may be checked, when any is.
+	MinItems *int `json:"minItems,omitzero"`
+	// Options is the options, in the order they are shown. A relationship's are loaded from the
+	// field-options endpoint instead.
+	Options []SelectOption `json:"options,omitzero"`
+	// Relationship is the relationship whose related records are the options, when the field edits
+	// one.
+	Relationship *Relationship `json:"relationship,omitzero"`
+	// Searchable is whether a search box above the options shows only those whose label holds what is
+	// typed.
+	Searchable *bool `json:"searchable,omitzero"`
+}
+
+// CodeEditor is an editor of code, which highlights its Language and keeps the text as written. The
+// wire carries the text, which the server parses into the column's JSON on a JSON column.
+type CodeEditor struct {
+	FieldBase
+
+	// Language is the language that the editor highlights, or none for plain text.
+	Language Language `json:"language,omitzero"`
+	// Nullable is whether the column takes `null`, which the renderer sends for an empty editor.
+	Nullable *bool `json:"nullable,omitzero"`
+}
+
+// ColorFormat is how a [ColorPicker] writes its color: as CSS text in one of these notations.
+type ColorFormat string
+
+// The values of ColorFormat.
+const (
+	// `#f59e0b`, or with transparency, `#f59e0b80`.
+	ColorFormatHex ColorFormat = "hex"
+	// `rgb(245 158 11)`, or with transparency, `rgb(245 158 11 / 0.5)`.
+	ColorFormatRGB ColorFormat = "rgb"
+	// `hsl(37.69 92.13% 50.2%)`.
+	ColorFormatHSL ColorFormat = "hsl"
+	// `oklch(0.7686 0.1647 70.08)`.
+	ColorFormatOKLCH ColorFormat = "oklch"
+)
+
+// ColorPicker is a color input. The wire carries the color as CSS text in the picker's Format: hex by
+// default, such as `#f59e0b`.
+type ColorPicker struct {
+	FieldBase
+
+	// Alpha is whether the color may be transparent, which a slider then sets.
+	Alpha *bool `json:"alpha,omitzero"`
+	// Format is how the color is written. It defaults to hex.
+	Format ColorFormat `json:"format,omitzero"`
+	// Nullable is whether the column takes `null`, which an empty input then sends, and which a button
+	// clears the color to.
+	Nullable *bool `json:"nullable,omitzero"`
+	// Swatches is colors that the picker offers to choose at once, as CSS colors.
+	Swatches []string `json:"swatches,omitzero"`
+}
+
+// DateRangePicker is a range of dates, or of dates and times, that one calendar picks from its start
+// to its end: one control over two fields, the two [DateTimePicker]s of its Children, each of which
+// writes its own column as a picker does. Its fields carry its conditions too, so that a range it
+// hides submits neither of them.
+type DateRangePicker struct {
+	// Children is the picker of the start, then the picker of the end.
+	Children []Component `json:"children"`
+	// ColumnOrder is where the range sits in its parent's grid's order: before the others below zero,
+	// after them above it.
+	ColumnOrder *Responsive[int] `json:"columnOrder,omitzero"`
+	// ColumnSpan is how many of its parent's grid columns the range spans.
+	ColumnSpan *Responsive[ColumnSpan] `json:"columnSpan,omitzero"`
+	// ColumnStart is the column of its parent's grid that the range starts at.
+	ColumnStart *Responsive[int] `json:"columnStart,omitzero"`
+	// HelperText is text shown under the inputs.
+	HelperText *string `json:"helperText,omitzero"`
+	// HiddenOn is the pages that leave the range out.
+	HiddenOn []Operation `json:"hiddenOn,omitzero"`
+	// HiddenWhen hides the range while the condition holds.
+	HiddenWhen *Expr `json:"hiddenWhen,omitzero"`
+	// Label is the label of the range, which names its group of inputs.
+	Label string `json:"label"`
+	// VisibleWhen shows the range only while the condition holds.
+	VisibleWhen *Expr `json:"visibleWhen,omitzero"`
+}
+
 // DateTimePicker is an input of a date and a time, or a date alone, which the browser shows in the
 // viewer's time zone.
 type DateTimePicker struct {
@@ -62,6 +161,17 @@ type DateTimePicker struct {
 	// zone shifts.
 	WithoutTimezone *bool `json:"withoutTimezone,omitzero"`
 }
+
+// GridDirection is the order in which a choice's options fill its columns.
+type GridDirection string
+
+// The values of GridDirection.
+const (
+	// Across, row by row, as text reads.
+	GridDirectionRow GridDirection = "row"
+	// Down, column by column.
+	GridDirectionColumn GridDirection = "column"
+)
 
 // Hidden is a field that shows nothing and submits its value.
 type Hidden struct {
@@ -111,6 +221,39 @@ const (
 	IconSizeXL IconSize = "xl"
 	// 32 pixels.
 	IconSize2XL IconSize = "2xl"
+)
+
+// KeyValue is an editor of pairs of text, one row per key. The wire carries them as a JSON object of
+// strings.
+type KeyValue struct {
+	FieldBase
+
+	// Addable is whether the user may add rows, which they may unless this is `false`.
+	Addable *bool `json:"addable,omitzero"`
+	// Deletable is whether the user may delete rows, which they may unless this is `false`.
+	Deletable *bool `json:"deletable,omitzero"`
+	// EditableKeys is whether the user may change the keys of the rows that are there, which they may
+	// unless this is `false`.
+	EditableKeys *bool `json:"editableKeys,omitzero"`
+	// EditableValues is whether the user may change the values, which they may unless this is `false`.
+	EditableValues *bool `json:"editableValues,omitzero"`
+	// KeyLabel is the heading of the keys' column. The renderer's default is the catalog's.
+	KeyLabel *string `json:"keyLabel,omitzero"`
+	// KeyPlaceholder is text shown in an empty key input.
+	KeyPlaceholder *string `json:"keyPlaceholder,omitzero"`
+	// ValueLabel is the heading of the values' column. The renderer's default is the catalog's.
+	ValueLabel *string `json:"valueLabel,omitzero"`
+	// ValuePlaceholder is text shown in an empty value input.
+	ValuePlaceholder *string `json:"valuePlaceholder,omitzero"`
+}
+
+// Language is a language that a [CodeEditor] highlights and checks.
+type Language string
+
+// The values of Language.
+const (
+	// JSON, which the server also requires the text to be.
+	LanguageJSON Language = "json"
 )
 
 // OptionGroup is options of a [Select] shown under a heading.
@@ -175,6 +318,31 @@ func (r Responsive[T]) From(size ContainerSize, value T) Responsive[T] {
 	r.At = at
 
 	return r
+}
+
+// Radio is a choice of one option among radio buttons, all shown at once.
+type Radio struct {
+	FieldBase
+
+	// Boolean is whether the options are `true` and `false`, which the renderer sends as booleans
+	// rather than as the text of their values.
+	Boolean *bool `json:"boolean,omitzero"`
+	// Columns is how many columns the options are laid out in at each size of their container.
+	Columns *Responsive[int] `json:"columns,omitzero"`
+	// Descriptions is the text shown under an option's label, keyed by the option's value.
+	Descriptions map[string]string `json:"descriptions,omitzero"`
+	// DisabledOptions is the values of the options that show but can't be chosen, which the server
+	// refuses too.
+	DisabledOptions []string `json:"disabledOptions,omitzero"`
+	// GridDirection is the order the options fill the columns in. It defaults to across, row by row.
+	GridDirection GridDirection `json:"gridDirection,omitzero"`
+	// Inline is whether the options are laid out in a row rather than stacked.
+	Inline *bool `json:"inline,omitzero"`
+	// Nullable is whether the column takes `null`, which the renderer sends when no option is chosen.
+	Nullable *bool `json:"nullable,omitzero"`
+	// Options is the options, in the order they are shown. A Boolean radio without options offers
+	// `true` and `false`.
+	Options []SelectOption `json:"options,omitzero"`
 }
 
 // Relationship is the related model that a [Select] chooses a record of.
@@ -280,6 +448,70 @@ const (
 	SelectPositionBottom SelectPosition = "bottom"
 )
 
+// Slider is a slider over a number, or with Range, over a pair of numbers from a low end to a high
+// end, whose thumbs move from MinValue to MaxValue by Step. The wire carries the number, or the pair
+// as a JSON array.
+type Slider struct {
+	FieldBase
+
+	// MaxValue is the highest value.
+	MaxValue float64 `json:"maxValue"`
+	// MinValue is the lowest value.
+	MinValue float64 `json:"minValue"`
+	// Nullable is whether the column takes `null`, which a slider never sends, so that an empty value
+	// shows the thumbs at the lowest value.
+	Nullable *bool `json:"nullable,omitzero"`
+	// Range is whether the value is a pair, a low end and a high end, each with a thumb of its own.
+	Range *bool `json:"range,omitzero"`
+	// Step is the amount each move adds or takes away: the value is MinValue plus a multiple of it.
+	Step *float64 `json:"step,omitzero"`
+}
+
+// SplitKey is a key that adds the tag typed so far, written as the `KeyboardEvent.key` it matches.
+type SplitKey string
+
+// The values of SplitKey.
+const (
+	// The Tab key, which adds the tag rather than moving on while the input holds text.
+	SplitKeyTab SplitKey = "Tab"
+	// The space bar, for tags of one word.
+	SplitKeySpace SplitKey = " "
+	// A comma.
+	SplitKeyComma SplitKey = ","
+	// A semicolon.
+	SplitKeySemicolon SplitKey = ";"
+)
+
+// TagsInput is an input that collects tags, each typed and added on its own. The wire carries them as
+// a list of strings, which a text column stores joined by the Separator.
+type TagsInput struct {
+	FieldBase
+
+	// Color is the color of the tags' chips. It defaults to the neutral one.
+	Color Color `json:"color,omitzero"`
+	// MaxItems is the most tags that may be added.
+	MaxItems *int `json:"maxItems,omitzero"`
+	// MinItems is the fewest tags that may be added, when any is.
+	MinItems *int `json:"minItems,omitzero"`
+	// Reorderable is whether the user may reorder the tags, by dragging their chips or with the
+	// keyboard.
+	Reorderable *bool `json:"reorderable,omitzero"`
+	// ReorderableWithButtons is whether each chip of a reorderable list also has buttons that move it
+	// back and forth.
+	ReorderableWithButtons *bool `json:"reorderableWithButtons,omitzero"`
+	// Separator is the text that joins the tags in a text column. Typing or pasting it also adds the
+	// tags typed so far. A list column has none.
+	Separator *string `json:"separator,omitzero"`
+	// SplitKeys is the keys that add the tag typed so far, besides Enter.
+	SplitKeys []SplitKey `json:"splitKeys,omitzero"`
+	// Suggestions is tags that the input offers as the user types. The user may still add others.
+	Suggestions []string `json:"suggestions,omitzero"`
+	// TagPrefix is text shown before each tag in its chip, which the value doesn't hold.
+	TagPrefix *string `json:"tagPrefix,omitzero"`
+	// TagSuffix is text shown after each tag in its chip, which the value doesn't hold.
+	TagSuffix *string `json:"tagSuffix,omitzero"`
+}
+
 // Textarea is an input of several lines of text.
 type Textarea struct {
 	FieldBase
@@ -301,6 +533,24 @@ type Textarea struct {
 	Rows *int `json:"rows,omitzero"`
 }
 
+// TimePicker is a time of day input. The wire carries the time as `HH:MM:SS`, or `HH:MM` without
+// seconds, which no time zone shifts. An empty input sends `null`.
+type TimePicker struct {
+	FieldBase
+
+	// MaxTime is the latest time the input accepts, as `HH:MM:SS`.
+	MaxTime *string `json:"maxTime,omitzero"`
+	// MinTime is the earliest time the input accepts, as `HH:MM:SS`.
+	MinTime *string `json:"minTime,omitzero"`
+	// MinutesStep is the step of the minutes: the time's minute is a multiple of it, and the input
+	// lists only the times it allows.
+	MinutesStep *int `json:"minutesStep,omitzero"`
+	// Native is whether the input is the browser's own time input.
+	Native *bool `json:"native,omitzero"`
+	// WithoutSeconds is whether the input picks hours and minutes only, without seconds.
+	WithoutSeconds *bool `json:"withoutSeconds,omitzero"`
+}
+
 // Toggle is a switch that the user turns on or off, which writes `true` or `false`.
 type Toggle struct {
 	FieldBase
@@ -319,6 +569,64 @@ type Toggle struct {
 	OnColor Color `json:"onColor,omitzero"`
 	// OnIcon is the icon in the switch's thumb while it is on.
 	OnIcon Icon `json:"onIcon,omitzero"`
+}
+
+// ToggleButtons is a choice among options shown as buttons, each with its own color and icon. On a
+// list column it chooses several.
+type ToggleButtons struct {
+	FieldBase
+
+	// Boolean is whether the options are `true` and `false`, which the renderer sends as booleans
+	// rather than as the text of their values.
+	Boolean *bool `json:"boolean,omitzero"`
+	// Colors is the color of a chosen option's button, keyed by the option's value. It defaults to
+	// `primary`.
+	Colors map[string]Color `json:"colors,omitzero"`
+	// Columns is how many columns the buttons are laid out in at each size of their container.
+	// Without any, they sit in a row that wraps.
+	Columns *Responsive[int] `json:"columns,omitzero"`
+	// DisabledOptions is the values of the options whose buttons show but can't be pressed, which the
+	// server refuses too.
+	DisabledOptions []string `json:"disabledOptions,omitzero"`
+	// FullWidth is whether the buttons stretch to fill the field's width.
+	FullWidth *bool `json:"fullWidth,omitzero"`
+	// GridDirection is the order the buttons fill the columns in. It defaults to across, row by row.
+	GridDirection GridDirection `json:"gridDirection,omitzero"`
+	// Grouped is whether the buttons are joined into one control rather than spaced apart.
+	Grouped *bool `json:"grouped,omitzero"`
+	// HiddenButtonLabels is whether the buttons show their icons alone, each named by its label and
+	// explained by its tooltip.
+	HiddenButtonLabels *bool `json:"hiddenButtonLabels,omitzero"`
+	// Icons is the icon on an option's button, keyed by the option's value.
+	Icons map[string]Icon `json:"icons,omitzero"`
+	// Multiple is whether the user chooses several options, which the renderer sends as a list of
+	// their values.
+	Multiple *bool `json:"multiple,omitzero"`
+	// Nullable is whether the column takes `null`, which the renderer sends when no option is chosen.
+	Nullable *bool `json:"nullable,omitzero"`
+	// Options is the options, in the order they are shown. A Boolean field without options offers
+	// `true` and `false`.
+	Options []SelectOption `json:"options,omitzero"`
+	// Size is the buttons' size. It defaults to a form control's, `md`.
+	Size ActionSize `json:"size,omitzero"`
+	// Tooltips is the tooltip of an option's button, keyed by the option's value.
+	Tooltips map[string]string `json:"tooltips,omitzero"`
+}
+
+// TreeSelect is a choice of a record of a related model whose records nest, such as a category under
+// its parent, shown as a tree. The field-options endpoint serves every option with the parent it sits
+// under.
+type TreeSelect struct {
+	FieldBase
+
+	// Expanded is whether every branch starts expanded, rather than only those above the chosen
+	// record.
+	Expanded *bool `json:"expanded,omitzero"`
+	// Nullable is whether the column takes `null`, which the renderer sends when the choice is
+	// cleared.
+	Nullable *bool `json:"nullable,omitzero"`
+	// Relationship is the relationship whose related records are the tree's items.
+	Relationship Relationship `json:"relationship"`
 }
 
 // ValueIcon is the icon of the cells whose value is `value`, the column's value as the record

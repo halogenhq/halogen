@@ -1,0 +1,263 @@
+package form_test
+
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+// issue is a newsletter's issue, with the fields that the choices, the
+// pickers and the editors write.
+type issue struct {
+	ID          int64                      `json:"id"`
+	Status      string                     `json:"status"`
+	Slug        string                     `json:"slug"`
+	TrackOpens  bool                       `json:"track_opens"`
+	Channels    db.JSON[[]string]          `json:"channels"`
+	Keywords    *string                    `json:"keywords"`
+	Sources     db.JSON[map[string]string] `json:"sources"`
+	AccentColor *string                    `json:"accent_color"`
+	SendAt      *string                    `json:"send_at"`
+	LaunchAt    *time.Time                 `json:"launch_at"`
+	StartsAt    time.Time                  `json:"starts_at"`
+	EndsOn      date.Date                  `json:"ends_on"`
+	FeeRange    *db.JSON[[2]float64]       `json:"fee_range"`
+	Markup      *db.JSON[jsontext.Value]   `json:"markup"`
+}
+
+func bindIssue(t *testing.T, build func(i *issue) *form.Form) (bind.Form, error) {
+	t.Helper()
+	probe, i := bind.NewProbe[issue]()
+
+	return build(i).BindForm(probe)
+}
+
+// mustBindIssue binds the form that build declares, failing the test on a
+// problem.
+func mustBindIssue(t *testing.T, build func(i *issue) *form.Form) bind.Form {
+	t.Helper()
+	bound, err := bindIssue(t, build)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return bound
+}
+
+// messages runs input's rules over value, held as the request binds it, and
+// returns what they say of it.
+func messages[V any](t *testing.T, input bind.Input, value V) []string {
+	t.Helper()
+	if input.WireType() != reflect.TypeFor[V]() {
+		t.Fatalf("the %s field binds a %s, not a %s", input.Field.Column, input.WireType(), reflect.TypeFor[V]())
+	}
+	target := struct {
+		Value V `json:"value"`
+	}{value}
+	invalid, err := validation.Validate(t.Context(), &target, rule.Field(&target.Value, input.Rules...))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return invalid.Messages("value")
+}
+
+// component returns the JSON of a form's component.
+func component(t *testing.T, bound bind.Form, i int) map[string]any {
+	t.Helper()
+	data, err := json.Marshal(bound.Schema.Components[i])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var props map[string]any
+	if err := json.Unmarshal(data, &props); err != nil {
+		t.Fatal(err)
+	}
+
+	return props
+}
+
+func TestAChoiceTakesOnlyItsEnabledOptions(t *testing.T) {
+	bound := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(
+			form.NewRadio(&i.Status).
+				Options(form.Option("draft", "Draft"), form.Option("sent", "Sent")).
+				DisabledOptionsFunc(func(status string) bool { return status == "sent" }),
+			form.NewCheckboxList(&i.Channels).Options(form.Option("web", "Website"), form.Option("print", "Print")),
+		)
+	})
+	for status, valid := range map[string]bool{"draft": true, "sent": false, "gone": false} {
+		if got := messages(t, bound.Inputs[0], status); (len(got) == 0) != valid {
+			t.Errorf("the radio answers %q with %v", status, got)
+		}
+	}
+	if got := messages(t, bound.Inputs[1], []string{"web", "print"}); len(got) != 0 {
+		t.Errorf("the checkbox list refuses its own options: %v", got)
+	}
+	if got := messages(t, bound.Inputs[1], []string{"web", "radio"}); !slices.Contains(got, "The selected value is invalid.") {
+		t.Errorf("the checkbox list answers an unknown channel with %v", got)
+	}
+}
+
+func TestAChoiceRefusesWhatItsColumnCantHold(t *testing.T) {
+	tests := map[string]struct {
+		build func(i *issue) *form.Form
+		want  string
+	}{
+		"hidden labels without icons and tooltips": {
+			func(i *issue) *form.Form {
+				return form.New(form.NewToggleButtons(&i.Status).
+					Options(form.Option("draft", "Draft"), form.Option("sent", "Sent")).
+					Icons(map[string]schema.Icon{"draft": "pencil", "sent": "send"}).
+					HiddenButtonLabels())
+			},
+			`the option "draft" of the status toggle buttons hides its label`,
+		},
+		"a yes or no choice over text": {
+			func(i *issue) *form.Form { return form.New(form.NewRadio(&i.Status).Boolean()) },
+			"needs a bool column",
+		},
+		"a description of no option": {
+			func(i *issue) *form.Form {
+				return form.New(form.NewRadio(&i.Status).
+					Options(form.Option("draft", "Draft")).
+					Descriptions(map[string]string{"sent": "Gone to the readers."}))
+			},
+			"sent",
+		},
+		"tags in a text column with no separator": {
+			func(i *issue) *form.Form { return form.New(form.NewTagsInput(&i.Keywords)) },
+			"use a list column",
+		},
+		"a separator of whitespace": {
+			func(i *issue) *form.Form { return form.New(form.NewSeparatedTagsInput(&i.Keywords, " ")) },
+			"must hold more than whitespace",
+		},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := bindIssue(t, test.build)
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Errorf("the error is %v, not one that says %q", err, test.want)
+			}
+		})
+	}
+}
+
+func TestASwitchOrACheckboxIsntBothAcceptedAndDeclined(t *testing.T) {
+	for name, build := range map[string]func(i *issue) *form.Form{
+		"toggle":   func(i *issue) *form.Form { return form.New(form.NewToggle(&i.TrackOpens).Accepted().Declined()) },
+		"checkbox": func(i *issue) *form.Form { return form.New(form.NewCheckbox(&i.TrackOpens).Accepted().Declined()) },
+	} {
+		if _, err := bindIssue(t, build); err == nil || !strings.Contains(err.Error(), "keep Accepted or Declined") {
+			t.Errorf("the %s's error is %v", name, err)
+		}
+	}
+}
+
+func TestAPatternMaskMatchesTheSameTextOnTheServer(t *testing.T) {
+	bound := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewTextInput(&i.Slug).Mask(schema.Mask{Pattern: new("99-aaaa")}))
+	})
+	if got, want := component(t, bound, 0)["pattern"], `^[0-9][0-9]\u{2d}[A-Za-z][A-Za-z][A-Za-z][A-Za-z]$`; got != want {
+		t.Errorf("the browser's pattern is %v, not %s", got, want)
+	}
+	for slug, valid := range map[string]bool{"12-rust": true, "12_rust": false, "12-rus7": false, "12-rusty": false} {
+		if got := messages(t, bound.Inputs[0], slug); (len(got) == 0) != valid {
+			t.Errorf("the server answers %q with %v", slug, got)
+		}
+	}
+}
+
+func TestSeparatedTagsAreWrittenAsTextAndReadAsTags(t *testing.T) {
+	input := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewSeparatedTagsInput(&i.Keywords, ","))
+	}).Inputs[0]
+	column := reflect.New(reflect.TypeFor[*string]()).Elem()
+	if err := input.Dehydrate(reflect.ValueOf([]string{" async ", "", "traits"}), column); err != nil {
+		t.Fatal(err)
+	}
+	if got := column.Interface().(*string); got == nil || *got != "async,traits" {
+		t.Errorf("the tags are written as %v", got)
+	}
+	if err := input.Dehydrate(reflect.ValueOf([]string{}), column); err != nil {
+		t.Fatal(err)
+	}
+	if !column.IsNil() {
+		t.Errorf("no tags are written as %q, not as null", *column.Interface().(*string))
+	}
+	read, err := input.Format(jsontext.Value(`"async, traits"`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(read) != `["async","traits"]` {
+		t.Errorf("the text is read as %s", read)
+	}
+}
+
+func TestTheDefaultOfSeparatedTagsIsTheirListWrittenAsText(t *testing.T) {
+	bound := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewSeparatedTagsInput(&i.Keywords, ",").Default("rust", "go"))
+	})
+	if got := component(t, bound, 0)["default"]; !reflect.DeepEqual(got, []any{"rust", "go"}) {
+		t.Errorf("the form's default is %v, not the tags rust and go", got)
+	}
+	input := bound.Inputs[0]
+	var tags []string
+	if err := json.Unmarshal(input.Default, &tags); err != nil {
+		t.Fatal(err)
+	}
+	column := reflect.New(reflect.TypeFor[*string]()).Elem()
+	if err := input.Dehydrate(reflect.ValueOf(tags), column); err != nil {
+		t.Fatal(err)
+	}
+	if got := column.Interface().(*string); got == nil || *got != "rust,go" {
+		t.Errorf("the default is written as %v", got)
+	}
+}
+
+func TestAListFieldOverAColumnThatHoldsNoListSaysSoOnce(t *testing.T) {
+	for name, build := range map[string]func(i *issue) *form.Form{
+		"checkbox list": func(i *issue) *form.Form {
+			return form.New(form.NewCheckboxList(&i.Status).Options(form.Option("web", "Website")))
+		},
+		"key-value": func(i *issue) *form.Form { return form.New(form.NewKeyValue(&i.Channels)) },
+	} {
+		_, err := bindIssue(t, build)
+		if err == nil || !strings.Contains(err.Error(), "can't hold") || strings.Contains(err.Error(), "the default of") {
+			t.Errorf("the %s's error is %v, not its column's alone", name, err)
+		}
+	}
+}
+
+func TestPairsAndListsInAJSONColumnBindAsTheirValues(t *testing.T) {
+	bound := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewKeyValue(&i.Sources), form.NewTagsInput(&i.Channels).MaxItems(2))
+	})
+	if got := bound.Inputs[0].WireType(); got != reflect.TypeFor[map[string]string]() {
+		t.Errorf("the pairs bind a %s", got)
+	}
+	column := reflect.New(reflect.TypeFor[db.JSON[map[string]string]]()).Elem()
+	if err := bound.Inputs[0].Dehydrate(reflect.ValueOf(map[string]string{"Docs": "https://laravel.com"}), column); err != nil {
+		t.Fatal(err)
+	}
+	if got := column.Interface().(db.JSON[map[string]string]).V["Docs"]; got != "https://laravel.com" {
+		t.Errorf("the pairs are written as %v", column.Interface())
+	}
+	if got := messages(t, bound.Inputs[1], []string{"web", "print", "radio"}); len(got) == 0 {
+		t.Error("three tags pass a limit of two")
+	}
+}

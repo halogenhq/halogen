@@ -1,0 +1,10 @@
+{
+  "title": "Forms",
+  "pages": [
+    "---Fields---",
+    "checkbox-list",
+    "slider",
+    "code-editor",
+    "key-value"
+  ]
+}

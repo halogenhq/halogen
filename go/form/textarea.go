@@ -8,15 +8,16 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// Text is the type of a column that a [Textarea] edits: text, or a pointer
-// to it for a nullable column.
-type Text interface {
+// Textual is the type of a column that a [Textarea] edits: text, or a
+// pointer to it for a nullable column.
+type Textual interface {
 	~string | *string
 }
 
 // Textarea is a field that edits a column as several lines of text.
 type Textarea struct {
 	field[*Textarea]
+	textCleaning[*Textarea]
 
 	rows             int
 	cols             int
@@ -31,9 +32,10 @@ type Textarea struct {
 // receives:
 //
 //	form.NewTextarea(&p.Excerpt).Rows(3)
-func NewTextarea[V Text](field *V) *Textarea {
+func NewTextarea[V Textual](field *V) *Textarea {
 	t := &Textarea{}
 	t.field = newField(t, field)
+	t.textCleaning = textCleaning[*Textarea]{self: t}
 
 	return t
 }
@@ -92,7 +94,7 @@ func (t *Textarea) Default(text string) *Textarea {
 	return t
 }
 
-func (t *Textarea) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
+func (t *Textarea) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) {
 	var own []validation.Rule
 	if t.minLength > 0 {
 		own = append(own, rule.Min(t.minLength))
@@ -102,7 +104,7 @@ func (t *Textarea) bind(probe *bind.Probe) (schema.Component, bind.Input, error)
 	}
 	resolved, err := t.resolve(probe, own...)
 	if err != nil {
-		return schema.Component{}, bind.Input{}, err
+		return schema.Component{}, nil, err
 	}
 	textarea := &schema.Textarea{FieldBase: resolved.base}
 	if t.rows > 0 {
@@ -127,6 +129,7 @@ func (t *Textarea) bind(probe *bind.Probe) (schema.Component, bind.Input, error)
 		textarea.Nullable = new(true)
 	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{Textarea: textarea})
+	resolved.input.Clean = t.cleaner(isNullable(resolved.field.Type), false)
 
-	return component, resolved.input, err
+	return component, []bind.Input{resolved.input}, err
 }

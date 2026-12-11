@@ -3,6 +3,7 @@ package models
 import (
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/numeric"
 
 	"halogenhq.dev/halogen/schema"
@@ -62,6 +63,19 @@ func (s ProductStatus) Color() schema.Color {
 	}
 }
 
+// Icon returns the icon the panel shows beside the status: a pencil for a
+// draft, a check for a product on sale and a box for an archived one.
+func (s ProductStatus) Icon() schema.Icon {
+	switch s {
+	case ProductStatusActive:
+		return "circle-check"
+	case ProductStatusArchived:
+		return "archive"
+	default:
+		return "pencil"
+	}
+}
+
 // Product is an item of the catalog, on one of its shelves. Its URLs name it
 // by its slug. A new product takes its stock, status and featured flag from
 // the columns' defaults, none in stock and a draft that the home page
@@ -79,8 +93,21 @@ type Product struct {
 	Featured    bool            `json:"featured" db:",default"`
 	CreatedAt   time.Time       `json:"created_at"`
 	UpdatedAt   time.Time       `json:"updated_at"`
+	// StockLevels is the stock the warehouse keeps: it reorders below the
+	// low end, up to the high end.
+	StockLevels *db.JSON[[2]int] `json:"stock_levels"`
+	// Keywords are words the store's search matches besides the name, such
+	// as "earbuds" for headphones, joined by commas.
+	Keywords *string `json:"keywords"`
+	// Specifications is the specifications table of the store page, as
+	// "Weight" and "250 g".
+	Specifications *db.JSON[map[string]string] `json:"specifications"`
+	// StructuredData is the JSON-LD that the store page adds to the
+	// product's own for search engines.
+	StructuredData *string `json:"structured_data"`
 
 	Category *Category `json:"category,omitzero" model:"belongs_to"`
+	Tags     []Tag     `json:"tags,omitzero" model:"belongs_to_many"`
 }
 
 // RouteKeyName names a product in its URLs by its slug.
@@ -90,7 +117,7 @@ func (Product) RouteKeyName() string {
 
 // Tag is a label that the store's search and collections find products by,
 // such as Wireless or Gift idea, linked to its products through the
-// product_tag join table.
+// product_tag join table, whose rows a product's form writes.
 type Tag struct {
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`
