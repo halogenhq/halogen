@@ -17,12 +17,12 @@ use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use sha2::{Digest, Sha256};
 
-use crate::ai::oauth::{AuthorizationError, AuthorizationRequest, OAuthClient, PendingAuthorization, redirect_with};
+use crate::ai::oauth::{AuthorizationError, AuthorizationRequest, OauthClient, PendingAuthorization, redirect_with};
 use crate::ai::resource_server::mcp_url;
-use crate::ai::{Grant, Mcp, OAuth, Scope};
+use crate::ai::{Grant, Mcp, Oauth, Scope};
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
-use crate::schema::{AiScope, ConsentResource, ConsentScope, OAuthClientInfo, PageComponent};
+use crate::schema::{AiScope, ConsentResource, ConsentScope, OauthClientInfo, PageComponent};
 use crate::{Panel, PanelId};
 
 /// The cache key under which a pending request waits for the user's answer. The cache keeps it rather
@@ -112,7 +112,7 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
         .collect();
     selected_resources.dedup();
     let page = inertia::render(
-        PageComponent::OAuthAuthorize,
+        PageComponent::OauthAuthorize,
         props! {
             url => panel.root_url(PATH),
             request => id,
@@ -171,7 +171,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
 pub(crate) const PATH: &str = "/oauth/authorize";
 
 /// The panel's MCP settings and authorization server, or a `404` when the panel has no OAuth.
-pub(crate) fn server<U>(panel: &AnyPanel<U>) -> laravel::Result<(&Mcp, &OAuth<U>)> {
+pub(crate) fn server<U>(panel: &AnyPanel<U>) -> laravel::Result<(&Mcp, &Oauth<U>)> {
     match (&panel.mcp, &panel.oauth) {
         (Some(mcp), Some(oauth)) if mcp.has_oauth => Ok((mcp, oauth)),
         _ => Err(laravel::abort(404)),
@@ -242,8 +242,8 @@ fn chosen(asked: &Grant, scopes: &[String], resources: &[String], allowed: &[Str
 }
 
 /// The client as the page names it.
-fn client_info(client: &OAuthClient) -> OAuthClientInfo {
-    OAuthClientInfo {
+fn client_info(client: &OauthClient) -> OauthClientInfo {
+    OauthClientInfo {
         name: client.name.clone(),
         host: client.host(),
         logo_uri: client.logo_uri.clone(),

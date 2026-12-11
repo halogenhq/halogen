@@ -369,7 +369,7 @@ jobs:
           if-no-files-found: ignore
 
   # The application that `laravel new --rust` creates, from the skeleton's 0.x branch, with Halogen installed as
-  # docs/getting-started/installation.md says and a resource generated for its `User`, whose key is a `u64`: what a
+  # docs/rust/getting-started/installation.md says and a resource generated for its `User`, whose key is a `u64`: what a
   # newcomer compiles first.
   skeleton:
     needs: frontend

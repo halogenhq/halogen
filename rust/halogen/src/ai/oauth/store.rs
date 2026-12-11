@@ -12,7 +12,7 @@ use crate::resource::BoxFuture;
 /// Metadata Document, which the server fetched, or one that registered itself with Dynamic Client
 /// Registration.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OAuthClient {
+pub struct OauthClient {
     /// The row's ID, a ULID, which the consents and tokens name.
     pub id: String,
     /// The `client_id` that the client sends: its metadata document's HTTPS URL, or the ID that its
@@ -30,7 +30,7 @@ pub struct OAuthClient {
     pub is_registered: bool,
 }
 
-impl OAuthClient {
+impl OauthClient {
     /// The host that vouches for the client, which the consent page and the account page show: its
     /// metadata document's, or for a client that registered itself, its first redirect URI's.
     pub(crate) fn host(&self) -> String {
@@ -41,10 +41,10 @@ impl OAuthClient {
     }
 }
 
-/// A client's row to store, which [`OAuthStore::save_client`] inserts or updates by its
+/// A client's row to store, which [`OauthStore::save_client`] inserts or updates by its
 /// `client_id`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OAuthClientRow {
+pub struct OauthClientRow {
     /// The `client_id` that the client sends.
     pub client_id: String,
     /// The client's name.
@@ -74,7 +74,7 @@ pub struct Consent {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConnectedClient {
     /// The client.
-    pub client: OAuthClient,
+    pub client: OauthClient,
     /// What the user, or their identity provider, let it do.
     pub grant: Grant,
     /// The identity provider that granted it, for a connection that the organization manages.
@@ -121,7 +121,7 @@ impl<U> fmt::Debug for AuthorizationCode<U> {
 
 /// An OAuth access token's row to store, with its refresh token, each identified by its hash.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OAuthTokenRow {
+pub struct OauthTokenRow {
     /// The ID of the client's row.
     pub client: String,
     /// The SHA-256 of the access token, in lowercase hex.
@@ -140,7 +140,7 @@ pub struct OAuthTokenRow {
 
 /// An OAuth access token as its table holds it, without its hashes.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OAuthToken {
+pub struct OauthToken {
     /// The row's ID, a ULID.
     pub id: String,
     /// The ID of the client's row.
@@ -157,7 +157,7 @@ pub struct OAuthToken {
     pub revoked_at: Option<Timestamp>,
 }
 
-impl OAuthToken {
+impl OauthToken {
     /// Whether the access token authenticates requests at `now`.
     pub fn is_active(&self, now: Timestamp) -> bool {
         self.revoked_at.is_none() && self.expires_at > now
@@ -170,16 +170,16 @@ impl OAuthToken {
 }
 
 /// A token found by one of its hashes, with its user.
-pub struct OAuthCredential<U> {
+pub struct OauthCredential<U> {
     /// The token's user.
     pub user: U,
     /// The token.
-    pub token: OAuthToken,
+    pub token: OauthToken,
 }
 
-impl<U> fmt::Debug for OAuthCredential<U> {
+impl<U> fmt::Debug for OauthCredential<U> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("OAuthCredential")
+        f.debug_struct("OauthCredential")
             .field("token", &self.token)
             .finish_non_exhaustive()
     }
@@ -192,13 +192,13 @@ impl<U> fmt::Debug for OAuthCredential<U> {
 ///
 /// Each query of a user's consents filters by the user's key. When the framework ships an
 /// authorization server, the panel moves to it, and this store goes.
-pub trait OAuthStore<U>: Send + Sync + 'static {
+pub trait OauthStore<U>: Send + Sync + 'static {
     /// The client whose `client_id` is `client_id`.
-    fn client(client_id: &str) -> impl Future<Output = laravel::Result<Option<OAuthClient>>> + Send;
+    fn client(client_id: &str) -> impl Future<Output = laravel::Result<Option<OauthClient>>> + Send;
 
     /// Stores `row` as a client, or updates the client with its `client_id`, with a new ULID as the
     /// ID of a new one.
-    fn save_client(row: OAuthClientRow) -> impl Future<Output = laravel::Result<OAuthClient>> + Send;
+    fn save_client(row: OauthClientRow) -> impl Future<Output = laravel::Result<OauthClient>> + Send;
 
     /// What the user lets the client whose row's ID is `client` do, if it is connected to them.
     fn consent(user: &U, client: &str) -> impl Future<Output = laravel::Result<Option<Consent>>> + Send;
@@ -222,17 +222,17 @@ pub trait OAuthStore<U>: Send + Sync + 'static {
     fn take_code(code_hash: &str) -> impl Future<Output = laravel::Result<Option<AuthorizationCode<U>>>> + Send;
 
     /// Stores a token of `user`.
-    fn create_token(user: &U, row: OAuthTokenRow) -> impl Future<Output = laravel::Result<OAuthToken>> + Send;
+    fn create_token(user: &U, row: OauthTokenRow) -> impl Future<Output = laravel::Result<OauthToken>> + Send;
 
     /// The token whose access token's hash is `token_hash`, with its user, revoked and expired ones
     /// included.
-    fn find_token(token_hash: &str) -> impl Future<Output = laravel::Result<Option<OAuthCredential<U>>>> + Send;
+    fn find_token(token_hash: &str) -> impl Future<Output = laravel::Result<Option<OauthCredential<U>>>> + Send;
 
     /// The token whose refresh token's hash is `refresh_token_hash`, with its user, revoked and
     /// expired ones included.
     fn find_refresh_token(
         refresh_token_hash: &str,
-    ) -> impl Future<Output = laravel::Result<Option<OAuthCredential<U>>>> + Send;
+    ) -> impl Future<Output = laravel::Result<Option<OauthCredential<U>>>> + Send;
 
     /// Revokes the token whose row's ID is `id`, and returns whether it was active.
     fn revoke_token(id: &str) -> impl Future<Output = laravel::Result<bool>> + Send;
@@ -244,8 +244,8 @@ pub trait OAuthStore<U>: Send + Sync + 'static {
     fn rotate_token(
         id: &str,
         user: &U,
-        row: OAuthTokenRow,
-    ) -> impl Future<Output = laravel::Result<Option<OAuthToken>>> + Send;
+        row: OauthTokenRow,
+    ) -> impl Future<Output = laravel::Result<Option<OauthToken>>> + Send;
 
     /// Revokes every token that the client whose row's ID is `client` holds of `user`, as a replayed
     /// refresh token asks.
@@ -257,32 +257,32 @@ pub trait OAuthStore<U>: Send + Sync + 'static {
 }
 
 /// The store of one host type, typed by the panel's user but not by the host type.
-pub(crate) trait UserOAuthStore<U>: Send + Sync {
-    fn client<'a>(&self, client_id: &'a str) -> BoxFuture<'a, Option<OAuthClient>>;
-    fn save_client(&self, row: OAuthClientRow) -> BoxFuture<'static, OAuthClient>;
+pub(crate) trait UserOauthStore<U>: Send + Sync {
+    fn client<'a>(&self, client_id: &'a str) -> BoxFuture<'a, Option<OauthClient>>;
+    fn save_client(&self, row: OauthClientRow) -> BoxFuture<'static, OauthClient>;
     fn consent<'a>(&self, user: &'a U, client: &'a str) -> BoxFuture<'a, Option<Consent>>;
     fn save_consent<'a>(&self, user: &'a U, client: &'a str, consent: Consent) -> BoxFuture<'a, ()>;
     fn consents<'a>(&self, user: &'a U) -> BoxFuture<'a, Vec<ConnectedClient>>;
     fn revoke_consent<'a>(&self, user: &'a U, client: &'a str) -> BoxFuture<'a, ()>;
     fn create_code<'a>(&self, user: &'a U, row: AuthorizationCodeRow) -> BoxFuture<'a, ()>;
     fn take_code<'a>(&self, code_hash: &'a str) -> BoxFuture<'a, Option<AuthorizationCode<U>>>;
-    fn create_token<'a>(&self, user: &'a U, row: OAuthTokenRow) -> BoxFuture<'a, OAuthToken>;
-    fn find_token<'a>(&self, token_hash: &'a str) -> BoxFuture<'a, Option<OAuthCredential<U>>>;
-    fn find_refresh_token<'a>(&self, refresh_token_hash: &'a str) -> BoxFuture<'a, Option<OAuthCredential<U>>>;
+    fn create_token<'a>(&self, user: &'a U, row: OauthTokenRow) -> BoxFuture<'a, OauthToken>;
+    fn find_token<'a>(&self, token_hash: &'a str) -> BoxFuture<'a, Option<OauthCredential<U>>>;
+    fn find_refresh_token<'a>(&self, refresh_token_hash: &'a str) -> BoxFuture<'a, Option<OauthCredential<U>>>;
     fn revoke_token<'a>(&self, id: &'a str) -> BoxFuture<'a, bool>;
-    fn rotate_token<'a>(&self, id: &'a str, user: &'a U, row: OAuthTokenRow) -> BoxFuture<'a, Option<OAuthToken>>;
+    fn rotate_token<'a>(&self, id: &'a str, user: &'a U, row: OauthTokenRow) -> BoxFuture<'a, Option<OauthToken>>;
     fn revoke_tokens<'a>(&self, user: &'a U, client: &'a str) -> BoxFuture<'a, ()>;
     fn prune(&self, before: Timestamp) -> BoxFuture<'static, u64>;
 }
 
 pub(crate) struct Store<S, U>(pub(crate) PhantomData<fn() -> (S, U)>);
 
-impl<S: OAuthStore<U>, U: Sync + 'static> UserOAuthStore<U> for Store<S, U> {
-    fn client<'a>(&self, client_id: &'a str) -> BoxFuture<'a, Option<OAuthClient>> {
+impl<S: OauthStore<U>, U: Sync + 'static> UserOauthStore<U> for Store<S, U> {
+    fn client<'a>(&self, client_id: &'a str) -> BoxFuture<'a, Option<OauthClient>> {
         Box::pin(S::client(client_id))
     }
 
-    fn save_client(&self, row: OAuthClientRow) -> BoxFuture<'static, OAuthClient> {
+    fn save_client(&self, row: OauthClientRow) -> BoxFuture<'static, OauthClient> {
         Box::pin(S::save_client(row))
     }
 
@@ -310,15 +310,15 @@ impl<S: OAuthStore<U>, U: Sync + 'static> UserOAuthStore<U> for Store<S, U> {
         Box::pin(S::take_code(code_hash))
     }
 
-    fn create_token<'a>(&self, user: &'a U, row: OAuthTokenRow) -> BoxFuture<'a, OAuthToken> {
+    fn create_token<'a>(&self, user: &'a U, row: OauthTokenRow) -> BoxFuture<'a, OauthToken> {
         Box::pin(S::create_token(user, row))
     }
 
-    fn find_token<'a>(&self, token_hash: &'a str) -> BoxFuture<'a, Option<OAuthCredential<U>>> {
+    fn find_token<'a>(&self, token_hash: &'a str) -> BoxFuture<'a, Option<OauthCredential<U>>> {
         Box::pin(S::find_token(token_hash))
     }
 
-    fn find_refresh_token<'a>(&self, refresh_token_hash: &'a str) -> BoxFuture<'a, Option<OAuthCredential<U>>> {
+    fn find_refresh_token<'a>(&self, refresh_token_hash: &'a str) -> BoxFuture<'a, Option<OauthCredential<U>>> {
         Box::pin(S::find_refresh_token(refresh_token_hash))
     }
 
@@ -326,7 +326,7 @@ impl<S: OAuthStore<U>, U: Sync + 'static> UserOAuthStore<U> for Store<S, U> {
         Box::pin(S::revoke_token(id))
     }
 
-    fn rotate_token<'a>(&self, id: &'a str, user: &'a U, row: OAuthTokenRow) -> BoxFuture<'a, Option<OAuthToken>> {
+    fn rotate_token<'a>(&self, id: &'a str, user: &'a U, row: OauthTokenRow) -> BoxFuture<'a, Option<OauthToken>> {
         Box::pin(S::rotate_token(id, user, row))
     }
 

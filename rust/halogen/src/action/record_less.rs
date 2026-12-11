@@ -1,6 +1,7 @@
 //! Actions that run on no record: a resource's own, such as pulling a partner's feed into its list,
 //! the built-in `export` and `import` of its list, and a schema page's header actions.
 
+use std::any::type_name;
 use std::future::Future;
 use std::marker::PhantomData;
 
@@ -75,6 +76,8 @@ pub trait ResourceAction<R: ModelResource>: ActionName + Send + Sync + 'static {
 /// schema page's own, or a built-in that the renderer runs at an endpoint of its own.
 pub struct RecordLessAction<U> {
     pub(super) schema: schema::Action,
+    /// The action's type, or a built-in action's name, which a duplicate ID's panic names.
+    source: &'static str,
     /// The trigger's label, which each request words in its locale.
     label: Option<Label>,
     visible: Option<Box<RecordFn<()>>>,
@@ -99,7 +102,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         R: ModelResource<User = U>,
     {
         assert_not_builtin::<A>(A::NAME);
-        let (mut action, form) = Self::defined(A::NAME, A::definition(ActionDefinition::new()));
+        let (mut action, form) = Self::defined(A::NAME, type_name::<A>(), A::definition(ActionDefinition::new()));
         action.schema.is_resource_action = true;
         action.runner = Some(Box::new(Typed::<A, R> {
             form,
@@ -111,19 +114,23 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     /// The built-in `export` or `import` of a resource's list, which the renderer runs at the list's
     /// export and import endpoints, under their own checks.
     pub(super) fn builtin(name: BuiltinActionName) -> Self {
-        let mut action = Self::defined::<()>(name.as_str(), ActionDefinition::new()).0;
+        let mut action = Self::defined::<()>(name.as_str(), name.as_str(), ActionDefinition::new()).0;
         action.schema.is_resource_action = true;
         action
     }
 
     /// The action named `name` as `definition` shows it, without a runner yet, and the fields of its
-    /// modal.
+    /// modal. `source` is its type, or a built-in action's name.
     ///
     /// # Panics
     ///
     /// When the modal can't be submitted (see [`check_modal`]), or the definition requires a record's
     /// version, is undoable or queued, which an action on no record has no record for.
-    pub(super) fn defined<I: Input>(name: &str, mut definition: ActionDefinition<(), I>) -> (Self, Option<Form<I>>) {
+    pub(super) fn defined<I: Input>(
+        name: &str,
+        source: &'static str,
+        mut definition: ActionDefinition<(), I>,
+    ) -> (Self, Option<Form<I>>) {
         check_modal(name, definition.form.as_ref());
         assert!(
             !definition.requires_version,
@@ -139,6 +146,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         );
         let action = Self {
             schema: definition.to_schema(name),
+            source,
             label: definition.trigger_label(),
             visible: definition.visible.take(),
             disabled: definition.disabled.take(),
@@ -158,6 +166,11 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     /// The action's wire name, such as `sync-partner-feed`.
     pub fn name(&self) -> &str {
         &self.schema.name
+    }
+
+    /// The action's type, or a built-in action's name.
+    pub(super) fn source(&self) -> &str {
+        self.source
     }
 
     /// Whether the renderer runs the action at an endpoint of its own, as the list's `export` and

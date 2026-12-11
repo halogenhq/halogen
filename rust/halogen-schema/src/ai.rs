@@ -27,7 +27,7 @@ pub enum AiScope {
 /// Allow or Deny.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct OAuthAuthorizeProps {
+pub struct OauthAuthorizeProps {
     /// The props that every page shares.
     #[serde(flatten)]
     pub shared: SharedProps,
@@ -39,7 +39,7 @@ pub struct OAuthAuthorizeProps {
     pub request: String,
     /// The client that asks.
     #[serde(default)]
-    pub client: OAuthClientInfo,
+    pub client: OauthClientInfo,
     /// Where the client sends the user back, exactly as it registered it.
     #[serde(default)]
     pub redirect_uri: String,
@@ -63,7 +63,7 @@ pub struct OAuthAuthorizeProps {
 /// The client that asks for a user's consent, from its metadata document or its registration.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct OAuthClientInfo {
+pub struct OauthClientInfo {
     /// The client's name, such as `Claude`.
     #[serde(default)]
     pub name: String,
@@ -123,10 +123,10 @@ mod tests {
 
     #[test]
     fn the_consent_page_s_props_are_camel_case() {
-        let props = OAuthAuthorizeProps {
+        let props = OauthAuthorizeProps {
             url: "/admin/oauth/authorize".to_owned(),
             request: "abc".to_owned(),
-            client: OAuthClientInfo {
+            client: OauthClientInfo {
                 name: "Claude".to_owned(),
                 host: "claude.ai".to_owned(),
                 logo_uri: None,
@@ -144,7 +144,7 @@ mod tests {
             }],
             selected_resources: vec!["posts".to_owned()],
             is_step_up: true,
-            ..OAuthAuthorizeProps::default()
+            ..OauthAuthorizeProps::default()
         };
         let value = serde_json::to_value(&props).unwrap();
         assert_eq!(value["redirectUri"], "https://claude.ai/api/mcp/auth_callback");
@@ -154,6 +154,6 @@ mod tests {
         );
         assert_eq!(value["selectedResources"], json!(["posts"]));
         assert_eq!(value["isStepUp"], true);
-        assert_eq!(serde_json::from_value::<OAuthAuthorizeProps>(value).unwrap(), props);
+        assert_eq!(serde_json::from_value::<OauthAuthorizeProps>(value).unwrap(), props);
     }
 }

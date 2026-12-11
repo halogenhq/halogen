@@ -1,0 +1,23 @@
+{
+  "title": "Panels",
+  "pages": [
+    "index",
+    "---Guides---",
+    "middleware",
+    "multiple-panels",
+    "navigation",
+    "clusters",
+    "user-menu",
+    "branding",
+    "layout",
+    "command-palette",
+    "errors",
+    "breadcrumbs",
+    "languages",
+    "time-zones",
+    "---Reference---",
+    "configuration",
+    "colors",
+    "icons"
+  ]
+}

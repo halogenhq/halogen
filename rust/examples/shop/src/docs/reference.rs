@@ -1,18 +1,15 @@
-//! The pages of `docs/reference/`.
+//! The pages of `docs/rust/reference/`.
 
 pages! {
-    Overview = "docs/reference/index.md",
-    RustApi = "docs/reference/rust-api.md",
-    Commands = "docs/reference/commands.md",
-    Configuration = "docs/reference/configuration.md",
-    CargoFeatures = "docs/reference/cargo-features.md",
-    BootErrors = "docs/reference/boot-errors.md",
-    Events = "docs/reference/events.md",
-    Routes = "docs/reference/routes.md",
-    Schema = "docs/reference/schema.md",
-    Javascript = "docs/reference/javascript.md",
-    TranslationKeys = "docs/reference/translation-keys.md",
-    KeyboardShortcuts = "docs/reference/keyboard-shortcuts.md",
-    Glossary = "docs/reference/glossary.md",
-    FilamentMap = "docs/reference/filament-map.md",
+    Overview = "docs/rust/reference/index.md",
+    Contributing = "docs/rust/reference/contributing.md",
+    ServerApi = "docs/rust/reference/server-api.md",
+    Commands = "docs/rust/reference/commands.md",
+    Configuration = "docs/rust/reference/configuration.md",
+    OptionalFeatures = "docs/rust/reference/optional-features.md",
+    Databases = "docs/rust/reference/databases.md",
+    Events = "docs/rust/reference/events.md",
+    Routes = "docs/rust/reference/routes.md",
+    FilamentMap = "docs/rust/reference/filament-map.md",
+    BootErrors = "docs/rust/reference/boot-errors.md",
 }

@@ -42,13 +42,13 @@ use sha2::{Digest, Sha256};
 pub(crate) use authorization::{AuthorizationError, AuthorizationRequest, PendingAuthorization, redirect_with};
 pub(crate) use metadata::{authorization_server_metadata, protected_resource_metadata};
 pub use store::{
-    AuthorizationCode, AuthorizationCodeRow, ConnectedClient, Consent, OAuthClient, OAuthClientRow, OAuthCredential,
-    OAuthStore, OAuthToken, OAuthTokenRow,
+    AuthorizationCode, AuthorizationCodeRow, ConnectedClient, Consent, OauthClient, OauthClientRow, OauthCredential,
+    OauthStore, OauthToken, OauthTokenRow,
 };
 
 use self::client_metadata::ClientMetadataError;
 use self::enterprise::{EnterpriseIdentities, EnterpriseIdentityStore};
-use self::store::{Store, UserOAuthStore};
+use self::store::{Store, UserOauthStore};
 use super::{Grant, Mcp};
 use crate::events::{self, AiClientAuthorized, AiClientRevoked, AiScopeElevated};
 
@@ -73,12 +73,12 @@ const _: () = assert!(
 /// The panel's authorization server, over the store that [`Panel::oauth_store`](crate::Panel::oauth_store)
 /// chose: it resolves clients, keeps the users' consents, issues codes and tokens, and authenticates
 /// the access token that a request to the MCP server carries.
-pub struct OAuth<U> {
-    store: Arc<dyn UserOAuthStore<U>>,
+pub struct Oauth<U> {
+    store: Arc<dyn UserOauthStore<U>>,
     identities: EnterpriseIdentities<U>,
 }
 
-impl<U> Clone for OAuth<U> {
+impl<U> Clone for Oauth<U> {
     fn clone(&self) -> Self {
         Self {
             store: Arc::clone(&self.store),
@@ -87,9 +87,9 @@ impl<U> Clone for OAuth<U> {
     }
 }
 
-impl<U> fmt::Debug for OAuth<U> {
+impl<U> fmt::Debug for Oauth<U> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("OAuth").finish_non_exhaustive()
+        f.debug_struct("Oauth").finish_non_exhaustive()
     }
 }
 
@@ -123,14 +123,14 @@ impl IntoResponse for TokenResponse {
 /// `{ error, error_description }`, `401` for a client that can't be authenticated and `400`
 /// otherwise.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OAuthError {
+pub struct OauthError {
     /// The error code, such as `invalid_grant`.
     pub error: &'static str,
     /// What went wrong, for the client's developer.
     pub description: String,
 }
 
-impl OAuthError {
+impl OauthError {
     /// An error with the code `error`, such as `invalid_grant`.
     pub fn new(error: &'static str, description: impl Into<String>) -> Self {
         Self {
@@ -163,13 +163,13 @@ impl OAuthError {
     }
 }
 
-impl fmt::Display for OAuthError {
+impl fmt::Display for OauthError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.error, self.description)
     }
 }
 
-impl IntoResponse for OAuthError {
+impl IntoResponse for OauthError {
     fn into_response(self) -> Response {
         let status = self.status();
         let body = serde_json::json!({ "error": self.error, "error_description": self.description });
@@ -177,7 +177,7 @@ impl IntoResponse for OAuthError {
     }
 }
 
-impl<U> OAuth<U> {
+impl<U> Oauth<U> {
     /// Deletes the codes and tokens that expired or were revoked more than a day ago, as
     /// `halogen:prune` does, and returns how many.
     ///
@@ -192,10 +192,10 @@ impl<U> OAuth<U> {
     }
 }
 
-impl<U: Authenticatable> OAuth<U> {
+impl<U: Authenticatable> Oauth<U> {
     /// The server over the store that the host type `S` implements, which links an identity
     /// provider's users to the panel's too.
-    pub fn of<S: OAuthStore<U> + EnterpriseIdentityStore<U>>() -> Self {
+    pub fn of<S: OauthStore<U> + EnterpriseIdentityStore<U>>() -> Self {
         Self {
             store: Arc::new(Store::<S, U>(std::marker::PhantomData)),
             identities: EnterpriseIdentities::of::<S>(),
@@ -250,7 +250,7 @@ impl<U: Authenticatable> OAuth<U> {
     /// # Errors
     ///
     /// Fails when the token can't be read.
-    pub async fn authenticate(&self, bearer: &str) -> laravel::Result<Option<(U, OAuthToken)>> {
+    pub async fn authenticate(&self, bearer: &str) -> laravel::Result<Option<(U, OauthToken)>> {
         if bearer.len() != SECRET_LENGTH || !bearer.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
             return Ok(None);
         }
@@ -273,7 +273,7 @@ impl<U: Authenticatable> OAuth<U> {
     pub async fn issue(
         &self,
         user: &U,
-        client: &OAuthClient,
+        client: &OauthClient,
         grant: Grant,
         resource: &str,
         without_refresh_token: bool,
@@ -289,11 +289,11 @@ impl<U: Authenticatable> OAuth<U> {
     pub(crate) async fn issue_for_issuer(
         &self,
         user: &U,
-        client: &OAuthClient,
+        client: &OauthClient,
         grant: Grant,
         issuer: &str,
         resource: &str,
-    ) -> Result<TokenResponse, OAuthError> {
+    ) -> Result<TokenResponse, OauthError> {
         let earlier = self.store.consent(user, &client.id).await.map_err(server_error)?;
         if earlier.is_none_or(|earlier| earlier.issuer.is_some()) {
             let consent = Consent {
@@ -315,10 +315,10 @@ impl<U: Authenticatable> OAuth<U> {
     async fn held(
         &self,
         user: &U,
-        client: &OAuthClient,
-        token: &OAuthToken,
+        client: &OauthClient,
+        token: &OauthToken,
         response: TokenResponse,
-    ) -> Result<TokenResponse, OAuthError> {
+    ) -> Result<TokenResponse, OauthError> {
         if self
             .store
             .consent(user, &client.id)
@@ -329,25 +329,25 @@ impl<U: Authenticatable> OAuth<U> {
             return Ok(response);
         }
         self.store.revoke_token(&token.id).await.map_err(server_error)?;
-        Err(OAuthError::invalid_grant("the user revoked the client's access"))
+        Err(OauthError::invalid_grant("the user revoked the client's access"))
     }
 
     /// The client whose `client_id` a request sends: one known by its metadata document, which the
     /// server fetches and keeps up to date, or with dynamic registration on, one that registered.
-    pub(crate) async fn client(&self, mcp: &Mcp, client_id: &str) -> Result<OAuthClient, OAuthError> {
+    pub(crate) async fn client(&self, mcp: &Mcp, client_id: &str) -> Result<OauthClient, OauthError> {
         if client_metadata::is_client_id_url(client_id) {
             let document = client_metadata::client_metadata(client_id)
                 .await
                 .map_err(|error| match error {
                     ClientMetadataError::Invalid(reason) => {
-                        OAuthError::invalid_client(format!("the client's metadata document: {reason}"))
+                        OauthError::invalid_client(format!("the client's metadata document: {reason}"))
                     }
-                    ClientMetadataError::Unavailable(reason) => OAuthError::new(
+                    ClientMetadataError::Unavailable(reason) => OauthError::new(
                         "temporarily_unavailable",
                         format!("the client's metadata document: {reason}"),
                     ),
                 })?;
-            let row = OAuthClientRow {
+            let row = OauthClientRow {
                 client_id: client_id.to_owned(),
                 name: document.client_name.unwrap_or_else(|| host_of(client_id)),
                 client_uri: document.client_uri,
@@ -359,20 +359,20 @@ impl<U: Authenticatable> OAuth<U> {
         }
         match self.store.client(client_id).await.map_err(server_error)? {
             Some(client) if client.is_registered && mcp.has_dynamic_client_registration => Ok(client),
-            _ => Err(OAuthError::invalid_client("the client is unknown")),
+            _ => Err(OauthError::invalid_client("the client is unknown")),
         }
     }
 
     /// The client known by `client_id` from an earlier request, as the token endpoint reads it.
-    pub(crate) async fn known_client(&self, mcp: &Mcp, client_id: &str) -> Result<OAuthClient, OAuthError> {
+    pub(crate) async fn known_client(&self, mcp: &Mcp, client_id: &str) -> Result<OauthClient, OauthError> {
         match self.store.client(client_id).await.map_err(server_error)? {
             Some(client) if !client.is_registered || mcp.has_dynamic_client_registration => Ok(client),
-            _ => Err(OAuthError::invalid_client("the client is unknown")),
+            _ => Err(OauthError::invalid_client("the client is unknown")),
         }
     }
 
     /// Registers a client (RFC 7591), with an ID of its own.
-    pub(crate) async fn register(&self, mut row: OAuthClientRow) -> laravel::Result<OAuthClient> {
+    pub(crate) async fn register(&self, mut row: OauthClientRow) -> laravel::Result<OauthClient> {
         row.client_id = format!("halogen-client-{}", laravel::str::random(32).to_ascii_lowercase());
         row.is_registered = true;
         self.store.save_client(row).await
@@ -380,7 +380,7 @@ impl<U: Authenticatable> OAuth<U> {
 
     /// What `user` let the client do before on the consent page, if they let it in. An identity
     /// provider's grant is no consent of the user's, who still sees the page.
-    pub(crate) async fn consent(&self, user: &U, client: &OAuthClient) -> laravel::Result<Option<Grant>> {
+    pub(crate) async fn consent(&self, user: &U, client: &OauthClient) -> laravel::Result<Option<Grant>> {
         let consent = self.store.consent(user, &client.id).await?;
         Ok(consent
             .filter(|consent| consent.issuer.is_none())
@@ -390,7 +390,7 @@ impl<U: Authenticatable> OAuth<U> {
     /// Keeps `grant` among what `user` lets the client do, beside what they let it do before, and
     /// dispatches [`AiClientAuthorized`] for a first consent or [`AiScopeElevated`] for the scopes
     /// that a step-up adds. The user's consent takes the place of an identity provider's grant.
-    pub(crate) async fn allow(&self, user: &U, client: &OAuthClient, grant: &Grant) -> laravel::Result<()> {
+    pub(crate) async fn allow(&self, user: &U, client: &OauthClient, grant: &Grant) -> laravel::Result<()> {
         let earlier = self.consent(user, client).await?;
         let actor = serde_json::to_value(user.auth_id())?;
         let own = |grant: Grant| Consent { grant, issuer: None };
@@ -456,34 +456,34 @@ impl<U: Authenticatable> OAuth<U> {
     /// the `S256` of `verifier`.
     pub(crate) async fn exchange_code(
         &self,
-        client: &OAuthClient,
+        client: &OauthClient,
         code: &str,
         redirect_uri: &str,
         verifier: &str,
         resource: &str,
-    ) -> Result<TokenResponse, OAuthError> {
+    ) -> Result<TokenResponse, OauthError> {
         let Some(AuthorizationCode { user, row }) = self.store.take_code(&hash(code)).await.map_err(server_error)?
         else {
-            return Err(OAuthError::invalid_grant("the code is invalid or was used"));
+            return Err(OauthError::invalid_grant("the code is invalid or was used"));
         };
         if row.client != client.id {
-            return Err(OAuthError::invalid_grant("the code was issued to another client"));
+            return Err(OauthError::invalid_grant("the code was issued to another client"));
         }
         if row.expires_at <= laravel::now().timestamp() {
-            return Err(OAuthError::invalid_grant("the code expired"));
+            return Err(OauthError::invalid_grant("the code expired"));
         }
         if row.redirect_uri != redirect_uri {
-            return Err(OAuthError::invalid_grant(
+            return Err(OauthError::invalid_grant(
                 "the redirect URI isn't the authorization request's",
             ));
         }
         if !authorization::verifies(&row.code_challenge, verifier) {
-            return Err(OAuthError::invalid_grant(
+            return Err(OauthError::invalid_grant(
                 "the code verifier doesn't match the code challenge",
             ));
         }
         if row.resource != resource {
-            return Err(OAuthError::new(
+            return Err(OauthError::new(
                 "invalid_target",
                 "the resource isn't the authorization request's",
             ));
@@ -498,21 +498,21 @@ impl<U: Authenticatable> OAuth<U> {
     /// a public client. `scope`, when given, narrows the grant and never widens it.
     pub(crate) async fn refresh(
         &self,
-        client: &OAuthClient,
+        client: &OauthClient,
         refresh_token: &str,
         scope: Option<Grant>,
         resource: &str,
-    ) -> Result<TokenResponse, OAuthError> {
-        let Some(OAuthCredential { user, token }) = self
+    ) -> Result<TokenResponse, OauthError> {
+        let Some(OauthCredential { user, token }) = self
             .store
             .find_refresh_token(&hash(refresh_token))
             .await
             .map_err(server_error)?
         else {
-            return Err(OAuthError::invalid_grant("the refresh token is invalid"));
+            return Err(OauthError::invalid_grant("the refresh token is invalid"));
         };
         if token.client != client.id {
-            return Err(OAuthError::invalid_grant(
+            return Err(OauthError::invalid_grant(
                 "the refresh token was issued to another client",
             ));
         }
@@ -521,20 +521,20 @@ impl<U: Authenticatable> OAuth<U> {
                 .revoke_tokens(&user, &client.id)
                 .await
                 .map_err(server_error)?;
-            return Err(OAuthError::invalid_grant("the refresh token was used already"));
+            return Err(OauthError::invalid_grant("the refresh token was used already"));
         }
         if !token.is_refreshable(laravel::now().timestamp()) {
-            return Err(OAuthError::invalid_grant("the refresh token expired"));
+            return Err(OauthError::invalid_grant("the refresh token expired"));
         }
         if token.resource != resource {
-            return Err(OAuthError::new(
+            return Err(OauthError::new(
                 "invalid_target",
                 "the resource isn't the refresh token's",
             ));
         }
         let grant = match scope {
             Some(scope) if !scope.is_within(&token.grant) => {
-                return Err(OAuthError::new("invalid_scope", "a refresh can't widen the grant"));
+                return Err(OauthError::new("invalid_scope", "a refresh can't widen the grant"));
             }
             Some(scope) if !scope.is_empty() => scope,
             _ => token.grant.clone(),
@@ -551,14 +551,14 @@ impl<U: Authenticatable> OAuth<U> {
                 .revoke_tokens(&user, &client.id)
                 .await
                 .map_err(server_error)?;
-            return Err(OAuthError::invalid_grant("the refresh token was used already"));
+            return Err(OauthError::invalid_grant("the refresh token was used already"));
         };
         self.held(&user, client, &rotated, response).await
     }
 
     /// Revokes the access or refresh token `token` of `client` (RFC 7009). An unknown token, or
     /// another client's, changes nothing, as the RFC has the endpoint answer `200` either way.
-    pub(crate) async fn revoke(&self, client: &OAuthClient, token: &str) -> laravel::Result<()> {
+    pub(crate) async fn revoke(&self, client: &OauthClient, token: &str) -> laravel::Result<()> {
         let hashed = hash(token);
         let found = match self.store.find_token(&hashed).await? {
             Some(credential) => Some(credential),
@@ -575,11 +575,11 @@ impl<U: Authenticatable> OAuth<U> {
 /// secrets' hashes alone, and the answer that hands the client the secrets, with a refresh token
 /// unless `without_refresh_token`.
 fn mint(
-    client: &OAuthClient,
+    client: &OauthClient,
     grant: Grant,
     resource: &str,
     without_refresh_token: bool,
-) -> laravel::Result<(OAuthTokenRow, TokenResponse)> {
+) -> laravel::Result<(OauthTokenRow, TokenResponse)> {
     let now = laravel::now();
     let access_token = laravel::str::random(SECRET_LENGTH);
     let refresh_token = (!without_refresh_token).then(|| laravel::str::random(SECRET_LENGTH));
@@ -592,7 +592,7 @@ fn mint(
         None => None,
     };
     let scope = grant.to_string();
-    let row = OAuthTokenRow {
+    let row = OauthTokenRow {
         client: client.id.clone(),
         token_hash: hash(&access_token),
         refresh_token_hash: refresh_token.as_deref().map(hash),
@@ -634,9 +634,9 @@ pub(crate) fn host_of(url: &str) -> String {
 }
 
 /// An error that the server can't blame on the request, which it reports.
-fn server_error(error: laravel::Error) -> OAuthError {
+fn server_error(error: laravel::Error) -> OauthError {
     laravel::report(error);
-    OAuthError::new("server_error", "the authorization server failed")
+    OauthError::new("server_error", "the authorization server failed")
 }
 
 /// The SHA-256 of a code or token, in lowercase hex, as its table holds it.
@@ -650,13 +650,13 @@ mod tests {
 
     #[test]
     fn a_token_error_is_json_with_its_status() {
-        assert_eq!(OAuthError::invalid_client("unknown").status(), StatusCode::UNAUTHORIZED);
-        assert_eq!(OAuthError::invalid_grant("used").status(), StatusCode::BAD_REQUEST);
+        assert_eq!(OauthError::invalid_client("unknown").status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(OauthError::invalid_grant("used").status(), StatusCode::BAD_REQUEST);
         assert_eq!(
-            OAuthError::new("temporarily_unavailable", "the document").status(),
+            OauthError::new("temporarily_unavailable", "the document").status(),
             StatusCode::SERVICE_UNAVAILABLE
         );
-        assert_eq!(OAuthError::invalid_grant("used").to_string(), "invalid_grant: used");
+        assert_eq!(OauthError::invalid_grant("used").to_string(), "invalid_grant: used");
     }
 
     #[test]

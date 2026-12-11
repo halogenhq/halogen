@@ -3009,7 +3009,7 @@ export type InertiaPage =
       }
     | {
           component: 'Halogen/OAuth/Authorize';
-          props: OAuthAuthorizeProps;
+          props: OauthAuthorizeProps;
       }
     | {
           component: string;
@@ -3527,13 +3527,13 @@ export type ResourcesRelatedProps = SharedProps & {
  * Allow or Deny.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
- * via the `definition` "OAuthAuthorizeProps".
+ * via the `definition` "OauthAuthorizeProps".
  */
-export type OAuthAuthorizeProps = SharedProps & {
+export type OauthAuthorizeProps = SharedProps & {
     /**
      * The client that asks.
      */
-    client: OAuthClientInfo;
+    client: OauthClientInfo;
     /**
      * Whether the user let the client in before, so that the page asks only for what the client
      * adds: a step-up.
@@ -4418,9 +4418,9 @@ export interface RelationManagerTable {
  * The client that asks for a user's consent, from its metadata document or its registration.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
- * via the `definition` "OAuthClientInfo".
+ * via the `definition` "OauthClientInfo".
  */
-export interface OAuthClientInfo {
+export interface OauthClientInfo {
     /**
      * The client's home page, when its metadata names one.
      */

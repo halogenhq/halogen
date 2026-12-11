@@ -6,7 +6,7 @@ use laravel::time::Timestamp;
 
 /// An authorization code, which its AI client exchanges once for tokens.
 #[model(table = "halogen_oauth_authorization_codes")]
-pub struct OAuthAuthorizationCode {
+pub struct OauthAuthorizationCode {
     pub id: Ulid,
     pub user_id: i64,
     pub oauth_client_id: Ulid,

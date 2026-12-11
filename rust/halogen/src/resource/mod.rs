@@ -1115,6 +1115,24 @@ mod tests {
         }
     }
 
+    /// Every label case of the contract's naming rule: the key of a tab, a wizard step and a lazy
+    /// section, a relation group's name and a URL, client or notification action's name.
+    #[test]
+    fn label_keys_derive_by_the_contracts_rule() {
+        let vectors: Value = serde_json::from_str(include_str!("../../../../conformance/vectors/names.json"))
+            .expect("the naming vectors are JSON");
+        let cases = vectors["labels"].as_array().expect("the label cases");
+        assert!(!cases.is_empty());
+        for case in cases {
+            let label = case["label"].as_str().expect("a case's label");
+            assert_eq!(
+                names::kebab(label),
+                case["key"].as_str().expect("a case's key"),
+                "{label:?}"
+            );
+        }
+    }
+
     #[test]
     fn labels_follow_their_overrides() {
         let labels = Labels::new("Post").model_label("article");
