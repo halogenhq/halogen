@@ -9,8 +9,10 @@ use serde::Serialize;
 use crate::{Panel, PanelId};
 
 /// The user of a plugin crate's tests, which has no user model of its own: a plugin generic over the
-/// host's user implements its user trait for it in its tests, as a host does for its own `User`, and
-/// each request is sent [`acting_as`](laravel::testing::TestRequest::acting_as) one.
+/// host's user implements its user trait for it, as a host does for its own `User`, and each request
+/// is sent [`acting_as`](laravel::testing::TestRequest::acting_as) one. The implementation lives in
+/// the crate's unit tests, under `src/`: Rust's orphan rule refuses it in `tests/`, where both the
+/// trait and the type belong to other crates.
 ///
 /// ```ignore
 /// impl announcements::AnnouncementsUser for FixtureUser {

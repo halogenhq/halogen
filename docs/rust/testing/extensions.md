@@ -29,6 +29,8 @@ fn stock_alerts_conforms() {
 }
 ```
 
+With the `contract-checks` feature, the check also validates the props that the panel sets once on each component of the plugin's asset modules, on its resources and its render hooks, against the component's `resources/js/halogen/<name>.schema.json`. It reads the schemas in the crate that the plugin's `MANIFEST_DIR` names, or else in the crate whose tests run, so a plugin crate's schemas are checked in your application's tests as in the crate's own. A failure names the component, its owner, the JSON pointer and the rule. Props that a hook computes with `props_with` exist only in a request: a feature test reads them from the page's `renderHookProps`.
+
 Run it once for each renderer the plugin claims. It doesn't run the plugin's async `boot` or its `services`, and doesn't read the application's public files: [`assert_panel_boots`](smoke-tests.md) checks the application's configured panel, with the values its `plugin_with` calls set, which a feature test boots.
 
 ## Check a plugin in a panel of its own ID and tenant
@@ -75,7 +77,7 @@ The maintenance banner is a plugin of any panel, `Plugin<U, P>` for every `P: Pa
 
 ## Test a plugin crate
 
-A plugin generic over the application's user, as [Package and publish a plugin](../plugins/publish.md#make-it-generic-over-the-applications-user) builds it, has no user model to test with. `halogen::testing::FixtureUser` stands in: your tests implement the plugin's user trait for it, as an application implements it for its own `User`, and send each request `acting_as` one.
+A plugin generic over the application's user, as [Package and publish a plugin](../plugins/publish.md#make-it-generic-over-the-applications-user) builds it, has no user model to test with. `halogen::testing::FixtureUser` stands in, and each request names one with `acting_as`. A plugin whose user trait asks something of the user implements that trait for `FixtureUser`, as an application implements it for its own `User`, in the crate's unit tests under `src/`: Rust's orphan rule refuses the implementation in `tests/`, where both the trait and the type belong to other crates. A plugin bounded by `Authenticatable + Serialize` alone, as the maintenance banner is, tests from `tests/`.
 
 `plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` builds the application of a plugin crate's tests, as laravel-rust's [packages guide](https://laravel.com/rust/docs/0.x/packages#testing-packages) builds a package's: the `testing` environment, the panel as its provider, the session guard over fixture users and `refresh_database` on an in-memory SQLite database. The panel runs the plugin's `config` and `services` as an application's panel does, so each test migrates afresh from the migrations that your plugin's `services` adds. Enable laravel-rust's `database-sqlite` feature in the crate's dev-dependencies. The function returns the `ApplicationBuilder`, so a test adds what its plugin needs, and a crate that tests on PostgreSQL too replaces `DATABASE_URL` with `with_env`:
 
