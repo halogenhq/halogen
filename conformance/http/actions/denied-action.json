@@ -1,0 +1,29 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A contributor runs Publish on their own draft, which the policy keeps to the editors: the run is refused with the policy's status and message, and the post stays unpublished.",
+    "persona": "contributor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/2/actions/publish",
+                "inertia": true,
+                "from": "/admin/forge/posts/2/edit",
+                "json": {}
+            },
+            "response": {
+                "status": 403,
+                "component": "Halogen/Error",
+                "props": { "error": { "status": 403, "message": "An editor publishes your posts." }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/2/edit", "persona": "editor" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 2, "published": false, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

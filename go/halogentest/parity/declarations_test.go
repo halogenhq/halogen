@@ -75,16 +75,25 @@ type HTTPLogEntry struct {
 	Path string `json:"path"`
 }
 
-// resourceNames is a resource whose slug and labels derive from its model's
-// name by the contract's naming rule.
-func resourceNames(t testing.TB) []any {
+// allowAll is the policy of a case's resource, which lets every user do
+// everything, since a resource refuses to boot without a complete policy.
+func allowAll[M any]() halogen.Policy[M, staff] {
 	everyone := func() auth.Ability[staff] { return func(context.Context, *staff) error { return nil } }
-	each := func(*HTTPLogEntry) auth.Ability[staff] { return everyone() }
+	each := func(*M) auth.Ability[staff] { return everyone() }
+
+	return halogen.Policy[M, staff]{ViewAny: everyone, Create: everyone, Update: each, Delete: each}
+}
+
+// resourceNames is a resource whose slug and labels derive from its model's
+// name by the contract's naming rule, with no actions.
+func resourceNames(t testing.TB) []any {
 	resource := halogen.NewResource[HTTPLogEntry, staff]().
-		Policy(halogen.Policy[HTTPLogEntry, staff]{ViewAny: everyone, Create: everyone, Update: each, Delete: each}).
+		Policy(allowAll[HTTPLogEntry]()).
 		Table(func(p *HTTPLogEntry) *table.Table {
 			return table.New(table.NewTextColumn(&p.Path))
-		})
+		}).
+		RecordActions().
+		ToolbarActions()
 	if err := resource.Boot(); err != nil {
 		t.Fatal(err)
 	}

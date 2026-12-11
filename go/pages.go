@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -53,16 +54,25 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	can := schema.RecordAbilities{}
+	recordActions, bulkActions := schema.RecordActionStates{}, schema.BulkActionNames{}
 	for _, row := range listing.Rows {
 		key, err := resource.RouteKey(row)
 		if err != nil {
 			return web.Fail(err)
 		}
-		abilities, err := pg.abilities(r, row)
-		if err != nil {
+		if can[key], err = pg.abilities(r, row); err != nil {
 			return web.Fail(err)
 		}
-		can[key] = abilities
+		if recordActions[key], err = pg.actionStates(r, pg.placed(placeRecord), row); err != nil {
+			return web.Fail(err)
+		}
+		if bulkActions[key], err = pg.bulkNames(r, row); err != nil {
+			return web.Fail(err)
+		}
+	}
+	versions, err := pg.recordVersions(r, listing.Rows)
+	if err != nil {
+		return web.Fail(err)
 	}
 	canCreate, err := pg.canCreate(r)
 	if err != nil {
@@ -74,6 +84,9 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		Can:              can,
 		CanCreate:        canCreate,
 		ActionStates:     map[string]schema.RecordActionState{},
+		RecordActions:    schema.NewNullable(recordActions),
+		BulkActions:      schema.NewNullable(bulkActions),
+		RecordVersions:   versions,
 		HeaderActions:    []schema.ActionItem{},
 		HeaderWidgets:    []schema.Widget{},
 		FooterWidgets:    []schema.Widget{},
@@ -221,11 +234,15 @@ func (pg *resourcePages[U]) create(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	formActions, err := pg.formActionStates(r, schema.OperationCreate, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render(pageCreate, inertia.Props{
 		"resource":      resourceProp,
 		"actionStates":  map[string]schema.RecordActionState{},
-		"formActions":   map[string]schema.RecordActionState{},
+		"formActions":   formActions,
 		"headerActions": []schema.ActionItem{},
 		"optionLabels":  schema.OptionLabels{},
 	})
@@ -273,7 +290,7 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	headerActions, err := pg.headerActions(r, record)
+	actionStates, err := pg.actionStates(r, pg.placed(placeViewHeader), record)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -290,9 +307,9 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		Record:           attributes,
 		OptionLabels:     schema.NewNullable(optionLabels),
 		CanView:          true,
-		ActionStates:     map[string]schema.RecordActionState{},
+		ActionStates:     actionStates,
 		EntryURLs:        map[string]string{},
-		HeaderActions:    headerActions,
+		HeaderActions:    actionSchema(r, pg.placed(placeViewHeader)),
 		HeaderWidgets:    []schema.Widget{},
 		FooterWidgets:    []schema.Widget{},
 		RelationManagers: []schema.RelationManagerTab{},
@@ -315,7 +332,11 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	headerActions, err := pg.headerActions(r, record)
+	actionStates, err := pg.actionStates(r, pg.placed(placeEditHeader), record)
+	if err != nil {
+		return web.Fail(err)
+	}
+	formActions, err := pg.formActionStates(r, schema.OperationEdit, record)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -335,9 +356,9 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	return render(pageEdit, schema.ResourcesEditProps{
 		Record:           attributes,
 		CanView:          canView,
-		ActionStates:     map[string]schema.RecordActionState{},
-		FormActions:      map[string]schema.RecordActionState{},
-		HeaderActions:    headerActions,
+		ActionStates:     actionStates,
+		FormActions:      formActions,
+		HeaderActions:    actionSchema(r, pg.placed(placeEditHeader)),
 		HeaderWidgets:    []schema.Widget{},
 		FooterWidgets:    []schema.Widget{},
 		EntryURLs:        map[string]string{},
@@ -390,28 +411,6 @@ func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 	}
 
 	return pg.redirectToEdit(r, record)
-}
-
-// action runs a record's action: delete, the one action that the panel's
-// resources have yet, which goes to the list.
-func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
-	if r.PathValue("action") != "delete" {
-		return web.Fail(auth.DenyAsNotFound())
-	}
-	record, err := pg.resource.Find(r, r.PathValue("record"))
-	if err != nil {
-		return web.Fail(err)
-	}
-	writes, err := pg.writes(r, record, schema.RecordAbilityDelete)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if err := pg.transaction(r, func(r *web.Request) error { return writes.Delete(r, record) }); err != nil {
-		return web.Fail(err)
-	}
-	NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Send(r)
-
-	return web.RedirectRoute(pg.panel.routeName(pg.resource.Labels().Slug, "index"), routeParams(r)...)
 }
 
 // validateOnly answers a precognitive write, which write validates and
@@ -574,26 +573,25 @@ func (pg *resourcePages[U]) abilities(r *web.Request, record any) ([]schema.Reco
 	return abilities, nil
 }
 
-// headerActions returns the record page's header actions: Delete, which
-// asks the user to confirm, when they may delete the record.
-func (pg *resourcePages[U]) headerActions(r *web.Request, record any) ([]schema.ActionItem, error) {
-	actions := []schema.ActionItem{}
-	if _, ok := pg.resource.(ResourceWrites); !ok {
-		return actions, nil
+// recordVersions returns the version of each of rows that a toolbar action
+// requiring versions may select, none when no toolbar action requires them.
+func (pg *resourcePages[U]) recordVersions(r *web.Request, rows []any) (schema.Nullable[schema.RecordVersions], error) {
+	locks, ok := pg.resource.(recordLocks)
+	if !ok || !slices.ContainsFunc(bind.Actions(pg.placed(placeToolbar)), requiresVersion) {
+		return schema.Nullable[schema.RecordVersions]{}, nil
 	}
-	canDelete, err := isAllowed(pg.resource.Authorize(r, schema.RecordAbilityDelete, record))
-	if err != nil || !canDelete {
-		return actions, err
+	versions := schema.RecordVersions{}
+	for _, row := range rows {
+		key, err := pg.resource.RouteKey(row)
+		if err != nil {
+			return schema.Nullable[schema.RecordVersions]{}, err
+		}
+		if versions[key], err = locks.recordVersion(r, row); err != nil {
+			return schema.Nullable[schema.RecordVersions]{}, err
+		}
 	}
 
-	return append(actions, schema.ActionItem{Action: &schema.Action{
-		Name:                 "delete",
-		Label:                pg.panel.trans(r, "actions.delete", nil),
-		Icon:                 "trash",
-		Color:                schema.ColorDanger,
-		RequiresConfirmation: true,
-		ModalWidth:           schema.WidthMD,
-	}}), nil
+	return schema.NewNullable(versions), nil
 }
 
 // saved sends the toast of a save, message with the resource's model label.

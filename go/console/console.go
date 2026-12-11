@@ -31,15 +31,15 @@ import (
 //go:embed stubs
 var stubs embed.FS
 
-// panelDir is where halogen:install writes the panel and
-// make:halogen-resource its resources, relative to the application's base
-// path, unless their --dir flag says otherwise.
+// panelDir is where halogen:install writes the panel, make:halogen-resource
+// its resources and make:halogen-action their actions, relative to the
+// application's base path, unless their --dir flag says otherwise.
 const panelDir = "admin"
 
 // Commands returns Halogen's commands for an application whose users are
 // U, which the application lists in laravel.Options.Commands.
 func Commands[U auth.Authenticatable]() []laravel.Command {
-	return []laravel.Command{&Install{}, &MakeResource{}, &MakeUser[U]{}}
+	return []laravel.Command{&Install{}, &MakeResource{}, &MakeAction{}, &MakeUser[U]{}}
 }
 
 // modulePath returns the module path that base's go.mod declares, which the

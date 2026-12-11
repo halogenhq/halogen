@@ -82,6 +82,8 @@ cases! {
     lists_sort_and_pages => "lists/sort-and-pages",
     lists_per_page => "lists/per-page",
     lists_filters => "lists/filters",
+    lists_query_filters => "lists/query-filters",
+    lists_tab_counts => "lists/tab-counts",
     writes_create => "writes/create",
     writes_validation => "writes/validation",
     writes_edit => "writes/edit",
@@ -96,4 +98,8 @@ cases! {
     protected_state_relationship_scope => "protected-state/relationship-scope",
     imports_example => "imports/example",
     imports_import => "imports/import",
+    actions_record_action => "actions/record-action",
+    actions_denied_action => "actions/denied-action",
+    actions_bulk_action => "actions/bulk-action",
+    actions_url_action => "actions/url-action",
 }

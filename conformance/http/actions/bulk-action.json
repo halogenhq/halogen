@@ -1,0 +1,59 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor publishes a selection of three posts: one already published, which the action doesn't offer, one whose review hasn't made it ready, which the action skips, and one ready. The run publishes the ready post alone and goes back to the list, where the toast, in the editor's Vietnamese, sums the run up, and the flash's bulkOutcome tells how it went on each record.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "bulkActions": "$any", "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/bulk-actions/publish-selected",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": { "keys": ["1", "2", "4"], "input": {} }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "bulkOutcome": {
+                        "records": [
+                            { "key": "1", "outcome": "rejected", "$etc": true },
+                            { "key": "2", "outcome": "rejected", "reason": "not ready", "$etc": true },
+                            { "key": "4", "outcome": "succeeded", "$etc": true }
+                        ]
+                    },
+                    "toasts": [{ "status": "warning", "title": "Publish selected: đã xong 1, bỏ qua 2.", "$etc": true }]
+                },
+                "props": { "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/4/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 4, "published": true, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/2/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 2, "published": false, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

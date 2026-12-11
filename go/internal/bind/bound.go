@@ -22,6 +22,9 @@ type Form struct {
 	// DisabledWhen, when set, locks the edit page's form while it holds over
 	// the stored record: every field read-only, and none written.
 	DisabledWhen *schema.Expr
+	// Actions is the form's actions, beside its fields, in its sections and
+	// among its components.
+	Actions []FormAction
 }
 
 // Input is a form field that writes its column from the request's value

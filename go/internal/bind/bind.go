@@ -48,8 +48,9 @@ func (f Field) In(record reflect.Value) any {
 
 // Probe is a zero value of a model whose fields' addresses name its columns.
 type Probe struct {
-	value  reflect.Value
-	fields []db.Field
+	value       reflect.Value
+	fields      []db.Field
+	formActions []FormAction
 }
 
 // NewProbe returns a probe of the model M and the pointer to it that a
@@ -64,6 +65,12 @@ func NewProbe[M any]() (*Probe, *M) {
 // input, so that a pointer into record resolves to its column.
 func ProbeOf[M any](record *M) *Probe {
 	return &Probe{value: reflect.ValueOf(record), fields: db.Fields(reflect.TypeFor[M]())}
+}
+
+// Value returns the probe, the pointer to the model whose fields' pointers
+// name the fields that it resolves.
+func (p *Probe) Value() any {
+	return p.value.Interface()
 }
 
 // Model returns the name of the probe's model type, as a boot error names it.

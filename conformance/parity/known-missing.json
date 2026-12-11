@@ -68,21 +68,6 @@
         },
         {
             "language": "go",
-            "declaration": "forms/layout-options",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/section-actions",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/form-actions",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "forms/ai-access",
             "phase": "P54"
         },
@@ -144,21 +129,6 @@
         {
             "language": "go",
             "declaration": "tables/tables",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "actions/record-actions",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "actions/action-presentation",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "actions/toolbar-actions",
             "phase": "P70"
         },
         {

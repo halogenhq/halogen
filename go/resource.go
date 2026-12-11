@@ -96,6 +96,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	ownerField   *bind.Field
 	versionField *bind.Field
 	updatedAt    *bind.Field
+	actions      resourceActions
 }
 
 // columnRules are the rules that a resource's RulesFunc adds to the field of
@@ -517,6 +518,7 @@ func (r *Resource[M, U]) boot() []error {
 		r.declared.RecordTitleAttribute = new(r.titleColumn)
 	}
 	r.indexColumns = indexColumns(r.routeKey, r.titleColumn, table.Schema)
+	problems = append(problems, r.bootActions(probe, form)...)
 
 	return problems
 }
@@ -645,6 +647,7 @@ func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) 
 		return schema.Resource{}, err
 	}
 	declared := r.declared
+	r.declareActions(ctx, &declared)
 	declared.Form, err = r.formFor(ctx, access)
 
 	return declared, err
@@ -816,6 +819,17 @@ func (r *Resource[M, U]) TabCounts(ctx context.Context) (map[string]int64, error
 	}
 
 	return counts, nil
+}
+
+// matching returns the resource's records that query's search, filters and
+// tab match, within its scope.
+func (r *Resource[M, U]) matching(ctx context.Context, query schema.TableQuery) (*model.Builder[M], error) {
+	builder := r.scoped(ctx)
+	if query.Search != nil {
+		builder = bind.Search(ctx, builder, r.list.Searchable, r.list.SearchRelated, *query.Search)
+	}
+
+	return bind.Narrow(ctx, builder, &r.list, query)
 }
 
 // listed writes paginator, a page of items, into records, as the list's

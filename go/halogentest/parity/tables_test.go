@@ -59,14 +59,6 @@ func listCase(t testing.TB, name string, build func(p *post) *table.Table, recor
 	}
 }
 
-// clicking is listCase with the first trigger that query finds clicked
-// before the expectations, such as a header's tooltip.
-func clicking(listCase map[string]any, query any) map[string]any {
-	listCase["click"] = query
-
-	return listCase
-}
-
 func textColumn(t testing.TB) []any {
 	return []any{
 		listCase(t, "sortable and searchable text, a badge, dates, money and a description",

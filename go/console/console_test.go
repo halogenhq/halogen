@@ -126,6 +126,24 @@ func TestTheResourceStubRendersGo(t *testing.T) {
 	}
 }
 
+func TestTheActionStubRendersGo(t *testing.T) {
+	for _, data := range []map[string]any{
+		{"Bulk": false, "Input": true, "InputType": "PublishInput"},
+		{"Bulk": true, "Input": false, "InputType": "struct{}"},
+	} {
+		data["Package"], data["Module"], data["Action"], data["Model"], data["Label"] = "admin", "app", "Publish", "Post", "post"
+		source, err := render("action.go.stub", data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"func (Publish) Authorize(ctx context.Context, user *models.User, record *models.Post) error", "policies.UpdatePost(record)(ctx, user)"} {
+			if !strings.Contains(string(source), want) {
+				t.Errorf("the action doesn't hold %s:\n%s", want, source)
+			}
+		}
+	}
+}
+
 func TestTheModulePathComesFromGoMod(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("// The shop.\nmodule example.com/shop\n\ngo 1.27\n"), 0o644); err != nil {
