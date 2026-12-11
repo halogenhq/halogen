@@ -13,10 +13,11 @@ import (
 )
 
 // Posts is each title's articles, from pitch to publication: a list that
-// searches them by headline, sorts them and filters them by stage and by
-// whether they are published, and the form that writes the headline and the
-// title that search engines show, whose slug the post's hooks keep to the
-// headline. Writers reach their own posts alone, and an editor and a writer
+// searches them by headline, sorts them, by stage and then the newest
+// published until the editor sorts it otherwise, and filters them by stage
+// and by whether they are published, and the form that writes the headline
+// and the title that search engines show, whose slug the post's hooks keep to
+// the headline. Writers reach their own posts alone, and an editor and a writer
 // who co-edit a post never overwrite each other's save, which each counts in
 // lock_version.
 func Posts() *halogen.Resource[models.Post, models.User] {
@@ -53,6 +54,9 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 			).Filters(
 				table.NewTernaryFilter(&p.Published),
 				table.NewSelectFilter(&p.Stage).Options(stages()...).Multiple().Placeholder("Any stage"),
+			).DefaultSortBy(
+				table.NewSort(&p.Stage, table.SortDirectionAsc),
+				table.NewSort(&p.PublishedAt, table.SortDirectionDesc),
 			)
 		})
 }

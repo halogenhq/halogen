@@ -40,6 +40,21 @@ const (
 	SortDirectionDesc
 )
 
+// Sort is a level of a table's default sort: a column and the direction
+// that it sorts the records in, which [Table.DefaultSortBy] takes.
+type Sort struct {
+	field     any
+	direction SortDirection
+}
+
+// NewSort returns the level of a default sort by the column of field, a
+// pointer to a field of the probe, in direction:
+//
+//	table.NewSort(&p.PublishedAt, table.SortDirectionDesc)
+func NewSort[V any](field *V, direction SortDirection) *Sort {
+	return &Sort{field: field, direction: direction}
+}
+
 // Table is a resource's list: its columns, which its query string searches
 // and sorts, its filters and tabs, and how it pages.
 type Table struct {
@@ -47,8 +62,7 @@ type Table struct {
 	filters          []Filter
 	tabs             []*Tab
 	searchable       []any
-	defaultSort      any
-	defaultSortDir   SortDirection
+	defaultSort      []*Sort
 	poll             time.Duration
 	pageSizes        []int
 	cursor           bool
@@ -95,7 +109,21 @@ func (t *Table) Searchable(fields ...any) *Table {
 // DefaultSort sorts the list by the column of field, a pointer to a field of
 // the probe, in direction, while the query string sorts it by none.
 func (t *Table) DefaultSort(field any, direction SortDirection) *Table {
-	t.defaultSort, t.defaultSortDir = field, direction
+	t.defaultSort = []*Sort{{field: field, direction: direction}}
+
+	return t
+}
+
+// DefaultSortBy sorts the list by levels in turn while the query string
+// sorts it by none, each of which orders the records that the ones before it
+// order alike, as the posts by their stage, then the newest published:
+//
+//	t.DefaultSortBy(
+//		table.NewSort(&p.Stage, table.SortDirectionAsc),
+//		table.NewSort(&p.PublishedAt, table.SortDirectionDesc),
+//	)
+func (t *Table) DefaultSortBy(levels ...*Sort) *Table {
+	t.defaultSort = levels
 
 	return t
 }
@@ -208,12 +236,17 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			problems = append(problems, fmt.Errorf("the table offers a page of %d records: a page holds one at least", size))
 		}
 	}
-	if t.defaultSort != nil {
-		field, err := probe.Resolve(t.defaultSort)
+	for i, level := range t.defaultSort {
+		field, err := probe.Resolve(level.field)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("the table's default sort: %w", err))
+			problems = append(problems, fmt.Errorf("the table's default sort, level %d: %w", i+1, err))
+			continue
+		}
+		sort := schema.DefaultSort{Column: field.Column, Descending: level.direction == SortDirectionDesc}
+		if table.Schema.DefaultSort == nil {
+			table.Schema.DefaultSort = &sort
 		} else {
-			table.Schema.DefaultSort = &schema.DefaultSort{Column: field.Column, Descending: t.defaultSortDir == SortDirectionDesc}
+			table.Schema.DefaultSortThen = append(table.Schema.DefaultSortThen, sort)
 		}
 	}
 	if t.poll > 0 {
