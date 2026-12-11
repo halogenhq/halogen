@@ -35,9 +35,10 @@ func NewDateFilter[V any](field *V) *DateFilter {
 	return &DateFilter{filter: filter{ptr: field}}
 }
 
-// Label sets the filter's label in place of the one its column's name gives.
-func (f *DateFilter) Label(label string) *DateFilter {
-	f.label = label
+// Label sets the filter's label in place of the one its column's name
+// gives: words, or a catalog's label, which reads in the request's locale.
+func (f *DateFilter) Label[T i18n.Words](label T) *DateFilter {
+	f.label, f.labelKey = wordsOf(label)
 
 	return f
 }

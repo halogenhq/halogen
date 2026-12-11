@@ -427,7 +427,7 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 		text.Default = encoded
 	}
 
-	return bound{base: &text.ColumnBase, text: true, badge: c.badge, source: shown, builtin: schema.BuiltinColumn{TextColumn: text}}, errors.Join(problems...)
+	return bound{base: &text.ColumnBase, text: true, badge: c.badge, label: c.labelKey, source: shown, builtin: schema.BuiltinColumn{TextColumn: text}}, errors.Join(problems...)
 }
 
 // checkTimezone returns the problem of the column's time zone over field.

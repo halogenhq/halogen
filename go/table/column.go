@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -31,6 +32,7 @@ type column[C any] struct {
 	searchBy []any
 
 	label                  string
+	labelKey               *i18n.Label
 	sortable               bool
 	searchable             bool
 	toggleable             bool
@@ -71,9 +73,12 @@ func newColumn[C any](self C, ptr any) column[C] {
 }
 
 // Label sets the column's header in place of the one its column's name
-// gives, "Created at" for created_at.
-func (c *column[C]) Label(label string) C {
-	c.label = label
+// gives, "Created at" for created_at: words, or a catalog's label, which
+// reads in the request's locale:
+//
+//	table.NewTextColumn(&p.Stock).Label(shop.Label(ShopStock))
+func (c *column[C]) Label[T i18n.Words](label T) C {
+	c.label, c.labelKey = wordsOf(label)
 
 	return c.self
 }
@@ -317,9 +322,11 @@ func (c *column[C]) searchableBy(fields []any) {
 // table's cards place, whether it is a text column and shows as a badge,
 // what it shows, and its schema.
 type bound struct {
-	base    *schema.ColumnBase
-	text    bool
-	badge   bool
+	base  *schema.ColumnBase
+	text  bool
+	badge bool
+	// label is the header's label from a catalog, if any.
+	label   *i18n.Label
 	source  source
 	builtin schema.BuiltinColumn
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -271,6 +272,73 @@ func TestATabKeepsItsConstraintsAndItsQuery(t *testing.T) {
 	probe, _ := bind.NewProbe[story]()
 	if _, err := table.New().Tabs(table.NewTab("")).BindTable(probe, ""); err == nil {
 		t.Error("a tab with no name binds")
+	}
+}
+
+func TestTheLabelsOfACatalogReadInEachRequest(t *testing.T) {
+	catalog := i18n.NewCatalog("newsroom", "headline", "featured", "words", "at_least", "long").
+		Messages("en", []byte(`{"headline": "Headline", "featured": "Featured", "words": "Words", "at_least": "At least", "long": "Long reads"}`)).
+		Messages("vi", []byte(`{"headline": "Tiêu đề", "featured": "Nổi bật", "words": "Số chữ", "at_least": "Tối thiểu", "long": "Bài dài"}`))
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(
+			table.NewTextColumn(&s.Title).Label(catalog.Label("headline")),
+			table.NewTextColumn(&s.Status).Label("Stage"),
+			table.NewIconColumn(&s.Featured).Label(catalog.Label("featured")).Boolean(),
+		).Filters(
+			table.NewTernaryFilter(&s.Featured).Label(catalog.Label("featured")),
+			table.NewQueryFilter("words").Label(catalog.Label("words")).
+				Schema(func(i *span) *form.Form {
+					return form.New(form.NewTextInput(&i.Min).Label(catalog.Label("at_least")).Integer())
+				}).
+				QueryWithFunc(func(query *model.Builder[story], _ *staff, _ *span) *model.Builder[story] { return query }),
+		).Tabs(
+			table.NewTab("all"),
+			table.NewTab("long").Label(catalog.Label("long")).Constraint(&s.Words, table.IsAtLeast(1000)),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	columnLabel := func(table schema.Table, i int) string {
+		var label string
+		if err := json.Unmarshal(table.Columns[i].Props["label"], &label); err != nil {
+			t.Fatal(err)
+		}
+		return label
+	}
+	formLabel := func(table schema.Table) string {
+		var form struct {
+			Components []struct {
+				Label string `json:"label"`
+			} `json:"components"`
+		}
+		if err := json.Unmarshal(table.Filters[1].Props["form"], &form, json.RejectUnknownMembers(false)); err != nil {
+			t.Fatal(err)
+		}
+		return form.Components[0].Label
+	}
+	at := bound.Schema
+	if got := []string{columnLabel(at, 0), columnLabel(at, 2), at.Filters[0].Label, at.Filters[1].Label, formLabel(at), at.Tabs[1].Label}; !slices.Equal(got, []string{"Headline", "Featured", "Featured", "Words", "At least", "Long reads"}) {
+		t.Errorf("the labels at boot are %q", got)
+	}
+	// The column of words and the tab of all have none.
+	if len(bound.Adjustments) != 5 {
+		t.Errorf("the table adjusts %d of its parts for each request", len(bound.Adjustments))
+	}
+
+	vi, err := bind.AdjustTable(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := []string{columnLabel(vi, 0), columnLabel(vi, 1), columnLabel(vi, 2), vi.Filters[0].Label, vi.Filters[1].Label, formLabel(vi), vi.Tabs[0].Label, vi.Tabs[1].Label}; !slices.Equal(got, []string{"Tiêu đề", "Stage", "Nổi bật", "Nổi bật", "Số chữ", "Tối thiểu", "All", "Bài dài"}) {
+		t.Errorf("the labels in vi are %q", got)
+	}
+	en, err := bind.AdjustTable(context.Background(), bound.Adjustments, bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := []string{columnLabel(bound.Schema, 0), columnLabel(en, 0), bound.Schema.Filters[0].Label, formLabel(bound.Schema), bound.Schema.Tabs[1].Label}; !slices.Equal(got, []string{"Headline", "Headline", "Featured", "At least", "Long reads"}) {
+		t.Errorf("a request in vi changed the table as it was bound, or another's labels: %q", got)
 	}
 }
 

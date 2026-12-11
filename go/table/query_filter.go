@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/validation"
 
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -24,13 +25,16 @@ import (
 type QueryFilter struct {
 	filter
 
-	name       string
-	form       func() (inputForm, error)
-	query      *bind.Callback
-	scope      func(ctx context.Context, query any) (any, error)
-	inputScope func(ctx context.Context, query any, input any) (any, error)
-	indicators func(input any) []*Indicator
-	problems   []error
+	name string
+	form func() (inputForm, error)
+	// formAdjustments are what the form's components change for each
+	// request, once the filter is bound.
+	formAdjustments []bind.Adjustment
+	query           *bind.Callback
+	scope           func(ctx context.Context, query any) (any, error)
+	inputScope      func(ctx context.Context, query any, input any) (any, error)
+	indicators      func(input any) []*Indicator
+	problems        []error
 }
 
 // inputForm is a query filter's form over its input: the schema that its
@@ -39,6 +43,8 @@ type inputForm struct {
 	// typ is the input's type.
 	typ    reflect.Type
 	schema schema.Form
+	// adjustments are what its components change for each request.
+	adjustments []bind.Adjustment
 	// input returns the input that value's fields decode and validate to,
 	// a pointer to the input's struct, and false for values that don't.
 	input func(ctx context.Context, value schema.FilterValue) (any, bool, error)
@@ -61,9 +67,10 @@ func NewQueryFilter(name string) *QueryFilter {
 	return f
 }
 
-// Label sets the filter's label in place of the one its name gives.
-func (f *QueryFilter) Label(label string) *QueryFilter {
-	f.label = label
+// Label sets the filter's label in place of the one its name gives: words,
+// or a catalog's label, which reads in the request's locale.
+func (f *QueryFilter) Label[T i18n.Words](label T) *QueryFilter {
+	f.label, f.labelKey = wordsOf(label)
 
 	return f
 }
@@ -119,8 +126,9 @@ func (f *QueryFilter) Schema[I any](build func(i *I) *form.Form) *QueryFilter {
 			return inputForm{}, err
 		}
 		return inputForm{
-			typ:    reflect.TypeFor[I](),
-			schema: bound.Schema,
+			typ:         reflect.TypeFor[I](),
+			schema:      bound.Schema,
+			adjustments: bound.Adjustments,
 			input: func(ctx context.Context, value schema.FilterValue) (any, bool, error) {
 				return decodeInput[I](ctx, bound.Inputs, value)
 			},
@@ -175,6 +183,15 @@ func (f *QueryFilter) IndicatorsFunc[I any](indicators func(input *I) []*Indicat
 	return f
 }
 
+// adjustment returns the filter's label from a catalog and its form's
+// adjustments, which apply to each request.
+func (f *QueryFilter) adjustment() bind.TableAdjustment {
+	adjustment := f.filter.adjustment()
+	adjustment.Form = f.formAdjustments
+
+	return adjustment
+}
+
 func (f *QueryFilter) bind(*bind.Probe) (schema.Filter, bind.Filter, error) {
 	problems := append([]error(nil), f.problems...)
 	var bound inputForm
@@ -184,6 +201,7 @@ func (f *QueryFilter) bind(*bind.Probe) (schema.Filter, bind.Filter, error) {
 			problems = append(problems, fmt.Errorf("the %s filter's form: %w", f.name, err))
 		}
 		f.set("form", bound.schema)
+		f.formAdjustments = bound.adjustments
 		for _, prop := range f.props {
 			if prop.name == "default" || prop.name == "toggle" {
 				problems = append(problems, fmt.Errorf("the %s filter has a form, which is neither a toggle nor on by default", f.name))

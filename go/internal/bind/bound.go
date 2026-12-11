@@ -211,6 +211,9 @@ type Table struct {
 	SortBy map[string][]string
 	// Tabs are the tabs that ?tab= chooses, the first being the default.
 	Tabs []Tab
+	// Adjustments are what the table's columns, filters and tabs change for
+	// each request.
+	Adjustments []TableAdjustment
 }
 
 // Aggregate is a column that aggregates the records that a relationship
