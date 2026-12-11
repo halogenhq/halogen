@@ -395,6 +395,13 @@
                     "description": "The input that the modal's fields start from, by field, in place of their defaults.",
                     "type": "object"
                 },
+                "footerActions": {
+                    "additionalProperties": {
+                        "$ref": "#/$defs/RecordActionState"
+                    },
+                    "description": "What each of the action's `extraFooterActions` is on the record for the user, by name: the\nmodal hides a footer action without a state, shows a disabled one with its tooltip, and toasts a\ndenied one's `authorizationNotification` when it is chosen.",
+                    "type": "object"
+                },
                 "heading": {
                     "description": "The heading, in place of the action's `modalHeading`.",
                     "type": "string"
@@ -5658,18 +5665,18 @@
         },
         "FormStatePatch": {
             "title": "FormStatePatch",
-            "description": "What a live field's `after_state_updated` changed in its form, which the form merges into what\nthe user sees: the values it set, and what it changed in how the page shows each field.",
+            "description": "What a live field's `after_state_updated` or a wizard step's `after_validation` changed in its\nform, which the form merges into what the user sees: the values it set, and what it changed in\nhow the page shows each field.",
             "properties": {
                 "fields": {
                     "additionalProperties": {
                         "$ref": "#/$defs/FieldPatch"
                     },
-                    "description": "What changed in how the page shows each field, by field.",
+                    "description": "What changed in how the page shows each field, by field, or by the path of an item's field, as\n`sections.1.data.title`.",
                     "type": "object"
                 },
                 "state": {
                     "additionalProperties": true,
-                    "description": "The values set, by field, as the fields submit them.",
+                    "description": "The values set, by field, or by the path of an item's field, as the fields submit them.",
                     "type": "object"
                 }
             },

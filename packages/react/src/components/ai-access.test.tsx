@@ -6,6 +6,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { AiAccess } from '@/components/ai-access';
+import { toast } from '@/lib/toast';
+
+vi.mock('@/lib/toast', () => ({ toast: vi.fn() }));
 
 const page = vi.hoisted(() => ({ url: '/admin/forge/profile' }));
 
@@ -130,6 +133,22 @@ describe('AiAccess', () => {
         fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'CI' } });
         fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
         await waitFor(() => expect(router.visit).toHaveBeenCalledWith('/admin/confirm-password'));
+    });
+
+    it('keeps the form when the session stayed busy, whose 423 has Retry-After', async () => {
+        const failure = new HttpResponseError('Locked', { status: 423, data: '', headers: { 'retry-after': '1' } });
+        const request = vi.fn(() => Promise.reject(failure));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        render(<AiAccess state={state()} />);
+        fireEvent.click(screen.getByRole('button', { name: 'New token' }));
+        fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'CI' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
+        await waitFor(() =>
+            expect(toast).toHaveBeenCalledWith({ status: 'danger', title: "The token couldn't be created. Try again." }),
+        );
+        expect(request).toHaveBeenCalledOnce();
+        expect(router.visit).not.toHaveBeenCalled();
+        expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('CI');
     });
 
     it('opens New token again on the page that the confirm page returns to, and drops its query from the URL', async () => {

@@ -7,16 +7,20 @@ import {
     initialValue,
     initialValues,
     isLocked,
+    itemPatches,
     keepEdits,
     keepLater,
     mergeConflict,
     mergeSaved,
+    movedPaths,
     numberValue,
     resolveForm,
     runTransform,
     shownFields,
     siblingChoices,
+    stepPatch,
     textValue,
+    withStateValue,
 } from './form-store';
 import type { AnyComponent, FieldComponent } from './components';
 import type { FieldBase } from './contract.gen';
@@ -464,5 +468,159 @@ describe('fieldFocus', () => {
 
     it('tells nothing of a field that some users may not see, nor of an unknown one', () => {
         for (const name of ['fee', 'featured', 'note', 'unknown']) expect(fieldFocus(fields, name)).toBeUndefined();
+    });
+});
+
+describe('withStateValue', () => {
+    const speakers = field('Repeater', {
+        name: 'speakers',
+        children: [field('TextInput', { name: 'name' }), field('TextInput', { name: 'role' })],
+    } as Partial<FieldComponent>);
+    const sections = field('Builder', {
+        name: 'sections',
+        blocks: [{ name: 'story', label: 'Story', children: [field('TextInput', { name: 'title' })] }],
+    } as Partial<FieldComponent>);
+    const fields = [field('TextInput', { name: 'title' }), speakers, sections];
+    const values = {
+        title: 'Rust Hanoi',
+        speakers: [{ name: 'Ada' }, { name: 'Grace', role: null }],
+        sections: [{ type: 'story', data: { title: '' } }],
+    };
+
+    it("sets a form's own field by its name", () => {
+        expect(withStateValue(fields, values, 'title', 'Async Rust')?.title).toBe('Async Rust');
+    });
+
+    it("sets an item's field by its path, and leaves the other items as they are", () => {
+        const set = withStateValue(fields, values, 'speakers.1.role', 'Grace speaks');
+        expect(set?.speakers).toEqual([{ name: 'Ada' }, { name: 'Grace', role: 'Grace speaks' }]);
+        expect(values.speakers[1].role).toBeNull();
+    });
+
+    it("sets a block's field under its data", () => {
+        const set = withStateValue(fields, values, 'sections.0.data.title', 'The lead');
+        expect(set?.sections).toEqual([{ type: 'story', data: { title: 'The lead' } }]);
+    });
+
+    it('sets nothing at a path that names no field of the form or of an item', () => {
+        expect(withStateValue(fields, values, 'speakers.5.role', 'x')).toBeUndefined();
+        expect(withStateValue(fields, values, 'speakers.1.bio', 'x')).toBeUndefined();
+        expect(withStateValue(fields, values, 'sections.0.title', 'x')).toBeUndefined();
+        expect(withStateValue(fields, values, 'subtitle', 'x')).toBeUndefined();
+    });
+});
+
+describe("resolveForm over a list's items", () => {
+    const speakers = field('Repeater', {
+        name: 'speakers',
+        children: [
+            field('TextInput', { name: 'name' }),
+            field('TextInput', { name: 'role' }),
+            field('TextInput', { name: 'bio' }),
+        ],
+    } as Partial<FieldComponent>);
+    const sections = field('Builder', {
+        name: 'sections',
+        blocks: [
+            {
+                name: 'talk',
+                label: 'Talk',
+                children: [field('TextInput', { name: 'title' }), field('TextInput', { name: 'slides' })],
+            },
+        ],
+    } as Partial<FieldComponent>);
+    const values = {
+        speakers: [
+            { name: 'Ada', role: 'Host', bio: 'Engines' },
+            { name: 'Grace', role: 'Speaker', bio: 'Compilers' },
+        ],
+        sections: [{ type: 'talk', data: { title: 'Async Rust', slides: 'https://example.com/async.pdf' } }],
+    };
+
+    it("leaves out the fields of an item that a patch hides or disables, and keeps the other items' whole", () => {
+        const patches = {
+            'speakers.1.role': { disabled: true },
+            'speakers.1.bio': { hidden: true },
+            'sections.0.data.slides': { hidden: true },
+            'speakers.0.name': { required: true },
+        };
+        expect(resolveForm([speakers, sections], values, 'edit', patches).values).toEqual({
+            speakers: [{ name: 'Ada', role: 'Host', bio: 'Engines' }, { name: 'Grace' }],
+            sections: [{ type: 'talk', data: { title: 'Async Rust' } }],
+        });
+    });
+
+    it('submits the items as they are without a patch under them', () => {
+        expect(resolveForm([speakers, sections], values, 'edit', { title: { hidden: true } }).values).toEqual(values);
+    });
+});
+
+describe('movedPaths', () => {
+    const patches = {
+        'speakers.0.bio': { hidden: true },
+        'speakers.1.role': { disabled: true },
+        'speakers.1.talks.0.title': { required: true },
+        speakersNote: { hidden: true },
+        title: { hidden: true },
+    };
+
+    it('moves the entries of each item to its new index, as a reorder does', () => {
+        expect(movedPaths(patches, 'speakers', [1, 0])).toEqual({
+            'speakers.1.bio': { hidden: true },
+            'speakers.0.role': { disabled: true },
+            'speakers.0.talks.0.title': { required: true },
+            speakersNote: { hidden: true },
+            title: { hidden: true },
+        });
+    });
+
+    it('moves the entries of the items after an insert, and gives the new item none', () => {
+        expect(movedPaths(patches, 'speakers', [0, -1, 1])).toEqual({
+            'speakers.0.bio': { hidden: true },
+            'speakers.2.role': { disabled: true },
+            'speakers.2.talks.0.title': { required: true },
+            speakersNote: { hidden: true },
+            title: { hidden: true },
+        });
+    });
+
+    it('drops the entries of a deleted item, and moves those of the items after it', () => {
+        expect(movedPaths(patches, 'speakers', [1])).toEqual({
+            'speakers.0.role': { disabled: true },
+            'speakers.0.talks.0.title': { required: true },
+            speakersNote: { hidden: true },
+            title: { hidden: true },
+        });
+    });
+
+    it("moves the entries of a list in an item's block by the list's whole path", () => {
+        const nested = { 'sections.2.data.speakers.0.bio': { hidden: true }, 'sections.0.data.title': {} };
+        expect(movedPaths(nested, 'sections.2.data.speakers', [-1, 0])).toEqual({
+            'sections.2.data.speakers.1.bio': { hidden: true },
+            'sections.0.data.title': {},
+        });
+    });
+});
+
+describe('itemPatches', () => {
+    it("narrows the form's patches to one item's, by the fields' names in the item", () => {
+        const patches = { 'speakers.1.bio': { hidden: true }, 'speakers.10.bio': { hidden: false }, title: {} };
+        expect(itemPatches(patches, 'speakers.1')).toEqual({ bio: { hidden: true } });
+        expect(itemPatches(patches, 'sections.0.data')).toEqual({});
+    });
+});
+
+describe('stepPatch', () => {
+    it("reads the patch of a step's after_validation from its header", () => {
+        const patch = { state: { capacity: 120, note: 'Bài viết, 50%' }, fields: { capacity: { required: true } } };
+        const header = encodeURIComponent(JSON.stringify(patch)).replace(
+            /[^A-Za-z0-9%]/g,
+            (character) => `%${character.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`,
+        );
+        expect(stepPatch({ 'precognition-success': 'true', 'halogen-form-state': header })).toEqual(patch);
+    });
+
+    it('is undefined without the header', () => {
+        expect(stepPatch({ 'precognition-success': 'true' })).toBeUndefined();
     });
 });

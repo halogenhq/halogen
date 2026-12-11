@@ -2,7 +2,6 @@ import {
     derivedValues,
     failed,
     followers,
-    initialValue,
     initialValues,
     isLocked,
     isRequesting,
@@ -11,9 +10,12 @@ import {
     mergeConflict,
     mergePatches,
     mergeSaved,
+    movedPaths,
     resolveForm,
     runTransform,
     shownFields,
+    stepPatch,
+    withStateValue,
     type ActionsEndpoint,
     type AnyComponent,
     type Conflict,
@@ -94,6 +96,9 @@ export function useFormStore(
     const [asking, setAsking] = useState(0);
     const latest = useRef(0);
     const edits = useRef({ count: 0, last: new Map<string, number>() });
+    // The moves of lists' items since the oldest request in flight, each after the edit it counts as, which an answer
+    // to a request sent before follows, as it names the items by where they were.
+    const moves = useRef<{ edit: number; list: string; from: number[] }[]>([]);
     // The form's defaults, which Inertia doesn't expose, and the version of the record they are the values of.
     const base = useRef<FormStoreValues>(initial);
     const version = useRef(record?.version as Conflict['version'] | undefined);
@@ -182,18 +187,31 @@ export function useFormStore(
 
     /**
      * Shows what the server changed in the form, answering a request sent after the user's `sent`th edit: the values
-     * it set, but in the fields that the user edited since, and what it changed of how the page shows the fields.
+     * it set, by field or by an item's field's path, but in the fields that the user edited since, and what it changed
+     * of how the page shows the fields.
      */
     const applyPatch = (patch: FormStatePatch, sent: number) => {
-        const set = Object.entries(patch.state ?? {}).flatMap(([name, value]) => {
-            // A field that the user edited after the request was sent keeps the user's value.
-            if ((edits.current.last.get(name) ?? 0) > sent) return [];
-            const field = fields.find((candidate) => candidate.name === name);
-            const shown = field && initialValue(field, value);
-            return shown === undefined ? [] : [[name, shown]];
-        });
-        if (set.length > 0) setData((current: FormStoreValues) => ({ ...current, ...Object.fromEntries(set) }));
-        setPatches((current) => mergePatches(current, patch.fields ?? {}));
+        const since = moves.current.filter(({ edit }) => edit > sent);
+        const follow = <T>(entries: Record<string, T>) =>
+            since.reduce((moved, { list, from }) => movedPaths(moved, list, from), entries);
+        // A field that the user edited after the request was sent keeps the user's value, as does a list whose items
+        // they edited, which an item's field writes.
+        const set = Object.entries(follow(patch.state ?? {})).filter(
+            ([path]) => (edits.current.last.get(path.split('.')[0]) ?? 0) <= sent,
+        );
+        if (set.length > 0) {
+            setData((current: FormStoreValues) =>
+                set.reduce((values, [path, value]) => withStateValue(fields, values, path, value) ?? values, current),
+            );
+        }
+        setPatches((current) => mergePatches(current, follow(patch.fields ?? {})));
+    };
+
+    const moveItems = (list: string, from: number[]) => {
+        setPatches((current) => movedPaths(current, list, from));
+        // With no request in flight, no answer reads the moves before this one.
+        const idle = !changed && asking === 0 && !runningAction && !validating;
+        moves.current = [...(idle ? [] : moves.current), { edit: ++edits.current.count, list, from }];
     };
 
     const setValue: FormStore['setValue'] = (name, value) => {
@@ -358,9 +376,14 @@ export function useFormStore(
         patches,
         updateState: live && updateState,
         flushState: live && ((name) => void flushState(name)),
+        moveItems,
         submitted,
         // A field whose conditions never settle is left out, as the server rejects it.
         errors: { ...Object.fromEntries(unsettled.map((name) => [name, t('forms.unsettled')])), ...errors },
+        setErrors: (shown) => {
+            form.clearErrors();
+            form.setError(shown);
+        },
         isDirty,
         processing,
         uploading: uploads > 0,
@@ -440,7 +463,16 @@ export function useFormStore(
             precognitive &&
             ((only, onValid) => {
                 sendAsSaved();
-                precognitive.validate({ only, onPrecognitionSuccess: () => onValid(), ...refusals });
+                const sent = edits.current.count;
+                precognitive.validate({
+                    only,
+                    onPrecognitionSuccess: (response) => {
+                        const patch = stepPatch(response.headers);
+                        if (patch) applyPatch(patch, sent);
+                        onValid();
+                    },
+                    ...refusals,
+                });
             }),
         // Inertia's validator holds its requests back as the user moves on, and sends only a value that changed since the
         // server last saw it. An action's modal wraps its input beside the records it runs on, under other names than

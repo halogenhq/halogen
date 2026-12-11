@@ -74,7 +74,7 @@ async fn the_page_shows_the_publications_settings(app: Application) -> laravel::
         .equals("page.headerActions.0.group.0.name", "invite-staff")
         .equals("page.headerActions.0.group.0.slideOver", true)
         .equals("page.headerActions.0.group.1.requiresConfirmation", true)
-        .assert_page_action_visible::<PurgeCache>()
+        .assert_page_action_enabled::<PurgeCache>()
         .assert_action_has_label::<PurgeCache>("Purge the website's cache")
         .assert_page_action_visible::<InviteStaff>()
         .missing("page.submitDenial")
@@ -155,7 +155,8 @@ async fn an_invalid_submit_goes_back_with_the_errors(app: Application) -> larave
         .with_cookies_from(&refused)
         .await
         .assert_halogen()
-        .has("errors.site_name")
+        .schema_page::<SettingsPage>()
+        .assert_has_form_errors((Settings::site_name, Settings::structured_data))
         .assert_not_notified();
     app.assert_database_has("settings", json!({ "id": setting.id, "site_name": "The Forge" }))
         .await;
@@ -210,7 +211,8 @@ async fn the_policy_guards_the_page_and_its_submit(app: Application) -> laravel:
     }
 
     // Viewers and authors read the settings, read-only under the reason, and change none: a submit
-    // that the page doesn't offer them is refused with that reason.
+    // that the page doesn't offer them is refused with that reason, and the cache's purge shows
+    // disabled with it, while the invitation, which only admins send, doesn't show.
     for role in [Role::Viewer, Role::Author] {
         let reader = staff(role).await?;
         app.halogen()
@@ -223,7 +225,8 @@ async fn the_policy_guards_the_page_and_its_submit(app: Application) -> laravel:
             .missing("page.hasSubmit")
             .equals("page.submitDenial", "Only editors change the settings.")
             .equals("record.site_name", "The Forge")
-            .missing("page.headerActions.0")
+            .assert_page_action_disabled::<PurgeCache>(Some("Only editors change the settings."))
+            .assert_page_action_hidden::<InviteStaff>()
             .missing("formActions.send-test-email");
         app.halogen()
             .tenant(&forge)

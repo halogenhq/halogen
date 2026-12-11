@@ -10,6 +10,7 @@ use halogen::events::{ActionRan, BulkActionRan, RecordCreated};
 use halogen::testing::prelude::*;
 use laravel::event;
 use laravel::model::create;
+use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
@@ -126,6 +127,52 @@ async fn an_editor_attaches_creates_and_detaches_a_posts_tags(app: Application) 
         .await
         .assert_redirect();
     assert_eq!(linked(&post).await?, ["Laravel", "React"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_precognitive_attach_or_detach_checks_the_tags_and_links_nothing(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = draft(&editor, "Tagged").await?;
+    let rust = create!(Tag {
+        publication: &forge,
+        name: "Rust",
+        handle: "rust"
+    })
+    .await?;
+    let laravel = create!(Tag {
+        publication: &forge,
+        name: "Laravel",
+        handle: "laravel"
+    })
+    .await?;
+    post.tags().attach([&rust]).await?;
+    let tags = app
+        .halogen()
+        .tenant(&forge)
+        .relation_manager::<PostResource, TagsRelationManager>(post.id);
+    let precognitive = |request: TestRequest| {
+        request
+            .acting_as_staff(&editor)
+            .header("accept", "application/json")
+            .header("precognition", "true")
+    };
+
+    precognitive(tags.link::<AttachAction>([laravel.id]))
+        .await
+        .assert_no_content()
+        .assert_header("precognition-success", "true");
+    // A tag that the post has is no tag to attach, as the run finds it.
+    precognitive(tags.link::<AttachAction>([rust.id]))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["records"]);
+    precognitive(tags.call_action::<DetachAction>(rust.id, ()))
+        .await
+        .assert_no_content()
+        .assert_header("precognition-success", "true");
+    assert_eq!(linked(&post).await?, ["Rust"], "the join table is unchanged");
     Ok(())
 }
 

@@ -520,6 +520,52 @@ describe('RecordActions', () => {
         expect(within(row).getByRole('button', { name: 'More' }).closest('[data-overflow]')).toBeNull();
     });
 
+    it("shows the footer actions as the record's modal gives them: hidden without a state, disabled with why, denied with a toast", async () => {
+        windowBelow('40rem');
+        const request = vi.fn().mockResolvedValue({
+            data: JSON.stringify({
+                component: 'Halogen/Resources/Index',
+                props: {
+                    actionModal: {
+                        footerActions: {
+                            schedule: { disabled: true, tooltip: 'Only editors schedule posts.' },
+                            feature: { authorizationNotification: 'Only editors feature posts.' },
+                        },
+                    },
+                },
+            }),
+        });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const schedule: Action = { name: 'schedule', label: 'Schedule instead', requiresConfirmation: false };
+        const feature: Action = { name: 'feature', label: 'Feature instead', requiresConfirmation: false };
+        const preview: Action = { name: 'preview', label: 'Preview', requiresConfirmation: false };
+        renderActions(
+            [
+                {
+                    ...changeAuthor,
+                    slideOver: false,
+                    hasRecordModal: true,
+                    extraFooterActions: [schedule, feature, preview],
+                },
+            ],
+            { 'change-author': {} },
+        );
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
+        });
+        const dialog = await screen.findByRole('dialog');
+        await waitFor(() => expect(within(dialog).queryByRole('button', { name: 'Preview' })).toBeNull());
+        const disabled = within(dialog).getByRole('button', { name: 'Schedule instead' });
+        expect(disabled.getAttribute('aria-disabled')).toBe('true');
+        const reason = document.getElementById(disabled.getAttribute('aria-describedby') ?? '');
+        expect(reason?.textContent).toBe('Only editors schedule posts.');
+        fireEvent.click(disabled);
+        expect(request).toHaveBeenCalledTimes(1);
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Feature instead' }));
+        expect(toast).toHaveBeenCalledWith({ status: 'danger', title: 'Only editors feature posts.' });
+        expect(request).toHaveBeenCalledTimes(1);
+    });
+
     it("stacks a bottom sheet's buttons, Cancel first in the footer's reversed column", async () => {
         windowBelow('40rem');
         const footer: Action = { name: 'preview', label: 'Preview', requiresConfirmation: false };

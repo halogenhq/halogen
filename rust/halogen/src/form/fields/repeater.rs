@@ -188,11 +188,12 @@ impl<M, I: 'static> Repeater<M, I> {
     ///
     /// # Panics
     ///
-    /// When a field of the item form is `unique`, which only a model's column can be, is live with
-    /// `after_state_updated`, or shows a form action, both of which run on a form's own state, when
-    /// it is a has-many repeater or a select with option forms, which only a form's own fields can
-    /// be, when its expressions read one another in a cycle, or when it uploads files in the items of
-    /// a has-many repeater, which are records of their own, so that the panel fails to boot. Also
+    /// When a field of the item form is `unique`, which only a model's column can be, or shows a
+    /// form action, which runs on a form's own state, when it is a has-many repeater or a select
+    /// with option forms, which only a form's own fields can be, when a step of its wizard has an
+    /// [`after_validation`](crate::form::Step::after_validation), which only a form's own wizard
+    /// runs, when its expressions read one another in a cycle, or when it uploads files in the items
+    /// of a has-many repeater, which are records of their own, so that the panel fails to boot. Also
     /// when the repeater's [`table`](Self::table) has another number of columns than the form has
     /// components, or one of its [`extra_item_actions`](Self::extra_item_actions) names a field
     /// that the form doesn't hold.
@@ -600,16 +601,15 @@ fn is_has_many(field: &Field) -> bool {
 
 /// Panics, naming the field, when a field of `form`, the form that the `items` of a list fill, such
 /// as "`members` repeater's items", is one that only a form's own fields can be, such as `unique`,
-/// live, a has-many repeater or a select with option forms, when it shows a
-/// form action, which runs on the form's own state, or when its expressions read one another in a
-/// cycle, so that the panel fails to boot.
+/// a has-many repeater or a select with option forms, when it shows a form action, which runs on
+/// the form's own state, when a step of its wizard has an `after_validation`, which only a form's
+/// own steps run, or when its expressions read one another in a cycle, so that the panel fails to
+/// boot.
 #[track_caller]
 pub(super) fn check_item_form<I: 'static>(form: &Form<I>, items: &str) {
     for item in form.fields() {
         let unsupported = if item.is_unique() {
             Some("`unique`, which only a model's column can be")
-        } else if item.state_hook().is_some() {
-            Some("live, with `after_state_updated`, which runs on a form's own state")
         } else if is_has_many(item) {
             Some("a has-many repeater: only a form's own fields can")
         } else if item
@@ -628,6 +628,12 @@ pub(super) fn check_item_form<I: 'static>(form: &Form<I>, items: &str) {
         panic!(
             "the {items} can't show the form action `{}`: only a form's own fields and components can",
             action.name()
+        );
+    }
+    if let Some(step) = form.steps().find(|step| step.after_validation_hook().is_some()) {
+        panic!(
+            "the {items} can't run the `after_validation` of the step `{}`: only a form's own wizard runs it",
+            step.label()
         );
     }
     if let Err(error) = form.check(&[]) {
@@ -678,6 +684,16 @@ pub(crate) struct ItemKind<'a> {
     /// The type of block, for a builder's.
     pub(crate) block: Option<&'static str>,
     pub(crate) form: &'a dyn AnyForm,
+}
+
+/// An item of a list in a form's state, which [`Items::item_at`] finds: the form it fills, its
+/// values, what the user may do with its fields, and the path of its values in the form, as
+/// `speakers.1` or `sections.2.data`.
+pub(crate) struct ItemAt<'a> {
+    pub(crate) form: &'a dyn AnyForm,
+    pub(crate) values: &'a Map<String, Value>,
+    pub(crate) access: &'a FieldAccess,
+    pub(crate) path: String,
 }
 
 impl Items {
@@ -732,6 +748,34 @@ impl Items {
             Some(key) => format!("{list}.{index}.{key}"),
             None => format!("{list}.{index}"),
         }
+    }
+
+    /// The item of `list`, the list `name`'s value in a form's state, at `path`, which starts with the
+    /// item's index, then for a builder's block its `data`, before the path of a field within it, as
+    /// `1.name` or `2.data.post_id`, for a user with `access` to the form that holds the list, and
+    /// the path of the field within the item. None when `list` holds no item there that a form
+    /// fills.
+    pub(crate) fn item_at<'a, 'p>(
+        &'a self,
+        name: &str,
+        list: &'a Value,
+        path: &'p str,
+        access: &'a FieldAccess,
+    ) -> Option<(ItemAt<'a>, &'p str)> {
+        let (index, rest) = path.split_once('.')?;
+        let index: usize = index.parse().ok()?;
+        let rest = match self.form.values_key() {
+            Some(key) => rest.strip_prefix(key)?.strip_prefix('.')?,
+            None => rest,
+        };
+        let (kind, values) = self.kind_of(list.as_array()?.get(index)?)?;
+        let item = ItemAt {
+            form: kind.form,
+            values,
+            access: access.items(&item_key(name, kind.block)),
+            path: self.item_path(name, index),
+        };
+        Some((item, rest))
     }
 
     /// The field at `path` within an item of the list `list`, such as `photo`, or within a block, its
@@ -1261,7 +1305,7 @@ mod tests {
     use super::*;
     use crate::action::InputField;
     use crate::action::input::decode_input;
-    use crate::form::{FileUpload, FormComponent, Select, TextInput, Toggle, field};
+    use crate::form::{FileUpload, FormComponent, FormState, Select, Step, TextInput, Toggle, Wizard, field};
     use crate::model_column::fixtures::Post;
 
     /// Runs a future that never waits, as validation without database rules doesn't.
@@ -1714,6 +1758,28 @@ mod tests {
         let _ = Repeater::<Post, Member>::new(Members).schema(|item| {
             item.components((TextInput::new(Member::NAME)
                 .suffix_client_action(crate::action::ClientAction::copy("Copy", Member::NAME)),))
+        });
+    }
+
+    async fn assign_role(state: &mut FormState<Member>, _: &()) -> laravel::Result<()> {
+        state.set(Member::ROLE, "Speaker".to_owned());
+        Ok(())
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "the `members` repeater's items can't run the `after_validation` of the step `Who`: only a form's \
+                    own wizard runs it"
+    )]
+    fn an_items_wizard_runs_no_after_validation() {
+        let _ = Repeater::<Post, Member>::new(Members).schema(|item| {
+            item.components((Wizard::new()
+                .step(
+                    Step::new("Who")
+                        .schema((TextInput::new(Member::NAME),))
+                        .after_validation(assign_role),
+                )
+                .step(Step::new("Role").schema((TextInput::new(Member::ROLE),))),))
         });
     }
 }

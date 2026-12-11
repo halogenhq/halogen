@@ -15,6 +15,7 @@ import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { alignmentOf, ModalIcon, modalText } from '@/components/actions/action-modal-header';
 import { body, runOptimistic, runUrl, type RunOptions } from '@/components/actions/action-runner';
+import { DisabledTrigger } from '@/components/actions/action-trigger';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
 import { FormRenderer } from '@/components/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
@@ -46,6 +47,7 @@ import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';
+import { toast } from '@/lib/toast';
 
 export type ActionModalProps = {
     action: Action;
@@ -73,6 +75,11 @@ export type ActionModalProps = {
     onClosed: () => void;
     /** A footer action's: the validated input of the modal that it opened from, which its own modal's fill reads. */
     parentInput?: FormStoreValues;
+    /**
+     * A footer action's: shows the errors, by field, that the server found in `parentInput` as the modal loaded, in the
+     * modal that it opened from, as this one closes.
+     */
+    onInvalid?: (errors: Record<string, string>) => void;
 };
 
 type ModalProps = ActionModalProps & { loaded: Loaded };
@@ -85,13 +92,22 @@ type ModalProps = ActionModalProps & { loaded: Loaded };
  *
  * A modal that depends on its record (`hasRecordModal`), with a `fill`, a heading, a description or content of its
  * own, asks the page for them as the partial reload of its `actionModal` prop, which the server authorizes as the
- * run. A refusal shows as a danger toast, and the modal closes. A modal that a deep link opens (`authorize`) asks the
+ * run. A refusal shows as a danger toast, and the modal closes, as a footer action's does when the server finds its
+ * parent's input invalid, whose errors show in the parent's modal. A modal that a deep link opens (`authorize`) asks the
  * same of any action, and shows only once the page has sent it.
  */
 export function ActionModal(props: ActionModalProps) {
-    const { action, url, open, options, parentInput, onOpenChange } = props;
+    const { action, url, open, options, parentInput, onOpenChange, onInvalid } = props;
     const loads = action.hasRecordModal === true || options.authorize === true;
-    const loaded = useRecordModal(loads, url, options.modalFrom, open, parentInput, () => onOpenChange(false));
+    const loaded = useRecordModal(
+        loads,
+        url,
+        options.modalFrom,
+        open,
+        parentInput,
+        () => onOpenChange(false),
+        onInvalid,
+    );
     // A download action's run sends the browser to its file, which it saves while the page stays: the run is done.
     useEffect(() => (open ? router.on('location', () => succeeded(props)) : undefined), [open]);
     const shown = { ...props, open: open && !(options.authorize && loaded.loading), loaded };
@@ -342,8 +358,9 @@ type Stacked = { action: Action; input: FormStoreValues; trigger: HTMLElement };
 
 /**
  * The modal's content and fields, on a form store of their own that starts from their fill or defaults each time the
- * modal opens, and that submits their values as the action's input. A wizard's steps, and a footer action before its
- * modal opens, validate the input on the server first (Precognition), which runs nothing.
+ * modal opens, and that submits their values as the action's input, and whose live fields send its state under the
+ * action's endpoint. A wizard's steps, and a footer action before its modal opens, validate the input on the server
+ * first (Precognition), which runs nothing.
  *
  * A footer action opens its modal over this one, starting from this modal's validated input, and runs in its place: once
  * it has run, both close.
@@ -370,13 +387,19 @@ function ActionForm(props: ActionFormProps) {
     const t = useTranslator();
     const components: Component[] = action.schema ?? [];
     const fill = loaded.modal?.fill;
-    const store = useFormStore(components, 'create', fill ? filled(components, fill) : undefined, {
-        method: 'post',
-        url,
-        ...((options.selection || options.input) && {
-            wrap: (input) => body(options.selection, { ...input, ...options.input }),
-        }),
-    });
+    const store = useFormStore(
+        components,
+        'create',
+        fill ? filled(components, fill) : undefined,
+        {
+            method: 'post',
+            url,
+            ...((options.selection || options.input) && {
+                wrap: (input) => body(options.selection, { ...input, ...options.input }),
+            }),
+        },
+        { url: `${url}/form-state` },
+    );
     const [stacked, setStacked] = useState<Stacked | null>(null);
     const [stackedOpen, setStackedOpen] = useState(false);
     const content = loaded.modal?.content;
@@ -389,6 +412,8 @@ function ActionForm(props: ActionFormProps) {
     useEffect(onShown, []);
 
     const openFooter = (footerAction: Action, trigger: HTMLElement) => {
+        const denial = loaded.modal?.footerActions?.[footerAction.name]?.authorizationNotification;
+        if (denial) return void toast({ status: 'danger', title: denial });
         const input = store.submitted;
         const opened = () => {
             setStacked({ action: footerAction, input, trigger });
@@ -418,21 +443,49 @@ function ActionForm(props: ActionFormProps) {
             {label}
         </SubmitButton>
     );
-    const footerControl = (footerAction: Action) => (
-        <Button
-            key={footerAction.name}
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={(event) => openFooter(footerAction, event.currentTarget)}
-        >
-            <ActionIcon action={footerAction} />
-            {actionLabel(footerAction, t)}
-        </Button>
+    // A record's modal says what each footer action is on the record: one without a state is hidden, a disabled one tells
+    // why, and a denied one toasts its denial. Any other modal shows them all, and the server authorizes each run.
+    const footerStates = loaded.modal?.footerActions;
+    const footerActions = (action.extraFooterActions ?? []).filter(
+        (footerAction) => !footerStates || footerStates[footerAction.name],
     );
+    const disabledReason = (footerAction: Action) => {
+        const state = footerStates?.[footerAction.name];
+        return state?.disabled ? (state.tooltip ?? footerAction.tooltip ?? '') : undefined;
+    };
+    const footerControl = (footerAction: Action) => {
+        const content = (
+            <>
+                <ActionIcon action={footerAction} />
+                {actionLabel(footerAction, t)}
+            </>
+        );
+        const reason = disabledReason(footerAction);
+        if (reason !== undefined) {
+            return (
+                <DisabledTrigger
+                    key={footerAction.name}
+                    button={{ type: 'button', variant: 'outline' }}
+                    content={content}
+                    reason={reason}
+                />
+            );
+        }
+        return (
+            <Button
+                key={footerAction.name}
+                type="button"
+                variant="outline"
+                disabled={busy || loaded.loading}
+                onClick={(event) => openFooter(footerAction, event.currentTarget)}
+            >
+                {content}
+            </Button>
+        );
+    };
     const run = (label?: string) => (
         <>
-            {action.extraFooterActions?.map(footerControl)}
+            {footerActions.map(footerControl)}
             {submitControl(label)}
         </>
     );
@@ -448,11 +501,14 @@ function ActionForm(props: ActionFormProps) {
                 </DropdownMenuItem>
             ),
         },
-        ...(action.extraFooterActions ?? []).map((footerAction) => ({
+        ...footerActions.map((footerAction) => ({
             key: footerAction.name,
             control: footerControl(footerAction),
             menuItem: (
-                <DropdownMenuItem disabled={busy} onClick={(event) => openFooter(footerAction, event.currentTarget)}>
+                <DropdownMenuItem
+                    disabled={busy || loaded.loading || disabledReason(footerAction) !== undefined}
+                    onClick={(event) => openFooter(footerAction, event.currentTarget)}
+                >
                     <ActionIcon action={footerAction} />
                     {actionLabel(footerAction, t)}
                 </DropdownMenuItem>
@@ -528,6 +584,7 @@ function ActionForm(props: ActionFormProps) {
                         },
                     }}
                     parentInput={stacked.input}
+                    onInvalid={store.setErrors}
                     open={stackedOpen}
                     onOpenChange={setStackedOpen}
                     finalFocus={() => (stacked.trigger.isConnected ? stacked.trigger : null)}

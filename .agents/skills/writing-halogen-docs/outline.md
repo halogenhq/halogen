@@ -478,8 +478,8 @@ Apply each release's migrations and verify the application after them. One page 
 | Page | Title | Type | Group | Go | From | Purpose |
 |---|---|---|---|---|---|---|
 | `index` | Upgrade an application | how-to |  | † | `project/upgrade/index` | The list of per-version guides; how to upgrade in general. |
-| `0-3` | Upgrade to 0.3 from 0.2 | how-to |  | Rust only | `project/upgrade/0-3` | The `columns!` lines deleted and a resource's capability traits. |
-| `0-2` | Upgrade to 0.2 from 0.1 | how-to |  | Rust only | `project/upgrade/0-2` | Laravel for Rust 0.3, container sizes, custom pages' queries, durable imports, the list's toolbar and the other changes of 0.2. |
+| `0-3` | Upgrade to 0.3 from 0.2 | how-to |  | Rust only | `project/upgrade/0-3` | The `columns!` lines deleted, widget names, the setter grammar, a resource's capability traits, replaced writes, page titles as labels, plugins configured in code, export formats as types and the other changes of 0.3. |
+| `0-2` | Upgrade to 0.2 from 0.1 | how-to |  | Rust only | `project/upgrade/0-2` | Laravel for Rust 0.3, container sizes, custom pages' queries, durable imports, the list's toolbar and the other changes of 0.2, with its samples ignored as a historic guide's. |
 
 ## Shared
 

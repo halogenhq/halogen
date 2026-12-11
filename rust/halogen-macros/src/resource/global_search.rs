@@ -341,6 +341,7 @@ pub(super) fn global_search(
                 let builder = #modify.limit(global.limit());
                 let records = trace.query(builder.get()).await?;
                 let actions: ::std::vec::Vec<::halogen::action::UrlAction<ResourceModel>> = #actions;
+                let actions = global.visible_actions(actions, user).await?;
                 let mut results = ::std::vec::Vec::new();
                 for record in &records {
                     let can_view = #has_view

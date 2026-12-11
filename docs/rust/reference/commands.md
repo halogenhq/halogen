@@ -306,9 +306,36 @@ fn schedule(schedule: &mut Schedule) {
 | Personal access tokens and OAuth codes and tokens | Expired or revoked more than one day ago |
 | Assistant conversations | Older than `Assistant::retention(..)` |
 
+## Maintenance mode [#halogendown]
+
+`halogen:down`
+
+Put every panel of the application in maintenance mode until `halogen:up`. Each panel request answers `503` with the panel's maintenance page, or with JSON for a request that expects it; the readiness route, the MCP endpoint and the OAuth endpoints answer a bare `503`. The command writes a marker to the default cache store, which the web servers must share, and refuses the `memory` and `discard` stores. Running it again replaces the earlier flags. [Hold the panels in maintenance](../deployment/deployment.md#hold-the-panels-in-maintenance) places it in a release.
+
+```shell
+laravel halogen:down --secret=deploy-4f1c --retry=60
+```
+
+| Flag | Does |
+|---|---|
+| `--secret <SECRET>` | Opening `{panel}/{secret}` sets an encrypted cookie that lets that browser through for 12 hours. Letters, digits, `-` and `_`; the cache keeps its SHA-256 hash. |
+| `--retry <SECONDS>` | The `Retry-After` header of each `503` |
+| `--refresh <SECONDS>` | The `Refresh` header, after which a browser reloads the maintenance page |
+
+## End of maintenance [#halogenup]
+
+`halogen:up`
+
+Remove the marker that `halogen:down` wrote. The panels answer again, and the readiness route inspects the release. Outside maintenance the command changes nothing.
+
+```shell
+laravel halogen:up
+```
+
 ## See also
 
 - How-to: [Customize the generators](../extending/generators.md)
+- How-to: [Deploy a panel](../deployment/deployment.md)
 - How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)

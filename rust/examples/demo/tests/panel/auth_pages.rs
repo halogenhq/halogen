@@ -1,6 +1,8 @@
-//! The panel's auth pages (P14): the password reset, the email verification prompt, the profile and
-//! its password update, over laravel-rust's `Passwords`, `EmailVerification` and `Auth`, and the
-//! profile's email change, which waits for its link (P51).
+//! The panel's auth pages (P14): the password reset, whose link requests take the timebox, the email
+//! verification prompt, the profile and its password update, over laravel-rust's `Passwords`,
+//! `EmailVerification` and `Auth`, and the profile's email change, which waits for its link (P51).
+
+use std::time::{Duration, Instant};
 
 use crate::support::{ActingAsStaff, forge, staff};
 use app::admin::profile::{Profile, ProfilePage};
@@ -166,6 +168,30 @@ async fn every_link_request_gets_the_same_answer_and_only_a_known_user_a_link(ap
         .equals("token", &emails[0].mailable().token)
         .equals("login", "ada@example.test")
         .equals("isExpired", false);
+    Ok(())
+}
+
+/// How long a link request takes at least: the panel's default timebox.
+const TIMEBOX: Duration = Duration::from_millis(500);
+
+// On the real clock: tokio's paused clock jumps to the next timer whenever the runtime waits for the
+// database, which is the request's own 30-second timeout, so it can't time a request that queries.
+#[laravel::test]
+async fn a_link_request_takes_the_timebox_whether_or_not_the_account_exists(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let mail = mail::fake();
+    create!(User::factory().has(User::publications, &forge) { email: "ada@example.test" }).await?;
+    let version = version(&app).await;
+
+    for (ip, email) in [(1, "ada@example.test"), (2, "nobody@example.test")] {
+        let started = Instant::now();
+        request_link(&app, &version, email, ip)
+            .await
+            .assert_redirect_to("/admin/forgot-password");
+        let elapsed = started.elapsed();
+        assert!(elapsed >= TIMEBOX, "{email}: {elapsed:?}");
+    }
+    assert_eq!(mail.queued::<ResetPasswordEmail>().len(), 1);
     Ok(())
 }
 

@@ -371,7 +371,8 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
             router.reload({ only: ['aiAccess'] });
         } catch (failure) {
             const status = failure instanceof HttpResponseError ? failure.response.status : 0;
-            if (status === 423) {
+            // The session's lock answers 423 too, with `Retry-After`.
+            if (status === 423 && failure instanceof HttpResponseError && !failure.response.headers['retry-after']) {
                 router.visit(options.confirmUrl);
                 return;
             }

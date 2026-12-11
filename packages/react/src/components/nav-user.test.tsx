@@ -66,3 +66,37 @@ describe('the user menu', () => {
         expect(screen.queryAllByRole('menuitemradio', { name: 'English' })).toHaveLength(0);
     });
 });
+
+describe("a guest's way in", () => {
+    function renderGuest(panel: Record<string, unknown>, placement: 'sidebar' | 'topbar') {
+        vi.mocked(usePage).mockReturnValue({
+            url: '/meetups',
+            component: 'Halogen/Resources/Index',
+            props: { panel: { path: '/meetups', locale: 'en', ...panel }, auth: { user: null }, translations },
+        } as unknown as ReturnType<typeof usePage>);
+        return render(
+            <SidebarProvider>
+                <NavUser placement={placement} />
+            </SidebarProvider>,
+        );
+    }
+
+    it("links to the panel's login page where the user menu sits", () => {
+        renderGuest({ loginUrl: '/meetups/login' }, 'topbar');
+        expect(screen.getByRole('link', { name: 'Log in' }).getAttribute('href')).toBe('/meetups/login');
+        expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('sits at the sidebar\'s foot in a panel without the bar above the page', () => {
+        const { unmount } = renderGuest({ loginUrl: '/meetups/login', withoutTopbar: true }, 'topbar');
+        expect(screen.queryByRole('link', { name: 'Log in' })).toBeNull();
+        unmount();
+        renderGuest({ loginUrl: '/meetups/login', withoutTopbar: true }, 'sidebar');
+        expect(screen.getByRole('link', { name: 'Log in' }).getAttribute('href')).toBe('/meetups/login');
+    });
+
+    it('draws nothing without a login page to go to', () => {
+        const { container } = renderGuest({}, 'topbar');
+        expect(container.querySelector('a')).toBeNull();
+    });
+});

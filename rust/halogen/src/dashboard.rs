@@ -12,7 +12,7 @@ use serde_json::Value;
 use crate::PanelId;
 use crate::action::form_action::form_actions_problem;
 use crate::action::{Input, PageActions};
-use crate::form::state::live_fields_problem;
+use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form};
 use crate::http::handlers::{dashboard as handlers, page_action_runs};
 use crate::http::precognition::HandlePrecognitiveRequests;
@@ -247,6 +247,7 @@ impl<D: Dashboard> RegisteredDashboard<D> {
             problems.push(format!("{name}'s filters can't have `{}`: {need}", field.name()));
         }
         problems.extend(live_fields_problem(&self.filters, &format!("{name}'s filters")));
+        problems.extend(after_validation_problem(&self.filters, &format!("{name}'s filters")));
         problems.extend(form_actions_problem(&self.filters, &format!("{name}'s filters")));
         problems
     }
@@ -378,9 +379,11 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
                 schema.filters = Some(self.filters.schema_for(user).await?.0);
                 props.insert("optionLabels", self.option_labels(panel, user, &filters.values).await?);
             }
-            schema.header_actions = self.actions.to_schema_for(user).await?;
+            let header = self.actions.header_for(user).await?;
+            schema.header_actions = header.actions;
             schema.widgets = widgets;
             props.insert("dashboard", schema);
+            props.insert("actionStates", header.states);
             props.insert("filters", filters.values);
             props.insert("filterErrors", filters.errors);
             Ok(props)

@@ -15,13 +15,13 @@ use serde_json::{Map, Value, json};
 
 use crate::action::{ActionResult, Input, PageActions, form_action};
 use crate::cluster::ClusterInfo;
-use crate::form::state::live_fields_problem;
+use crate::form::state::{after_validation_problem, live_fields, live_fields_problem};
 use crate::form::{
     FileRules, Form, FormInput, Operation, StoredFiles, UploadTarget, has_uploads, store_files, upload_rules,
 };
 use crate::http::PanelUser;
-use crate::http::handlers::{form_action_runs, page_action_runs, pages};
-use crate::http::precognition::{HandlePrecognitiveRequests, Precognition};
+use crate::http::handlers::{form_action_runs, form_states, page_action_runs, pages};
+use crate::http::precognition::{self, HandlePrecognitiveRequests, Precognition};
 use crate::i18n::Label;
 use crate::navigation::Badge;
 use crate::options::HasLabel;
@@ -709,7 +709,10 @@ impl<P: Page> Registered<P> {
         if let Err(error) = self.form.check(&[]) {
             problems.push(format!("{name}'s form: {error}"));
         }
-        problems.extend(live_fields_problem(&self.form, &format!("{name}'s form")));
+        if !P::HAS_SUBMIT {
+            problems.extend(live_fields_problem(&self.form, &format!("{name}'s read-only form")));
+        }
+        problems.extend(after_validation_problem(&self.form, &format!("{name}'s form")));
         problems.extend(form_action::problems::<P::User>(
             &format!("{name}'s form"),
             &self.form.actions().collect::<Vec<_>>(),
@@ -936,6 +939,9 @@ impl<P: Page> Registered<P> {
                 &format!("{path}/form-actions/{{action}}"),
                 form_action_runs::pages::store::<P, I>,
             );
+            route
+                .post(&format!("{path}/form-state"), form_states::pages::store::<P, I>)
+                .middleware(precognition::throttle());
         }
         if P::HAS_DISCUSSIONS {
             crate::http::handlers::discussions::page_routes::<P, I>(route, &path);
@@ -1179,6 +1185,7 @@ where
             problems.push(format!("{name}'s form: {error}"));
         }
         problems.extend(live_fields_problem(&self.form, &format!("{name}'s form")));
+        problems.extend(after_validation_problem(&self.form, &format!("{name}'s form")));
         problems.extend(form_action::form_actions_problem(&self.form, &format!("{name}'s form")));
         if has_uploads(&self.form) {
             problems.push(format!(
@@ -1447,11 +1454,17 @@ pub trait NestedResource: ModelResource {
 /// form actions, uploads, a relationship select's options and an editable column's save, reach no
 /// parent record.
 pub fn nested_problems<M: 'static>(resource: &str, slug: &str, form: &Form<M>, table: &Table<M>) -> Vec<String> {
-    let mut problems = Vec::new();
+    let mut problems: Vec<String> = live_fields(form.fields())
+        .into_iter()
+        .map(|path| {
+            format!(
+                "{resource} can't show `{path}`: its `after_state_updated` needs the form's state, which a nested \
+                 resource's form doesn't send"
+            )
+        })
+        .collect();
     for field in form.fields() {
-        let need = if field.state_hook().is_some() {
-            "its `after_state_updated` needs the form's state, which a nested resource's form doesn't send"
-        } else if field.relationship().is_some() || field.options_from().is_some() {
+        let need = if field.relationship().is_some() || field.options_from().is_some() {
             "its options need a route of the resource's, which a nested resource hasn't"
         } else {
             continue;

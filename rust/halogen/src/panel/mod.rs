@@ -38,7 +38,7 @@ use crate::ai::{AccessTokens, Mcp, Oauth};
 use crate::auth::email_change::EmailChangeRoutes;
 use crate::auth::impersonation::ImpersonationRoutes;
 use crate::auth::social::SocialLogin;
-use crate::auth::{AuthRoutes, AuthSlugs, MultiFactorAuthentication, PanelLogin, confirmation};
+use crate::auth::{AuthRoutes, AuthSlugs, MultiFactorAuthentication, PanelLogin, confirmation, timebox};
 use crate::boot::BootChecks;
 use crate::branding::Branding;
 use crate::collaboration::drafts::Drafts;
@@ -51,6 +51,7 @@ use crate::form::FormDefaults;
 use crate::global_search::GlobalSearchProvider;
 use crate::http::handlers::auth as login;
 use crate::http::handlers::verification::Verification;
+use crate::http::middleware::BlockSession;
 use crate::i18n::{self, Translator};
 use crate::navigation::{BoxNavigationBuilder, MenuItem, NavigationGroup, NavigationItem, Shell};
 use crate::page::AnyPage;
@@ -138,6 +139,8 @@ pub struct AnyPanel<U> {
     /// How many seconds a user's confirmation that it's them lasts, which
     /// [`password_confirmation`](Panel::password_confirmation) sets.
     pub(crate) password_confirmation_timeout: i64,
+    /// How long a guest's login or reset request takes at least, which [`timebox`](Panel::timebox) sets.
+    pub(crate) timebox: Duration,
     /// The path segments of the login pages.
     pub(crate) auth_slugs: AuthSlugs,
     /// Whether the password inputs of the panel's own forms show what was typed on demand.
@@ -269,6 +272,10 @@ pub struct AnyPanel<U> {
     pub(crate) allows_public_files_disk: bool,
     /// Whether the panel answers `GET {path}/ready` with the outcome of `halogen:doctor`.
     pub(crate) has_readiness_route: bool,
+    /// The lock that runs one request of a session at a time, which
+    /// [`session_lock`](Panel::session_lock) and [`session_lock_wait`](Panel::session_lock_wait) set
+    /// and [`without_session_lock`](Panel::without_session_lock) turns off.
+    pub(crate) session_lock: Option<BlockSession>,
     /// The panel's tenants, which [`tenant`](Panel::tenant) names, and their routes and menu.
     pub(crate) tenancy: Tenancy<U>,
 }
@@ -372,6 +379,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             social_login: None,
             impersonation: None,
             password_confirmation_timeout: confirmation::DEFAULT_TIMEOUT_SECONDS,
+            timebox: timebox::DEFAULT_BUDGET,
             auth_slugs: AuthSlugs::default(),
             revealable_passwords: true,
             verification: None,
@@ -443,6 +451,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             exports_retention: EXPORTS_RETENTION_SECONDS,
             allows_public_files_disk: false,
             has_readiness_route: false,
+            session_lock: Some(BlockSession::default()),
             tenancy: Tenancy::default(),
         };
         Self {

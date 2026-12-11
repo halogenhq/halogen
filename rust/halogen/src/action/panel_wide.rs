@@ -320,6 +320,11 @@ fn defined<A: 'static, U: Send + Sync + 'static, I: Input>(
         definition.rate_limit.is_none(),
         "the action `{name}` that `Panel::resources_with` adds can't take a rate limit: its runs count under no resource of its own",
     );
+    assert!(
+        definition.count_badge.is_none(),
+        "the action `{name}` that `Panel::resources_with` adds can't read its badge per request with \
+         `count_badge_with`: only a resource's or a page's own action on no record does",
+    );
     let (action, form) = RecordLessAction::defined(name, type_name::<A>(), definition);
     assert_no_uploads(name, form.as_ref(), "the actions that `Panel::resources_with` adds");
     (action, form)

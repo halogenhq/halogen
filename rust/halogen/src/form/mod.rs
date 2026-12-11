@@ -133,6 +133,11 @@ pub trait FormComponent<M>: Send + Sync + 'static {
     fn restrictions(&self) -> Vec<Restriction<'_>> {
         Vec::new()
     }
+
+    /// The steps of the wizards in the component: a wizard's own, or a layout's.
+    fn steps(&self) -> Vec<&Step<dyn FormComponent<M>>> {
+        Vec::new()
+    }
 }
 
 /// A layout's `visible_for`, with the fields that it hides from the users it denies, which
@@ -175,6 +180,10 @@ impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
 
     fn restrictions(&self) -> Vec<Restriction<'_>> {
         (**self).restrictions()
+    }
+
+    fn steps(&self) -> Vec<&Step<dyn FormComponent<M>>> {
+        (**self).steps()
     }
 }
 
@@ -272,6 +281,11 @@ impl<M: 'static> Form<M> {
     /// Every form action of the form, in order, on its fields and in its rows of [`Actions`].
     pub fn actions(&self) -> impl Iterator<Item = &FormActionEntry> {
         self.components.iter().flat_map(|component| component.form_actions())
+    }
+
+    /// Every step of the form's wizards, in order.
+    pub(crate) fn steps(&self) -> impl Iterator<Item = &Step<dyn FormComponent<M>>> {
+        self.components.iter().flat_map(|component| component.steps())
     }
 
     /// What the entries shown on `operation`'s page show of `record`: their values, which the page

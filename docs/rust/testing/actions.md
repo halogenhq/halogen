@@ -1,6 +1,6 @@
 ---
 title: Test actions
-description: Run typed actions and inspect their records, outcomes, notifications and queued work.
+description: Run typed actions and inspect their records, outcomes, modals, notifications and queued work.
 type: how-to
 related:
   - testing/index
@@ -10,11 +10,11 @@ prerequisites:
   - testing/set-up
 ---
 
-Run Shop’s shipping actions through HTTP and inspect what they store. Configure [tests](set-up.md) and register the action in its intended placement.
+Run Shop's shipping actions through HTTP and check what they store. [Set up the tests](set-up.md) first, and register each action in the place it belongs.
 
 ## Run a record action
 
-`call_action::<R, A>(key, input)` takes a route key and the action’s typed input. Follow its redirect to read notifications, then query storage. The compiler checks action kind and resource compatibility; an unregistered compatible action returns `404`. Denials return `403`, scoped-out records `404`.
+`call_action::<R, A>(key, input)` takes a route key and the action's typed input. Follow its redirect to read the notifications, then query storage. The compiler checks the action's kind and its resource; a matching action that the place doesn't register answers `404`, a denied run `403` and a record outside the scope `404`.
 
 ```rust,no_run,test_harness {title="tests/mark_as_shipped.rs"}
 use app::admin::actions::MarkAsShipped;
@@ -54,7 +54,7 @@ async fn staff_ship_a_pending_order_once(app: Application) -> laravel::Result<()
 
 ## Check what the page offers
 
-Use record, bulk, header or page visibility assertions for the corresponding placement. `assert_record_action_disabled::<A>(key, tooltip)` checks a disabled trigger and optional denial tooltip. Label and color assertions also search groups and resolve catalog labels in the request locale. URL actions are checked by their value and destination.
+Each place has its visibility assertions: the record's, the selection bar's, the header's on every resource page, and a page's. `assert_record_action_disabled::<A>(key, tooltip)` checks a disabled trigger and its tooltip, and `assert_page_action_disabled::<A>(tooltip)` the same in a page's header, with `assert_page_action_enabled::<A>()` beside it. The label and color assertions search groups too, and resolve catalog labels in the request's locale. A URL action is checked by its URL.
 
 ```rust,no_run,test_harness {title="tests/mark_as_shipped.rs"}
 use app::admin::actions::{MarkAsShipped, MarkSelectedAsShipped};
@@ -87,7 +87,7 @@ async fn only_an_open_order_offers_to_ship(app: Application) -> laravel::Result<
 
 ## Run a bulk action
 
-`call_bulk_action` sends explicit keys. Inspect each `Outcome` with `assert_outcome`; `bulk_outcome()` preserves selection order and reasons. Use `assert_partial()` for a partial result. Matching-selection helpers include current search, filters and tab, optionally excluding deselected keys. A collection-action helper runs once over the selection.
+`call_bulk_action` sends the keys you name. Check each record's `Outcome` with `assert_outcome`; `bulk_outcome()` keeps the selection's order and each reason, and `assert_partial()` checks a partial result. The matching-selection helpers send the list's search, filters and tab, with the deselected keys left out. `call_bulk_collection_action` runs a collection action once over the selection. The handler decides which records it skips: Mark as shipped skips a delivered order rather than the test filtering it out.
 
 ```rust,no_run,test_harness {title="tests/mark_as_shipped.rs"}
 use app::admin::actions::MarkSelectedAsShipped;
@@ -128,45 +128,51 @@ async fn a_selection_ships_its_open_orders(app: Application) -> laravel::Result<
 
 ## Run an action from a header, a page or a form
 
-Choose `call_resource_action`, `call_page_action`, `call_form_action` or `call_page_form_action` for the placement. Form actions take `FormData` and return a patch without saving; use `record(key)` for Edit.
+`call_resource_action`, `call_page_action`, `call_form_action` and `call_page_form_action` serve the other places. A form action takes `FormData` and answers a patch without saving; `record(key)` selects the Edit form.
 
-Check `assert_set`, `assert_not_set`, `patch`, notification and redirect. Missing actions return `404`, denied or disabled runs `403`, and exceeded limits `429`. Fake external HTTP services with the framework client fake.
+Check `assert_set`, `assert_not_set`, `patch`, the notification and the redirect. A missing action answers `404`, a denied or disabled run `403`, and an exceeded limit `429`. Fake external HTTP services with the framework's client fake.
+
+## Open an action's modal
+
+`action_modal::<R, A>(key, version)` asks for the list's `actionModal` prop as the page does when the modal opens: an Inertia partial reload for the asset version that a full visit's `version` holds. Read it with `assert_halogen_partial_reload()`. The modal holds the fill and the content under the run's authorization, so a denied user gets `403`, and `footerActions` holds each footer action's state on the record.
+
+`footer_action_modal::<R, A, F>(key, parent, version)` opens the modal of a footer action `F`, filled from the parent modal's `parent` input, valid or not. `call_footer_action::<R, A, F>(key, input)` runs it at the parent's endpoint, as `restock.restock-and-activate`, under `F`'s own authorization.
 
 ## Test a halted run
 
-Check `assert_action_halted()` and the danger notification. Client errors from a handler roll back writes; a danger result or rate-limit refusal also halts the run and keeps modal input. Verify storage when rollback matters.
+Check `assert_action_halted()` and the danger notification. A client error from a handler rolls back its writes; a danger result or a refusal by the rate limit also halts the run and keeps the modal's input. Check storage when the rollback matters.
 
 ## Test a redirect or a download
 
-Use `assert_redirect_to` for local redirects. External Inertia redirects return `409` with `x-inertia-location`. Downloads also give a signed location: visit it to execute the download and assert its filename. The link works once.
+`assert_redirect_to` checks a local redirect. An external Inertia redirect answers `409` with `x-inertia-location`. A download gives a signed location: visit it to run the download and check its filename. The link works once.
 
 ## Undo a run
 
-Read `undo_url()` and post through `undo(&url)` as the original user. Only records whose versions still match are restored. The URL returns `404` after use, ten minutes, another user’s request or `forget_undo`. Start an event fake after the original run so the undo listener receives that run.
+Read `undo_url()` and post through `undo(&url)` as the original user. Only the records whose versions still match are restored. The URL answers `404` after its use, after ten minutes, for another user and after `forget_undo`. Start an event fake after the original run, so the undo's listener receives that run.
 
-For toast reversal actions, read `toast_action_url("restore")`; assert absence with `assert_no_toast_action` for a denied role.
+A toast's reversal action has its URL in `toast_action_url("restore")`; `assert_no_toast_action` checks that a denied role gets none.
 
 ## Send the record as the user saw it
 
-Supply `versions([(key, version)])` for actions requiring versions. Lists expose the version under `recordActions`; Edit exposes `record.version`. A stale record remains unchanged and produces a refusal. Bulk actions may continue with other records.
+`versions([(key, version)])` supplies the versions that an action with `requires_version` compares. A list gives each record's version under `recordActions`, and the Edit page under `record.version`. A stale record stays unchanged and the run is refused; a bulk action carries on with the other records.
 
 ## Test a queued action
 
-Under `queue::fake()`, check `assert_action_queued::<A>()` and `assert_bulk_batch(n)`. Per-record jobs hold at most 100 records; record and collection runs use one job. `queued_run` returns jobs and the completion callback for `app.job` and `app.callback(...).finally()`.
+Under `queue::fake()`, check `assert_action_queued::<A>()` and `assert_bulk_batch(n)`. A job of a bulk action holds at most 100 records, and a record or collection run is one job. `queued_run` returns the jobs and the completion callback, for `app.job` and `app.callback(...).finally()`.
 
-Change access between dispatch and execution to test reauthorization. Jobs restore panel and tenant context. Without a fake, the synchronous test queue runs everything during the request; inspect records and the completion notification.
+Change the user's access between the dispatch and the run to test that the job authorizes again. Jobs restore the panel's and the tenant's context. Without a fake, the test's synchronous queue runs everything during the request; check the records and the completion notification.
 
 ## Validate an action's input without running it
 
-Send `precognition: true` and `precognition-validate-only`. Valid input returns `204`, invalid input `422`; neither runs the action.
+Send `precognition: true` and `precognition-validate-only`. Valid input answers `204` and invalid input `422`, and neither runs the action.
 
 ## Open an action from a link
 
-Build `action_url::<A>(&key)` inside panel scope. Visit it and reload `actionModal` to inspect the modal. Denied actions and actions without a modal open none.
+Build `action_url::<A>(&key)` inside the panel's scope. Visit it, then reload `actionModal` to read the modal. A denied action and an action without a modal open none.
 
 ## Run one action in several panels
 
-Select each panel before calling the action helper. Its access, locale and registration apply. A panel that does not register the action returns `404`.
+Select each panel before the action's helper; its access, locale and registration apply. A panel that doesn't register the action answers `404`.
 
 ## See also
 

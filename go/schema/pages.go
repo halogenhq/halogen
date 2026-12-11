@@ -263,6 +263,9 @@ type AuthSetUpRequiredMultiFactorAuthenticationProps struct {
 type DashboardProps struct {
 	SharedProps
 
+	// ActionStates is what each action in the page's header is for the user, by name: the header hides an
+	// action without a state, and shows a disabled one with its tooltip.
+	ActionStates map[string]RecordActionState `json:"actionStates,omitzero"`
 	// Dashboard is the dashboard, with the widgets and header actions that the user may see.
 	Dashboard Nullable[Dashboard] `json:"dashboard,omitzero"`
 	// FilterErrors is the errors of the filters' values that their rules refuse, by field.
@@ -316,6 +319,9 @@ type HostPageProps struct {
 	Props jsontext.Value `json:"props"`
 	// HeaderActions is the actions in the page's header that the user may see.
 	HeaderActions []ActionItem `json:"headerActions"`
+	// ActionStates is what each action in the page's header is for the user, by name: the header hides an
+	// action without a state, and shows a disabled one with its tooltip.
+	ActionStates map[string]RecordActionState `json:"actionStates,omitzero"`
 }
 
 // MultiFactorAuthenticationProviderState is a provider of the host's or a plugin's own, such as
@@ -391,6 +397,9 @@ type NewAccessTokenOptions struct {
 type PagesShowProps struct {
 	SharedProps
 
+	// ActionStates is what each action in the page's header is for the user, by name: the header hides an
+	// action without a state, and shows a disabled one with its tooltip.
+	ActionStates map[string]RecordActionState `json:"actionStates,omitzero"`
 	// AIAccess is the user's AI access, which the form's `AiAccess` component shows, when it places
 	// one.
 	AIAccess Nullable[AIAccessState] `json:"aiAccess,omitzero"`

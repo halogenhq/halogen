@@ -35,9 +35,10 @@ use crate::resource::Resource;
 use crate::schema::{self, ActionItem, names};
 use crate::widgets::WidgetConfiguration;
 
-/// The panel's own paths besides its login pages', whose slugs the panel sets, which a resource's or a
-/// page's routes would collide with.
-pub(crate) const RESERVED_SLUGS: [&str; 15] = [
+/// The first segments of the panel's own paths besides its login pages', whose slugs the panel sets.
+/// A fixed segment beats a resource's or a page's `/{slug}` whatever the method, so a slug among them
+/// would answer the panel's route, or a `405` for another method.
+pub(crate) const RESERVED_SLUGS: [&str; 22] = [
     "logout",
     "auth",
     "email-change",
@@ -45,6 +46,7 @@ pub(crate) const RESERVED_SLUGS: [&str; 15] = [
     "uploads",
     "verify-email",
     "password",
+    "confirm-password",
     "database-notifications",
     "multi-factor-authentication",
     "queued-runs",
@@ -53,6 +55,12 @@ pub(crate) const RESERVED_SLUGS: [&str; 15] = [
     "oauth",
     "access-tokens",
     "ai-clients",
+    "locale",
+    "broadcasting",
+    "user-menu",
+    "tenant-menu",
+    "csp-reports",
+    "ready",
 ];
 
 /// What the panel's builder found as it added each resource, page, dashboard and item.
@@ -1000,23 +1008,9 @@ fn module_owner(module: &AssetModule) -> String {
 /// Whether `resource`, a resource of the panel's users `U`, offers
 /// [`ImpersonateAction`](crate::action::ImpersonateAction) in its rows or its record pages' headers,
 /// whose run needs the panel's impersonation. The action runs on the users' records alone, so no other
-/// resource can offer it.
+/// resource can offer it, and it is found by its type, so a host's own action of its name passes.
 fn impersonates<U: 'static>(resource: &dyn Resource<U>) -> bool {
-    use crate::action::{ActionName, ImpersonateAction};
-
-    if resource.identity().model() != std::any::TypeId::of::<U>() {
-        return false;
-    }
-    let headers = resource.schema().page_headers();
-    [
-        &resource.schema().declared().table.record_actions,
-        &headers.edit,
-        &headers.view,
-    ]
-    .into_iter()
-    .flatten()
-    .flat_map(ActionItem::actions)
-    .any(|action| action.name == ImpersonateAction::NAME)
+    resource.identity().model() == std::any::TypeId::of::<U>() && resource.schema().offers_impersonation()
 }
 
 /// Whether anyone may download the files of the disk `name` from their URLs: a local disk marked
@@ -1287,6 +1281,30 @@ mod tests {
             ]
         );
         assert!(checks.slug_problems(&["login"]).is_empty());
+    }
+
+    #[test]
+    fn a_slug_of_the_password_confirmation_page_is_a_problem() {
+        let checks = slugs(&[("ConfirmPasswordPage", "confirm-password")]);
+        assert_eq!(
+            checks.slug_problems(&["login"]),
+            [
+                "ConfirmPasswordPage's slug `confirm-password` is one of the panel's own paths, whose routes would \
+                 shadow it: give it another"
+            ]
+        );
+    }
+
+    #[test]
+    fn the_panels_own_paths_hold_the_password_confirmation_pages() {
+        let segment = crate::auth::confirmation::PATH.trim_start_matches('/');
+        assert!(RESERVED_SLUGS.contains(&segment), "{segment}");
+    }
+
+    #[test]
+    fn the_panels_own_paths_hold_the_content_security_policys_reports() {
+        let segment = crate::csp::REPORTS_PATH.trim_start_matches('/');
+        assert!(RESERVED_SLUGS.contains(&segment), "{segment}");
     }
 
     #[test]
