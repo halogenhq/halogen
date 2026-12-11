@@ -1,0 +1,544 @@
+package halogentest
+
+import (
+	"bytes"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
+	"io/fs"
+	"maps"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+	"go.laravel.com/webtest"
+)
+
+// language is the name under which a case accepts a difference of Go's on purpose.
+const language = "go"
+
+// HTTPCases is every case under a directory of conformance/http, by name: its path under the
+// directory without .json, such as "authentication/login".
+type HTTPCases struct {
+	cases map[string]*HTTPCase
+}
+
+// ReadHTTPCases reads every case under directory, conformance/http, and checks each one against the
+// format's case.schema.json there. It fails t when the directory can't be read, or a case isn't
+// JSON, isn't what the format describes, or accepts a difference without a note.
+func ReadHTTPCases(t testing.TB, directory string) *HTTPCases {
+	t.Helper()
+	format, err := compileCaseFormat(filepath.Join(directory, "case.schema.json"))
+	if err != nil {
+		t.Fatalf("the cases' format can't be read: %v", err)
+	}
+	cases := &HTTPCases{cases: map[string]*HTTPCase{}}
+	err = filepath.WalkDir(directory, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || filepath.Ext(path) != ".json" || entry.Name() == "case.schema.json" {
+			return err
+		}
+		relative, err := filepath.Rel(directory, path)
+		if err != nil {
+			return err
+		}
+		name := filepath.ToSlash(strings.TrimSuffix(relative, ".json"))
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		instance, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
+		if err != nil {
+			return fmt.Errorf("the case %s isn't JSON: %w", name, err)
+		}
+		if err := format.Validate(instance); err != nil {
+			return fmt.Errorf("the case %s isn't what case.schema.json describes: %w", name, err)
+		}
+		var c httpCase
+		if err := json.Unmarshal(data, &c); err != nil {
+			return fmt.Errorf("the case %s isn't one: %w", name, err)
+		}
+		for i, step := range c.Steps {
+			for _, accepted := range []*accepted{step.Response.Rust, step.Response.Go} {
+				if accepted != nil && strings.TrimSpace(accepted.Note) == "" {
+					return fmt.Errorf("the case %s, step %d, accepts a difference without a note", name, i+1)
+				}
+			}
+		}
+		cases.cases[name] = &HTTPCase{name: name, c: c}
+
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return cases
+}
+
+func compileCaseFormat(path string) (*jsonschema.Schema, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	id, _ := dig(doc, "$id").(string)
+	compiler := jsonschema.NewCompiler()
+	compiler.UseLoader(jsonschema.SchemeURLLoader{})
+	if err := compiler.AddResource(id, doc); err != nil {
+		return nil, err
+	}
+
+	return compiler.Compile(id)
+}
+
+// Names returns the cases' names, in order.
+func (c *HTTPCases) Names() []string {
+	return slices.Sorted(maps.Keys(c.cases))
+}
+
+// Case returns the case name, such as "authentication/login", and fails t when there's none.
+func (c *HTTPCases) Case(t testing.TB, name string) *HTTPCase {
+	t.Helper()
+	found, ok := c.cases[name]
+	if !ok {
+		t.Fatalf("there's no HTTP case %s: %v", name, c.Names())
+	}
+
+	return found
+}
+
+// HTTPCase is one HTTP conformance case, which [ReadHTTPCases] reads.
+type HTTPCase struct {
+	name string
+	c    httpCase
+}
+
+// Description returns what the case shows.
+func (c *HTTPCase) Description() string {
+	return c.c.Description
+}
+
+// Persona returns the persona that the case acts as, such as "editor", or "" for a guest.
+func (c *HTTPCase) Persona() string {
+	return c.c.Persona
+}
+
+// ActAs returns a browser that sends its requests as the seeded staff member who first took the
+// persona's role, such as through a context that names the user:
+//
+//	func(browser *webtest.Client, persona string) *webtest.Client {
+//		user := staff[persona]
+//		return browser.WithContext(func(ctx context.Context) context.Context {
+//			return auth.WithUser(ctx, user)
+//		})
+//	}
+type ActAs func(browser *webtest.Client, persona string) *webtest.Client
+
+// Run sends each step's request in turn, as the step's persona or the case's, through a browser of
+// that persona's own that client opens and actAs logs in, and fails t at the first step whose
+// response differs from the one the step expects, naming the case, the step and each difference. A
+// step sends the cookies of its persona's step before it, and every page's props, flash and errors
+// are checked against the contract on the way.
+func (c *HTTPCase) Run(t testing.TB, client *webtest.Client, actAs ActAs) {
+	t.Helper()
+	browsers := map[string]*webtest.Client{}
+	version := ""
+	for i, step := range c.c.Steps {
+		at := fmt.Sprintf("the case %s, step %d", c.name, i+1)
+		persona := cmpOr(step.Request.Persona, c.c.Persona)
+		browser, ok := browsers[persona]
+		if !ok {
+			browser = client.NewBrowser()
+			if persona != "" {
+				browser = actAs(browser, persona)
+			}
+			browsers[persona] = browser
+		}
+		request, err := step.Request.build(version)
+		if err != nil {
+			t.Fatalf("%s: %v", at, err)
+		}
+		if !step.Request.FollowRedirects {
+			browser = browser.WithoutRedirects()
+		}
+		response := browser.Do(request)
+		expected, err := step.Response.expected()
+		if err != nil {
+			t.Fatalf("%s: %v", at, err)
+		}
+		problems, pageVersion := expected.check(&step.Request, response)
+		if len(problems) > 0 {
+			t.Fatalf("%s (%s):\n  %s", at, c.c.Description, strings.Join(problems, "\n  "))
+		}
+		version = cmpOr(pageVersion, version)
+	}
+}
+
+func cmpOr(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+
+	return ""
+}
+
+type httpCase struct {
+	Schema      string `json:"$schema"`
+	Description string `json:"description"`
+	Persona     string `json:"persona"`
+	Steps       []step `json:"steps"`
+}
+
+type step struct {
+	Request  request  `json:"request"`
+	Response expected `json:"response"`
+}
+
+type request struct {
+	Method string `json:"method"`
+	Path   string `json:"path"`
+	// Persona is who sends the request instead of the case's persona.
+	Persona string            `json:"persona"`
+	Query   map[string]any    `json:"query"`
+	Headers map[string]string `json:"headers"`
+	// From is the page the request is sent from, its Referer, where a redirect back leads.
+	From  string          `json:"from"`
+	JSON  jsontext.Value  `json:"json"`
+	Form  map[string]any  `json:"form"`
+	Files map[string]file `json:"files"`
+	// Inertia is whether the request is an Inertia visit, as the renderer sends it.
+	Inertia bool `json:"inertia"`
+	// Version is the asset version that an Inertia visit sends, instead of the last page's.
+	Version         string   `json:"version"`
+	Partial         *partial `json:"partial"`
+	FollowRedirects bool     `json:"followRedirects"`
+}
+
+type partial struct {
+	Component string   `json:"component"`
+	Only      []string `json:"only"`
+	Except    []string `json:"except"`
+}
+
+// file is a file that a request uploads: a PNG image of the size given, or text.
+type file struct {
+	Name    string `json:"name"`
+	Width   int    `json:"width"`
+	Height  int    `json:"height"`
+	Content string `json:"content"`
+}
+
+// text writes a value of a query string or a form as text.
+func text(value any) string {
+	if s, ok := value.(string); ok {
+		return s
+	}
+
+	return encode(value)
+}
+
+// build returns the step's request, and its Inertia headers with version, the asset version of the
+// case's last page.
+func (r *request) build(version string) (*http.Request, error) {
+	target := r.Path
+	if len(r.Query) > 0 {
+		query := url.Values{}
+		for key, value := range r.Query {
+			query.Set(key, text(value))
+		}
+		target += "?" + query.Encode()
+	}
+	var body bytes.Buffer
+	contentType := ""
+	switch {
+	case r.JSON != nil:
+		body.Write(r.JSON)
+		contentType = "application/json"
+	case len(r.Files) > 0:
+		form := multipart.NewWriter(&body)
+		for _, key := range slices.Sorted(maps.Keys(r.Form)) {
+			if err := form.WriteField(key, text(r.Form[key])); err != nil {
+				return nil, err
+			}
+		}
+		for _, field := range slices.Sorted(maps.Keys(r.Files)) {
+			upload := r.Files[field]
+			content := []byte(upload.Content)
+			if upload.Width > 0 {
+				content = webtest.FakeImage(field, upload.Name, upload.Width, upload.Height).Content
+			}
+			part, err := form.CreateFormFile(field, upload.Name)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := part.Write(content); err != nil {
+				return nil, err
+			}
+		}
+		if err := form.Close(); err != nil {
+			return nil, err
+		}
+		contentType = form.FormDataContentType()
+	case r.Form != nil:
+		values := url.Values{}
+		for key, value := range r.Form {
+			values.Set(key, text(value))
+		}
+		body.WriteString(values.Encode())
+		contentType = "application/x-www-form-urlencoded"
+	}
+	request := httptest.NewRequest(r.Method, target, &body)
+	if contentType != "" {
+		request.Header.Set("Content-Type", contentType)
+	}
+	if r.JSON != nil {
+		request.Header.Set("Accept", "application/json")
+	}
+	if r.From != "" {
+		request.Header.Set("Referer", r.From)
+	}
+	if r.Inertia || r.Partial != nil {
+		request.Header.Set("X-Inertia", "true")
+		request.Header.Set("X-Requested-With", "XMLHttpRequest")
+		request.Header.Set("Accept", "text/html, application/xhtml+xml")
+		if r.Method == http.MethodGet {
+			sent := cmpOr(r.Version, version)
+			if sent == "" {
+				return nil, fmt.Errorf("an Inertia visit before any page: start the case with a full visit")
+			}
+			request.Header.Set("X-Inertia-Version", sent)
+		}
+	}
+	if r.Partial != nil {
+		request.Header.Set("X-Inertia-Partial-Component", r.Partial.Component)
+		if len(r.Partial.Only) > 0 {
+			request.Header.Set("X-Inertia-Partial-Data", strings.Join(r.Partial.Only, ","))
+		}
+		if len(r.Partial.Except) > 0 {
+			request.Header.Set("X-Inertia-Partial-Except", strings.Join(r.Partial.Except, ","))
+		}
+	}
+	for name, value := range r.Headers {
+		request.Header.Set(name, value)
+	}
+
+	return request, nil
+}
+
+// expected is the response that a step expects, with the differences that each language's may
+// have, accepted on purpose.
+type expected struct {
+	Status    int            `json:"status"`
+	Headers   map[string]any `json:"headers,omitzero"`
+	Redirect  *string        `json:"redirect,omitzero"`
+	Component *string        `json:"component,omitzero"`
+	Props     jsontext.Value `json:"props,omitzero"`
+	Flash     jsontext.Value `json:"flash,omitzero"`
+	Errors    jsontext.Value `json:"errors,omitzero"`
+	JSON      jsontext.Value `json:"json,omitzero"`
+	Rust      *accepted      `json:"rust,omitzero"`
+	Go        *accepted      `json:"go,omitzero"`
+}
+
+// accepted is a language's accepted difference: the values that replace the shared response's, by
+// JSON pointer, and why.
+type accepted struct {
+	Replace map[string]jsontext.Value `json:"replace"`
+	Note    string                    `json:"note"`
+}
+
+// expected returns the response that Go gives: the shared one, with its accepted differences.
+func (e expected) expected() (expected, error) {
+	if e.Go == nil {
+		return e, nil
+	}
+	shared := e
+	shared.Rust, shared.Go = nil, nil
+	data, err := json.Marshal(shared)
+	if err != nil {
+		return e, err
+	}
+	response, err := decode(data)
+	if err != nil {
+		return e, err
+	}
+	for _, at := range slices.Sorted(maps.Keys(e.Go.Replace)) {
+		value, err := decode(e.Go.Replace[at])
+		if err != nil {
+			return e, err
+		}
+		if err := replace(response, at, value); err != nil {
+			return e, fmt.Errorf("the accepted difference at %s: %w", at, err)
+		}
+	}
+	var replaced expected
+	if err := json.Unmarshal([]byte(encode(response)), &replaced); err != nil {
+		return e, fmt.Errorf("an accepted difference changes the response's shape: %w", err)
+	}
+
+	return replaced, nil
+}
+
+// page is the Inertia page that a response carries.
+type page struct {
+	Component string                    `json:"component"`
+	Props     map[string]jsontext.Value `json:"props"`
+	Version   string                    `json:"version"`
+	Flash     jsontext.Value            `json:"flash"`
+}
+
+// pageScript matches the script element that holds a full visit's page, which the Inertia client
+// finds by its data-page attribute.
+var pageScript = regexp.MustCompile(`(?is)<script\s(?:[^>]*\s)?data-page(?:[\s=][^>]*)?>(.*?)</script>`)
+
+// check returns what's wrong with response, and the asset version of the page that it holds.
+func (e expected) check(r *request, response *webtest.Response) ([]string, string) {
+	var problems []string
+	if response.Status != e.Status {
+		if location := response.Header.Get("Location"); location != "" {
+			return []string{fmt.Sprintf("the status is %d, not %d, a redirect to %s", response.Status, e.Status, location)}, ""
+		}
+		body := response.Body
+		if len(body) > 600 {
+			body = body[:600]
+		}
+		return []string{fmt.Sprintf("the status is %d, not %d: %s", response.Status, e.Status, body)}, ""
+	}
+	for _, name := range slices.Sorted(maps.Keys(e.Headers)) {
+		want := e.Headers[name]
+		values, present := response.Header[http.CanonicalHeaderKey(name)]
+		switch {
+		case want == nil && !present:
+		case want == nil:
+			problems = append(problems, fmt.Sprintf("the header %s is %s, not absent", name, strings.Join(values, ", ")))
+		case !present:
+			problems = append(problems, fmt.Sprintf("the header %s is missing", name))
+		default:
+			match(want, response.Header.Get(name), name, &problems)
+		}
+	}
+	if e.Redirect != nil {
+		location := response.Header.Get("Location")
+		relative := location
+		if parsed, err := url.Parse(location); err == nil && parsed.IsAbs() {
+			relative = parsed.RequestURI()
+		}
+		if relative != *e.Redirect && location != *e.Redirect {
+			problems = append(problems, fmt.Sprintf("the redirect is to %q, not %q", location, *e.Redirect))
+		}
+	}
+	if e.JSON != nil {
+		want, _ := decode(e.JSON)
+		body, err := decode([]byte(response.Body))
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("the body isn't JSON: %s", response.Body))
+		} else {
+			match(want, body, "json", &problems)
+		}
+	}
+	isPage := response.Header.Get("X-Inertia") == "true" || e.Component != nil
+	if !isPage || response.Status >= 300 && response.Status < 400 {
+		return problems, ""
+	}
+	p, err := readPage(response)
+	if err != nil {
+		return append(problems, err.Error()), ""
+	}
+	if e.Component != nil && p.Component != *e.Component {
+		problems = append(problems, fmt.Sprintf("the component is %s, not %s", p.Component, *e.Component))
+	}
+	problems = append(problems, checkPage(p, r.Partial != nil)...)
+	errors := p.Props["errors"]
+	delete(p.Props, "errors")
+	if errors == nil {
+		errors = jsontext.Value("{}")
+	}
+	for _, part := range []struct {
+		name   string
+		want   jsontext.Value
+		actual any
+	}{
+		{"props", e.Props, p.Props},
+		{"flash", e.Flash, p.Flash},
+		{"errors", e.Errors, errors},
+	} {
+		if part.want == nil {
+			continue
+		}
+		want, _ := decode(part.want)
+		actual, err := decode([]byte(encode(part.actual)))
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("the page's %s aren't JSON: %v", part.name, err))
+			continue
+		}
+		if actual == nil && part.name == "flash" {
+			actual = map[string]any{}
+		}
+		match(want, actual, part.name, &problems)
+	}
+
+	return problems, p.Version
+}
+
+// readPage returns the Inertia page of a response: the JSON body of an Inertia visit, or the page in
+// a full visit's HTML.
+func readPage(response *webtest.Response) (*page, error) {
+	body := response.Body
+	if response.Header.Get("X-Inertia") == "" {
+		found := pageScript.FindStringSubmatch(body)
+		if found == nil {
+			return nil, fmt.Errorf("the response isn't an Inertia page")
+		}
+		body = found[1]
+	}
+	var p page
+	if err := json.Unmarshal([]byte(body), &p); err != nil {
+		return nil, fmt.Errorf("the response's Inertia page isn't JSON: %w", err)
+	}
+	if p.Props == nil {
+		p.Props = map[string]jsontext.Value{}
+	}
+
+	return &p, nil
+}
+
+// checkPage validates a page's props, flash and errors against the contract.
+func checkPage(p *page, isPartial bool) []string {
+	var problems []string
+	props, err := json.Marshal(p.Props, json.Deterministic(true))
+	if err != nil {
+		return []string{err.Error()}
+	}
+	validate := ValidatePage
+	if isPartial {
+		validate = ValidatePartialPage
+	}
+	if err := validate(p.Component, props); err != nil {
+		problems = append(problems, fmt.Sprintf("the props of the page %s: %v", p.Component, err))
+	}
+	if p.Flash != nil && string(p.Flash) != "null" {
+		if err := Validate(DefinitionFlash, p.Flash); err != nil {
+			problems = append(problems, fmt.Sprintf("the flash of the page %s: %v", p.Component, err))
+		}
+	}
+	if errors, ok := p.Props["errors"]; ok {
+		if err := Validate(DefinitionValidationErrors, errors); err != nil {
+			problems = append(problems, fmt.Sprintf("the errors of the page %s: %v", p.Component, err))
+		}
+	}
+
+	return problems
+}
