@@ -8,7 +8,7 @@ use serde_json::json;
 
 use super::publications::title;
 use super::staff::member;
-use super::{at, message_id};
+use super::{at, ulid_at};
 use crate::admin::plugins::redirects::RedirectsConfig;
 use crate::models::{
     Category, Comment, CommentStatus, DiscussionMessage, Post, Publication, Redirect, RedirectStatus, Role, SavedView,
@@ -497,7 +497,7 @@ async fn message(
     created_at: Timestamp,
 ) -> laravel::Result<DiscussionMessage> {
     create!(DiscussionMessage {
-        id: message_id(created_at),
+        id: ulid_at(created_at)?,
         user_id: Some(author.id),
         panel: "/admin",
         context_type: "posts",

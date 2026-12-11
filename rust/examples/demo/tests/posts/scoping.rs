@@ -307,6 +307,21 @@ async fn before_hooks_halt_the_write(app: Application) -> laravel::Result<()> {
     app.assert_database_missing("posts", json!({ "title": "One too many" }))
         .await;
 
+    // The cap holds writers alone: an editor's drafts are the magazine's own.
+    Post::factory()
+        .for_(Post::user, &editor)
+        .count(PostResource::MAX_DRAFTS as usize)
+        .recycle(&forge)
+        .create()
+        .await?;
+    app.halogen()
+        .tenant(&forge)
+        .store::<PostResource>(new_post(&editor, "One more"))
+        .acting_as_staff(&editor)
+        .from("/admin/forge/posts/create")
+        .await
+        .assert_redirect_contains("/edit");
+
     // Writers can't change a published post; an editor can.
     let published = create!(Post::factory().published() { user: &author, title: "Out" })
         .recycle(&forge)

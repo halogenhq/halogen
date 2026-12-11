@@ -240,8 +240,10 @@ jobs:
       - name: Package halogen against the local halogen-schema and halogen-macros
         # Packaging the crates in one call verifies halogen against this halogen-schema and
         # halogen-macros, not the ones on crates.io, which may be older releases of the same version
-        # (0.0.1 there only reserves the names). Publish them in this order.
-        run: cargo package -p halogen-schema -p halogen-macros -p halogen --locked --features laravel-rust/database-postgres
+        # (0.0.1 there only reserves the names). Publish them in this order. halogen holds the catalog's copy that the
+        # frontend job built from this commit's sources, which differs from the committed one until the build workflow
+        # commits it after the merge, so the package takes the working tree as it stands.
+        run: cargo package -p halogen-schema -p halogen-macros -p halogen --locked --allow-dirty --features laravel-rust/database-postgres
         if: matrix.laravel == 'latest'
 
   # The demo's whole suite and an E2E smoke on every production target (D16), at each vendor's oldest and newest

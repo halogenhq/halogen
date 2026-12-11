@@ -263,12 +263,12 @@ pub(super) enum Numeric {
 
 impl ValidationRule for Numeric {
     async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
-        let valid = match (self, field.value) {
+        let valid = match (self, field.value.map(|value| (value.as_number(), value.as_str()))) {
             (_, None) => true,
-            (Self::Decimal, Some(InputValue::Number(number))) => number.as_f64().is_some(),
-            (Self::Integer, Some(InputValue::Number(number))) => number.as_i64().is_some() || number.as_u64().is_some(),
-            (Self::Decimal, Some(InputValue::String(text))) => text.trim().parse::<f64>().is_ok_and(f64::is_finite),
-            (Self::Integer, Some(InputValue::String(text))) => text.trim().parse::<i128>().is_ok(),
+            (Self::Decimal, Some((Some(number), _))) => number.as_f64().is_some(),
+            (Self::Integer, Some((Some(number), _))) => number.as_i64().is_some() || number.as_u64().is_some(),
+            (Self::Decimal, Some((_, Some(text)))) => text.trim().parse::<f64>().is_ok_and(f64::is_finite),
+            (Self::Integer, Some((_, Some(text)))) => text.trim().parse::<i128>().is_ok(),
             _ => false,
         };
         match (valid, self) {
@@ -291,10 +291,11 @@ pub(crate) enum IpVersion {
 
 impl ValidationRule for IpVersion {
     async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
-        let valid = match (self, field.value) {
-            (_, None | Some(InputValue::Null)) => true,
-            (Self::V4, Some(InputValue::String(text))) => text.parse::<std::net::Ipv4Addr>().is_ok(),
-            (Self::V6, Some(InputValue::String(text))) => text.parse::<std::net::Ipv6Addr>().is_ok(),
+        let text = field.value.filter(|value| !value.is_null()).map(InputValue::as_str);
+        let valid = match (self, text) {
+            (_, None) => true,
+            (Self::V4, Some(Some(text))) => text.parse::<std::net::Ipv4Addr>().is_ok(),
+            (Self::V6, Some(Some(text))) => text.parse::<std::net::Ipv6Addr>().is_ok(),
             _ => false,
         };
         match (valid, self) {
@@ -316,10 +317,10 @@ struct OneOfOptions {
 
 impl OneOfOptions {
     fn is_option(&self, value: &InputValue) -> bool {
-        let text = match value {
-            InputValue::String(text) => text.clone(),
-            InputValue::Number(number) => number.to_string(),
-            InputValue::Bool(boolean) => boolean.to_string(),
+        let text = match (value.as_str(), value.as_number(), value.as_bool()) {
+            (Some(text), _, _) => text.to_owned(),
+            (_, Some(number), _) => number.to_string(),
+            (_, _, Some(boolean)) => boolean.to_string(),
             _ => return false,
         };
         self.values.contains(&text)
@@ -328,10 +329,12 @@ impl OneOfOptions {
 
 impl ValidationRule for OneOfOptions {
     async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
-        let valid = match field.value {
-            None | Some(InputValue::Null) => true,
-            Some(InputValue::Array(items)) if self.list => items.iter().all(|item| self.is_option(item)),
-            Some(value) => !self.list && self.is_option(value),
+        let valid = match field.value.filter(|value| !value.is_null()) {
+            None => true,
+            Some(value) => match value.as_array() {
+                Some(items) if self.list => items.iter().all(|item| self.is_option(item)),
+                _ => !self.list && self.is_option(value),
+            },
         };
         if valid {
             Ok(())

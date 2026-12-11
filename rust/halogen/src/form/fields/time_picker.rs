@@ -164,10 +164,11 @@ struct TimeBound(Limit);
 
 impl ValidationRule for TimeBound {
     async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
-        let Some(time) = field.value.and_then(|value| match value {
-            InputValue::String(text) => text.parse::<civil::Time>().ok(),
-            _ => None,
-        }) else {
+        let Some(time) = field
+            .value
+            .and_then(InputValue::as_str)
+            .and_then(|text| text.parse::<civil::Time>().ok())
+        else {
             return Ok(());
         };
         match self.0 {

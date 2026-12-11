@@ -1897,6 +1897,7 @@ dependencies = [
  "tower-http 0.7.1",
  "tracing",
  "trybuild",
+ "ulid 3.0.0",
  "uuid",
  "webauthn-rs",
  "yrs",
@@ -1923,6 +1924,7 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "ulid 3.0.0",
  "yrs",
 ]
 
@@ -2832,7 +2834,7 @@ dependencies = [
  "tracing-appender",
  "tracing-log",
  "tracing-subscriber",
- "ulid",
+ "ulid 1.2.1",
  "url",
  "uuid",
 ]
@@ -2950,7 +2952,7 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
- "ulid",
+ "ulid 1.2.1",
  "url",
  "uuid",
  "zeroize",
@@ -2993,7 +2995,7 @@ dependencies = [
  "tokio-postgres-rustls",
  "tokio-rustls",
  "tracing",
- "ulid",
+ "ulid 1.2.1",
  "url",
  "uuid",
  "webpki-roots",
@@ -3112,7 +3114,7 @@ dependencies = [
  "tower",
  "tower-http 0.7.1",
  "tracing",
- "ulid",
+ "ulid 1.2.1",
  "url",
  "uuid",
 ]
@@ -3321,7 +3323,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "tokio",
- "ulid",
+ "ulid 1.2.1",
  "uuid",
 ]
 
@@ -5816,6 +5818,15 @@ checksum = "470dbf6591da1b39d43c14523b2b469c86879a53e8b758c8e090a470fe7b1fbe"
 dependencies = [
  "rand 0.9.5",
  "serde",
+ "web-time",
+]
+
+[[package]]
+name = "ulid"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "947dde63b6d514cc5e044edad4e0ca7261afd1099d16c83d942cb2b2f348689c"
+dependencies = [
  "web-time",
 ]
 

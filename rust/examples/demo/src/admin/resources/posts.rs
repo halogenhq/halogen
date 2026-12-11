@@ -133,7 +133,11 @@ impl PostResource {
         }
     }
 
+    /// A writer starts no draft past their `MAX_DRAFTS`; the editors' drafts are the magazine's own.
     async fn before_create(user: &User) -> laravel::Result<()> {
+        if !user.role.is_writer() {
+            return Ok(());
+        }
         let drafts = Post::query()
             .filter(Post::user_id.eq(user.id))
             .filter(Post::published.eq(false))

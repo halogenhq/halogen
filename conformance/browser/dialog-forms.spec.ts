@@ -62,8 +62,15 @@ test("a custom block's dialog applies into the editor without leaving the page",
     const dialog = page.getByRole('dialog', { name: 'Meetup card' });
     await expect(dialog.getByRole('button', { name: 'Apply' })).toBeVisible();
     expect(await nestedForms(page), 'the block form sits outside the page form').toBe(0);
+    await dialog.getByRole('combobox', { name: 'Meetup' }).click();
+    await page.getByRole('option').first().click();
     await dialog.getByRole('button', { name: 'Apply' }).click();
 
+    await expect(dialog, 'applying closes the dialog').toHaveCount(0);
+    await expect(
+        page.getByRole('textbox', { name: 'Content' }).getByRole('button', { name: 'Edit the Meetup card' }),
+        'the card is in the editor',
+    ).toBeVisible();
     await expect(page, 'applying never submits the page form').toHaveURL('/admin/forge/posts/create');
     await expect(page.getByLabel('Title', { exact: true })).toHaveValue(title);
 });

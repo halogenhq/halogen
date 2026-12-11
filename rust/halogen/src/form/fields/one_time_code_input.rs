@@ -97,14 +97,9 @@ struct Digits(usize);
 
 impl ValidationRule for Digits {
     async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
-        match field.value {
-            None => Ok(()),
-            Some(InputValue::String(text)) if text.is_empty() => Ok(()),
-            Some(InputValue::String(text))
-                if text.len() == self.0 && text.bytes().all(|byte| byte.is_ascii_digit()) =>
-            {
-                Ok(())
-            }
+        match field.value.map(InputValue::as_str) {
+            None | Some(Some("")) => Ok(()),
+            Some(Some(text)) if text.len() == self.0 && text.bytes().all(|byte| byte.is_ascii_digit()) => Ok(()),
             _ => Err(field.reject(Message::new(format!("The :attribute field must be {} digits.", self.0)))),
         }
     }
