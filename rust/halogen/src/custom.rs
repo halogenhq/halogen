@@ -1109,7 +1109,12 @@ mod tests {
 
     #[test]
     fn a_custom_field_is_live_as_a_built_in_is() {
-        let picker = <Picker as CustomField>::new(Post::BODY, PickerProps { zoom: 12 }).live_on_blur();
+        async fn keep(_: &mut crate::form::FormState<Post>, _: &()) -> laravel::Result<()> {
+            Ok(())
+        }
+        let picker = <Picker as CustomField>::new(Post::BODY, PickerProps { zoom: 12 })
+            .live_on_blur()
+            .after_state_updated(keep);
         let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&picker)).unwrap();
         assert_eq!(schema["live"], json!({ "onBlur": true }));
     }
