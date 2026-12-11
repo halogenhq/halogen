@@ -77,10 +77,15 @@ pub trait Entry<M>: Send + Sync {
     /// `http`, `https`, `mailto` or `tel`.
     fn url(&self, record: &M) -> Option<String>;
 
-    /// The action beside the entry's value on `record`, if it has one.
-    fn suffix_action(&self, record: &M) -> Option<SuffixAction> {
-        let _ = record;
-        None
+    /// The action beside the entry's value on `record` for `user`, if it has one: a URL action that
+    /// its `visible_for` ability hides from the user has no state.
+    fn suffix_action<'a>(
+        &'a self,
+        user: &'a (dyn Any + Send + Sync),
+        record: &M,
+    ) -> BoxFuture<'a, Option<SuffixAction>> {
+        let _ = (user, record);
+        Box::pin(async { Ok(None) })
     }
 
     /// The relation that the entry shows, which the View page loads with the record: a relationship
@@ -146,7 +151,7 @@ enum Suffix<M> {
     /// An action of the resource, by name.
     Named(&'static str),
     /// A URL action, which the entry holds.
-    Url(UrlAction<M>),
+    Url(Box<UrlAction<M>>),
 }
 
 /// What every entry has: its name, label and placement, the pages, users and records that show it,
@@ -302,7 +307,7 @@ impl<M> EntryBase<M> {
             self.name,
             action.name
         );
-        self.suffix = Some(Suffix::Url(action));
+        self.suffix = Some(Suffix::Url(Box::new(action)));
     }
 
     /// Whether `operation`'s page leaves the entry out, through `hidden_on` or `visible_on`.
@@ -355,13 +360,28 @@ impl<M> EntryBase<M> {
             .filter(|url| is_safe_url(url))
     }
 
-    pub(crate) fn suffix_action(&self, record: &M) -> Option<SuffixAction> {
-        match self.suffix.as_ref()? {
-            Suffix::Named(name) => Some(SuffixAction::Named(name)),
-            Suffix::Url(action) => action
-                .on_record(record)
-                .map(|shown| SuffixAction::Shown(Box::new(shown))),
-        }
+    pub(crate) fn suffix_action<'a>(
+        &'a self,
+        user: &'a (dyn Any + Send + Sync),
+        record: &M,
+    ) -> BoxFuture<'a, Option<SuffixAction>> {
+        let (action, shown) = match &self.suffix {
+            None => return Box::pin(async { Ok(None) }),
+            Some(Suffix::Named(name)) => {
+                let name = *name;
+                return Box::pin(async move { Ok(Some(SuffixAction::Named(name))) });
+            }
+            Some(Suffix::Url(action)) => (action, action.on_record(record)),
+        };
+        Box::pin(async move {
+            let Some(mut shown) = shown else {
+                return Ok(None);
+            };
+            if !action.is_visible_for(user).await? {
+                shown.state = None;
+            }
+            Ok(Some(SuffixAction::Shown(Box::new(shown))))
+        })
     }
 
     pub(crate) fn to_schema(&self) -> schema::EntryBase {
@@ -620,8 +640,12 @@ macro_rules! entry_component {
                 $crate::entries::EntryKind::base(self).url(record)
             }
 
-            fn suffix_action(&self, record: &M) -> ::core::option::Option<$crate::entries::SuffixAction> {
-                $crate::entries::EntryKind::base(self).suffix_action(record)
+            fn suffix_action<'a>(
+                &'a self,
+                user: &'a (dyn ::std::any::Any + Send + Sync),
+                record: &M,
+            ) -> $crate::macro_support::BoxFuture<'a, ::core::option::Option<$crate::entries::SuffixAction>> {
+                $crate::entries::EntryKind::base(self).suffix_action(user, record)
             }
 
             fn relation(&self) -> ::core::option::Option<::std::any::TypeId> {

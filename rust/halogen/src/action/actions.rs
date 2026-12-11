@@ -10,7 +10,7 @@ use super::group::ActionGroup;
 use super::record::{Kind, RecordAction};
 use super::record_less::{RecordLessAction, ResourceAction};
 use super::relationships::Relationships;
-use super::url::UrlAction;
+use super::url::{ResourceUrlAction, UrlAction};
 use super::{Action, Definition};
 use crate::form::FileRules;
 use crate::panel_id::PanelKey;
@@ -177,6 +177,16 @@ impl<R: ModelResource> Actions<R> {
     /// As [`add`](Self::add) does.
     pub fn add_resource_action<A: ResourceAction<R>>(self) -> Self {
         self.add_record_less(RecordLessAction::resource::<A, R>())
+    }
+
+    /// Adds the URL action `action`, which opens a page on no record rather than running on the
+    /// server, such as the list's tab of the records that wait for the user.
+    ///
+    /// # Panics
+    ///
+    /// When the resource has an action of the same name, or when `action` has no URL.
+    pub fn add_resource_url(self, action: ResourceUrlAction<R>) -> Self {
+        self.add_record_less(RecordLessAction::url(action))
     }
 
     /// Adds the export that the resource's `fn export` configures, which downloads the records that
@@ -414,7 +424,7 @@ pub(super) fn assert_new<'a>(
         return;
     };
     assert!(other != source, "the {kind} `{id}` is added twice: add it once");
-    let advice = match [other, source].iter().any(|source| source.starts_with("UrlAction::")) {
+    let advice = match [other, source].iter().any(|source| source.contains("UrlAction::new(")) {
         true => "give the URL action another label, or declare another ID with `#[action(id = \"..\")]` on the other",
         false => "declare another for one of them with `#[action(id = \"..\")]`",
     };
@@ -469,7 +479,7 @@ pub(super) fn find_record_less<'a, U: Send + Sync + 'static>(
     name: &str,
 ) -> laravel::Result<&'a RecordLessAction<U>> {
     actions
-        .find(|action| action.name() == name && !action.is_builtin())
+        .find(|action| action.name() == name && action.runs_here())
         .ok_or_else(|| laravel::abort(404))
 }
 
