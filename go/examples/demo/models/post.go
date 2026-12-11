@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 
@@ -171,17 +172,39 @@ type Post struct {
 	Tags        []Tag        `json:"tags,omitzero" model:"belongs_to_many"`
 }
 
-// Creating keeps the new post's slug to its title.
-func (p *Post) Creating(context.Context) error {
+// Creating keeps the new post's slug to its title, and lets only an editor
+// give it a reviewer.
+func (p *Post) Creating(ctx context.Context) error {
 	p.Slug = Slug(p.Title)
+	if p.ReviewerID != nil {
+		return assignsReviewer(ctx)
+	}
 
 	return nil
 }
 
-// Updating keeps the post's slug to a new title.
-func (p *Post) Updating(_ context.Context, values db.Values) error {
+// Updating keeps the post's slug to a new title, and lets only an editor
+// choose or release its reviewer.
+func (p *Post) Updating(ctx context.Context, values db.Values) error {
 	if title, ok := values["title"].(string); ok {
 		values["slug"] = Slug(title)
+	}
+	if _, ok := values["reviewer_id"]; ok {
+		return assignsReviewer(ctx)
+	}
+
+	return nil
+}
+
+// assignsReviewer refuses a staff member who isn't an editor a post's
+// reviewer, on the form or the Reviews manager alike. The seed acts as no
+// one.
+func assignsReviewer(ctx context.Context) error {
+	if auth.ID(ctx) == "" {
+		return nil
+	}
+	if !auth.User[User](ctx).Role.CanEdit() {
+		return auth.Deny("An editor chooses the reviewer.")
 	}
 
 	return nil
