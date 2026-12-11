@@ -245,7 +245,7 @@
     {
       "page": "forms/relationship-select",
       "phase": "P70",
-      "reason": "Select has no QueryFunc, SearchableColumns, OptionLabelFunc, OptionsLimit, option forms or IgnoreRecord, and there is no TableSelect (T70.5)"
+      "reason": "Select has no CreateOptionFormWith and there is no TableSelect, which the halogen crate lacks too"
     },
     {
       "page": "forms/repeater",
@@ -274,8 +274,7 @@
     },
     {
       "page": "forms/tree-selects",
-      "phase": "P70",
-      "reason": "TreeSelect has no QueryFunc (T70.45)"
+      "phase": "P70"
     },
     {
       "page": "forms/validation",
