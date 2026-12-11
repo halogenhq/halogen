@@ -102,8 +102,8 @@ impl<U, P: PanelId> std::fmt::Debug for Panel<U, P> {
 }
 
 /// A panel whatever its ID type: what its handlers, pages, actions and jobs read of it, which
-/// [`Panel`] dereferences to, and which [`current`] finds for the code that doesn't know the panel's
-/// type.
+/// [`Panel`] dereferences to, and which the request's context finds for the code that doesn't
+/// know the panel's type.
 pub struct AnyPanel<U> {
     /// The panel's ID type, which [`Panel::id`] sets.
     pub(crate) id: PanelKey,

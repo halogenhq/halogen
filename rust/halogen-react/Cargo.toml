@@ -1,13 +1,13 @@
 [package]
 name = "halogen-react"
-description = "The React renderer of the Halogen admin panel."
+description = "React renderer for Halogen, open-source admin panels for Laravel Rust and Laravel Go."
 readme = "README.md"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-keywords.workspace = true
+keywords = ["admin-panel", "laravel", "react", "inertia", "renderer"]
 categories.workspace = true
 include = ["/src", "/dist", "/stubs", "/README.md", "/LICENSE.md"]
 

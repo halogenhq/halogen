@@ -1,7 +1,14 @@
 {
     "name": "@halogenhq/react",
     "version": "0.2.0",
-    "description": "The React renderer of the Halogen admin panel.",
+    "description": "React renderer for Halogen, open-source admin panels for Laravel Rust and Laravel Go.",
+    "keywords": [
+        "admin-panel",
+        "halogen",
+        "inertia",
+        "laravel",
+        "react"
+    ],
     "homepage": "https://github.com/halogenhq/halogen",
     "license": "MIT",
     "repository": {

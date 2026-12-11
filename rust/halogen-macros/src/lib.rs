@@ -1,4 +1,4 @@
-//! Procedural macros for Halogen. Use them through the `halogen` crate, as `#[halogen::resource]`.
+//! Procedural macros for Halogen's Rust edition. Use them through the `halogen` crate, as `#[halogen::resource]`.
 
 #![warn(missing_docs)]
 

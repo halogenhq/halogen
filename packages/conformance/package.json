@@ -1,7 +1,14 @@
 {
     "name": "@halogenhq/conformance",
     "version": "0.2.0",
-    "description": "The conformance suites of the Halogen admin panel's frontend: the schema corpus and the custom-element cases that a renderer passes, and the cases that a plugin runs over its own custom elements.",
+    "description": "Conformance suites for the renderers and plugins of Halogen, open-source admin panels for Laravel Rust and Laravel Go.",
+    "keywords": [
+        "admin-panel",
+        "conformance",
+        "halogen",
+        "laravel",
+        "testing"
+    ],
     "homepage": "https://github.com/halogenhq/halogen",
     "license": "MIT",
     "repository": {
