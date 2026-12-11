@@ -223,7 +223,7 @@ func (r *Resource[M, U]) WithoutVersionCheck() *Resource[M, U] {
 // wait for a commit. A write that needs a transaction of its own still runs
 // in one: a save that sends its record's version, a create or a save that
 // links records through a belongs-to-many field, and a save of a form that
-// FormLockedFunc locks.
+// FormLockedFunc locks or whose tree select leaves the record out.
 func (r *Resource[M, U]) WithoutDatabaseTransactions() *Resource[M, U] {
 	r.withoutTransactions = true
 

@@ -130,8 +130,10 @@ func (r *Resource[M, U]) store(req *web.Request) (any, error) {
 // with its row locked, and checks it again: when another save changed it
 // since, it writes nothing and fails with a *ConflictError, and when its
 // form is locked now, with the 409. A save that links records through a
-// belongs-to-many field runs in a transaction too, with its hooks and its
-// event, so that a link that fails saves nothing.
+// belongs-to-many field, or whose tree select leaves the record out, runs
+// in a transaction too, with its hooks and its event, so that a link that
+// fails saves nothing and the rows that the tree's check reads stay locked
+// until the save ends.
 func (r *Resource[M, U]) Update(req *web.Request, record any) error {
 	sent, ok, err := sentVersion(req)
 	if err != nil {
@@ -145,7 +147,7 @@ func (r *Resource[M, U]) Update(req *web.Request, record any) error {
 	_, precognitive := precognitionOf(req)
 	checked := ok && !r.withoutVersionCheck && !precognitive
 	locks := checked || r.formLocked != nil && !precognitive
-	if !locks && (precognitive || !r.links()) {
+	if !locks && (precognitive || !r.links() && !r.hasTree()) {
 		return r.update(req, record.(*M))
 	}
 
@@ -343,6 +345,12 @@ func (r *Resource[M, U]) links() bool {
 	return slices.ContainsFunc(r.inputs, func(input bind.Input) bool { return input.Link != nil })
 }
 
+// hasTree reports whether the form has a tree select that leaves the record
+// out, whose check reads the tree with its rows locked.
+func (r *Resource[M, U]) hasTree() bool {
+	return slices.ContainsFunc(r.inputs, func(input bind.Input) bool { return input.TreeNode != nil })
+}
+
 // link syncs record's belongs-to-many relationships to the keys that their
 // fields chose, and loads them again. It returns the change of each field
 // whose links it changed, for the write's event: the keys before, which
@@ -471,7 +479,11 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 		if field.Unique {
 			own = append(own, r.unique(req, field, record))
 		}
-		if rule := r.chosen(req, field, record); rule != nil {
+		rule, err := r.chosen(req, field, record)
+		if err != nil {
+			return written{}, err
+		}
+		if rule != nil {
 			own = append(own, rule)
 		}
 		for _, extra := range r.columnRules[column] {
@@ -782,18 +794,19 @@ func (r *Resource[M, U]) unique(ctx context.Context, field bind.Input, record *M
 // another field: one of the records that the related model's resource in
 // the panel lets the user reach, as the select's options are, or the value
 // that record holds, or else, in a panel without that resource, a record of
-// the related model.
-func (r *Resource[M, U]) chosen(ctx context.Context, field bind.Input, record *M) validation.Rule {
+// the related model. A tree select that leaves the record out refuses the
+// record and every record under it too.
+func (r *Resource[M, U]) chosen(ctx context.Context, field bind.Input, record *M) (validation.Rule, error) {
 	if field.Related == nil || field.Exists == nil {
-		return nil
+		return nil, nil
 	}
 	panel, ok := ctx.Value(panelKey{}).(requestPanel)
 	if !ok {
-		return field.Exists
+		return field.Exists, nil
 	}
 	related, ok := panel.resourceOf(field.Related)
 	if !ok {
-		return field.Exists
+		return field.Exists, nil
 	}
 	if field.Link != nil {
 		rule := chosenKeysRule{related: related, link: field.Link}
@@ -802,22 +815,33 @@ func (r *Resource[M, U]) chosen(ctx context.Context, field bind.Input, record *M
 				_ = json.Unmarshal(attributes[field.Field.Column], &rule.linked)
 			}
 		}
-		return rule
+		return rule, nil
 	}
 	rule := chosenRule{related: related}
 	if record != nil {
 		rule.stored = keyText(reflect.ValueOf(record).Elem().FieldByIndex(field.Field.Index))
+		if field.TreeNode != nil {
+			key, err := model.RouteKey(record, r.keyColumn)
+			if err != nil {
+				return nil, err
+			}
+			rule.tree, rule.record = field.TreeNode, keyText(reflect.ValueOf(key))
+		}
 	}
 
-	return rule
+	return rule, nil
 }
 
 // chosenRule is a relationship select's rule in a panel with the related
 // model's resource: the value is the one that the record holds, stored, or
-// a record of the resource's scope, for a user whom it lets list them.
+// a record of the resource's scope, for a user whom it lets list them. A
+// tree select that leaves the record out, whose key is record, reads the
+// tree through tree, and refuses the record and any record under it.
 type chosenRule struct {
 	related scopedResource
 	stored  string
+	tree    func(ctx context.Context, key any) (any, bool, error)
+	record  string
 }
 
 // Validate fails with the exists rule's message on a record that the user
@@ -836,11 +860,48 @@ func (c chosenRule) Validate(ctx context.Context, field validation.Field) error 
 			return err
 		}
 	}
+	if allowed && c.tree != nil {
+		nested, err := nestsUnder(ctx, c.tree, key, c.record)
+		if err != nil {
+			return err
+		}
+		allowed = !nested
+	}
 	if !allowed {
 		return &validation.Failure{Rule: "exists"}
 	}
 
 	return nil
+}
+
+// treeLimit is how far up a tree a save reads at most: as many records as a
+// tree select offers.
+const treeLimit = 1000
+
+// nestsUnder reports whether the record whose key is key is record, or sits
+// under it at any depth, reading up the tree from key through node, each
+// record with its row locked, so that a save that moves one of them at the
+// same time waits for the save's transaction, and two saves can't close a
+// loop between them.
+func nestsUnder(ctx context.Context, node func(ctx context.Context, key any) (any, bool, error), key any, record string) (bool, error) {
+	seen := map[string]bool{}
+	for key != nil && len(seen) < treeLimit {
+		text := keyText(reflect.ValueOf(key))
+		if text == record {
+			return true, nil
+		}
+		if text == "" || seen[text] {
+			return false, nil
+		}
+		seen[text] = true
+		parent, found, err := node(ctx, key)
+		if err != nil || !found {
+			return false, err
+		}
+		key = parent
+	}
+
+	return false, nil
 }
 
 // chosenKeysRule is a belongs-to-many field's rule in a panel with the

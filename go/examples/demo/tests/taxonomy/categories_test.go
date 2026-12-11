@@ -1,11 +1,12 @@
 // Package taxonomy tests the sections and tags of The Forge in Go: the
-// sections' names, which only the top-level ones keep to themselves, and
-// their accents.
+// sections' names, which only the top-level ones keep to themselves, their
+// tree, and their accents.
 package taxonomy
 
 import (
 	"testing"
 
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/halogentest"
@@ -34,7 +35,7 @@ func TestTheAccentIsAHexColor(t *testing.T) {
 	client := tests.New(t)
 	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
 
-	color := editor.Get("/admin/forge/categories").AssertOK().Prop[map[string]any]("resource.form.components.2")
+	color := editor.Get("/admin/forge/categories").AssertOK().Prop[map[string]any]("resource.form.components.3")
 	// The website theme's accents, which a section picks from.
 	if color["component"] != "ColorPicker" || color["name"] != "color" || color["swatches"].([]any)[0] != "#1d4ed8" {
 		t.Errorf("the accent's field is %v", color)
@@ -47,5 +48,80 @@ func TestTheAccentIsAHexColor(t *testing.T) {
 	guides, err := model.Query[models.Category]().WhereEq("slug", "guides").First(client.Context())
 	if err != nil || guides.Color == nil || *guides.Color != "#f59e0b" {
 		t.Errorf("the Guides section's accent is %v, %v", guides.Color, err)
+	}
+}
+
+// category returns The Forge's section with slug.
+func category(t *testing.T, client *laraveltest.Client, slug string) models.Category {
+	t.Helper()
+	ctx := client.Context()
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, err := model.Query[models.Category]().WhereEq("publication_id", forge.ID).WhereEq("slug", slug).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return found
+}
+
+func TestTheParentIsAnotherSectionInTheTreeWithoutTheOneBeingEdited(t *testing.T) {
+	client := tests.New(t)
+	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
+	news := category(t, client, "news")
+
+	for _, parent := range []int64{news.ID, 424242} {
+		editor.PatchJSON("/admin/forge/categories/news", map[string]any{"name": "News", "slug": "news", "parent_id": parent}).
+			AssertUnprocessable().
+			AssertInvalid("parent_id")
+	}
+	if news := category(t, client, "news"); news.ParentID != nil {
+		t.Errorf("News moved under %d", *news.ParentID)
+	}
+
+	parent := editor.Get("/admin/forge/categories").AssertOK().Prop[map[string]any]("resource.form.components.2")
+	if parent["component"] != "TreeSelect" || parent["name"] != "parent_id" || parent["relationship"].(map[string]any)["ignoreRecord"] != true {
+		t.Errorf("the parent's field is %v", parent)
+	}
+	options := editor.GetJSON("/admin/forge/categories/fields/parent_id/options?record=news").AssertOK().JSON[[]map[string]any]()
+	for _, option := range options {
+		if option["label"] == "News" {
+			t.Errorf("the tree offers News as its own parent: %v", options)
+		}
+	}
+	if len(options) == 0 {
+		t.Error("the tree offers no section")
+	}
+}
+
+func TestASectionNeverNestsUnderASectionOfItsOwn(t *testing.T) {
+	client := tests.New(t)
+	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
+	releases, opinion := category(t, client, "releases"), category(t, client, "opinion")
+	editor.PatchJSON("/admin/forge/categories/industry", map[string]any{"name": "Industry", "slug": "industry", "parent_id": releases.ID}).AssertFound()
+	industry := category(t, client, "industry")
+
+	// The server refuses a crafted save that names a section under the one
+	// it moves, however deep, which would close a loop out of the tree.
+	for _, below := range []int64{releases.ID, industry.ID} {
+		editor.PatchJSON("/admin/forge/categories/news", map[string]any{"name": "News", "slug": "news", "parent_id": below}).
+			AssertUnprocessable().
+			AssertInvalid("parent_id")
+	}
+	if news := category(t, client, "news"); news.ParentID != nil {
+		t.Errorf("News moved under %d", *news.ParentID)
+	}
+
+	// A section moves under any other, and one under it moves out from
+	// under it.
+	editor.PatchJSON("/admin/forge/categories/news", map[string]any{"name": "News", "slug": "news", "parent_id": opinion.ID}).AssertFound()
+	editor.PatchJSON("/admin/forge/categories/industry", map[string]any{"name": "Industry", "slug": "industry", "parent_id": nil}).AssertFound()
+	if news := category(t, client, "news"); news.ParentID == nil || *news.ParentID != opinion.ID {
+		t.Errorf("News sits under %v, not Opinion", news.ParentID)
+	}
+	if industry := category(t, client, "industry"); industry.ParentID != nil {
+		t.Errorf("Industry sits under %d, not at the top", *industry.ParentID)
 	}
 }

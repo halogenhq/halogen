@@ -471,3 +471,25 @@ func TestASaveOfALockedFormFailsBeforeItValidates(t *testing.T) {
 		t.Errorf("the save of a locked form fails with %v, not a 409 with its reason", err)
 	}
 }
+
+func TestATreeRefusesAParentUnderTheRecordAtAnyDepth(t *testing.T) {
+	// Each key's parent: 2 under 1, 3 under 2, and 7 and 8 under each other.
+	parents := map[int64]any{1: nil, 2: int64(1), 3: int64(2), 4: nil, 7: int64(8), 8: int64(7)}
+	node := func(_ context.Context, key any) (any, bool, error) {
+		parent, ok := parents[key.(int64)]
+		return parent, ok, nil
+	}
+
+	for _, test := range []struct {
+		key    int64
+		nested bool
+	}{{1, true}, {2, true}, {3, true}, {4, false}, {7, false}, {9, false}} {
+		nested, err := nestsUnder(t.Context(), node, test.key, "1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if nested != test.nested {
+			t.Errorf("the record 1 under %d nests under itself: %v", test.key, nested)
+		}
+	}
+}
