@@ -47,7 +47,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 func (p *Panel[U]) panel(ctx context.Context) (schema.Panel, error) {
 	var items []schema.NavigationItem
 	for _, resource := range p.resources {
-		allowed, err := resource.CanViewAny(ctx)
+		allowed, err := isAllowed(resource.AuthorizeViewAny(ctx))
 		if err != nil {
 			return schema.Panel{}, err
 		}

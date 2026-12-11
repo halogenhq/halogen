@@ -1,7 +1,7 @@
 package halogen
 
 import (
-	"net/http"
+	"errors"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -31,7 +31,7 @@ type resourcePages[U auth.Authenticatable] struct {
 // string asks for.
 func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	resource := pg.resource
-	if err := authorize(resource.CanViewAny(r)); err != nil {
+	if err := resource.AuthorizeViewAny(r); err != nil {
 		return web.Fail(err)
 	}
 	query := resource.Query(r)
@@ -114,7 +114,7 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	headerActions := []schema.ActionItem{}
-	canDelete, err := pg.resource.Can(r, schema.RecordAbilityDelete, record)
+	canDelete, err := isAllowed(pg.resource.Authorize(r, schema.RecordAbilityDelete, record))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -182,17 +182,18 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 
 // writes returns the resource's writes when the user may do ability with
 // record, or create a record when record is nil: a 404 for a resource that
-// writes nothing, and the policy's denial for a user whom it denies.
+// writes nothing, and the policy's own denial, its status and message kept,
+// for a user whom it denies.
 func (pg *resourcePages[U]) writes(r *web.Request, record any, ability schema.RecordAbility) (ResourceWrites, error) {
 	writes, ok := pg.resource.(ResourceWrites)
 	if !ok {
 		return nil, auth.DenyAsNotFound()
 	}
 	if record == nil {
-		return writes, authorize(pg.resource.CanCreate(r))
+		return writes, pg.resource.AuthorizeCreate(r)
 	}
 
-	return writes, authorize(pg.resource.Can(r, ability, record))
+	return writes, pg.resource.Authorize(r, ability, record)
 }
 
 // canCreate reports whether the user may create a record of a resource that
@@ -202,7 +203,7 @@ func (pg *resourcePages[U]) canCreate(r *web.Request) (bool, error) {
 		return false, nil
 	}
 
-	return pg.resource.CanCreate(r)
+	return isAllowed(pg.resource.AuthorizeCreate(r))
 }
 
 // abilities returns what the user may do with record in the list: update and
@@ -213,7 +214,7 @@ func (pg *resourcePages[U]) abilities(r *web.Request, record any) ([]schema.Reco
 		return abilities, nil
 	}
 	for _, ability := range []schema.RecordAbility{schema.RecordAbilityUpdate, schema.RecordAbilityDelete} {
-		allowed, err := pg.resource.Can(r, ability, record)
+		allowed, err := isAllowed(pg.resource.Authorize(r, ability, record))
 		if err != nil {
 			return nil, err
 		}
@@ -254,16 +255,15 @@ func (pg *resourcePages[U]) redirectToEdit(record any) *web.Response {
 	return web.RedirectRoute(pg.panel.routeName(pg.resource.Labels().Slug, "edit"), "record", key)
 }
 
-// authorize turns a check's outcome into a 403 when it denies.
-func authorize(allowed bool, err error) error {
-	if err != nil {
-		return err
-	}
-	if !allowed {
-		return auth.DenyWithStatus(http.StatusForbidden)
+// isAllowed reports whether an authorization check allows, for what a page
+// shows: a denial is false, and any other error the check's failure.
+func isAllowed(err error) (bool, error) {
+	var denial *auth.Denial
+	if errors.As(err, &denial) {
+		return false, nil
 	}
 
-	return nil
+	return err == nil, err
 }
 
 // trans returns the message of key in the panel's catalog, with each

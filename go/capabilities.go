@@ -96,12 +96,17 @@ type ResourceWrites interface {
 }
 
 // ResourceAuthorization is what the logged-in user may do with a resource,
-// each check reading the user from ctx.
+// each check reading the user from ctx. A check returns nil when the user
+// may, the policy's *auth.Denial when it denies them, with the status and
+// message that the request answers with, such as auth.DenyAsNotFound()'s
+// 404 for a record the user mustn't know of, or the error that the policy
+// failed with.
 type ResourceAuthorization interface {
-	// CanViewAny reports whether the user may list the resource's records.
-	CanViewAny(ctx context.Context) (bool, error)
-	// CanCreate reports whether the user may create a record.
-	CanCreate(ctx context.Context) (bool, error)
-	// Can reports whether the user may view, update or delete record.
-	Can(ctx context.Context, ability schema.RecordAbility, record any) (bool, error)
+	// AuthorizeViewAny checks whether the user may list the resource's
+	// records.
+	AuthorizeViewAny(ctx context.Context) error
+	// AuthorizeCreate checks whether the user may create a record.
+	AuthorizeCreate(ctx context.Context) error
+	// Authorize checks whether the user may view, update or delete record.
+	Authorize(ctx context.Context, ability schema.RecordAbility, record any) error
 }

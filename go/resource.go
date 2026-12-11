@@ -308,6 +308,11 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 	if err := json.Unmarshal(encoded, &listing.Records); err != nil {
 		return Listing{}, err
 	}
+	for _, record := range listing.Records.Data {
+		if err := toWire(record); err != nil {
+			return Listing{}, err
+		}
+	}
 	for i := range paginator.Items() {
 		listing.Rows = append(listing.Rows, &paginator.Items()[i])
 	}
@@ -325,19 +330,16 @@ func (r *Resource[M, U]) Find(req *web.Request, param string) (any, error) {
 	return &record, nil
 }
 
-// Attributes returns the record's attributes, by their columns.
+// Attributes returns the record's attributes, by their columns, with a key
+// past JavaScript's exact integers as its text.
 func (r *Resource[M, U]) Attributes(record any) (schema.ResourceRecord, error) {
-	encoded, err := json.Marshal(record)
-	if err != nil {
-		return nil, err
-	}
-	var attributes schema.ResourceRecord
-
-	return attributes, json.Unmarshal(encoded, &attributes)
+	return wireRecord(record)
 }
 
 // Store validates the request's input against the form's fields that the
-// create page writes, and creates a record of them.
+// create page writes, and creates a record of them. A column that the form
+// doesn't write takes its field's zero value, or the database's default when
+// the model tags the field db:",default", as model.Create writes a record.
 func (r *Resource[M, U]) Store(req *web.Request) (any, error) {
 	record := new(M)
 	if _, err := r.fill(req, record, OperationCreate); err != nil {
@@ -407,18 +409,21 @@ func (f fieldRules) FieldSpec() (ptr any, rules []validation.Rule, label, invali
 	return f.field, f.rules, f.label, ""
 }
 
-// CanViewAny reports whether the user may list the resource's records.
-func (r *Resource[M, U]) CanViewAny(ctx context.Context) (bool, error) {
-	return allowed(ctx, r.policy.ViewAny)
+// AuthorizeViewAny returns nil when the user may list the resource's
+// records, or the policy's denial.
+func (r *Resource[M, U]) AuthorizeViewAny(ctx context.Context) error {
+	return authorizeWith(ctx, r.policy.ViewAny)
 }
 
-// CanCreate reports whether the user may create a record.
-func (r *Resource[M, U]) CanCreate(ctx context.Context) (bool, error) {
-	return allowed(ctx, r.policy.Create)
+// AuthorizeCreate returns nil when the user may create a record, or the
+// policy's denial.
+func (r *Resource[M, U]) AuthorizeCreate(ctx context.Context) error {
+	return authorizeWith(ctx, r.policy.Create)
 }
 
-// Can reports whether the user may view, update or delete record.
-func (r *Resource[M, U]) Can(ctx context.Context, ability schema.RecordAbility, record any) (bool, error) {
+// Authorize returns nil when the user may view, update or delete record, or
+// the policy's denial, with the status and message that the policy gives it.
+func (r *Resource[M, U]) Authorize(ctx context.Context, ability schema.RecordAbility, record any) error {
 	var of func(*M) auth.Ability[U]
 	switch ability {
 	case schema.RecordAbilityView:
@@ -428,20 +433,20 @@ func (r *Resource[M, U]) Can(ctx context.Context, ability schema.RecordAbility, 
 	case schema.RecordAbilityDelete:
 		of = r.policy.Delete
 	default:
-		return false, fmt.Errorf("halogen: %q is no record ability", ability)
+		return fmt.Errorf("halogen: %q is no record ability", ability)
 	}
 	if of == nil {
-		return true, nil
+		return nil
 	}
 
-	return auth.Can(ctx, of(record.(*M)))
+	return auth.Authorize(ctx, of(record.(*M)))
 }
 
-// allowed reports whether the user may do what ability, if any, decides.
-func allowed[U any](ctx context.Context, ability func() auth.Ability[U]) (bool, error) {
+// authorizeWith returns what ability, if any, decides for the user.
+func authorizeWith[U any](ctx context.Context, ability func() auth.Ability[U]) error {
 	if ability == nil {
-		return true, nil
+		return nil
 	}
 
-	return auth.Can(ctx, ability())
+	return auth.Authorize(ctx, ability())
 }
