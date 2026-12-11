@@ -145,15 +145,16 @@ pub(super) fn pages(
             builder.cursor_paginate(per_page).cursor(cursor.unwrap_or_default()).await
         }
 
-        /// The rows of a page's records, with the values of the `shown` relation columns, what
-        /// the user may do to each, where the rows that the table gives a URL of their own lead,
-        /// what each record action is on each, and which bulk actions each allows, by route key.
+        /// The rows of a page's records, with the values of the `shown` relation columns, their
+        /// related records' titles from `titles`, what the user may do to each, where the rows that
+        /// the table gives a URL of their own lead, what each record action is on each, and which
+        /// bulk actions each allows, by route key.
         async fn rows(
             user: ::core::option::Option<&#user>,
             table: &::halogen::table::Table<ResourceModel>,
             resource: &#resource,
             records: &[ResourceModel],
-            shown: &[&str],
+            (shown, titles): (&[&str], &RelatedTitles),
             row: impl Fn(&ResourceModel, Value) -> (#index_row, ::core::option::Option<::halogen::json::Map<::std::string::String, Value>>),
             scope: Scope<'_>,
         ) -> ::laravel::Result<(
@@ -180,8 +181,9 @@ pub(super) fn pages(
             for model in records {
                 let mut record = to_json(model)?;
                 let key = route_key(&record)?;
+                let values = relation_values(model, &record, shown, titles)?;
                 if let Value::Object(attributes) = &mut record {
-                    attributes.extend(relation_values(model, shown)?);
+                    attributes.extend(values);
                 }
                 match table.record_url_of(model) {
                     ::halogen::table::RecordUrl::Page => {}
@@ -252,8 +254,9 @@ pub(super) fn sorting(
             if let ::core::option::Option::Some(group) = table.group_order(&query).filter(|group| group.relation.is_some()) {
                 loaded.push(group.column);
             }
-            let matching = eager(narrowing.narrow(matching), &loaded);
-            let sort = Sort::of(table, &query)?;
+            let trash = related_trash(user).await?;
+            let matching = eager(narrowing.narrow(matching), &loaded, &trash);
+            let sort = Sort::of(table, &query, trash)?;
             let builder = in_order(::core::clone::Clone::clone(&matching), &sort);
             let per_page = narrowing.limit().unwrap_or_else(|| table.per_page(query.per_page));
             // The framework serializes the paginator, around the projected records.
@@ -261,24 +264,27 @@ pub(super) fn sorting(
             let (mut records, (mut groups, group_values), paged, (can, record_urls, record_actions, bulk_actions, record_versions, lazy_states)) = match table.pagination_mode() {
                 _ if narrowing.limit().is_some() => {
                     let page = simple_page(&builder, per_page, ::core::option::Option::None).await?;
-                    let groups = record_groups(table, &query, page.items())?;
-                    let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
+                    let titles = related_titles(page.items(), &loaded).await?;
+                    let groups = record_groups(table, &query, page.items(), &titles)?;
+                    let (rows, states) = rows(user, table, resource, page.items(), (&shown, &titles), row, scope).await?;
                     let mut rows = rows.into_iter();
                     (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, false, states)
                 }
                 ::halogen::table::PaginationMode::Default => {
                     let page = numbered_page(&matching, &sort, per_page, query.page, query.total, table.counts_up_to()).await?;
-                    let groups = record_groups(table, &query, page.items())?;
+                    let titles = related_titles(page.items(), &loaded).await?;
+                    let groups = record_groups(table, &query, page.items(), &titles)?;
                     let paged = page.previous_page_url().is_some() || page.next_page_url().is_some();
-                    let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
+                    let (rows, states) = rows(user, table, resource, page.items(), (&shown, &titles), row, scope).await?;
                     let mut rows = rows.into_iter();
                     (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, paged, states)
                 }
                 ::halogen::table::PaginationMode::Simple => {
                     let page = simple_page(&builder, per_page, query.page).await?;
-                    let groups = record_groups(table, &query, page.items())?;
+                    let titles = related_titles(page.items(), &loaded).await?;
+                    let groups = record_groups(table, &query, page.items(), &titles)?;
                     let paged = page.previous_page_url().is_some() || page.next_page_url().is_some();
-                    let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
+                    let (rows, states) = rows(user, table, resource, page.items(), (&shown, &titles), row, scope).await?;
                     let mut rows = rows.into_iter();
                     (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, paged, states)
                 }
@@ -286,8 +292,9 @@ pub(super) fn sorting(
                 ::halogen::table::PaginationMode::Cursor | ::halogen::table::PaginationMode::Infinite => {
                     let page = cursor_page(builder, per_page, query.cursor.clone()).await?;
                     scroll = ::core::option::Option::Some(::laravel::inertia::ProvidesScrollMetadata::scroll_metadata(&page));
-                    let groups = record_groups(table, &query, page.items())?;
-                    let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
+                    let titles = related_titles(page.items(), &loaded).await?;
+                    let groups = record_groups(table, &query, page.items(), &titles)?;
+                    let (rows, states) = rows(user, table, resource, page.items(), (&shown, &titles), row, scope).await?;
                     let mut rows = rows.into_iter();
                     (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, false, states)
                 }
@@ -360,12 +367,13 @@ pub(super) fn sorting(
 
         /// The groups of a page's `records` when `query` groups them: each run of records with one
         /// value of the group's column, or for a group by a related record, of its foreign key,
-        /// titled by the related record's column, where it starts on the page and how many it holds,
-        /// with the value of each.
+        /// titled by the related record's column from `titles`, where it starts on the page and how
+        /// many it holds, with the value of each.
         fn record_groups(
             table: &::halogen::table::Table<ResourceModel>,
             query: &::halogen::macro_support::TableQuery,
             records: &[ResourceModel],
+            titles: &RelatedTitles,
         ) -> ::laravel::Result<(
             ::core::option::Option<::std::vec::Vec<::halogen::schema::props::RecordGroup>>,
             ::std::vec::Vec<Value>,
@@ -382,7 +390,9 @@ pub(super) fn sorting(
                     ::core::result::Result::Ok(match foreign {
                         ::core::option::Option::Some(foreign) => (
                             value(foreign.name),
-                            relation_values(record, &[group.column])?.remove(group.column).unwrap_or(Value::Null),
+                            relation_values(record, &attributes, &[group.column], titles)?
+                                .remove(group.column)
+                                .unwrap_or(Value::Null),
                         ),
                         ::core::option::Option::None => (value(group.column), value(group.column)),
                     })
@@ -454,15 +464,6 @@ pub(super) fn sorting(
             ::core::result::Result::Ok(::halogen::schema::props::TableSummaries { page, all })
         }
 
-        /// The records in the order of the table's group and sort, or of their key without one (see `Sort`).
-        fn sorted(
-            builder: ::laravel::db::Builder<ResourceModel>,
-            table: &::halogen::table::Table<ResourceModel>,
-            query: &::halogen::macro_support::TableQuery,
-        ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
-            ::core::result::Result::Ok(in_order(builder, &Sort::of(table, query)?))
-        }
-
         /// `builder`'s records in `sort`'s order. A function rather than a method of `Sort`, so that a
         /// struct that isn't a model stays one error.
         fn in_order(
@@ -471,7 +472,7 @@ pub(super) fn sorting(
         ) -> ::laravel::db::Builder<ResourceModel> {
             for level in &sort.levels {
                 builder = match &level.by {
-                    By::Column => order(builder, &level.name, level.direction, level.ordering),
+                    By::Column => order(builder, &level.name, level.direction, level.ordering, &sort.trash),
                     By::Method(name) => sort_method(builder, name, level.direction),
                     By::Relevance(relevance) => builder.order_by(::core::clone::Clone::clone(relevance).order(level.direction)),
                     By::Labels(values) => {
@@ -483,7 +484,7 @@ pub(super) fn sorting(
                         values.into_iter().fold(builder, |builder, value| {
                             match literal(&level.name, ::core::clone::Clone::clone(value)) {
                                 ::core::option::Option::Some(value) => builder.order_by(
-                                    ::laravel::db::expr(sort_target(&level.name, ::core::option::Option::None).eq(value))
+                                    ::laravel::db::expr(sort_target(&level.name, ::core::option::Option::None, &sort.trash).eq(value))
                                         .order(::laravel::db::Direction::Desc),
                                 ),
                                 ::core::option::Option::None => builder,
@@ -499,10 +500,11 @@ pub(super) fn sorting(
         /// related record's foreign key, then each level of the sort, by its columns or its `#[sort(name)]` method, in its own direction and beyond
         /// it as its `ordering` says, then the key unless a level holds it. The key breaks ties, so
         /// that every record has one place in the order and pages neither repeat nor skip records
-        /// that sort alike.
+        /// that sort alike. A count leaves out the related records in `trash`.
         #[derive(Clone)]
         struct Sort {
             levels: ::std::vec::Vec<Level>,
+            trash: RelatedTrash,
         }
 
         /// A level of a `Sort`.
@@ -529,10 +531,12 @@ pub(super) fn sorting(
         }
 
         impl Sort {
-            /// The order that `query` asks of `table`: its group's, then its sort's, then the key's.
+            /// The order that `query` asks of `table`: its group's, then its sort's, then the key's,
+            /// whose counts leave out the related records in `trash`.
             fn of(
                 table: &::halogen::table::Table<ResourceModel>,
                 query: &::halogen::macro_support::TableQuery,
+                trash: RelatedTrash,
             ) -> ::laravel::Result<Self> {
                 use ::laravel::db::Direction;
                 let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
@@ -625,7 +629,7 @@ pub(super) fn sorting(
                         by: By::Column,
                     });
                 }
-                ::core::result::Result::Ok(Self { levels })
+                ::core::result::Result::Ok(Self { levels, trash })
             }
 
             /// Whether the order is by columns alone, which a keyset can page after a record by.
@@ -656,15 +660,18 @@ pub(super) fn sorting(
                         ..::core::clone::Clone::clone(level)
                     })
                     .collect();
-                Self { levels }
+                Self {
+                    levels,
+                    trash: ::core::clone::Clone::clone(&self.trash),
+                }
             }
 
             /// The condition that a record comes after `model` in this order, as the records of the
             /// next page of a keyset do: on the first column where they differ, it sorts after
             /// `model`'s, by the column's direction and its NULL order. An error when `model` didn't
-            /// load the value of a column, such as a relationship's that the query didn't join.
-            fn after(&self, model: &ResourceModel) -> ::laravel::Result<::laravel::db::Condition> {
-                self.after_values(|name| sort_value(model, name))
+            /// load the value of a column, such as a count, or `titles` lacks a relationship's.
+            fn after(&self, model: &ResourceModel, titles: &RelatedTitles) -> ::laravel::Result<::laravel::db::Condition> {
+                self.after_values(|name| sort_value(model, name, titles))
             }
 
             /// The condition that a record comes after the one whose value in each level's
@@ -678,7 +685,7 @@ pub(super) fn sorting(
                 let mut after: ::std::vec::Vec<::laravel::db::Condition> = ::std::vec::Vec::new();
                 for level in &self.levels {
                     let (name, ordering) = (level.name.as_str(), level.ordering);
-                    let target = sort_target(name, ordering);
+                    let target = sort_target(name, ordering, &self.trash);
                     let value = value(name)?;
                     let later = |value: ::laravel::db::Expr| match level.direction {
                         ::laravel::db::Direction::Asc => target.clone().gt(value),
@@ -713,28 +720,30 @@ pub(super) fn sorting(
         }
 
         /// The pages of `matching`'s records in `sort`'s order, `CHUNK_SIZE` at a time, with the
-        /// relations of the `shown` columns: each page starts after the last record of the page
-        /// before it, a keyset on the sort's columns and the key, so that reading a page costs the
-        /// same however far into the records it is.
+        /// relations of the `shown` columns, and each page's related records' titles in `titles`,
+        /// which hold the page's until the next one is read: each page starts after the last record
+        /// of the page before it, a keyset on the sort's columns and the key, so that reading a page
+        /// costs the same however far into the records it is.
         fn keyset_pages(
             matching: ::laravel::db::Builder<ResourceModel>,
             sort: Sort,
             shown: ::std::vec::Vec<::std::string::String>,
-            slug: ::std::string::String,
+            (slug, titles): (::std::string::String, ::std::sync::Arc<::std::sync::Mutex<RelatedTitles>>),
         ) -> ::laravel::stream::BoxStream<'static, ::laravel::Result<::std::vec::Vec<ResourceModel>>> {
             ::std::boxed::Box::pin(::laravel::stream::try_stream! {
-                let shown: ::std::vec::Vec<&str> = shown.iter().map(::std::string::String::as_str).collect();
+                // A page loads what its sort's columns read of the last record beside what it shows.
+                let mut loaded: ::std::vec::Vec<&str> = shown.iter().map(::std::string::String::as_str).collect();
+                for level in sort.levels.iter().filter(|level| matches!(level.by, By::Column)) {
+                    if !loaded.contains(&level.name.as_str()) {
+                        loaded.push(&level.name);
+                    }
+                }
                 let mut after: ::core::option::Option<::laravel::db::Condition> = ::core::option::Option::None;
                 // An order through a method or a group's labels has no keyset: its pages start at
                 // an offset.
                 let mut offset = 0;
                 loop {
-                    let mut builder = eager(::core::clone::Clone::clone(&matching), &shown);
-                    for level in sort.levels.iter().filter(|level| matches!(level.by, By::Column)) {
-                        if !shown.contains(&level.name.as_str()) {
-                            builder = sort_load(builder, &level.name);
-                        }
-                    }
+                    let mut builder = eager(::core::clone::Clone::clone(&matching), &loaded, &sort.trash);
                     if let ::core::option::Option::Some(after) = after.take() {
                         builder = builder.filter(after);
                     }
@@ -749,9 +758,12 @@ pub(super) fn sorting(
                     };
                     let is_last = (page.len() as u64) < ::halogen::export::CHUNK_SIZE;
                     offset += ::halogen::export::CHUNK_SIZE;
+                    let read = related_titles(&page, &loaded).await?;
                     if sort.is_keyset() {
-                        after = ::core::option::Option::Some(sort.after(last)?);
+                        after = ::core::option::Option::Some(sort.after(last, &read)?);
                     }
+                    // The export writes a page's rows before it asks for the next page.
+                    *titles.lock().unwrap_or_else(::std::sync::PoisonError::into_inner) = read;
                     yield page;
                     if is_last {
                         break;
@@ -761,12 +773,14 @@ pub(super) fn sorting(
         }
 
         /// The value of `model`'s column `name` that a sort orders it by, bound as the column's type,
-        /// or `None` for NULL: the model's own column, a relationship's column from its loaded
-        /// related record, or a count from its loaded count.
+        /// or `None` for NULL: the model's own column, a relationship's column from its related
+        /// record's title in `titles`, or a count from its loaded count.
         fn sort_value(
             model: &ResourceModel,
             name: &str,
+            titles: &RelatedTitles,
         ) -> ::laravel::Result<::core::option::Option<::laravel::db::Expr>> {
+            let _ = titles;
             #relation_sort_values
             let ::core::option::Option::Some(column) =
                 <ResourceModel as ::laravel::model::Model>::META.columns.iter().find(|column| column.name == name)

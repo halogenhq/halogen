@@ -186,6 +186,7 @@ const CAPABILITIES: [Capability; 13] = [
             "update",
             "delete_model",
             "has_soft_deletes",
+            "untrashed",
             "restorable",
             "restore",
         ],

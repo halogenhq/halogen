@@ -261,7 +261,7 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
         columns: shown,
         relations: relation_columns,
     } = shown_columns(model, table);
-    let relations = relations(resource, &relation_columns, &exchange.export_relations);
+    let relations = relations(resource, user, &relation_columns, &exchange.export_relations);
     let search_fns = search(
         &relations.searches,
         &relations.search_keys,

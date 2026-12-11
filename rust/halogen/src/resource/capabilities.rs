@@ -534,6 +534,13 @@ pub trait ResourceWrites<U>: Send + Sync {
         false
     }
 
+    /// The condition that keeps a record out of the trash, qualified by the model's table, which
+    /// another resource's relationship aggregates filter the related records by: none for a resource
+    /// that doesn't [soft-delete](super::SoftDeletes) its records.
+    fn untrashed(&self) -> Option<laravel::db::Condition> {
+        None
+    }
+
     /// The route keys among `keys` of the records in the trash that the policy's `restore` lets
     /// `user` restore, within the user's query scope. None for a resource that doesn't soft-delete
     /// its records.

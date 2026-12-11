@@ -111,20 +111,21 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
     let items = exchange.export.as_ref().map(|_| {
         quote! {
             /// The pages of the records whose keys are `keys`, in that order, among `matching`'s:
-            /// those of a queued export's job, which its plan froze. A record that left `matching`
-            /// since, as one deleted, out of the user's scope or of the export's filters now, is left
-            /// out.
+            /// those of a queued export's job, which its plan froze, with each page's related
+            /// records' titles in `titles` until the next one is read, and their aggregates without
+            /// the related records in `trash`. A record that left `matching` since, as one deleted,
+            /// out of the user's scope or of the export's filters now, is left out.
             fn frozen_pages(
                 matching: ::laravel::db::Builder<ResourceModel>,
                 keys: ::std::vec::Vec<<ResourceModel as ::laravel::model::Model>::Key>,
-                shown: ::std::vec::Vec<::std::string::String>,
-                slug: ::std::string::String,
+                (shown, trash): (::std::vec::Vec<::std::string::String>, RelatedTrash),
+                (slug, titles): (::std::string::String, ::std::sync::Arc<::std::sync::Mutex<RelatedTitles>>),
             ) -> ::laravel::stream::BoxStream<'static, ::laravel::Result<::std::vec::Vec<ResourceModel>>> {
                 ::std::boxed::Box::pin(::laravel::stream::try_stream! {
                     let shown: ::std::vec::Vec<&str> = shown.iter().map(::std::string::String::as_str).collect();
                     let key = <ResourceModel as ::laravel::model::Model>::META.key;
                     for wanted in keys.chunks(::halogen::export::CHUNK_SIZE as usize) {
-                        let builder = eager(::core::clone::Clone::clone(&matching), &shown).filter(key.is_in(wanted.to_vec()));
+                        let builder = eager(::core::clone::Clone::clone(&matching), &shown, &trash).filter(key.is_in(wanted.to_vec()));
                         let found: ::std::vec::Vec<ResourceModel> =
                             ::halogen::macro_support::Trace::new(&slug, "export").query(builder.get()).await?;
                         let mut by_key = ::std::collections::HashMap::with_capacity(found.len());
@@ -137,6 +138,9 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                                 page.push(model);
                             }
                         }
+                        let read = related_titles(&page, &shown).await?;
+                        // The job writes a page's rows before it asks for the next page.
+                        *titles.lock().unwrap_or_else(::std::sync::PoisonError::into_inner) = read;
                         yield page;
                     }
                 })
@@ -265,7 +269,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                     let table = self.table.for_user(::core::option::Option::Some(user)).await?;
                     let mut request = ::core::clone::Clone::clone(export.request());
                     request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
-                    let sort = Sort::of(&table, &request.query)?;
+                    let sort = Sort::of(&table, &request.query, related_trash(::core::option::Option::Some(user)).await?)?;
                     let matching = self.exported(&table, &request, user, scope).await?;
                     let key = qualified(<ResourceModel as ::laravel::model::Model>::META.key.name());
                     let keys = in_order(matching, &sort)
@@ -301,18 +305,22 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                     let mut request = ::core::clone::Clone::clone(export.request());
                     request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
                     let matching = self.exported(&table, &request, user, scope).await?;
+                    let trash = related_trash(::core::option::Option::Some(user)).await?;
+                    let titles = ::std::sync::Arc::new(::std::sync::Mutex::new(RelatedTitles::default()));
                     let pages = frozen_pages(
                         matching,
                         export.keys(chunk).await?,
-                        ::core::clone::Clone::clone(&shown),
-                        ::std::string::String::from(slug),
+                        (::core::clone::Clone::clone(&shown), trash),
+                        (::std::string::String::from(slug), ::std::sync::Arc::clone(&titles)),
                     );
                     export
                         .write_part(chunk, sheet, pages, move |model: &ResourceModel| {
                             let shown: ::std::vec::Vec<&str> = shown.iter().map(::std::string::String::as_str).collect();
+                            let titles = titles.lock().unwrap_or_else(::std::sync::PoisonError::into_inner);
                             let mut record = to_json(model)?;
+                            let values = relation_values(model, &record, &shown, &titles)?;
                             if let Value::Object(attributes) = &mut record {
-                                attributes.extend(relation_values(model, &shown)?);
+                                attributes.extend(values);
                             }
                             ::core::result::Result::Ok(record)
                         })
@@ -372,11 +380,15 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                     // record before it again.
                     let names = shown.iter().map(|name| ::std::string::String::from(*name)).collect();
                     let slug = ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self));
-                    let pages = keyset_pages(matching, Sort::of(&table, query)?, names, slug);
+                    let sort = Sort::of(&table, query, related_trash(::core::option::Option::Some(user)).await?)?;
+                    let titles = ::std::sync::Arc::new(::std::sync::Mutex::new(RelatedTitles::default()));
+                    let pages = keyset_pages(matching, sort, names, (slug, ::std::sync::Arc::clone(&titles)));
                     let export = action.prepare((sheet, format), rows, request, pages, move |model: &ResourceModel| {
+                        let titles = titles.lock().unwrap_or_else(::std::sync::PoisonError::into_inner);
                         let mut record = to_json(model)?;
+                        let values = relation_values(model, &record, &shown, &titles)?;
                         if let Value::Object(attributes) = &mut record {
-                            attributes.extend(relation_values(model, &shown)?);
+                            attributes.extend(values);
                         }
                         ::core::result::Result::Ok(record)
                     });

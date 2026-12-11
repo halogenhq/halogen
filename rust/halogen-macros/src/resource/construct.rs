@@ -396,7 +396,7 @@ mod tests {
                     version: &version,
                     links: &links(resource, &[]),
                     children: &has_many_code(resource, user, &[]),
-                    relations: &relations(resource, &[], &[]),
+                    relations: &relations(resource, user, &[], &[]),
                     filters: &relation_filters(declaration, &table, &[], &[]),
                     exchange: &Exchange::of(declaration).unwrap(),
                     infolist: &Infolist::of(declaration).unwrap(),

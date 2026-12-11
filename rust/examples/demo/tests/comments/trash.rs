@@ -1,6 +1,6 @@
-//! The comments' trash: a moderator's delete puts a comment there, out of the queue and the
-//! website, the Deleted records filter lists it, an editor restores it, from the delete's own toast
-//! too, and an admin deletes it for good.
+//! The comments' trash: a moderator's delete puts a comment there, out of the queue, the website,
+//! its post's comment count and View page, the Deleted records filter lists it, an editor restores
+//! it, from the delete's own toast too, and an admin deletes it for good.
 
 use app::admin::relation_managers::CommentsRelationManager;
 use app::admin::resources::{CommentResource, PostResource};
@@ -301,5 +301,39 @@ async fn a_posts_comments_page_deletes_into_the_trash_and_leaves_it_out(app: App
         .filter_map(|record| record["id"].as_i64())
         .collect();
     assert_eq!(shown, [comment.id]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_comment_in_the_trash_leaves_its_posts_count_and_view(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    let kept = pending_comment(&post).await?;
+    let gone = pending_comment(&post).await?;
+    trash(&app, gone.id).await?;
+
+    // The posts list counts the comments that the website and the post's Comments page show.
+    app.halogen()
+        .tenant(&forge)
+        .index::<PostResource>()
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen()
+        .equals("records.data.0.comments_count", 1);
+    let view = app
+        .halogen()
+        .tenant(&forge)
+        .show::<PostResource>(post.id)
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen();
+    view.reload_only(&["lazyEntries.dates-words-and-comments"])
+        .await
+        .has_count("lazyEntries.dates-words-and-comments.values.comments", 1)
+        .equals(
+            "lazyEntries.dates-words-and-comments.values.comments.0.values.body",
+            json!(kept.body),
+        );
     Ok(())
 }
