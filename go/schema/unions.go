@@ -28,8 +28,8 @@ type Column struct {
 	Props map[string]jsontext.Value `json:",embed"`
 }
 
-// BuiltinComponent is a component that Halogen ships, a field or a layout, with typed props, which
-// the renderer tells apart by its "component". It holds one of its fields.
+// BuiltinComponent is a component that Halogen ships, a field, a layout or an entry, with typed
+// props, which the renderer tells apart by its "component". It holds one of its fields.
 type BuiltinComponent struct {
 	Checkbox        *Checkbox
 	CheckboxList    *CheckboxList
@@ -66,6 +66,14 @@ type BuiltinComponent struct {
 	Text          *TextPrime
 	UnorderedList *UnorderedList
 	Wizard        *Wizard
+
+	CodeEntry       *CodeEntry
+	ColorEntry      *ColorEntry
+	IconEntry       *IconEntry
+	ImageEntry      *ImageEntry
+	KeyValueEntry   *KeyValueEntry
+	RepeatableEntry *RepeatableEntry
+	TextEntry       *TextEntry
 }
 
 // ComponentOf converts a built-in into the open component that a form carries.
@@ -150,6 +158,20 @@ func (b BuiltinComponent) MarshalJSONTo(enc *jsontext.Encoder) error {
 		return encodeTagged(enc, "UnorderedList", b.UnorderedList)
 	case b.Wizard != nil:
 		return encodeTagged(enc, "Wizard", b.Wizard)
+	case b.CodeEntry != nil:
+		return encodeTagged(enc, "CodeEntry", b.CodeEntry)
+	case b.ColorEntry != nil:
+		return encodeTagged(enc, "ColorEntry", b.ColorEntry)
+	case b.IconEntry != nil:
+		return encodeTagged(enc, "IconEntry", b.IconEntry)
+	case b.ImageEntry != nil:
+		return encodeTagged(enc, "ImageEntry", b.ImageEntry)
+	case b.KeyValueEntry != nil:
+		return encodeTagged(enc, "KeyValueEntry", b.KeyValueEntry)
+	case b.RepeatableEntry != nil:
+		return encodeTagged(enc, "RepeatableEntry", b.RepeatableEntry)
+	case b.TextEntry != nil:
+		return encodeTagged(enc, "TextEntry", b.TextEntry)
 	default:
 		return errEmptyUnion
 	}
@@ -264,6 +286,27 @@ func (b *BuiltinComponent) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "Wizard":
 		*b = BuiltinComponent{Wizard: new(Wizard)}
 		return decodeTagged(value, b.Wizard)
+	case "CodeEntry":
+		*b = BuiltinComponent{CodeEntry: new(CodeEntry)}
+		return decodeTagged(value, b.CodeEntry)
+	case "ColorEntry":
+		*b = BuiltinComponent{ColorEntry: new(ColorEntry)}
+		return decodeTagged(value, b.ColorEntry)
+	case "IconEntry":
+		*b = BuiltinComponent{IconEntry: new(IconEntry)}
+		return decodeTagged(value, b.IconEntry)
+	case "ImageEntry":
+		*b = BuiltinComponent{ImageEntry: new(ImageEntry)}
+		return decodeTagged(value, b.ImageEntry)
+	case "KeyValueEntry":
+		*b = BuiltinComponent{KeyValueEntry: new(KeyValueEntry)}
+		return decodeTagged(value, b.KeyValueEntry)
+	case "RepeatableEntry":
+		*b = BuiltinComponent{RepeatableEntry: new(RepeatableEntry)}
+		return decodeTagged(value, b.RepeatableEntry)
+	case "TextEntry":
+		*b = BuiltinComponent{TextEntry: new(TextEntry)}
+		return decodeTagged(value, b.TextEntry)
 	default:
 		return fmt.Errorf("schema: %q is no built-in component that Go types", name)
 	}
