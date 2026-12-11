@@ -36,6 +36,7 @@ mod activity;
 mod ai;
 mod color;
 mod components;
+pub mod contract;
 #[cfg(test)]
 mod corpus;
 mod discussion;

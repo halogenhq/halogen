@@ -17,17 +17,33 @@ pub struct DashboardProps {
     #[serde(flatten)]
     pub shared: SharedProps,
     /// The dashboard, with the widgets and header actions that the user may see.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dashboard: Option<Dashboard>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub dashboard: Option<Option<Dashboard>>,
     /// The values of the dashboard's filters that the query string sets, by field.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub filters: Option<Map<String, Value>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub filters: Option<Option<Map<String, Value>>>,
     /// The errors of the filters' values that their rules refuse, by field.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub filter_errors: Option<BTreeMap<String, String>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub filter_errors: Option<Option<BTreeMap<String, String>>>,
     /// The labels of the records that the filters' relationship selects hold, by field.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub option_labels: Option<OptionLabels>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub option_labels: Option<Option<OptionLabels>>,
     /// The data of each widget, under its prop; a prop of any other name is refused.
     #[serde(flatten)]
     pub widgets: WidgetData,
@@ -68,8 +84,12 @@ pub struct PagesShowProps {
     pub page: Page,
     /// The data that the page's `mount` gives its form, with only the form's fields and its entries'
     /// states, or none when it mounts nothing.
-    #[serde(default)]
-    pub record: Option<ResourceRecord>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub record: Option<Option<ResourceRecord>>,
     /// The URLs of the files that the mounted data's file fields hold.
     #[serde(default)]
     pub file_urls: FileUrls,
@@ -84,18 +104,34 @@ pub struct PagesShowProps {
     #[serde(default)]
     pub is_profile: bool,
     /// The profile's section of the user's multi-factor authentication, when the panel has it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub multi_factor_authentication: Option<super::MultiFactorAuthenticationState>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub multi_factor_authentication: Option<Option<super::MultiFactorAuthenticationState>>,
     /// The user's AI access, which the form's `AiAccess` component shows, when it places one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ai_access: Option<super::AiAccessState>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub ai_access: Option<Option<super::AiAccessState>>,
     /// The labels of the records that the form's relationship selects hold, by field.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub option_labels: Option<OptionLabels>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub option_labels: Option<Option<OptionLabels>>,
     /// The page's table, under its form, whose state lives under `table` in the query string: none
     /// when the page has no table.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub table: Option<TableWidgetData>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub table: Option<Option<TableWidgetData>>,
     /// The widgets above the page's content that the user may see.
     #[serde(default)]
     pub header_widgets: Vec<Widget>,
@@ -111,8 +147,12 @@ pub struct PagesShowProps {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sub_navigation: Vec<SubNavigationItem>,
     /// The page's discussion, when it has one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub discussion: Option<crate::Discussion>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub discussion: Option<Option<crate::Discussion>>,
     /// The data of each widget, under its prop; a prop of any other name is refused.
     #[serde(flatten)]
     pub widgets: WidgetData,

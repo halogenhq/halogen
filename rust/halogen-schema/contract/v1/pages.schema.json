@@ -1,0 +1,3115 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Halogen contract v1, pages",
+    "description": "The pages that every renderer provides, by their Inertia component, with their props, the keyed props `widget:{name}` and `relationManager:{relation}`, and a host's custom page.",
+    "$defs": {
+        "AccessTokenItem": {
+            "title": "AccessTokenItem",
+            "additionalProperties": false,
+            "description": "A personal access token as the account page lists it, without its plain text or its hash.",
+            "properties": {
+                "createdAt": {
+                    "description": "When it was created, as an RFC 3339 instant.",
+                    "type": "string"
+                },
+                "expiresAt": {
+                    "description": "When it stops working.",
+                    "type": "string"
+                },
+                "grant": {
+                    "description": "What the token lets a client do.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/AiGrantSummary"
+                        }
+                    ]
+                },
+                "id": {
+                    "description": "The token's ID, which Revoke names.",
+                    "type": "string"
+                },
+                "isExpired": {
+                    "description": "Whether it stopped working already.",
+                    "type": "boolean"
+                },
+                "lastUsedAt": {
+                    "description": "When it last authenticated a request, to the minute.",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "The name its user gave it, such as the client it's for.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "name",
+                "grant",
+                "createdAt",
+                "expiresAt",
+                "isExpired"
+            ],
+            "type": "object"
+        },
+        "ActivityChange": {
+            "title": "ActivityChange",
+            "additionalProperties": false,
+            "description": "A field that an entry changed, as the viewer may see it now.",
+            "properties": {
+                "component": {
+                    "description": "The form's field, which formats both values as the record's View page would.",
+                    "allOf": [
+                        {
+                            "$ref": "./schema.schema.json#/$defs/Component"
+                        }
+                    ]
+                },
+                "field": {
+                    "description": "The field's name.",
+                    "type": "string"
+                },
+                "label": {
+                    "description": "The field's label.",
+                    "type": "string"
+                },
+                "masked": {
+                    "description": "Whether the model keeps the value secret, so that the change shows that it changed alone.",
+                    "type": "boolean"
+                },
+                "new": {
+                    "description": "The value after the write, `null` for a delete.",
+                    "tsType": "unknown"
+                },
+                "old": {
+                    "description": "The value before the write, `null` for a create.",
+                    "tsType": "unknown"
+                }
+            },
+            "required": [
+                "field",
+                "label",
+                "old",
+                "new"
+            ],
+            "type": "object"
+        },
+        "ActivityEntry": {
+            "title": "ActivityEntry",
+            "additionalProperties": false,
+            "description": "An entry of the activity log, as a viewer sees it.",
+            "properties": {
+                "actor": {
+                    "description": "The user who wrote, ran or did it, when the account still exists.",
+                    "allOf": [
+                        {
+                            "$ref": "./shared.schema.json#/$defs/PanelUser"
+                        }
+                    ]
+                },
+                "batchSize": {
+                    "description": "How many records the bulk run of the entry wrote, which share its batch.",
+                    "minimum": 0,
+                    "type": "integer",
+                    "maximum": 9007199254740991
+                },
+                "changes": {
+                    "description": "The fields that the write changed and the viewer may see now, in the form's order.",
+                    "items": {
+                        "$ref": "#/$defs/ActivityChange"
+                    },
+                    "type": "array"
+                },
+                "createdAt": {
+                    "description": "When it happened, in RFC 3339.",
+                    "type": "string"
+                },
+                "event": {
+                    "description": "The event: `created`, `updated` or `deleted`, an action's wire name, or a security event's,\nsuch as `logged_in`.",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "The entry's ID, a ULID.",
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "What the entry records.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/ActivityKind"
+                        }
+                    ]
+                },
+                "label": {
+                    "description": "What happened, in the panel's words: \"Created\", or an action's label.",
+                    "type": "string"
+                },
+                "recordKey": {
+                    "description": "The record's key, when the entry has a record.",
+                    "type": "string"
+                },
+                "recordUrl": {
+                    "description": "The record's View page, when the record still exists and the viewer may view it.",
+                    "type": "string"
+                },
+                "resource": {
+                    "description": "The slug of the record's resource, when the entry has one.",
+                    "type": "string"
+                },
+                "resourceLabel": {
+                    "description": "What one record of the resource is called, such as \"post\".",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "kind",
+                "event",
+                "label",
+                "changes",
+                "createdAt"
+            ],
+            "type": "object"
+        },
+        "ActivityIndexProps": {
+            "title": "ActivityIndexProps",
+            "description": "The props of the panel's activity log, `Halogen/Activity/Index`: its entries in a table, newest\nfirst, which filters them by actor, resource, event and date, searches them by record key, and\nexpands each to its changes.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "can": {
+                            "description": "What the user may do to each entry, which is nothing.",
+                            "allOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/RecordAbilities"
+                                }
+                            ]
+                        },
+                        "query": {
+                            "description": "The table's search, sort, filters and page.",
+                            "allOf": [
+                                {
+                                    "$ref": "./query.schema.json#/$defs/TableQuery"
+                                }
+                            ]
+                        },
+                        "recordUrls": {
+                            "description": "Where each entry's row leads: its record's View page, or nowhere.",
+                            "allOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/RecordUrls"
+                                }
+                            ]
+                        },
+                        "records": {
+                            "description": "The page of entries that the query asks for, each an `ActivityEntry` under `entry` beside the\ncolumns' values.",
+                            "allOf": [
+                                {
+                                    "$ref": "./paginator.schema.json#/$defs/Records"
+                                }
+                            ]
+                        },
+                        "resource": {
+                            "description": "The log's table, as a resource whose slug is the page's path segment, `activity`.",
+                            "allOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/Resource"
+                                }
+                            ]
+                        }
+                    },
+                    "required": [
+                        "resource",
+                        "records",
+                        "can",
+                        "recordUrls",
+                        "query"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "ActivityKind": {
+            "title": "ActivityKind",
+            "description": "What an entry of the activity log records.",
+            "oneOf": [
+                {
+                    "const": "created",
+                    "description": "A record was created."
+                },
+                {
+                    "const": "updated",
+                    "description": "A record was updated."
+                },
+                {
+                    "const": "deleted",
+                    "description": "A record was deleted."
+                },
+                {
+                    "const": "action",
+                    "description": "An action ran on a record."
+                },
+                {
+                    "const": "bulkAction",
+                    "description": "A bulk action ran on a record, among the others of its run, which share its batch."
+                },
+                {
+                    "const": "security",
+                    "description": "A user logged in or out, reset their password, was denied a request, or exported or imported\nrecords: an entry with an actor and no record."
+                }
+            ]
+        },
+        "ActivityPage": {
+            "title": "ActivityPage",
+            "additionalProperties": false,
+            "description": "A page of a record's timeline, newest first: an infinite scroll prop, whose cursors travel apart\nfrom it.",
+            "properties": {
+                "data": {
+                    "description": "The page's entries, newest first.",
+                    "items": {
+                        "$ref": "#/$defs/ActivityEntry"
+                    },
+                    "type": "array"
+                }
+            },
+            "required": [
+                "data"
+            ],
+            "type": "object"
+        },
+        "AiAccessState": {
+            "title": "AiAccessState",
+            "additionalProperties": false,
+            "description": "A user's AI access as one page shows it: their tokens and connected clients, with New token on\ntheir own profile, and Revoke wherever the page shows it.",
+            "properties": {
+                "clients": {
+                    "description": "The AI clients that the user connected, newest first.",
+                    "items": {
+                        "$ref": "#/$defs/AiClientItem"
+                    },
+                    "type": "array"
+                },
+                "clientsUrl": {
+                    "description": "The URL of the user's connected clients, whose Revoke deletes `{clientsUrl}/{id}`. None in a\npanel without an OAuth server, whose page lists no clients.",
+                    "type": "string"
+                },
+                "isOwn": {
+                    "description": "Whether the page is the user's own, rather than a user's View page that an admin sees.",
+                    "type": "boolean"
+                },
+                "mcpUrl": {
+                    "description": "The panel's MCP server, which a client connects to with a token.",
+                    "type": "string"
+                },
+                "newToken": {
+                    "description": "What New token offers: none where the page shows another user's access, or the panel keeps\nno personal access tokens.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/NewAccessTokenOptions"
+                        }
+                    ]
+                },
+                "tokens": {
+                    "description": "The user's tokens that aren't revoked, newest first, the expired ones included.",
+                    "items": {
+                        "$ref": "#/$defs/AccessTokenItem"
+                    },
+                    "type": "array"
+                },
+                "tokensUrl": {
+                    "description": "The URL of the user's tokens: New token posts to it, and Revoke deletes `{tokensUrl}/{id}`.\nNone in a panel that keeps no personal access tokens, whose page lists no tokens.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "tokens",
+                "clients",
+                "isOwn",
+                "mcpUrl"
+            ],
+            "type": "object"
+        },
+        "AiClientItem": {
+            "title": "AiClientItem",
+            "additionalProperties": false,
+            "description": "An AI client that the user connected through OAuth, or that their organization's identity\nprovider granted access.",
+            "properties": {
+                "connectedAt": {
+                    "description": "When the user, or the identity provider, first granted it access, as an RFC 3339 instant.",
+                    "type": "string"
+                },
+                "grant": {
+                    "description": "What the client may do.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/AiGrantSummary"
+                        }
+                    ]
+                },
+                "host": {
+                    "description": "The host that the client's metadata names, such as `claude.ai`.",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "The client's ID, which Revoke names.",
+                    "type": "string"
+                },
+                "issuer": {
+                    "description": "The identity provider that granted the access, for a connection that the organization\nmanages, or none for the user's own consent.",
+                    "type": "string"
+                },
+                "lastUsedAt": {
+                    "description": "When it last called the panel.",
+                    "type": "string"
+                },
+                "logoUrl": {
+                    "description": "The URL of the client's logo.",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "The client's name, from its metadata.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "name",
+                "grant",
+                "connectedAt"
+            ],
+            "type": "object"
+        },
+        "AiGrantSummary": {
+            "title": "AiGrantSummary",
+            "additionalProperties": false,
+            "description": "What a credential's grant lets a client do, as a list shows it: its scopes, and the resources\nthey cover.",
+            "properties": {
+                "resources": {
+                    "description": "The labels of the resources that the scopes cover, or none for every resource of the panel.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "scopes": {
+                    "description": "The scopes, `read`, `write`, `delete` and `actions`, from the least to the most privileged.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                }
+            },
+            "required": [
+                "scopes"
+            ],
+            "type": "object"
+        },
+        "AiResourceOption": {
+            "title": "AiResourceOption",
+            "additionalProperties": false,
+            "description": "A resource that a token may be narrowed to.",
+            "properties": {
+                "label": {
+                    "description": "The resource's label, such as `Posts`.",
+                    "type": "string"
+                },
+                "value": {
+                    "description": "The resource's slug, which the token's scopes name.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "value",
+                "label"
+            ],
+            "type": "object"
+        },
+        "AiScope": {
+            "title": "AiScope",
+            "description": "What an AI client may do with a resource's records, as an OAuth scope names it: `read` to\ndescribe, list, read and search, `write` to create and update, `delete`, and `actions` to run the\nresource's actions. A scope narrowed to one resource adds its slug, as `read:posts`.",
+            "oneOf": [
+                {
+                    "const": "read",
+                    "description": "Describe a resource, and list, read and search its records."
+                },
+                {
+                    "const": "write",
+                    "description": "Create and update records."
+                },
+                {
+                    "const": "delete",
+                    "description": "Delete records."
+                },
+                {
+                    "const": "actions",
+                    "description": "Run the resource's actions."
+                }
+            ]
+        },
+        "AppAuthenticationSecret": {
+            "title": "AppAuthenticationSecret",
+            "additionalProperties": false,
+            "description": "A new secret for the user's authenticator app, which `GET {panel}/multi-factor-authentication/app/create`\nanswers, and which the set-up shows as a QR code of its URL until a code confirms it.",
+            "properties": {
+                "secret": {
+                    "description": "The secret, in base32, which the user may type into the app.",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "Its `otpauth://` URL, which the QR code holds.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "secret",
+                "url"
+            ],
+            "type": "object"
+        },
+        "AppAuthenticationState": {
+            "title": "AppAuthenticationState",
+            "additionalProperties": false,
+            "description": "The user's app authentication.",
+            "properties": {
+                "canRegenerateRecoveryCodes": {
+                    "description": "Whether the user may replace their recovery codes with new ones.",
+                    "type": "boolean"
+                },
+                "codeLength": {
+                    "description": "How many digits the app's codes have.",
+                    "maximum": 255,
+                    "minimum": 0,
+                    "type": "integer"
+                },
+                "isEnabled": {
+                    "description": "Whether the user set an authenticator app up.",
+                    "type": "boolean"
+                },
+                "isRecoverable": {
+                    "description": "Whether the set-up gives recovery codes.",
+                    "type": "boolean"
+                },
+                "recoveryCodesRemaining": {
+                    "description": "How many unused recovery codes the user has.",
+                    "minimum": 0,
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "isEnabled",
+                "isRecoverable",
+                "canRegenerateRecoveryCodes",
+                "recoveryCodesRemaining",
+                "codeLength"
+            ],
+            "type": "object"
+        },
+        "AuthConfirmPasswordProps": {
+            "title": "AuthConfirmPasswordProps",
+            "description": "The props of the confirm page, `Halogen/Auth/ConfirmPassword`, which an action that requires a\npassword confirmation leads to: it asks for the user's password, or for their second factor when\nthey turned one on.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "cancelUrl": {
+                            "description": "The page that the user returns to without confirming: the one the action ran from.",
+                            "type": "string"
+                        },
+                        "passkeyOptions": {
+                            "description": "The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,\nwhen the provider is a passkey.",
+                            "tsType": "unknown"
+                        },
+                        "provider": {
+                            "description": "The second factor that the page asks for, by its ID, when the user has one.",
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "providers": {
+                            "description": "The second factors that the user turned on, in the panel's order, which the page asks for\ninstead of the password, and offers a choice between when there are several. None asks for the\npassword.",
+                            "items": {
+                                "$ref": "#/$defs/MultiFactorChallengeProvider"
+                            },
+                            "type": "array"
+                        },
+                        "resendUrl": {
+                            "description": "Where \"Send a new code\" posts, when the provider sends its codes, as email authentication does.",
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "url": {
+                            "description": "Where the answer posts, as `{ password }`, or `{ provider, code }` for a second factor.",
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "url",
+                        "providers",
+                        "cancelUrl"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "AuthEmailVerificationPromptProps": {
+            "title": "AuthEmailVerificationPromptProps",
+            "description": "The props of the prompt to verify the user's email address, `Halogen/Auth/EmailVerificationPrompt`.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "email": {
+                            "description": "The address that the verification link goes to.",
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "email"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "AuthLoginProps": {
+            "title": "AuthLoginProps",
+            "description": "The props of the login page, `Halogen/Auth/Login`.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "form": {
+                            "description": "The login form: the panel's login page's, its login, password and \"Remember me\" unless the page\nsets others.",
+                            "allOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/Form"
+                                }
+                            ]
+                        },
+                        "registrationUrl": {
+                            "description": "The sign-up page, when the panel has a registration.",
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "requestPasswordResetUrl": {
+                            "description": "The page that asks for a link to reset a forgotten password, when the panel has one.",
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "socialProviders": {
+                            "description": "The buttons of the providers that the social login offers and the application configured, in\norder.",
+                            "items": {
+                                "$ref": "#/$defs/SocialLoginProvider"
+                            },
+                            "type": "array"
+                        },
+                        "url": {
+                            "description": "Where the form posts.",
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "form",
+                        "url"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "AuthMultiFactorChallengeProps": {
+            "title": "AuthMultiFactorChallengeProps",
+            "description": "The props of the second step of a login, `Halogen/Auth/MultiFactorChallenge`, which asks for a\ncode or a passkey once the password passed, or of a session logged in elsewhere that hasn't met\nthe challenge yet.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "hasRecovery": {
+                            "description": "Whether the user may answer with one of their recovery codes instead.",
+                            "type": "boolean"
+                        },
+                        "isLoggedIn": {
+                            "description": "Whether the user is logged in already, as after a login elsewhere in the application, so that\nthe page offers to log out rather than to go back to the login page.",
+                            "type": "boolean"
+                        },
+                        "loginUrl": {
+                            "description": "The login page, which a user who isn't logged in yet may go back to.",
+                            "type": "string"
+                        },
+                        "passkeyOptions": {
+                            "description": "The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,\nwhen the provider is a passkey.",
+                            "tsType": "unknown"
+                        },
+                        "provider": {
+                            "description": "The provider that the challenge asks for, by its ID.",
+                            "type": "string"
+                        },
+                        "providers": {
+                            "description": "The providers that the user turned on, in the panel's order, which the page offers a choice\nbetween when there are several.",
+                            "items": {
+                                "$ref": "#/$defs/MultiFactorChallengeProvider"
+                            },
+                            "type": "array"
+                        },
+                        "resendUrl": {
+                            "description": "Where \"Send a new code\" posts, when the provider sends its codes, as email authentication does.",
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "url": {
+                            "description": "Where the answer posts, as `{ provider, code }` or `{ recovery_code }`.",
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "providers",
+                        "provider",
+                        "url",
+                        "hasRecovery",
+                        "isLoggedIn",
+                        "loginUrl"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "AuthRegisterProps": {
+            "title": "AuthRegisterProps",
+            "description": "The props of the sign-up page, `Halogen/Auth/Register`.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "form": {
+                            "description": "The sign-up form: the name, the login, the password and its confirmation, unless the page sets\nothers.",
+                            "allOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/Form"
+                                }
+                            ]
+                        },
+                        "loginUrl": {
+                            "description": "Where those who have an account log in, which the page links to: the panel's login page, or the\npanel's own path, where the application's login page takes a guest.",
+                            "type": "string"
+                        },
+                        "url": {
+                            "description": "Where the form posts.",
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "form",
+                        "url",
+                        "loginUrl"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "AuthRequestPasswordResetProps": {
+            "title": "AuthRequestPasswordResetProps",
+            "description": "The props of the page that asks for the login of the account whose password to reset,\n`Halogen/Auth/RequestPasswordReset`.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "form": {
+                            "description": "The form, which asks for the login unless the page sets other fields.",
+                            "allOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/Form"
+                                }
+                            ]
+                        },
+                        "loginUrl": {
+                            "description": "The login page, which the page links back to.",
+                            "type": "string"
+                        },
+                        "url": {
+                            "description": "Where the form posts.",
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "form",
+                        "url",
+                        "loginUrl"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "AuthResetPasswordProps": {
+            "title": "AuthResetPasswordProps",
+            "description": "The props of the page that sets a new password, `Halogen/Auth/ResetPassword`.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "form": {
+                            "description": "The form: the login, read-only, the new password and its confirmation, unless the page sets\nother fields.",
+                            "allOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/Form"
+                                }
+                            ]
+                        },
+                        "isExpired": {
+                            "description": "Whether the link no longer works: it was used, replaced or is over an hour old.",
+                            "type": "boolean"
+                        },
+                        "login": {
+                            "description": "The login of the account that the link resets, from the link.",
+                            "type": "string"
+                        },
+                        "requestPasswordResetUrl": {
+                            "description": "The page that asks for a new link, which an expired link's page offers.",
+                            "type": "string"
+                        },
+                        "token": {
+                            "description": "The token of the link that opened the page.",
+                            "type": "string"
+                        },
+                        "url": {
+                            "description": "Where the form posts, with the token.",
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "form",
+                        "url",
+                        "token",
+                        "login",
+                        "isExpired",
+                        "requestPasswordResetUrl"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "AuthSetUpRequiredMultiFactorAuthenticationProps": {
+            "title": "AuthSetUpRequiredMultiFactorAuthenticationProps",
+            "description": "The props of the page that a user whom the panel requires multi-factor authentication of sees\nuntil they turn a provider on, `Halogen/Auth/SetUpRequiredMultiFactorAuthentication`.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "continueUrl": {
+                            "description": "Where \"Continue\" leads once a provider is on: the page that the user asked for, or else the\npanel's home. None while the user has no provider on.",
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "multiFactorAuthentication": {
+                            "description": "Each provider's state for the user, with its buttons, as the profile shows them.",
+                            "allOf": [
+                                {
+                                    "$ref": "#/$defs/MultiFactorAuthenticationState"
+                                }
+                            ]
+                        }
+                    },
+                    "required": [
+                        "multiFactorAuthentication"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "ConsentResource": {
+            "title": "ConsentResource",
+            "additionalProperties": false,
+            "description": "A resource that the consent page offers to narrow the scopes to.",
+            "properties": {
+                "label": {
+                    "description": "The resource's plural label, such as `Posts`.",
+                    "type": "string"
+                },
+                "slug": {
+                    "description": "The resource's slug, which a narrowed scope names, as `posts` in `read:posts`.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "slug",
+                "label"
+            ],
+            "type": "object"
+        },
+        "ConsentScope": {
+            "title": "ConsentScope",
+            "additionalProperties": false,
+            "description": "A scope that a client asks for, as the consent page lists it.",
+            "properties": {
+                "isGranted": {
+                    "description": "Whether the user granted it to the client before, so that it stays granted.",
+                    "type": "boolean"
+                },
+                "label": {
+                    "description": "What the scope lets the client do, in the user's language.",
+                    "type": "string"
+                },
+                "scope": {
+                    "description": "The scope.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/AiScope"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "scope",
+                "label",
+                "isGranted"
+            ],
+            "type": "object"
+        },
+        "CreatedAccessToken": {
+            "title": "CreatedAccessToken",
+            "additionalProperties": false,
+            "description": "The answer to New token, which alone holds the token's plain text: the response is\n`Cache-Control: no-store`, and the modal shows it once.",
+            "properties": {
+                "mcpUrl": {
+                    "description": "The panel's MCP server, which the client connects to with the token.",
+                    "type": "string"
+                },
+                "plainText": {
+                    "description": "The token, which the client sends as `Authorization: Bearer ..`.",
+                    "type": "string"
+                },
+                "token": {
+                    "description": "The token as the list shows it.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/AccessTokenItem"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "plainText",
+                "token",
+                "mcpUrl"
+            ],
+            "type": "object"
+        },
+        "DashboardProps": {
+            "title": "DashboardProps",
+            "description": "The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard\nsends the shared ones alone.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "dashboard": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/Dashboard"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The dashboard, with the widgets and header actions that the user may see."
+                        },
+                        "filterErrors": {
+                            "additionalProperties": {
+                                "type": "string"
+                            },
+                            "description": "The errors of the filters' values that their rules refuse, by field.",
+                            "type": [
+                                "object",
+                                "null"
+                            ]
+                        },
+                        "filters": {
+                            "additionalProperties": true,
+                            "description": "The values of the dashboard's filters that the query string sets, by field.",
+                            "type": [
+                                "object",
+                                "null"
+                            ]
+                        },
+                        "optionLabels": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/OptionLabels"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The labels of the records that the filters' relationship selects hold, by field."
+                        }
+                    },
+                    "patternProperties": {
+                        "^widget:.+$": true
+                    }
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "Discussion": {
+            "title": "Discussion",
+            "additionalProperties": false,
+            "description": "What a record's View and edit pages, and a page with a discussion, tell its Discussion button: where\nthe discussion answers, and the newest message, which a new message changes. In a panel that\nbroadcasts, the prop is live on the context's channel, which carries the IDs of the messages alone.",
+            "properties": {
+                "canPost": {
+                    "description": "Whether the user may post and reply: the policy's `discuss`, which defaults to `view`.",
+                    "type": "boolean"
+                },
+                "latest": {
+                    "description": "The ID of the newest message that the user may read, a ULID, which orders the messages: none\nbefore the first message.",
+                    "type": "string"
+                },
+                "pollingInterval": {
+                    "description": "How often the open sheet asks for new messages, in seconds, in a panel that doesn't broadcast:\nnone when the prop is live.",
+                    "minimum": 0,
+                    "type": "integer"
+                },
+                "url": {
+                    "description": "The discussion's URL: `{panel}/{resource}/{key}/discussion`, or `{panel}/{page}/discussion`.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "url"
+            ],
+            "type": "object"
+        },
+        "DiscussionMessage": {
+            "title": "DiscussionMessage",
+            "additionalProperties": false,
+            "description": "A message of a discussion, as a reader sees it.",
+            "properties": {
+                "author": {
+                    "description": "Who wrote it: none once their account is gone.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/DiscussionUser"
+                        }
+                    ]
+                },
+                "body": {
+                    "description": "The Markdown as written, which only a reader who may edit the message receives, for its editor.",
+                    "type": "string"
+                },
+                "bodyHtml": {
+                    "description": "The Markdown rendered on the server and sanitized with the rich editor's allow-list, without raw\nHTML: empty once the message is deleted.",
+                    "type": "string"
+                },
+                "canDelete": {
+                    "description": "Whether the reader may delete it: its author, or a moderator.",
+                    "type": "boolean"
+                },
+                "canEdit": {
+                    "description": "Whether the reader may edit it: its author.",
+                    "type": "boolean"
+                },
+                "createdAt": {
+                    "description": "When it was posted, in RFC 3339.",
+                    "type": "string"
+                },
+                "deleted": {
+                    "description": "Whether it was deleted, which leaves its place among its replies.",
+                    "type": "boolean"
+                },
+                "editedAt": {
+                    "description": "When its author last edited it, in RFC 3339.",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "The message's ID, a ULID.",
+                    "type": "string"
+                },
+                "isOwn": {
+                    "description": "Whether the reader wrote it.",
+                    "type": "boolean"
+                },
+                "parentId": {
+                    "description": "The message that this one replies to, which is never a reply itself.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "bodyHtml",
+                "createdAt"
+            ],
+            "type": "object"
+        },
+        "DiscussionThread": {
+            "title": "DiscussionThread",
+            "additionalProperties": false,
+            "description": "A page of a discussion, which `GET {context}/discussion` answers: its messages, oldest first, up to\nthe newest, or up to the message before which the request asked.",
+            "properties": {
+                "before": {
+                    "description": "The cursor of the page of older messages, the ID of the oldest of this one: none when there are\nno older messages.",
+                    "type": "string"
+                },
+                "canPost": {
+                    "description": "Whether the reader may post and reply.",
+                    "type": "boolean"
+                },
+                "messages": {
+                    "description": "The page's messages, oldest first.",
+                    "items": {
+                        "$ref": "#/$defs/DiscussionMessage"
+                    },
+                    "type": "array"
+                },
+                "unread": {
+                    "description": "How many messages of the others came after the one that the request said the reader saw last.",
+                    "minimum": 0,
+                    "type": "integer",
+                    "maximum": 9007199254740991
+                }
+            },
+            "required": [
+                "messages",
+                "unread"
+            ],
+            "type": "object"
+        },
+        "DiscussionUser": {
+            "title": "DiscussionUser",
+            "additionalProperties": false,
+            "description": "A user as a discussion shows them, its messages' authors and the people that the mention picker\noffers: what the panel shows of them, never their email address.",
+            "properties": {
+                "avatarUrl": {
+                    "description": "The URL of the user's avatar, when they have one.",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "The ID that the session stores.",
+                    "allOf": [
+                        {
+                            "$ref": "./records.schema.json#/$defs/RecordKey"
+                        }
+                    ]
+                },
+                "name": {
+                    "description": "The user's name.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "name"
+            ],
+            "type": "object"
+        },
+        "EmailAuthenticationState": {
+            "title": "EmailAuthenticationState",
+            "additionalProperties": false,
+            "description": "The user's email authentication.",
+            "properties": {
+                "codeLength": {
+                    "description": "How many digits the mailed codes have.",
+                    "maximum": 255,
+                    "minimum": 0,
+                    "type": "integer"
+                },
+                "isEnabled": {
+                    "description": "Whether the user turned codes by email on.",
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "isEnabled",
+                "codeLength"
+            ],
+            "type": "object"
+        },
+        "ErrorProps": {
+            "title": "ErrorProps",
+            "description": "The props of the page of a visit that failed, `Halogen/Error`.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "error": {
+                            "description": "The failure.",
+                            "allOf": [
+                                {
+                                    "$ref": "#/$defs/PageError"
+                                }
+                            ]
+                        }
+                    },
+                    "required": [
+                        "error"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "GlobalSearchResult": {
+            "title": "GlobalSearchResult",
+            "description": "A record that a global search found: what the resource chose to show of it, and never the record\nitself.",
+            "properties": {
+                "actions": {
+                    "description": "The links beside the result.",
+                    "items": {
+                        "$ref": "#/$defs/GlobalSearchResultAction"
+                    },
+                    "type": "array"
+                },
+                "details": {
+                    "description": "The lines under the title, in order, as \"Author: Ann\".",
+                    "items": {
+                        "$ref": "#/$defs/GlobalSearchResultDetail"
+                    },
+                    "type": "array"
+                },
+                "title": {
+                    "description": "The record's title.",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "The page the result opens: the record's View or Edit page, or the resource's own URL for it.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "title",
+                "url"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "GlobalSearchResultAction": {
+            "title": "GlobalSearchResultAction",
+            "description": "A link beside a global search result, from a URL action of the resource.",
+            "properties": {
+                "label": {
+                    "description": "The link's text.",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "The action's name, unique among the result's actions.",
+                    "type": "string"
+                },
+                "shouldOpenUrlInNewTab": {
+                    "description": "Whether it opens in a new tab.",
+                    "type": "boolean"
+                },
+                "url": {
+                    "description": "The URL it opens, relative or of a scheme that the panel links to.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name",
+                "label",
+                "url"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "GlobalSearchResultDetail": {
+            "title": "GlobalSearchResultDetail",
+            "description": "A line under a global search result's title.",
+            "properties": {
+                "label": {
+                    "description": "What the value is, as \"Author\".",
+                    "type": "string"
+                },
+                "value": {
+                    "description": "The value.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "label",
+                "value"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "GlobalSearchResultGroup": {
+            "title": "GlobalSearchResultGroup",
+            "description": "The records of one resource that a global search found, under the resource's plural model label.",
+            "properties": {
+                "label": {
+                    "description": "The resource's navigation label, as its sidebar item names it, as \"Blog Posts\".",
+                    "type": "string"
+                },
+                "resource": {
+                    "description": "The resource's slug.",
+                    "type": "string"
+                },
+                "results": {
+                    "description": "The records found, in the order the resource's query returned them.",
+                    "items": {
+                        "$ref": "#/$defs/GlobalSearchResult"
+                    },
+                    "type": "array"
+                }
+            },
+            "required": [
+                "resource",
+                "label",
+                "results"
+            ],
+            "type": "object",
+            "additionalProperties": false
+        },
+        "HostPageProps": {
+            "title": "HostPageProps",
+            "description": "The props of a host's custom page, which keeps the component name it registers: the shared props, its title, its content's width, the header actions that the user may see, and its own `props`, which its `Props` serializes: an extension point.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "title": {
+                            "type": "string",
+                            "description": "The page's title."
+                        },
+                        "maxContentWidth": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/Width"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "How wide the content is at most, when the page sets its own width."
+                        },
+                        "props": {
+                            "description": "The page's own props, as its `Props` serializes them.",
+                            "tsType": "unknown"
+                        },
+                        "headerActions": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/ActionItem"
+                            },
+                            "description": "The actions in the page's header that the user may see."
+                        }
+                    },
+                    "required": [
+                        "title",
+                        "props",
+                        "headerActions"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "InertiaPage": {
+            "title": "InertiaPage",
+            "description": "The Inertia page object of a page of the panel, by its component: a page that every renderer provides, with its props, or a host's custom page. Inertia's own keys beside `component` and `props`, such as `url` and `version`, are Inertia's protocol, which the contract leaves open. A partial reload's props hold the props it asked for, each as the page's props describe it.",
+            "oneOf": [
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "const": "Halogen/Auth/Login"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/AuthLoginProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "const": "Halogen/Auth/RequestPasswordReset"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/AuthRequestPasswordResetProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "const": "Halogen/Auth/ResetPassword"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/AuthResetPasswordProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "const": "Halogen/Auth/Register"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/AuthRegisterProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "const": "Halogen/Auth/EmailVerificationPrompt"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/AuthEmailVerificationPromptProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "const": "Halogen/Auth/MultiFactorChallenge"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/AuthMultiFactorChallengeProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "const": "Halogen/Auth/SetUpRequiredMultiFactorAuthentication"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/AuthSetUpRequiredMultiFactorAuthenticationProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "const": "Halogen/Auth/ConfirmPassword"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/AuthConfirmPasswordProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "const": "Halogen/Dashboard"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/DashboardProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "const": "Halogen/Error"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/ErrorProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "const": "Halogen/Pages/Show"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/PagesShowProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "const": "Halogen/Resources/Index"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/ResourcesIndexProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "const": "Halogen/Resources/Create"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/ResourcesCreateProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "const": "Halogen/Resources/Edit"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/ResourcesEditProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "const": "Halogen/Resources/View"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/ResourcesViewProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "const": "Halogen/Resources/Related"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/ResourcesRelatedProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "const": "Halogen/Activity/Index"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/ActivityIndexProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "const": "Halogen/OAuth/Authorize"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/OAuthAuthorizeProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "type": "string",
+                            "not": {
+                                "enum": [
+                                    "Halogen/Auth/Login",
+                                    "Halogen/Auth/RequestPasswordReset",
+                                    "Halogen/Auth/ResetPassword",
+                                    "Halogen/Auth/Register",
+                                    "Halogen/Auth/EmailVerificationPrompt",
+                                    "Halogen/Auth/MultiFactorChallenge",
+                                    "Halogen/Auth/SetUpRequiredMultiFactorAuthentication",
+                                    "Halogen/Auth/ConfirmPassword",
+                                    "Halogen/Dashboard",
+                                    "Halogen/Error",
+                                    "Halogen/Pages/Show",
+                                    "Halogen/Resources/Index",
+                                    "Halogen/Resources/Create",
+                                    "Halogen/Resources/Edit",
+                                    "Halogen/Resources/View",
+                                    "Halogen/Resources/Related",
+                                    "Halogen/Activity/Index",
+                                    "Halogen/OAuth/Authorize"
+                                ]
+                            }
+                        },
+                        "props": {
+                            "$ref": "#/$defs/HostPageProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                }
+            ]
+        },
+        "MultiFactorAuthenticationState": {
+            "title": "MultiFactorAuthenticationState",
+            "additionalProperties": false,
+            "description": "The user's multi-factor authentication, by provider, which the profile's section and the set-up\npage show and change. A provider that the panel doesn't offer is left out.",
+            "properties": {
+                "app": {
+                    "description": "Codes from an authenticator app.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/AppAuthenticationState"
+                        }
+                    ]
+                },
+                "email": {
+                    "description": "Codes by email.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/EmailAuthenticationState"
+                        }
+                    ]
+                },
+                "isRequired": {
+                    "description": "Whether the panel requires the user to keep a provider on.",
+                    "type": "boolean"
+                },
+                "passkeys": {
+                    "description": "The user's passkeys.",
+                    "items": {
+                        "$ref": "#/$defs/RegisteredPasskey"
+                    },
+                    "type": "array"
+                }
+            },
+            "required": [
+                "isRequired"
+            ],
+            "type": "object"
+        },
+        "MultiFactorChallengeInput": {
+            "title": "MultiFactorChallengeInput",
+            "description": "What the user answers a provider's challenge with.",
+            "oneOf": [
+                {
+                    "additionalProperties": false,
+                    "description": "A code of `length` digits.",
+                    "properties": {
+                        "length": {
+                            "description": "How many digits the code has.",
+                            "maximum": 255,
+                            "minimum": 0,
+                            "type": "integer"
+                        },
+                        "type": {
+                            "const": "code"
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "length"
+                    ],
+                    "type": "object"
+                },
+                {
+                    "additionalProperties": false,
+                    "description": "An assertion of one of the user's passkeys.",
+                    "properties": {
+                        "type": {
+                            "const": "passkey"
+                        }
+                    },
+                    "required": [
+                        "type"
+                    ],
+                    "type": "object"
+                }
+            ]
+        },
+        "MultiFactorChallengeProvider": {
+            "title": "MultiFactorChallengeProvider",
+            "additionalProperties": false,
+            "description": "A provider of a multi-factor challenge, as the page offers it.",
+            "properties": {
+                "id": {
+                    "description": "The provider's ID, which the answer names.",
+                    "type": "string"
+                },
+                "input": {
+                    "description": "What the user answers it with.",
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/MultiFactorChallengeInput"
+                        }
+                    ]
+                },
+                "label": {
+                    "description": "What the choice between providers calls it, such as \"Authenticator app\".",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "label",
+                "input"
+            ],
+            "type": "object"
+        },
+        "NewAccessTokenOptions": {
+            "title": "NewAccessTokenOptions",
+            "additionalProperties": false,
+            "description": "What New token offers the user: the scopes and resources that they reach, and the lifetimes that\nthe panel allows.",
+            "properties": {
+                "confirmUrl": {
+                    "description": "The confirm page, which a user who hasn't confirmed it's them recently passes first.",
+                    "type": "string"
+                },
+                "defaultExpiresInDays": {
+                    "description": "The lifetime that the modal starts on, in days.",
+                    "maximum": 65535,
+                    "minimum": 0,
+                    "type": "integer"
+                },
+                "expiresInDays": {
+                    "description": "The lifetimes that the user picks from, in days, the shortest first. Every token expires.",
+                    "items": {
+                        "maximum": 65535,
+                        "minimum": 0,
+                        "type": "integer"
+                    },
+                    "type": "array"
+                },
+                "resources": {
+                    "description": "The resources that the user reaches, which the token covers all of unless the user picks some.",
+                    "items": {
+                        "$ref": "#/$defs/AiResourceOption"
+                    },
+                    "type": "array"
+                },
+                "scopes": {
+                    "description": "The scopes that some resource the user reaches allows, from the least privileged: `read`\nalone for a user who only reads.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
+                }
+            },
+            "required": [
+                "scopes",
+                "resources",
+                "expiresInDays",
+                "defaultExpiresInDays",
+                "confirmUrl"
+            ],
+            "type": "object"
+        },
+        "OAuthAuthorizeProps": {
+            "title": "OAuthAuthorizeProps",
+            "description": "The props of the consent page, `Halogen/OAuth/Authorize`, where a logged-in user lets an MCP\nclient act as them: it names the client and where it sends the user back, lists the scopes it\nasks for, which the user may untick, and the resources that the user may narrow them to, before\nAllow or Deny.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "client": {
+                            "description": "The client that asks.",
+                            "allOf": [
+                                {
+                                    "$ref": "#/$defs/OAuthClientInfo"
+                                }
+                            ]
+                        },
+                        "isStepUp": {
+                            "description": "Whether the user let the client in before, so that the page asks only for what the client\nadds: a step-up.",
+                            "type": "boolean"
+                        },
+                        "redirectUri": {
+                            "description": "Where the client sends the user back, exactly as it registered it.",
+                            "type": "string"
+                        },
+                        "request": {
+                            "description": "The pending authorization request that the answer is for, which the server takes once.",
+                            "type": "string"
+                        },
+                        "resources": {
+                            "description": "The resources that the user may narrow the scopes to, by their slugs, all of them unless the\nuser picks some.",
+                            "items": {
+                                "$ref": "#/$defs/ConsentResource"
+                            },
+                            "type": "array"
+                        },
+                        "scopes": {
+                            "description": "The scopes that the client asks for, in their order from the least to the most privileged.",
+                            "items": {
+                                "$ref": "#/$defs/ConsentScope"
+                            },
+                            "type": "array"
+                        },
+                        "selectedResources": {
+                            "description": "The resources that the request narrowed its scopes to already, which the page starts with, or\nnone for every resource.",
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "url": {
+                            "description": "Where the answer posts, as `{ request, allow, scopes, resources }`.",
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "url",
+                        "request",
+                        "client",
+                        "redirectUri",
+                        "scopes",
+                        "resources",
+                        "selectedResources",
+                        "isStepUp"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "OAuthClientInfo": {
+            "title": "OAuthClientInfo",
+            "additionalProperties": false,
+            "description": "The client that asks for a user's consent, from its metadata document or its registration.",
+            "properties": {
+                "clientUri": {
+                    "description": "The client's home page, when its metadata names one.",
+                    "type": "string"
+                },
+                "host": {
+                    "description": "The host of the client's ID, or of its redirect URI for a registered client, such as\n`claude.ai`, which the user checks the name against.",
+                    "type": "string"
+                },
+                "logoUri": {
+                    "description": "The client's logo, when its metadata names one.",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "The client's name, such as `Claude`.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name",
+                "host"
+            ],
+            "type": "object"
+        },
+        "PageError": {
+            "title": "PageError",
+            "additionalProperties": false,
+            "description": "Why a visit failed, as the error page tells it.",
+            "properties": {
+                "message": {
+                    "description": "The error's message, which a `403` and a `410` show, since the policy or the panel writes it for\nthe user.",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "The response's status, such as `404`.",
+                    "maximum": 65535,
+                    "minimum": 0,
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "status",
+                "message"
+            ],
+            "type": "object"
+        },
+        "PagesShowProps": {
+            "title": "PagesShowProps",
+            "description": "The props of a schema page, `Halogen/Pages/Show`.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "aiAccess": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/$defs/AiAccessState"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The user's AI access, which the form's `AiAccess` component shows, when it places one."
+                        },
+                        "breadcrumbs": {
+                            "description": "A record page's breadcrumbs, its resource's list, its record and the page itself, or a cluster's\npage's, the cluster and the page.",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/Breadcrumb"
+                            },
+                            "type": "array"
+                        },
+                        "discussion": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/$defs/Discussion"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The page's discussion, when it has one."
+                        },
+                        "entryUrls": {
+                            "additionalProperties": {
+                                "type": "string"
+                            },
+                            "description": "The URLs that the entries link to, by name.",
+                            "type": "object"
+                        },
+                        "fileUrls": {
+                            "description": "The URLs of the files that the mounted data's file fields hold.",
+                            "allOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/FileUrls"
+                                }
+                            ]
+                        },
+                        "footerWidgets": {
+                            "description": "The widgets below the page's content that the user may see.",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/Widget"
+                            },
+                            "type": "array"
+                        },
+                        "formActions": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/RecordActionState"
+                            },
+                            "description": "What each of the form's actions that run on the server is for the user, by name.",
+                            "type": "object"
+                        },
+                        "headerWidgets": {
+                            "description": "The widgets above the page's content that the user may see.",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/Widget"
+                            },
+                            "type": "array"
+                        },
+                        "isProfile": {
+                            "description": "Whether the page is the panel's profile, which the form that changes the user's password\nfollows.",
+                            "type": "boolean"
+                        },
+                        "multiFactorAuthentication": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/$defs/MultiFactorAuthenticationState"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The profile's section of the user's multi-factor authentication, when the panel has it."
+                        },
+                        "optionLabels": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/OptionLabels"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The labels of the records that the form's relationship selects hold, by field."
+                        },
+                        "page": {
+                            "description": "The page, with its form as the user may see it and the header actions they may run.",
+                            "allOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/Page"
+                                }
+                            ]
+                        },
+                        "record": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/ResourceRecord"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The data that the page's `mount` gives its form, with only the form's fields and its entries'\nstates, or none when it mounts nothing."
+                        },
+                        "subNavigation": {
+                            "description": "A record page's sub-navigation, the pages of its record that the user may open, or a cluster's\npage's, the cluster's members that the user may open.",
+                            "items": {
+                                "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
+                            },
+                            "type": "array"
+                        },
+                        "table": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/TableWidgetData"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The page's table, under its form, whose state lives under `table` in the query string: none\nwhen the page has no table."
+                        }
+                    },
+                    "patternProperties": {
+                        "^widget:.+$": true
+                    },
+                    "required": [
+                        "page",
+                        "fileUrls",
+                        "entryUrls",
+                        "formActions",
+                        "isProfile",
+                        "headerWidgets",
+                        "footerWidgets"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "RegisteredPasskey": {
+            "title": "RegisteredPasskey",
+            "additionalProperties": false,
+            "description": "A passkey that the user registered.",
+            "properties": {
+                "createdAt": {
+                    "description": "When the user registered it, as an RFC 3339 instant.",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "The credential's ID, which removing it names.",
+                    "type": "string"
+                },
+                "lastUsedAt": {
+                    "description": "When it last passed a challenge.",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "What the user called it.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "name",
+                "createdAt"
+            ],
+            "type": "object"
+        },
+        "RelationManagerProp": {
+            "title": "RelationManagerProp",
+            "description": "The name of the prop that holds a relation manager's table, `relationManager:{relation}`, such\nas `relationManager:posts`. Each manager's table is a prop of its own, so that a partial reload\nof one replaces it whole.",
+            "type": "string",
+            "pattern": "^relationManager:.+$",
+            "tsType": "`relationManager:${string}`"
+        },
+        "RelationManagerTab": {
+            "title": "RelationManagerTab",
+            "additionalProperties": false,
+            "description": "A relation manager's tab under a record's edit and View pages, which their `relationManagers`\nprop lists.",
+            "properties": {
+                "icon": {
+                    "description": "The icon before the tab's text.",
+                    "allOf": [
+                        {
+                            "$ref": "./icons.schema.json#/$defs/Icon"
+                        }
+                    ]
+                },
+                "label": {
+                    "description": "The tab's text.",
+                    "type": "string"
+                },
+                "managers": {
+                    "description": "A group's managers, one under the other in its tab.",
+                    "items": {
+                        "$ref": "#/$defs/RelationManagerTab"
+                    },
+                    "type": "array"
+                },
+                "name": {
+                    "description": "The relation's name, which is also the tab's key.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name",
+                "label"
+            ],
+            "type": "object"
+        },
+        "RelationManagerTable": {
+            "title": "RelationManagerTable",
+            "additionalProperties": false,
+            "description": "A relation manager's table, the page's prop `relationManager:{relation}`: the manager's\nschema, with the header actions that the user may run, and a page of the owner's related\nrecords, with what the user may do to each.",
+            "properties": {
+                "bulkActions": {
+                    "description": "The toolbar actions that each record of the page allows, which make it selectable.",
+                    "allOf": [
+                        {
+                            "$ref": "./records.schema.json#/$defs/BulkActionNames"
+                        }
+                    ]
+                },
+                "can": {
+                    "description": "What the user may do to each record of the page.",
+                    "allOf": [
+                        {
+                            "$ref": "./records.schema.json#/$defs/RecordAbilities"
+                        }
+                    ]
+                },
+                "groups": {
+                    "description": "The groups of the page's records, in order, when the query groups them.",
+                    "items": {
+                        "$ref": "./records.schema.json#/$defs/RecordGroup"
+                    },
+                    "type": "array"
+                },
+                "optionLabels": {
+                    "description": "The labels of the records that the create modal's relationship selects start with.",
+                    "allOf": [
+                        {
+                            "$ref": "./schema.schema.json#/$defs/OptionLabels"
+                        }
+                    ]
+                },
+                "query": {
+                    "description": "The table's search, sort, group, filters, tab and page.",
+                    "allOf": [
+                        {
+                            "$ref": "./query.schema.json#/$defs/TableQuery"
+                        }
+                    ]
+                },
+                "recordActions": {
+                    "description": "What each record action is on each record of the page.",
+                    "allOf": [
+                        {
+                            "$ref": "./schema.schema.json#/$defs/RecordActionStates"
+                        }
+                    ]
+                },
+                "recordVersions": {
+                    "description": "The version of each record that a toolbar action requiring versions may select.",
+                    "allOf": [
+                        {
+                            "$ref": "./records.schema.json#/$defs/RecordVersions"
+                        }
+                    ]
+                },
+                "records": {
+                    "description": "The page of related records that the manager's query asks for.",
+                    "allOf": [
+                        {
+                            "$ref": "./paginator.schema.json#/$defs/Records"
+                        }
+                    ]
+                },
+                "resource": {
+                    "description": "The manager's schema, as the user may see it.",
+                    "allOf": [
+                        {
+                            "$ref": "./schema.schema.json#/$defs/Resource"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "resource",
+                "optionLabels",
+                "records",
+                "can",
+                "recordActions",
+                "bulkActions",
+                "query"
+            ],
+            "type": "object"
+        },
+        "RelationManagerTables": {
+            "title": "RelationManagerTables",
+            "description": "The tables of a record's relation managers, each under its prop, `relationManager:{relation}`, which loads with the page when the manager is eager or its tab is open, and otherwise when its tab shows.",
+            "type": "object",
+            "patternProperties": {
+                "^relationManager:.+$": {
+                    "$ref": "#/$defs/RelationManagerTable"
+                }
+            },
+            "additionalProperties": false
+        },
+        "ResourcesCreateProps": {
+            "title": "ResourcesCreateProps",
+            "description": "The props of a resource's create page, `Halogen/Resources/Create`.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "actionStates": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/RecordActionState"
+                            },
+                            "description": "What each of the header's actions is for the user, by name.",
+                            "type": "object"
+                        },
+                        "formActions": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/RecordActionState"
+                            },
+                            "description": "What each of the form's actions that run on the server is for the user, by name.",
+                            "type": "object"
+                        },
+                        "headerActions": {
+                            "description": "The header's actions, which run on no record.",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/ActionItem"
+                            },
+                            "type": "array"
+                        },
+                        "heading": {
+                            "description": "What the page shows above its content in place of its title, heading, subheading and last\nbreadcrumb, as the resource sets them.",
+                            "allOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/PageHeading"
+                                }
+                            ]
+                        },
+                        "optionLabels": {
+                            "description": "The labels of the records that the form's relationship selects start with for the user.",
+                            "allOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/OptionLabels"
+                                }
+                            ]
+                        },
+                        "resource": {
+                            "description": "The resource, as the user may see it.",
+                            "allOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/Resource"
+                                }
+                            ]
+                        },
+                        "subNavigation": {
+                            "description": "The sub-navigation of the cluster that the resource joins.",
+                            "items": {
+                                "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    "required": [
+                        "resource",
+                        "optionLabels",
+                        "formActions",
+                        "headerActions",
+                        "actionStates"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "ResourcesEditProps": {
+            "title": "ResourcesEditProps",
+            "description": "The props of a record's edit page, `Halogen/Resources/Edit`.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "actionModal": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/ActionModal"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "What the modal of the record action that the URL names shows, which the page asks for when\nthe modal opens."
+                        },
+                        "actionStates": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/RecordActionState"
+                            },
+                            "description": "What each of the header's actions is on the record, by name.",
+                            "type": "object"
+                        },
+                        "canView": {
+                            "description": "Whether the user may open the record's View page, which its breadcrumb then links to.",
+                            "type": "boolean"
+                        },
+                        "discussion": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/$defs/Discussion"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The record's discussion, for a user who may read it, when the resource has one."
+                        },
+                        "entryUrls": {
+                            "additionalProperties": {
+                                "type": "string"
+                            },
+                            "description": "The URLs that the record's entries link to, by name.",
+                            "type": "object"
+                        },
+                        "fileUrls": {
+                            "description": "The URLs of the files that the record's file fields hold.",
+                            "allOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/FileUrls"
+                                }
+                            ]
+                        },
+                        "footerWidgets": {
+                            "description": "The widgets below the form that the user may see.",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/Widget"
+                            },
+                            "type": "array"
+                        },
+                        "formActions": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/RecordActionState"
+                            },
+                            "description": "What each of the form's actions that run on the server is on the record, by name.",
+                            "type": "object"
+                        },
+                        "headerActions": {
+                            "description": "The header's actions, by default the built-in View and Delete.",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/ActionItem"
+                            },
+                            "type": "array"
+                        },
+                        "headerWidgets": {
+                            "description": "The widgets above the form that the user may see, which read the record's key.",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/Widget"
+                            },
+                            "type": "array"
+                        },
+                        "heading": {
+                            "description": "What the page shows above its content in place of its title, heading, subheading and last\nbreadcrumb, as the resource sets them.",
+                            "allOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/PageHeading"
+                                }
+                            ]
+                        },
+                        "optionLabels": {
+                            "description": "The labels of the records that the record's relationship fields have chosen.",
+                            "allOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/OptionLabels"
+                                }
+                            ]
+                        },
+                        "presence": {
+                            "description": "The name of the record's presence channel without its `presence-` prefix, in a panel that\nbroadcasts: the form shows who else has the record open, and the field each of them is in.",
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "record": {
+                            "description": "The record, without the fields that the user may not see.",
+                            "allOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/ResourceRecord"
+                                }
+                            ]
+                        },
+                        "relationManagerBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the managers' tabs, by relation, which the page loads after it shows.",
+                            "type": [
+                                "object",
+                                "null"
+                            ]
+                        },
+                        "relationManagers": {
+                            "description": "The tabs of the record's relation managers, under the form.",
+                            "items": {
+                                "$ref": "#/$defs/RelationManagerTab"
+                            },
+                            "type": "array"
+                        },
+                        "relationManagersCombined": {
+                            "description": "Whether the managers' tabs follow a first tab of the record's own, in one row.",
+                            "type": "boolean"
+                        },
+                        "resource": {
+                            "description": "The resource, as the user may see it.",
+                            "allOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/Resource"
+                                }
+                            ]
+                        },
+                        "subNavigation": {
+                            "description": "The record's sub-navigation, the pages of the record that the user may open, or else the\nsub-navigation of the cluster that the resource joins.",
+                            "items": {
+                                "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    "patternProperties": {
+                        "^widget:.+$": true,
+                        "^relationManager:.+$": {
+                            "$ref": "#/$defs/RelationManagerTable"
+                        }
+                    },
+                    "required": [
+                        "resource",
+                        "record",
+                        "optionLabels",
+                        "fileUrls",
+                        "entryUrls",
+                        "headerActions",
+                        "actionStates",
+                        "formActions",
+                        "canView",
+                        "relationManagers",
+                        "headerWidgets",
+                        "footerWidgets"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "ResourcesIndexProps": {
+            "title": "ResourcesIndexProps",
+            "description": "The props of a resource's list, `Halogen/Resources/Index`.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "actionModal": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/ActionModal"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "What the modal of the record action that the URL names shows of its record, which the page\nasks for when the modal opens."
+                        },
+                        "actionStates": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/RecordActionState"
+                            },
+                            "description": "What each action of the header and the table's toolbar that runs on no record is for the\nuser, by name.",
+                            "type": "object"
+                        },
+                        "bulkActions": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/BulkActionNames"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The bulk actions that each record of the page allows."
+                        },
+                        "can": {
+                            "description": "What the user may do to each record of the page.",
+                            "allOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/RecordAbilities"
+                                }
+                            ]
+                        },
+                        "canCreate": {
+                            "description": "Whether the user may create a record.",
+                            "type": "boolean"
+                        },
+                        "expansion": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/EntryStates"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The states of the table's expansion's entries on the record that the query string's `expand`\nnames, which the page asks for as the record's row expands."
+                        },
+                        "filterIndicators": {
+                            "additionalProperties": {
+                                "items": {
+                                    "$ref": "./schema.schema.json#/$defs/FilterIndicator"
+                                },
+                                "type": "array"
+                            },
+                            "description": "What the custom filters that the query sets keep, by filter name, as their `indicators`\nsay: none for a filter without them, whose chip shows its label.",
+                            "type": "object"
+                        },
+                        "filters": {
+                            "description": "The table's filters with their related records, which each visit reads again, unlike the\nkept schema: none when the table has no relationship filter.",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/Filter"
+                            },
+                            "type": [
+                                "array",
+                                "null"
+                            ]
+                        },
+                        "footerWidgets": {
+                            "description": "The widgets below the table that the user may see.",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/Widget"
+                            },
+                            "type": "array"
+                        },
+                        "groups": {
+                            "description": "The groups of the page's records, in order, when the query groups them.",
+                            "items": {
+                                "$ref": "./records.schema.json#/$defs/RecordGroup"
+                            },
+                            "type": [
+                                "array",
+                                "null"
+                            ]
+                        },
+                        "headerActions": {
+                            "description": "The header's actions, such as the import, which run on no record.",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/ActionItem"
+                            },
+                            "type": "array"
+                        },
+                        "headerWidgets": {
+                            "description": "The widgets above the table that the user may see, which read its query.",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/Widget"
+                            },
+                            "type": "array"
+                        },
+                        "heading": {
+                            "description": "What the page shows above its content in place of its title, heading, subheading and last\nbreadcrumb, as the resource sets them.",
+                            "allOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/PageHeading"
+                                }
+                            ]
+                        },
+                        "query": {
+                            "description": "The table's search, sort, group, filters, tab and page.",
+                            "allOf": [
+                                {
+                                    "$ref": "./query.schema.json#/$defs/TableQuery"
+                                }
+                            ]
+                        },
+                        "recordActions": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/RecordActionStates"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "What each record action is on each record of the page."
+                        },
+                        "recordModal": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/RecordModal"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "What the modal that creates a record of a simple resource, or edits the record that the query\nstring's `edit` names, starts from, which the page asks for as the modal opens."
+                        },
+                        "recordUrls": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/RecordUrls"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "Where the rows that the table's `record_url` gives a URL lead."
+                        },
+                        "recordVersions": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/RecordVersions"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The version of each record that a bulk action requiring versions may select."
+                        },
+                        "records": {
+                            "description": "The page of records that the query asks for.",
+                            "allOf": [
+                                {
+                                    "$ref": "./paginator.schema.json#/$defs/Records"
+                                }
+                            ]
+                        },
+                        "resource": {
+                            "description": "The resource, as the user may see it.",
+                            "allOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/Resource"
+                                }
+                            ]
+                        },
+                        "savedViews": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./query.schema.json#/$defs/SavedViews"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The views of the list that the user may apply, which the panel's `saved_views` keeps: none\nfor a panel without them and for a table `without_saved_views`."
+                        },
+                        "searchCapped": {
+                            "description": "Whether the search engine found more records than the list reads of it, so that the search\nshould be refined.",
+                            "type": "boolean"
+                        },
+                        "simple": {
+                            "description": "Whether the resource is simple: the list creates and edits its records in modals, as it has\nno create or edit pages.",
+                            "type": "boolean"
+                        },
+                        "subNavigation": {
+                            "description": "The sub-navigation of the page: a nested resource's parent record's, whose page the list is,\nor the cluster's that the resource joins.",
+                            "items": {
+                                "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
+                            },
+                            "type": "array"
+                        },
+                        "tabCounts": {
+                            "additionalProperties": {
+                                "minimum": 0,
+                                "type": "integer",
+                                "maximum": 9007199254740991
+                            },
+                            "description": "How many records each tab with a badge keeps, by name, which load after the page: none\nwhen no tab counts.",
+                            "type": [
+                                "object",
+                                "null"
+                            ]
+                        }
+                    },
+                    "patternProperties": {
+                        "^widget:.+$": true
+                    },
+                    "required": [
+                        "resource",
+                        "records",
+                        "can",
+                        "query",
+                        "canCreate",
+                        "headerActions",
+                        "actionStates",
+                        "headerWidgets",
+                        "footerWidgets"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "ResourcesRelatedProps": {
+            "title": "ResourcesRelatedProps",
+            "description": "The props of a record's page of its related records, `Halogen/Resources/Related`: one relation\nmanager of the record, alone on a page of its own, whose rows' and header's actions run as the\nmanager's do in a tab.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "actionModal": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/ActionModal"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "What the modal of the manager's row action that the URL names shows, which the page asks for\nwhen the modal opens."
+                        },
+                        "breadcrumbs": {
+                            "description": "The page's breadcrumbs: the owner's list, the owner record and the page itself.",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/Breadcrumb"
+                            },
+                            "type": "array"
+                        },
+                        "record": {
+                            "description": "The owner record's route key and title.",
+                            "allOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/ResourceRecord"
+                                }
+                            ]
+                        },
+                        "relation": {
+                            "description": "The manager, whose table the prop `relationManager:{name}` holds.",
+                            "allOf": [
+                                {
+                                    "$ref": "#/$defs/RelationManagerTab"
+                                }
+                            ]
+                        },
+                        "resource": {
+                            "description": "The owner record's resource, as the user may see it.",
+                            "allOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/Resource"
+                                }
+                            ]
+                        },
+                        "subNavigation": {
+                            "description": "The owner record's sub-navigation: the pages of the record that the user may open.",
+                            "items": {
+                                "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
+                            },
+                            "type": "array"
+                        },
+                        "title": {
+                            "description": "The page's title, the manager's label.",
+                            "type": "string"
+                        }
+                    },
+                    "patternProperties": {
+                        "^widget:.+$": true,
+                        "^relationManager:.+$": {
+                            "$ref": "#/$defs/RelationManagerTable"
+                        }
+                    },
+                    "required": [
+                        "resource",
+                        "record",
+                        "relation",
+                        "title",
+                        "breadcrumbs"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "ResourcesViewProps": {
+            "title": "ResourcesViewProps",
+            "description": "The props of a record's View page, `Halogen/Resources/View`: the record's\ninfolist with its lazy sections' entries, or else its form read-only with the labels and URLs\nthat the form shows.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./shared.schema.json#/$defs/SharedProps"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "actionModal": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/ActionModal"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "What the modal of the record action that the URL names shows, which the page asks for when\nthe modal opens."
+                        },
+                        "actionStates": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/RecordActionState"
+                            },
+                            "description": "What each of the header's actions is on the record, by name.",
+                            "type": "object"
+                        },
+                        "activity": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/$defs/ActivityPage"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The record's timeline, newest first, a page at a time, which the page asks for as its\nActivity section scrolls into view."
+                        },
+                        "activityUrl": {
+                            "description": "The panel's Activity page filtered by the record, when the user may open it.",
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "aiAccess": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/$defs/AiAccessState"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The AI access of the user whom the record is, which the resource's policy's\n`revoke_ai_access` lets an admin see and revoke here."
+                        },
+                        "canView": {
+                            "description": "Whether the user may view the record, which the previews of its private files require.",
+                            "type": "boolean"
+                        },
+                        "discussion": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/$defs/Discussion"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The record's discussion, for a user who may read it, when the resource has one."
+                        },
+                        "entryUrls": {
+                            "additionalProperties": {
+                                "type": "string"
+                            },
+                            "description": "The URLs that the record's entries link to, by name.",
+                            "type": "object"
+                        },
+                        "fileUrls": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/FileUrls"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The URLs of the files that the form's file fields hold, which only the form needs."
+                        },
+                        "footerWidgets": {
+                            "description": "The widgets below the record that the user may see.",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/Widget"
+                            },
+                            "type": "array"
+                        },
+                        "hasActivity": {
+                            "description": "Whether the page shows the record's timeline of the panel's activity log, which the user may\nsee: the resource's policy's `view_activity`, or else its `view`, allows them.",
+                            "type": "boolean"
+                        },
+                        "headerActions": {
+                            "description": "The header's actions, by default the built-in Edit.",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/ActionItem"
+                            },
+                            "type": "array"
+                        },
+                        "headerWidgets": {
+                            "description": "The widgets above the record that the user may see, which read its key.",
+                            "items": {
+                                "$ref": "./schema.schema.json#/$defs/Widget"
+                            },
+                            "type": "array"
+                        },
+                        "heading": {
+                            "description": "What the page shows above its content in place of its title, heading, subheading and last\nbreadcrumb, as the resource sets them.",
+                            "allOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/PageHeading"
+                                }
+                            ]
+                        },
+                        "lazyEntries": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/EntryStates"
+                            },
+                            "description": "The states of the entries of the infolist's lazy sections that have loaded, by section key.",
+                            "type": [
+                                "object",
+                                "null"
+                            ]
+                        },
+                        "optionLabels": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/OptionLabels"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The labels of the records that the form's relationship fields have chosen, which only the\nform needs."
+                        },
+                        "record": {
+                            "description": "The record, with the states of the entries that the page shows outside lazy sections.",
+                            "allOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/ResourceRecord"
+                                }
+                            ]
+                        },
+                        "relationManagerBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the managers' tabs, by relation, which the page loads after it shows.",
+                            "type": [
+                                "object",
+                                "null"
+                            ]
+                        },
+                        "relationManagers": {
+                            "description": "The tabs of the record's relation managers, which only show the related records here.",
+                            "items": {
+                                "$ref": "#/$defs/RelationManagerTab"
+                            },
+                            "type": "array"
+                        },
+                        "relationManagersCombined": {
+                            "description": "Whether the managers' tabs follow a first tab of the record's own, in one row.",
+                            "type": "boolean"
+                        },
+                        "resource": {
+                            "description": "The resource, as the user may see it.",
+                            "allOf": [
+                                {
+                                    "$ref": "./schema.schema.json#/$defs/Resource"
+                                }
+                            ]
+                        },
+                        "subNavigation": {
+                            "description": "The record's sub-navigation, the pages of the record that the user may open, or else the\nsub-navigation of the cluster that the resource joins.",
+                            "items": {
+                                "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    "patternProperties": {
+                        "^widget:.+$": true,
+                        "^relationManager:.+$": {
+                            "$ref": "#/$defs/RelationManagerTable"
+                        }
+                    },
+                    "required": [
+                        "resource",
+                        "record",
+                        "entryUrls",
+                        "headerActions",
+                        "actionStates",
+                        "canView",
+                        "relationManagers",
+                        "headerWidgets",
+                        "footerWidgets"
+                    ]
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "SocialLoginProvider": {
+            "title": "SocialLoginProvider",
+            "additionalProperties": false,
+            "description": "A provider that the login page offers a button for, as in \"Continue with GitHub\".",
+            "properties": {
+                "icon": {
+                    "description": "The button's icon.",
+                    "allOf": [
+                        {
+                            "$ref": "./icons.schema.json#/$defs/Icon"
+                        }
+                    ]
+                },
+                "label": {
+                    "description": "The provider's name on its button, such as `GitHub`.",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "The provider's name, such as `github`.",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "Where the button leads: the panel's redirect to the provider.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name",
+                "label",
+                "url"
+            ],
+            "type": "object"
+        },
+        "WidgetData": {
+            "title": "WidgetData",
+            "description": "The data of a page's widgets, each under its prop, `widget:{name}`, which loads apart from the page. Each widget's data is its kind's own.",
+            "type": "object",
+            "patternProperties": {
+                "^widget:.+$": true
+            },
+            "additionalProperties": false
+        },
+        "WidgetProp": {
+            "title": "WidgetProp",
+            "description": "The name of the prop that holds a widget's data, `widget:{name}`, such as\n`widget:posts-overview`. Each widget's data is a prop of its own, which loads apart from the page.",
+            "type": "string",
+            "pattern": "^widget:.+$",
+            "tsType": "`widget:${string}`"
+        }
+    }
+}

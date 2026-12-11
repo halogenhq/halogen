@@ -21,11 +21,19 @@ pub struct AuthLoginProps {
     #[serde(default)]
     pub url: String,
     /// The page that asks for a link to reset a forgotten password, when the panel has one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_password_reset_url: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub request_password_reset_url: Option<Option<String>>,
     /// The sign-up page, when the panel has a registration.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub registration_url: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub registration_url: Option<Option<String>>,
     /// The buttons of the providers that the social login offers and the application configured, in
     /// order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -146,8 +154,12 @@ pub struct AuthMultiFactorChallengeProps {
     #[serde(default)]
     pub url: String,
     /// Where "Send a new code" posts, when the provider sends its codes, as email authentication does.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub resend_url: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub resend_url: Option<Option<String>>,
     /// The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
     /// when the provider is a passkey.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -182,11 +194,19 @@ pub struct AuthConfirmPasswordProps {
     #[serde(default)]
     pub providers: Vec<MultiFactorChallengeProvider>,
     /// The second factor that the page asks for, by its ID, when the user has one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub provider: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub provider: Option<Option<String>>,
     /// Where "Send a new code" posts, when the provider sends its codes, as email authentication does.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub resend_url: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub resend_url: Option<Option<String>>,
     /// The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
     /// when the provider is a passkey.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -234,8 +254,12 @@ pub struct AuthSetUpRequiredMultiFactorAuthenticationProps {
     pub multi_factor_authentication: MultiFactorAuthenticationState,
     /// Where "Continue" leads once a provider is on: the page that the user asked for, or else the
     /// panel's home. None while the user has no provider on.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub continue_url: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub continue_url: Option<Option<String>>,
 }
 
 /// The user's multi-factor authentication, by provider, which the profile's section and the set-up

@@ -53,36 +53,60 @@ pub struct SharedProps {
     pub panel: Panel,
     /// The messages of the panel's locale, by key: Halogen's `en` catalog under the host's
     /// translations.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub translations: BTreeMap<String, String>,
     /// The logged-in user.
     #[serde(default)]
     pub auth: Auth,
     /// The badges of the sidebar's items, by URL, once they load after the page: only a panel with
     /// badges has them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub navigation_badges: Option<BTreeMap<String, NavigationBadge>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub navigation_badges: Option<Option<BTreeMap<String, NavigationBadge>>>,
     /// How many of the user's notifications are unread, which every page of a panel that keeps them
     /// carries: `null` when the store failed to count them, which the server reported, and which
     /// hides the bell.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unread_database_notifications_count: Option<u64>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub unread_database_notifications_count: Option<Option<u64>>,
     /// The user's notifications, newest first, once the drawer asks for them: the pages it has
     /// scrolled through.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub database_notifications: Option<DatabaseNotificationPage>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub database_notifications: Option<Option<DatabaseNotificationPage>>,
     /// The props of the render hooks' components that each visit computes for the user, by their
     /// `propsKey`, once a page that shows one of them asks for them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub render_hook_props: Option<BTreeMap<String, Value>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub render_hook_props: Option<Option<BTreeMap<String, Value>>>,
     /// The user's runs of queued actions that go on, with their progress, and those that finished
     /// since the last visit, once: only a user who ran one has them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub queued_runs: Option<Vec<QueuedRun>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub queued_runs: Option<Option<Vec<QueuedRun>>>,
     /// The user's other tenants, once the tenant menu asks for them as it opens, so that a visit never
     /// reads the user's memberships: only a panel with a tenant switcher has them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tenants: Option<Vec<TenantItem>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub tenants: Option<Option<Vec<TenantItem>>>,
 }
 
 /// One of the user's tenants in the tenant menu, which leads to the page that the user is on, under that
@@ -293,7 +317,7 @@ mod tests {
         let login: AuthLoginProps = serde_json::from_value(props.clone()).unwrap();
         assert_eq!(login.shared.panel.brand_name, "The Forge");
         assert_eq!(
-            login.request_password_reset_url.as_deref(),
+            login.request_password_reset_url.flatten().as_deref(),
             Some("/admin/forgot-password")
         );
         let mut renamed = props;

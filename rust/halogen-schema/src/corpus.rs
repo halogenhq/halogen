@@ -215,8 +215,7 @@ fn is_query(query: &Value) -> bool {
 
 /// The names that the contract's union `definition` of built-ins, tagged by `component`, takes.
 fn tags(definition: &str) -> BTreeSet<String> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../contract/v1/schema.schema.json");
-    let contract: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+    let contract: Value = serde_json::from_str(crate::contract::file("schema.schema.json")).unwrap();
     let mut found = Vec::new();
     objects(&contract["$defs"][definition], &mut found);
     found

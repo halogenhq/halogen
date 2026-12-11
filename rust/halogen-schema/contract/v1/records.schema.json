@@ -1,0 +1,156 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Halogen contract v1, records",
+    "description": "A record's values as the pages carry them, the keys and versions of records, and what each record of a page allows.",
+    "$defs": {
+        "BulkActionNames": {
+            "title": "BulkActionNames",
+            "additionalProperties": {
+                "items": {
+                    "type": "string"
+                },
+                "type": "array"
+            },
+            "description": "The names of the bulk actions that each record of the list's page allows, by route key. A\nrecord without any can't be selected.",
+            "type": "object"
+        },
+        "FileUrls": {
+            "title": "FileUrls",
+            "additionalProperties": {
+                "additionalProperties": {
+                    "type": "string"
+                },
+                "type": "object"
+            },
+            "description": "The URLs of the files that a record's file fields hold, by field and then by path, which the\nedit and View pages preview them with. A private file's URL is signed, and expires.",
+            "type": "object"
+        },
+        "RecordAbilities": {
+            "title": "RecordAbilities",
+            "additionalProperties": {
+                "items": {
+                    "$ref": "#/$defs/RecordAbility"
+                },
+                "type": "array"
+            },
+            "description": "What the user may do to each record of a table's page, by route key.",
+            "type": "object"
+        },
+        "RecordAbility": {
+            "title": "RecordAbility",
+            "description": "What the user may do to a record, as the `can` props name it.",
+            "oneOf": [
+                {
+                    "const": "view",
+                    "description": "Open the record's View page."
+                },
+                {
+                    "const": "update",
+                    "description": "Edit the record."
+                },
+                {
+                    "const": "delete",
+                    "description": "Delete the record."
+                }
+            ]
+        },
+        "RecordGroup": {
+            "title": "RecordGroup",
+            "additionalProperties": false,
+            "description": "The records of one group on a page of a grouped list: they follow each other from `start`, and a\ngroup goes on to the next page when the page ends inside it.",
+            "properties": {
+                "count": {
+                    "description": "How many of the page's records the group holds.",
+                    "minimum": 0,
+                    "type": "integer",
+                    "maximum": 9007199254740991
+                },
+                "key": {
+                    "description": "The group's value as text, which tells the groups apart, or none for the records without a\nvalue.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "start": {
+                    "description": "The index on the page of the group's first record.",
+                    "minimum": 0,
+                    "type": "integer",
+                    "maximum": 9007199254740991
+                },
+                "summaries": {
+                    "additionalProperties": true,
+                    "description": "The group's summaries, by column name, which the columns' summarizers fill.",
+                    "type": "object"
+                },
+                "title": {
+                    "description": "What the group's row says: the value's label, a related record's title or a day in ISO 8601,\nor none for the records without a value.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "key",
+                "title",
+                "start",
+                "count"
+            ],
+            "type": "object"
+        },
+        "RecordKey": {
+            "title": "RecordKey",
+            "description": "A record's key: an integer within JSON's exact range, `-(2^53 - 1)` to `2^53 - 1`, or a string, as a key past that range, a UUID or a ULID always is.",
+            "anyOf": [
+                {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                },
+                {
+                    "type": "string"
+                }
+            ]
+        },
+        "RecordUrls": {
+            "title": "RecordUrls",
+            "additionalProperties": {
+                "type": [
+                    "string",
+                    "null"
+                ]
+            },
+            "description": "The URLs that a table's `record_url` gives its rows, by route key: none for a row that isn't a\nlink. A row the table gives no URL links to its record's page.",
+            "type": "object"
+        },
+        "RecordVersion": {
+            "title": "RecordVersion",
+            "description": "A record's version, which a save that requires one sends back: an integer, or a string such as a timestamp.",
+            "anyOf": [
+                {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                },
+                {
+                    "type": "string"
+                }
+            ]
+        },
+        "RecordVersions": {
+            "title": "RecordVersions",
+            "additionalProperties": {
+                "$ref": "#/$defs/RecordVersion"
+            },
+            "description": "The version token (D24) of each record of a table's page that a bulk action requiring versions\nmay select, by route key, which the action's run sends back for the selected records.",
+            "type": "object"
+        },
+        "ResourceRecord": {
+            "title": "ResourceRecord",
+            "additionalProperties": true,
+            "description": "A record's attributes, by column name, as the record's pages and tables receive them (D11). The columns are the host's, so the object is open: an extension point. A key past `2^53 - 1` arrives as a string.",
+            "type": "object"
+        }
+    }
+}
