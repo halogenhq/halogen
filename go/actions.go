@@ -28,6 +28,8 @@ const (
 	placeToolbar
 	placeEditHeader
 	placeViewHeader
+	placeIndexHeader
+	placeCreateHeader
 	places
 )
 
@@ -66,6 +68,19 @@ func (r *Resource[M, U]) ViewHeaderActions(items ...ActionItem) *Resource[M, U] 
 	return r.placeActions(placeViewHeader, items)
 }
 
+// IndexHeaderActions sets the actions in the header of the resource's list,
+// which run on no record, such as an action.NewResourceAction. It shows none
+// by default.
+func (r *Resource[M, U]) IndexHeaderActions(items ...ActionItem) *Resource[M, U] {
+	return r.placeActions(placeIndexHeader, items)
+}
+
+// CreateHeaderActions sets the actions in the header of the resource's
+// create page, which run on no record. It shows none by default.
+func (r *Resource[M, U]) CreateHeaderActions(items ...ActionItem) *Resource[M, U] {
+	return r.placeActions(placeCreateHeader, items)
+}
+
 func (r *Resource[M, U]) placeActions(place actionPlace, items []ActionItem) *Resource[M, U] {
 	r.actions.declared[place], r.actions.set[place] = items, true
 
@@ -74,11 +89,13 @@ func (r *Resource[M, U]) placeActions(place actionPlace, items []ActionItem) *Re
 
 // bootActions binds the resource's actions over its model's probe, and the
 // actions of its form, which form holds: a place that the host doesn't set
-// shows its defaults.
+// shows its defaults. Each action shows where it can run: a record action
+// where there is a record, a bulk action in the toolbar, and an action that
+// runs on no record in a header or the toolbar.
 func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error {
 	target := bind.ActionTarget{Probe: probe, Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
 	defaults := defaultActions()
-	what := [places]string{"record", "toolbar", "edit page's header", "View page's header"}
+	what := [places]string{"record", "toolbar", "edit page's header", "View page's header", "list's header", "create page's header"}
 	var problems []error
 	for place := range places {
 		if !r.actions.set[place] {
@@ -96,9 +113,8 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 		}
 		seen := map[string]bool{}
 		for _, action := range bind.Actions(r.actions.bound[place]) {
-			bulk := action.Kind == bind.ActionBulk
-			if bulk != (place == placeToolbar) {
-				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, which runs on %s: move it to %s", what[place], action.Schema.Name, map[bool]string{true: "the selected records", false: "one record"}[bulk], map[bool]string{true: "ToolbarActions", false: "RecordActions or a page's header"}[bulk]))
+			if problem := placeProblem(place, action); problem != "" {
+				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem))
 			}
 			if seen[action.Schema.Name] {
 				problems = append(problems, fmt.Errorf("its %s actions hold the %s action twice: show it once", what[place], action.Schema.Name))
@@ -122,6 +138,30 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 	}
 
 	return problems
+}
+
+// placeProblem says why place can't show action, or "" when it can.
+func placeProblem(place actionPlace, action *bind.Action) string {
+	recordLess := place == placeIndexHeader || place == placeCreateHeader
+	switch action.Kind {
+	case bind.ActionBulk:
+		if place != placeToolbar {
+			return "which runs on the selected records: move it to ToolbarActions"
+		}
+	case bind.ActionPage:
+		if place == placeRecord {
+			return "which runs on no record: show it in a page's header actions or in ToolbarActions"
+		}
+	default:
+		if place == placeToolbar {
+			return "which runs on one record: move it to RecordActions or a page's header"
+		}
+		if recordLess {
+			return "which runs on a record, and the page has none: show it in RecordActions, EditHeaderActions or ViewHeaderActions"
+		}
+	}
+
+	return ""
 }
 
 // defaultActions returns the actions that each place shows unless its
