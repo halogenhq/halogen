@@ -34,14 +34,7 @@ pub fn assert_custom_props<U: Authenticatable + Serialize, P: PanelId>(
     component: &str,
     schema: &str,
 ) {
-    let schema: Value = serde_json::from_str(schema)
-        .unwrap_or_else(|error| panic!("the schema of `{component}`'s props isn't JSON: {error}"));
-    let validator = jsonschema::options()
-        .with_draft(jsonschema::Draft::Draft202012)
-        .offline()
-        .should_validate_formats(true)
-        .build(&schema)
-        .unwrap_or_else(|error| panic!("the schema of `{component}`'s props isn't a JSON Schema: {error}"));
+    let validator = validator(component, schema);
     let panel = match Context::current() {
         Some(_) => panel.with_plugins(Some(&laravel::config())),
         None => panel.with_plugins(None),
@@ -50,13 +43,7 @@ pub fn assert_custom_props<U: Authenticatable + Serialize, P: PanelId>(
     let mut problems = Vec::new();
     for (owner, props) in panel.checks.props_of(component) {
         owners += 1;
-        problems.extend(validator.iter_errors(props).map(|error| {
-            let at = match error.instance_path().to_string() {
-                pointer if pointer.is_empty() => String::new(),
-                pointer => format!(", at `{pointer}`"),
-            };
-            format!("- {owner}{at}: {error} ({})", error.schema_path())
-        }));
+        problems.extend(violations(&validator, owner, props));
     }
     assert!(
         owners > 0,
@@ -68,6 +55,35 @@ pub fn assert_custom_props<U: Authenticatable + Serialize, P: PanelId>(
         "the props of `{component}` aren't what its schema describes:\n{}",
         problems.join("\n")
     );
+}
+
+/// The validator of `schema`, the JSON Schema of `component`'s props.
+#[track_caller]
+pub(super) fn validator(component: &str, schema: &str) -> jsonschema::Validator {
+    let schema: Value = serde_json::from_str(schema)
+        .unwrap_or_else(|error| panic!("the schema of `{component}`'s props isn't JSON: {error}"));
+    jsonschema::options()
+        .with_draft(jsonschema::Draft::Draft202012)
+        .offline()
+        .should_validate_formats(true)
+        .build(&schema)
+        .unwrap_or_else(|error| panic!("the schema of `{component}`'s props isn't a JSON Schema: {error}"))
+}
+
+/// What `validator` refuses of the `props` that `owner` gives, each as a line with its JSON pointer
+/// and the schema's rule.
+pub(super) fn violations<'a>(
+    validator: &'a jsonschema::Validator,
+    owner: &'a str,
+    props: &'a Value,
+) -> impl Iterator<Item = String> + 'a {
+    validator.iter_errors(props).map(move |error| {
+        let at = match error.instance_path().to_string() {
+            pointer if pointer.is_empty() => String::new(),
+            pointer => format!(", at `{pointer}`"),
+        };
+        format!("- {owner}{at}: {error} ({})", error.schema_path())
+    })
 }
 
 #[cfg(test)]

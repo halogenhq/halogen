@@ -252,9 +252,9 @@ jobs:
         if: matrix.laravel == 'latest'
 
   # The Redirects plugin, The Forge's plugin crate (T65.2), checked as a plugin crate's own CI checks it: the crate alone
-  # with the database driver that it leaves to the application, its tests on SQLite (the rust job runs them on
-  # PostgreSQL), the files that `cargo package` takes, its stylesheet rebuilt from its sources against the committed
-  # one, and its custom elements against the element contract with @halogenhq/conformance's plugin cases.
+  # with the database driver that it leaves to the application, the files that `cargo package` takes, its stylesheet
+  # rebuilt from its sources against the committed one, and its custom elements against the element contract with
+  # @halogenhq/conformance's plugin cases. `redirects-plugin-tests` runs its tests.
   redirects-plugin:
     runs-on: ubuntu-latest
     defaults:
@@ -272,8 +272,6 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Check the crate alone, with the driver that it leaves to the application
         run: cargo clippy -p halogen-redirects --all-targets --locked --features laravel-rust/database-sqlite -- -D warnings
-      - name: Run its tests on SQLite
-        run: cargo test -p halogen-redirects --locked
       - name: Check that its package carries its bundle, its migration and its licences
         run: |
           files=$(cargo package -p halogen-redirects --list --locked)
@@ -301,6 +299,57 @@ jobs:
       - name: Check its custom elements against the element contract
         run: npm test --workspace halogen-redirects
         working-directory: .
+
+  # The Redirects plugin's tests on every engine that an application may run it on (T65.11): its model and migration take
+  # the application's driver, as halogen's do, and its migration gives the paths an exact collation on MySQL and
+  # MariaDB. Each engine at the newest release that the `databases` job covers; the rust job runs the tests on
+  # PostgreSQL, against each laravel-rust that Halogen supports.
+  redirects-plugin-tests:
+    name: redirects plugin on ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: SQLite
+            url: 'sqlite::memory:'
+          - name: MySQL 9.7
+            mysql: mysql:9.7
+            health: mysqladmin ping -h 127.0.0.1 -ppassword
+            url: mysql://root:password@127.0.0.1:3306/redirects
+          - name: MariaDB 12.3
+            mysql: mariadb:12.3
+            health: healthcheck.sh --connect --innodb_initialized
+            url: mariadb://root:password@127.0.0.1:3306/redirects
+    services:
+      # MySQL or MariaDB, whose image also reads the MYSQL_ variables; SQLite's empty image starts none.
+      mysql:
+        image: ${{ matrix.mysql || '' }}
+        env:
+          MYSQL_ROOT_PASSWORD: password
+          MYSQL_DATABASE: redirects
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "${{ matrix.health }}"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: ${{ matrix.url }}
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup default stable
+      # The tests' dev-dependencies compile every driver, so the legs build the same and share one cache.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust -> target
+          key: redirects-plugin-tests
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo test -p halogen-redirects --locked
 
   # The demo's whole suite and an E2E smoke on every production target (D16), at each vendor's oldest and newest
   # supported release on 2026-12-04 (the `rust` and `e2e` jobs cover PostgreSQL 18): PostgreSQL 15 and 19, MySQL's LTS

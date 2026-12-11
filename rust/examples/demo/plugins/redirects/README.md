@@ -6,7 +6,7 @@ It is The Forge's plugin, the crate of the demo's workspace that shows how a plu
 
 ## What it adds
 
-- The `Redirect` resource, with its migration, its policy and a column of the post that each kept link belongs to.
+- The `Redirect` resource, with its model, its migration, its policy and a column of the post that each kept link belongs to.
 - The Check a link page, which tells where a link leads, pasted whole or as its path.
 - A link to the website's Search Console property, for the editors.
 - A banner under the heading of a post's edit page, which tells the writer that a rename breaks no link and lists the old links that still lead to that post.
@@ -59,6 +59,8 @@ Panel::new(AdminPolicy::view_panel)
 cargo run -- migrate
 ```
 
+The panel adds the plugin's migration and listeners to the application, so the application registers no provider of the plugin's. The `redirects` table runs on the application's database, whichever of PostgreSQL, MySQL, MariaDB and SQLite it is: the crate names no driver, and the application's driver feature completes the one that its models need.
+
 ## Configuration
 
 | Variable | Default | What it sets |
@@ -74,16 +76,25 @@ cargo run -- migrate
 
 ## Development
 
-The crate builds beside a database driver, which an application chooses: laravel-rust's `database` feature needs one to compile, so the tests enable SQLite and PostgreSQL in the dev-dependencies, docs.rs builds with `laravel-rust/database-sqlite`, and a lone build names one:
+The crate builds beside a database driver, which an application chooses: laravel-rust's `database` feature needs one to compile. The tests' dev-dependencies enable SQLite's, PostgreSQL's and MySQL's, which serves MariaDB too, docs.rs builds with `laravel-rust/database-sqlite`, and a lone build names one:
 
 ```shell
 cargo clippy -p halogen-redirects --all-targets --features laravel-rust/database-sqlite -- -D warnings
-cargo test -p halogen-redirects
-DATABASE_URL=postgres://127.0.0.1/redirects cargo test -p halogen-redirects
 cargo package -p halogen-redirects --list --allow-dirty
 ```
 
-The tests run on SQLite, or on the database that `DATABASE_URL` names. They sit in the library rather than in `tests/`, since they implement the plugin's `RedirectsUser` for Halogen's `FixtureUser`, which only the crate of the trait may do.
+The tests run on an in-memory SQLite database, or on the database that `DATABASE_URL` names. CI runs them on all four engines:
+
+```shell
+cargo test -p halogen-redirects
+DATABASE_URL=postgres://127.0.0.1/redirects cargo test -p halogen-redirects
+DATABASE_URL=mysql://root:password@127.0.0.1:3306/redirects cargo test -p halogen-redirects
+DATABASE_URL=mariadb://root:password@127.0.0.1:3306/redirects cargo test -p halogen-redirects
+```
+
+The migration gives the paths the `utf8mb4_bin` collation on MySQL and MariaDB, whose default collations ignore case and accents, so `/Rust` and `/rust` stay two links on every engine.
+
+The tests sit in the library rather than in `tests/`, since they implement the plugin's `RedirectsUser` for Halogen's `FixtureUser`, which only the crate of the trait may do. `assert_plugin_conforms_in` among them checks the banner's props against `resources/js/halogen/redirects-notice.schema.json`, which the plugin's `MANIFEST_DIR` points an application's conformance test to as well.
 
 The stylesheet compiles with Tailwind, and the custom elements are checked against the element contract with `@halogenhq/conformance`:
 

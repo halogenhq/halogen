@@ -1,12 +1,13 @@
-//! The plugin's own tests, on Halogen's plugin harness: it conforms to the panel's contract, and in
-//! an application of its own, with a resource of posts as a host's, it keeps a renamed post's old
-//! link, lists in the banner of a post's edit page that post's own old links, forgets a deleted
-//! post's, lets the users who keep the links manage them, lists the redirects that lead nowhere,
-//! reads its section from the environment and refuses a post path that ends nowhere.
+//! The plugin's own tests, on Halogen's plugin harness: it conforms to the panel's contract, its
+//! banner's props among it, and in an application of its own, with a resource of posts as a host's,
+//! it keeps a renamed post's old link, lists in the banner of a post's edit page that post's own old
+//! links, forgets a deleted post's, lets the users who keep the links manage them, lists the
+//! redirects that lead nowhere, reads its section from the environment and refuses a post path that
+//! ends nowhere.
 //!
 //! They sit in the library rather than in `tests/`: they implement the plugin's `RedirectsUser` for
 //! the harness's `FixtureUser`, a type of another crate, which only the crate of the trait may do.
-//! They run on SQLite, or on the database that `DATABASE_URL` names.
+//! They run on SQLite, or on the PostgreSQL, MySQL or MariaDB database that `DATABASE_URL` names.
 
 use halogen::action::{Actions, DeleteAction, EditAction};
 use halogen::form::{Form, TextInput};

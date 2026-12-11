@@ -22,6 +22,8 @@ impl<U: PanelUser, P: PanelId> Plugin<U, P> for {{ plugin }} {
     // The schema version that the bundle in `dist` was built for, which its asset module lists too.
     const SCHEMA: u32 = {{ schema }};
     const VERSION: Option<&'static str> = Some(env!("CARGO_PKG_VERSION"));
+    // Where `assert_plugin_conforms` reads the components' props schemas, in an application's tests as in the crate's.
+    const MANIFEST_DIR: Option<&'static str> = Some(env!("CARGO_MANIFEST_DIR"));
     type Config = {{ plugin }}Config;
 
     /// Discovers the plugin's config section, once for the application.
