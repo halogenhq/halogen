@@ -68,6 +68,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		// only the saved post tells whether it's taken.
 		AfterCreate(uniqueSlug).
 		AfterSave(uniqueSlug).
+		AfterDelete(deleteCover).
 		Policy(halogen.Policy[models.Post, models.User]{
 			ViewAny: policies.ViewAnyPosts,
 			Create:  policies.CreatePost,
@@ -111,6 +112,23 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 							HelperText("The teaser under the headline, which a post needs before it's ready.").
 							BelowContent(form.NewCharacterCountSlot()).
 							ColumnSpanFull(),
+						// Covers are licensed: the local disk is private, and the
+						// previews use signed URLs that expire. The website's cover
+						// slot is 16:9 and 640 pixels wide.
+						form.NewFileUpload(&p.Cover).
+							Image().
+							Disk("local").
+							Directory("covers").
+							AcceptedFileTypes("image/jpeg", "image/png", "image/webp").
+							MaxSize(2048).
+							ImageAspectRatio(form.AspectRatio{Width: 16, Height: 9}).
+							ImageDimensions(form.ImageDimensions{MinWidth: 640}).
+							ColumnSpanFull(),
+						form.NewCheckbox(&p.CoverLicensed).
+							Label("Licensed cover").
+							HelperText("The magazine holds the rights to this cover.").
+							Accepted().
+							VisibleWhen(form.Field(&p.Cover).Filled()),
 						form.NewTextInput(&p.ReadingTime).MinValue(1).MaxValue(600).Suffix("min"),
 						// Đồng, read and grouped as the staff member's
 						// language writes them.
@@ -181,6 +199,8 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				table.NewRelationshipTextColumn(&p.Category, "name").Label("Category").Placeholder("Uncategorized"),
 				table.NewTextColumn(&p.PublishedAt).Sortable(),
 				table.NewCountTextColumn(&p.Comments).Label("Comments").Numeric(0),
+				// Covers are landscape, as the website crops them.
+				table.NewImageColumn(&p.Cover).Alt("Cover").Disk("local").ImageWidth(48).ImageHeight(32),
 				table.NewTextColumn(&p.CreatedAt).Label("Created").Sortable(),
 			).Filters(
 				table.NewTernaryFilter(&p.Published),

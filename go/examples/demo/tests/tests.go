@@ -33,6 +33,7 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 		laraveltest.Env(env),
 		laraveltest.RefreshDatabase,
 		laraveltest.SeedOnce("database"),
+		laraveltest.FakeDisk("local", "public"),
 	}, with...)
 
 	return laraveltest.New(t, bootstrap.Options(), with...)

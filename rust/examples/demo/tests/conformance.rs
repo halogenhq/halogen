@@ -91,6 +91,7 @@ cases! {
     visits_partial_reload => "visits/partial-reload",
     visits_stale_asset_version => "visits/stale-asset-version",
     uploads_cover => "uploads/cover",
+    uploads_private_cover => "uploads/private-cover",
     precognition_validate_only => "precognition/validate-only",
     tenancy_tenant_url => "tenancy/tenant-url",
     protected_state_forged_values => "protected-state/forged-values",
