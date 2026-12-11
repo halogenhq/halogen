@@ -16,7 +16,7 @@ filament: Panel configuration
 
 ## Registration
 
-The minimum declaration chooses an admission rule and renderer:
+The minimum declaration chooses an admission rule and a renderer:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -31,7 +31,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Register the returned service provider in `src/app.rs`. Tables below describe builder defaults before your application changes them. Methods append registrations unless their description replaces a value. Full signatures and bounds are in [the Panel API](https://docs.rs/halogen/latest/halogen/struct.Panel.html).
+Register the returned service provider in `src/app.rs`. The tables below give each builder's default before your application changes it. Methods append registrations unless their description says they replace a value. Full signatures and bounds are in [the Panel API](https://docs.rs/halogen/latest/halogen/struct.Panel.html).
 
 ## Identity and destinations
 
@@ -92,7 +92,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Custom page writes need their documented `transaction` implementation. An error or rejected write rolls back when a transaction surrounds it; external side effects are not database writes.
+Custom page writes need their documented `transaction` implementation. An error or a rejected write rolls back when a transaction surrounds it; external side effects are not database writes.
 
 ## Files
 
@@ -101,7 +101,7 @@ Custom page writes need their documented `transaction` implementation. An error 
 | `files_disk` | Application default | Private disk for pending uploads and generated files |
 | `allow_public_files_disk` | Public disks rejected | Opt into externally downloadable storage |
 | `max_pending_upload_bytes` | No aggregate byte cap | Limit one user's unclaimed uploads |
-| `exports_retention` | Seven days | Fixed positive retention for export/import files |
+| `exports_retention` | Seven days | Fixed positive retention for export and import files |
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -132,6 +132,7 @@ Each file field also enforces its own size limit. Run pruning on a schedule. [Fi
 | `without_login` | Login enabled | Use application login |
 | `login_route_slug` | `login` | Login path segment |
 | `login_rate_limit` | Five failures/minute/IP | [Credential throttling](../users-and-access/login.md) |
+| `timebox` | 500 milliseconds | [Make every login attempt and reset request take as long](../users-and-access/login.md#make-every-attempt-take-as-long) |
 | `password_reset`, `password_reset_pages` | Disabled | [Recovery links](../users-and-access/password-reset.md) |
 | `request_password_reset_route_slug` | `forgot-password` | Request form segment |
 | `reset_password_route_slug` | `reset-password` | Reset form segment |
@@ -146,13 +147,13 @@ Each file field also enforces its own size limit. Run pruning on a schedule. [Fi
 | `guest_access` | Disabled | [Public read policies](../users-and-access/guest-access.md) |
 | `without_revealable_passwords` | Reveal controls enabled | Hide account-form password reveals |
 
-Each feature adds its user-model bounds at compilation. MFA requires a profile. Tenant panels reject guest access. Account slugs must be valid segments distinct from panel destinations.
+Each feature adds its user-model bounds at compilation. MFA requires a profile. Tenant panels reject guest access. Account slugs must be valid segments distinct from panel destinations. A timebox that isn't positive, or that counts months or years, fails the panel's build.
 
 ## Navigation and appearance
 
 | Method | Default | Purpose and guide |
 |---|---|---|
-| `navigation_groups`, `navigation_item` | Automatic resource/page items | [Groups and links](navigation.md) |
+| `navigation_groups`, `navigation_item` | Automatic resource and page items | [Groups and links](navigation.md) |
 | `navigation_with` | Automatic navigation | Resolve a user's navigation |
 | `top_navigation` | Sidebar | Place links in the top bar |
 | `without_navigation`, `without_topbar` | Both visible | Remove one shell region |
@@ -165,7 +166,7 @@ Each feature adds its user-model bounds at compilation. MFA requires a profile. 
 | `max_content_width` | `SevenExtraLarge`, 80rem | Normal page limit |
 | `simple_page_max_content_width` | `Small`, 24rem | Account-card limit |
 | `brand_name` | Application name | [Brand identity](branding.md) |
-| `brand_logo`, `dark_mode_brand_logo` | Name/monogram; regular logo in dark | Brand images |
+| `brand_logo`, `dark_mode_brand_logo` | Name or monogram; regular logo in dark | Brand images |
 | `brand_logo_height` | `1.5rem` | Logo height |
 | `brand_logo_collapsed` | Monogram | Rail mark |
 | `favicon`, `touch_icon`, `theme_color` | None | Browser metadata |
@@ -183,12 +184,12 @@ Each feature adds its user-model bounds at compilation. MFA requires a profile. 
 | Method | Default | Purpose and guide |
 |---|---|---|
 | `locale` | `en` | [Interface language](languages.md) |
-| `locale_with` | Fixed locale | Resolve language from request and optional user |
+| `locale_with` | Fixed locale | Resolve language from the request and the optional user |
 | `translations` | English catalog | Register interface overrides |
 | `catalog` | No application catalogs | Check typed application labels |
 | `timezone` | UTC | [IANA zone](time-zones.md) |
-| `timezone_with` | Fixed zone | Resolve user preference |
-| `formatting_locale` | Request language | Number/date conventions |
+| `timezone_with` | Fixed zone | Resolve the user's preference |
+| `formatting_locale` | Request language | Number and date conventions |
 | `formatting_locale_with` | Fixed locale, then language | Resolve formatting per request |
 
 ## Tenants
@@ -201,7 +202,7 @@ Each feature adds its user-model bounds at compilation. MFA requires a profile. 
 | `tenant_domain` | Path routing | [Host pattern](../tenancy/domains.md) |
 | `tenant_middleware` | None | Run after identification |
 | `tenant_menu_items` | No application items | [Tenant commands](../tenancy/tenant-pages.md) |
-| `without_tenant_switcher`, `without_tenant_menu` | Both enabled | Omit the list or whole menu |
+| `without_tenant_switcher`, `without_tenant_menu` | Both enabled | Omit the list or the whole menu |
 | `tenant_registration`, `tenant_profile` | None | Tenant lifecycle pages |
 | `tenant_billing_provider` | None | [Billing adapter](../tenancy/billing.md) |
 | `tenant_billing_route_slug` | `billing` | Billing endpoint segment |
@@ -235,7 +236,7 @@ Every model-backed resource in a tenant panel declares [ownership](../tenancy/ow
 
 ## Boot failures
 
-Boot checks report conflicting routes, incomplete registrations, invalid locale and appearance settings, and incompatible feature combinations before accepting requests. [Boot errors](../reference/boot-errors.md) organizes their diagnostics. Use `assert_panel_boots` in an application test and keep browser checks for visible behavior.
+Boot checks report conflicting routes, incomplete registrations, invalid locale and appearance settings, and incompatible feature combinations before the panel accepts requests. [Boot errors](../reference/boot-errors.md) organizes their diagnostics. Use `assert_panel_boots` in an application test and keep browser checks for visible behavior.
 
 ## See also
 
