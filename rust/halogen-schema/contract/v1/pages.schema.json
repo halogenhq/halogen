@@ -1620,7 +1620,7 @@
                             "const": "Halogen/OAuth/Authorize"
                         },
                         "props": {
-                            "$ref": "#/$defs/OAuthAuthorizeProps"
+                            "$ref": "#/$defs/OauthAuthorizeProps"
                         }
                     },
                     "required": [
@@ -1821,8 +1821,8 @@
             ],
             "type": "object"
         },
-        "OAuthAuthorizeProps": {
-            "title": "OAuthAuthorizeProps",
+        "OauthAuthorizeProps": {
+            "title": "OauthAuthorizeProps",
             "description": "The props of the consent page, `Halogen/OAuth/Authorize`, where a logged-in user lets an MCP\nclient act as them: it names the client and where it sends the user back, lists the scopes it\nasks for, which the user may untick, and the resources that the user may narrow them to, before\nAllow or Deny.",
             "type": "object",
             "allOf": [
@@ -1836,7 +1836,7 @@
                             "description": "The client that asks.",
                             "allOf": [
                                 {
-                                    "$ref": "#/$defs/OAuthClientInfo"
+                                    "$ref": "#/$defs/OauthClientInfo"
                                 }
                             ]
                         },
@@ -1892,8 +1892,8 @@
             ],
             "unevaluatedProperties": false
         },
-        "OAuthClientInfo": {
-            "title": "OAuthClientInfo",
+        "OauthClientInfo": {
+            "title": "OauthClientInfo",
             "additionalProperties": false,
             "description": "The client that asks for a user's consent, from its metadata document or its registration.",
             "properties": {

@@ -1,0 +1,25 @@
+{
+  "title": "Server reference",
+  "pages": [
+    "index",
+    "---Guides---",
+    "contributing",
+    "---Reference---",
+    "server-api",
+    "commands",
+    "configuration",
+    "optional-features",
+    "databases",
+    "events",
+    "routes",
+    "filament-map",
+    "---Diagnostics---",
+    "boot-errors",
+    "boot-configuration",
+    "boot-resources",
+    "boot-forms",
+    "boot-tables",
+    "boot-actions",
+    "compile-errors"
+  ]
+}

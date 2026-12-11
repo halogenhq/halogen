@@ -1,0 +1,109 @@
+// Package bind resolves the field pointers that Halogen's builders take, such
+// as &p.Name in form.NewTextInput(&p.Name), to the model's columns. A
+// resource hands its form and table functions a probe, a zero value of its
+// model, and at boot each pointer into the probe is matched against the
+// columns that db.Fields reads from the model's type, as Laravel for Go's own
+// validation resolves rule.Field's pointers by address.
+package bind
+
+import (
+	"fmt"
+	"reflect"
+	"strings"
+	"unicode/utf8"
+
+	"go.laravel.com/db"
+)
+
+// Field is a model's column that a builder named by a pointer into the probe.
+type Field struct {
+	// Column is the column's name, which is also the field's name on the
+	// wire: a record's attributes keep their column names.
+	Column string
+	// Index is the field's index path in the model, for
+	// [reflect.Value.FieldByIndex] on a record.
+	Index []int
+	// Type is the field's Go type.
+	Type reflect.Type
+}
+
+// Label returns the label that a field or a column derives from its column's
+// name, as Filament derives it: "created_at" is "Created at", and
+// "user__name" "User name".
+func (f Field) Label() string {
+	words := strings.Join(strings.FieldsFunc(f.Column, func(c rune) bool { return c == '_' }), " ")
+	if words == "" {
+		return ""
+	}
+	first, size := utf8.DecodeRuneInString(words)
+
+	return strings.ToUpper(string(first)) + words[size:]
+}
+
+// In returns the field in record, a pointer to a struct of the model's type,
+// as a pointer: what [validation.FieldRules] and a decoder take.
+func (f Field) In(record reflect.Value) any {
+	return record.Elem().FieldByIndex(f.Index).Addr().Interface()
+}
+
+// Probe is a zero value of a model whose fields' addresses name its columns.
+type Probe struct {
+	value  reflect.Value
+	fields []db.Field
+}
+
+// NewProbe returns a probe of the model M and the pointer to it that a
+// resource hands its form and table functions.
+func NewProbe[M any]() (*Probe, *M) {
+	model := new(M)
+
+	return &Probe{value: reflect.ValueOf(model), fields: db.Fields(reflect.TypeFor[M]())}, model
+}
+
+// Model returns the name of the probe's model type, as a boot error names it.
+func (p *Probe) Model() string {
+	return p.value.Elem().Type().Name()
+}
+
+// Resolve returns the column that ptr, a pointer to a field of the probe,
+// names. It fails on a pointer outside the probe, to a field that is no
+// column (a db:"-" field, or a relation's model:"..." field), or to a column
+// whose JSON name differs from the column's, since a form writes a field
+// from the request's value under its column's name.
+func (p *Probe) Resolve(ptr any) (Field, error) {
+	target := reflect.ValueOf(ptr)
+	if target.Kind() != reflect.Pointer || target.IsNil() {
+		return Field{}, fmt.Errorf("%T isn't a pointer to a field of the %s that the function receives", ptr, p.Model())
+	}
+	for _, field := range p.fields {
+		value, err := p.value.Elem().FieldByIndexErr(field.Index)
+		if err != nil {
+			// A nil embedded pointer holds no field of the probe.
+			continue
+		}
+		if value.Type() != target.Type().Elem() || value.Addr().UnsafePointer() != target.UnsafePointer() {
+			continue
+		}
+		if name := jsonName(p.value.Elem().Type(), field.Index); name != field.Column {
+			return Field{}, fmt.Errorf("%s's %s column is %q in JSON: tag it json:%q, the name its form and table use", p.Model(), field.Column, name, field.Column)
+		}
+
+		return Field{Column: field.Column, Index: field.Index, Type: value.Type()}, nil
+	}
+
+	return Field{}, fmt.Errorf("a %s isn't a column of %s: pass a pointer to one of its columns' fields, such as &p.Name", target.Type().Elem(), p.Model())
+}
+
+// jsonName returns the name that encoding/json/v2 gives the field at index.
+func jsonName(t reflect.Type, index []int) string {
+	field := t.FieldByIndex(index)
+	name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+	switch name {
+	case "":
+		return field.Name
+	case "-":
+		return ""
+	}
+
+	return name
+}

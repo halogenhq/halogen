@@ -458,7 +458,7 @@ fn writes_the_access_tokens_model_and_migration_once() {
     assert!(model.contains("    #[serde(skip)]\n    pub token_hash: String,\n"));
     assert!(model.contains("    pub scopes: Json<Grant>,\n"));
     let clients = project.read("src/models/oauth_client.rs");
-    assert!(clients.contains("#[halogen::oauth_store(user = User)]\npub struct OAuthClient {"));
+    assert!(clients.contains("#[halogen::oauth_store(user = User)]\npub struct OauthClient {"));
     assert!(clients.contains("    pub redirect_uris: Json<Vec<String>>,\n"));
     let tokens = project.read("src/models/oauth_token.rs");
     assert!(tokens.contains("    pub user_id: Uuid,\n"));
@@ -467,8 +467,8 @@ fn writes_the_access_tokens_model_and_migration_once() {
         project.read(MODELS),
         "mod access_token;\nmod oauth_authorization_code;\nmod oauth_client;\nmod oauth_consent;\nmod oauth_identity;\n\
              mod oauth_token;\nmod user;\n\npub use access_token::AccessToken;\n\
-             pub use oauth_authorization_code::OAuthAuthorizationCode;\npub use oauth_client::OAuthClient;\n\
-             pub use oauth_consent::OAuthConsent;\npub use oauth_identity::OAuthIdentity;\npub use oauth_token::OAuthToken;\n\
+             pub use oauth_authorization_code::OauthAuthorizationCode;\npub use oauth_client::OauthClient;\n\
+             pub use oauth_consent::OauthConsent;\npub use oauth_identity::OauthIdentity;\npub use oauth_token::OauthToken;\n\
              pub use user::User;\n"
     );
     let [tokens_migration, oauth_migration] = &migrations(&project)[..] else {
@@ -497,7 +497,7 @@ fn writes_the_access_tokens_model_and_migration_once() {
     assert!(
         notes
             .iter()
-            .any(|note| matches!(note, Note::Snippet(_, code) if code.contains(".oauth_store::<OAuthClient>()")))
+            .any(|note| matches!(note, Note::Snippet(_, code) if code.contains(".oauth_store::<OauthClient>()")))
     );
 
     let installed = migrations(&project);

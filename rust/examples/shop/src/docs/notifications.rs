@@ -1,7 +1,9 @@
-//! The pages of `docs/notifications/`.
+//! The pages of `docs/rust/notifications/`.
 
 pages! {
-    Toasts = "docs/notifications/toasts.md",
-    Database = "docs/notifications/database.md",
-    Broadcast = "docs/notifications/broadcast.md",
+    Overview = "docs/rust/notifications/index.md",
+    Toasts = "docs/rust/notifications/toasts.md",
+    Database = "docs/rust/notifications/database.md",
+    Broadcast = "docs/rust/notifications/broadcast.md",
+    Reference = "docs/rust/notifications/reference.md",
 }

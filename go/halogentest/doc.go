@@ -1,0 +1,56 @@
+// Package halogentest runs Halogen's conformance suites against a Go backend, each checking what it
+// reads against the contract that go/schema embeds, as the Rust test kit's contract checks do.
+//
+// # The HTTP cases
+//
+// The cases of conformance/http are requests that a panel answers the same in every language,
+// each a JSON file in the format of case.schema.json. [ReadHTTPCases] reads them, and
+// [HTTPCase.Run] sends a case's steps to an application through a [webtest.Client], which serves
+// any [net/http.Handler]: laraveltest's client carries one as its embedded Client.
+//
+//	cases := halogentest.ReadHTTPCases(t, "../../../conformance/http/smoke")
+//	for _, name := range cases.Names() {
+//		t.Run(name, func(t *testing.T) {
+//			client := newApp(t) // a laraveltest.Client on the app's seed, in a database of its own
+//			cases.Case(t, name).Run(t, client.Client, actAs(client))
+//		})
+//	}
+//
+// Each persona has a browser of its own, which [HTTPCase.Run] opens with [webtest.Client.NewBrowser]
+// and hands to the host's [ActAs], which logs in the seeded staff member who first took the
+// persona's role. A step sends its persona's cookies, so a login or a flash carries over. Expected
+// values match exactly, but "$any", which matches any value, and an object's "$etc": true, which
+// allows keys that it doesn't name. A step's response may accept a difference of Go's on purpose,
+// its "go" field, which replaces values by JSON pointer and says why.
+//
+// # Builder parity
+//
+// Each case of conformance/parity/cases.json names a declaration, which every language builds with
+// its own builders, and a frozen corpus file whose cases the declaration must build exactly. Go's
+// declarations live in go/halogentest/parity as a [Declarations] map, by declaration ID, of the
+// function that builds the file's cases:
+//
+//	var declarations = halogentest.Declarations{
+//		"forms/text-input": func(t testing.TB) []any { ... },
+//	}
+//
+//	func TestEveryCaseIsBuiltOrKnownMissing(t *testing.T) {
+//		halogentest.ReadParity(t, "../../../conformance").AssertCoverage(t, declarations)
+//	}
+//
+//	func TestTheBuildersBuildEveryCaseOfTheCorpus(t *testing.T) {
+//		halogentest.ReadParity(t, "../../../conformance").AssertBuilds(t, declarations)
+//	}
+//
+// [Parity.AssertCoverage] fails on a case that Go neither builds nor lists in known-missing.json
+// with the phase that will build it. [Parity.AssertBuilds] compares what each declaration builds
+// with its frozen file, with the values of the case's "go" override in place, and validates each
+// part of each case it builds, as [CorpusParts] lists them, against the contract.
+//
+// # The contract
+//
+// [Validate] checks JSON against a definition of the contract, such as
+// "pages.schema.json#/$defs/ResourcesIndexProps", with santhosh-tekuri/jsonschema, offline: the
+// contract's files are registered under [schema.ContractBase], and no reference is fetched.
+// [ValidatePage] and [ValidatePartialPage] check an Inertia page's props by its component.
+package halogentest

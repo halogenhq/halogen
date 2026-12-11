@@ -456,7 +456,9 @@ async fn schedule_a_meetup_plans_a_night_at_the_venue_in_two_steps(app: Applicat
         .assert_header_action_visible::<EditAction>()
         .equals("headerActions.0.schema.0.component", "Wizard")
         .equals("headerActions.0.schema.0.children.0.label", "Event")
-        .equals("headerActions.0.schema.0.children.1.label", "Time");
+        .equals("headerActions.0.schema.0.children.0.key", "event")
+        .equals("headerActions.0.schema.0.children.1.label", "Time")
+        .equals("headerActions.0.schema.0.children.1.key", "time");
 
     // The night ends after it starts.
     let refused = app

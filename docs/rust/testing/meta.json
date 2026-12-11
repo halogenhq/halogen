@@ -1,0 +1,26 @@
+{
+  "title": "Testing",
+  "pages": [
+    "index",
+    "---Guides---",
+    "set-up",
+    "smoke-tests",
+    "resources",
+    "forms",
+    "tables",
+    "actions",
+    "authorization",
+    "pages-and-widgets",
+    "events-and-notifications",
+    "accounts",
+    "exports-and-imports",
+    "extensions",
+    "tenancy",
+    "mcp",
+    "http-api",
+    "assistant",
+    "browser-tests",
+    "---Reference---",
+    "reference"
+  ]
+}

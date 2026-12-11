@@ -1,0 +1,15 @@
+{
+  "title": "Layout components",
+  "pages": [
+    "index",
+    "---Guides---",
+    "compose",
+    "---Reference---",
+    "section-and-fieldset",
+    "grid-and-flex",
+    "fused-group",
+    "tabs",
+    "wizard",
+    "content"
+  ]
+}

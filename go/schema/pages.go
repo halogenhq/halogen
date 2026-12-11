@@ -1,0 +1,710 @@
+package schema
+
+import "encoding/json/jsontext"
+
+// AccessTokenItem is a personal access token as the account page lists it, without its plain text
+// or its hash.
+type AccessTokenItem struct {
+	// CreatedAt is when it was created, as an RFC 3339 instant.
+	CreatedAt string `json:"createdAt"`
+	// ExpiresAt is when it stops working.
+	ExpiresAt string `json:"expiresAt"`
+	// Grant is what the token lets a client do.
+	Grant AIGrantSummary `json:"grant"`
+	// ID is the token's ID, which Revoke names.
+	ID string `json:"id"`
+	// IsExpired is whether it stopped working already.
+	IsExpired bool `json:"isExpired"`
+	// LastUsedAt is when it last authenticated a request, to the minute.
+	LastUsedAt *string `json:"lastUsedAt,omitzero"`
+	// Name is the name its user gave it, such as the client it's for.
+	Name string `json:"name"`
+}
+
+// ActivityChange is a field that an entry changed, as the viewer may see it now.
+type ActivityChange struct {
+	// Component is the form's field, which formats both values as the record's View page would.
+	Component *Component `json:"component,omitzero"`
+	// Field is the field's name.
+	Field string `json:"field"`
+	// Label is the field's label.
+	Label string `json:"label"`
+	// Masked is whether the model keeps the value secret, so that the change shows that it changed
+	// alone.
+	Masked *bool `json:"masked,omitzero"`
+	// New is the value after the write, `null` for a delete.
+	New jsontext.Value `json:"new"`
+	// Old is the value before the write, `null` for a create.
+	Old jsontext.Value `json:"old"`
+}
+
+// ActivityEntry is an entry of the activity log, as a viewer sees it.
+type ActivityEntry struct {
+	// Actor is the user who wrote, ran or did it, when the account still exists.
+	Actor *PanelUser `json:"actor,omitzero"`
+	// BatchSize is how many records the bulk run of the entry wrote, which share its batch.
+	BatchSize *int64 `json:"batchSize,omitzero"`
+	// Changes is the fields that the write changed and the viewer may see now, in the form's order.
+	Changes []ActivityChange `json:"changes"`
+	// CreatedAt is when it happened, in RFC 3339.
+	CreatedAt string `json:"createdAt"`
+	// Event is the event: `created`, `updated` or `deleted`, an action's wire name, or a security
+	// event's, such as `logged_in`.
+	Event string `json:"event"`
+	// ID is the entry's ID, a ULID.
+	ID string `json:"id"`
+	// Kind is what the entry records.
+	Kind ActivityKind `json:"kind"`
+	// Label is what happened, in the panel's words: "Created", or an action's label.
+	Label string `json:"label"`
+	// RecordKey is the record's key, when the entry has a record.
+	RecordKey *string `json:"recordKey,omitzero"`
+	// RecordURL is the record's View page, when the record still exists and the viewer may view it.
+	RecordURL *string `json:"recordUrl,omitzero"`
+	// Resource is the slug of the record's resource, when the entry has one.
+	Resource *string `json:"resource,omitzero"`
+	// ResourceLabel is what one record of the resource is called, such as "post".
+	ResourceLabel *string `json:"resourceLabel,omitzero"`
+}
+
+// ActivityKind is what an entry of the activity log records.
+type ActivityKind string
+
+// The values of ActivityKind.
+const (
+	// A record was created.
+	ActivityKindCreated ActivityKind = "created"
+	// A record was updated.
+	ActivityKindUpdated ActivityKind = "updated"
+	// A record was deleted.
+	ActivityKindDeleted ActivityKind = "deleted"
+	// An action ran on a record.
+	ActivityKindAction ActivityKind = "action"
+	// A bulk action ran on a record, among the others of its run, which share its batch.
+	ActivityKindBulkAction ActivityKind = "bulkAction"
+	// A user logged in or out, reset their password, was denied a request, or exported or imported
+	// records: an entry with an actor and no record.
+	ActivityKindSecurity ActivityKind = "security"
+)
+
+// ActivityPage is a page of a record's timeline, newest first: an infinite scroll prop, whose
+// cursors travel apart from it.
+type ActivityPage struct {
+	// Data is the page's entries, newest first.
+	Data []ActivityEntry `json:"data"`
+}
+
+// AIAccessState is a user's AI access as one page shows it: their tokens and connected clients,
+// with New token on their own profile, and Revoke wherever the page shows it.
+type AIAccessState struct {
+	// Clients is the AI clients that the user connected, newest first.
+	Clients []AIClientItem `json:"clients"`
+	// ClientsURL is the URL of the user's connected clients, whose Revoke deletes `{clientsUrl}/{id}`.
+	// None in a panel without an OAuth server, whose page lists no clients.
+	ClientsURL *string `json:"clientsUrl,omitzero"`
+	// IsOwn is whether the page is the user's own, rather than a user's View page that an admin sees.
+	IsOwn bool `json:"isOwn"`
+	// MCPURL is the panel's MCP server, which a client connects to with a token.
+	MCPURL string `json:"mcpUrl"`
+	// NewToken is what New token offers: none where the page shows another user's access, or the panel
+	// keeps no personal access tokens.
+	NewToken *NewAccessTokenOptions `json:"newToken,omitzero"`
+	// Tokens is the user's tokens that aren't revoked, newest first, the expired ones included.
+	Tokens []AccessTokenItem `json:"tokens"`
+	// TokensURL is the URL of the user's tokens: New token posts to it, and Revoke deletes
+	// `{tokensUrl}/{id}`. None in a panel that keeps no personal access tokens, whose page lists no
+	// tokens.
+	TokensURL *string `json:"tokensUrl,omitzero"`
+}
+
+// AIClientItem is an AI client that the user connected through OAuth, or that their organization's
+// identity provider granted access.
+type AIClientItem struct {
+	// ConnectedAt is when the user, or the identity provider, first granted it access, as an RFC 3339
+	// instant.
+	ConnectedAt string `json:"connectedAt"`
+	// Grant is what the client may do.
+	Grant AIGrantSummary `json:"grant"`
+	// Host is the host that the client's metadata names, such as `claude.ai`.
+	Host *string `json:"host,omitzero"`
+	// ID is the client's ID, which Revoke names.
+	ID string `json:"id"`
+	// Issuer is the identity provider that granted the access, for a connection that the organization
+	// manages, or none for the user's own consent.
+	Issuer *string `json:"issuer,omitzero"`
+	// LastUsedAt is when it last called the panel.
+	LastUsedAt *string `json:"lastUsedAt,omitzero"`
+	// LogoURL is the URL of the client's logo.
+	LogoURL *string `json:"logoUrl,omitzero"`
+	// Name is the client's name, from its metadata.
+	Name string `json:"name"`
+}
+
+// AIGrantSummary is what a credential's grant lets a client do, as a list shows it: its scopes, and
+// the resources they cover.
+type AIGrantSummary struct {
+	// Resources is the labels of the resources that the scopes cover, or none for every resource of
+	// the panel.
+	Resources []string `json:"resources,omitzero"`
+	// Scopes is the scopes, `read`, `write`, `delete` and `actions`, from the least to the most
+	// privileged.
+	Scopes []string `json:"scopes"`
+}
+
+// AIResourceOption is a resource that a token may be narrowed to.
+type AIResourceOption struct {
+	// Label is the resource's label, such as `Posts`.
+	Label string `json:"label"`
+	// Value is the resource's slug, which the token's scopes name.
+	Value string `json:"value"`
+}
+
+// AppAuthenticationState is the user's app authentication.
+type AppAuthenticationState struct {
+	// CanRegenerateRecoveryCodes is whether the user may replace their recovery codes with new ones.
+	CanRegenerateRecoveryCodes bool `json:"canRegenerateRecoveryCodes"`
+	// CodeLength is how many digits the app's codes have.
+	CodeLength int `json:"codeLength"`
+	// IsEnabled is whether the user set an authenticator app up.
+	IsEnabled bool `json:"isEnabled"`
+	// IsRecoverable is whether the set-up gives recovery codes.
+	IsRecoverable bool `json:"isRecoverable"`
+	// RecoveryCodesRemaining is how many unused recovery codes the user has.
+	RecoveryCodesRemaining int64 `json:"recoveryCodesRemaining"`
+}
+
+// AuthConfirmPasswordProps is the props of the confirm page, `Halogen/Auth/ConfirmPassword`, which
+// an action that requires a password confirmation leads to: it asks for the user's password, or for
+// their second factor when they turned one on.
+type AuthConfirmPasswordProps struct {
+	SharedProps
+
+	// CancelURL is the page that the user returns to without confirming: the one the action ran from.
+	CancelURL string `json:"cancelUrl"`
+	// PasskeyOptions is the options of the passkey ceremony, which the browser passes to
+	// `navigator.credentials.get`, when the provider is a passkey.
+	PasskeyOptions jsontext.Value `json:"passkeyOptions,omitzero"`
+	// Provider is the second factor that the page asks for, by its ID, when the user has one.
+	Provider Nullable[string] `json:"provider,omitzero"`
+	// Providers is the second factors that the user turned on, in the panel's order, which the page
+	// asks for instead of the password, and offers a choice between when there are several. None asks
+	// for the password.
+	Providers []MultiFactorChallengeProvider `json:"providers"`
+	// ResendURL is where "Send a new code" posts, when the provider sends its codes, as email
+	// authentication does.
+	ResendURL Nullable[string] `json:"resendUrl,omitzero"`
+	// URL is where the answer posts, as `{ password }`, or `{ provider, code }` for a second factor.
+	URL string `json:"url"`
+}
+
+// AuthLoginProps is the props of the login page, `Halogen/Auth/Login`.
+type AuthLoginProps struct {
+	SharedProps
+
+	// Form is the login form: the panel's login page's, its login, password and "Remember me" unless
+	// the page sets others.
+	Form Form `json:"form"`
+	// RegistrationURL is the sign-up page, when the panel has a registration.
+	RegistrationURL Nullable[string] `json:"registrationUrl,omitzero"`
+	// RequestPasswordResetURL is the page that asks for a link to reset a forgotten password, when the
+	// panel has one.
+	RequestPasswordResetURL Nullable[string] `json:"requestPasswordResetUrl,omitzero"`
+	// SocialProviders is the buttons of the providers that the social login offers and the application
+	// configured, in order.
+	SocialProviders []SocialLoginProvider `json:"socialProviders,omitzero"`
+	// URL is where the form posts.
+	URL string `json:"url"`
+}
+
+// AuthMultiFactorChallengeProps is the props of the second step of a login,
+// `Halogen/Auth/MultiFactorChallenge`, which asks for a code or a passkey once the password passed,
+// or of a session logged in elsewhere that hasn't met the challenge yet.
+type AuthMultiFactorChallengeProps struct {
+	SharedProps
+
+	// HasRecovery is whether the user may answer with one of their recovery codes instead.
+	HasRecovery bool `json:"hasRecovery"`
+	// IsLoggedIn is whether the user is logged in already, as after a login elsewhere in the
+	// application, so that the page offers to log out rather than to go back to the login page.
+	IsLoggedIn bool `json:"isLoggedIn"`
+	// LoginURL is the login page, which a user who isn't logged in yet may go back to.
+	LoginURL string `json:"loginUrl"`
+	// PasskeyOptions is the options of the passkey ceremony, which the browser passes to
+	// `navigator.credentials.get`, when the provider is a passkey.
+	PasskeyOptions jsontext.Value `json:"passkeyOptions,omitzero"`
+	// Provider is the provider that the challenge asks for, by its ID.
+	Provider string `json:"provider"`
+	// Providers is the providers that the user turned on, in the panel's order, which the page offers
+	// a choice between when there are several.
+	Providers []MultiFactorChallengeProvider `json:"providers"`
+	// ResendURL is where "Send a new code" posts, when the provider sends its codes, as email
+	// authentication does.
+	ResendURL Nullable[string] `json:"resendUrl,omitzero"`
+	// URL is where the answer posts, as `{ provider, code }` or `{ recovery_code }`.
+	URL string `json:"url"`
+}
+
+// AuthSetUpRequiredMultiFactorAuthenticationProps is the props of the page that a user whom the
+// panel requires multi-factor authentication of sees until they turn a provider on,
+// `Halogen/Auth/SetUpRequiredMultiFactorAuthentication`.
+type AuthSetUpRequiredMultiFactorAuthenticationProps struct {
+	SharedProps
+
+	// ContinueURL is where "Continue" leads once a provider is on: the page that the user asked for,
+	// or else the panel's home. None while the user has no provider on.
+	ContinueURL Nullable[string] `json:"continueUrl,omitzero"`
+	// MultiFactorAuthentication is each provider's state for the user, with its buttons, as the
+	// profile shows them.
+	MultiFactorAuthentication MultiFactorAuthenticationState `json:"multiFactorAuthentication"`
+}
+
+// DashboardProps is the props of a dashboard's page, `Halogen/Dashboard`: the panel's home page
+// without a dashboard sends the shared ones alone.
+type DashboardProps struct {
+	SharedProps
+
+	// Dashboard is the dashboard, with the widgets and header actions that the user may see.
+	Dashboard Nullable[Dashboard] `json:"dashboard,omitzero"`
+	// FilterErrors is the errors of the filters' values that their rules refuse, by field.
+	FilterErrors Nullable[map[string]string] `json:"filterErrors,omitzero"`
+	// Filters is the values of the dashboard's filters that the query string sets, by field.
+	Filters Nullable[map[string]jsontext.Value] `json:"filters,omitzero"`
+	// OptionLabels is the labels of the records that the filters' relationship selects hold, by field.
+	OptionLabels Nullable[OptionLabels] `json:"optionLabels,omitzero"`
+	// Keyed holds the props whose keys follow a pattern: `^widget:.+$`.
+	Keyed map[string]jsontext.Value `json:",embed"`
+}
+
+// Discussion is what a record's View and edit pages, and a page with a discussion, tell its
+// Discussion button: where the discussion answers, and the newest message, which a new message
+// changes. In a panel that broadcasts, the prop is live on the context's channel, which carries the
+// IDs of the messages alone.
+type Discussion struct {
+	// CanPost is whether the user may post and reply: the policy's `discuss`, which defaults to
+	// `view`.
+	CanPost *bool `json:"canPost,omitzero"`
+	// Latest is the ID of the newest message that the user may read, a ULID, which orders the
+	// messages: none before the first message.
+	Latest *string `json:"latest,omitzero"`
+	// PollingInterval is how often the open sheet asks for new messages, in seconds, in a panel that
+	// doesn't broadcast: none when the prop is live.
+	PollingInterval *int64 `json:"pollingInterval,omitzero"`
+	// URL is the discussion's URL: `{panel}/{resource}/{key}/discussion`, or
+	// `{panel}/{page}/discussion`.
+	URL string `json:"url"`
+}
+
+// EmailAuthenticationState is the user's email authentication.
+type EmailAuthenticationState struct {
+	// CodeLength is how many digits the mailed codes have.
+	CodeLength int `json:"codeLength"`
+	// IsEnabled is whether the user turned codes by email on.
+	IsEnabled bool `json:"isEnabled"`
+}
+
+// HostPageProps is the props of a host's custom page, which keeps the component name it registers:
+// the shared props, its title, its content's width, the header actions that the user may see, and
+// its own `props`, which its `Props` serializes: an extension point.
+type HostPageProps struct {
+	SharedProps
+
+	// Title is the page's title.
+	Title string `json:"title"`
+	// MaxContentWidth is how wide the content is at most, when the page sets its own width.
+	MaxContentWidth Nullable[Width] `json:"maxContentWidth,omitzero"`
+	// Props is the page's own props, as its `Props` serializes them.
+	Props jsontext.Value `json:"props"`
+	// HeaderActions is the actions in the page's header that the user may see.
+	HeaderActions []ActionItem `json:"headerActions"`
+}
+
+// MultiFactorAuthenticationState is the user's multi-factor authentication, by provider, which the
+// profile's section and the set-up page show and change. A provider that the panel doesn't offer is
+// left out.
+type MultiFactorAuthenticationState struct {
+	// App is codes from an authenticator app.
+	App *AppAuthenticationState `json:"app,omitzero"`
+	// Email is codes by email.
+	Email *EmailAuthenticationState `json:"email,omitzero"`
+	// IsRequired is whether the panel requires the user to keep a provider on.
+	IsRequired bool `json:"isRequired"`
+	// Passkeys is the user's passkeys.
+	Passkeys []RegisteredPasskey `json:"passkeys,omitzero"`
+}
+
+// MultiFactorChallengeInput is what the user answers a provider's challenge with.
+//
+// Its branches share one struct, told apart by type.
+type MultiFactorChallengeInput struct {
+	Type MultiFactorChallengeInputType `json:"type"`
+	// Length is how many digits the code has.
+	Length *int `json:"length,omitzero"`
+}
+
+// MultiFactorChallengeProvider is a provider of a multi-factor challenge, as the page offers it.
+type MultiFactorChallengeProvider struct {
+	// ID is the provider's ID, which the answer names.
+	ID string `json:"id"`
+	// Input is what the user answers it with.
+	Input MultiFactorChallengeInput `json:"input"`
+	// Label is what the choice between providers calls it, such as "Authenticator app".
+	Label string `json:"label"`
+}
+
+// NewAccessTokenOptions is what New token offers the user: the scopes and resources that they
+// reach, and the lifetimes that the panel allows.
+type NewAccessTokenOptions struct {
+	// ConfirmURL is the confirm page, which a user who hasn't confirmed it's them recently passes
+	// first.
+	ConfirmURL string `json:"confirmUrl"`
+	// DefaultExpiresInDays is the lifetime that the modal starts on, in days.
+	DefaultExpiresInDays int `json:"defaultExpiresInDays"`
+	// ExpiresInDays is the lifetimes that the user picks from, in days, the shortest first. Every
+	// token expires.
+	ExpiresInDays []int `json:"expiresInDays"`
+	// Resources is the resources that the user reaches, which the token covers all of unless the user
+	// picks some.
+	Resources []AIResourceOption `json:"resources"`
+	// Scopes is the scopes that some resource the user reaches allows, from the least privileged:
+	// `read` alone for a user who only reads.
+	Scopes []string `json:"scopes"`
+}
+
+// PagesShowProps is the props of a schema page, `Halogen/Pages/Show`.
+type PagesShowProps struct {
+	SharedProps
+
+	// AIAccess is the user's AI access, which the form's `AiAccess` component shows, when it places
+	// one.
+	AIAccess Nullable[AIAccessState] `json:"aiAccess,omitzero"`
+	// Breadcrumbs is a record page's breadcrumbs, its resource's list, its record and the page itself,
+	// or a cluster's page's, the cluster and the page.
+	Breadcrumbs []Breadcrumb `json:"breadcrumbs,omitzero"`
+	// Discussion is the page's discussion, when it has one.
+	Discussion Nullable[Discussion] `json:"discussion,omitzero"`
+	// EntryURLs is the URLs that the entries link to, by name.
+	EntryURLs map[string]string `json:"entryUrls"`
+	// FileURLs is the URLs of the files that the mounted data's file fields hold.
+	FileURLs FileURLs `json:"fileUrls"`
+	// FooterWidgets is the widgets below the page's content that the user may see.
+	FooterWidgets []Widget `json:"footerWidgets"`
+	// FormActions is what each of the form's actions that run on the server is for the user, by name.
+	FormActions map[string]RecordActionState `json:"formActions"`
+	// HeaderWidgets is the widgets above the page's content that the user may see.
+	HeaderWidgets []Widget `json:"headerWidgets"`
+	// IsProfile is whether the page is the panel's profile, which the form that changes the user's
+	// password follows.
+	IsProfile bool `json:"isProfile"`
+	// MultiFactorAuthentication is the profile's section of the user's multi-factor authentication,
+	// when the panel has it.
+	MultiFactorAuthentication Nullable[MultiFactorAuthenticationState] `json:"multiFactorAuthentication,omitzero"`
+	// OptionLabels is the labels of the records that the form's relationship selects hold, by field.
+	OptionLabels Nullable[OptionLabels] `json:"optionLabels,omitzero"`
+	// Page is the page, with its form as the user may see it and the header actions they may run.
+	Page Page `json:"page"`
+	// Record is the data that the page's `mount` gives its form, with only the form's fields and its
+	// entries' states, or none when it mounts nothing.
+	Record Nullable[ResourceRecord] `json:"record,omitzero"`
+	// SubNavigation is a record page's sub-navigation, the pages of its record that the user may open,
+	// or a cluster's page's, the cluster's members that the user may open.
+	SubNavigation []SubNavigationItem `json:"subNavigation,omitzero"`
+	// Table is the page's table, under its form, whose state lives under `table` in the query string:
+	// none when the page has no table.
+	Table Nullable[TableWidgetData] `json:"table,omitzero"`
+	// Keyed holds the props whose keys follow a pattern: `^widget:.+$`.
+	Keyed map[string]jsontext.Value `json:",embed"`
+}
+
+// RegisteredPasskey is a passkey that the user registered.
+type RegisteredPasskey struct {
+	// CreatedAt is when the user registered it, as an RFC 3339 instant.
+	CreatedAt string `json:"createdAt"`
+	// ID is the credential's ID, which removing it names.
+	ID string `json:"id"`
+	// LastUsedAt is when it last passed a challenge.
+	LastUsedAt *string `json:"lastUsedAt,omitzero"`
+	// Name is what the user called it.
+	Name string `json:"name"`
+}
+
+// RelationManagerTab is a relation manager's tab under a record's edit and View pages, which their
+// `relationManagers` prop lists.
+type RelationManagerTab struct {
+	// Icon is the icon before the tab's text.
+	Icon Icon `json:"icon,omitzero"`
+	// Label is the tab's text.
+	Label string `json:"label"`
+	// Managers is a group's managers, one under the other in its tab.
+	Managers []RelationManagerTab `json:"managers,omitzero"`
+	// Name is the relation's name, which is also the tab's key.
+	Name string `json:"name"`
+}
+
+// RelationManagerTable is a relation manager's table, the page's prop `relationManager:{relation}`:
+// the manager's schema, with the header actions that the user may run, and a page of the owner's
+// related records, with what the user may do to each.
+type RelationManagerTable struct {
+	// BulkActions is the toolbar actions that each record of the page allows, which make it
+	// selectable.
+	BulkActions BulkActionNames `json:"bulkActions"`
+	// Can is what the user may do to each record of the page.
+	Can RecordAbilities `json:"can"`
+	// Groups is the groups of the page's records, in order, when the query groups them.
+	Groups []RecordGroup `json:"groups,omitzero"`
+	// OptionLabels is the labels of the records that the create modal's relationship selects start
+	// with.
+	OptionLabels OptionLabels `json:"optionLabels"`
+	// Query is the table's search, sort, group, filters, tab and page.
+	Query TableQuery `json:"query"`
+	// RecordActions is what each record action is on each record of the page.
+	RecordActions RecordActionStates `json:"recordActions"`
+	// RecordVersions is the version of each record that a toolbar action requiring versions may
+	// select.
+	RecordVersions *RecordVersions `json:"recordVersions,omitzero"`
+	// Records is the page of related records that the manager's query asks for.
+	Records Records `json:"records"`
+	// Resource is the manager's schema, as the user may see it.
+	Resource Resource `json:"resource"`
+}
+
+// ResourcesEditProps is the props of a record's edit page, `Halogen/Resources/Edit`.
+type ResourcesEditProps struct {
+	SharedProps
+
+	// ActionModal is what the modal of the record action that the URL names shows, which the page asks
+	// for when the modal opens.
+	ActionModal Nullable[ActionModal] `json:"actionModal,omitzero"`
+	// ActionStates is what each of the header's actions is on the record, by name.
+	ActionStates map[string]RecordActionState `json:"actionStates"`
+	// CanView is whether the user may open the record's View page, which its breadcrumb then links to.
+	CanView bool `json:"canView"`
+	// Discussion is the record's discussion, for a user who may read it, when the resource has one.
+	Discussion Nullable[Discussion] `json:"discussion,omitzero"`
+	// EntryURLs is the URLs that the record's entries link to, by name.
+	EntryURLs map[string]string `json:"entryUrls"`
+	// FileURLs is the URLs of the files that the record's file fields hold.
+	FileURLs FileURLs `json:"fileUrls"`
+	// FooterWidgets is the widgets below the form that the user may see.
+	FooterWidgets []Widget `json:"footerWidgets"`
+	// FormActions is what each of the form's actions that run on the server is on the record, by name.
+	FormActions map[string]RecordActionState `json:"formActions"`
+	// HeaderActions is the header's actions, by default the built-in View and Delete.
+	HeaderActions []ActionItem `json:"headerActions"`
+	// HeaderWidgets is the widgets above the form that the user may see, which read the record's key.
+	HeaderWidgets []Widget `json:"headerWidgets"`
+	// Heading is what the page shows above its content in place of its title, heading, subheading and
+	// last breadcrumb, as the resource sets them.
+	Heading *PageHeading `json:"heading,omitzero"`
+	// OptionLabels is the labels of the records that the record's relationship fields have chosen.
+	OptionLabels OptionLabels `json:"optionLabels"`
+	// Presence is the name of the record's presence channel without its `presence-` prefix, in a panel
+	// that broadcasts: the form shows who else has the record open, and the field each of them is in.
+	Presence Nullable[string] `json:"presence,omitzero"`
+	// Record is the record, without the fields that the user may not see.
+	Record ResourceRecord `json:"record"`
+	// RelationManagerBadges is the badges of the managers' tabs, by relation, which the page loads
+	// after it shows.
+	RelationManagerBadges Nullable[map[string]NavigationBadge] `json:"relationManagerBadges,omitzero"`
+	// RelationManagers is the tabs of the record's relation managers, under the form.
+	RelationManagers []RelationManagerTab `json:"relationManagers"`
+	// RelationManagersCombined is whether the managers' tabs follow a first tab of the record's own,
+	// in one row.
+	RelationManagersCombined *bool `json:"relationManagersCombined,omitzero"`
+	// Resource is the resource, as the user may see it. A once prop: a visit from a page that has the
+	// same schema leaves it out.
+	Resource *Resource `json:"resource,omitzero"`
+	// SubNavigation is the record's sub-navigation, the pages of the record that the user may open, or
+	// else the sub-navigation of the cluster that the resource joins.
+	SubNavigation []SubNavigationItem `json:"subNavigation,omitzero"`
+	// Keyed holds the props whose keys follow a pattern: `^widget:.+$`, `^relationManager:.+$`.
+	Keyed map[string]jsontext.Value `json:",embed"`
+}
+
+// ResourcesIndexProps is the props of a resource's list, `Halogen/Resources/Index`.
+type ResourcesIndexProps struct {
+	SharedProps
+
+	// ActionModal is what the modal of the record action that the URL names shows of its record, which
+	// the page asks for when the modal opens.
+	ActionModal Nullable[ActionModal] `json:"actionModal,omitzero"`
+	// ActionStates is what each action of the header and the table's toolbar that runs on no record is
+	// for the user, by name.
+	ActionStates map[string]RecordActionState `json:"actionStates"`
+	// BulkActions is the bulk actions that each record of the page allows.
+	BulkActions Nullable[BulkActionNames] `json:"bulkActions,omitzero"`
+	// Can is what the user may do to each record of the page.
+	Can RecordAbilities `json:"can"`
+	// CanCreate is whether the user may create a record.
+	CanCreate bool `json:"canCreate"`
+	// Expansion is the states of the table's expansion's entries on the record that the query string's
+	// `expand` names, which the page asks for as the record's row expands.
+	Expansion Nullable[EntryStates] `json:"expansion,omitzero"`
+	// FilterIndicators is what the custom filters that the query sets keep, by filter name, as their
+	// `indicators` say: none for a filter without them, whose chip shows its label.
+	FilterIndicators map[string][]FilterIndicator `json:"filterIndicators,omitzero"`
+	// Filters is the table's filters with their related records, which each visit reads again, unlike
+	// the kept schema: none when the table has no relationship filter.
+	Filters Nullable[[]Filter] `json:"filters,omitzero"`
+	// FooterWidgets is the widgets below the table that the user may see.
+	FooterWidgets []Widget `json:"footerWidgets"`
+	// Groups is the groups of the page's records, in order, when the query groups them.
+	Groups Nullable[[]RecordGroup] `json:"groups,omitzero"`
+	// HeaderActions is the header's actions, such as the import, which run on no record.
+	HeaderActions []ActionItem `json:"headerActions"`
+	// HeaderWidgets is the widgets above the table that the user may see, which read its query.
+	HeaderWidgets []Widget `json:"headerWidgets"`
+	// Heading is what the page shows above its content in place of its title, heading, subheading and
+	// last breadcrumb, as the resource sets them.
+	Heading *PageHeading `json:"heading,omitzero"`
+	// Query is the table's search, sort, group, filters, tab and page.
+	Query TableQuery `json:"query"`
+	// RecordActions is what each record action is on each record of the page.
+	RecordActions Nullable[RecordActionStates] `json:"recordActions,omitzero"`
+	// RecordModal is what the modal that creates a record of a simple resource, or edits the record
+	// that the query string's `edit` names, starts from, which the page asks for as the modal opens.
+	RecordModal Nullable[RecordModal] `json:"recordModal,omitzero"`
+	// RecordURLs is where the rows that the table's `record_url` gives a URL lead.
+	RecordURLs Nullable[RecordURLs] `json:"recordUrls,omitzero"`
+	// RecordVersions is the version of each record that a bulk action requiring versions may select.
+	RecordVersions Nullable[RecordVersions] `json:"recordVersions,omitzero"`
+	// Records is the page of records that the query asks for.
+	Records Records `json:"records"`
+	// Resource is the resource, as the user may see it. A once prop: a visit from a page that has the
+	// same schema leaves it out.
+	Resource *Resource `json:"resource,omitzero"`
+	// SavedViews is the views of the list that the user may apply, which the panel's `saved_views`
+	// keeps: none for a panel without them and for a table `without_saved_views`.
+	SavedViews Nullable[SavedViews] `json:"savedViews,omitzero"`
+	// SearchCapped is whether the search engine found more records than the list reads of it, so that
+	// the search should be refined.
+	SearchCapped *bool `json:"searchCapped,omitzero"`
+	// Simple is whether the resource is simple: the list creates and edits its records in modals, as
+	// it has no create or edit pages.
+	Simple *bool `json:"simple,omitzero"`
+	// SubNavigation is the sub-navigation of the page: a nested resource's parent record's, whose page
+	// the list is, or the cluster's that the resource joins.
+	SubNavigation []SubNavigationItem `json:"subNavigation,omitzero"`
+	// TabCounts is how many records each tab with a badge keeps, by name, which load after the page:
+	// none when no tab counts.
+	TabCounts Nullable[map[string]int64] `json:"tabCounts,omitzero"`
+	// Keyed holds the props whose keys follow a pattern: `^widget:.+$`.
+	Keyed map[string]jsontext.Value `json:",embed"`
+}
+
+// ResourcesRelatedProps is the props of a record's page of its related records,
+// `Halogen/Resources/Related`: one relation manager of the record, alone on a page of its own,
+// whose rows' and header's actions run as the manager's do in a tab.
+type ResourcesRelatedProps struct {
+	SharedProps
+
+	// ActionModal is what the modal of the manager's row action that the URL names shows, which the
+	// page asks for when the modal opens.
+	ActionModal Nullable[ActionModal] `json:"actionModal,omitzero"`
+	// Breadcrumbs is the page's breadcrumbs: the owner's list, the owner record and the page itself.
+	Breadcrumbs []Breadcrumb `json:"breadcrumbs"`
+	// Record is the owner record's route key and title.
+	Record ResourceRecord `json:"record"`
+	// Relation is the manager, whose table the prop `relationManager:{name}` holds.
+	Relation RelationManagerTab `json:"relation"`
+	// Resource is the owner record's resource, as the user may see it. A once prop: a visit from a
+	// page that has the same schema leaves it out.
+	Resource *Resource `json:"resource,omitzero"`
+	// SubNavigation is the owner record's sub-navigation: the pages of the record that the user may
+	// open.
+	SubNavigation []SubNavigationItem `json:"subNavigation,omitzero"`
+	// Title is the page's title, the manager's label.
+	Title string `json:"title"`
+	// Keyed holds the props whose keys follow a pattern: `^widget:.+$`, `^relationManager:.+$`.
+	Keyed map[string]jsontext.Value `json:",embed"`
+}
+
+// ResourcesViewProps is the props of a record's View page, `Halogen/Resources/View`: the record's
+// infolist with its lazy sections' entries, or else its form read-only with the labels and URLs
+// that the form shows.
+type ResourcesViewProps struct {
+	SharedProps
+
+	// ActionModal is what the modal of the record action that the URL names shows, which the page asks
+	// for when the modal opens.
+	ActionModal Nullable[ActionModal] `json:"actionModal,omitzero"`
+	// ActionStates is what each of the header's actions is on the record, by name.
+	ActionStates map[string]RecordActionState `json:"actionStates"`
+	// Activity is the record's timeline, newest first, a page at a time, which the page asks for as
+	// its Activity section scrolls into view.
+	Activity Nullable[ActivityPage] `json:"activity,omitzero"`
+	// ActivityURL is the panel's Activity page filtered by the record, when the user may open it.
+	ActivityURL Nullable[string] `json:"activityUrl,omitzero"`
+	// AIAccess is the AI access of the user whom the record is, which the resource's policy's
+	// `revoke_ai_access` lets an admin see and revoke here.
+	AIAccess Nullable[AIAccessState] `json:"aiAccess,omitzero"`
+	// CanView is whether the user may view the record, which the previews of its private files
+	// require.
+	CanView bool `json:"canView"`
+	// Discussion is the record's discussion, for a user who may read it, when the resource has one.
+	Discussion Nullable[Discussion] `json:"discussion,omitzero"`
+	// EntryURLs is the URLs that the record's entries link to, by name.
+	EntryURLs map[string]string `json:"entryUrls"`
+	// FileURLs is the URLs of the files that the form's file fields hold, which only the form needs.
+	FileURLs Nullable[FileURLs] `json:"fileUrls,omitzero"`
+	// FooterWidgets is the widgets below the record that the user may see.
+	FooterWidgets []Widget `json:"footerWidgets"`
+	// HasActivity is whether the page shows the record's timeline of the panel's activity log, which
+	// the user may see: the resource's policy's `view_activity`, or else its `view`, allows them.
+	HasActivity *bool `json:"hasActivity,omitzero"`
+	// HeaderActions is the header's actions, by default the built-in Edit.
+	HeaderActions []ActionItem `json:"headerActions"`
+	// HeaderWidgets is the widgets above the record that the user may see, which read its key.
+	HeaderWidgets []Widget `json:"headerWidgets"`
+	// Heading is what the page shows above its content in place of its title, heading, subheading and
+	// last breadcrumb, as the resource sets them.
+	Heading *PageHeading `json:"heading,omitzero"`
+	// LazyEntries is the states of the entries of the infolist's lazy sections that have loaded, by
+	// section key.
+	LazyEntries Nullable[map[string]EntryStates] `json:"lazyEntries,omitzero"`
+	// OptionLabels is the labels of the records that the form's relationship fields have chosen, which
+	// only the form needs.
+	OptionLabels Nullable[OptionLabels] `json:"optionLabels,omitzero"`
+	// Record is the record, with the states of the entries that the page shows outside lazy sections.
+	Record ResourceRecord `json:"record"`
+	// RelationManagerBadges is the badges of the managers' tabs, by relation, which the page loads
+	// after it shows.
+	RelationManagerBadges Nullable[map[string]NavigationBadge] `json:"relationManagerBadges,omitzero"`
+	// RelationManagers is the tabs of the record's relation managers, which only show the related
+	// records here.
+	RelationManagers []RelationManagerTab `json:"relationManagers"`
+	// RelationManagersCombined is whether the managers' tabs follow a first tab of the record's own,
+	// in one row.
+	RelationManagersCombined *bool `json:"relationManagersCombined,omitzero"`
+	// Resource is the resource, as the user may see it. A once prop: a visit from a page that has the
+	// same schema leaves it out.
+	Resource *Resource `json:"resource,omitzero"`
+	// SubNavigation is the record's sub-navigation, the pages of the record that the user may open, or
+	// else the sub-navigation of the cluster that the resource joins.
+	SubNavigation []SubNavigationItem `json:"subNavigation,omitzero"`
+	// Keyed holds the props whose keys follow a pattern: `^widget:.+$`, `^relationManager:.+$`.
+	Keyed map[string]jsontext.Value `json:",embed"`
+}
+
+// SocialLoginProvider is a provider that the login page offers a button for, as in "Continue with
+// GitHub".
+type SocialLoginProvider struct {
+	// Icon is the button's icon.
+	Icon Icon `json:"icon,omitzero"`
+	// Label is the provider's name on its button, such as `GitHub`.
+	Label string `json:"label"`
+	// Name is the provider's name, such as `github`.
+	Name string `json:"name"`
+	// URL is where the button leads: the panel's redirect to the provider.
+	URL string `json:"url"`
+}
+
+// MultiFactorChallengeInputType is the kind of a [MultiFactorChallengeInput].
+type MultiFactorChallengeInputType string
+
+// The values of MultiFactorChallengeInputType.
+const (
+	// A code of `length` digits.
+	MultiFactorChallengeInputTypeCode MultiFactorChallengeInputType = "code"
+	// An assertion of one of the user's passkeys.
+	MultiFactorChallengeInputTypePasskey MultiFactorChallengeInputType = "passkey"
+)

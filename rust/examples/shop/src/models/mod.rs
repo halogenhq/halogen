@@ -30,11 +30,11 @@ pub use coupon::{Coupon, CouponFactory};
 pub use customer::{Address, ContactChannel, Customer, CustomerFactory, CustomerPolicy, Newsletter};
 pub use database_notification::DatabaseNotification;
 pub use discussion_message::DiscussionMessage;
-pub use oauth_authorization_code::OAuthAuthorizationCode;
-pub use oauth_client::OAuthClient;
-pub use oauth_consent::OAuthConsent;
-pub use oauth_identity::OAuthIdentity;
-pub use oauth_token::OAuthToken;
+pub use oauth_authorization_code::OauthAuthorizationCode;
+pub use oauth_client::OauthClient;
+pub use oauth_consent::OauthConsent;
+pub use oauth_identity::OauthIdentity;
+pub use oauth_token::OauthToken;
 pub use order::{
     Order, OrderFactory, OrderItem, OrderItemFactory, OrderItemPolicy, OrderPolicy, OrderStatus, ShippingMethod,
 };

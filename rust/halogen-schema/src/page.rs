@@ -63,7 +63,7 @@ pub enum PageComponent {
     ActivityIndex,
     /// The consent page, where a logged-in user lets an MCP client act as them.
     #[serde(rename = "Halogen/OAuth/Authorize")]
-    OAuthAuthorize,
+    OauthAuthorize,
 }
 
 impl PageComponent {
@@ -87,7 +87,7 @@ impl PageComponent {
             Self::ResourcesView => "Halogen/Resources/View",
             Self::ResourcesRelated => "Halogen/Resources/Related",
             Self::ActivityIndex => "Halogen/Activity/Index",
-            Self::OAuthAuthorize => "Halogen/OAuth/Authorize",
+            Self::OauthAuthorize => "Halogen/OAuth/Authorize",
         }
     }
 }
@@ -133,7 +133,7 @@ mod tests {
             PageComponent::ResourcesView,
             PageComponent::ResourcesRelated,
             PageComponent::ActivityIndex,
-            PageComponent::OAuthAuthorize,
+            PageComponent::OauthAuthorize,
         ] {
             assert_eq!(round_trip(page), json!(page.as_str()));
             assert_eq!(String::from(page), page.to_string());

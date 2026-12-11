@@ -32,9 +32,9 @@ On 2026-12-11 the maintainer decided that Halogen becomes one product over sever
 
   An accepted difference between languages is data in the case, with a note that says why. Shop stays the docs' app, with its boot and smoke tests alone; its smoke tests are written as HTTP cases, which the Go spike runs on Go Shop, while the full HTTP conformance runs on The Forge in each language.
 - **One vocabulary:** the same concept names in every language; only case and mechanism differ (D6, D7). The affixes around a name are mechanism and follow each language, as laravel-rust's `paginate_with` is Laravel for Go's `PaginateFunc`: Rust's `TextInput::new` is Go's `form.NewTextInput`, a closure setter's `_with` is Go's `Func`, and `is_` is `Is`. Rust writes `TextInput::new(Post::title)` over the resource macro and typed columns; Go writes `form.NewTextInput(&p.Title)` over field pointers on a probe value, which the compiler checks and Halogen resolves to columns at boot. The resource capabilities map one to one to Go interfaces of the same names. Wire IDs never depend on a language's type system; defaults derive from declared names by a contract rule, and each can be declared explicitly (D26).
-- **Docs and the apps:** one docs tree with a Rust and a Go tab per sample. Rust samples stay doctests in Shop; Go samples are compiled files in Go Shop, included by region with Fumadocs' `include`. The Forge and Shop exist in both languages, with the same domain and seed (D59).
+- **Docs and the apps:** the docs are two editions, Rust's and Go's, and one shared section, as Laravel's own docs are editions (D63). Rust samples stay doctests in Shop; Go samples are compiled files in Go Shop. The Forge and Shop exist in both languages, with the same domain and seed (D59).
 - **Timing:** the restructure (the contract, the layout, the conformance suites, the docs infrastructure and a Go spike) is P69, right after P68 lands and before wave V. The remaining v1 phases build on it in Rust, and full Go parity follows 1.0 as a wave of its own (D16).
-- **Releases and upstream:** the release tool is chosen on evidence inside P69, between Craft and release-please, and the commit style changes only if release-please wins. One upstream rule holds for both editions (D38): bug fixes and small public APIs are filed one at a time, each after a search of the open and closed pull requests and a verified reproduction, in neutral wording, and Halogen's own implementation stays until upstream ships. Halogen's asks of Laravel for Go are LG1–LG13 in the roadmap's Upstream section. The website, `halogenhq/website`, serves the `go-import` meta tag and renders the language tabs.
+- **Releases and upstream:** the release tool is chosen on evidence inside P69, between Craft and release-please, and the commit style changes only if release-please wins. One upstream rule holds for both editions (D38): bug fixes and small public APIs are filed one at a time, each after a search of the open and closed pull requests and a verified reproduction, in neutral wording, and Halogen's own implementation stays until upstream ships. Halogen's asks of Laravel for Go are LG1–LG13 in the roadmap's Upstream section. The website, `halogenhq/website`, serves the `go-import` meta tag and the docs' editions (D63).
 
 The research is `roadmap/research/multi-language-2026-12-11.md`.
 
@@ -60,6 +60,34 @@ Amends:
 - **D35:** each language's fakes, `halogentest` in Go.
 - **D57:** the contract replaces ts-rs as the types' one source, a renderer is an npm package with a package per backend, and the gate covers the neutral library code and the contract's data.
 - **D59:** The Forge lives in `rust/examples/demo` and `go/examples/demo`.
+
+### D63: The docs are two editions and a shared section
+
+On 2026-12-11 the maintainer approved the docs' structure, from an audit of all 277 pages against Laravel for Rust's and Laravel for Go's docs, Filament 6's and Diátaxis, and decided its open questions. The decisions are final:
+- **Two editions, as Laravel's.** The Rust edition is served at `/rust/docs/<version>/<section>/<page>` and the Go edition at `/go/docs/<version>/<section>/<page>`, as laravel.com serves `/rust/docs/0.x/…`. The version is `0.x` for the latest release and `main` for the development line. The old `/docs/<section>/<page>` URLs get no redirects.
+- **One shared section.** What both editions share, the wire contract, the browser's contracts and guides, the client protocols and the project's policies, is written once at `/docs/<version>/shared/<page>`, one canonical URL that both editions' sidebars list. A shared page holds JSON, TypeScript, JavaScript, CSS, shell and protocol examples, never Rust or Go.
+- **The source** is `docs/rust/<section>/<page>.md`, `docs/go/<section>/<page>.md` and `docs/shared/<page>.md`, each folder with its Fumadocs `meta.json`.
+- **The outline:** 23 sections and 286 pages per edition and 36 shared pages, grouped in the sidebar by bands (Start, Build, Connect people and clients, Extend, Verify and operate, Look up and maintain). Every section has a landing page, and a feature section lists its explanations, then its tasks under Guides, then its lookups under Reference. Layout components, Pages, Tenancy and Plugins become sections, and the Project section dissolves into Getting started, the shared section and the Upgrade guides. The `writing-halogen-docs` skill's `outline.md` holds it, with each old page's destination; every page is written again from a blank file under it (P69 T69.20).
+- **Go mirrors Rust.** The Go edition has Rust's slugs, titles, headings and sidebar order, and holds only the pages whose Go counterpart is written and verified, never a placeholder. Every other Rust page is in `docs/go/known-missing.json` with the phase that writes its Go page, as builder parity's known-missing list does (D31). A page marked † in the outline, an installation, a test setup, a deployment or a package's integration, is written for Go on its own; the others translate the Rust page's samples and spellings. The historic upgrade guides are Rust's: a Go guide exists only for a release with a real Go migration. `reference/optional-features` documents each edition's own mechanism, Cargo features in Rust.
+- **Neutral headings.** H2 and H3 headings name the subject in words ("Maximum length", never `max_length`) and are identical in a Rust page and its Go page, so anchors match and the switcher keeps the reader's place; method spellings live in option tables and prose.
+- **Page types** are `tutorial`, `how-to`, `explanation` and `reference`, Diátaxis' names.
+- **Availability stays as it is:** the docs describe the whole roadmap as available, and a sample of an unbuilt API names its phases in its `roadmap` front matter.
+- **The tutorial** finishes a defined store workflow; the comparison with the finished Shop lives in `getting-started/example-apps`, and the testing chapter tests what the chapters built.
+- **Checks against drift,** in the docs test that exists or the standard tooling the repository uses: Go's slugs are a subset of Rust's, with every Rust page it lacks in the known-missing list; a Go page's H2 and H3 anchors equal its Rust page's; a Go page's samples are those of its Rust page, each Go scene built through builder parity to the same schema; and shared pages hold no Rust or Go. The outline, the pages and each `meta.json` agree, with the pages not yet written listed in the outline.
+- **The site** keeps the version, section, slug and heading when the reader switches editions, says when the other edition lacks the page and offers its section and the page it has, searches the chosen edition and the shared section, and serves `llms.txt` per edition.
+
+Why:
+- **Laravel splits its docs the same way.** Laravel for Rust and Laravel for Go are two editions with page-for-page docs; a Halogen reader arrives from one of them, and a page in one language reads as a whole, where tabs on every sample mix two procedures wherever installation, tests, deployment or packaging differ.
+- **Honest before Go parity.** A Go tab on a page whose Go API doesn't exist yet would be a placeholder or an empty tab; a Go edition of verified pages, with its gaps named, shows exactly what Go does.
+- **Written once where it is the same.** The contract, the browser and the project's policies are identical for both editions, and a copy in each would drift; the shared section is their one home.
+- **The structure needed fixing anyway.** The audit found buried evaluation pages, nine overlapping clusters, pages that mix independently searched tasks, forms holding the layout components, and a tutorial whose testing chapter copied in unrelated features.
+
+Rejected:
+- **One tree with a Rust and a Go tab per sample,** D62's first form: Fumadocs' tab groups fit a sample, not a procedure, and the Go half of most pages wouldn't exist until Go parity.
+- **A copy of the shared pages in each edition:** two URLs for one text, which search and agents would split.
+
+Amends:
+- **D62:** the docs are editions and a shared section, not one tree with language tabs.
 
 ### D46: Independent, complete and AI-forward
 

@@ -56,7 +56,7 @@ pub enum Credential {
         name: String,
     },
     /// An OAuth access token, by its row's ID and its client's.
-    OAuth {
+    Oauth {
         /// The token's row's ID.
         token: String,
         /// The ID of its client's row.
@@ -134,7 +134,7 @@ pub(crate) async fn authenticate<U: PanelUser>(
         caller = Some(AiCaller {
             user,
             grant: token.grant,
-            credential: Credential::OAuth {
+            credential: Credential::Oauth {
                 token: token.id,
                 client: token.client,
             },

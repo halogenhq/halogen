@@ -1,0 +1,17 @@
+{
+  "title": "Deployment and operations",
+  "pages": [
+    "index",
+    "---Guides---",
+    "deployment",
+    "doctor",
+    "workers",
+    "files",
+    "realtime",
+    "performance",
+    "observability",
+    "csp",
+    "---Reference---",
+    "checklist"
+  ]
+}

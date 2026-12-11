@@ -12,7 +12,6 @@ use serde_json::{Map, Value};
 
 use super::definition::{self, Authorization, Denied, RecordFn};
 use super::trigger::{Trigger, trigger_methods};
-use super::url::kebab_case;
 use super::{ActionDefinition, ActionName, ActionResult, RateLimit, assert_not_builtin};
 use crate::form::state::Reach;
 use crate::form::{Derive, Field, FieldAccess, Form, FormState, Operation};
@@ -20,7 +19,7 @@ use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::model_column::{ModelColumn, Text};
 use crate::resource::BoxFuture;
-use crate::schema::{self, FormActionResult, FormTransform, RecordActionState};
+use crate::schema::{self, FormActionResult, FormTransform, RecordActionState, names};
 
 /// An action in a form of the model `M`, such as regenerating a staff member's API token beside
 /// its field. It runs on the server with the form's state as the browser holds it, typed by the
@@ -96,7 +95,7 @@ pub trait FormAction<M>: ActionName + Send + Sync + 'static {
 /// ```
 ///
 /// Nothing that it does reaches the server until the user saves, which validates the values it set
-/// as any other. Its name is its label in kebab case.
+/// as any other. Its name is its label in kebab case by the contract's naming rule.
 pub struct ClientAction<M> {
     name: String,
     trigger: Trigger,
@@ -116,7 +115,7 @@ impl<M> std::fmt::Debug for ClientAction<M> {
 impl<M> ClientAction<M> {
     fn new(label: String, transform: FormTransform) -> Self {
         Self {
-            name: kebab_case(&label),
+            name: names::kebab(&label),
             trigger: Trigger {
                 label: Some(label.into()),
                 ..Trigger::default()
@@ -635,6 +634,10 @@ mod tests {
             json!({ "type": "copy", "field": "body" })
         );
         assert_eq!(schema["suffixActions"][0]["name"], "fill-views");
+        assert_eq!(
+            ClientAction::<Post>::copy("Copy the GitHub URL", Post::BODY).name,
+            "copy-the-git-hub-url"
+        );
         assert!(
             schema["suffixActions"][0].get("transform").is_none(),
             "it runs on the server"

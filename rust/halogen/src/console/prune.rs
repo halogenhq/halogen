@@ -7,7 +7,7 @@ use laravel::time::{Span, ZonedDateTime};
 
 use crate::Resource;
 use crate::activity_log::store::PruneActivity;
-use crate::ai::{AccessTokens, OAuth};
+use crate::ai::{AccessTokens, Oauth};
 use crate::collaboration::drafts::PanelDrafts;
 use crate::discussions::PruneDiscussions;
 use crate::export::DIRECTORY;
@@ -43,7 +43,7 @@ pub(crate) struct PanelFiles {
     oauth: Option<Arc<dyn PruneAccessTokens>>,
 }
 
-/// A panel's [`AccessTokens::prune`] or [`OAuth::prune`], for any panel's user.
+/// A panel's [`AccessTokens::prune`] or [`Oauth::prune`], for any panel's user.
 trait PruneAccessTokens: Send + Sync {
     fn prune(&self) -> BoxFuture<'_, u64>;
 }
@@ -54,9 +54,9 @@ impl<U: 'static> PruneAccessTokens for AccessTokens<U> {
     }
 }
 
-impl<U: 'static> PruneAccessTokens for OAuth<U> {
+impl<U: 'static> PruneAccessTokens for Oauth<U> {
     fn prune(&self) -> BoxFuture<'_, u64> {
-        Box::pin(OAuth::prune(self))
+        Box::pin(Oauth::prune(self))
     }
 }
 

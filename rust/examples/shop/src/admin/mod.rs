@@ -11,7 +11,7 @@ use halogen::form::FormDefaults;
 use halogen::{Colors, Icon, NavigationGroup, Panel};
 use halogen_react::React;
 
-use crate::models::{AccessToken, DatabaseNotification, OAuthClient, User};
+use crate::models::{AccessToken, DatabaseNotification, OauthClient, User};
 use crate::policies::AdminPolicy;
 
 /// A group of the sidebar, which each resource joins by value.
@@ -26,7 +26,7 @@ pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
         .renderer::<React>()
         .access_tokens::<AccessToken>()
-        .oauth_store::<OAuthClient>()
+        .oauth_store::<OauthClient>()
         .mcp(halogen::ai::Mcp::new().oauth())
         .brand_logo("/logo.svg")
         .dark_mode_brand_logo("/logo-dark.svg")

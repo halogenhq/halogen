@@ -1,9 +1,11 @@
 name: build
 
-# The build output that the repository keeps, so that a clone builds with no Node and the crates on crates.io carry
-# what they embed: the renderer's bundle, which packages/react builds into its own dist/panel and halogen-react embeds
-# from its copy in rust/halogen-react/dist; the catalog, packages/core/lang/en.json, which halogen embeds from its copy
-# in rust/halogen/resources/lang/en.json; and The Forge's theme and asset module under rust/examples/demo/public/build.
+# The build output that the repository keeps, so that a clone builds with no Node and the crates on crates.io and the
+# Go module carry what they embed: the renderer's bundle, which packages/react builds into its own dist/panel and
+# halogen-react and halogenhq.dev/halogen/react embed from their copies in rust/halogen-react/dist and go/react/dist; the
+# catalog, packages/core/lang/en.json, which halogen and halogenhq.dev/halogen/lang embed from their copies in
+# rust/halogen/resources/lang/en.json and go/lang/en.json; and The Forge's theme and asset module under
+# rust/examples/demo/public/build.
 # Pull requests leave it out. After a push to main that changes what it's built from,
 # this workflow builds it from main's latest commit and commits it as github-actions[bot]. A push made with the
 # GITHUB_TOKEN starts no workflow run, so the bot's commit starts neither this workflow nor any other.
@@ -47,18 +49,23 @@ jobs:
       - run: npm ci
       # Every workspace's build, the React renderer's panel into packages/react/dist/panel among them.
       - run: npm run build
-      # A published crate holds no file outside its directory, so each backend embeds copies of the bundle, the catalog
-      # and the contract, and the check below holds every copy to its source.
-      - name: Copy the panel's bundle and the catalog into the crates
+      # A published crate or Go module holds no file outside its directory, so each backend embeds copies of the bundle,
+      # the catalog and the contract, and the check below holds every copy to its source.
+      - name: Copy the panel's bundle and the catalog into the crates and the Go module
         run: |
-          rm -rf rust/halogen-react/dist
+          rm -rf rust/halogen-react/dist go/react/dist
           cp -R packages/react/dist/panel rust/halogen-react/dist
+          cp -R packages/react/dist/panel go/react/dist
           cp packages/core/lang/en.json rust/halogen/resources/lang/en.json
+          cp packages/core/lang/en.json go/lang/en.json
       - name: Check that each backend's copies are their sources
         run: |
           diff -r packages/react/dist/panel rust/halogen-react/dist
+          diff -r packages/react/dist/panel go/react/dist
           diff packages/core/lang/en.json rust/halogen/resources/lang/en.json
+          diff packages/core/lang/en.json go/lang/en.json
           diff -r contract/v1 rust/halogen-schema/contract/v1
+          diff -r contract/v1 go/schema/contract/v1
       # The demo's theme compiles the renderer's stylesheet with the demo's components, and its asset module bundles
       # them. The asset module's build keeps its directory, which holds the theme too, so a chunk that the sources no
       # longer make would stay behind: both build into an empty public/build, which holds nothing else.
@@ -66,7 +73,7 @@ jobs:
         working-directory: rust/examples/demo
       - name: Commit the build output
         run: |
-          output=(rust/halogen-react/dist rust/halogen/resources/lang/en.json rust/examples/demo/public/build)
+          output=(rust/halogen-react/dist rust/halogen/resources/lang/en.json go/react/dist go/lang/en.json rust/examples/demo/public/build)
           if [ -z "$(git status --porcelain -- "${output[@]}")" ]; then
             echo "The build output already matches main's sources."
             exit 0

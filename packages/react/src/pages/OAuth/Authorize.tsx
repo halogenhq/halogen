@@ -1,4 +1,4 @@
-import { translator, type MessageKey, type OAuthAuthorizeProps, type SharedProps } from '@halogenhq/core';
+import { translator, type MessageKey, type OauthAuthorizeProps, type SharedProps } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useId, useState } from 'react';
 import { SubmitButton } from '@/components/submit-button';
@@ -18,7 +18,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
-type Props = OAuthAuthorizeProps;
+type Props = OauthAuthorizeProps;
 
 /**
  * The consent page, where a logged-in user lets an MCP client act as them: it names the client, its host and where it

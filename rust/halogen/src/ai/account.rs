@@ -212,7 +212,7 @@ pub(crate) async fn state<U: PanelUser>(
 }
 
 /// The panel's OAuth server, when its MCP server takes OAuth's tokens.
-fn oauth<U>(panel: &AnyPanel<U>) -> Option<&super::OAuth<U>> {
+fn oauth<U>(panel: &AnyPanel<U>) -> Option<&super::Oauth<U>> {
     let has_oauth = panel.mcp.as_ref().is_some_and(|mcp| mcp.has_oauth);
     panel.oauth.as_ref().filter(|_| has_oauth)
 }
