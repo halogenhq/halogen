@@ -9,12 +9,13 @@ use serde_json::{Map, Value};
 
 use super::builtin::{Replica, ReplicateAction, ViewAction, assert_not_builtin};
 use super::definition::{ActionDefinition, Authorization, Denied, PerRecord, RateLimit, RecordFn};
+use super::impersonate::ImpersonateAction;
 use super::modal::RecordModal;
 use super::queued::assert_queueable;
 use super::relationships::Relationships;
 use super::result::{ActionResult, is_downloading};
 use super::run::{Runner, Typed, check_modal, erase_fill, throttle};
-use super::url::{UrlAction, UrlFn, safe_url};
+use super::url::{UrlAbility, UrlAction, UrlFn, safe_url};
 use super::{Action, Definition, Footer, Model, User};
 use crate::auth::confirmation;
 use crate::form::StoredFiles;
@@ -56,6 +57,9 @@ pub struct RecordAction<R: ModelResource> {
     queued: bool,
     /// The write that [`EditAction::save_with`] or [`DeleteAction::delete_with`] puts in place of the model's.
     write: Option<super::builtin::ReplacedWrite<R>>,
+    /// Whether the action is [`ImpersonateAction`], which the panel's boot checks against its
+    /// impersonation.
+    impersonates: bool,
 }
 
 impl<R: ModelResource> std::fmt::Debug for RecordAction<R> {
@@ -74,11 +78,11 @@ impl<R: ModelResource> std::fmt::Debug for RecordAction<R> {
 /// The input, as JSON, that a record action's modal opens with on a record, for a user.
 pub(super) type FillFn<R> = dyn Fn(&Model<R>, &User<R>) -> laravel::Result<Value> + Send + Sync;
 
-/// What an action does: run on the server, or open a URL. A built-in action that runs, such as
-/// `EditAction`, may open its page for a record instead.
+/// What an action does: run on the server, or open a URL, for the users whom its ability allows. A
+/// built-in action that runs, such as `EditAction`, may open its page for a record instead.
 pub(super) enum Kind<R: ModelResource> {
     Run(Box<dyn Runner<R>>, Option<Box<UrlFn<R::Model>>>),
-    Url(Box<UrlFn<R::Model>>),
+    Url(Box<UrlFn<R::Model>>, Option<UrlAbility>),
 }
 
 /// Whether a record offers an action to a user.
@@ -153,7 +157,8 @@ impl<R: ModelResource> RecordAction<R> {
         let label = definition.trigger_label();
         let mut schema = definition.to_schema(A::NAME);
         schema.modal_content = record_modal.content_schema();
-        schema.has_record_modal = fill.is_some() || record_modal.is_set();
+        // The modal loads its footer actions' states on its record, which hide or disable them.
+        schema.has_record_modal = fill.is_some() || record_modal.is_set() || !footers.is_empty();
         schema.extra_footer_actions = footers.iter().map(|footer| footer.action.schema.clone()).collect();
         schema.modal_width = width.or_else(|| schema.default_modal_width());
         schema.selected_records_field = selected_records.map(str::to_owned);
@@ -181,9 +186,17 @@ impl<R: ModelResource> RecordAction<R> {
             undoable: definition.undoable,
             queued: definition.queued,
             write,
+            impersonates: TypeId::of::<A>() == TypeId::of::<ImpersonateAction>(),
         }
     }
 
+    /// The URL action `action`, whose [`visible_for`](UrlAction::visible_for) ability, if any, checks
+    /// the resource's user.
+    ///
+    /// # Panics
+    ///
+    /// When `action` takes the name of a built-in action, has no URL, or its ability checks another
+    /// user than the resource's.
     pub(super) fn from_url(action: UrlAction<R::Model>) -> Self {
         assert_not_builtin::<UrlAction<R::Model>>(&action.name);
         let schema = action.to_schema();
@@ -195,6 +208,10 @@ impl<R: ModelResource> RecordAction<R> {
                 action.name
             )
         });
+        if let Some(ability) = &action.ability {
+            ability.assert_user::<R::User>(&action.name);
+        }
+        let ability = action.ability;
         Self {
             schema,
             source,
@@ -207,13 +224,14 @@ impl<R: ModelResource> RecordAction<R> {
             fill: None,
             record_modal: RecordModal::default(),
             selected_records: None,
-            kind: Kind::Url(url),
+            kind: Kind::Url(url, ability),
             downloads: false,
             replica: None,
             requires_version: false,
             undoable: false,
             queued: false,
             write: None,
+            impersonates: false,
         }
     }
 
@@ -266,7 +284,7 @@ impl<R: ModelResource> RecordAction<R> {
     pub(super) fn footer(&self, name: &str) -> laravel::Result<&Self> {
         match &self.kind {
             Kind::Run(runner, _) => runner.footers().into_iter().find(|footer| footer.name() == name),
-            Kind::Url(_) => None,
+            Kind::Url(..) => None,
         }
         .ok_or_else(|| laravel::abort(404))
     }
@@ -283,13 +301,15 @@ impl<R: ModelResource> RecordAction<R> {
     ) -> laravel::Result<Value> {
         match &self.kind {
             Kind::Run(runner, _) => runner.footer_fill(name, user, record, input, relationships).await,
-            Kind::Url(_) => Err(laravel::abort(404)),
+            Kind::Url(..) => Err(laravel::abort(404)),
         }
     }
 
     /// What the action's modal shows of `record` to `user`, starting from `fill` when it is given, or
     /// else from the action's own [`fill`](ActionDefinition::fill_with) (see [`Actions::modal`]). The
-    /// fill's values are those its fields show, without the fields that `user` may not see.
+    /// fill's values are those its fields show, without the fields that `user` may not see, and its
+    /// footer actions' states are those that `record` offers `user`: a footer action without one is
+    /// hidden.
     pub(super) async fn modal(
         &self,
         user: &R::User,
@@ -316,23 +336,38 @@ impl<R: ModelResource> RecordAction<R> {
             modal.fill = Some(values);
         }
         self.record_modal.apply(&mut modal, user, record, attributes).await?;
+        let footers = runner.footers();
+        if !footers.is_empty() {
+            let mut states = std::collections::BTreeMap::new();
+            for footer in footers {
+                if let Some(state) = footer.record_state(user, record).await? {
+                    states.insert(footer.name().to_owned(), state);
+                }
+            }
+            modal.footer_actions = Some(states);
+        }
         Ok(modal)
     }
 
     /// Whether `record` offers the action to `user`: hidden when its `visible` closure says so, or
     /// when `authorize` denies, unless the action shows the denial as a tooltip or a notification
     /// and the denial has a message; disabled when its `disabled` closure says so. A URL action is
-    /// hidden on the records that it gives no URL that it may open.
+    /// hidden on the records that it gives no URL that it may open, and from the users whom its
+    /// `visible_for` ability denies.
     pub async fn state(&self, user: &R::User, record: &R::Model) -> laravel::Result<ActionState> {
         if !self.is_visible(record) {
             return Ok(ActionState::Hidden);
         }
         let runner = match &self.kind {
             Kind::Run(runner, _) => runner,
-            Kind::Url(url) => {
-                return Ok(match safe_url(url, record) {
-                    Some(_) => ActionState::Enabled,
-                    None => ActionState::Hidden,
+            Kind::Url(url, ability) => {
+                let allowed = match ability {
+                    Some(ability) => ability.allows(self.name(), user).await?,
+                    None => true,
+                };
+                return Ok(match (allowed, safe_url(url, record)) {
+                    (true, Some(_)) => ActionState::Enabled,
+                    _ => ActionState::Hidden,
                 });
             }
         };
@@ -397,7 +432,7 @@ impl<R: ModelResource> RecordAction<R> {
             },
             ActionState::Enabled => schema::RecordActionState {
                 url: match &self.kind {
-                    Kind::Url(url) | Kind::Run(_, Some(url)) => safe_url(url, record),
+                    Kind::Url(url, _) | Kind::Run(_, Some(url)) => safe_url(url, record),
                     Kind::Run(_, None) => None,
                 },
                 ..schema::RecordActionState::default()
@@ -505,6 +540,11 @@ impl<R: ModelResource> RecordAction<R> {
             Some(super::builtin::ReplacedWrite::Delete(using)) => Some(using),
             _ => None,
         }
+    }
+
+    /// Whether the action is [`ImpersonateAction`], whose run needs the panel's impersonation.
+    pub(super) fn impersonates(&self) -> bool {
+        self.impersonates
     }
 
     fn is_visible(&self, record: &R::Model) -> bool {

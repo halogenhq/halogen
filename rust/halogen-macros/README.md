@@ -1,13 +1,11 @@
 # halogen-macros
 
-The procedural macros of [Halogen](https://crates.io/crates/halogen), an admin panel framework for [Laravel for Rust](https://laravel.com/rust).
+Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
 
-Don't depend on this crate directly: add `halogen` and use the macros through it, as `#[halogen::resource]`. The generated code names `halogen`'s items, and this crate is released with `halogen` under the same version.
+This crate supplies Halogen's procedural macros for Laravel Rust. They turn resource, page and action declarations into the code that connects models, policies and panel requests.
 
-The attribute macros turn Rust declarations into panel code. `#[halogen::resource(model = Post, policy = PostPolicy)]` turns an `impl` block with `form` and `table` functions into a resource, with list, create, edit and delete endpoints that the policy authorizes and typed writes through the model's own setters. `#[halogen::page]`, `#[halogen::relation_manager]` and `#[halogen::database_notification]` do the same for schema pages, relation managers and the notifications' model. The derives `Action`, `Input`, `Blocks`, `HasLabel` and `HasOptions` implement Halogen's traits for actions, typed input, builder blocks and enums.
+Use the macros through `halogen`, such as `#[halogen::resource]`. You don't need a direct dependency on this crate.
 
-The [resources guide](https://halogenhq.dev/rust/docs/0.x/resources) shows how to use them.
+Read the [resource guide](https://halogenhq.dev/rust/docs/0.x/resources) to declare a form, table and policy for a model.
 
-## License
-
-Halogen is open-source software licensed under the [MIT license](LICENSE.md).
+[MIT license](LICENSE.md).

@@ -63,4 +63,19 @@ describe('ResourceForm', () => {
         await act(async () => fireEvent.click(button));
         await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
     });
+
+    it("takes what the step's after_validation set before it opens the next step", async () => {
+        const patch = encodeURIComponent(JSON.stringify({ state: { cover_line: 'Spring, in full' } }));
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+            new Response(null, {
+                status: 204,
+                headers: { Precognition: 'true', 'Precognition-Success': 'true', 'Halogen-Form-State': patch },
+            }),
+        );
+        render(<ResourceForm resource={issues(false)} record={{ id: 1, title: 'Spring' }} />);
+        const button = await next();
+        await act(async () => fireEvent.click(button));
+        const cover = await screen.findByRole('textbox', { name: 'Cover line' });
+        expect((cover as HTMLInputElement).value).toBe('Spring, in full');
+    });
 });

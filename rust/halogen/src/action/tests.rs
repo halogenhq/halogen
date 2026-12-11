@@ -13,7 +13,7 @@ use super::*;
 use crate::form::TextInput;
 use crate::resource::{RecordAbility, RecordPage};
 use crate::schema::{self, BuiltinActionName};
-use crate::{Color, Icon};
+use crate::{Badge, Color, Icon};
 
 /// Runs a future that never waits, as these actions and their validation don't.
 fn ready<F: Future>(future: F) -> F::Output {
@@ -354,6 +354,117 @@ fn the_export_and_the_import_are_placed_as_actions_and_run_at_their_own_endpoint
             .collect::<Vec<_>>(),
         ["export", "tidy"]
     );
+}
+
+struct Tally;
+
+impl ActionName for Tally {
+    const NAME: &'static str = "tally";
+}
+
+impl Action<Notes> for Tally {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Note>) -> ActionDefinition<Note> {
+        definition.count_badge_with(|_user: ()| async { Ok(Some(Badge::new(1))) })
+    }
+
+    async fn authorize(_user: &(), _note: &Note) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_note: &mut Note, _user: &(), _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::none())
+    }
+}
+
+#[test]
+#[should_panic(expected = "the action `tally` reads its badge per request with `count_badge_with`")]
+fn a_record_action_reads_its_badge_per_record() {
+    let _ = Actions::<Notes>::new().add::<Tally>();
+}
+
+struct Recount;
+
+impl ActionName for Recount {
+    const NAME: &'static str = "recount";
+}
+
+impl ResourceAction<Notes> for Recount {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition
+            .count_badge(Badge::new("?"))
+            .count_badge_with(|_user: ()| async { Ok(Some(Badge::new(3).color(Color::Warning))) })
+    }
+
+    async fn authorize(_user: &()) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_user: &(), _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::none())
+    }
+}
+
+#[test]
+fn a_resource_actions_badge_is_read_for_the_user_in_place_of_its_own() {
+    let actions = Actions::<Notes>::new().add_resource_action::<Recount>();
+    let states = ready(actions.record_less_states(&())).unwrap();
+    assert_eq!(
+        serde_json::to_value(&states["recount"].badge).unwrap(),
+        json!({ "label": "3", "color": "warning" })
+    );
+}
+
+fn waiting() -> ResourceUrlAction<Notes> {
+    ResourceUrlAction::new("Waiting")
+        .badge()
+        .color(Color::Warning)
+        .url_with(|_user: &()| Ok("/notes?filter%5Btab%5D=waiting".to_owned()))
+        .count_badge_with(|_user: ()| async { Ok(Some(Badge::new(2))) })
+}
+
+#[test]
+fn a_resource_url_action_opens_its_url_with_the_users_count_and_has_no_endpoint() {
+    let actions = Actions::<Notes>::new().add_resource_url(waiting());
+    let schema = serde_json::to_value(actions.to_schema()).unwrap();
+    assert_eq!(schema[0]["name"], json!("waiting"));
+    assert_eq!(schema[0]["view"], json!("badge"));
+    assert_eq!(schema[0]["isResourceAction"], json!(true));
+    let states = ready(actions.record_less_states(&())).unwrap();
+    assert_eq!(states["waiting"].url.as_deref(), Some("/notes?filter%5Btab%5D=waiting"));
+    assert_eq!(
+        serde_json::to_value(&states["waiting"].badge).unwrap(),
+        json!({ "label": "2" })
+    );
+    assert_eq!(
+        actions
+            .find_record_less("waiting")
+            .err()
+            .map(|error| error.status().as_u16()),
+        Some(404)
+    );
+}
+
+#[test]
+fn a_resource_url_action_hides_from_whom_its_ability_denies_and_with_an_unsafe_url() {
+    fn nobody(_user: &()) -> Access {
+        Access::deny("Nobody waits.")
+    }
+
+    let denied = Actions::<Notes>::new().add_resource_url(waiting().visible_for(nobody));
+    assert!(ready(denied.record_less_states(&())).unwrap().is_empty());
+    let unsafe_url = Actions::<Notes>::new()
+        .add_resource_url(ResourceUrlAction::new("Run").url_with(|_user: &()| Ok("javascript:alert(1)".to_owned())));
+    assert!(ready(unsafe_url.record_less_states(&())).unwrap().is_empty());
+}
+
+#[test]
+#[should_panic(expected = "the URL action `waiting` has no URL: give it one with `.url_with(|user| ..)`")]
+fn a_resource_url_action_has_a_url() {
+    let _ = Actions::<Notes>::new().add_resource_url(ResourceUrlAction::new("Waiting"));
 }
 
 fn view() -> UrlAction<Note> {
@@ -771,6 +882,18 @@ fn a_modal_that_depends_on_its_record_says_so_and_offers_its_footer_actions() {
         serde_json::to_value(actions().to_schema()).unwrap()[0].get("hasRecordModal"),
         None
     );
+}
+
+#[test]
+fn a_modal_gives_what_each_footer_action_is_on_the_record() {
+    let draft = opened("rename", "draft", None).unwrap();
+    assert_eq!(
+        serde_json::to_value(draft.footer_actions).unwrap(),
+        json!({ "duplicate": {} })
+    );
+    // Duplicate's `authorize` refuses a sealed note, which hides it from the modal.
+    let sealed = opened("rename", "sealed", None).unwrap();
+    assert_eq!(serde_json::to_value(sealed.footer_actions).unwrap(), json!({}));
 }
 
 #[test]

@@ -949,6 +949,13 @@
                 {
                     "type": "object",
                     "properties": {
+                        "actionStates": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/RecordActionState"
+                            },
+                            "description": "What each action in the page's header is for the user, by name: the header hides an action\nwithout a state, and shows a disabled one with its tooltip.",
+                            "type": "object"
+                        },
                         "dashboard": {
                             "anyOf": [
                                 {
@@ -1346,6 +1353,13 @@
                                 "$ref": "./schema.schema.json#/$defs/ActionItem"
                             },
                             "description": "The actions in the page's header that the user may see."
+                        },
+                        "actionStates": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/RecordActionState"
+                            },
+                            "description": "What each action in the page's header is for the user, by name: the header hides an action\nwithout a state, and shows a disabled one with its tooltip.",
+                            "type": "object"
                         }
                     },
                     "required": [
@@ -1995,6 +2009,13 @@
                 {
                     "type": "object",
                     "properties": {
+                        "actionStates": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/RecordActionState"
+                            },
+                            "description": "What each action in the page's header is for the user, by name: the header hides an action\nwithout a state, and shows a disabled one with its tooltip.",
+                            "type": "object"
+                        },
                         "aiAccess": {
                             "anyOf": [
                                 {

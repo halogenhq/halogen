@@ -1,6 +1,7 @@
+use super::wizard::Step;
 use super::{
     Layout, LayoutChild, Shown, children_actions, children_entries, children_fields, children_restrictions,
-    children_schema, hide_children, visibility,
+    children_schema, children_steps, hide_children, visibility,
 };
 use crate::action::form_action::FormActionEntry;
 use crate::entries::Entry;
@@ -156,6 +157,10 @@ impl<M: 'static> FormComponent<M> for FusedGroup<dyn FormComponent<M>> {
     fn restrictions(&self) -> Vec<Restriction<'_>> {
         let own = self.shown.restriction(self.fields());
         own.into_iter().chain(children_restrictions(&self.components)).collect()
+    }
+
+    fn steps(&self) -> Vec<&Step<dyn FormComponent<M>>> {
+        children_steps(&self.components)
     }
 }
 

@@ -14,7 +14,7 @@ use super::record::{FillFn, RecordAction};
 use super::relationships::Relationships;
 use super::result::ActionResult;
 use super::{Action, Footer};
-use crate::form::state::live_fields_problem;
+use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form, Operation, StoredFiles, has_uploads, store_files, upload_rules};
 use crate::http::PanelUser;
 use crate::http::precognition::Precognition;
@@ -177,8 +177,9 @@ pub(super) fn check_modal<I: 'static>(name: &str, form: Option<&Form<I>>) {
         panic!("the action `{name}`'s modal: {error}");
     }
     let owner = format!("the action `{name}`'s modal");
-    if let Some(problem) =
-        live_fields_problem(form, &owner).or_else(|| super::form_action::form_actions_problem(form, &owner))
+    if let Some(problem) = live_fields_problem(form, &owner)
+        .or_else(|| after_validation_problem(form, &owner))
+        .or_else(|| super::form_action::form_actions_problem(form, &owner))
     {
         panic!("{problem}");
     }

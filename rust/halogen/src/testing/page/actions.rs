@@ -197,6 +197,39 @@ impl<R> AssertableHalogenPage<R> {
         })
     }
 
+    /// Assert that the header of a page, schema, custom or dashboard, shows its action `A` disabled,
+    /// with `tooltip` on it, or none: the action's `authorize` denies the user once
+    /// `authorization_tooltip` shows the denial's message, or its `disabled` disables it.
+    #[track_caller]
+    pub fn assert_page_action_disabled<A: ActionName>(&self, tooltip: Option<&str>) -> &Self {
+        let state = self.page_action_state::<A>();
+        self.check(state["disabled"] == true, || {
+            format!(
+                "expected the page's header to disable the action `{}`, but it doesn't",
+                A::NAME
+            )
+        });
+        let actual = state["tooltip"].as_str();
+        self.check(actual == tooltip, || {
+            format!(
+                "expected the page's action `{}` to have the tooltip {tooltip:?}, but it has {actual:?}",
+                A::NAME
+            )
+        })
+    }
+
+    /// Assert that the header of a page, schema, custom or dashboard, shows its action `A` enabled.
+    #[track_caller]
+    pub fn assert_page_action_enabled<A: ActionName>(&self) -> &Self {
+        let state = self.page_action_state::<A>();
+        self.check(state["disabled"] != true, || {
+            format!(
+                "expected the page's header to enable the action `{}`, but it disables it",
+                A::NAME
+            )
+        })
+    }
+
     /// Assert the label of the action `A`, wherever the page shows it: the table's record or bulk
     /// actions, or the header's.
     #[track_caller]

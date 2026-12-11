@@ -1,6 +1,8 @@
+use super::wizard::Step;
 use super::{
     Layout, LayoutChild, Shown, bind_children, children_actions, children_entries, children_fields,
-    children_restrictions, children_schema, hide_children, infolist_entries, infolist_schema, visibility,
+    children_restrictions, children_schema, children_steps, hide_children, infolist_entries, infolist_schema,
+    visibility,
 };
 use crate::action::form_action::FormActionEntry;
 use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
@@ -360,6 +362,13 @@ impl<M: 'static> FormComponent<M> for Tabs<dyn FormComponent<M>> {
         let own = self.shown.restriction(self.fields());
         own.into_iter()
             .chain(self.tabs.iter().flat_map(Tab::restrictions))
+            .collect()
+    }
+
+    fn steps(&self) -> Vec<&Step<dyn FormComponent<M>>> {
+        self.tabs
+            .iter()
+            .flat_map(|tab| children_steps(&tab.components))
             .collect()
     }
 }

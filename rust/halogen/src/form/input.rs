@@ -18,11 +18,13 @@ use super::fields::file_upload::{StoredFiles, UploadTarget, store_files};
 use super::fields::relation::{add_invalid_choice, attached};
 use super::fields::repeater::item_fields;
 use super::fields::tree_select::nests_under;
-use super::{Form, Operation};
+use super::state::Reach;
+use super::{Field, Form, Operation};
 use crate::Resource;
 use crate::http::handlers::passwords::CurrentPasswordCheck;
 use crate::http::precognition::Precognition;
 use crate::model_column::ModelColumn;
+use crate::schema::FormStatePatch;
 use crate::table::option_text;
 
 /// A column type that a form field can write, and the type its JSON input decodes into, which the
@@ -738,10 +740,21 @@ impl FormInput {
     /// (D29): `decode` takes each value as the write would, from a copy of the input, so that a value
     /// that doesn't decode into its column's type is the field error that the save would answer. Any
     /// other request goes on.
-    pub fn stop_precognition(&self, decode: impl FnOnce(&mut Self)) -> laravel::Result<()> {
-        if Precognition::current().is_none() {
+    ///
+    /// Once the input is valid, the [`after_validation`](crate::form::Step::after_validation) of the
+    /// wizard step of `form` whose fields on `operation`'s page, as `user` sees them, are those that
+    /// the request validates runs on their values, and the answer carries what it changed of the
+    /// fields that `user` may see and change.
+    pub async fn stop_precognition<M: 'static, U: Send + Sync + 'static>(
+        &self,
+        form: &Form<M>,
+        operation: Operation,
+        user: &U,
+        decode: impl FnOnce(&mut Self),
+    ) -> laravel::Result<()> {
+        let Some(precognition) = Precognition::current() else {
             return Ok(());
-        }
+        };
         let mut copy = Self {
             values: self.values.clone(),
             inputs: Map::new(),
@@ -749,7 +762,35 @@ impl FormInput {
         };
         decode(&mut copy);
         copy.finish()?;
-        Precognition::stop()
+        let patch = match precognition.only() {
+            Some(only) => self.after_validation(form, operation, user, only).await?,
+            None => None,
+        };
+        Precognition::stop_with(patch)
+    }
+
+    /// Runs the `after_validation` of the step of `form` that `only` validates, when it has one, on
+    /// the validated values, and gives what it changed that `user` may see.
+    async fn after_validation<M: 'static, U: Send + Sync + 'static>(
+        &self,
+        form: &Form<M>,
+        operation: Operation,
+        user: &U,
+        only: &[String],
+    ) -> laravel::Result<Option<FormStatePatch>> {
+        let fields: Vec<&Field> = form.fields().collect();
+        let access = form.access(user).await?;
+        let reach = Reach::new(&fields, &access, operation);
+        let Some(hook) = form
+            .steps()
+            .find(|step| step.is_validated_by(&reach, only))
+            .and_then(|step| step.after_validation_hook())
+        else {
+            return Ok(None);
+        };
+        let mut state = reach.state(self.values.clone());
+        hook.run(&mut state, user).await?;
+        Ok(Some(reach.patch(state)))
     }
 
     /// Stores the uploads that the input's file fields submit for the resource `resource`, and puts
@@ -957,15 +998,90 @@ fn mutate_dehydrated<M: 'static>(
 
 #[cfg(test)]
 mod tests {
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
     use serde_json::json;
 
     use super::*;
-    use crate::form::TextInput;
+    use crate::form::{FormState, Step, TextInput, Wizard};
     use crate::model_column::fixtures::Post;
 
     fn input(value: Value, writable: &[&str]) -> FormInput {
         let Value::Object(values) = value else { unreachable!() };
         FormInput::new(values, writable, &[])
+    }
+
+    fn ready<F: Future>(future: F) -> F::Output {
+        let mut future = pin!(future);
+        match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+            Poll::Ready(output) => output,
+            Poll::Pending => panic!("the future waited"),
+        }
+    }
+
+    struct Editor;
+
+    async fn count_views(state: &mut FormState<Post>, _: &Editor) -> laravel::Result<()> {
+        if state.get(Post::TITLE).as_deref() == Some("draft") {
+            return Err(InvalidInput::new()
+                .with("title", "Give the post its real title.")
+                .into());
+        }
+        let title = state.get(Post::TITLE).unwrap_or_default();
+        state.set(Post::VIEWS, i32::try_from(title.len()).unwrap());
+        state.set(Post::BODY, "unreachable");
+        state.set_required(Post::VIEWS, true);
+        Ok(())
+    }
+
+    fn wizard() -> Form<Post> {
+        Form::new().components((Wizard::new()
+            .step(
+                Step::new("Write")
+                    .schema((
+                        TextInput::new(Post::TITLE),
+                        TextInput::new(Post::BODY).read_only().hidden_on(Operation::Create),
+                    ))
+                    .after_validation(count_views),
+            )
+            .step(Step::new("Count").schema((TextInput::new(Post::VIEWS),))),))
+    }
+
+    fn after_validation(value: Value, only: &[&str]) -> laravel::Result<Option<FormStatePatch>> {
+        let only: Vec<String> = only.iter().map(|name| (*name).to_owned()).collect();
+        ready(input(value, &["title", "views"]).after_validation(&wizard(), Operation::Create, &Editor, &only))
+    }
+
+    #[test]
+    fn a_step_whose_fields_validate_runs_its_after_validation() {
+        let patch = after_validation(json!({ "title": "rust" }), &["title"])
+            .unwrap()
+            .unwrap();
+        assert_eq!(Value::Object(patch.state), json!({ "views": 4 }));
+        assert_eq!(patch.fields["views"].required, Some(true));
+    }
+
+    #[test]
+    fn a_request_for_other_fields_than_a_steps_runs_none() {
+        assert!(after_validation(json!({ "views": 1 }), &["views"]).unwrap().is_none());
+        assert!(
+            after_validation(json!({ "title": "rust" }), &["title", "views"])
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            after_validation(json!({ "title": "rust" }), &["title", "body"])
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn a_steps_after_validation_fails_with_field_errors() {
+        let error = after_validation(json!({ "title": "draft" }), &["title"]).unwrap_err();
+        assert_eq!(error.status(), laravel::http::StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(error.to_string(), "Give the post its real title.");
     }
 
     #[test]

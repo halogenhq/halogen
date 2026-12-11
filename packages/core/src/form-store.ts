@@ -17,6 +17,7 @@ import type {
     FieldFocus,
     FieldPatch,
     FormAction,
+    FormStatePatch,
     FormTransform,
     OneTimeCodeInput,
     Operation,
@@ -46,7 +47,10 @@ export type FormStore = {
      * or read-only field submits nothing either (see `isLocked`).
      */
     states: Map<string, FieldState>;
-    /** What the live fields' `after_state_updated` changed in how the page shows each field, by field. */
+    /**
+     * What the live fields' `after_state_updated` changed in how the page shows each field, by field, or by an item's
+     * field's path, as `sections.2.data.title`.
+     */
     patches: Record<string, FieldPatch>;
     /**
      * Sends the form's state to the server as the live field `name` changed, at once, or once its value has stopped
@@ -59,10 +63,21 @@ export type FormStore = {
     updateState?: (name: string, wait?: number) => void;
     /** Sends the change of the live field `name` that waits, if one does. */
     flushState?: (name: string) => void;
+    /**
+     * Tells the store that the items of the list field `list` moved, as a reorder, an insert, a clone or a delete
+     * does: the item at each index `i` is the one that was at `from[i]`, or a new one at `-1`. The `patches` under the
+     * list's items follow them (see `movedPaths`), and so does what an answer to a request sent before says of them.
+     */
+    moveItems: (list: string, from: number[]) => void;
     /** The values the form would submit now, which the conditions of a layout or a callout read. */
     submitted: FormStoreValues;
     /** The server's errors, and the error of each field whose conditions never settle. */
     errors: Record<string, string>;
+    /**
+     * Shows `errors`, by field, in place of the server's, as a save's would show, such as those that the server found
+     * in the input that a footer action's modal reads.
+     */
+    setErrors: (errors: Record<string, string>) => void;
     /** Whether a value differs from the one it started with, or was last saved with. */
     isDirty: boolean;
     processing: boolean;
@@ -123,7 +138,8 @@ export type FormStore = {
     /**
      * Validates the fields named `only` on the server, against the rules of the save to the store's `endpoint`, which
      * it authorizes as the save but doesn't make (Precognition, D29). Their errors show as a save's, and `onValid` runs
-     * once none of them has one. A store without an `endpoint` has none.
+     * once none of them has one, after the store takes what a wizard step's `after_validation` changed (see
+     * `stepPatch`). A store without an `endpoint` has none.
      */
     validate?: (only: string[], onValid: () => void) => void;
     /**
@@ -165,10 +181,11 @@ export type FormEndpoint = {
 };
 
 /**
- * The route that a form's live fields send its state to, with the save that it is authorized as: the create, or the
- * update of the record whose route key is `key`.
+ * The route that a form's live fields send its state to, with the save that it is authorized as, where the route serves
+ * more than one: the create, or the update of the record whose route key is `key`. A schema page's and an action's
+ * modal's are authorized as their one submit.
  */
-export type LiveEndpoint = { url: string; action: 'create' | 'update'; key?: string };
+export type LiveEndpoint = { url: string; action?: 'create' | 'update'; key?: string };
 
 /**
  * The route under which a form's actions run, `{form}/form-actions`, with the save that a run is authorized as, as a
@@ -308,7 +325,9 @@ function same(a: unknown, b: unknown) {
 /**
  * The fields' states over `values` on `operation`'s page, and the values the form submits with them: a field that is
  * locked there, or that conditions or the live fields' `patches` hide or disable, submits nothing, as the server
- * ignores it. A patch adds to what the conditions make of a field: it hides, requires or disables it on top of them.
+ * ignores it, and neither does a field of a list's item that a patch hides or disables by its path, as
+ * `speakers.1.role`. A patch adds to what the conditions make of a field: it hides, requires or disables it on top of
+ * them.
  */
 export function resolveForm(
     fields: FormField[],
@@ -319,8 +338,9 @@ export function resolveForm(
     const locked = fields
         .filter((field) => isLocked(field, operation) || patches[field.name]?.hidden || patches[field.name]?.disabled)
         .map(({ name }) => name);
+    const shown = withoutPatchedItemFields(fields, values, operation, patches);
     const resolved = resolveFields(fields, (excluded) => {
-        const submitted = { ...values };
+        const submitted = { ...shown };
         for (const name of [...locked, ...excluded]) delete submitted[name];
         return submitted;
     });
@@ -334,6 +354,120 @@ export function resolveForm(
         });
     }
     return resolved;
+}
+
+/**
+ * `values` with `value`, which a live field's `after_state_updated` set, at `path`: a field's name, or the path of a
+ * field of an item of one of the lists among `fields`, as `speakers.1.role` or a block's `sections.2.data.title`, deeper
+ * for a list in the items. The field takes the value as it would start with it. `undefined` when `path` names no field.
+ */
+export function withStateValue(
+    fields: FormField[],
+    values: FormStoreValues,
+    path: string,
+    value: unknown,
+): FormStoreValues | undefined {
+    const [name, ...rest] = path.split('.');
+    const field = fields.find((candidate) => candidate.name === name);
+    if (!field) return undefined;
+    if (rest.length === 0) {
+        const shown = initialValue(field, value);
+        return shown === undefined ? undefined : { ...values, [name]: shown };
+    }
+    const [index, ...within] = rest;
+    const list = values[name];
+    const position = Number(index);
+    const item = Array.isArray(list) && Number.isInteger(position) ? list[position] : undefined;
+    if (!isBuiltin(field) || !isObject(item)) return undefined;
+    let next: FormDataConvertible | undefined;
+    if (field.component === 'Repeater') {
+        next = withStateValue(shownFields(field.children), item, within.join('.'), value);
+    } else if (field.component === 'Builder' && within[0] === 'data') {
+        const block = field.blocks.find(({ name }) => name === item.type);
+        const data = isObject(item.data) ? item.data : {};
+        const set = block && withStateValue(shownFields(block.children), data, within.slice(1).join('.'), value);
+        next = set && { ...item, data: set };
+    }
+    if (next === undefined || !Array.isArray(list)) return undefined;
+    return { ...values, [name]: list.map((current, at) => (at === position ? next : current)) };
+}
+
+/**
+ * The patches among `patches`, keyed by their paths in the form, of the fields of the item whose values are at `path`,
+ * as `speakers.1` or `sections.2.data`, keyed by the fields' names within the item.
+ */
+export function itemPatches(patches: Record<string, FieldPatch>, path: string): Record<string, FieldPatch> {
+    const prefix = `${path}.`;
+    return Object.fromEntries(
+        Object.entries(patches).flatMap(([key, patch]) =>
+            key.startsWith(prefix) ? [[key.slice(prefix.length), patch]] : [],
+        ),
+    );
+}
+
+/**
+ * `values` without the fields of its lists' items that `patches` hide or disable by their paths, as `speakers.1.role`
+ * or a block's `sections.2.data.title`, deeper for a list in the items.
+ */
+function withoutPatchedItemFields(
+    fields: FormField[],
+    values: FormStoreValues,
+    operation: Operation,
+    patches: Record<string, FieldPatch>,
+): FormStoreValues {
+    if (!Object.keys(patches).some((path) => path.includes('.'))) return values;
+    const shown = { ...values };
+    for (const field of fields) {
+        const list = values[field.name];
+        if (!isBuiltin(field) || !Array.isArray(list)) continue;
+        const without = (children: AnyComponent[], item: FormStoreValues, path: string) => {
+            const own = itemPatches(patches, path);
+            const kept = withoutPatchedItemFields(shownFields(children, operation), item, operation, own);
+            return Object.fromEntries(
+                Object.entries(kept).filter(([name]) => !own[name]?.hidden && !own[name]?.disabled),
+            ) as FormStoreValues;
+        };
+        if (field.component === 'Repeater') {
+            shown[field.name] = list.map((item, index) =>
+                isObject(item) ? without(field.children, item, `${field.name}.${index}`) : item,
+            );
+        } else if (field.component === 'Builder') {
+            shown[field.name] = list.map((item, index) => {
+                if (!isObject(item) || !isObject(item.data)) return item;
+                const block = field.blocks.find(({ name }) => name === item.type);
+                return block ? { ...item, data: without(block.children, item.data, `${field.name}.${index}.data`) } : item;
+            });
+        }
+    }
+    return shown;
+}
+
+/**
+ * `entries`, keyed by paths in the form, after the items of the list at `list`, as `speakers` or
+ * `sections.2.data.speakers`, moved: the item at each index `i` is the one that was at `from[i]`, or a new one at `-1`.
+ * The entries under an item follow it to its new index, and those of an item that the list no longer holds go.
+ */
+export function movedPaths<T>(entries: Record<string, T>, list: string, from: number[]): Record<string, T> {
+    const prefix = `${list}.`;
+    const to = new Map(from.flatMap((old, index) => (old < 0 ? [] : [[old, index] as const])));
+    return Object.fromEntries(
+        Object.entries(entries).flatMap(([path, entry]): [string, T][] => {
+            if (!path.startsWith(prefix)) return [[path, entry]];
+            const [index, ...rest] = path.slice(prefix.length).split('.');
+            const moved = to.get(Number(index));
+            return moved === undefined ? [] : [[[`${list}.${moved}`, ...rest].join('.'), entry]];
+        }),
+    );
+}
+
+/**
+ * What a wizard step's `after_validation` changed of the form's state, from the headers of the Precognition `204` that
+ * found the step's fields valid, by their lowercase names. A `204` has no body, so the patch comes percent-encoded in
+ * `Halogen-Form-State`; `undefined` when the step has no `after_validation`.
+ */
+export function stepPatch(headers: Record<string, string>): FormStatePatch | undefined {
+    const header = headers['halogen-form-state'];
+    return header ? (JSON.parse(decodeURIComponent(header)) as FormStatePatch) : undefined;
 }
 
 /** The fields' patches after `next`, the patches of a later answer: each field's keys that it sets replace them. */

@@ -70,6 +70,81 @@ async function answer(request: Pending, patch: FormStatePatch) {
     await act(async () => request.answer(patch));
 }
 
+describe("an item's live field", () => {
+    const agenda = [
+        {
+            component: 'Repeater',
+            name: 'speakers',
+            label: 'Speakers',
+            required: false,
+            minItems: 1,
+            children: [
+                { component: 'TextInput', name: 'name', label: 'Name', required: false, live: {} },
+                { component: 'TextInput', name: 'role', label: 'Role', required: false },
+                { component: 'TextInput', name: 'bio', label: 'Bio', required: false },
+            ],
+        },
+    ] as AnyComponent[];
+
+    it("sends its path in the form, and sets the item's own fields by theirs", async () => {
+        const store = renderForm(agenda);
+        fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Grace' } });
+        expect(pending).toHaveLength(1);
+        expect(pending[0].body.field).toBe('speakers.0.name');
+        await answer(pending[0], {
+            state: { 'speakers.0.role': 'Grace speaks' },
+            fields: { 'speakers.0.bio': { hidden: true } },
+        });
+        expect(store.current.values.speakers).toEqual([expect.objectContaining({ name: 'Grace', role: 'Grace speaks' })]);
+        expect(screen.getByLabelText('Bio').closest('[hidden]')).not.toBeNull();
+    });
+
+    it('submits nothing of the fields that a patch hides or disables in an item', async () => {
+        const store = renderForm(agenda);
+        fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Grace' } });
+        await answer(pending[0], {
+            state: { 'speakers.0.role': 'Grace speaks' },
+            fields: { 'speakers.0.role': { disabled: true }, 'speakers.0.bio': { hidden: true } },
+        });
+        expect(store.current.submitted.speakers).toEqual([{ name: 'Grace' }]);
+    });
+
+    const lineup = [{ ...agenda[0], minItems: 2, itemLabel: 'name', cloneable: true, reorderableWithButtons: true }];
+    const name = (index: number) => document.getElementById(`speakers.${index}.name`) as HTMLInputElement;
+
+    it('keeps a patch on its item as the items move, are added and are deleted', async () => {
+        const store = renderForm(lineup as AnyComponent[]);
+        await screen.findAllByLabelText('Name');
+        fireEvent.change(name(0), { target: { value: 'Grace' } });
+        await answer(pending[0], { fields: { 'speakers.0.bio': { hidden: true } } });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Move Item 2 up' }));
+        expect(name(1).value).toBe('Grace');
+        expect(store.current.patches).toEqual({ 'speakers.1.bio': { hidden: true } });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Clone Item 1' }));
+        expect(store.current.patches).toEqual({ 'speakers.2.bio': { hidden: true } });
+
+        fireEvent.click(screen.getAllByRole('button', { name: 'Delete Item 1' })[0]);
+        expect(name(1).value).toBe('Grace');
+        expect(store.current.patches).toEqual({ 'speakers.1.bio': { hidden: true } });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Delete Grace' }));
+        expect(store.current.patches).toEqual({});
+    });
+
+    it('puts the answer to a request sent before the items moved on the items it names', async () => {
+        const store = renderForm(lineup as AnyComponent[]);
+        await screen.findAllByLabelText('Name');
+        fireEvent.change(name(0), { target: { value: 'Grace' } });
+        expect(pending).toHaveLength(1);
+        fireEvent.click(screen.getByRole('button', { name: 'Move Item 2 up' }));
+        await answer(pending[0], { fields: { 'speakers.0.bio': { hidden: true } } });
+        expect(name(1).value).toBe('Grace');
+        expect(store.current.patches).toEqual({ 'speakers.1.bio': { hidden: true } });
+    });
+});
+
 describe('a live field', () => {
     it("sends the form's state as it changes, and shows what the hook changed", async () => {
         const store = renderForm();

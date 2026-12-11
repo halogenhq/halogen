@@ -160,23 +160,15 @@ pub fn is_reserved_slug(slug: &str) -> bool {
         .any(|reserved| reserved.eq_ignore_ascii_case(slug))
 }
 
-/// The paths at the root of a panel with tenants besides the resources' and pages' own, which
-/// [`crate::boot::RESERVED_SLUGS`] lists: the login pages' default slugs, the page that registers a
-/// tenant, the confirmation of a password, the user menu, the broadcasts' authorization and the
-/// probes.
-const RESERVED_SLUGS: [&str; 12] = [
+/// The paths at the root of a panel with tenants besides those that [`crate::boot::RESERVED_SLUGS`]
+/// lists: the login pages' default slugs, the page that registers a tenant and the web manifest.
+const RESERVED_SLUGS: [&str; 6] = [
     "new",
     "login",
     "register",
     "forgot-password",
     "reset-password",
-    "confirm-password",
-    "user-menu",
-    "tenant-menu",
-    "broadcasting",
     "manifest.webmanifest",
-    "ready",
-    "csp-reports",
 ];
 
 /// The request's tenant as the panel shows it, which [`IdentifyTenant`] keeps in the request's hidden

@@ -183,7 +183,7 @@ Simple-resource modal state lives in the URL through `recordModalUrl` and RECORD
 
 ## Coordinate requests and realtime
 
-Session writes that overlap at completion can lose or duplicate flash (U19). Core `writes.ts` tracks router start/finish and public http request/response/error callbacks synchronously.
+The server's session lock runs one request of a session at a time (U19, D38), so none writes back a session that another changed meanwhile, but a flashed toast or errors still reach whichever request of the session comes next. Core `writes.ts` keeps the browser's requests apart as well: it tracks router start/finish and public http request/response/error callbacks synchronously.
 
 | API | Meaning |
 |---|---|
@@ -193,6 +193,9 @@ Session writes that overlap at completion can lose or duplicate flash (U19). Cor
 | afterWrites | Wait for writing visits |
 | afterRequests | Release queued writes serially, reserving the turn until they start |
 | withRecordPatch | Optimistically patch a record by key |
+| retryingLockedSession | The `http` client that `createInertiaApp` gets: sends a request once more after the `Retry-After` of a session lock's `423`; a `423` without it, a password confirmation's, fails as it is |
+
+A visit whose retry is refused again shows `errors.locked` as a refusal toast (`refusalToast`, with `405`, `413` and `503`), and the page stays. Precognition runs on its own client and gets no retry.
 
 Wait before background reloads, polling, deferred loads and write-sensitive choices. Saves follow outstanding live state, uploads and requests. Navigation/relation-badge reloads on conflict landings must finish before merged retries. Disable pending saved-view items; cellWrite and runOptimistic wait on afterRequests. Keep form actions and live changes from racing saves.
 

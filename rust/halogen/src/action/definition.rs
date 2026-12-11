@@ -1,4 +1,5 @@
-use std::any::{Any, TypeId};
+use std::any::{Any, TypeId, type_name};
+use std::future::Future;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -18,6 +19,7 @@ use super::{Action, Footer, FooterAction, InputField, RecordAction};
 use crate::form::{Form, FormComponent, FormData, IntoComponents, Step, Wizard};
 use crate::i18n::Label;
 use crate::model_column::IntoModelColumns;
+use crate::resource::BoxFuture;
 use crate::schema::{self, KeyBinding};
 use crate::{Badge, Color, Icon, ModelColumn, ModelResource, Notification};
 
@@ -36,6 +38,38 @@ pub(super) struct Fill<M, I> {
 
 /// A value that an action reads from a record.
 type FromRecord<M, T> = dyn Fn(&M) -> T + Send + Sync;
+
+/// The badge on an action's trigger for a user, read on each request.
+pub(super) type UserBadgeFn<U> = dyn Fn(&U) -> BoxFuture<'static, Option<Badge>> + Send + Sync;
+
+/// The badge for a user, `None` for a user of another type than the badge's.
+type AnyUserBadge = dyn Fn(&dyn Any) -> Option<BoxFuture<'static, Option<Badge>>> + Send + Sync;
+
+/// The badge that an action on no record reads for each request's user, a user of the type that
+/// `user` names (see [`ActionDefinition::count_badge_with`]).
+pub(super) struct CountBadge {
+    user: TypeId,
+    user_type: &'static str,
+    badge: Box<AnyUserBadge>,
+}
+
+impl CountBadge {
+    /// The badge, for the action `name` whose users are `U`, with its user's type checked once, at boot.
+    ///
+    /// # Panics
+    ///
+    /// When the badge reads another user than `U`.
+    pub(super) fn erase<U: 'static>(self, name: &str) -> Box<UserBadgeFn<U>> {
+        assert!(
+            self.user == TypeId::of::<U>(),
+            "the action `{name}`'s `count_badge_with` takes a `{}`, but its user is a `{}`",
+            self.user_type,
+            type_name::<U>(),
+        );
+        let badge = self.badge;
+        Box::new(move |user| badge(user).unwrap_or_else(|| Box::pin(async { Err(laravel::abort(500)) })))
+    }
+}
 
 /// The values that a record's row shows at once as an [`optimistic_with`](ActionDefinition::optimistic_with)
 /// action runs on it, by column, before the server answers: what the action writes, as
@@ -214,6 +248,7 @@ pub struct ActionDefinition<M, I = ()> {
     pub(super) selected_records: Option<&'static str>,
     pub(super) in_modal: bool,
     pub(super) rate_limit: Option<RateLimit>,
+    pub(super) count_badge: Option<CountBadge>,
     /// The page that a built-in action, such as `EditAction`, opens for a record instead of running.
     pub(super) url: Option<Box<UrlFn<M>>>,
     pub(super) key_bindings: Vec<KeyBinding>,
@@ -271,6 +306,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             selected_records: None,
             in_modal: false,
             rate_limit: None,
+            count_badge: None,
             url: None,
             key_bindings: Vec::new(),
             downloads: false,
@@ -315,6 +351,40 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// from.
     pub fn badge_with(mut self, badge: impl Fn(&M) -> Option<Badge> + Send + Sync + 'static) -> Self {
         self.per_record.badge = Some(Box::new(badge));
+        self
+    }
+
+    /// The badge on the trigger's corner for the request's user, in place of
+    /// [`count_badge`](Self::count_badge), or none, read on each request, such as the count of the
+    /// records that wait for them:
+    ///
+    /// ```ignore
+    /// definition.count_badge_with(|user: User| async move {
+    ///     let pending = CommentResource::scoped_query(&user)?
+    ///         .filter(Comment::status.eq(CommentStatus::Pending))
+    ///         .count()
+    ///         .await?;
+    ///     Ok((pending > 0).then(|| Badge::new(pending).color(Color::Warning)))
+    /// })
+    /// ```
+    ///
+    /// Only a resource's or a page's action on no record reads one: a record action reads its badge
+    /// per record with [`badge_with`](Self::badge_with). The panel fails to boot when `U` isn't the
+    /// user of the action's resource or page.
+    pub fn count_badge_with<U, F, Fut>(mut self, badge: F) -> Self
+    where
+        U: Clone + Send + Sync + 'static,
+        F: Fn(U) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<Option<Badge>>> + Send + 'static,
+    {
+        self.count_badge = Some(CountBadge {
+            user: TypeId::of::<U>(),
+            user_type: type_name::<U>(),
+            badge: Box::new(move |user| {
+                let user = user.downcast_ref::<U>()?.clone();
+                Some(Box::pin(badge(user)))
+            }),
+        });
         self
     }
 
@@ -673,6 +743,11 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             "the action `{name}` has no one record for `fill_with`, `content`, `modal_heading_with`, \
              `modal_description_with`, `extra_footer_action`, `label_with`, `icon_with`, `color_with`, \
              `badge_with`, `optimistic_with` or `access_selected_records`: only a record action has one",
+        );
+        assert!(
+            self.count_badge.is_none(),
+            "the action `{name}` reads its badge per request with `count_badge_with`, which only a resource's or a \
+             page's action on no record does: a record action reads one per record with `badge_with`",
         );
         let mut action = schema::Action {
             name: name.to_owned(),

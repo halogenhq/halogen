@@ -9,7 +9,7 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::{Field, FieldAccess, Form, FormValue, Operation};
+use super::{Field, FieldAccess, Form, FormValue, Operation, item_form_fields};
 use crate::model_column::ModelColumn;
 use crate::resource::BoxFuture;
 use crate::schema::{FieldPatch, FormStatePatch, SelectOption};
@@ -166,29 +166,28 @@ where
 
 type HookFn = dyn for<'s> Fn(&'s mut FormState<()>, &'s (dyn Any + Send + Sync)) -> BoxFuture<'s, ()> + Send + Sync;
 
-/// A field's `after_state_updated`, with the form's model and the user's type erased: a user of
-/// another type than the one it takes is a server error.
+/// A field's `after_state_updated` or a wizard step's `after_validation`, with the form's model and
+/// the user's type erased: a user of another type than the one it takes is a server error.
 #[derive(Clone)]
 pub(crate) struct StateHook(Arc<HookFn>);
 
 impl StateHook {
-    pub(crate) fn new<M, U, F>(name: &'static str, hook: F) -> Self
+    /// `hook`, which `owner` names in its error, such as "the `title` field's `after_state_updated`".
+    pub(crate) fn new<M, U, F>(owner: String, hook: F) -> Self
     where
         M: 'static,
         U: Send + Sync + 'static,
         F: for<'s> StateUpdated<'s, M, U> + Send + Sync + 'static,
     {
         let hook = Arc::new(hook);
+        let owner: Arc<str> = owner.into();
         Self(Arc::new(move |state, user| {
-            let hook = Arc::clone(&hook);
+            let (hook, owner) = (Arc::clone(&hook), Arc::clone(&owner));
             Box::pin(async move {
                 let user = user.downcast_ref::<U>().ok_or_else(|| {
                     laravel::abort_with(
                         500,
-                        format!(
-                            "the `{name}` field's `after_state_updated` takes a `{}`, not the panel's user",
-                            type_name::<U>()
-                        ),
+                        format!("{owner} takes a `{}`, not the panel's user", type_name::<U>()),
                     )
                 })?;
                 let mut typed = std::mem::replace(state, FormState::new(Operation::Create, Map::new())).of::<M>();
@@ -197,6 +196,13 @@ impl StateHook {
                 updated
             })
         }))
+    }
+}
+
+impl StateHook {
+    /// Runs the hook on `state` for `user`.
+    pub(crate) async fn run(&self, state: &mut FormState<()>, user: &(dyn Any + Send + Sync)) -> laravel::Result<()> {
+        (self.0)(state, user).await
     }
 }
 
@@ -271,10 +277,15 @@ impl<'a> Reach<'a> {
 /// that the user may change there, and what it changed of how the page shows those that they may see.
 /// The hook reads only the values of the fields that the user may see there.
 ///
+/// `field` is a field's name, or the path of a field of an item of a list, as `speakers.1.name` or a
+/// builder's block's `sections.2.data.post_id`, whose hook reads and sets the item's own fields, by
+/// what the user may do with them, and whose patch is keyed by their paths.
+///
 /// # Errors
 ///
-/// A `404` when the page doesn't show the field or it has no `after_state_updated`, a `403` when
-/// the user may not change it, and the hook's own errors.
+/// A `404` when the page doesn't show the field, or the item that holds it, or it has no
+/// `after_state_updated`, a `403` when the user may not change it, or the list that holds it, and
+/// the hook's own errors.
 pub(crate) async fn update_state(
     fields: &[&Field],
     access: &FieldAccess,
@@ -283,19 +294,75 @@ pub(crate) async fn update_state(
     input: Map<String, Value>,
     user: &(dyn Any + Send + Sync),
 ) -> laravel::Result<FormStatePatch> {
-    let reach = Reach::new(fields, access, operation);
-    let hook = fields
-        .iter()
-        .find(|candidate| candidate.name() == field)
-        .filter(|_| reach.is_shown(field))
-        .and_then(|field| field.state_hook())
-        .ok_or_else(|| laravel::abort(404))?;
-    if !reach.is_writable(field) {
-        return Err(laravel::abort(403));
+    update_in(fields, access, operation, field, input, user, false).await
+}
+
+/// [`update_state`] within a form whose fields the user may not change at all when `locked`, as the
+/// items of a list that they may not change.
+fn update_in<'a>(
+    fields: &'a [&'a Field],
+    access: &'a FieldAccess,
+    operation: Operation,
+    field: &'a str,
+    input: Map<String, Value>,
+    user: &'a (dyn Any + Send + Sync),
+    locked: bool,
+) -> BoxFuture<'a, FormStatePatch> {
+    Box::pin(async move {
+        let reach = Reach::new(fields, access, operation);
+        let shown = |name: &str| {
+            fields
+                .iter()
+                .find(|candidate| candidate.name() == name)
+                .filter(|_| reach.is_shown(name))
+                .copied()
+                .ok_or_else(|| laravel::abort(404))
+        };
+        let Some((list, path)) = field.split_once('.') else {
+            let hook = shown(field)?.state_hook().ok_or_else(|| laravel::abort(404))?;
+            if locked || !reach.is_writable(field) {
+                return Err(laravel::abort(403));
+            }
+            let mut state = reach.state(input);
+            hook.run(&mut state, user).await?;
+            return Ok(reach.patch(state));
+        };
+        let items = shown(list)?.items().ok_or_else(|| laravel::abort(404))?;
+        let value = input.get(list).ok_or_else(|| laravel::abort(404))?;
+        let (item, name) = items
+            .item_at(list, value, path, access)
+            .ok_or_else(|| laravel::abort(404))?;
+        let item_fields = item.form.fields();
+        let locked = locked || !reach.is_writable(list);
+        let patch = update_in(
+            &item_fields,
+            item.access,
+            operation,
+            name,
+            item.values.clone(),
+            user,
+            locked,
+        )
+        .await?;
+        Ok(within(&item.path, patch))
+    })
+}
+
+/// `patch`, the patch of an item's fields, keyed by their paths in the form, under `path`, the path
+/// of the item's values, as `sections.2.data`.
+fn within(path: &str, patch: FormStatePatch) -> FormStatePatch {
+    FormStatePatch {
+        state: patch
+            .state
+            .into_iter()
+            .map(|(name, value)| (format!("{path}.{name}"), value))
+            .collect(),
+        fields: patch
+            .fields
+            .into_iter()
+            .map(|(name, field)| (format!("{path}.{name}"), field))
+            .collect(),
     }
-    let mut state = reach.state(input);
-    (hook.0)(&mut state, user).await?;
-    Ok(reach.patch(state))
 }
 
 /// Runs the `after_state_hydrated` and `format_state` hooks of each extra input of `fields` on its
@@ -317,20 +384,50 @@ pub(crate) fn hydrate_extra_inputs(fields: &[&Field], record: &mut Value) -> lar
     Ok(())
 }
 
+/// The paths of the live fields among `fields`, a form's, and of those of its lists' items, as
+/// `title` or `sections.story.post_id`: the fields with an `after_state_updated`.
+pub(crate) fn live_fields<'a>(fields: impl IntoIterator<Item = &'a Field>) -> Vec<String> {
+    let fields: Vec<&Field> = fields.into_iter().collect();
+    fields
+        .iter()
+        .map(|field| (field.name().to_owned(), *field))
+        .chain(item_form_fields(fields.iter().copied()))
+        .filter(|(_, field)| field.state_hook().is_some())
+        .map(|(path, _)| path)
+        .collect()
+}
+
 /// Why nothing would run the `after_state_updated` of the fields of `form`, `owner`'s, such as
-/// "the action `publish`'s modal": only the create and edit forms of a resource send their state.
-/// `None` when no field of the form has one.
-pub fn live_fields_problem<M: 'static>(form: &Form<M>, owner: &str) -> Option<String> {
-    let names: Vec<String> = form
-        .fields()
-        .filter(|field| field.state_hook().is_some())
-        .map(|field| format!("`{}`", field.name()))
+/// "the record page `seo`'s form", or of its lists' items: only a resource's forms, a schema page's
+/// and a relation manager's send their state. `None` when no field of the form has one.
+pub(crate) fn live_fields_problem<M: 'static>(form: &Form<M>, owner: &str) -> Option<String> {
+    let names: Vec<String> = live_fields(form.fields())
+        .into_iter()
+        .map(|path| format!("`{path}`"))
         .collect();
     (!names.is_empty()).then(|| {
         format!(
-            "{owner} can't run the `after_state_updated` of {}: only a resource's create and edit forms send their \
-             state",
+            "{owner} can't run the `after_state_updated` of {}: only the forms of a resource, a schema page and a \
+             relation manager send their state",
             names.join(", ")
+        )
+    })
+}
+
+/// Why nothing would run the `after_validation` of the steps of `form`'s wizard, `owner`'s: only the
+/// forms of a resource and a relation manager run it, on the Precognition request of their save.
+/// `None` when no step of the form has one.
+pub(crate) fn after_validation_problem<M: 'static>(form: &Form<M>, owner: &str) -> Option<String> {
+    let steps: Vec<String> = form
+        .steps()
+        .filter(|step| step.after_validation_hook().is_some())
+        .map(|step| format!("`{}`", step.label()))
+        .collect();
+    (!steps.is_empty()).then(|| {
+        format!(
+            "{owner} can't run the `after_validation` of the step {}: only the forms of a resource and a relation \
+             manager run it",
+            steps.join(", ")
         )
     })
 }
@@ -342,8 +439,13 @@ mod tests {
 
     use serde_json::json;
 
+    use laravel::db::Json;
+    use serde::Deserialize;
+
     use super::*;
-    use crate::form::{FormComponent, Select, TextInput, Toggle};
+    use crate::action::input::decode_input;
+    use crate::action::{Input, InputField};
+    use crate::form::{FormComponent, Repeater, Select, Step, TextInput, Toggle, Wizard};
     use crate::model_column::fixtures::Post;
 
     fn ready<F: Future>(future: F) -> F::Output {
@@ -470,10 +572,154 @@ mod tests {
     #[test]
     fn a_form_that_sends_no_state_names_its_live_fields() {
         assert_eq!(
-            live_fields_problem(&form(), "the action `publish`'s modal").unwrap(),
-            "the action `publish`'s modal can't run the `after_state_updated` of `title`: only a resource's create \
-             and edit forms send their state"
+            live_fields_problem(&form(), "the record page `seo`'s form").unwrap(),
+            "the record page `seo`'s form can't run the `after_state_updated` of `title`: only the forms of a \
+             resource, a schema page and a relation manager send their state"
+        );
+        assert_eq!(
+            live_fields_problem(&agenda(), "the record page `seo`'s form").unwrap(),
+            "the record page `seo`'s form can't run the `after_state_updated` of `speakers.name`: only the forms of a \
+             resource, a schema page and a relation manager send their state",
+            "a live field of a list's items is named by its path"
         );
         assert!(live_fields_problem(&Form::<Post>::new().components((TextInput::new(Post::TITLE),)), "x").is_none());
+    }
+
+    /// A speaker of a talk, as `#[derive(halogen::Input)]` would make it an item.
+    #[derive(Debug, Serialize, Deserialize)]
+    struct Speaker {
+        name: String,
+        #[serde(default)]
+        role: Option<String>,
+        #[serde(default)]
+        bio: Option<String>,
+    }
+
+    impl Speaker {
+        const NAME: InputField<Self, String> = InputField::new("name");
+        const ROLE: InputField<Self, Option<String>> = InputField::new("role");
+        const BIO: InputField<Self, Option<String>> = InputField::new("bio");
+    }
+
+    impl Input for Speaker {
+        fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
+            decode_input(values, &[])
+        }
+    }
+
+    impl FormValue for Speaker {
+        type Input = Self;
+
+        fn decode(value: Value) -> Option<Self> {
+            serde_json::from_value(value).ok()
+        }
+
+        fn encode(input: Self) -> Value {
+            serde_json::to_value(input).unwrap()
+        }
+    }
+
+    /// `Post::speakers`, a JSON list of speakers.
+    struct Speakers;
+
+    impl ModelColumn<Post> for Speakers {
+        type Value = Json<Vec<Speaker>>;
+
+        fn name(&self) -> &'static str {
+            "speakers"
+        }
+    }
+
+    async fn fill_role(state: &mut FormState<Speaker>, _: &Editor) -> laravel::Result<()> {
+        let name = state.get(Speaker::NAME).unwrap_or_default();
+        state.set(Speaker::ROLE, Some(format!("{name} speaks")));
+        state.set(Speaker::BIO, Some("leaked".to_owned()));
+        state.set_hidden(Speaker::BIO, true);
+        Ok(())
+    }
+
+    fn agenda() -> Form<Post> {
+        Form::new().components((
+            TextInput::new(Post::TITLE),
+            Repeater::new(Speakers).schema(|item| {
+                item.components((
+                    TextInput::new(Speaker::NAME).after_state_updated(fill_role),
+                    TextInput::new(Speaker::ROLE),
+                    TextInput::new(Speaker::BIO).read_only(),
+                ))
+            }),
+        ))
+    }
+
+    fn speakers() -> Value {
+        json!({
+            "title": "Rust meetup",
+            "speakers": [{ "name": "Ada" }, { "name": "Grace", "role": "host" }],
+        })
+    }
+
+    #[test]
+    fn an_items_hook_reads_and_sets_the_items_own_fields_by_their_paths() {
+        let form = agenda();
+        let patch = update(&form, &FieldAccess::default(), "speakers.1.name", speakers()).unwrap();
+        assert_eq!(
+            serde_json::to_value(&patch).unwrap(),
+            json!({
+                "state": { "speakers.1.role": "Grace speaks" },
+                "fields": { "speakers.1.bio": { "hidden": true } },
+            }),
+            "the item's read-only field keeps its value, and the patch is keyed by the item's path"
+        );
+    }
+
+    #[test]
+    fn an_items_field_is_refused_as_a_forms_own() {
+        let form = agenda();
+        let access = FieldAccess::default();
+        for missing in [
+            "speakers.5.name",
+            "speakers.x.name",
+            "speakers.1.role",
+            "speakers.1",
+            "title.0.name",
+        ] {
+            assert_eq!(
+                update(&form, &access, missing, speakers()).unwrap_err().status(),
+                404,
+                "{missing}"
+            );
+        }
+        let hidden = FieldAccess::hiding_item_fields(&["speakers"], &["name"]);
+        assert_eq!(
+            update(&form, &hidden, "speakers.1.name", speakers())
+                .unwrap_err()
+                .status(),
+            404,
+            "a field hidden from the user within the items"
+        );
+        let locked = Form::<Post>::new().components((Repeater::new(Speakers)
+            .read_only()
+            .schema(|item| item.components((TextInput::new(Speaker::NAME).after_state_updated(fill_role),))),));
+        assert_eq!(
+            update(&locked, &access, "speakers.0.name", speakers())
+                .unwrap_err()
+                .status(),
+            403,
+            "an item of a list that the user may not change"
+        );
+    }
+
+    #[test]
+    fn a_form_that_sends_no_state_names_its_steps_after_validation() {
+        let wizard = Wizard::new().step(
+            Step::new("Write")
+                .schema((TextInput::new(Post::TITLE),))
+                .after_validation(fill_views),
+        );
+        assert_eq!(
+            after_validation_problem(&Form::<Post>::new().components((wizard,)), "the page `settings`'s form").unwrap(),
+            "the page `settings`'s form can't run the `after_validation` of the step `Write`: only the forms of a \
+             resource and a relation manager run it"
+        );
     }
 }

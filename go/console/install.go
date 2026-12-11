@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"go/token"
+	"os"
 	"path"
 	"path/filepath"
 
@@ -65,6 +66,10 @@ func (i *Install) Run(ctx context.Context, c *console.Console) error {
 		return err
 	}
 	c.Successf("Panel created at `%s`.", display)
+	// The console keeps standard input only when it's a terminal, and a test answers through its own reader.
+	if _, ok := c.Input.(*os.File); ok {
+		offerStar(ctx, c)
+	}
 	c.Infof("List it with `Packages: []laravel.Package{%s.New(), %s.Panel()}` in `bootstrap/app.go`, then add a resource with `make:halogen-resource` and a user with `make:halogen-user`.", name, i.dir)
 
 	return nil

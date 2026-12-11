@@ -1,13 +1,17 @@
 //! The staff's second factor: the challenge after the password, the codes of their authenticator
-//! app and its recovery codes, the codes by email, the session that logged in elsewhere, the set-up
-//! that admins and editors can't skip, and the reset that an admin does for a colleague who lost their
-//! phone.
+//! app and its recovery codes, the codes by email, their passkeys, the session that logged in
+//! elsewhere, the set-up that admins and editors can't skip, and the reset that an admin does for a
+//! colleague who lost their phone.
+
+use std::collections::BTreeMap;
 
 use app::admin::actions::ResetMultiFactorAuthentication;
 use app::admin::resources::StaffResource;
 use app::models::{Role, User};
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use halogen::Status;
-use halogen::auth::{AppAuthentication, HasAppAuthentication, HasEmailAuthentication};
+use halogen::auth::{AppAuthentication, HasAppAuthentication, HasEmailAuthentication, HasPasskeys};
 use halogen::mail::EmailAuthenticationCode;
 use halogen::testing::prelude::*;
 use laravel::model::create;
@@ -15,7 +19,11 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 use laravel::{db, mail, task};
+use p256::ecdsa::signature::Signer;
+use p256::ecdsa::{Signature, SigningKey};
+use serde_cbor_2::Value as Cbor;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 
 use crate::support::{ActingAsStaff, CHALLENGE, forge, staff};
 
@@ -131,6 +139,174 @@ async fn of_two_challenges_that_send_one_code_at_once_one_passes(app: Applicatio
         1,
         "{statuses:?}"
     );
+    Ok(())
+}
+
+/// A platform authenticator of the tests, such as a laptop's, with one passkey: a P-256 key whose
+/// credential it makes with WebAuthn's `none` attestation and whose assertions it signs once the user
+/// verified themselves, for the relying party `http://localhost`, the tests' `APP_URL`.
+struct Authenticator {
+    key: SigningKey,
+    id: Vec<u8>,
+}
+
+impl Authenticator {
+    fn new() -> Self {
+        Self {
+            key: SigningKey::from_slice(&[7; 32]).expect("a P-256 scalar"),
+            id: b"forge-work-laptop".to_vec(),
+        }
+    }
+
+    /// The JSON of the credential that `navigator.credentials.create` returns for `options`, the
+    /// ceremony's options that the panel answered.
+    fn create(&self, options: &Value) -> String {
+        let point = self.key.verifying_key().to_sec1_point(false);
+        let coordinate = |value: Option<&[u8]>| Cbor::Bytes(value.expect("an uncompressed point").to_vec());
+        // The credential's public key as COSE writes it: EC2, ES256, P-256, x and y.
+        let public_key = Cbor::Map(BTreeMap::from([
+            (Cbor::Integer(1), Cbor::Integer(2)),
+            (Cbor::Integer(3), Cbor::Integer(-7)),
+            (Cbor::Integer(-1), Cbor::Integer(1)),
+            (Cbor::Integer(-2), coordinate(point.x().map(|x| x.as_slice()))),
+            (Cbor::Integer(-3), coordinate(point.y().map(|y| y.as_slice()))),
+        ]));
+        let id_length = u16::try_from(self.id.len()).expect("a short credential ID");
+        // The user was present and verified, and the credential's data follows, with a zero AAGUID.
+        let authenticator_data = [
+            authenticator_data(0x45, 0),
+            [0; 16].to_vec(),
+            id_length.to_be_bytes().to_vec(),
+            self.id.clone(),
+            serde_cbor_2::to_vec(&public_key).expect("the key's CBOR"),
+        ]
+        .concat();
+        let attestation = Cbor::Map(BTreeMap::from([
+            (Cbor::Text("fmt".into()), Cbor::Text("none".into())),
+            (Cbor::Text("attStmt".into()), Cbor::Map(BTreeMap::new())),
+            (Cbor::Text("authData".into()), Cbor::Bytes(authenticator_data)),
+        ]));
+        json!({
+            "id": URL_SAFE_NO_PAD.encode(&self.id),
+            "rawId": URL_SAFE_NO_PAD.encode(&self.id),
+            "type": "public-key",
+            "response": {
+                "attestationObject": URL_SAFE_NO_PAD.encode(serde_cbor_2::to_vec(&attestation).expect("the CBOR")),
+                "clientDataJSON": URL_SAFE_NO_PAD.encode(client_data("webauthn.create", options)),
+            },
+        })
+        .to_string()
+    }
+
+    /// The JSON of the assertion that `navigator.credentials.get` returns for `options`, with the
+    /// signature counter at `counter`.
+    fn get(&self, options: &Value, counter: u32) -> String {
+        // The user was present and verified.
+        let authenticator_data = authenticator_data(0x05, counter);
+        let client_data = client_data("webauthn.get", options);
+        let signed = [authenticator_data.as_slice(), Sha256::digest(&client_data).as_slice()].concat();
+        let signature: Signature = self.key.sign(&signed);
+        json!({
+            "id": URL_SAFE_NO_PAD.encode(&self.id),
+            "rawId": URL_SAFE_NO_PAD.encode(&self.id),
+            "type": "public-key",
+            "response": {
+                "authenticatorData": URL_SAFE_NO_PAD.encode(&authenticator_data),
+                "clientDataJSON": URL_SAFE_NO_PAD.encode(&client_data),
+                "signature": URL_SAFE_NO_PAD.encode(signature.to_der().as_bytes()),
+                "userHandle": null,
+            },
+        })
+        .to_string()
+    }
+}
+
+/// The authenticator data's head: the relying party's ID hashed, the flags and the counter.
+fn authenticator_data(flags: u8, counter: u32) -> Vec<u8> {
+    [
+        Sha256::digest(b"localhost").as_slice(),
+        &[flags],
+        &counter.to_be_bytes(),
+    ]
+    .concat()
+}
+
+/// The client data that the browser writes for a ceremony of `kind` over `options`' challenge.
+fn client_data(kind: &str, options: &Value) -> Vec<u8> {
+    let challenge = &options["publicKey"]["challenge"];
+    assert!(challenge.is_string(), "the ceremony's options: {options}");
+    json!({ "type": kind, "challenge": challenge, "origin": "http://localhost", "crossOrigin": false })
+        .to_string()
+        .into_bytes()
+}
+
+/// The options of the passkey ceremony that the challenge page `response` started.
+fn passkey_options(response: &TestResponse) -> Value {
+    response
+        .assert_halogen()
+        .prop("passkeyOptions")
+        .cloned()
+        .expect("the passkey's ceremony")
+}
+
+#[laravel::test]
+async fn a_passkey_answers_the_challenge_that_asked_for_it_and_no_earlier_one(app: Application) -> laravel::Result<()> {
+    let author = staff(Role::Author).await?;
+    let laptop = Authenticator::new();
+    let created = app
+        .get("/admin/multi-factor-authentication/passkeys/create")
+        .acting_as_staff(&author)
+        .header("accept", "application/json")
+        .await;
+    created.assert_ok().assert_header("cache-control", "no-store");
+    app.post("/admin/multi-factor-authentication/passkeys")
+        .with_cookies_from(&created)
+        .acting_as_staff(&author)
+        .json(json!({ "name": "Work laptop", "credential": laptop.create(&created.json()) }))
+        .from("/admin/forge/profile")
+        .await
+        .assert_redirect_to("/admin/forge/profile");
+    let author = User::find_or_fail(author.id).await?;
+    assert_eq!(
+        author
+            .passkeys()
+            .iter()
+            .map(|passkey| passkey.name.as_str())
+            .collect::<Vec<_>>(),
+        ["Work laptop"]
+    );
+
+    // Each visit of the challenge starts a ceremony of its own, which replaces the one before it.
+    let login = log_in(&app, &author).await;
+    let challenge = format!("{CHALLENGE}?provider=passkey");
+    let earlier = passkey_options(&app.get(&challenge).with_cookies_from(&login).await);
+    let later = passkey_options(&app.get(&challenge).with_cookies_from(&login).await);
+    assert_ne!(earlier["publicKey"]["challenge"], later["publicKey"]["challenge"]);
+    answer(
+        &app,
+        &login,
+        json!({ "provider": "passkey", "code": laptop.get(&earlier, 1) }),
+    )
+    .await
+    .assert_unprocessable()
+    .assert_invalid(&["code"]);
+    app.get("/admin/forge")
+        .with_cookies_from(&login)
+        .await
+        .assert_redirect_to("/admin/login");
+
+    // A failed answer ends its ceremony too, so the page starts another, which the passkey answers.
+    let options = passkey_options(&app.get(&challenge).with_cookies_from(&login).await);
+    let session = answer(
+        &app,
+        &login,
+        json!({ "provider": "passkey", "code": laptop.get(&options, 1) }),
+    )
+    .await;
+    session.assert_redirect_to("/admin/forge");
+    app.get("/admin/forge").with_cookies_from(&session).await.assert_ok();
+    let author = User::find_or_fail(author.id).await?;
+    assert!(author.passkeys()[0].last_used_at.is_some());
     Ok(())
 }
 

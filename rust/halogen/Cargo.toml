@@ -1,6 +1,6 @@
 [package]
 name = "halogen"
-description = "Type-safe admin panel framework for Laravel for Rust."
+description = "Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies."
 readme = "README.md"
 version.workspace = true
 edition.workspace = true
@@ -98,8 +98,9 @@ uuid = { version = "1.29.3", features = ["v5"], optional = true }
 # pure-Rust crypto that WebAuthn's passkeys already build.
 jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
 # Resolves the host of a client's metadata document or of an identity provider's JWK set on the runtime's
-# resolver, so that the fetch refuses a private, loopback or link-local address.
-tokio = { version = "1.54.1", default-features = false, features = ["net"] }
+# resolver, so that the fetch refuses a private, loopback or link-local address, and waits out the auth pages'
+# timebox.
+tokio = { version = "1.54.1", default-features = false, features = ["net", "time"] }
 
 # laravel-rust's `database` types build beside a driver, which an application picks; the API docs take one.
 [package.metadata.docs.rs]
@@ -111,3 +112,6 @@ laravel-rust = { workspace = true, features = ["database-postgres"] }
 trybuild = "1"
 # The ES256 keys that sign the ID-JAGs of enterprise-managed authorization's tests.
 p256 = { version = "0.14.0", features = ["pkcs8"] }
+# The timebox's tests, on a paused clock, and the warning it logs.
+tokio = { version = "1.54.1", features = ["macros", "rt", "test-util"] }
+tracing-subscriber = "0.3.23"

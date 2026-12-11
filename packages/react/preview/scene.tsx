@@ -265,15 +265,16 @@ function ListPage({ scene }: { scene: ListScene }) {
 }
 
 /**
- * A custom element's page in the panel's layout, under the header actions from its props, which takes its title from
- * the element's `halogen-layout`.
+ * A custom element's page in the panel's layout, under the header actions from its props, each of which the user may
+ * run, which takes its title from the element's `halogen-layout`.
  */
 function CustomPage({ scene: { page: custom } }: { scene: CustomPageScene }) {
     const { title, maxContentWidth, headerActions, props } = custom.props;
+    const states = Object.fromEntries(actionsOf(headerActions).map((action) => [action.name, {}]));
     const [layout, setLayout] = useState<LayoutProps>({
         title,
         maxContentWidth,
-        actions: headerActions.length ? <PageHeaderActions actions={headerActions} /> : undefined,
+        actions: headerActions.length ? <PageHeaderActions actions={headerActions} states={states} /> : undefined,
     });
     return (
         <AppLayout {...layout}>

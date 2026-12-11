@@ -92,7 +92,14 @@
         {
             "field": "actionModal",
             "state": "value",
-            "value": {}
+            "value": {
+                "footerActions": {
+                    "schedule": {
+                        "disabled": true,
+                        "tooltip": "Only editors schedule."
+                    }
+                }
+            }
         },
         {
             "field": "bulkActions",

@@ -12,6 +12,7 @@ use laravel::validation::{InvalidInput, Rule, Rules};
 use serde_json::{Map, Value};
 
 use crate::PanelId;
+use crate::auth::timebox::Timebox;
 use crate::auth::{
     AuthSlugs, RequestPasswordReset, RequestPasswordResetFields, ResetPassword, ResetPasswordFields, validate,
 };
@@ -72,7 +73,9 @@ pub(crate) async fn show_forgot_password<Q: RequestPasswordReset, I: PanelId>(
 /// panel's access rule lets them in, `POST {panel}/forgot-password`. An unknown login, a user whom
 /// the panel denies, a second request within a minute of a link and an email that fails to queue get
 /// the same answer as a link sent, as Filament folds `RESET_THROTTLED` into `RESET_LINK_SENT`; the
-/// failure is reported. Over the address's limit, the login field names the seconds to wait.
+/// failure is reported. The answer, invalid input included, comes once the panel's
+/// [`timebox`](Panel::timebox) has passed since the request came in, so that its time tells nothing
+/// either. Over the address's limit, the login field names the seconds to wait, at once.
 pub(crate) async fn send_reset_link<Q, I: PanelId>(
     panel: Inject<Panel<Q::User, I>>,
     passwords: Passwords<Q::User>,
@@ -82,16 +85,38 @@ where
     Q: RequestPasswordReset,
     for<'a> &'a Q::User: Into<Address>,
 {
+    let timebox = Timebox::start(panel.timebox);
     let field = <Q::User as Authenticatable>::LOGIN_FIELD;
     let key = format!("halogen.password_reset.request:{}", request.ip());
     if let Err(too_many) = rate_limit::attempt(&key, REQUEST_LIMIT).await? {
         return Err(throttled(&panel, field, &too_many));
     }
+    let requested = request_link::<Q>(&panel, &passwords, &mut request).await;
+    timebox.wait().await;
+    requested?;
+
+    Notification::new(panel.trans("auth.password_reset.request.sent", &[]))
+        .status(Status::Success)
+        .send()?;
+    Ok(Redirect::back())
+}
+
+/// Validates the request for a link and sends it, when the login finds a user whom the panel lets
+/// in.
+async fn request_link<Q>(
+    panel: &AnyPanel<Q::User>,
+    passwords: &Passwords<Q::User>,
+    request: &mut Request,
+) -> laravel::Result<()>
+where
+    Q: RequestPasswordReset,
+    for<'a> &'a Q::User: Into<Address>,
+{
     request.load_input().await?;
     let input: Map<String, Value> = request.parse()?;
-    let (data, values) = validate(&request_form::<Q>(&panel), input).await?;
+    let (data, values) = validate(&request_form::<Q>(panel), input).await?;
     let login = validated_login::<Q::User>(&values).await?;
-    Q::authenticate(data, &request).await?;
+    Q::authenticate(data, request).await?;
     dispatch_security(PasswordResetRequested {
         panel: panel.path.to_string(),
         login: login.to_owned(),
@@ -104,18 +129,14 @@ where
             if !panel.access.check(&user).await?.allowed() {
                 return Ok(());
             }
-            let url = reset_url(&panel, &token, login);
+            let url = reset_url(panel, &token, login);
             mail::to(&user).queue(ResetPasswordEmail { url, token }).await
         })
         .await;
     if let Err(error) = sent {
         laravel::report(error);
     }
-
-    Notification::new(panel.trans("auth.password_reset.request.sent", &[]))
-        .status(Status::Success)
-        .send()?;
-    Ok(Redirect::back())
+    Ok(())
 }
 
 /// The form that sets a new password, `GET {panel}/reset-password/{token}`, which the link in the

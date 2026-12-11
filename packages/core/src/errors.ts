@@ -6,6 +6,7 @@ const statuses: Record<number, { title: MessageKey; description: MessageKey }> =
     403: { title: 'errors.forbidden', description: 'errors.descriptions.forbidden' },
     404: { title: 'errors.not_found', description: 'errors.descriptions.not_found' },
     410: { title: 'errors.gone', description: 'errors.descriptions.gone' },
+    423: { title: 'errors.locked', description: 'errors.descriptions.locked' },
     405: { title: 'errors.method_not_allowed', description: 'errors.descriptions.method_not_allowed' },
     413: { title: 'errors.content_too_large', description: 'errors.descriptions.content_too_large' },
     429: { title: 'errors.too_many_requests', description: 'errors.descriptions.too_many_requests' },
@@ -23,10 +24,12 @@ export function describeError(t: Translator, status: number): { title: string; d
 }
 
 /**
- * The statuses that the server answers before the panel sees the request, with a page of its own rather than the
- * panel's: a method the route doesn't take, a body over its limit and a request that timed out.
+ * The statuses that the server answers before the panel's page sees the request, with a page of its own or none: a
+ * method the route doesn't take, a body over its limit, a request that waited too long for another of its session,
+ * and one that timed out or came while the application is down for maintenance. The page stays, with what the user
+ * entered.
  */
-const refusedBeforePanel = [405, 413, 503];
+const refusedBeforePanel = [405, 413, 423, 503];
 
 /**
  * The toast of a visit that the server refused before the panel saw it, in the panel's wording of its status or else

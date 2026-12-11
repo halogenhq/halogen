@@ -249,7 +249,7 @@ impl<M: 'static> Infolist<M> {
             if access.is_hidden(name) {
                 continue;
             }
-            let action = match shown.entry.suffix_action(record) {
+            let action = match shown.entry.suffix_action(user, record).await? {
                 Some(SuffixAction::Shown(action)) => *action,
                 Some(SuffixAction::Named(action)) => {
                     if places.is_none() {

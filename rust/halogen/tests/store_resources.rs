@@ -3,8 +3,8 @@
 //! the store's own versions or its opt-out, a collection's run on the records as the list showed them,
 //! the write events, the files that a save keeps once the store holds it, and the boot's refusal of a
 //! page or an action that its store can't serve, or of an `ImpersonateAction` in a panel without
-//! impersonation. The stores live in memory here, so that the
-//! panel's guarantees are tested apart from a disk or a directory.
+//! impersonation, which it finds by its type rather than by its name. The stores live in memory
+//! here, so that the panel's guarantees are tested apart from a disk or a directory.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Mutex;
@@ -483,6 +483,43 @@ impl StaffResource {
     }
 }
 
+/// The host's own action named `impersonate`, which opens no session as another user: it greets the
+/// member on the team's behalf.
+#[derive(Action)]
+pub struct Impersonate;
+
+impl Action<TeamResource> for Impersonate {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<User, ()>) -> ActionDefinition<User, ()> {
+        definition.label("Greet as the team")
+    }
+
+    async fn authorize(_user: &User, _member: &User) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_member: &mut User, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::success("Greeted."))
+    }
+}
+
+/// The staff as a team, whose row greets a member with the host's own `Impersonate`.
+#[halogen::resource(store = Directory, policy = StaffPolicy, user = User, without_create_page, without_edit_page)]
+impl TeamResource {
+    fn form(form: Form<User>) -> Form<User> {
+        form
+    }
+
+    fn table(table: Table<User>) -> Table<User> {
+        table.columns((TextColumn::new(User::id),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<Impersonate>()
+    }
+}
+
 fn panel() -> Panel<User> {
     Panel::new(any_user::<User>)
         .renderer::<Fixture>()
@@ -556,6 +593,15 @@ fn an_impersonate_action_in_a_panel_without_impersonation_fails_the_boot_naming_
         "{report}"
     );
     assert_panel_boots(&panel.impersonation());
+}
+
+#[test]
+fn a_hosts_own_action_named_impersonate_boots_without_impersonation() {
+    assert_panel_boots(
+        &Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .resource::<TeamResource>(),
+    );
 }
 
 #[laravel::test(app = create)]

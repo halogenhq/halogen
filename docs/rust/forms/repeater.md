@@ -150,7 +150,7 @@ error[E0277]: `halogen::form::TagsInput<Customer>` isn't a component of a `Form<
 
 ## Items
 
-Each JSON item has its own expression context and dependent-option parents. Uploads use the list’s field path and accept only matching tokens or retained files. Relationship choices use the related resource. Item forms reject `unique`, live hooks and form-wide disabling. Field abilities still apply. Because a JSON list is replaced as a whole, denying visibility or editing on any item field makes the whole list read-only. Has-many items update only the fields the user may change. Use serde defaults for members an item form can omit.
+Each JSON item has its own expression context and dependent-option parents. Uploads use the list’s field path and accept only matching tokens or retained files. Relationship choices use the related resource. A [live field](live-fields.md#fill-an-items-fields) of an item reads and sets that item’s own fields, at paths such as `addresses.1.city`. Item forms reject `unique`, form actions, selects with option forms, has-many repeaters and a wizard step’s `after_validation`, each of which needs a form’s own state, and the panel fails to boot with one. Field abilities still apply. Because a JSON list is replaced as a whole, denying visibility or editing on any item field makes the whole list read-only. Has-many items update only the fields the user may change. Use serde defaults for members an item form can omit.
 
 ### Item fields [#schema]
 
@@ -746,7 +746,7 @@ Remove the processing-count cap. Set a finite cap when requests must bound their
 
 ## Related-record items [#repeaterhas_many]
 
-`Repeater::has_many` loads a typed relation into forms of its related model. Submitted keys match only this parent’s related records. The first item carrying a matching key updates that child; unmatched items, including clones, create through the relation. Related-resource policies authorize create, update and delete; a denied child operation rolls back the parent and other children. Missing keys create children and omitted existing keys delete them unless deletion is disabled. Uploads, nested has-many repeaters, unique rules, live hooks and server form actions are rejected in these item forms. Related model setters run their model hooks and events. Use a relation manager when children need their resource’s own actions or independent writes.
+`Repeater::has_many` loads a typed relation into forms of its related model. Submitted keys match only this parent’s related records. The first item carrying a matching key updates that child; unmatched items, including clones, create through the relation. Related-resource policies authorize create, update and delete; a denied child operation rolls back the parent and other children. Missing keys create children and omitted existing keys delete them unless deletion is disabled. Uploads, nested has-many repeaters, unique rules, selects with option forms, server form actions and step hooks are rejected in these item forms, while live hooks read and set the item’s own fields. Related model setters run their model hooks and events. Use a relation manager when children need their resource’s own actions or independent writes.
 
 ```rust,standalone_crate {preview="An Items table of two rows, Aria Wireless Headphones at $249.00 and Pulse Sport Earbuds at $129.00, one of each, with an Add item button."}
 # use app::*;

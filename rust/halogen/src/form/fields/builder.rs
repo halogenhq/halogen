@@ -992,6 +992,52 @@ mod tests {
         }
     }
 
+    async fn fill_anchor(state: &mut crate::form::FormState<Heading>, _: &()) -> laravel::Result<()> {
+        let content = state.get(Heading::CONTENT).unwrap_or_default();
+        state.set(Heading::ANCHOR, Some(content.to_lowercase()));
+        Ok(())
+    }
+
+    #[test]
+    fn a_blocks_live_field_sets_the_blocks_own_fields_under_its_data() {
+        let form = Form::<Post>::new().components((Builder::new(Content)
+            .block(ContentBlock::HEADING, |block| {
+                block.components((
+                    TextInput::new(Heading::CONTENT).after_state_updated(fill_anchor),
+                    TextInput::new(Heading::ANCHOR),
+                ))
+            })
+            .block(ContentBlock::SPACER, |block| {
+                block.components((TextInput::new(Spacer::HEIGHT),))
+            }),));
+        let fields: Vec<&Field> = form.fields().collect();
+        let Value::Object(input) = json!({
+            "content": [
+                { "type": "spacer", "data": { "height": 2 } },
+                { "type": "heading", "data": { "content": "Intro" } },
+            ],
+        }) else {
+            unreachable!()
+        };
+        let update = |path| {
+            ready(crate::form::update_state(
+                &fields,
+                &FieldAccess::default(),
+                Operation::Create,
+                path,
+                input.clone(),
+                &(),
+            ))
+        };
+        assert_eq!(
+            serde_json::to_value(update("content.1.data.content").unwrap()).unwrap(),
+            json!({ "state": { "content.1.data.anchor": "intro" } })
+        );
+        for missing in ["content.0.data.content", "content.1.content", "content.1.data.anchor"] {
+            assert_eq!(update(missing).unwrap_err().status(), 404, "{missing}");
+        }
+    }
+
     #[test]
     #[should_panic(expected = "the `content` builder declares its `spacer` block twice")]
     fn a_block_can_not_be_declared_twice() {

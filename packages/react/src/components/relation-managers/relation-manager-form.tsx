@@ -8,6 +8,7 @@ import {
     type FileUrls,
     type Form,
     type FormEndpoint,
+    type LiveEndpoint,
     type OptionLabels,
     type Resource,
     type ResourceRecord,
@@ -159,9 +160,19 @@ function ManagerForm({
     const endpoint: FormEndpoint = record
         ? { method: 'patch', url: recordUrl(managerUrl, resource, record) }
         : { method: 'post', url: managerUrl };
+    // A manager's live fields send their state under its URL, as a simple resource's do under the resource's.
+    const live: LiveEndpoint = record
+        ? { url: `${managerUrl}/form-state`, action: 'update', key: recordKey(resource, record) }
+        : { url: `${managerUrl}/form-state`, action: 'create' };
     const operation = readOnly ? 'view' : record ? 'edit' : 'create';
     const form = lockedForm ?? resource.form;
-    const store = useFormStore(form.components, operation, record, readOnly ? undefined : endpoint);
+    const store = useFormStore(
+        form.components,
+        operation,
+        record,
+        readOnly ? undefined : endpoint,
+        readOnly ? undefined : live,
+    );
     useEffect(() => onBusy(store.processing), [store.processing]);
     const another = !record && !readOnly && resource.table.createAnother === true;
 

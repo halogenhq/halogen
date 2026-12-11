@@ -5,9 +5,9 @@ use std::collections::HashSet;
 
 use serde_json::{Map, Value};
 
-use super::AssertableHalogenPage;
+use super::{AssertableHalogenPage, PageOf};
 use crate::schema::{Expr, Operation};
-use crate::{IntoModelColumns, ModelResource};
+use crate::{IntoModelColumns, ModelResource, Page};
 
 impl<R> AssertableHalogenPage<R> {
     /// Assert that the resource's form has the field `name`, inside a layout component or not.
@@ -112,8 +112,26 @@ impl<R: ModelResource> AssertableHalogenPage<R> {
     /// that [`submitted_from`](crate::testing::SubmitsHalogenForms::submitted_from) a page redirects back to it.
     #[track_caller]
     pub fn assert_has_form_errors(&self, columns: impl IntoModelColumns<R::Model>) -> &Self {
+        self.assert_errors_on(columns.into_names())
+    }
+}
+
+impl<P: Page> AssertableHalogenPage<PageOf<P>> {
+    /// Assert that the page shows validation errors on the form's fields of `columns`, columns of the
+    /// page's data, as `[Settings::site_name]`, or a tuple to mix their types, as it does after a
+    /// submit that [`submitted_from`](crate::testing::SubmitsHalogenForms::submitted_from) the page
+    /// redirects back to it.
+    #[track_caller]
+    pub fn assert_has_form_errors(&self, columns: impl IntoModelColumns<P::Data>) -> &Self {
+        self.assert_errors_on(columns.into_names())
+    }
+}
+
+impl<R> AssertableHalogenPage<R> {
+    #[track_caller]
+    fn assert_errors_on(&self, names: Vec<&'static str>) -> &Self {
         let errors = self.form_errors();
-        for name in columns.into_names() {
+        for name in names {
             self.check(errors.contains(&name), || {
                 format!("expected the form to have an error on `{name}`, but it has errors on {errors:?}")
             });

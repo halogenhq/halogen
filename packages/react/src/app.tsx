@@ -4,6 +4,7 @@ import {
     isMember,
     isSafeUrl,
     refusalToast,
+    retryingLockedSession,
     subscribeToToasts,
     translator,
     type CustomPageProps,
@@ -16,7 +17,7 @@ import {
     registeredElement,
     registeredPage,
 } from '@halogenhq/core/registry';
-import type { Page, SharedPageProps } from '@inertiajs/core';
+import { xhrHttpClient, type Page, type SharedPageProps } from '@inertiajs/core';
 import { createInertiaApp, router, setLayoutProps, usePage } from '@inertiajs/react';
 import { createElement, lazy, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
@@ -69,7 +70,7 @@ const hostLayout =
         const own = layout?.(props) ?? { title: props.title, maxContentWidth: props.maxContentWidth };
         const server = props.headerActions?.length ? (
             <Suspense>
-                <PageHeaderActions actions={props.headerActions} />
+                <PageHeaderActions actions={props.headerActions} states={props.actionStates ?? {}} />
             </Suspense>
         ) : undefined;
         return {
@@ -220,6 +221,7 @@ void createInertiaApp({
         return layout ? loadedLayouts[layout] : null;
     },
     title: (title) => title,
+    http: retryingLockedSession(xhrHttpClient),
     strictMode: true,
     progress: { color: 'var(--primary)' },
     // The progress bar's and the error dialog's `<style>` elements, which the strict `style-src-elem` refuses without it.

@@ -184,7 +184,9 @@ pub(super) fn sent_version(request: &Request) -> Option<String> {
 /// record whose route key is its `record` (see
 /// [`ResourceActions::action_modal`](crate::ResourceActions::action_modal)). The page asks for it, as
 /// an optional prop that a partial reload names, when a modal that shows the record opens. A footer
-/// action's modal reads its parent's input from `input`, as JSON.
+/// action's modal reads its parent's input from `input`, as JSON. The reload asks for JSON, so a
+/// parent's invalid input is a `422` with its fields' errors, and a refusal a `403` with its message,
+/// rather than the page that a visit goes back to.
 pub(super) fn modal_prop<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,

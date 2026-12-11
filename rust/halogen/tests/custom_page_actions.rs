@@ -1,7 +1,7 @@
 //! A custom page's typed header actions, with the fixture renderer: the page's props carry the
-//! actions that the user may see, and each runs at the page's URL under the page's policy and its own
-//! `authorize`, with its modal's input, whether a custom element or a renderer's component draws the
-//! page's content.
+//! actions that the user may see, with what each is for them, and each runs at the page's URL under
+//! the page's policy and its own `authorize`, with its modal's input, whether a custom element or a
+//! renderer's component draws the page's content.
 use std::future::Future;
 use std::sync::Mutex;
 
@@ -10,7 +10,8 @@ use halogen::custom::CustomPage;
 use halogen::form::TextInput;
 use halogen::testing::prelude::*;
 use halogen::{
-    Action, ActionDefinition, ActionResult, AssetModule, CustomElements, Input, Panel, PanelPage, Renderer, any_user,
+    Action, ActionDefinition, ActionResult, AssetModule, Badge, CustomElements, Input, Panel, PanelPage, Renderer,
+    any_user,
 };
 use laravel::auth::{Access, Authenticatable, UserProvider};
 use laravel::embed::Embedded;
@@ -144,7 +145,7 @@ fn header<P: PanelPage<User = User>>(actions: PageActions<P>) -> PageActions<P> 
     actions.add::<Share>().add::<Archive>().add::<Retired>().add::<Locked>()
 }
 
-/// An action that every user may run, without a modal.
+/// An action that every user may run, without a modal, with a count of the user's own.
 #[derive(Action)]
 struct Share;
 
@@ -152,7 +153,9 @@ impl<P: PanelPage<User = User>> PageAction<P> for Share {
     type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-        definition.label("Share")
+        definition
+            .label("Share")
+            .count_badge_with(|user: User| async move { Ok(Some(Badge::new(user.id * 10))) })
     }
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
@@ -169,7 +172,8 @@ struct ArchiveInput {
     reason: String,
 }
 
-/// An action that only editors may run, whose modal asks why.
+/// An action that only editors may run, whose modal asks why, and which the others see disabled
+/// with the denial's message.
 #[derive(Action)]
 struct Archive;
 
@@ -180,6 +184,7 @@ impl<P: PanelPage<User = User>> PageAction<P> for Archive {
         definition
             .label("Archive")
             .schema((TextInput::new(ArchiveInput::reason).required(),))
+            .authorization_tooltip()
     }
 
     async fn authorize(user: &User) -> laravel::Result<Access> {
@@ -291,12 +296,15 @@ async fn the_header_shows_only_the_actions_that_the_user_may_run(app: Applicatio
             .await
             .assert_ok()
             .assert_halogen();
-        page.assert_page_action_visible::<Share>()
-            .assert_page_action_visible::<Archive>()
+        page.assert_page_action_enabled::<Share>()
+            .equals("actionStates.share.badge.label", "10")
+            .assert_page_action_enabled::<Archive>()
             .assert_action_has_label::<Archive>("Archive")
             .assert_page_action_hidden::<Retired>()
+            .missing("actionStates.retired")
             .equals("headerActions.1.schema.0.name", "reason")
-            .equals("headerActions.2.name", "locked");
+            .equals("headerActions.2.name", "locked")
+            .assert_page_action_disabled::<Locked>(None);
     }
 
     app.halogen()
@@ -308,8 +316,8 @@ async fn the_header_shows_only_the_actions_that_the_user_may_run(app: Applicatio
         .component("Board")
         .equals("title", "Board")
         .equals("props", json!(null))
-        .assert_page_action_visible::<Share>()
-        .assert_page_action_hidden::<Archive>();
+        .equals("actionStates.share.badge.label", "20")
+        .assert_page_action_disabled::<Archive>(Some("Only editors archive."));
 }
 
 #[laravel::test(app = create)]

@@ -377,6 +377,79 @@ async fn only_an_editor_assigns_and_releases_reviews(app: Application) -> larave
 }
 
 #[laravel::test]
+async fn a_precognitive_associate_or_dissociate_checks_the_reviews_and_writes_nothing(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let author = staff(Role::Author).await?;
+    let editor = staff(Role::Editor).await?;
+    let own = review(&author, &author, "Own draft").await?;
+    let unreviewed = draft(&author, "Unreviewed").await?;
+    let reviews = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, ReviewsRelationManager>(author.id);
+    let precognitive = |request: TestRequest, user: &User| {
+        request
+            .acting_as_staff(user)
+            .header("accept", "application/json")
+            .header("precognition", "true")
+    };
+
+    let associate = precognitive(reviews.link::<AssociateAction>([unreviewed.id]), &editor).await;
+    assert_step(&associate, &[]);
+    let dissociate = precognitive(reviews.call_action::<DissociateAction>(own.id, ()), &editor).await;
+    assert_step(&dissociate, &[]);
+    // A post that the author reviews already is no post to associate, as the run finds it.
+    let reviewed = precognitive(reviews.link::<AssociateAction>([own.id]), &editor).await;
+    assert_step(&reviewed, &["records"]);
+    // The author, whom the post policy denies the choice, is refused as the run is.
+    precognitive(reviews.link::<AssociateAction>([unreviewed.id]), &author)
+        .await
+        .assert_forbidden();
+    assert_eq!(Post::find_or_fail(unreviewed.id).await?.reviewer_id, None);
+    assert_eq!(Post::find_or_fail(own.id).await?.reviewer_id, Some(author.id));
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_managers_live_change_is_authorized_as_its_save(app: Application) -> laravel::Result<()> {
+    forge().await?;
+    let owner = staff(Role::Author).await?;
+    let post = draft(&owner, "Before").await?;
+    let editor = staff(Role::Editor).await?;
+    let viewer = staff(Role::Viewer).await?;
+    let url = format!("/admin/forge/staff/{}/relations/posts/form-state", owner.id);
+    let change = |key: Option<i64>| {
+        json!({
+            "action": if key.is_some() { "update" } else { "create" },
+            "key": key.map(|key| key.to_string()),
+            "field": "title",
+            "state": { "title": "After" },
+        })
+    };
+
+    // The manager's forms have no live field, so a change that the save allows finds none.
+    for key in [None, Some(post.id)] {
+        app.post(&url)
+            .json(change(key))
+            .acting_as_staff(&editor)
+            .await
+            .assert_not_found();
+    }
+    // A viewer, who neither creates nor edits the writer's posts, is refused before any field.
+    for key in [None, Some(post.id)] {
+        app.post(&url)
+            .json(change(key))
+            .acting_as_staff(&viewer)
+            .await
+            .assert_forbidden();
+    }
+    assert_eq!(Post::find_or_fail(post.id).await?.title, "Before");
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_reviews_page_by_their_own_cursor(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let reviewer = staff(Role::Editor).await?;

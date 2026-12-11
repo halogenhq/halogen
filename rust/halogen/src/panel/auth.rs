@@ -4,6 +4,7 @@
 
 use std::borrow::Cow;
 use std::sync::Arc;
+use std::time::Duration;
 
 use laravel::auth::{Authenticatable, MustVerifyEmail};
 use laravel::mail::Address;
@@ -245,6 +246,30 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         );
         self.checks.sets("password_confirmation");
         self.password_confirmation_timeout = seconds as i64;
+        self
+    }
+
+    /// How long the login's password step and a request for a reset link take at least, from the
+    /// request's start, so that an existing account and an unknown login answer after the same time,
+    /// as Laravel's `Timebox` does: 500 ms unless set, as in `.timebox(800.milliseconds())`.
+    ///
+    /// Set it above the slowest path on the panel's hardware, a password check at the application's
+    /// bcrypt cost with the user's queries. A request that takes longer answers at once and logs a
+    /// warning with its budget and the time it took. A throttled attempt answers at once, since the
+    /// throttle counts by address and login whether or not the account exists.
+    ///
+    /// # Panics
+    ///
+    /// When `budget` isn't positive, or counts months or years, whose length varies, so that the
+    /// panel fails to build.
+    #[track_caller]
+    pub fn timebox(mut self, budget: Span) -> Self {
+        let milliseconds = budget
+            .total(SpanTotal::from(Unit::Millisecond).days_are_24_hours())
+            .unwrap_or_else(|error| panic!("the timebox `{budget}` has no fixed length: {error}"));
+        assert!(milliseconds >= 1.0, "the timebox `{budget}` isn't positive");
+        self.checks.sets("timebox");
+        self.timebox = Duration::from_millis(milliseconds as u64);
         self
     }
 

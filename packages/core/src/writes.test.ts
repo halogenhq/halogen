@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { http, HttpNetworkError } from '@inertiajs/core';
-import { describe, expect, it } from 'vitest';
-import { afterRequests, afterWrites, isRequesting, isWriting, withRecordPatch } from './writes';
+import { http, HttpNetworkError, HttpResponseError, type HttpRequestConfig, type HttpResponse } from '@inertiajs/core';
+import { describe, expect, it, vi } from 'vitest';
+import { afterRequests, afterWrites, isRequesting, isWriting, retryingLockedSession, withRecordPatch } from './writes';
 
 function fire(name: 'start' | 'finish', method: string) {
     document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method } } }));
@@ -112,6 +112,50 @@ describe('afterRequests', () => {
         fire('finish', 'post');
         await nextTask();
         expect(isRequesting()).toBe(false);
+    });
+});
+
+describe('retryingLockedSession', () => {
+    const ok: HttpResponse = { status: 200, data: '{}', headers: {} };
+    const locked = (headers: Record<string, string>) =>
+        new HttpResponseError('Locked', { status: 423, data: '', headers }, '/admin/posts/1');
+    const config: HttpRequestConfig = { method: 'patch', url: '/admin/posts/1', data: { title: 'Rust 2027' } };
+
+    it('sends a request once more after the Retry-After of a 423, and gives up after that', async () => {
+        vi.useFakeTimers();
+        const request = vi
+            .fn<(config: HttpRequestConfig) => Promise<HttpResponse>>()
+            .mockRejectedValueOnce(locked({ 'retry-after': '1' }))
+            .mockResolvedValueOnce(ok);
+        const response = retryingLockedSession({ request }).request(config);
+        await vi.advanceTimersByTimeAsync(999);
+        expect(request).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(1);
+        await expect(response).resolves.toBe(ok);
+        expect(request).toHaveBeenNthCalledWith(2, config);
+
+        request.mockRejectedValue(locked({ 'retry-after': '1' }));
+        const again = retryingLockedSession({ request }).request(config);
+        const failed = expect(again).rejects.toBeInstanceOf(HttpResponseError);
+        await vi.advanceTimersByTimeAsync(1000);
+        await failed;
+        expect(request, 'one retry, then the 423 stands').toHaveBeenCalledTimes(4);
+        vi.useRealTimers();
+    });
+
+    it("leaves a 423 without Retry-After, another error and a cancelled request as they are", async () => {
+        const password = locked({});
+        const request = vi.fn<(config: HttpRequestConfig) => Promise<HttpResponse>>().mockRejectedValue(password);
+        await expect(retryingLockedSession({ request }).request(config)).rejects.toBe(password);
+        request.mockRejectedValue(new HttpResponseError('Server Error', { status: 500, data: '', headers: {} }));
+        await expect(retryingLockedSession({ request }).request(config)).rejects.toBeInstanceOf(HttpResponseError);
+        const controller = new AbortController();
+        controller.abort();
+        request.mockRejectedValue(locked({ 'retry-after': '1' }));
+        await expect(
+            retryingLockedSession({ request }).request({ ...config, signal: controller.signal }),
+        ).rejects.toBeInstanceOf(HttpResponseError);
+        expect(request).toHaveBeenCalledTimes(3);
     });
 });
 

@@ -1,13 +1,13 @@
 [package]
 name = "halogen-macros"
-description = "Procedural macros for the Halogen admin panel."
+description = "Procedural macros for Halogen, open-source admin panels for Laravel Rust and Laravel Go."
 readme = "README.md"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-keywords.workspace = true
+keywords = ["admin-panel", "laravel", "macros", "resources", "policies"]
 categories.workspace = true
 
 [lib]

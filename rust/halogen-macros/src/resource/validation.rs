@@ -148,10 +148,12 @@ pub(super) fn validation(parts: Validation) -> TokenStream {
             input
                 .check_relationships(form, user, related, stored.as_ref(), except.as_deref())
                 .await?;
-            input.stop_precognition(|#decoded| {
-                #(let _ = take(form, ResourceModel::#columns);)*
-                #decode_links
-            })?;
+            input
+                .stop_precognition(form, operation, user, |#decoded| {
+                    #(let _ = take(form, ResourceModel::#columns);)*
+                    #decode_links
+                })
+                .await?;
             ::core::result::Result::Ok(input)
         }
     }
@@ -186,7 +188,10 @@ mod tests {
             "{code}"
         );
         assert!(code.contains("ResourceModel :: title"), "{code}");
-        assert!(code.contains("stop_precognition (| form |"), "{code}");
+        assert!(
+            code.contains("stop_precognition (form , operation , user , | form |"),
+            "{code}"
+        );
     }
 
     #[test]

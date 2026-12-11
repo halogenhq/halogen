@@ -2,6 +2,7 @@ import {
     breadcrumbItems,
     type ActionsEndpoint,
     type FormEndpoint,
+    type LiveEndpoint,
     type Operation,
     type SharedProps,
     type PagesShowProps,
@@ -60,13 +61,14 @@ export default function Show({
     const url = `${panel.path}/${page.slug}`;
     const operation: Operation = !page.hasSubmit ? 'view' : record ? 'edit' : 'create';
     const endpoint: FormEndpoint | undefined = page.hasSubmit ? { method: 'patch', url } : undefined;
-    // A page authorizes its form's actions under its own policy, which reads the form's state alone.
-    const actions: ActionsEndpoint = { url: `${url}/form-actions`, action: 'update', states: formActions };
+    // A page authorizes its form's live fields and actions as its submit, which reads the form's state alone.
+    const live: LiveEndpoint | undefined = page.hasSubmit ? { url: `${url}/form-state` } : undefined;
+    const actions: ActionsEndpoint = { url: `${url}/form-actions`, states: formActions };
     const components = useMemo(
         () => page.form.components.filter((component) => component.component !== 'AiAccess'),
         [page.form.components],
     );
-    const store = useFormStore(components, operation, record ?? undefined, endpoint, undefined, actions);
+    const store = useFormStore(components, operation, record ?? undefined, endpoint, live, actions);
     useUnsavedChanges(!!endpoint && store.isDirty);
 
     const submit = (label?: string) =>
@@ -141,7 +143,9 @@ Show.layout = (props: Props & SharedProps): LayoutProps => ({
         props.page.headerActions?.length || props.discussion ? (
             <>
                 {props.discussion && <DiscussionButton discussion={props.discussion} />}
-                {props.page.headerActions?.length ? <PageHeaderActions actions={props.page.headerActions} /> : null}
+                {props.page.headerActions?.length ? (
+                    <PageHeaderActions actions={props.page.headerActions} states={props.actionStates ?? {}} />
+                ) : null}
             </>
         ) : undefined,
     maxContentWidth: props.page.maxContentWidth,
