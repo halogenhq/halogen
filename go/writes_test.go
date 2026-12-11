@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -169,5 +170,31 @@ func TestExpressionsThatNeverSettleFailOnTheirFields(t *testing.T) {
 	invalid, ok := errors.AsType[*web.InputError](err)
 	if !ok || !slices.Contains(invalid.Fields.Messages("title"), "The title field's expressions never settle.") {
 		t.Errorf("a title hidden while it is filled answers %v, not that its expressions never settle", err)
+	}
+}
+
+func TestASaveBindsAFieldAsItsValueAndWritesItsColumnFromIt(t *testing.T) {
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["note"].Wire = reflect.TypeFor[[]string]()
+		inputs["note"].Dehydrate = func(wire, column reflect.Value) error {
+			column.SetString(strings.Join(wire.Interface().([]string), ", "))
+			return nil
+		}
+		inputs["published_at"].Wire = reflect.TypeFor[[]string]()
+		inputs["published_at"].Link = &bind.Link{Relation: "editors"}
+	})
+
+	written, err := resource.validate(submit(http.MethodPost, `{"title":"Rust 1.92","note":["short","sharp"],"published_at":["3","5"]}`), OperationCreate, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := written.scratch.Interface().(*story).Note; got != "short, sharp" {
+		t.Errorf("the note is written as %q", got)
+	}
+	if got := columns(written); slices.Contains(got, "published_at") {
+		t.Errorf("the save writes %v, with the column of a relationship's links", got)
+	}
+	if len(written.links) != 1 || !slices.Equal(written.links[0].keys, []string{"3", "5"}) {
+		t.Errorf("the save links %+v, not the records 3 and 5", written.links)
 	}
 }

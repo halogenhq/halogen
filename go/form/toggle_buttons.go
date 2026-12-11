@@ -1,0 +1,229 @@
+package form
+
+import (
+	"errors"
+	"fmt"
+	"reflect"
+
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+// ToggleButtons is a field that chooses among its options shown as buttons,
+// each with its own color and icon. On a list column it chooses several.
+type ToggleButtons struct {
+	field[*ToggleButtons]
+	choices
+
+	colors             map[string]schema.Color
+	icons              map[string]schema.Icon
+	tooltips           map[string]string
+	grouped            bool
+	size               schema.ActionSize
+	hiddenButtonLabels bool
+	fullWidth          bool
+}
+
+// NewToggleButtons returns a choice of the value of the column of field, a
+// pointer to a field of the probe that the resource's form function
+// receives, among options that a setter gives. A list column, such as a
+// db.JSON[[]string], chooses several:
+//
+//	form.NewToggleButtons(&p.Status).Options(form.Option("draft", "Draft"), form.Option("published", "Published")).Grouped()
+func NewToggleButtons[V any](field *V) *ToggleButtons {
+	t := &ToggleButtons{}
+	t.field = newField(t, field)
+
+	return t
+}
+
+// Options sets the options, in the order the buttons show them.
+func (t *ToggleButtons) Options(options ...schema.SelectOption) *ToggleButtons {
+	t.options = append(t.options, options...)
+
+	return t
+}
+
+// EnumOptions offers values, such as each constant of an enum type, labelled
+// by their Label method.
+func (t *ToggleButtons) EnumOptions[E Labeled](values ...E) *ToggleButtons {
+	for _, value := range values {
+		t.options = append(t.options, Option(fmt.Sprint(value), value.Label()))
+	}
+
+	return t
+}
+
+// Boolean chooses Yes or No for a bool column.
+func (t *ToggleButtons) Boolean() *ToggleButtons {
+	t.boolean = true
+
+	return t
+}
+
+// Colors colors the button of each option of their values while it is
+// chosen, in place of primary.
+func (t *ToggleButtons) Colors(colors map[string]schema.Color) *ToggleButtons {
+	t.colors = colors
+
+	return t
+}
+
+// Icons shows an icon on the button of each option of their values.
+func (t *ToggleButtons) Icons(icons map[string]schema.Icon) *ToggleButtons {
+	t.icons = icons
+
+	return t
+}
+
+// Tooltips explains the button of each option of their values in a
+// tooltip.
+func (t *ToggleButtons) Tooltips(tooltips map[string]string) *ToggleButtons {
+	t.tooltips = tooltips
+
+	return t
+}
+
+// HiddenButtonLabels shows the buttons' icons alone, each named by its
+// option's label and explained by its tooltip, so every option needs an
+// icon and a tooltip.
+func (t *ToggleButtons) HiddenButtonLabels() *ToggleButtons {
+	t.hiddenButtonLabels = true
+
+	return t
+}
+
+// Grouped joins the buttons into one control rather than spacing them
+// apart.
+func (t *ToggleButtons) Grouped() *ToggleButtons {
+	t.grouped = true
+
+	return t
+}
+
+// Size sets the buttons' size in place of a form control's, md.
+func (t *ToggleButtons) Size(size schema.ActionSize) *ToggleButtons {
+	t.size = size
+
+	return t
+}
+
+// FullWidth stretches the buttons to fill the field's width.
+func (t *ToggleButtons) FullWidth() *ToggleButtons {
+	t.fullWidth = true
+
+	return t
+}
+
+// Columns lays the buttons out in as many of columns as their container
+// fits, each at least 14rem wide, rather than in a row that wraps.
+func (t *ToggleButtons) Columns(columns int) *ToggleButtons {
+	t.columns = columnsOf(columns)
+
+	return t
+}
+
+// ResponsiveColumns lays the buttons out in columns that follow their
+// container's size.
+func (t *ToggleButtons) ResponsiveColumns(columns schema.Responsive[int]) *ToggleButtons {
+	t.columns = &columns
+
+	return t
+}
+
+// GridDirection fills the columns down, column by column, with
+// schema.GridDirectionColumn, rather than across.
+func (t *ToggleButtons) GridDirection(direction schema.GridDirection) *ToggleButtons {
+	t.gridDirection = direction
+
+	return t
+}
+
+// DisabledOptionsFunc shows the buttons of the options whose values
+// disabled reports without letting the user press them, which the panel
+// refuses too.
+func (t *ToggleButtons) DisabledOptionsFunc(disabled func(value string) bool) *ToggleButtons {
+	t.disabledFunc = disabled
+
+	return t
+}
+
+// Default sets the value the create page starts with, one of the options or
+// a list of them, which a create also writes when the request leaves the
+// field out.
+func (t *ToggleButtons) Default(value any) *ToggleButtons {
+	t.setDefault(value)
+
+	return t
+}
+
+func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) {
+	column, err := probe.Resolve(t.ptr)
+	if err != nil {
+		return schema.Component{}, nil, err
+	}
+	var problems []error
+	multiple := isList(column.Type)
+	if t.boolean && (valueType(column.Type).Kind() != reflect.Bool || len(t.options) > 0) {
+		problems = append(problems, fmt.Errorf("the %s toggle buttons choose Yes or No, which needs a bool column and no options", column.Column))
+	}
+	if !t.boolean && len(t.options) == 0 {
+		problems = append(problems, fmt.Errorf("the %s toggle buttons have no options: call Options, EnumOptions or Boolean", column.Column))
+	}
+	problems = append(problems, t.check(column.Column, column.Type, map[string]map[string]bool{
+		"color": keysOf(t.colors), "icon": keysOf(t.icons), "tooltip": keysOf(t.tooltips),
+	})...)
+	if t.hiddenButtonLabels {
+		for _, value := range t.values() {
+			if _, ok := t.icons[value]; !ok {
+				problems = append(problems, fmt.Errorf("the option %q of the %s toggle buttons hides its label, so it needs an icon and a tooltip: set both with Icons and Tooltips", value, column.Column))
+			} else if _, ok := t.tooltips[value]; !ok {
+				problems = append(problems, fmt.Errorf("the option %q of the %s toggle buttons hides its label, so it needs an icon and a tooltip: set both with Icons and Tooltips", value, column.Column))
+			}
+		}
+	}
+	own := []validation.Rule{t.rule()}
+	switch {
+	case t.boolean:
+		own = []validation.Rule{rule.Boolean}
+	case multiple:
+		own = []validation.Rule{rule.List, t.rule()}
+	}
+	if multiple && !t.hasDefault {
+		t.setDefault([]string{})
+	}
+	resolved, err := t.resolve(probe, own...)
+	if err != nil {
+		problems = append(problems, err)
+	}
+	if err := errors.Join(problems...); err != nil {
+		return schema.Component{}, nil, err
+	}
+	buttons := &schema.ToggleButtons{
+		FieldBase:       resolved.base,
+		Colors:          t.colors,
+		Columns:         t.columns,
+		DisabledOptions: t.disabledValues(),
+		GridDirection:   t.gridDirection,
+		Icons:           t.icons,
+		Options:         t.options,
+		Size:            t.size,
+		Tooltips:        t.tooltips,
+	}
+	setFlags(map[**bool]bool{
+		&buttons.Boolean:            t.boolean,
+		&buttons.FullWidth:          t.fullWidth,
+		&buttons.Grouped:            t.grouped,
+		&buttons.HiddenButtonLabels: t.hiddenButtonLabels,
+		&buttons.Multiple:           multiple,
+		&buttons.Nullable:           isNullable(column.Type),
+	})
+	input := resolved.input
+	input.Wire, input.Dehydrate = unwrapped(column.Type)
+	component, err := schema.ComponentOf(schema.BuiltinComponent{ToggleButtons: buttons})
+
+	return component, []bind.Input{input}, err
+}

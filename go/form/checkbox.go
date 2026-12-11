@@ -1,6 +1,7 @@
 package form
 
 import (
+	"errors"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
@@ -50,9 +51,11 @@ func (c *Checkbox) Declined() *Checkbox {
 	return c
 }
 
-func (c *Checkbox) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
+func (c *Checkbox) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) {
 	var own []validation.Rule
 	switch {
+	case c.accepted && c.declined:
+		return schema.Component{}, nil, errors.New("a checkbox can't require both checked and unchecked: keep Accepted or Declined")
 	case c.accepted:
 		own = append(own, rule.Accepted)
 	case c.declined:
@@ -60,7 +63,7 @@ func (c *Checkbox) bind(probe *bind.Probe) (schema.Component, bind.Input, error)
 	}
 	resolved, err := c.resolve(probe, append(own, rule.Boolean)...)
 	if err != nil {
-		return schema.Component{}, bind.Input{}, err
+		return schema.Component{}, nil, err
 	}
 	checkbox := &schema.Checkbox{FieldBase: resolved.base}
 	if checkbox.Default == nil {
@@ -71,5 +74,5 @@ func (c *Checkbox) bind(probe *bind.Probe) (schema.Component, bind.Input, error)
 	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{Checkbox: checkbox})
 
-	return component, resolved.input, err
+	return component, []bind.Input{resolved.input}, err
 }

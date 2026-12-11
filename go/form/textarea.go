@@ -92,7 +92,7 @@ func (t *Textarea) Default(text string) *Textarea {
 	return t
 }
 
-func (t *Textarea) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
+func (t *Textarea) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) {
 	var own []validation.Rule
 	if t.minLength > 0 {
 		own = append(own, rule.Min(t.minLength))
@@ -102,7 +102,7 @@ func (t *Textarea) bind(probe *bind.Probe) (schema.Component, bind.Input, error)
 	}
 	resolved, err := t.resolve(probe, own...)
 	if err != nil {
-		return schema.Component{}, bind.Input{}, err
+		return schema.Component{}, nil, err
 	}
 	textarea := &schema.Textarea{FieldBase: resolved.base}
 	if t.rows > 0 {
@@ -128,5 +128,5 @@ func (t *Textarea) bind(probe *bind.Probe) (schema.Component, bind.Input, error)
 	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{Textarea: textarea})
 
-	return component, resolved.input, err
+	return component, []bind.Input{resolved.input}, err
 }

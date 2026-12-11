@@ -53,23 +53,23 @@ func (h *Hidden) FillOnCreateFunc[V any](fill func(ctx context.Context) (V, erro
 	return h
 }
 
-func (h *Hidden) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
+func (h *Hidden) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) {
 	resolved, err := h.resolve(probe)
 	if err != nil {
-		return schema.Component{}, bind.Input{}, err
+		return schema.Component{}, nil, err
 	}
 	input := resolved.input
 	if h.fill != nil {
 		if !h.fillType.AssignableTo(resolved.field.Type) {
-			return schema.Component{}, bind.Input{}, fmt.Errorf("the %s field fills its column, a %s, with a %s", resolved.field.Column, resolved.field.Type, h.fillType)
+			return schema.Component{}, nil, fmt.Errorf("the %s field fills its column, a %s, with a %s", resolved.field.Column, resolved.field.Type, h.fillType)
 		}
 		if h.hasDefault {
-			return schema.Component{}, bind.Input{}, fmt.Errorf("the %s field fills its value on create, which no default changes: drop Default", resolved.field.Column)
+			return schema.Component{}, nil, fmt.Errorf("the %s field fills its value on create, which no default changes: drop Default", resolved.field.Column)
 		}
 		input.Unwritten = operations
 		input.FillOnCreate = h.fill
 	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{Hidden: &schema.Hidden{FieldBase: resolved.base}})
 
-	return component, input, err
+	return component, []bind.Input{input}, err
 }

@@ -4,6 +4,7 @@ go 1.27
 
 require (
 	github.com/gertd/go-pluralize v0.2.1
+	github.com/mazznoer/csscolorparser v0.2.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	go.laravel.com v0.3.0
 )

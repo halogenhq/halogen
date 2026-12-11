@@ -674,7 +674,23 @@ func (r *Resource[M, U]) Find(ctx context.Context, key string) (any, error) {
 		return nil, err
 	}
 
-	return &record, nil
+	return &record, r.loadLinks(ctx, &record)
+}
+
+// loadLinks loads the belongs-to-many relationships that record's form
+// fields choose the records of.
+func (r *Resource[M, U]) loadLinks(ctx context.Context, record *M) error {
+	var relations []string
+	for _, input := range r.inputs {
+		if input.Link != nil {
+			relations = append(relations, input.Link.Relation)
+		}
+	}
+	if len(relations) == 0 {
+		return nil
+	}
+
+	return model.Load(ctx, record, relations...)
 }
 
 // routeValue is a route key as model.FromRouteBy reads a route parameter,
@@ -720,8 +736,23 @@ func (r *Resource[M, U]) editAttributes(record *M) (schema.ResourceRecord, error
 	for _, input := range r.inputs {
 		columns = append(columns, input.Field.Column)
 	}
+	projected := project(all, columns)
+	for _, input := range r.inputs {
+		if input.Format == nil {
+			continue
+		}
+		formatted, err := input.Format(projected[input.Field.Column])
+		if err != nil {
+			return nil, err
+		}
+		if formatted == nil {
+			delete(projected, input.Field.Column)
+		} else {
+			projected[input.Field.Column] = formatted
+		}
+	}
 
-	return project(all, columns), nil
+	return projected, nil
 }
 
 // AuthorizeViewAny returns nil when the user may list the resource's

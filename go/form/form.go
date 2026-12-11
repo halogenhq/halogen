@@ -20,11 +20,12 @@ type Form struct {
 	columns    schema.Responsive[int]
 }
 
-// Component is a part of a form: a field, such as a [TextInput].
+// Component is a part of a form: a field, such as a [TextInput], or a
+// control over several fields, such as a [DateRangePicker].
 type Component interface {
-	// bind resolves the component's field over probe and returns its schema
-	// and the input that it writes.
-	bind(probe *bind.Probe) (schema.Component, bind.Input, error)
+	// bind resolves the component's fields over probe and returns its schema
+	// and the inputs that it writes.
+	bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 }
 
 // New returns a form of components, which lays them out in as many of two
@@ -59,17 +60,19 @@ func (f *Form) BindForm(probe *bind.Probe) (bind.Form, error) {
 	var problems []error
 	names := map[string]bool{}
 	for i, component := range f.components {
-		component, input, err := component.bind(probe)
+		component, inputs, err := component.bind(probe)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("the form's component %d: %w", i+1, err))
 			continue
 		}
-		if names[input.Field.Column] {
-			problems = append(problems, fmt.Errorf("the form has two fields of %s's %s column: keep one", probe.Model(), input.Field.Column))
+		for _, input := range inputs {
+			if names[input.Field.Column] {
+				problems = append(problems, fmt.Errorf("the form has two fields of %s's %s column: keep one", probe.Model(), input.Field.Column))
+			}
+			names[input.Field.Column] = true
 		}
-		names[input.Field.Column] = true
 		bound.Schema.Components = append(bound.Schema.Components, component)
-		bound.Inputs = append(bound.Inputs, input)
+		bound.Inputs = append(bound.Inputs, inputs...)
 	}
 
 	return bound, errors.Join(problems...)

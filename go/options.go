@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -63,6 +64,9 @@ type scopedResource interface {
 	scopedQuery(ctx context.Context) any
 	// holds reports whether the user may reach the record whose key is key.
 	holds(ctx context.Context, key any) (bool, error)
+	// holdsAll reports whether the user may reach each record of keys, which
+	// are distinct.
+	holdsAll(ctx context.Context, keys []any) (bool, error)
 }
 
 // modelType returns the resource's model.
@@ -80,6 +84,14 @@ func (r *Resource[M, U]) scopedQuery(ctx context.Context) any {
 // ctx's request.
 func (r *Resource[M, U]) holds(ctx context.Context, key any) (bool, error) {
 	return r.scoped(ctx).Where(r.keyColumn, "=", key).Exists(ctx)
+}
+
+// holdsAll reports whether the user may reach each record of keys, which
+// are distinct, in ctx's request.
+func (r *Resource[M, U]) holdsAll(ctx context.Context, keys []any) (bool, error) {
+	count, err := r.scoped(ctx).WhereIn(r.keyColumn, keys).Count(ctx)
+
+	return count == len(keys), err
 }
 
 // resourceOf returns the panel's resource of model, whose scope the options
@@ -152,6 +164,22 @@ func (r *Resource[M, U]) OptionLabels(ctx context.Context, record any) (schema.O
 	fields := reflect.ValueOf(record.(*M)).Elem()
 	for _, input := range r.inputs {
 		if input.OptionLabels == nil || input.Related == nil {
+			continue
+		}
+		if input.Link != nil {
+			attributes, err := r.editAttributes(record.(*M))
+			if err != nil {
+				return nil, err
+			}
+			var keys []string
+			if err := json.Unmarshal(attributes[input.Field.Column], &keys); err != nil {
+				return nil, err
+			}
+			found, err := input.OptionLabels(ctx, keys)
+			if err != nil {
+				return nil, err
+			}
+			labels[input.Field.Column] = schema.OptionLabel{Options: nonNil(found)}
 			continue
 		}
 		value := fields.FieldByIndex(input.Field.Index)

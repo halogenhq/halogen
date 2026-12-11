@@ -1,0 +1,137 @@
+package form_test
+
+import (
+	"encoding/json/jsontext"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"go.laravel.com/db"
+
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
+)
+
+func TestATimeFallsOnItsStepsWithinItsBounds(t *testing.T) {
+	input := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewTimePicker(&i.SendAt).MinutesStep(30).MinTime("07:00").MaxTime("10:00"))
+	}).Inputs[0]
+	for at, want := range map[string]string{
+		"08:30:00": "",
+		"08:15:00": "The value field's minutes must be a multiple of 30.",
+		"08:30:05": "The value field must be a time in whole minutes.",
+		"06:30:00": "The value field must be a time after or equal to 07:00:00.",
+		"10:30:00": "The value field must be a time before or equal to 10:00:00.",
+	} {
+		got := messages(t, input, &at)
+		if want == "" && len(got) > 0 || want != "" && !slices.Contains(got, want) {
+			t.Errorf("the picker answers %s with %v, not %q", at, got, want)
+		}
+	}
+}
+
+func TestAPickerRefusesAStepOutOfItsUnit(t *testing.T) {
+	_, err := bindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewDateTimePicker(&i.LaunchAt).MinutesStep(60))
+	})
+	if err == nil || !strings.Contains(err.Error(), "minutes step is 60, which isn't from 1 to 59") {
+		t.Errorf("the error is %v", err)
+	}
+}
+
+func TestAWallTimeKeepsItsClockWhateverTheZone(t *testing.T) {
+	input := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewDateTimePicker(&i.LaunchAt).WithoutTimezone())
+	}).Inputs[0]
+	shown, err := input.Format(jsontext.Value(`"2026-11-02T19:30:00Z"`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(shown) != `"2026-11-02T19:30:00"` {
+		t.Errorf("the picker shows %s", shown)
+	}
+	column := reflect.New(reflect.TypeFor[*time.Time]()).Elem()
+	if err := input.Dehydrate(reflect.ValueOf(new("2026-11-02T19:30:00")), column); err != nil {
+		t.Fatal(err)
+	}
+	if got := column.Interface().(*time.Time); got == nil || !got.Equal(time.Date(2026, 11, 2, 19, 30, 0, 0, time.UTC)) {
+		t.Errorf("the save writes %v", got)
+	}
+}
+
+func TestADateRangeTakesTwoMomentsOfOneKind(t *testing.T) {
+	_, err := bindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewDateRangePicker(&i.StartsAt, &i.EndsOn).Label("When"))
+	})
+	if err == nil || !strings.Contains(err.Error(), "different kinds of moments") {
+		t.Errorf("the error is %v", err)
+	}
+	_, err = bindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewDateRangePicker(&i.StartsAt, &i.LaunchAt))
+	})
+	if err == nil || !strings.Contains(err.Error(), "needs a Label") {
+		t.Errorf("the error is %v", err)
+	}
+}
+
+func TestASliderRangeStaysWithinItsBoundsInOrder(t *testing.T) {
+	input := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewSlider(&i.FeeRange).MinValue(0).MaxValue(500).Step(25))
+	}).Inputs[0]
+	for _, test := range []struct {
+		value [2]float64
+		want  string
+	}{
+		{[2]float64{100, 250}, ""},
+		{[2]float64{0, 600}, "The value field must be a range within 0 and 500."},
+		{[2]float64{300, 200}, "The value field's low end must not be above its high end."},
+	} {
+		got := messages(t, input, &test.value)
+		if test.want == "" && len(got) > 0 || test.want != "" && !slices.Contains(got, test.want) {
+			t.Errorf("the slider answers %v with %v, not %q", test.value, got, test.want)
+		}
+	}
+	column := reflect.New(reflect.TypeFor[*db.JSON[[2]float64]]()).Elem()
+	if err := input.Dehydrate(reflect.ValueOf(&[2]float64{100, 250}), column); err != nil {
+		t.Fatal(err)
+	}
+	if got := column.Interface().(*db.JSON[[2]float64]); got == nil || got.V != [2]float64{100, 250} {
+		t.Errorf("the save writes %v", got)
+	}
+}
+
+func TestAColorInANotationTakesThatNotationAlone(t *testing.T) {
+	bound := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewColorPicker(&i.AccentColor).Format(schema.ColorFormatOKLCH))
+	})
+	for color, valid := range map[string]bool{"oklch(70% 0.1 200)": true, "#f97316": false, "oklch(nope)": false} {
+		if got := messages(t, bound.Inputs[0], &color); (len(got) == 0) != valid {
+			t.Errorf("the picker answers %q with %v", color, got)
+		}
+	}
+}
+
+func TestACodeEditorOnJSONWritesTheJSONThatItShows(t *testing.T) {
+	input := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewCodeEditor(&i.Markup))
+	}).Inputs[0]
+	if got := messages(t, input, new(`{"@type":`)); len(got) == 0 {
+		t.Error("the editor takes text that isn't JSON")
+	}
+	column := reflect.New(reflect.TypeFor[*db.JSON[jsontext.Value]]()).Elem()
+	if err := input.Dehydrate(reflect.ValueOf(new(`{"@type": "Article"}`)), column); err != nil {
+		t.Fatal(err)
+	}
+	if got := column.Interface().(*db.JSON[jsontext.Value]); got == nil || string(got.V) != `{"@type": "Article"}` {
+		t.Errorf("the save writes %v", got)
+	}
+	shown, err := input.Format(jsontext.Value(`{"@type":"Article"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(shown) != `"{\n  \"@type\": \"Article\"\n}"` {
+		t.Errorf("the editor shows %s", shown)
+	}
+}
