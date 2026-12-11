@@ -331,8 +331,9 @@ impl BootChecks {
     /// Ends the registration of the plugin that [`start_plugin`](Self::start_plugin) started, in a
     /// panel that `renderer` draws: its problems name it, with those of its asset modules whose
     /// bundles weren't built for the schema version that the plugin says, and of the components it
-    /// renders that none of its asset modules lists for that renderer or as custom elements. Without
-    /// a renderer, which is a problem of its own, every module counts.
+    /// renders that none of the asset modules it loads lists: its modules for that renderer, or else
+    /// its custom-element modules. Without a renderer, which is a problem of its own, every module
+    /// counts.
     pub(crate) fn end_plugin(&mut self, renderer: Option<&PanelRenderer>) {
         let Some(plugin) = self.plugin.take() else {
             return;
@@ -357,10 +358,14 @@ impl BootChecks {
                 )),
             }
         }
+        let has_renderer_module =
+            renderer.is_some_and(|renderer| plugin.modules.iter().any(|module| module.target.is_of(renderer.id())));
         let loaded: Vec<_> = plugin
             .modules
             .iter()
-            .filter(|module| renderer.is_none_or(|renderer| module.target.is_loaded_by(renderer.id())))
+            .filter(|module| {
+                renderer.is_none_or(|renderer| module.target.is_loaded_by(renderer.id(), has_renderer_module))
+            })
             .collect();
         for (owner, component, is_page) in plugin.renders {
             let listed = loaded.iter().any(|module| match is_page {
@@ -372,6 +377,14 @@ impl BootChecks {
             }
             let method = if is_page { "pages" } else { "components" };
             self.problems.push(match renderer {
+                Some(renderer) if has_renderer_module => format!(
+                    "the `{id}` plugin's {owner} renders the component `{component}`, which its asset modules for the \
+                     renderer `{}` don't list: list it there, as in `AssetModule::new::<{}>(url).{method}([\"{component}\"])`, \
+                     since a panel loads a plugin's custom-element modules only on a renderer that the plugin has no \
+                     module of",
+                    renderer.id(),
+                    renderer.name(),
+                ),
                 Some(renderer) => format!(
                     "the `{id}` plugin's {owner} renders the component `{component}`, which none of the plugin's \
                      asset modules for the renderer `{}` or for custom elements lists: register it in one, and list \
@@ -847,8 +860,9 @@ impl<U: 'static> crate::panel::AnyPanel<U> {
     }
 
     /// The problems of the asset modules' manifests: a host's module that lists another schema
-    /// version, and each component that the host renders and that no module that the panel loads
-    /// lists. Without a renderer, which is a problem of its own, every module counts.
+    /// version, each component that the host renders and that no module that the panel loads lists,
+    /// and each name that two of the modules it loads list, which the page would register twice.
+    /// Without a renderer, which is a problem of its own, every module counts.
     fn manifest_problems(&self) -> Vec<String> {
         let mut problems = Vec::new();
         for module in self.asset_modules.iter().filter(|module| module.plugin.is_none()) {
@@ -861,15 +875,13 @@ impl<U: 'static> crate::panel::AnyPanel<U> {
                 ));
             }
         }
-        let loaded: Vec<&AssetModule> = self
-            .asset_modules
-            .iter()
-            .filter(|module| {
-                self.renderer
-                    .as_ref()
-                    .is_none_or(|renderer| module.target.is_loaded_by(renderer.id()))
-            })
-            .collect();
+        let loaded: Vec<&AssetModule> = match self.renderer {
+            Some(_) => self.loaded_modules().collect(),
+            None => self.asset_modules.iter().collect(),
+        };
+        if self.renderer.is_some() {
+            problems.extend(listed_twice(&loaded));
+        }
         for (owner, component, is_page) in &self.checks.renders {
             let listed = loaded.iter().any(|module| match is_page {
                 true => module.pages.contains(&component.as_str()),
@@ -929,6 +941,36 @@ impl<U: 'static> crate::panel::AnyPanel<U> {
             }
         }
         problems
+    }
+}
+
+/// The names that two of the `loaded` modules list, as components or pages, which share one
+/// registry in the browser, so that the second registration would throw.
+fn listed_twice(loaded: &[&AssetModule]) -> Vec<String> {
+    let mut problems = Vec::new();
+    let mut listed: Vec<(&str, &AssetModule)> = Vec::new();
+    for module in loaded {
+        for name in module.components.iter().chain(&module.pages) {
+            match listed.iter().find(|(other, _)| other == name) {
+                Some((_, first)) if !std::ptr::eq(*first, *module) => problems.push(format!(
+                    "{} and {} both list `{name}`, which the page loads and would register twice: list it in one \
+                     of them",
+                    module_owner(first),
+                    module_owner(module),
+                )),
+                Some(_) => {}
+                None => listed.push((name, module)),
+            }
+        }
+    }
+    problems
+}
+
+/// The asset module `module`, with the plugin that added it, if any.
+fn module_owner(module: &AssetModule) -> String {
+    match module.plugin {
+        Some(plugin) => format!("the `{plugin}` plugin's asset module `{}`", module.name()),
+        None => format!("the asset module `{}`", module.name()),
     }
 }
 

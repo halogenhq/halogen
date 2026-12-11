@@ -36,6 +36,24 @@ impl<U> AnyPanel<U> {
         }
     }
 
+    /// The asset modules that the page loads: those of the panel's renderer, and the custom-element
+    /// modules, but a plugin's when the plugin has a module of the renderer, whose components it
+    /// stands in for. A plugin's module for another renderer is left out, and so is a host's, which
+    /// fails the boot.
+    pub(crate) fn loaded_modules(&self) -> impl Iterator<Item = &AssetModule> {
+        let renderer = self.renderer.map(|renderer| renderer.id());
+        self.asset_modules.iter().filter(move |module| {
+            renderer.is_some_and(|renderer| {
+                let has_renderer_module = module.plugin.is_some_and(|plugin| {
+                    self.asset_modules
+                        .iter()
+                        .any(|other| other.plugin == Some(plugin) && other.target.is_of(renderer))
+                });
+                module.target.is_loaded_by(renderer, has_renderer_module)
+            })
+        })
+    }
+
     /// The settings of the panel's AI access: those that [`mcp`](Panel::mcp) set, or the defaults.
     pub(crate) fn mcp_settings(&self) -> Cow<'_, Mcp> {
         self.mcp
@@ -162,16 +180,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
             }
         }
         Ok(self.formatting_locale.as_deref().unwrap_or(locale).to_owned())
-    }
-
-    /// The asset modules that the page loads: those of the panel's renderer, and the custom-element
-    /// modules. A plugin's module for another renderer is left out, and so is a host's, which fails
-    /// the boot.
-    pub(crate) fn loaded_modules(&self) -> impl Iterator<Item = &AssetModule> {
-        self.asset_modules.iter().filter(|module| {
-            self.renderer
-                .is_some_and(|renderer| module.target.is_loaded_by(renderer.id()))
-        })
     }
 
     /// The stylesheets that the page links after Halogen's own: the loaded asset modules', and then
