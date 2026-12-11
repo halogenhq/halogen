@@ -296,7 +296,7 @@ pub(crate) mod files {
             .unwrap_or_default()
             .get(..26)
             .unwrap_or_default();
-        let Ok(id) = Ulid::from_string(id) else {
+        let Ok(id) = id.parse::<Ulid>() else {
             return false;
         };
         let written = i64::try_from(id.timestamp_ms()).unwrap_or(i64::MAX);
