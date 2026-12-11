@@ -1,0 +1,18 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Halogen contract v1, catalog",
+    "description": "The shape of a catalog of the panel's messages.",
+    "$defs": {
+        "Catalog": {
+            "title": "Catalog",
+            "description": "A catalog of the panel's messages, such as Halogen's `en`: each message by its key, dotted lowercase segments, such as `layout.back`. A message holds `:name` placeholders. A plural message is one key per CLDR plural category of its locale, `key.one`, `key.other` and the rest, and `key.other` is always among them.",
+            "type": "object",
+            "propertyNames": {
+                "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)*$"
+            },
+            "additionalProperties": {
+                "type": "string"
+            }
+        }
+    }
+}
