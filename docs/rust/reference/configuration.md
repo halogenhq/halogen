@@ -1,17 +1,20 @@
 ---
 title: Configuration and environment
-description: Environment variables and configuration sections used by panels and plugins.
+description: Look up deployment environment values, framework sections and plugin configuration.
 type: reference
 related:
-  - deployment/checklist
-  - deployment/deployment
-  - plugins/reference
-  - reference/commands
+  - reference/index
+  - concepts/type-safety
+  - concepts/writes
+prerequisites:
+  - concepts/schema-and-renderers
 ---
 
-Panel builders define application behavior; environment variables supply deployment settings through Laravel for Rust's configuration sections.
+Panel declarations choose behavior; environment-backed configuration supplies runtime credentials and infrastructure settings.
 
 ## Environment variables
+
+These variables reach the panel through framework configuration. Keep secrets in the deployment environment and use the [release checklist](../deployment/checklist.md) to verify values.
 
 | Variable | Used for |
 |---|---|
@@ -29,9 +32,9 @@ Panel builders define application behavior; environment variables supply deploym
 | `GOOGLE_CLIENT_ID`, `GITHUB_CLIENT_ID`, `MICROSOFT_CLIENT_ID` and each provider's `_CLIENT_SECRET` and `_REDIRECT_URI` | OAuth client settings for [social login](../users-and-access/social-login.md). The callback path is `{panel}/auth/{provider}/callback`. |
 | `TMPDIR` | Temporary location for a queued workbook export before storage on the files disk. |
 
-Use the [production checklist](../deployment/checklist.md) when setting deployment values.
-
 ## Laravel for Rust's config sections
+
+The panel reads the application’s finalized configuration sections. Missing selected disks fail boot; selecting a public working disk requires an explicit opt-out.
 
 | Section | Values read by the panel |
 |---|---|
@@ -45,9 +48,9 @@ Use the [production checklist](../deployment/checklist.md) when setting deployme
 
 ## Halogen's config sections
 
-### `assistant`
+### Assistant provider
 
-[`Panel::assistant(Assistant::new())`](../integrations/assistant.md) reads these provider settings. The assistant has no button or route without a configured provider and key.
+The assistant reads provider, model, key and URL settings. Without its provider credentials, it supplies neither a button nor route.
 
 | Variable | Holds |
 |---|---|
@@ -56,10 +59,6 @@ Use the [production checklist](../deployment/checklist.md) when setting deployme
 | `HALOGEN_ASSISTANT_KEY` | The provider's API key |
 | `HALOGEN_ASSISTANT_URL` | The provider's URL |
 
-### `halogen.mcp.enterprise`
-
-This section identifies the trusted identity provider for [enterprise-managed authorization](../integrations/enterprise.md). Without an issuer, the ID-JAG grant is disabled.
-
 | Variable | Value |
 |---|---|
 | `HALOGEN_MCP_IDP_ISSUER` | Trusted issuer; assertions must have this `iss` |
@@ -67,9 +66,13 @@ This section identifies the trusted identity provider for [enterprise-managed au
 | `HALOGEN_MCP_IDP_ALGORITHMS` | Comma-separated asymmetric signing algorithms; defaults to `RS256,ES256` |
 | `HALOGEN_MCP_IDP_TENANT` | Required `tenant` claim for a multi-tenant issuer |
 
+### Enterprise identity provider
+
+The enterprise section fixes the trusted issuer, JWKS URI, algorithms and optional tenant claim. Without an issuer, the ID-JAG grant is disabled. See [enterprise authorization](../integrations/enterprise.md).
+
 ## A plugin's config section
 
-A [plugin](../plugins/reference.md) declares a `Config` type deriving `laravel::config::Section`. Its fields bind environment variables:
+Derive `laravel::config::Section` for the plugin’s configuration and discover it through the plugin service provider. Its environment bindings are read after application configuration is finalized. An absent section prevents boot; see [integration diagnostics](boot-configuration.md).
 
 ```rust,standalone_crate {title="src/admin/plugins/reviews.rs"}
 use laravel::config::Section;
@@ -84,6 +87,8 @@ pub struct ReviewsConfig {
 # fn main() {}
 ```
 
-Plugin configuration is read after application configuration is finalized. A plugin crate discovers its section through its service provider. An absent section fails the boot check with [A plugin's config section isn't set](boot-errors.md#a-plugins-config-section-isnt-set).
+## See also
 
-[Store uploads and files](../deployment/files.md) covers disk selection. [Set up broadcasting](../realtime/set-up.md) covers Reverb, and the [plugin reference](../plugins/reference.md) describes configuration registration.
+- How-to: [Deploy a panel](../deployment/deployment.md)
+- Testing: [Set up tests](../testing/set-up.md)
+- Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)

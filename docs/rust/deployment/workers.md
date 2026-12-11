@@ -1,28 +1,24 @@
 ---
-title: Run queue workers, the scheduler and pruning
-description: Run background jobs, schedule file and record pruning, and recover durable imports after worker failures.
+title: Run workers, scheduling and pruning
+description: Operate queued panel work and maintain temporary files, receipts and durable workflows.
 type: how-to
 related:
-  - deployment/deployment
-  - actions/queued-actions
-  - resources/imports
-  - resources/exports
-  - deployment/files
-prerequisites:
+  - deployment/index
+  - concepts/type-safety
   - concepts/writes
+prerequisites:
+  - concepts/schema-and-renderers
 ---
 
-Run workers and the scheduled maintenance, so that the panel's queued work finishes and temporary files don't pile up.
-
-Before you start: deploy the application as [Deploy a panel](deployment.md) describes. The framework's [queues guide](https://laravel.com/rust/docs/0.x/queues) and [scheduling guide](https://laravel.com/rust/docs/0.x/scheduling) cover how to run and configure the processes.
+Run the processes that finish panel writes and remove expired working data. Deploy the [application](deployment.md) before configuring workers and maintenance.
 
 ## Run a queue worker
+
+Use a worker-backed queue and supervise `queue:work`. Restart workers for every release. A synchronous queue runs work during requests and is reported by the doctor outside development. Exports plan their matching keys on workers before dispatching chunks.
 
 ```shell
 ./halogen-shop queue:work
 ```
-
-Choose a connection that workers read, such as `QUEUE_CONNECTION=database`, and keep at least one worker running under your process manager. Restart the workers with each release so that they load its code.
 
 | Panel work | What the worker runs |
 |---|---|
@@ -33,17 +29,17 @@ Choose a connection that workers read, such as `QUEUE_CONNECTION=database`, and 
 | Broadcasting | The delivery of events after committed writes. |
 | [Discussions](../realtime/discussions.md) | Queued discussion notifications. |
 
-Your application's own queued notifications need workers too. On a `sync` default connection, queued work runs inside the request, and the doctor reports that setting outside `local` and `testing`.
-
 ## Check access when jobs run
 
-Each job enters the panel and the tenant of the request that queued it. Queued actions, exports and imports check that their user may still enter the panel and still belongs to the tenant before they go on, and a queued action also authorizes each record and skips the ones the user can't act on.
+Jobs restore originating panel and tenant context. Actions, exports and imports recheck panel access and membership; queued actions also reauthorize individual records. Frozen export keys keep records from moving between file ranges during concurrent writes.
 
-An export's plan runs on a worker rather than in the request, since it reads the key of every record that the list holds. It freezes those keys, in the list's order, in ranges on the files disk, so that writes made while the jobs run move no record from one part of the file to another. Excel assembly works in the system's temporary directory, `TMPDIR` or `/tmp`, before it stores the workbook on the files disk; give workers enough temporary space for the largest workbook you allow.
+Workbook assembly uses `TMPDIR` or `/tmp` before storing the result. Size worker temporary storage for the largest workbook you permit.
 
 ## Give imports their tables
 
-Create the workflow tables and the table of imported rows:
+Migrate workflow storage and `imported_rows` before enabling imports. Each row and its receipt commit together, so retry skips completed rows. Workflows are named `halogen.import.{Resource}`.
+
+Retry resumes at the failed step and keeps input and receipts. Cancellation prevents later chunks; a running chunk may finish.
 
 ```rust,standalone_crate {title="database/migrations/2026_12_10_019001_create_workflow_tables.rs"}
 laravel::workflow::tables!();
@@ -66,21 +62,17 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-An imported row's write and its receipt share a transaction. A retried chunk skips the rows that have a receipt, so a run never writes a row twice after a worker fails.
-
-Each resource's workflow is named `halogen.import.{Resource}`. Inspect or control a run through the framework's commands:
-
 ```shell
 ./halogen-shop workflow:list --name=halogen.import.ProductResource
 ./halogen-shop workflow:cancel 01K7XRWX0E4CMFRGZ8F5T0XFJN
 ./halogen-shop workflow:retry 01K7XRWX0E4CMFRGZ8F5T0XFJN
 ```
 
-A failed run keeps its input and its receipts, and a retry resumes it at the step that failed. Cancelling stops the steps after it and is checked before each chunk; a chunk that is already running may finish.
+## Scheduled pruning [#schedule-halogenprune]
 
-## Schedule `halogen:prune`
+Run `schedule:run` every minute. Schedule panel pruning hourly, workflow recovery every five minutes and workflow pruning daily. With several scheduler processes, use `on_one_runner()` and shared cache.
 
-Call `schedule:run` every minute and register the maintenance tasks:
+Pruning reports removed files and records. Listing or deletion errors are reported, cleanup continues and the command exits `1`; later runs retry remaining data. Cleanup failures do not fail a user request.
 
 ```rust,standalone_crate {title="src/console/mod.rs"}
 use laravel::schedule::{self, Schedule};
@@ -94,10 +86,6 @@ fn schedule(schedule: &mut Schedule) {
 # fn main() {}
 ```
 
-`workflow:recover` queues again the runs whose wake-ups were lost, and `workflow:prune` removes the records of finished workflows. On Laravel Cloud, turn on the environment's scheduler. When several servers run the scheduler, add `.on_one_runner()` to each task and configure a shared cache.
-
-`halogen:prune` visits every panel and removes:
-
 | Data | Removal rule |
 |---|---|
 | Unclaimed uploads | Older than one day. |
@@ -108,12 +96,8 @@ fn schedule(schedule: &mut Schedule) {
 | [Personal access tokens](../integrations/access.md) | Expired or revoked more than one day ago. |
 | OAuth codes and tokens | Expired or revoked more than one day ago, when the OAuth store is configured. |
 
-The command prints how many files it removed and how many records of each store that is turned on. A failure to list or delete goes to error reporting: the rest of the cleanup goes on, the command exits with `1`, and the next scheduled run tries the remaining data again. A failed cleanup never fails a user's request.
-
-The [assistant guide](../integrations/assistant.md) describes how long conversations are kept.
-
 ## See also
 
-- How-to: [Store uploads and files](files.md)
-- Testing: [Test exports and imports](../testing/exports-and-imports.md)
-- Reference: [Console commands](../reference/commands.md)
+- Reference: [Production checklist](checklist.md)
+- Testing: [Test events and collaboration](../testing/events-and-notifications.md)
+- Explanation: [Security boundaries and responsibilities](../concepts/security.md)

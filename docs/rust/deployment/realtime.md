@@ -1,22 +1,20 @@
 ---
 title: Run realtime in production
-description: Connect a panel to production Reverb, run its broadcast queue and configure browser access and fallback polling.
+description: Configure Reverb delivery, channel authorization and polling fallback.
 type: how-to
 related:
-  - realtime/set-up
-  - realtime/live-data
-  - realtime/presence
-  - deployment/workers
-  - deployment/csp
+  - deployment/index
+  - concepts/type-safety
+  - concepts/writes
 prerequisites:
-  - realtime
+  - concepts/schema-and-renderers
 ---
 
-Connect a broadcasting panel to production Reverb so browsers receive committed changes and can reload live data.
-
-Before you start: follow [Set up broadcasting](../realtime/set-up.md) and verify the panel in development.
+Connect a broadcasting panel to a production Reverb service. Complete [broadcast setup](../realtime/set-up.md), then check both browser and server reachability.
 
 ## Enable broadcasting on the panel
+
+`broadcasting()` supplies live-channel metadata. Event delivery also requires the configured broadcast connection and its queue worker.
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -34,11 +32,9 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`broadcasting()` enables the panel's live-channel integration. Production also needs a Reverb connection and a worker to deliver events.
-
 ## Use a managed Reverb server
 
-Use managed Reverb credentials in the production environment:
+Set Reverb credentials and its public host, port and scheme. The secret signs server publications and stays out of page props; browsers receive the key and address. HTTPS selects secure WebSockets. The configured address must be reachable from both application and browser networks.
 
 ```ini {title=".env"}
 BROADCAST_CONNECTION=reverb
@@ -50,19 +46,13 @@ REVERB_PORT=443
 REVERB_SCHEME=https
 ```
 
-The framework's `reverb:start` server is intended for development. Its [broadcasting guide](https://laravel.com/rust/docs/0.x/broadcasting) and [WebSockets guide](https://laravel.com/rust/docs/0.x/websockets) cover managed connections.
-
-The application signs publications with the secret. Page props expose only the key, host, port and scheme. With `https`, browsers connect through `wss://`. Both browser and application use the configured address, so that address must be reachable from both networks.
-
 ## Run a worker for the broadcasts
 
-Run a [queue worker](workers.md#run-a-queue-worker) for broadcasts. Events become available after the write's transaction commits and reach browsers when the worker delivers them.
-
-If other jobs delay delivery, select a dedicated queue with `BROADCAST_QUEUE` or connection with `BROADCAST_QUEUE_CONNECTION`, then run a worker for it.
+Broadcasts become available after transaction commit and arrive when the worker delivers them. If other jobs delay updates, select a dedicated queue or connection through `BROADCAST_QUEUE` or `BROADCAST_QUEUE_CONNECTION`.
 
 ## Let the browsers connect
 
-Check each part of the connection path:
+Forward channel authorization requests to the application, allow panel and tenant origins on Reverb, and inspect every CSP supplied by proxies or CDNs. Each enforced policy must permit the WebSocket origin. The panel adds its configured Reverb origin to `connect-src`.
 
 | Part | Requirement |
 |---|---|
@@ -72,13 +62,13 @@ Check each part of the connection path:
 
 ## Keep field focus working
 
-Edit pages exchange the focused field's path over the record's presence channel. These client events carry no field values.
-
-Reverb's `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM=members` default lets channel members relay them. With `none`, focus avatars are disabled; live lists, records, notifications and presence still work.
+Focus events contain field paths without values. Reverb’s `members` client-event policy permits channel members to relay them; `none` disables focus avatars while live data, notifications and presence remain available.
 
 ## Understand the channel boundaries
 
-After a committed write, `RecordsChanged` identifies the panel, tenant, resource, record and actor, with a deletion flag. It excludes record field values and the writing tab. Each receiving browser reloads through its own user's scope and policy.
+Record-change messages contain identifiers and a deletion flag. Browsers reload through their own scope and policy. The writing tab is excluded. Panel channel names remove outer slashes, replace inner slashes with semicolons and include a domain when configured; tenant segments precede resource segments.
+
+Lists collect changes for two seconds before refreshing or counting. Notifications contain their message on the recipient channel, presence includes participant identity, and collaborative fields exchange content on separate private channels.
 
 | Channel | Subscription rule |
 |---|---|
@@ -86,32 +76,16 @@ After a committed write, `RecordsChanged` identifies the panel, tenant, resource
 | `halogen.{panel}.{resource}.{key}` and record presence | The scoped record can be opened for viewing or editing. |
 | `halogen-user.{key}` | The authenticated user's own notification channel. |
 
-The panel segment removes outer path slashes and replaces inner slashes with `;`: `/admin` becomes `admin`, and `/` becomes `root`. A domain-qualified panel includes its domain, such as `admin.shop.example.com;admin`. Tenant channels append the tenant slug before the resource segment.
-
-A list gathers changes for two seconds before refreshing or counting them. Notifications carry their message content on the recipient's channel. Presence includes participant keys, names and avatars. Collaborative fields exchange document content on separate private channels.
-
 ## Use polling without a Reverb connection
 
-When the default connection is `log` or `discard`, or the Reverb key is empty, the server supplies no WebSocket connection. Live lists poll every 15 seconds, notifications use their configured polling interval, and presence and field focus are disabled.
-
-Configured credentials don't turn an unreachable Reverb server into this fallback. Repair that connection; the server continues supplying live-channel props while its configuration remains usable.
+A `log` or `discard` connection, or an empty Reverb key, supplies no browser socket connection. Live lists poll every 15 seconds; notifications use their configured interval. Presence and focus are unavailable. An unreachable configured server requires repair and does not select polling automatically.
 
 ## Troubleshooting
 
-### Lists poll every 15 seconds instead of updating at once
-
-Check that the server reads `BROADCAST_CONNECTION=reverb` and a nonempty `REVERB_APP_KEY`.
-
-### Updates arrive late, or only after a restart
-
-Check the worker for the broadcast queue, its backlog and the code it is running. Restart workers on deployment.
-
-### The browser's console shows a refused websocket connection
-
-Check reachability of `REVERB_HOST` and `REVERB_PORT`, then inspect every CSP header for a policy that excludes that origin.
+For unexpected polling, inspect the connection and key read by the server. For delayed updates, inspect worker backlog and release version. For connection refusals, inspect network reachability, origin restrictions and all CSP headers.
 
 ## See also
 
-- How-to: [Keep lists, records and widgets live](../realtime/live-data.md)
-- How-to: [Content Security Policy](csp.md)
-- Testing: [Test events, notifications and realtime](../testing/events-and-notifications.md)
+- Reference: [Production checklist](checklist.md)
+- Testing: [Test events and collaboration](../testing/events-and-notifications.md)
+- Explanation: [Security boundaries and responsibilities](../concepts/security.md)

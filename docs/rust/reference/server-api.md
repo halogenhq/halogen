@@ -1,17 +1,20 @@
 ---
-title: Rust API (docs.rs)
-description: The Halogen crates, module map, root exports and macro paths, with guidance for reading signatures on docs.rs.
+title: Server API and package map
+description: Locate the server crates, modules, public exports and capability traits.
 type: reference
 related:
-  - reference/optional-features
-  - shared/schema
+  - reference/index
   - concepts/type-safety
-  - reference
+  - concepts/writes
+prerequisites:
+  - concepts/schema-and-renderers
 ---
 
-Halogen publishes four Rust crates under one version, with signatures and trait bounds documented on docs.rs.
+Use the [published API documentation](https://docs.rs/halogen/latest/halogen/) for exact signatures, bounds and feature gates; the package map below locates each area.
 
 ## The crates
+
+Keep `halogen` and its renderer on matching product releases. The schema crate defines Rust wire types and the macro crate generates declarations; each is part of the Cargo workspace under `rust/`.
 
 | Crate | You use it for | docs.rs |
 |---|---|---|
@@ -20,9 +23,9 @@ Halogen publishes four Rust crates under one version, with signatures and trait 
 | `halogen-schema` | The versioned schema types that the builders produce and the renderer draws, and the props of each page. `halogen` re-exports it as `halogen::schema`. | [docs.rs/halogen-schema](https://docs.rs/halogen-schema/latest/halogen_schema/) |
 | `halogen-macros` | The attribute and derive macros. `halogen` re-exports each of them, so an application never depends on this crate. | [docs.rs/halogen-macros](https://docs.rs/halogen-macros/latest/halogen_macros/) |
 
-An application depends on `halogen` and `halogen-react`; the former re-exports the schema and macros. [Installation](../getting-started/installation.md) shows the dependency declarations.
+## Server modules [#modules-of-halogen]
 
-## Modules of `halogen`
+Modules follow the panel’s areas. The tables identify public entry points, with links to the guides that apply them. `macro_support` belongs to generated code and is not an application extension point.
 
 | Module | What it holds |
 |---|---|
@@ -39,7 +42,7 @@ An application depends on `halogen` and `halogen-react`; the former re-exports t
 | `halogen::entries` | Infolists and their entries. See [Infolists](../infolists/index.md). |
 | `halogen::events` | The write and security events. See [Events](events.md). |
 | `halogen::export` | Exports and their columns. See [Export records](../resources/exports.md). |
-| `halogen::form` | Forms, fields, layout components, conditions, rules and `FormData`. See [Forms](../forms/index.md). |
+| `halogen::form` | Forms, fields, layout components, expressions, rules and `FormData`. See [Forms](../forms/index.md). |
 | `halogen::global_search` | The panel's global search. See [Make records findable from global search](../resources/global-search.md). |
 | `halogen::i18n` | Catalogs, labels, the request's locale and time zone. See [Translate a panel](../panels/languages.md). |
 | `halogen::import` | Imports and their columns. See [Import records](../resources/imports.md). |
@@ -61,7 +64,9 @@ An application depends on `halogen` and `halogen-react`; the former re-exports t
 
 ## The crate root
 
-Commonly used types are available directly from `halogen`:
+The root exports commonly used builders, traits and shared enums. `Resource<U>` exposes capability objects; direct method calls need the corresponding capability trait in scope, such as `ResourceImports`.
+
+Model-column and relation traits cover every framework model without an extra declaration. Column-kind bounds reject incompatible components at compilation.
 
 | Group | Items |
 |---|---|
@@ -77,17 +82,12 @@ Commonly used types are available directly from `halogen`:
 | Notifications | `Notification`, `NotificationAction`, `Status`, `Database`, `DatabaseNotificationStore`, `DatabaseNotificationPage`, `NotifiableKey` |
 | Stores | `SavedViewStore`, `NewSavedView`, `SavedViewChanges`, `DiscussionStore`, `DiscussionChannel`, `DiscussionReason` |
 | Tenancy | `Tenant`, `HasTenants`, `BillingProvider` |
-| Extending | `Plugin`, `AssetModule`, `ModuleTarget`, `RenderHook`, `HookComponent`, `HookRegistration`, `Renderer`, `CustomElements`, `TS` |
+| Extending | `Plugin`, `AssetModule`, `ModuleTarget`, `RenderHook`, `HookComponent`, `HookRegistration`, `Renderer`, `CustomElements` |
 | Column kinds | `ModelColumn`, `HasRelation`, `Text`, `Numeric`, `Boolean`, `DateTime`, `Time`, `TextList`, `TextMap`, `FilePath`, `FileNames`, `RichContent`, `Code`, `Searchable`, `TextInputValue`, `SliderValue`, `Ternary`, `IntoModelColumns` |
-
-
-`#[halogen::resource]` implements a resource's capabilities, each a trait of its own, on the resource's type: who it is (`ResourceIdentity`, its slug, labels, model and place in the panel), its sidebar item and headings, its schema, its reads, what its policy allows and its actions' runs, and, when it has them, its writes, export, import, global search, tenant ownership, activity log and discussions. `Resource<U>` hands the panel one object per capability through its accessors, such as `reads()` and `identity()`, and those of the optional capabilities return an `Option`. Your code declares resources and never implements these traits. A test calls a resource's method directly by importing its capability, as `use halogen::ResourceImports;` brings `CustomerResource::new().importer()` into scope.
-
-Halogen implements `ModelColumn` for every column that Laravel for Rust's `#[model]` declares and `HasRelation` for every relation, so a model needs no declaration of its own. The column-kind traits constrain builders to compatible column types. For example, `Toggle::new(Product::name)` fails because `String` doesn't satisfy the boolean component's bound.
 
 ## The macros
 
-Use macros through their `halogen` paths:
+Invoke macros through `halogen`. Resource and page macros generate their capability implementations. Widget and action derives supply stable names; storage macros implement the corresponding store contract.
 
 | Macro | Goes on |
 |---|---|
@@ -106,12 +106,14 @@ Use macros through their `halogen` paths:
 
 ## Reading docs.rs
 
-Open the type you hold to inspect its methods. [`halogen::form::TextInput`](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html) lists both shared field options and input-specific methods. Methods restricted to a column kind carry a bound or appear in a separate `impl`, such as `TextInput<M, V, Masked>`. A resource's generated methods appear under the capability traits that its type implements, such as [`ResourceImports`](https://docs.rs/halogen/latest/halogen/trait.ResourceImports.html).
-
-Select the release matching `Cargo.lock`. The docs.rs build enables default features and PostgreSQL, so it omits `SearchMode::Engine`. [Cargo features](optional-features.md) lists the available gates. Generate local documentation with the features your application uses:
+Select the release matching your lock file, then open the type’s methods and bounded implementations. Capability traits document generated resource methods. Generate local documentation for additional feature gates. The guide supplies workflows, while API documentation supplies complete bounds and error contracts.
 
 ```shell
 cargo doc --open -p halogen
 ```
 
-These guides supply usage context; docs.rs supplies complete signatures. [Schema](../../shared/schema.md) maps wire types, [What the compiler and the boot check catch](../concepts/type-safety.md) explains diagnostics, and [`halogen::testing`](../testing/reference.md) lists test helpers.
+## See also
+
+- How-to: [Deploy a panel](../deployment/deployment.md)
+- Testing: [Set up tests](../testing/set-up.md)
+- Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)

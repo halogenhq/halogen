@@ -1,19 +1,20 @@
 ---
-title: Cargo features
-description: Optional Cargo features, default selections and the application database driver.
+title: Optional capabilities
+description: Select Cargo features, default dependencies and the application’s database driver.
 type: reference
 related:
-  - getting-started/installation
-  - reference/server-api
-  - deployment/deployment
-  - tables/search
+  - reference/index
+  - concepts/type-safety
+  - concepts/writes
+prerequisites:
+  - concepts/schema-and-renderers
 ---
 
-Cargo features select Halogen's optional dependencies and APIs.
+Cargo features select optional server capabilities; panel declarations enable their behavior.
 
-## `halogen`
+## Server capabilities
 
-The default build enables `xlsx`, `generators` and `passkeys`.
+The default set is `xlsx`, `generators` and `passkeys`. Add `search` in both Halogen and the framework when using model search engines. Keep `contract-checks` in development dependencies for [test validation](../testing/set-up.md).
 
 | Feature | Default | Adds | Brings |
 |---|---|---|---|
@@ -22,8 +23,6 @@ The default build enables `xlsx`, `generators` and `passkeys`.
 | `passkeys` | On | `halogen::auth::PasskeyAuthentication` for WebAuthn passkeys as a second factor of [multi-factor authentication](../users-and-access/mfa.md) | `webauthn-rs`, `uuid` |
 | `contract-checks` | Off | `halogen::testing` validates every page, flash and JSON response that a feature test reads against Halogen's contract. `halogen:install` enables it in the application's dev-dependencies | `jsonschema` |
 | `search` | Off | `SearchMode::Engine` delegates a list's [search](../tables/search.md) to a `#[model(searchable)]` model's search engine | Enables `halogen-macros/search` |
-
-For model search engines, enable `search` in Halogen and Laravel for Rust:
 
 ```toml {title="Cargo.toml"}
 [dependencies]
@@ -34,7 +33,7 @@ laravel-rust = { version = "0.3", features = ["database-postgres", "search"] }
 
 ## Fewer dependencies
 
-Set `default-features = false`, then enable the features your application needs. This example retains XLSX imports and exports:
+Disable default features and select only the capabilities you use. Omitting generators removes installer and generator commands from the binary.
 
 ```toml {title="Cargo.toml"}
 [dependencies]
@@ -42,9 +41,9 @@ halogen = { version = "0.2", default-features = false, features = ["xlsx"] }
 halogen-react = "0.2"
 ```
 
-Without `generators`, the binary omits installer and generator commands.
+## Other package capabilities
 
-## `halogen-react`, `halogen-schema` and `halogen-macros`
+The renderer and schema crates expose no feature choices. Enable macro search support through `halogen`, rather than directly.
 
 | Crate | Features |
 |---|---|
@@ -54,7 +53,7 @@ Without `generators`, the binary omits installer and generator commands.
 
 ## What Laravel for Rust needs beside them
 
-Halogen enables Laravel for Rust's `database` feature. The application supplies its driver:
+Halogen enables framework database support without a driver. Your application selects PostgreSQL, MySQL/MariaDB or SQLite. Shop’s `postgres`, `mysql` and `sqlite` features forward that choice and default to PostgreSQL.
 
 | Database | `laravel-rust` feature |
 |---|---|
@@ -62,14 +61,16 @@ Halogen enables Laravel for Rust's `database` feature. The application supplies 
 | MySQL, MariaDB | `database-mysql` |
 | SQLite | `database-sqlite` |
 
-Shop exposes `postgres`, `mysql` and `sqlite` features and defaults to `postgres`. Each enables the corresponding framework driver. [Databases](databases.md) lists engine requirements, including PostgreSQL's `unaccent` extension.
-
 ## Feature gates on docs.rs
 
-The docs.rs build includes the default features and PostgreSQL driver. Enable `search` to include `SearchMode::Engine` in locally generated documentation:
+Published API documentation uses the default features and PostgreSQL. Generate local docs with your application’s features to inspect gated APIs such as engine search.
 
 ```shell
 cargo doc --open -p halogen --features search
 ```
 
-[Installation](../getting-started/installation.md) gives the application dependencies. [Rust API (docs.rs)](server-api.md) locates public items, [Search a table](../tables/search.md) explains search configuration, and [Deploy a panel](../deployment/deployment.md) covers the application binary.
+## See also
+
+- How-to: [Deploy a panel](../deployment/deployment.md)
+- Testing: [Set up tests](../testing/set-up.md)
+- Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)

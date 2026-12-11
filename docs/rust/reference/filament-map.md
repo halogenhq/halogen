@@ -1,22 +1,22 @@
 ---
 title: Filament to Halogen
-description: Filament 6 commands, builders and concepts mapped to Halogen APIs.
+description: Map Filament concepts, builders, commands and tests to Halogen’s typed declarations.
 type: reference
 related:
-  - getting-started/coming-from-filament
-  - shared/glossary
-  - getting-started/coding-agents
-  - reference/commands
-filament: Panel
+  - reference/index
+  - concepts/type-safety
+  - concepts/writes
+prerequisites:
+  - concepts/schema-and-renderers
 ---
 
-This map translates Filament 6 concepts and APIs into Halogen declarations over Shop's models.
-
-For the design differences behind the names, read [Halogen for Filament developers](../getting-started/coming-from-filament.md). Use the [glossary](../../shared/glossary.md) for definitions and [Halogen and its alternatives](../getting-started/alternatives.md) for a comparison. [Building with coding agents](../getting-started/coding-agents.md) describes version-matched documentation lookup.
+Use the tables to locate a Halogen concept when reading Filament examples. Read [the comparison](../getting-started/coming-from-filament.md) before translating a workflow.
 
 ## The rules of the translation
 
-Shared concepts use Filament 6 names with Rust constructors, typed arguments and snake-case methods.
+Keep the shared concept name, then use the language’s grammar. Rust uses typed model columns, `new` constructors and typed actions. A setter’s suffix says whether it accepts an operation, expression, callback, ability or container size. Laravel validation names retain their meaning.
+
+Filament coverage is a naming reference. Do not translate PHP overloads into a single overloaded Rust method: use the explicit setter family and verify its signature.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -31,11 +31,9 @@ Shared concepts use Filament 6 names with Rust constructors, typed arguments and
 | `canCreate()` and its siblings | The policy's `create` and its siblings, required at compile time |
 | A string `ExportFormat`, a heroicon name | Enums: `ExportFormat::Csv`, `Icon::ShoppingCart` |
 
-The typed columns are the constants that Laravel for Rust's `#[model]` declares, such as `Product::name`. Halogen's builders take them for every model, with no other declaration.
-
 ## Commands
 
-[Console commands](commands.md) lists arguments and generated files for these equivalents.
+Use this mapping when translating commands declarations. Follow the linked guide for behavior and complete examples.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -58,7 +56,7 @@ The typed columns are the constants that Laravel for Rust's `#[model]` declares,
 
 ## Panels
 
-[Panel configuration](../panels/index.md) is a Rust builder registered as a service provider.
+Use this mapping when translating panels declarations. Follow the linked guide for behavior and complete examples.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -97,7 +95,7 @@ The typed columns are the constants that Laravel for Rust's `#[model]` declares,
 
 ## Tenancy
 
-[Multi-tenancy](../tenancy/index.md) combines a tenant model, user memberships and explicit resource ownership.
+Use this mapping when translating tenancy declarations. Follow the linked guide for behavior and complete examples.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -113,7 +111,7 @@ The typed columns are the constants that Laravel for Rust's `#[model]` declares,
 
 ## Resources
 
-[Resources](../resources/index.md) are macro-annotated implementations. [`#[halogen::resource]`](../resources/definition.md) lists their declarations and hooks.
+Use this mapping when translating resources declarations. Follow the linked guide for behavior and complete examples.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -146,7 +144,7 @@ The typed columns are the constants that Laravel for Rust's `#[model]` declares,
 
 ## Forms
 
-[Form builders](../forms/index.md) bind to typed model columns or input-struct members.
+Use this mapping when translating forms declarations. Follow the linked guide for behavior and complete examples.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -180,7 +178,7 @@ The typed columns are the constants that Laravel for Rust's `#[model]` declares,
 
 ## Tables
 
-[Tables](../tables/index.md) declare columns and the searches, sorts and pagination the server accepts.
+Use this mapping when translating tables declarations. Follow the linked guide for behavior and complete examples.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -210,7 +208,7 @@ The typed columns are the constants that Laravel for Rust's `#[model]` declares,
 
 ## Filters
 
-[Filters](../tables/index.md) use typed columns or named query methods.
+Use this mapping when translating filters declarations. Follow the linked guide for behavior and complete examples.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -225,7 +223,7 @@ The typed columns are the constants that Laravel for Rust's `#[model]` declares,
 
 ## Infolists
 
-[Infolists](../infolists/index.md) display projected record values without writing them.
+Use this mapping when translating infolists declarations. Follow the linked guide for behavior and complete examples.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -235,7 +233,7 @@ The typed columns are the constants that Laravel for Rust's `#[model]` declares,
 
 ## Actions
 
-[Actions](../actions/index.md) are types, with separate contracts for record, resource and bulk operations.
+Use this mapping when translating actions declarations. Follow the linked guide for behavior and complete examples.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -257,7 +255,7 @@ The typed columns are the constants that Laravel for Rust's `#[model]` declares,
 
 ## Dashboards and widgets
 
-[Dashboards and widgets](../widgets/index.md) combine a page type with typed widget content.
+Use this mapping when translating dashboards and widgets declarations. Follow the linked guide for behavior and complete examples.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -270,7 +268,7 @@ The typed columns are the constants that Laravel for Rust's `#[model]` declares,
 
 ## Tests
 
-[`halogen::testing`](../testing/reference.md) sends HTTP requests through the application and inspects typed page props.
+Use this mapping when translating tests declarations. Follow the linked guide for behavior and complete examples.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -285,12 +283,12 @@ The typed columns are the constants that Laravel for Rust's `#[model]` declares,
 
 ## Not in Halogen
 
-These concepts have no direct counterpart; the second column identifies an alternative where one exists.
+These Filament capabilities have no matching Halogen declaration. Choose an application-level solution only where its boundary and authorization remain explicit.
 
 | Filament 6 | In Halogen |
 |---|---|
 | Livewire components and Blade views in the panel | None. The panel is an Inertia app; write a [custom page](../pages/custom-pages.md) or [custom component](../extending/custom-components.md) for your renderer, or a custom element. |
-| `visibleJs()`, `hiddenJs()` and other JavaScript strings | None. Conditions are typed expressions the browser interprets and the server checks again; nothing runs `eval`. |
+| `visibleJs()`, `hiddenJs()` and other JavaScript strings | None. Visibility rules are typed expressions the browser interprets and the server checks again; nothing runs `eval`. |
 | Strict authorization mode | None: every resource is strict. A policy without a method fails to compile. |
 | `make:filament-livewire-form`, `-table`, `-schema`, standalone forms and tables outside a panel | None. Forms and tables live in resources, pages and widgets. |
 | `make:filament-rich-content-custom-block` | None. Write the `CustomBlock` type by hand. |
@@ -300,7 +298,7 @@ These concepts have no direct counterpart; the second column identifies an alter
 
 ## Halogen only
 
-These features use Halogen-specific APIs or contracts.
+These capabilities use Halogen’s contract, compiler or SPA boundary without a direct Filament counterpart.
 
 | Halogen | Does |
 |---|---|
@@ -316,3 +314,9 @@ These features use Halogen-specific APIs or contracts.
 | The [tenant isolation kit](../testing/tenancy.md) | `assert_tenant_isolation` checks that no request reaches another tenant's records |
 | [Saved views](../tables/saved-views.md), the [activity log](../resources/activity-log.md), [discussions](../realtime/discussions.md), [collaborative rich text](../realtime/collaborative-editing.md) | Built in, each over a model that `halogen:install` writes |
 | The [MCP server](../integrations/mcp-server.md), [HTTP API](../integrations/http-api.md) and [assistant](../integrations/assistant.md) | The same resources, under the same policies, for AI clients and scripts |
+
+## See also
+
+- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
+- Reference: [Testing helpers and assertions](../testing/reference.md)

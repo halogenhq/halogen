@@ -1,21 +1,20 @@
 ---
 title: Set up tests
-description: Configure an isolated database for each test, import the testing preludes and send requests as each role.
+description: Configure isolated databases, contract checks and authenticated requests for panel tests.
 type: how-to
 related:
-  - testing/smoke-tests
-  - testing/resources
-  - testing/reference
-  - testing/browser-tests
+  - testing/index
+  - concepts/type-safety
+  - concepts/writes
 prerequisites:
-  - testing
+  - testing/set-up
 ---
 
-Set up feature tests that send panel requests as each role in your application, each against a database of its own.
-
-Before you start: [Install Halogen](../getting-started/installation.md) and register your panel.
+Build feature tests with one database per test and users whose roles match your policies. [Install Halogen](../getting-started/installation.md) before configuring the test application.
 
 ## Import the preludes
+
+Import the framework and Halogen preludes together. `app.halogen()` selects the registered `Admin` panel; resource helpers return a framework request. Authenticate with `acting_as`, await it, then use `assert_halogen()` to inspect the page.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -38,19 +37,11 @@ async fn the_team_opens_the_orders(app: Application) -> laravel::Result<()> {
 }
 ```
 
-Halogen's helpers ship in `halogen::testing`, so they need no dependency of their own. Import its prelude beside the framework's testing prelude.
-
-`app.halogen()` returns a `TestPanel` for the default `Admin` panel at the path it registered. Its resource helpers return the framework's `TestRequest`: authenticate it with `acting_as`, then await it. `assert_halogen()` reads the response's page, checks its props and gives you Halogen's assertions on it. The [prelude reference](reference.md#the-prelude) lists what the prelude imports; the renderer's contract check is imported on its own.
-
 ## Check every page against the contract
 
-Halogen's contract describes everything that passes between the server and the panel's renderer. With the `contract-checks` feature, every answer that a test reads through Halogen's assertions is validated against it:
+Enable `contract-checks` in development dependencies, using the same Halogen version as your application. The installer includes this setting. Full visits, flash, validation errors and endpoint JSON are checked against `contract/v1`; a failure identifies the test, JSON pointer and violated rule.
 
-- the page that `assert_halogen()` reads, with its props, its validation errors and its flash;
-- the JSON that the global search and the form state helpers read;
-- the JSON of the panel's other endpoints that [`AssertsHalogenJson`](reference.md#json-answers) reads: a select's options and option form, an upload's token, and the `422` of a request that sends JSON.
-
-`halogen:install` enables the feature in your dev-dependencies, beside Halogen in your dependencies:
+Use `assert_halogen_partial_reload()` when sending partial-reload headers yourself. It validates the supplied props without requiring omitted shared props. `reload_only` and `widget_data` perform their own reload checks. The validator stays out of release builds when enabled only for tests.
 
 ```toml {title="Cargo.toml"}
 [dependencies]
@@ -60,13 +51,11 @@ halogen = "0.2"
 halogen = { version = "0.2", features = ["contract-checks"] }
 ```
 
-An answer that differs from the contract fails its test with the test's name, what the answer is, the JSON pointer of each difference and the contract's rule that it breaks, such as ``at `/panel/brandName`: null is not of type "string"``. The feature adds the `jsonschema` crate to your tests alone, and the application's build stays as it is.
-
-`assert_halogen()` reads the response to a full visit, which carries every prop the page has, the shared ones included. A partial reload carries only the props it asks for, so read the response to a request that you send with the `X-Inertia-Partial-Component` and `X-Inertia-Partial-Data` headers with `assert_halogen_partial_reload()`, which checks each prop that the reload carries against the page's definition. A page's own `reload_only(..)` and a widget's `widget_data::<W>()` send their reloads themselves and check them over the page they reload.
-
 ## Give each test its own database
 
-Configure `app::testing::create()` in `src/testing.rs`, which `#[laravel::test]` calls to build each test's application:
+`#[laravel::test]` creates the application through `app::testing::create()`. Configure `refresh_database()` so each test runs migrations in a separate database. The connection comes from `.env.testing` or `.env`; its user needs database-creation rights.
+
+A fixed URL makes links repeatable. The memory stores isolate sessions and cache, four bcrypt rounds reduce login work, and the synchronous queue completes jobs during requests unless a fake intercepts them. Run `cargo test` from the application crate.
 
 ```rust,standalone_crate {title="src/testing.rs"}
 # use app::*;
@@ -96,19 +85,13 @@ pub fn configure() -> ApplicationBuilder {
 # fn main() {}
 ```
 
-`refresh_database()` builds a database of its own from your migrations for each test. It reads the connection from `.env.testing` or `.env`, and the database user needs permission to create databases. Since no two tests share a database, they run in parallel without seeing each other's records.
-
-A fixed `APP_URL` makes URL assertions repeatable, four bcrypt rounds keep logins fast, and the `sync` queue runs queued work during the request unless a fake takes it. The framework's [database testing setup](https://laravel.com/rust/docs/0.x/testing#refreshing-the-database) describes the connection.
-
-Run your application's tests from its crate:
-
 ```shell
 cargo test
 ```
 
 ## Make a user of each role
 
-Give the user factory a state for each role. Shop's default user is an admin, and `staff()` makes a member of staff:
+Create records through factories and specify the values your assertions depend on. Shop creates admins by default; `staff()` selects staff. Omit `acting_as` to send a guest request.
 
 ```rust,no_run,test_harness {title="tests/customers.rs"}
 use app::admin::resources::CustomerResource;
@@ -143,21 +126,13 @@ async fn staff_keep_the_customers_that_admins_delete(
 }
 ```
 
-Make the records a test needs with [model factories](https://laravel.com/rust/docs/0.x/factories), and set the values that its assertions read. A request without `acting_as` is a guest's; [account tests](accounts.md#test-what-a-guest-reaches) cover what a guest reaches.
-
 ## Pass the second factor and the tenant
 
-Give the request the context that your panel requires before you send it:
-
-- For [multi-factor authentication](../users-and-access/mfa.md), add `with_multi_factor_challenge_passed(&user)` after `acting_as`. Authentication alone doesn't pass the challenge.
-- For [tenancy](../tenancy/index.md), use `app.halogen().tenant(&store)` and create the user's membership in that store. [Tenant isolation tests](tenancy.md) check the boundaries.
-- For [another panel](../panels/multiple-panels.md), call `panel::<Warehouse>()` before its request helpers.
-
-Put the authentication and session setup that several tests repeat in your test crate's support module.
+Authentication alone does not complete MFA. Add `with_multi_factor_challenge_passed(&user)` when testing a protected feature rather than the challenge. Select `tenant(&store)` after creating membership, or `panel::<Warehouse>()` for another panel. Keep repeated session setup in test support.
 
 ## Start from the generated tests
 
-The generators write tests under `tests/`, beside the application code they exercise:
+Use generated tests as a starting point, then add policy-denied roles and application-specific assertions. Factories are required by the generated resource and action tests; generators warn when they cannot find one. Custom pages and components need tests through their supplying pages and browser controls.
 
 | Command | Test file and purpose |
 |---|---|
@@ -167,15 +142,12 @@ The generators write tests under `tests/`, beside the application code they exer
 | `make:halogen-page` | `<page>_page.rs`: open the page and, with `--form`, submit its form |
 | `make:halogen-plugin` | `<plugin>_plugin.rs`: [check the plugin's contract](extensions.md#check-a-plugin) |
 
-The resource and action tests use the user and record factories, and their generators warn when a model they need has no factory. Custom pages and `make:halogen-component` write no tests: test their props through the page that supplies them, and their rendering in a [browser](browser-tests.md).
-
 ## Put each test where its feature lives
 
-Group tests by what the application does. Keep the orders list, its fields and its shipping actions together in `tests/orders.rs`. Test the roles, filters and writes that your configuration chooses; Halogen's own suite covers the pagination, submission and serialization that every panel shares.
+Keep order lists, shipping actions and their policy decisions together in `tests/orders.rs`. Test your configuration and domain rules. The framework suites cover shared submission, pagination and serialization machinery.
 
 ## See also
 
-- Guide: [Smoke-test every resource](smoke-tests.md)
-- Guide: [Test resource pages and writes](resources.md)
-- Reference: [`halogen::testing`](reference.md)
-- Laravel for Rust: [Testing](https://laravel.com/rust/docs/0.x/testing)
+- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
+- Reference: [Testing helpers and assertions](../testing/reference.md)

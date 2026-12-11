@@ -1,22 +1,20 @@
 ---
 title: Test resource pages and writes
-description: Open resource pages, create and save records, check validation and stale saves, and test nested resources and relation managers.
+description: Visit resource pages and verify writes, validation, conflicts, relationships and nested records.
 type: how-to
 related:
-  - testing/forms
-  - testing/tables
-  - testing/authorization
-  - testing/reference
-prerequisites:
-  - testing
+  - testing/index
+  - concepts/type-safety
   - concepts/writes
+prerequisites:
+  - testing/set-up
 ---
 
-Test a resource's pages and stored data with requests typed by its resource and model.
-
-Before you start: [Set up tests](set-up.md).
+Send requests through the registered resource and verify their effects in storage. Complete [test setup](set-up.md) first.
 
 ## Open a page
+
+Use `index`, `create`, `edit` and `show` for List, Create, Edit and View. Record helpers take route keys: order numbers, product slugs or customer IDs in Shop. Keep a panel value for repeated requests and clone it before consuming query builders. URL helpers provide `from` and redirect targets.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -57,25 +55,15 @@ async fn the_team_finds_an_order_by_its_number(app: Application) -> laravel::Res
 }
 ```
 
-`index`, `create`, `edit` and `show` open the list, create, edit and View pages. `TestPanel` builds their URLs from the registered resource. Record helpers take route keys: Shop's orders use their numbers and its customers use their IDs.
-
-Keep a panel value to send several requests. Query builders such as `search` consume that value, so clone it before building a separate query. [Table tests](tables.md) cover searches, sorts and filters.
-
-Use `index_url`, `create_url`, `show_url` and `edit_url` for redirect assertions and the request's `from` URL.
-
 ## Assert on a page
 
-`assert_halogen()` returns an `AssertableHalogenPage`. Its `component` assertion supports pages embedded in the renderer bundle; the framework's `assert_inertia().component` expects a page file in the host application.
+`assert_halogen()` understands bundled page components and returns `AssertableHalogenPage`. With `contract-checks`, props are validated against the neutral JSON Schema contract. Core’s TypeScript types are generated from that contract; Rust’s types are checked against it.
 
-For Halogen page components, it also checks props against `halogen::schema::props`, including unexpected keys. These Rust types generate the renderer's TypeScript types, so a changed server prop fails page tests as well as frontend type checks.
-
-Call `resource::<OrderResource>()` to check the resource and type subsequent column assertions. Fields, filters and infolist entries use names because they can represent [extra inputs](../forms/extra-inputs.md) or related values such as `customer__name`.
-
-Mix Halogen assertions with `equals`, `has`, `has_count` and `missing`. Read a field's schema with `form_field(name)`, or request deferred props with `reload_only(&["…"])`. The [assertion reference](reference.md#assertions-on-a-page) lists the available checks.
+Select `resource::<R>()` before typed column assertions. Use names for fields, filters and related entries. Combine Halogen assertions with `equals`, `has`, `has_count` and `missing`; fetch deferred props with `reload_only`.
 
 ## Read a failure
 
-An assertion failure shows the response status and error or toast message, the component and URL, the failed expectation, and the page props:
+Failure reports include status, error or toast, component, URL and the expectation. Large shared translation, panel and head props are omitted. Missing-component assertions list available names. Follow redirects before asserting on a destination page.
 
 ```text
 403 Forbidden: Only an admin changes the catalog.
@@ -91,9 +79,11 @@ props, without translations, panel, head:
 }
 ```
 
-The report omits the shared `translations`, `panel` and `head` props. Missing-field, column, entry, action and widget assertions list what the page contains. A redirect contains no page: use `follow_redirects()` before asserting on the destination.
-
 ## Create, save and delete a record
+
+`store` and `update` take model-typed `FormData`; deletion runs through `DeleteAction`. Read storage after each write. Updates preserve omitted values; creates use form defaults and reject missing required input. Use raw helpers for malformed JSON.
+
+Ordinary saves redirect to Edit, with configured redirects or policy access choosing another destination. `_another` requests another create; `_section` saves a section. `autosave` suppresses the success toast.
 
 ```rust,no_run,test_harness {title="tests/customers.rs"}
 use app::admin::resources::CustomerResource;
@@ -143,15 +133,9 @@ async fn an_admin_adds_renames_and_deletes_a_customer(
 }
 ```
 
-`store` creates a record; `update` saves one. Both accept `FormData` typed by the model's columns. Run a deletion through the built-in `DeleteAction`.
-
-A create and an update ordinarily lead to the edit page. [Redirect configuration](../resources/edit-page.md) can select another destination; users unable to update land on the View page if allowed, otherwise the list. A deletion sent from a list URL returns to it with its query intact.
-
-`FormData::set` accepts the field's writable type: booleans, decimals, text, plaintext for a password hash, and a value or `None` for optional columns. On update, omitted fields keep their values. On create, form defaults fill omissions; required fields without values fail validation. Use `store_raw` or `update_raw` with JSON to test malformed input that the typed builder rejects.
-
-Set special submission modes before the helper: `query([("_another", 1)])` for **Create & create another**, or `query([("_section", 1)])` for a [section's save](../layouts/section-and-fieldset.md). `autosave::<R>(key, input)` sends an [autosave](../forms/drafts-and-autosave.md) without a success toast.
-
 ## Save from a simple resource's modal
+
+The same create and edit helpers open the simple resource’s List page with `create=1` or `edit=<key>`. Inspect `modal` after opening it, save through the ordinary helper and follow the list redirect. Check validation while the modal remains open.
 
 ```rust,no_run,test_harness {title="tests/categories.rs"}
 use app::admin::resources::CategoryResource;
@@ -199,9 +183,9 @@ async fn an_admin_renames_a_category_in_the_lists_modal(
 }
 ```
 
-A [simple resource](../resources/simple-resources.md) opens create and edit forms over its list. Its URL helpers return `?create=1` and `?edit={key}`; the edit modal's values and version live in `recordModal.record`. Successful saves return to the list. A separate `/admin/categories/{key}/edit` route does not exist and returns `404`.
-
 ## Check validation errors
+
+For JSON writes, use `assert_halogen_invalid(&["field"])` to validate the error response against the contract. For redirected form writes, carry cookies into the destination visit and check its error bag. Send valid values for unrelated required fields so the test isolates its intended rule.
 
 ```rust,no_run,test_harness {title="tests/customers.rs"}
 use app::admin::resources::CustomerResource;
@@ -246,17 +230,13 @@ async fn a_customer_needs_an_email_address(app: Application) -> laravel::Result<
 }
 ```
 
-JSON submissions return `422` with field errors, checked by `assert_invalid`. Call `submitted_from(page)` after setting the body to submit as an Inertia form instead. Validation then redirects to the form with an error bag. Carry the response cookies into the next visit to inspect it with `assert_has_form_errors`.
-
-Text [normalization](../forms/transforming-values.md) runs before validation, so whitespace alone fails `required`. Missing or out-of-scope relationship records fail on the relationship field. After a successful save, `assert_has_no_form_errors()` checks the destination page.
-
 ## Assert on the save's toast
 
-Follow a write's redirect, or visit its destination with `with_cookies_from(&response)`, to read flashed notifications in their sent order. Creates and updates use titles such as "Customer created" and "Customer saved", include the record title in the body, and offer **View** when permitted. A deletion reports "Deleted.".
-
-`assert_notified(status, title)` matches a toast by status and title. `assert_notification(notification)` compares the complete `halogen::Notification`, including body, icon and actions; panel links are absolute URLs. `assert_not_notified()` checks that no toast was sent, including a validation failure.
+Follow the save’s redirect or carry its cookies into a visit, then call `assert_notified(Status::Success, title)`. Notifications are flashed as the `toasts` array. Check the stored record alongside the message.
 
 ## Catch a stale save
+
+Read the Edit page’s `record.version`, change the record through another write, then submit the earlier version. Assert the conflict and verify that the stale request overwrote nothing. Version checks also apply to autosaves and versioned actions.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -298,11 +278,9 @@ async fn a_save_over_a_newer_order_writes_nothing(
 }
 ```
 
-Send `record.version` back through `FormData::version` to test [stale-save protection](../resources/stale-saves.md). If the record has changed, the save writes nothing and flashes its current values under `conflict.theirs`. A simple resource uses `recordModal.record.version` and returns to its list. Section saves and autosaves have the same conflict behavior without a toast.
-
 ## Test the View page
 
-Shop's orders have an infolist with `number` and `shipped_at`, as described in [View pages](../resources/view-page.md):
+Use `show::<R>(key)`, inspect `Halogen/Resources/View` and assert infolist entries or the read-only form. Check related values and lazy entries separately, including denied access and records outside the scope.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -330,33 +308,21 @@ async fn the_view_page_reads_the_order(app: Application) -> laravel::Result<()> 
 }
 ```
 
-Infolist assertions use the entry's column name, related name such as `customer__name`, or explicit state name. `assert_infolist_entry_hidden` checks operation-based hiding of an entry or its layout. Fetch lazy entries with `reload_only(&["lazyEntries.<section>"])` before asserting on their state.
-
 ## Test the trash
 
-On a [soft-deleting resource](../resources/soft-deletes.md), run `DeleteAction` and check that the default list omits the record. Its pages remain available for restoration.
-
-With `TrashedFilter::new()`, `filter_named("trashed", true)` includes active and deleted records; `false` includes only deleted records. Check the rows by route key. Then run `RestoreAction` and verify the record returns to the default list, or `ForceDeleteAction` and verify its edit page returns `404`. Exercise both permitted and denied roles.
+Soft-deleted records disappear from ordinary lists. Apply the trash filter and exercise `RestoreAction` and `ForceDeleteAction` under permitted and denied roles. Verify storage as well as the resulting page.
 
 ## Test a relation manager
 
-Select a manager with `relation_manager::<R, M>(key)`, using the owner's route key. Shop's items use `relation_manager::<OrderResource, ItemsRelationManager>(&order.number)`.
-
-The returned `TestRelationManager` provides:
-
-- `page()` and `prop()` for the owner's edit tab or the manager's [relation page](../resources/relation-managers.md) and its table prop;
-- `search`, `sort`, `filter` and `query` for table state under the relation's name, using the related model's columns;
-- `store`, `edit`, `update` and `view` for related-record modals, with the related model's `FormData`;
-- `call_action` and `call_bulk_action` for row and toolbar actions;
-- `link::<A>(keys)`, `linkable::<A>(search)` and `options(field, search)` for attaching, associating and relationship choices.
-
-View requests authorize against the owner's View page; the other requests use its edit access. Records outside the manager and managers hidden by `is_visible` return `404`.
+Select the owner record with `relation_manager::<R, M>(key)` and send the manager’s list, form or action requests. Its related resource’s scope and policy apply. Exercise forged keys from another owner and check that writes cannot cross the relationship.
 
 ## Test a nested resource
 
-Call `under::<Parent>(key)` before a [nested resource's](../resources/nested-resources.md) helpers. Requests then address records under that parent. A child belonging to another parent returns `404` from its pages and actions; a save sent from the list redirects there with a danger toast and writes nothing.
+Use `under::<OrderResource>(&order.number)` before the nested resource helpers. Parent context shapes URLs and limits records. Test another parent’s key as well as a valid child, and check the nested pages’ navigation.
 
 ## Open a create page with values
+
+Build typed create URLs inside the panel’s `scope` so panel and tenant context resolve. Visit the resulting URL and inspect the initial form values. URL input is still subject to normal authorization and save validation.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -385,11 +351,8 @@ async fn an_order_taken_from_a_customer_starts_with_them(
 }
 ```
 
-Build [`create_url_with`](../resources/linking.md) inside `scope` so the URL uses the selected panel and tenant. Name the user model with `app.halogen::<User>()` when no resource request can infer it. The resulting create page carries starting values in each field's `default`, and relationship labels in `optionLabels`.
-
 ## See also
 
-- Guide: [Test forms](forms.md)
-- Guide: [Test authorization](authorization.md)
-- Reference: [`halogen::testing`](reference.md)
-- Concept: [The life of a write](../concepts/writes.md)
+- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
+- Reference: [Testing helpers and assertions](../testing/reference.md)

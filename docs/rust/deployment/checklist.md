@@ -1,15 +1,16 @@
 ---
 title: Production checklist
-description: Check panel access, HTTPS, workers, storage and database settings before a release takes traffic.
+description: Verify access, runtime services, files, database and browser protections before release.
 type: reference
 related:
-  - deployment/deployment
-  - deployment/doctor
-  - concepts/security
-  - reference/configuration
+  - deployment/index
+  - concepts/type-safety
+  - concepts/writes
+prerequisites:
+  - concepts/schema-and-renderers
 ---
 
-Use this checklist before a release takes traffic and whenever you change the infrastructure around a panel.
+Review each requirement before admitting traffic and after infrastructure changes. The table identifies which checks Halogen can perform and which need operational verification.
 
 ## Access
 
@@ -42,8 +43,6 @@ Use this checklist before a release takes traffic and whenever you change the in
 | Durable imports | Migrate workflow tables and `imported_rows`; schedule workflow recovery and pruning. | Inspect migrations and scheduled tasks. |
 | Shared state | Use a shared cache when running several servers. | Check `CACHE_STORE` and connection settings. |
 
-[Run queue workers, the scheduler and pruning](workers.md) provides the commands and migrations.
-
 ## Files
 
 | Check | Requirement | Verification |
@@ -52,8 +51,6 @@ Use this checklist before a release takes traffic and whenever you change the in
 | Storage access | Permit writes and deletes on the panel's files disk. | Doctor probes both operations. |
 | Durability | Give every server and worker access to the same durable files. | Inspect storage mounts or bucket configuration. |
 | Bucket policy | Keep S3 buckets used for private files inaccessible to public readers. | Inspect the policy; Halogen can't read it. |
-
-[Store uploads and files](files.md) distinguishes field storage from the panel's private working files.
 
 ## Database
 
@@ -67,8 +64,6 @@ Use this checklist before a release takes traffic and whenever you change the in
 | Feature tables | Migrate enabled notifications, personal access tokens, saved views, activity logs and discussions. | Doctor checks those stores. |
 | PostgreSQL search | Install `unaccent` and the extensions or indexes required by the selected search mode. | Inspect migrations. |
 | Projection | Keep projected page records; review any `without_projection` opt-out. | Doctor. |
-
-[Check a release with `halogen:doctor`](doctor.md) explains the findings. [Databases](../reference/databases.md) lists engine-specific requirements.
 
 ## The browser
 
@@ -90,6 +85,6 @@ Use this checklist before a release takes traffic and whenever you change the in
 
 ## See also
 
-- How-to: [Deploy a panel](deployment.md)
-- Concept: [Security](../concepts/security.md)
-- Reference: [Configuration and environment](../reference/configuration.md)
+- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
+- Reference: [Testing helpers and assertions](../testing/reference.md)
