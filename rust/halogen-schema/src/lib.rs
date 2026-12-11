@@ -207,9 +207,14 @@ pub struct Panel {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub login_url: Option<String>,
     /// Where the logo leads, and the panel's own path then sends the user, when it isn't the panel's
-    /// path: a panel without a home dashboard has no Dashboard item then.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub home_url: Option<String>,
+    /// path: a panel without a home dashboard has no Dashboard item then. `Some(None)`, in a panel that
+    /// sets one, when the user has none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub home_url: Option<Option<String>>,
     /// Whether the pages leave out their breadcrumbs.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_breadcrumbs: bool,
@@ -236,9 +241,14 @@ pub struct Panel {
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_revealable_passwords: bool,
     /// The tenant whose records the page shows, in a panel with tenants, which keys what the browser
-    /// keeps per user and heads the sidebar's tenant menu.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tenant: Option<PanelTenant>,
+    /// keeps per user and heads the sidebar's tenant menu. `Some(None)`, in a panel with tenants, on a
+    /// page that shows a guest or a user of none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub tenant: Option<Option<PanelTenant>>,
 }
 
 /// The current tenant of a panel with tenants, such as the publication whose posts the page lists.

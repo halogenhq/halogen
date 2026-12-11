@@ -3,16 +3,17 @@
 //! into its Rust type and writes back as the same JSON, so that the types and the contract describe
 //! one wire.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use halogen_schema::contract::{BASE, FILES};
+use halogen_schema::contract::{BASE, FILES, file};
 use halogen_schema::props::{
     AuthConfirmPasswordProps, AuthLoginProps, AuthMultiFactorChallengeProps,
     AuthSetUpRequiredMultiFactorAuthenticationProps, DashboardProps, PagesShowProps, ResourcesEditProps,
     ResourcesIndexProps, ResourcesRelatedProps, ResourcesViewProps, SharedProps,
 };
-use halogen_schema::{Form, Infolist, Operation, Resource, Widget};
+use halogen_schema::{Form, Infolist, Operation, OptionForm, Panel, Resource, Widget};
 use jsonschema::{Draft, Registry, Validator};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -53,6 +54,9 @@ fn problems(registry: &Registry<'static>, reference: &str, value: &Value) -> Vec
 /// How a value reads into its Rust type and writes back, or why it doesn't.
 type Read = fn(&Value) -> Result<(), String>;
 
+/// How a page's prop reads into its page props type and writes back, or why it doesn't.
+type ReadProp = fn(&str, &Value) -> Result<(), String>;
+
 /// `value` read into `T` and written back, which must give `value` again.
 fn round_trip<T: DeserializeOwned + Serialize>(value: &Value) -> Result<(), String> {
     let read: T = serde_json::from_value(value.clone()).map_err(|error| format!("doesn't read: {error}"))?;
@@ -63,6 +67,49 @@ fn round_trip<T: DeserializeOwned + Serialize>(value: &Value) -> Result<(), Stri
         true => Ok(()),
         false => Err(format!("writes back otherwise: {}", differences.join(", "))),
     }
+}
+
+/// `value`, the prop `key` of the page props `T`, read into `T` alone and written back, which must
+/// give `value` again as the prop.
+fn prop_round_trip<T: DeserializeOwned + Serialize>(key: &str, value: &Value) -> Result<(), String> {
+    let read: T = serde_json::from_value(json!({ key: value })).map_err(|error| format!("doesn't read: {error}"))?;
+    let written = serde_json::to_value(read).unwrap();
+    let mut differences = Vec::new();
+    match written.get(key) {
+        Some(written) => differ("", value, written, &mut differences),
+        None => differences.push("is dropped".to_owned()),
+    }
+    match differences.is_empty() {
+        true => Ok(()),
+        false => Err(format!("writes back otherwise: {}", differences.join(", "))),
+    }
+}
+
+/// The page props whose own prop each of a scene's props is, with its type's round trip: the list's,
+/// the edit page's, the View page's or a schema page's.
+fn scene_prop(key: &str) -> Option<(&'static str, ReadProp)> {
+    Some(match key {
+        "aiAccess" => ("PagesShowProps", prop_round_trip::<PagesShowProps>),
+        "entryUrls" => ("ResourcesViewProps", prop_round_trip::<ResourcesViewProps>),
+        "optionLabels" | "formActions" => ("ResourcesEditProps", prop_round_trip::<ResourcesEditProps>),
+        "query" | "groups" | "tabCounts" | "searchCapped" | "savedViews" => {
+            ("ResourcesIndexProps", prop_round_trip::<ResourcesIndexProps>)
+        }
+        _ => return None,
+    })
+}
+
+/// The reference to the prop `key` among the own props of the page props `page`, the last part of
+/// their `allOf`.
+fn prop_reference(page: &str, key: &str) -> String {
+    let pages: Value = serde_json::from_str(file("pages.schema.json")).unwrap();
+    let index = pages["$defs"][page]["allOf"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|part| part["properties"].get(key).is_some())
+        .unwrap_or_else(|| panic!("`{page}` has no prop `{key}`"));
+    format!("pages.schema.json#/$defs/{page}/allOf/{index}/properties/{key}")
 }
 
 /// Where `written` differs from `read`, by JSON pointer.
@@ -116,14 +163,15 @@ fn every_corpus_case_is_what_the_contract_describes_and_what_the_types_read_and_
     for (file, corpus) in json_files(&root().join("packages/conformance/corpus/v1")) {
         for case in corpus["cases"].as_array().unwrap() {
             let name = format!("{file}: {}", case["name"].as_str().unwrap_or_default());
-            let mut check = |part: &str, reference: &str, value: &Value, read: Read| {
-                for problem in problems(&registry, reference, value) {
-                    failures.push(format!("{name}: {part}{problem}"));
-                }
-                if let Err(error) = read(value) {
-                    failures.push(format!("{name}: {part} {error}"));
-                }
-            };
+            let mut check =
+                |part: &str, reference: &str, value: &Value, read: &dyn Fn(&Value) -> Result<(), String>| {
+                    for problem in problems(&registry, reference, value) {
+                        failures.push(format!("{name}: {part}{problem}"));
+                    }
+                    if let Err(error) = read(value) {
+                        failures.push(format!("{name}: {part} {error}"));
+                    }
+                };
             let parts: [(&str, &str, Read); 5] = [
                 ("form", "schema.schema.json#/$defs/Form", round_trip::<Form>),
                 ("infolist", "schema.schema.json#/$defs/Infolist", round_trip::<Infolist>),
@@ -141,7 +189,7 @@ fn every_corpus_case_is_what_the_contract_describes_and_what_the_types_read_and_
             ];
             for (part, reference, read) in parts {
                 if let Some(value) = case.get(part) {
-                    check(part, reference, value, read);
+                    check(part, reference, value, &read);
                 }
             }
             for (index, record) in case["records"].as_array().into_iter().flatten().enumerate() {
@@ -150,7 +198,7 @@ fn every_corpus_case_is_what_the_contract_describes_and_what_the_types_read_and_
                     &part,
                     "records.schema.json#/$defs/ResourceRecord",
                     record,
-                    round_trip::<Map<String, Value>>,
+                    &round_trip::<Map<String, Value>>,
                 );
             }
             for (index, widget) in case["widgets"].as_array().into_iter().flatten().enumerate() {
@@ -158,9 +206,45 @@ fn every_corpus_case_is_what_the_contract_describes_and_what_the_types_read_and_
                     &format!("widgets/{index}"),
                     "schema.schema.json#/$defs/Widget",
                     widget,
-                    round_trip::<Widget>,
+                    &round_trip::<Widget>,
                 );
             }
+            let mut unhandled = Vec::new();
+            for (key, value) in case["props"].as_object().into_iter().flatten() {
+                let part = format!("props/{key}");
+                match (key.as_str(), scene_prop(key)) {
+                    ("errors", _) => check(
+                        &part,
+                        "errors.schema.json#/$defs/ValidationErrors",
+                        value,
+                        &round_trip::<BTreeMap<String, String>>,
+                    ),
+                    // A scene's paginator is the page's records without them.
+                    ("paginator", _) => {
+                        let mut records = value.clone();
+                        records["data"] = json!([]);
+                        check(&part, "paginator.schema.json#/$defs/Records", &records, &|records| {
+                            prop_round_trip::<ResourcesIndexProps>("records", records)
+                        });
+                    }
+                    // A scene's query is what it shows over a list's first page with nothing searched,
+                    // grouped or filtered.
+                    ("query", Some((page, read))) => {
+                        let mut query = json!({ "search": null, "searchColumns": {}, "sort": [], "group": null,
+                            "page": 1, "cursor": null, "perPage": 10, "filters": {} });
+                        query
+                            .as_object_mut()
+                            .unwrap()
+                            .extend(value.as_object().unwrap().clone());
+                        check(&part, &prop_reference(page, key), &query, &|query| read(key, query));
+                    }
+                    (_, Some((page, read))) => {
+                        check(&part, &prop_reference(page, key), value, &|value| read(key, value));
+                    }
+                    (_, None) => unhandled.push(format!("{name}: {part} is no prop of a resource's pages")),
+                }
+            }
+            failures.extend(unhandled);
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
@@ -182,6 +266,8 @@ fn presence_round_trip(name: &str) -> Read {
         "ResourcesRelatedProps" => round_trip::<ResourcesRelatedProps>,
         "ResourcesViewProps" => round_trip::<ResourcesViewProps>,
         "SharedProps" => round_trip::<SharedProps>,
+        "Panel" => round_trip::<Panel>,
+        "OptionForm" => round_trip::<OptionForm>,
         // A host's custom page has no type of Halogen's: its props are the host's own.
         "HostPageProps" => |_| Ok(()),
         name => panic!("the presence cases of `{name}` have no Rust type"),

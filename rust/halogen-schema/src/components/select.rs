@@ -204,8 +204,12 @@ pub struct OptionForm {
     pub form: crate::Form,
     /// The record that the form edits, by field, without the fields that the user may not see, or
     /// none for a create.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub record: Option<serde_json::Value>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub record: Option<Option<serde_json::Value>>,
     /// The route key of the record that the form edits, which its file fields upload for, or none
     /// for a create.
     #[serde(default, skip_serializing_if = "Option::is_none")]

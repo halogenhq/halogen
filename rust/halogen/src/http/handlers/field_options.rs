@@ -206,7 +206,7 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
         resource_url: format!("{}/{}", panel.base_path(), schema.slug),
         resource: schema.slug,
         form: schema.form,
-        record: Some(record),
+        record: Some(Some(record)),
         record_key: Some(key),
         option_labels: serde_json::from_value(Value::Object(labels))?,
         file_urls: serde_json::from_value(Value::Object(urls))?,
