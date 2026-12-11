@@ -2,8 +2,11 @@ package parity
 
 import (
 	"testing"
+	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
+	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
@@ -20,9 +23,35 @@ var declarations = halogentest.Declarations{
 // The models of the declarations, with the fields their builders name.
 
 type staff struct {
-	ID       int64  `json:"id"`
-	Email    string `json:"email"`
-	Password string `json:"-"`
+	ID       int64   `json:"id"`
+	Name     string  `json:"name"`
+	Email    string  `json:"email"`
+	Phone    *string `json:"phone"`
+	Website  *string `json:"website"`
+	Password string  `json:"-"`
+}
+
+// post is a story of the magazine, which the forms' and the tables'
+// declarations build on.
+type post struct {
+	ID          int64             `json:"id"`
+	Title       string            `json:"title"`
+	Slug        string            `json:"slug"`
+	Excerpt     *string           `json:"excerpt"`
+	Status      string            `json:"status"`
+	Published   bool              `json:"published"`
+	Featured    bool              `json:"featured"`
+	Sponsored   bool              `json:"sponsored"`
+	PublishedAt *time.Time        `json:"published_at"`
+	CreatedAt   time.Time         `json:"created_at"`
+	EmbargoOn   *date.Date        `json:"embargo_on"`
+	ReadingTime *int32            `json:"reading_time"`
+	Fee         *float64          `json:"fee"`
+	Tags        db.JSON[[]string] `json:"tags"`
+	Keywords    *string           `json:"keywords"`
+	Category    *string           `json:"category"`
+	AuthorID    int64             `json:"author_id"`
+	Author      *staff            `json:"author,omitzero" model:"belongs_to"`
 }
 
 func (s staff) AuthIdentifier() string    { return "" }
