@@ -3192,9 +3192,9 @@ export type ResourcesIndexProps = SharedProps & {
      */
     records: Records;
     /**
-     * The resource, as the user may see it.
+     * The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.
      */
-    resource: Resource;
+    resource?: Resource;
     /**
      * The views of the list that the user may apply, which the panel's `saved_views` keeps: none
      * for a panel without them and for a table `without_saved_views`.
@@ -3261,9 +3261,9 @@ export type ResourcesCreateProps = SharedProps & {
      */
     optionLabels: OptionLabels;
     /**
-     * The resource, as the user may see it.
+     * The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.
      */
-    resource: Resource;
+    resource?: Resource;
     /**
      * The sub-navigation of the cluster that the resource joins.
      */
@@ -3356,9 +3356,9 @@ export type ResourcesEditProps = SharedProps & {
      */
     relationManagersCombined?: boolean;
     /**
-     * The resource, as the user may see it.
+     * The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.
      */
-    resource: Resource;
+    resource?: Resource;
     /**
      * The record's sub-navigation, the pages of the record that the user may open, or else the
      * sub-navigation of the cluster that the resource joins.
@@ -3470,9 +3470,9 @@ export type ResourcesViewProps = SharedProps & {
      */
     relationManagersCombined?: boolean;
     /**
-     * The resource, as the user may see it.
+     * The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.
      */
-    resource: Resource;
+    resource?: Resource;
     /**
      * The record's sub-navigation, the pages of the record that the user may open, or else the
      * sub-navigation of the cluster that the resource joins.
@@ -3507,9 +3507,9 @@ export type ResourcesRelatedProps = SharedProps & {
      */
     relation: RelationManagerTab;
     /**
-     * The owner record's resource, as the user may see it.
+     * The owner record's resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.
      */
-    resource: Resource;
+    resource?: Resource;
     /**
      * The owner record's sub-navigation: the pages of the record that the user may open.
      */

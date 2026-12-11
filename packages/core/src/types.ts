@@ -34,6 +34,12 @@ export type LayoutProps<Node = unknown> = {
 };
 
 // Every page's props are the shared ones and its own, so the shared props stand for any page's as Inertia's `PageProps`.
+/**
+ * A page's props as the browser holds them. Inertia keeps a once prop, such as a resource page's `resource`, from the
+ * visit that sent it, so the page has it though a later visit, which the contract describes, leaves it out.
+ */
+export type WithOnceProps<P, K extends keyof P> = P & { [Key in K]-?: NonNullable<P[Key]> };
+
 declare module '@inertiajs/core' {
     export interface InertiaConfig {
         flashDataType: Flash;

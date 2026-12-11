@@ -2317,7 +2317,7 @@
                             ]
                         },
                         "resource": {
-                            "description": "The resource, as the user may see it.",
+                            "description": "The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.",
                             "allOf": [
                                 {
                                     "$ref": "./schema.schema.json#/$defs/Resource"
@@ -2333,7 +2333,6 @@
                         }
                     },
                     "required": [
-                        "resource",
                         "optionLabels",
                         "formActions",
                         "headerActions",
@@ -2483,7 +2482,7 @@
                             "type": "boolean"
                         },
                         "resource": {
-                            "description": "The resource, as the user may see it.",
+                            "description": "The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.",
                             "allOf": [
                                 {
                                     "$ref": "./schema.schema.json#/$defs/Resource"
@@ -2505,7 +2504,6 @@
                         }
                     },
                     "required": [
-                        "resource",
                         "record",
                         "optionLabels",
                         "fileUrls",
@@ -2705,7 +2703,7 @@
                             ]
                         },
                         "resource": {
-                            "description": "The resource, as the user may see it.",
+                            "description": "The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.",
                             "allOf": [
                                 {
                                     "$ref": "./schema.schema.json#/$defs/Resource"
@@ -2755,7 +2753,6 @@
                         "^widget:.+$": true
                     },
                     "required": [
-                        "resource",
                         "records",
                         "can",
                         "query",
@@ -2815,7 +2812,7 @@
                             ]
                         },
                         "resource": {
-                            "description": "The owner record's resource, as the user may see it.",
+                            "description": "The owner record's resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.",
                             "allOf": [
                                 {
                                     "$ref": "./schema.schema.json#/$defs/Resource"
@@ -2841,7 +2838,6 @@
                         }
                     },
                     "required": [
-                        "resource",
                         "record",
                         "relation",
                         "title",
@@ -3026,7 +3022,7 @@
                             "type": "boolean"
                         },
                         "resource": {
-                            "description": "The resource, as the user may see it.",
+                            "description": "The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out.",
                             "allOf": [
                                 {
                                     "$ref": "./schema.schema.json#/$defs/Resource"
@@ -3048,7 +3044,6 @@
                         }
                     },
                     "required": [
-                        "resource",
                         "record",
                         "entryUrls",
                         "headerActions",
