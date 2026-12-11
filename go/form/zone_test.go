@@ -50,3 +50,56 @@ func TestAPickerWithoutAZoneBoundsItsDaysInTheRequestsZone(t *testing.T) {
 		t.Error("outside a request, the bounds aren't UTC's days")
 	}
 }
+
+func TestAPickerWithoutAZoneChecksItsDisabledDaysAndStepsInTheRequestsZone(t *testing.T) {
+	fifth, err := date.Parse("2026-03-05")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hanoi, err := i18n.LoadZone("Asia/Ho_Chi_Minh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	newYork, err := i18n.LoadZone("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	passes := func(ctx context.Context, configure func(*form.DateTimePicker) *form.DateTimePicker, instant time.Time) bool {
+		t.Helper()
+		bound, err := bindForm(t, func(s *story) *form.Form { return form.New(configure(form.NewDateTimePicker(&s.PublishedAt))) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, rule := range bound.Inputs[0].RulesOn(halogen.OperationCreate, false) {
+			if rule.Validate(ctx, validation.Field{Path: "published_at", Value: instant, Present: true}) != nil {
+				return false
+			}
+		}
+		return true
+	}
+	inHanoi, inNewYork := i18n.WithTimezone(context.Background(), hanoi), i18n.WithTimezone(context.Background(), newYork)
+	disabled := func(picker *form.DateTimePicker) *form.DateTimePicker { return picker.DisabledDates(fifth) }
+	stepped := func(picker *form.DateTimePicker) *form.DateTimePicker { return picker.HoursStep(6) }
+	dateOnly := func(picker *form.DateTimePicker) *form.DateTimePicker {
+		return picker.DisabledDates(fifth).WithoutTime()
+	}
+
+	// 18:00 UTC on the 4th is 01:00 on the 5th in Hanoi, and 18:00 UTC on
+	// the 5th is the 6th there.
+	early, late := time.Date(2026, 3, 4, 18, 0, 0, 0, time.UTC), time.Date(2026, 3, 5, 18, 0, 0, 0, time.UTC)
+	if passes(inHanoi, disabled, early) || !passes(inHanoi, disabled, late) {
+		t.Error("the disabled day isn't Hanoi's")
+	}
+	if !passes(context.Background(), disabled, early) || passes(context.Background(), disabled, late) {
+		t.Error("outside a request, the disabled day isn't UTC's")
+	}
+	// 23:00 UTC is 06:00 in Hanoi.
+	if passes(inHanoi, stepped, early) || !passes(inHanoi, stepped, time.Date(2026, 3, 4, 23, 0, 0, 0, time.UTC)) {
+		t.Error("the hours' steps aren't Hanoi's hours")
+	}
+	// A date that a picker without its time writes is midnight UTC, the
+	// evening before in New York.
+	if passes(inNewYork, dateOnly, time.Date(2026, 3, 5, 0, 0, 0, 0, time.UTC)) {
+		t.Error("a date's disabled day shifts with the request's time zone")
+	}
+}

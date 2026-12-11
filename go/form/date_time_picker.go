@@ -226,11 +226,16 @@ func (d *DateTimePicker) bind(probe *bind.Probe) (schema.Component, []bind.Input
 	if d.wallTime && (calendar || d.timezone != "") {
 		return schema.Component{}, nil, fmt.Errorf("the %s picker shows a wall time, which no time zone shifts: drop Timezone, and keep WithoutTimezone for an instant column", column.Column)
 	}
-	zone := time.UTC
-	if d.timezone != "" {
+	// An instant shows in the picker's time zone, or else in the request's,
+	// and a date or a wall time in none.
+	var zone *time.Location
+	switch {
+	case d.timezone != "":
 		if location, err := time.LoadLocation(d.timezone); err == nil {
 			zone = location
 		}
+	case calendar || d.wallTime || d.withoutTime:
+		zone = time.UTC
 	}
 	own := []validation.Rule{rule.DateTime}
 	switch {

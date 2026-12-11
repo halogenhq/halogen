@@ -8,6 +8,8 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/validation"
+
+	"halogenhq.dev/halogen/i18n"
 )
 
 // wallLayouts are the layouts of a wall time on the wire, a date and a time
@@ -101,15 +103,16 @@ func (s steps) showsSeconds(withoutSeconds bool) bool {
 	return !s.isSet() && !withoutSeconds
 }
 
-// onSteps is the rule that a picker's time falls on its steps, in zone.
+// onSteps is the rule that a picker's time falls on its steps, in zone, or
+// else in the request's time zone.
 type onSteps struct {
 	steps steps
 	zone  *time.Location
 }
 
 // Validate fails on a time off a step, naming the first unit off it.
-func (r onSteps) Validate(_ context.Context, field validation.Field) error {
-	at, ok := momentOf(field.Value, r.zone)
+func (r onSteps) Validate(ctx context.Context, field validation.Field) error {
+	at, ok := momentOf(field.Value, zoneOf(ctx, r.zone))
 	if !ok || !at.hasTime {
 		return nil
 	}
@@ -167,15 +170,16 @@ func (r dateBound) Validate(_ context.Context, field validation.Field) error {
 }
 
 // unavailable is the rule that a picker's date is none of its disabled
-// dates, its date being an instant's in zone.
+// dates, its date being an instant's in zone, or else in the request's time
+// zone.
 type unavailable struct {
 	days []date.Date
 	zone *time.Location
 }
 
 // Validate fails on a disabled date.
-func (r unavailable) Validate(_ context.Context, field validation.Field) error {
-	at, ok := momentOf(field.Value, r.zone)
+func (r unavailable) Validate(ctx context.Context, field validation.Field) error {
+	at, ok := momentOf(field.Value, zoneOf(ctx, r.zone))
 	if !ok || !at.hasDay {
 		return nil
 	}
@@ -190,4 +194,14 @@ func (r unavailable) Validate(_ context.Context, field validation.Field) error {
 	}
 
 	return nil
+}
+
+// zoneOf returns zone, or the time zone of the request on ctx, which the
+// panel's Timezone or TimezoneFunc chose, when zone is nil.
+func zoneOf(ctx context.Context, zone *time.Location) *time.Location {
+	if zone == nil {
+		return i18n.Timezone(ctx)
+	}
+
+	return zone
 }
