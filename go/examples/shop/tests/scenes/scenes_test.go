@@ -23,6 +23,7 @@ import (
 	keyvalue "shop/docs/forms/key-value/admin"
 	slider "shop/docs/forms/slider/admin"
 	"shop/models"
+	"shop/policies"
 )
 
 // previews is the directory of Rust Shop's scenes, read where it lives.
@@ -126,6 +127,12 @@ func read(t *testing.T, path string, value any) {
 func customer(build func(c *models.Customer) *form.Form) func() resource {
 	return func() resource {
 		return halogen.NewResource[models.Customer, models.User]().
+			Policy(halogen.Policy[models.Customer, models.User]{
+				ViewAny: policies.ViewAnyCustomers,
+				Create:  policies.CreateCustomer,
+				Update:  policies.UpdateCustomer,
+				Delete:  policies.DeleteCustomer,
+			}).
 			Form(build).
 			Table(func(c *models.Customer) *table.Table { return table.New(table.NewTextColumn(&c.Name)) })
 	}
@@ -135,6 +142,12 @@ func customer(build func(c *models.Customer) *form.Form) func() resource {
 func product(build func(p *models.Product) *form.Form) func() resource {
 	return func() resource {
 		return halogen.NewResource[models.Product, models.User]().
+			Policy(halogen.Policy[models.Product, models.User]{
+				ViewAny: policies.ViewAnyProducts,
+				Create:  policies.CreateProduct,
+				Update:  policies.UpdateProduct,
+				Delete:  policies.DeleteProduct,
+			}).
 			Form(build).
 			Table(func(p *models.Product) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
 	}

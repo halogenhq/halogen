@@ -1,6 +1,7 @@
 package parity
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -72,7 +73,10 @@ type HTTPLogEntry struct {
 // resourceNames is a resource whose slug and labels derive from its model's
 // name by the contract's naming rule.
 func resourceNames(t testing.TB) []any {
+	everyone := func() auth.Ability[staff] { return func(context.Context, *staff) error { return nil } }
+	each := func(*HTTPLogEntry) auth.Ability[staff] { return everyone() }
 	resource := halogen.NewResource[HTTPLogEntry, staff]().
+		Policy(halogen.Policy[HTTPLogEntry, staff]{ViewAny: everyone, Create: everyone, Update: each, Delete: each}).
 		Table(func(p *HTTPLogEntry) *table.Table {
 			return table.New(table.NewTextColumn(&p.Path))
 		})

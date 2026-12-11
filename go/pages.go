@@ -155,7 +155,7 @@ func (pg *resourcePages[U]) store(r *web.Request) *web.Response {
 		})
 	}
 	var record any
-	err = pg.panel.transaction(r, func(r *web.Request) error {
+	err = pg.transaction(r, func(r *web.Request) error {
 		record, err = writes.Store(r)
 		return err
 	})
@@ -286,7 +286,7 @@ func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 	if _, ok := precognitionOf(r); ok {
 		return validateOnly(r, writes, func(r *web.Request) error { return writes.Update(r, record) })
 	}
-	err = pg.panel.transaction(r, func(r *web.Request) error { return writes.Update(r, record) })
+	err = pg.transaction(r, func(r *web.Request) error { return writes.Update(r, record) })
 	if conflict, ok := errors.AsType[*ConflictError](err); ok {
 		inertia.Flash(r, "conflict", conflict.Conflict)
 		return web.Back()
@@ -316,7 +316,7 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := pg.panel.transaction(r, func(r *web.Request) error { return writes.Delete(r, record) }); err != nil {
+	if err := pg.transaction(r, func(r *web.Request) error { return writes.Delete(r, record) }); err != nil {
 		return web.Fail(err)
 	}
 	NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Send(r)
@@ -359,9 +359,13 @@ func (pg *resourcePages[U]) failed(r *web.Request, err error) *web.Response {
 }
 
 // transaction runs write in a database transaction in a panel with database
-// transactions, or else as it is.
-func (p *Panel[U]) transaction(r *web.Request, write func(r *web.Request) error) error {
-	if !p.databaseTransactions {
+// transactions, unless the resource opts out of them, or else as it is.
+func (pg *resourcePages[U]) transaction(r *web.Request, write func(r *web.Request) error) error {
+	transactions := pg.panel.databaseTransactions
+	if resource, ok := pg.resource.(interface{ databaseTransactions(panel bool) bool }); ok {
+		transactions = resource.databaseTransactions(transactions)
+	}
+	if !transactions {
 		return write(r)
 	}
 

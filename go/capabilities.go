@@ -100,10 +100,15 @@ type ResourceWrites interface {
 	// Update validates the request's input and writes the form's fields that
 	// the edit page writes to record. A save from a version of the record
 	// that another save overtook writes nothing and fails with a
-	// *ConflictError.
+	// *ConflictError, and a save of a locked form fails with a 409 and the
+	// reason.
 	Update(r *web.Request, record any) error
 	// Delete deletes record.
 	Delete(ctx context.Context, record any) error
+	// FormLocked returns why record's form is locked for the user on ctx,
+	// which the edit page shows above its read-only fields, or "" when it
+	// isn't.
+	FormLocked(ctx context.Context, record any) (string, error)
 }
 
 // ResourceAuthorization is what the logged-in user may do with a resource,

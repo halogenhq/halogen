@@ -60,6 +60,12 @@ func NewProbe[M any]() (*Probe, *M) {
 	return &Probe{value: reflect.ValueOf(model), fields: db.Fields(reflect.TypeFor[M]())}, model
 }
 
+// ProbeOf returns a probe whose fields are record's, so that a pointer into
+// record resolves to its column.
+func ProbeOf[M any](record *M) *Probe {
+	return &Probe{value: reflect.ValueOf(record), fields: db.Fields(reflect.TypeFor[M]())}
+}
+
 // Model returns the name of the probe's model type, as a boot error names it.
 func (p *Probe) Model() string {
 	return p.value.Elem().Type().Name()

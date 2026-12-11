@@ -103,6 +103,11 @@ type Input struct {
 	// Link, when set, makes the field write a belongs-to-many relationship's
 	// join rows in place of a column.
 	Link *Link
+	// TreeNode, when set, makes a tree select of the form's own model leave
+	// the record being edited out: it reads the record whose key is key, as
+	// [TreeNode] returns it, so that a save refuses a parent that is the
+	// record or sits under it.
+	TreeNode func(ctx context.Context, key any) (parent any, found bool, err error)
 }
 
 // Link is a belongs-to-many relationship whose related records a field

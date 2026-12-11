@@ -14,7 +14,7 @@ It is a nested module that uses the module in this repository (`replace halogenh
 | `database/migrations` | Every table of the Rust edition, in its order and with its indexes: the domain's tables, the framework's sessions, cache, queue and workflow tables, Halogen's activity log, notifications, saved views, imported rows, collaborative drafts and discussions, and the search indexes on each engine |
 | `database/seeders` | The seed: the Rust edition's rows in its order, with dates at fixed offsets from the day it runs |
 | `admin` | The admin panel at `/admin`, with each title's pages under its slug, such as `/admin/forge`, its Vietnamese messages in `admin/lang/halogen/vi.json`, the same file as the Rust edition's, and the posts, the sections and the tags |
-| `tests` | The test client on the seed, with the fixed application key that the seed's encrypted columns decrypt under; the HTTP cases' runner in `tests/conformance`; and the feature tests by area, in `tests/panel`, `tests/posts` and `tests/taxonomy` |
+| `tests` | The test client on the seed, with the fixed application key that the seed's encrypted columns decrypt under; the HTTP cases' runner in `tests/conformance`; the smoke tests of the resources in `tests/smoke`; and the feature tests by area, in `tests/panel`, `tests/posts`, `tests/taxonomy` and `tests/audience` |
 
 ## Logins
 
@@ -49,11 +49,13 @@ go vet ./...
 go test ./...
 ```
 
-The tests run on SQLite in memory, or on PostgreSQL when `DATABASE_URL` names a database. Each test gets a database of its own on The Forge's seed, which `laraveltest.SeedOnce` seeds once beside `RefreshDatabase`.
+The tests run on SQLite in memory, or on PostgreSQL when `DATABASE_URL` names a database. Each test gets a database of its own on The Forge's seed, which `laraveltest.SeedOnce` seeds once beside `RefreshDatabase`. The Anvil has sections and tags with The Forge's slugs, so a test that reads one by its slug names its title too.
 
 The conformance runner in `tests/conformance` sends every case of `conformance/http` outside `smoke/` through `halogentest`'s runner, to the host of the application's URL, as a browser on the panel sends them. It acts as the seeded staff member who first took the case's persona (`halogentest.ActAsFirst`) and checks every page against the contract. `tests/conformance/known-missing.json` lists each case that the Go edition doesn't pass yet, with the phase that makes it pass. The runner skips a listed case while it fails, fails a listed case that passes, and fails every other case that doesn't pass.
 
-The feature tests sit in the area where their feature lives: `tests/panel` reads the panel in each staff member's language and time zone, and checks that the Vietnamese messages word every message of Halogen's; `tests/posts` reads the post form's layout, its defaults and rules and its tags, as a contributor and as an editor or an admin, and saves posts with their tags: the write events that name the tags, a save that the post's hooks refuse, which links nothing, and two saves from one version that change only the tags; and `tests/taxonomy` creates sections whose names the top-level ones keep to themselves, with their accents. Two of the saves run on a panel that `tests/posts` adds beside the admin panel, without the panel's transactions and with a post's `updated_at` as its version, as a hostile configuration and a race need.
+The smoke tests in `tests/smoke` walk the posts, the sections and the tags with `halogentest.AssertResourceSmoke` under The Forge, the editor's default title: every sort, filter and tab of the list, the pages or the modals, a save, a delete and a create, as the editor, who runs them. Each refuses the staff what the policies deny them: the moderator and the viewer list the posts but write none, and the contributor and the viewer reach neither the sections nor the tags.
+
+The feature tests sit in the area where their feature lives: `tests/panel` reads the panel in each staff member's language and time zone, and checks that the Vietnamese messages word every message of Halogen's; `tests/posts` reads the post form's layout, its defaults and rules and its tags, as a contributor and as an editor or an admin, and saves posts with their tags: the write events that name the tags, a save that the post's hooks refuse, which links nothing, and two saves from one version that change only the tags; `tests/taxonomy` creates sections whose names the top-level ones keep to themselves, with their accents, and moves sections in their tree, which refuses a section under itself at any depth; and `tests/audience` saves an issue whose send races the save, which finds the issue locked once it holds its row. Two of the saves run on a panel that `tests/posts` adds beside the admin panel, without the panel's transactions and with a post's `updated_at` as its version, and the raced save on a panel of contested issues that `tests/audience` adds, as a hostile configuration and a race need.
 
 ## Coverage map
 
@@ -74,27 +76,31 @@ The feature tests sit in the area where their feature lives: `tests/panel` reads
 |---|---|---|
 | A panel that every staff member enters, with its login, logout and login throttle | `admin/panel.go`, `policies.ViewPanel` | The magazine's whole staff work in it |
 | The user's name with their role, such as "An Pham (Author)" | `admin/panel.go` (`UserNameFunc`), `models.Role`'s `Label` | A screenshot of the user menu tells a section editor from a writer |
-| Policies by `Role` | `policies` | A persona is a role, never an address |
+| Policies by `Role`, each holding every ability its resource's pages need | `policies` | A persona is a role, never an address, and no operation is open because its ability was left out |
 | `Translations("vi", ..)`, embedded from `admin/lang/halogen/vi.json`, and `LocaleFunc` | The panel; `tests/panel` | The newsroom is in Hanoi: the panel speaks the staff member's `locale`, or else the first language of a guest's `Accept-Language`, through `language.ParseAcceptLanguage`, and a Vietnamese persona reads no English of Halogen's |
 | The request's locale as its formatting locale (`panel.formattingLocale`), which every number, amount and date of the renderer takes | The post form's fee, which a staff member whose locale is `vi` reads as "2.500.000 ₫" and an English one as "₫2,500,000"; `tests/panel` | A fee is typed and read as the staff member's language writes it |
 | `Timezone("Asia/Ho_Chi_Minh")`, `TimezoneFunc` | The panel, and Dung Hoang's `Europe/Berlin`; `tests/panel` | The posts' dates and the publication date's picker read in Hanoi time from any browser, while the board member in Berlin reads them in his own zone |
 | `DatabaseTransactions()` | The panel; `tests/posts` | Every write commits with its hooks, its tags and its events, or not at all |
 | Tenants: each title's pages under its slug, the titles a staff member works for, every title for an admin, and the first title they joined as the one the panel opens | `admin/panel.go`, `models.User`'s `Tenants`, `CanAccessTenant` and `DefaultTenant` | The publisher runs two titles, and a writer for one never reaches the other |
 | Records owned by their title | `admin/posts.go`, `admin/categories.go`, `admin/tags.go` (`TenantOwnershipRelationship` on `publication_id`) | Each title has its own posts, sections and tags |
-| Simple resources, created and edited in the list's modal | `admin/tags.go`, `admin/categories.go` | A tag is a name and its hashtag, and a section is a name, its slug and its accent, so neither needs a page of its own |
+| Simple resources, created and edited in the list's modal | `admin/tags.go`, `admin/categories.go` | A tag is a name and its hashtag, and a section is a name, its slug, its parent and its accent, so neither needs a page of its own |
+| A record title attribute (`RecordTitleAttribute`) | the sections' and the tags' names | Editors call a section or a tag by its name, so its card and its messages do too |
 | Unique fields, unique within the title | the tag's name and handle, the section's slug | Two tags with one name, or two sections at one URL, would confuse the title's website, and another title may use the same words |
 | A unique rule over the rows that a callback keeps, with its own message (`UniqueWhere`, `ValidationMessage(form.RuleKindUnique, ..)`) | the section's name, unique among the top-level sections; `tests/taxonomy` | News › Releases and Events › Releases share a name, and two top-level sections may not |
 | A field derived from another, with its own rules | the tag's handle, from its name in lowercase, `alpha_num`; the section's slug, from its name, with its pattern and `NotOneOf` the website's reserved paths; the post's SEO title, a copy of its headline until edited | Editors paste the handle as a hashtag, the slug is the section's URL, and the SEO title follows the headline unless an editor writes one for search engines |
 | Live validation over Precognition (`LiveValidation`), and a precognitive request that validates the fields its `Precognition-Validate-Only` names and writes nothing | the section's slug; the case `precognition/validate-only` | A taken slug shows its error as the editor leaves the field, through one request that writes nothing, before the name is typed |
+| A tree select of the record's own model that leaves the record out (`NewTreeSelect`, `IgnoreRecord`), and the save's check, with the tree's rows locked, that refuses the record and any record under it | the section's parent; `tests/taxonomy` | Sections nest, and a section under itself, however deep, would close a loop out of the tree that two editors moving sections at once could otherwise make |
 | `ColorPicker`, `Swatches` | the section's accent; `tests/taxonomy` | The section's accent on the website, picked from the theme's palette or typed, and refused unless it is a hex color |
 | A copyable column with a prefix | the tags' handle, `#` | Editors copy the hashtag into a social post |
 | A count column, sortable by the count (`NewCountTextColumn`, with `PostsCount` tagged `model:"count"`) | the tags' and the sections' Posts | An editor sees which topics and sections hold the most posts, and which sit empty |
 | The posts' query scope | `admin/posts.go` (`QueryFunc`) | A writer reaches only their own posts, and anyone else's post is a 404 to them |
 | Hooks after a create and a save (`AfterCreate`, `AfterSave`), whose refusal rolls the write back | the post's `uniqueSlug`; `tests/posts` | The post's model hooks derive its slug from its headline as they write, so only the saved post tells whether another post of the title has the address |
+| A form locked for a reason (`FormLockedFunc`), checked again on the record that the save reads with its row locked | the contested issues of `tests/audience`, a race fixture, until the issues resource places it | A send that races a save finds the issue locked before the save writes over a sent issue |
 | A default sort of two levels (`DefaultSortBy`, `NewSort`) | the posts, by stage, then the newest published | An editor reads the list in the workflow's stages, the latest first within each |
 | Version tokens and the conflict flash | `admin/posts.go` (`Version` on `lock_version`) | An editor and a writer co-edit a post, and neither overwrites the other's save |
 | A ternary filter and a multiple select filter | the posts' published and stage filters | Editors list the drafts, or what is live |
 | The posts' list, by key, headline, slug, stage and dates | `admin/posts.go` | The list cases sort, search and page it |
+| The smoke test of a resource (`halogentest.AssertResourceSmoke`) | `tests/smoke`: the posts, run by an editor, whose writes a moderator and a viewer are refused, and the sections and the tags, run by an editor and refused to a contributor and a viewer | Each resource that the staff run from its own pages is walked through by the `Role` that runs it, and kept from the `Role`s that its policy keeps out |
 
 ### The post form
 
@@ -137,10 +143,18 @@ These are what the Rust edition's panel has and the Go edition doesn't place yet
 - **The post's cover and its licence** (`FileUpload`, and `Checkbox.Accepted` while a cover is set): `admin/posts.go`, T70.13.
 - **The post's created date and word count as entries in its form**: `admin/posts.go`, T70.15.
 - **Publish now beside the Publishing heading** (a section's header actions): `admin/posts.go`, T70.9.
-- **The section's parent** (`NewTreeSelect` without the section itself and those under it, with the server's ancestry check under row locks): `admin/categories.go`, T70.5.
+- **The posts' record title attribute** (`RecordTitleAttribute` on the headline): `admin/posts.go`, with T70.45's setter, at G3's merge.
+- **A published post without a date that goes out at once** (`MutateBeforeCreate`, `MutateBeforeSave`, `FormData`): `admin/posts.go`, with T70.45's hooks, at G3's merge.
+- **A post that opens with its reading time estimated from its word count** (`MutateBeforeFill`): `admin/posts.go`, with the post's content, T70.14.
+- **A deleted post's licensed cover leaving the private disk** (`AfterDelete`): `admin/posts.go`, with the cover, T70.13.
+- **A staff member's posts handed over before the staff member goes** (`BeforeDelete`): the staff resource, with its wave of P70.
+- **A sent issue's locked form** (`FormLockedFunc`, and an edit page with no Save while it holds): the issues resource, with its wave of P70, which takes the place of `tests/audience`'s race fixture.
 - **A live field that the server fills** (`AfterStateUpdated`, a meetup's capacity from its venue): the meetups resource, T70.42.
 - **A field's default computed for the user** (`DefaultFunc`, an issue's send time on the next Monday morning): the issues resource, T70.42.
-- **A resource that opts out of the panel's transactions** (the subscribers, whose `after_create` sends the double opt-in mail, which mustn't wait on a transaction): the subscribers resource, with T70.45's opt-out.
+- **A resource that opts out of the panel's transactions** (`WithoutDatabaseTransactions`: the subscribers, whose `AfterCreate` sends the double opt-in mail, which mustn't wait on a transaction): the subscribers resource, with its wave of P70.
+- **The smoke tests of the resources to come**: `tests/smoke`, each resource with its wave of P70.
 - **The comments, staff, venues, meetups, subscribers, issues, settings and redirects resources**, with their policies: their waves of P70.
 - **The seed's media files** (avatars, the logo, covers, venue photos, slides): the rows name their paths, and the files come with uploads, T70.13.
 - **The AI tables and Bao Le's forgotten access token** (`halogen_oauth_*`, `halogen_access_tokens`): P54 and P55, after 1.0.
+
+The Rust edition places no rules that depend on the user and the record, since every rule of the magazine holds for everyone, and neither does this one: a resource's `RulesFunc` is covered by the module's own tests.

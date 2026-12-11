@@ -23,8 +23,10 @@ const treeOptionsLimit = 1000
 type TreeSelect struct {
 	field[*TreeSelect]
 
-	expanded bool
-	source   func(probe *bind.Probe, column bind.Field) (selectSource, error)
+	expanded     bool
+	ignoreRecord bool
+	source       func(probe *bind.Probe, column bind.Field, ignoreRecord bool) (selectSource, error)
+	node         func() (func(ctx context.Context, key any) (any, bool, error), error)
 }
 
 // NewTreeSelect returns a choice of a record of the model that relation, a
@@ -41,7 +43,7 @@ type TreeSelect struct {
 func NewTreeSelect[V, R any](field *V, relation **R, titleColumn, parentColumn string) *TreeSelect {
 	t := &TreeSelect{}
 	t.field = newField(t, field)
-	t.source = func(probe *bind.Probe, column bind.Field) (selectSource, error) {
+	t.source = func(probe *bind.Probe, column bind.Field, ignoreRecord bool) (selectSource, error) {
 		found, err := probe.Relation(relation)
 		if err != nil {
 			return selectSource{}, err
@@ -53,19 +55,35 @@ func NewTreeSelect[V, R any](field *V, relation **R, titleColumn, parentColumn s
 		if err != nil {
 			return selectSource{}, err
 		}
-		options, err := treeOptions[R](titleColumn, parentColumn)
+		options, err := treeOptions[R](titleColumn, parentColumn, ignoreRecord)
 		if err != nil {
 			return selectSource{}, err
 		}
+		relationship := &schema.Relationship{TitleAttribute: titleColumn, Preload: new(true)}
+		if ignoreRecord {
+			relationship.IgnoreRecord = new(true)
+		}
 
 		return selectSource{
-			relationship: &schema.Relationship{TitleAttribute: titleColumn, Preload: new(true)},
+			relationship: relationship,
 			related:      reflect.TypeFor[R](),
 			exists:       model.Exists[R](),
 			options:      options,
 			labels:       records.Labels,
 		}, nil
 	}
+	t.node = func() (func(ctx context.Context, key any) (any, bool, error), error) {
+		return bind.TreeNode[R](parentColumn)
+	}
+
+	return t
+}
+
+// IgnoreRecord leaves the record being edited out of the options, and
+// refuses a save that puts it under itself or under a record below it, as
+// a section can't sit inside itself.
+func (t *TreeSelect) IgnoreRecord() *TreeSelect {
+	t.ignoreRecord = true
 
 	return t
 }
@@ -84,9 +102,15 @@ func (t *TreeSelect) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 		return schema.Component{}, nil, err
 	}
 	var problems []error
-	source, err := t.source(probe, column)
+	source, err := t.source(probe, column, t.ignoreRecord)
 	if err != nil {
 		problems = append(problems, err)
+	}
+	var node func(ctx context.Context, key any) (any, bool, error)
+	if t.ignoreRecord {
+		if node, err = t.node(); err != nil {
+			problems = append(problems, err)
+		}
 	}
 	resolved, err := t.resolve(probe)
 	if err != nil {
@@ -102,6 +126,7 @@ func (t *TreeSelect) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	input.Exists = source.exists
 	input.Options = source.options
 	input.OptionLabels = source.labels
+	input.TreeNode = node
 	component, err := schema.ComponentOf(schema.BuiltinComponent{TreeSelect: tree})
 
 	return component, []bind.Input{input}, err
@@ -109,8 +134,9 @@ func (t *TreeSelect) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 
 // treeOptions returns how the options of a tree of R's records are found:
 // each record shown by its titleColumn, under the record whose key its
-// parentColumn holds, in the title's order.
-func treeOptions[R any](titleColumn, parentColumn string) (func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error), error) {
+// parentColumn holds, in the title's order, without the record being
+// edited when ignoreRecord.
+func treeOptions[R any](titleColumn, parentColumn string, ignoreRecord bool) (func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error), error) {
 	t := reflect.TypeFor[R]()
 	key, err := model.KeyField(t)
 	if err != nil {
@@ -137,6 +163,12 @@ func treeOptions[R any](titleColumn, parentColumn string) (func(ctx context.Cont
 		found, err := bind.OrderBy(ctx, b, titleColumn, false).Limit(treeOptionsLimit).Get(ctx)
 		if err != nil {
 			return nil, err
+		}
+		if ignoreRecord && query.Record != "" {
+			found = slices.DeleteFunc(found, func(record R) bool {
+				key, err := model.RouteKey(&record, "")
+				return err == nil && fmt.Sprint(key) == query.Record
+			})
 		}
 		options := make([]schema.SelectOption, len(found))
 		keys := make([]string, len(found))

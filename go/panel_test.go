@@ -40,6 +40,14 @@ func everyone() auth.Ability[user] {
 	return func(context.Context, *user) error { return nil }
 }
 
+// open lets every user do everything with the records of M.
+func open[M any]() halogen.Policy[M, user] {
+	all := func() auth.Ability[user] { return everyone() }
+	each := func(*M) auth.Ability[user] { return everyone() }
+
+	return halogen.Policy[M, user]{ViewAny: all, Create: all, Update: each, Delete: each}
+}
+
 // boot returns the error that an application with panel fails to start with.
 func boot(t *testing.T, panel *halogen.Panel[user]) string {
 	t.Helper()
@@ -54,6 +62,7 @@ func boot(t *testing.T, panel *halogen.Panel[user]) string {
 func TestAPanelRefusesEveryFieldThatIsntAColumnAtOnce(t *testing.T) {
 	outside := ""
 	posts := halogen.NewResource[post, user]().
+		Policy(open[post]()).
 		Form(func(p *post) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Title).UniqueWhere(func(query *model.Builder[user]) *model.Builder[user] { return query }),
@@ -84,7 +93,7 @@ func TestAPanelRefusesEveryFieldThatIsntAColumnAtOnce(t *testing.T) {
 
 func TestAPanelRefusesTwoResourcesWithOneSlug(t *testing.T) {
 	posts := func() *halogen.Resource[post, user] {
-		return halogen.NewResource[post, user]().Table(func(p *post) *table.Table {
+		return halogen.NewResource[post, user]().Policy(open[post]()).Table(func(p *post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Title))
 		})
 	}
@@ -102,7 +111,7 @@ type publication struct {
 }
 
 func TestAPanelWithTenantsRefusesUsersOfNoTenantAndAResourceThatNoTenantOwns(t *testing.T) {
-	posts := halogen.NewResource[post, user]().Table(func(p *post) *table.Table {
+	posts := halogen.NewResource[post, user]().Policy(open[post]()).Table(func(p *post) *table.Table {
 		return table.New(table.NewTextColumn(&p.Title))
 	})
 
@@ -118,7 +127,7 @@ func TestAPanelWithTenantsRefusesUsersOfNoTenantAndAResourceThatNoTenantOwns(t *
 }
 
 func TestAPanelRefusesAResourceWithNoTableOrAnIDThatIsntKebabCase(t *testing.T) {
-	posts := halogen.NewResource[post, user]().Slug("Blog_Posts")
+	posts := halogen.NewResource[post, user]().Policy(open[post]()).Slug("Blog_Posts")
 
 	message := boot(t, halogen.NewPanel("Admin", everyone()).Resources(posts))
 	for _, want := range []string{

@@ -7,9 +7,11 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
@@ -39,7 +41,7 @@ func entries(t *testing.T, policy halogen.Policy[entry, user]) *halogen.Resource
 }
 
 func TestARecordsKeyPastJavaScriptsIntegersReachesThePageAsItsRouteKey(t *testing.T) {
-	resource := entries(t, halogen.Policy[entry, user]{})
+	resource := entries(t, open[entry]())
 	// Two adjacent keys, which a JavaScript number can't tell apart.
 	for _, id := range []int64{9007199254740992, 9007199254740993} {
 		record := &entry{ID: id, Title: "Ledger"}
@@ -69,7 +71,9 @@ func TestAResourceAnswersWithThePolicysOwnDenial(t *testing.T) {
 	hidden := func(*entry) auth.Ability[user] {
 		return func(context.Context, *user) error { return auth.DenyAsNotFound() }
 	}
-	resource := entries(t, halogen.Policy[entry, user]{Update: hidden, Delete: hidden})
+	policy := open[entry]()
+	policy.Update, policy.Delete = hidden, hidden
+	resource := entries(t, policy)
 	ctx := auth.WithUser(context.Background(), &user{ID: 1})
 
 	// A policy without View lets a user view the records they may update.
@@ -94,6 +98,7 @@ type draft struct {
 func drafts(t *testing.T) *halogen.Resource[draft, user] {
 	t.Helper()
 	resource := halogen.NewResource[draft, user]().
+		Policy(open[draft]()).
 		Table(func(d *draft) *table.Table {
 			return table.New(table.NewTextColumn(&d.Title).Sortable()).
 				DefaultSort(&d.Stage, table.SortDirectionDesc).
@@ -156,5 +161,71 @@ func TestAListTakesItsFiltersDefaultsUntilTheQuerySetsOne(t *testing.T) {
 	// The tab alone sets no filter, so the defaults hold.
 	if got := list(resource, "filter[tab]=nowhere").Filters; got["featured"].Value != "1" || got["tab"].Value != "all" {
 		t.Errorf("a list on an unknown tab has the filters %+v, not the defaults on the first tab", got)
+	}
+}
+
+func TestAResourceRefusesAPolicyThatLeavesOutAnAbility(t *testing.T) {
+	policy := open[entry]()
+	policy.Create, policy.Delete = nil, nil
+	err := halogen.NewResource[entry, user]().
+		Policy(policy).
+		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
+		Boot()
+	if err == nil || !strings.Contains(err.Error(), "its policy leaves out Create and Delete") {
+		t.Errorf("a policy without Create and Delete boots with %v", err)
+	}
+}
+
+func TestAResourceRefusesRulesOfAColumnThatNoFieldWritesAndATitleOutsideTheModel(t *testing.T) {
+	outside := ""
+	err := halogen.NewResource[entry, user]().
+		Policy(open[entry]()).
+		Form(func(e *entry) *form.Form { return form.New(form.NewTextInput(&e.Title)) }).
+		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
+		RecordTitleAttribute(func(*entry) *string { return &outside }).
+		RulesFunc(func(e *entry) *int64 { return &e.ID }, func(context.Context, *entry) ([]validation.Rule, error) { return nil, nil }).
+		Boot()
+	for _, want := range []string{
+		"its record title attribute: a string isn't a column of entry",
+		"its RulesFunc checks the id column, which no field of its form writes",
+	} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the boot error doesn't say %q:\n%v", want, err)
+		}
+	}
+}
+
+func TestAFillHookChangesTheEditPageAndNotTheRecord(t *testing.T) {
+	resource := halogen.NewResource[entry, user]().
+		Policy(open[entry]()).
+		Form(func(e *entry) *form.Form { return form.New(form.NewTextInput(&e.Title)) }).
+		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
+		RecordTitleAttribute(func(e *entry) *string { return &e.Title }).
+		MutateBeforeFill(func(_ context.Context, data *halogen.FormData[entry], record *entry) error {
+			filled := data.Record()
+			data.Set(&filled.Title, strings.ToUpper(record.Title))
+			return nil
+		})
+	if err := resource.Boot(); err != nil {
+		t.Fatal(err)
+	}
+	declared, err := resource.Declared(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if declared.RecordTitleAttribute == nil || *declared.RecordTitleAttribute != "title" {
+		t.Errorf("the resource names its records by %v, not their title", declared.RecordTitleAttribute)
+	}
+
+	record := &entry{ID: 4, Title: "Ledger"}
+	attributes, err := resource.Attributes(t.Context(), record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(attributes["title"]); got != `"LEDGER"` {
+		t.Errorf("the edit page starts the title at %s, not as the hook fills it", got)
+	}
+	if record.Title != "Ledger" {
+		t.Errorf("the hook changed the record's title to %q", record.Title)
 	}
 }
