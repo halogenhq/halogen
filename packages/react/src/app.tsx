@@ -69,7 +69,7 @@ const hostLayout =
         const own = layout?.(props) ?? { title: props.title, maxContentWidth: props.maxContentWidth };
         const server = props.headerActions?.length ? (
             <Suspense>
-                <PageHeaderActions actions={props.headerActions} />
+                <PageHeaderActions actions={props.headerActions} states={props.actionStates ?? {}} />
             </Suspense>
         ) : undefined;
         return {

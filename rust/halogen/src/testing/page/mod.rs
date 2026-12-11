@@ -337,6 +337,25 @@ impl<R> AssertableHalogenPage<R> {
         self.page.prop(list).map(action_names).unwrap_or_default()
     }
 
+    /// What the action `A` of a page's header is for the user, from the page's `actionStates`.
+    #[track_caller]
+    fn page_action_state<A: ActionName>(&self) -> &Value {
+        let shown = self.page_actions();
+        if !shown.contains(&A::NAME) {
+            self.fail(format!(
+                "expected the page's header to show the action `{}`, but it shows {shown:?}",
+                A::NAME
+            ));
+        }
+        match self.page.prop(&format!("actionStates.{}", A::NAME)) {
+            Some(state) => state,
+            None => self.fail(format!(
+                "expected the page's action `{}` to have a state, but it has none",
+                A::NAME
+            )),
+        }
+    }
+
     /// The action `A` as the page's table or header lists it.
     #[track_caller]
     fn action<A: ActionName>(&self) -> &Value {

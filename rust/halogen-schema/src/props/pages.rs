@@ -16,6 +16,10 @@ pub struct DashboardProps {
     /// The props that every page shares.
     #[serde(flatten)]
     pub shared: SharedProps,
+    /// What each action in the page's header is for the user, by name: the header hides an action
+    /// without a state, and shows a disabled one with its tooltip.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action_states: Option<BTreeMap<String, RecordActionState>>,
     /// The dashboard, with the widgets and header actions that the user may see.
     #[serde(
         default,
@@ -82,6 +86,10 @@ pub struct PagesShowProps {
     /// The page, with its form as the user may see it and the header actions they may run.
     #[serde(default)]
     pub page: Page,
+    /// What each action in the page's header is for the user, by name: the header hides an action
+    /// without a state, and shows a disabled one with its tooltip.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action_states: Option<BTreeMap<String, RecordActionState>>,
     /// The data that the page's `mount` gives its form, with only the form's fields and its entries'
     /// states, or none when it mounts nothing.
     #[serde(

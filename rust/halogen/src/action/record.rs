@@ -153,7 +153,8 @@ impl<R: ModelResource> RecordAction<R> {
         let label = definition.trigger_label();
         let mut schema = definition.to_schema(A::NAME);
         schema.modal_content = record_modal.content_schema();
-        schema.has_record_modal = fill.is_some() || record_modal.is_set();
+        // The modal loads its footer actions' states on its record, which hide or disable them.
+        schema.has_record_modal = fill.is_some() || record_modal.is_set() || !footers.is_empty();
         schema.extra_footer_actions = footers.iter().map(|footer| footer.action.schema.clone()).collect();
         schema.modal_width = width.or_else(|| schema.default_modal_width());
         schema.selected_records_field = selected_records.map(str::to_owned);
@@ -289,7 +290,9 @@ impl<R: ModelResource> RecordAction<R> {
 
     /// What the action's modal shows of `record` to `user`, starting from `fill` when it is given, or
     /// else from the action's own [`fill`](ActionDefinition::fill_with) (see [`Actions::modal`]). The
-    /// fill's values are those its fields show, without the fields that `user` may not see.
+    /// fill's values are those its fields show, without the fields that `user` may not see, and its
+    /// footer actions' states are those that `record` offers `user`: a footer action without one is
+    /// hidden.
     pub(super) async fn modal(
         &self,
         user: &R::User,
@@ -316,6 +319,16 @@ impl<R: ModelResource> RecordAction<R> {
             modal.fill = Some(values);
         }
         self.record_modal.apply(&mut modal, user, record, attributes).await?;
+        let footers = runner.footers();
+        if !footers.is_empty() {
+            let mut states = std::collections::BTreeMap::new();
+            for footer in footers {
+                if let Some(state) = footer.record_state(user, record).await? {
+                    states.insert(footer.name().to_owned(), state);
+                }
+            }
+            modal.footer_actions = Some(states);
+        }
         Ok(modal)
     }
 

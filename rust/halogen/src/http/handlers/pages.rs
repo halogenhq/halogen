@@ -63,6 +63,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         None => None,
     };
     let places_ai_access = crate::form::places_ai_access(&form);
+    let page_header = page.actions().header_for(&user).await?;
     let schema = schema::Page {
         title,
         subheading: P::subheading(&user, mounted.as_ref()),
@@ -70,7 +71,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         has_submit: P::HAS_SUBMIT && submit_denial.is_none(),
         submit_label: P::submit_label(&user, mounted.as_ref()),
         submit_denial,
-        header_actions: page.actions().to_schema_for(&user).await?,
+        header_actions: page_header.actions,
         ..page.schema()
     };
     let (record, file_urls, entry_urls) = match mounted {
@@ -104,6 +105,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         .chain(footer_data)
         .collect::<Props>()
         .with("page", schema)
+        .with("actionStates", page_header.states)
         .with("record", record)
         .with("fileUrls", file_urls)
         .with("entryUrls", entry_urls)

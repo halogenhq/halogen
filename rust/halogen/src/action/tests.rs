@@ -774,6 +774,18 @@ fn a_modal_that_depends_on_its_record_says_so_and_offers_its_footer_actions() {
 }
 
 #[test]
+fn a_modal_gives_what_each_footer_action_is_on_the_record() {
+    let draft = opened("rename", "draft", None).unwrap();
+    assert_eq!(
+        serde_json::to_value(draft.footer_actions).unwrap(),
+        json!({ "duplicate": {} })
+    );
+    // Duplicate's `authorize` refuses a sealed note, which hides it from the modal.
+    let sealed = opened("rename", "sealed", None).unwrap();
+    assert_eq!(serde_json::to_value(sealed.footer_actions).unwrap(), json!({}));
+}
+
+#[test]
 fn a_modal_opens_with_its_fill_and_heading_for_the_record() {
     let modal = opened("rename", "draft", None).unwrap();
     assert_eq!(modal.fill, Some(input(json!({ "note": "draft" }))));

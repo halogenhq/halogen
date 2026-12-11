@@ -15,6 +15,7 @@ import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { alignmentOf, ModalIcon, modalText } from '@/components/actions/action-modal-header';
 import { body, runOptimistic, runUrl, type RunOptions } from '@/components/actions/action-runner';
+import { DisabledTrigger } from '@/components/actions/action-trigger';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
 import { FormRenderer } from '@/components/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
@@ -46,6 +47,7 @@ import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';
+import { toast } from '@/lib/toast';
 
 export type ActionModalProps = {
     action: Action;
@@ -389,6 +391,8 @@ function ActionForm(props: ActionFormProps) {
     useEffect(onShown, []);
 
     const openFooter = (footerAction: Action, trigger: HTMLElement) => {
+        const denial = loaded.modal?.footerActions?.[footerAction.name]?.authorizationNotification;
+        if (denial) return void toast({ status: 'danger', title: denial });
         const input = store.submitted;
         const opened = () => {
             setStacked({ action: footerAction, input, trigger });
@@ -418,21 +422,49 @@ function ActionForm(props: ActionFormProps) {
             {label}
         </SubmitButton>
     );
-    const footerControl = (footerAction: Action) => (
-        <Button
-            key={footerAction.name}
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={(event) => openFooter(footerAction, event.currentTarget)}
-        >
-            <ActionIcon action={footerAction} />
-            {actionLabel(footerAction, t)}
-        </Button>
+    // A record's modal says what each footer action is on the record: one without a state is hidden, a disabled one tells
+    // why, and a denied one toasts its denial. Any other modal shows them all, and the server authorizes each run.
+    const footerStates = loaded.modal?.footerActions;
+    const footerActions = (action.extraFooterActions ?? []).filter(
+        (footerAction) => !footerStates || footerStates[footerAction.name],
     );
+    const disabledReason = (footerAction: Action) => {
+        const state = footerStates?.[footerAction.name];
+        return state?.disabled ? (state.tooltip ?? footerAction.tooltip ?? '') : undefined;
+    };
+    const footerControl = (footerAction: Action) => {
+        const content = (
+            <>
+                <ActionIcon action={footerAction} />
+                {actionLabel(footerAction, t)}
+            </>
+        );
+        const reason = disabledReason(footerAction);
+        if (reason !== undefined) {
+            return (
+                <DisabledTrigger
+                    key={footerAction.name}
+                    button={{ type: 'button', variant: 'outline' }}
+                    content={content}
+                    reason={reason}
+                />
+            );
+        }
+        return (
+            <Button
+                key={footerAction.name}
+                type="button"
+                variant="outline"
+                disabled={busy || loaded.loading}
+                onClick={(event) => openFooter(footerAction, event.currentTarget)}
+            >
+                {content}
+            </Button>
+        );
+    };
     const run = (label?: string) => (
         <>
-            {action.extraFooterActions?.map(footerControl)}
+            {footerActions.map(footerControl)}
             {submitControl(label)}
         </>
     );
@@ -448,11 +480,14 @@ function ActionForm(props: ActionFormProps) {
                 </DropdownMenuItem>
             ),
         },
-        ...(action.extraFooterActions ?? []).map((footerAction) => ({
+        ...footerActions.map((footerAction) => ({
             key: footerAction.name,
             control: footerControl(footerAction),
             menuItem: (
-                <DropdownMenuItem disabled={busy} onClick={(event) => openFooter(footerAction, event.currentTarget)}>
+                <DropdownMenuItem
+                    disabled={busy || loaded.loading || disabledReason(footerAction) !== undefined}
+                    onClick={(event) => openFooter(footerAction, event.currentTarget)}
+                >
                     <ActionIcon action={footerAction} />
                     {actionLabel(footerAction, t)}
                 </DropdownMenuItem>

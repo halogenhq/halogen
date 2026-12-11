@@ -983,14 +983,15 @@ pub async fn show<P: CustomPage, I: PanelId>(
         .downcast_ref::<RegisteredPage<P>>()
         .map_or_else(P::title, RegisteredPage::title)
         .text();
-    let header_actions = actions.to_schema_for(&user).await?;
+    let header = actions.header_for(&user).await?;
     let query = P::Query::read(&request).await?;
     Ok(inertia::render(
         P::COMPONENT,
         props! {
             title => title,
             maxContentWidth => P::MAX_CONTENT_WIDTH,
-            headerActions => header_actions,
+            headerActions => header.actions,
+            actionStates => header.states,
             props => inertia::lazy(async move || P::props(&user, query).await),
         },
     )

@@ -395,6 +395,13 @@
                     "description": "The input that the modal's fields start from, by field, in place of their defaults.",
                     "type": "object"
                 },
+                "footerActions": {
+                    "additionalProperties": {
+                        "$ref": "#/$defs/RecordActionState"
+                    },
+                    "description": "What each of the action's `extraFooterActions` is on the record for the user, by name: the\nmodal hides a footer action without a state, shows a disabled one with its tooltip, and toasts a\ndenied one's `authorizationNotification` when it is chosen.",
+                    "type": "object"
+                },
                 "heading": {
                     "description": "The heading, in place of the action's `modalHeading`.",
                     "type": "string"

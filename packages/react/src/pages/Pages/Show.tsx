@@ -141,7 +141,9 @@ Show.layout = (props: Props & SharedProps): LayoutProps => ({
         props.page.headerActions?.length || props.discussion ? (
             <>
                 {props.discussion && <DiscussionButton discussion={props.discussion} />}
-                {props.page.headerActions?.length ? <PageHeaderActions actions={props.page.headerActions} /> : null}
+                {props.page.headerActions?.length ? (
+                    <PageHeaderActions actions={props.page.headerActions} states={props.actionStates ?? {}} />
+                ) : null}
             </>
         ) : undefined,
     maxContentWidth: props.page.maxContentWidth,
