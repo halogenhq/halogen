@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"maps"
+	"net/http"
 	"reflect"
 	"slices"
 	"strconv"
@@ -41,13 +42,14 @@ func (e *ConflictError) Error() string {
 
 // Store validates the request's input against the form's fields that the
 // create page writes, and creates a record of them, with the values that
-// the fields filled on create give, under the request's tenant, between the
-// resource's create hooks. A field that the request leaves out takes its
-// default, and a column that the form doesn't write takes its field's zero
-// value, or the database's default when the model tags the field
-// db:",default", as model.Create writes a record. A create that links
-// records through a belongs-to-many field runs in a transaction, with its
-// hooks and its event, so that a link that fails creates nothing.
+// the fields filled on create give, as MutateBeforeCreate changes them,
+// under the request's tenant, between the resource's create hooks. A field
+// that the request leaves out takes its default, and a column that the form
+// doesn't write takes its field's zero value, or the database's default
+// when the model tags the field db:",default", as model.Create writes a
+// record. A create that links records through a belongs-to-many field runs
+// in a transaction, with its hooks and its event, so that a link that fails
+// creates nothing.
 func (r *Resource[M, U]) Store(req *web.Request) (any, error) {
 	if _, precognitive := precognitionOf(req); precognitive || !r.links() {
 		return r.store(req)
@@ -67,6 +69,16 @@ func (r *Resource[M, U]) store(req *web.Request) (any, error) {
 	}
 	if err := r.fillOnCreate(req, &written); err != nil {
 		return nil, err
+	}
+	if r.mutateBeforeCreate != nil {
+		data := r.formData(&written, OperationCreate)
+		if err := r.mutateBeforeCreate(req, data); err != nil {
+			return nil, err
+		}
+		if data.err != nil {
+			return nil, fmt.Errorf("halogen: the %s resource's MutateBeforeCreate: %w", r.labels.Slug, data.err)
+		}
+		written.inputs = data.written
 	}
 	if r.beforeCreate != nil {
 		if err := r.beforeCreate(req); err != nil {
@@ -110,10 +122,14 @@ func (r *Resource[M, U]) store(req *web.Request) (any, error) {
 }
 
 // Update validates the request's input against the form's fields that the
-// edit page writes, and writes them to record, between the resource's save
-// hooks. A save that carries the record's version runs in a transaction that
-// locks the record: when another save changed it since, it writes nothing
-// and fails with a *ConflictError. A save that links records through a
+// edit page writes, and writes them to record, as MutateBeforeSave changes
+// them, between the resource's save hooks. A record whose form
+// FormLockedFunc locks fails with a 409 and the reason before anything is
+// validated. A save that carries the record's version, or of a form that
+// FormLockedFunc may lock, runs in a transaction that reads the record again
+// with its row locked, and checks it again: when another save changed it
+// since, it writes nothing and fails with a *ConflictError, and when its
+// form is locked now, with the 409. A save that links records through a
 // belongs-to-many field runs in a transaction too, with its hooks and its
 // event, so that a link that fails saves nothing.
 func (r *Resource[M, U]) Update(req *web.Request, record any) error {
@@ -121,17 +137,21 @@ func (r *Resource[M, U]) Update(req *web.Request, record any) error {
 	if err != nil {
 		return err
 	}
+	if err := r.checkFormLock(req, record.(*M)); err != nil {
+		return err
+	}
 	// Validating isn't saving, so a save since the page opened is no
 	// conflict yet.
 	_, precognitive := precognitionOf(req)
 	checked := ok && !r.withoutVersionCheck && !precognitive
-	if !checked && (precognitive || !r.links()) {
+	locks := checked || r.formLocked != nil && !precognitive
+	if !locks && (precognitive || !r.links()) {
 		return r.update(req, record.(*M))
 	}
 
 	return db.Transaction(req, func(ctx context.Context) error {
 		req := req.WithContext(ctx)
-		if !checked {
+		if !locks {
 			return r.update(req, record.(*M))
 		}
 		key, err := model.RouteKey(record, r.keyColumn)
@@ -146,25 +166,30 @@ func (r *Resource[M, U]) Update(req *web.Request, record any) error {
 			return err
 		}
 		// A save that came first may have taken the record out of the user's
-		// reach.
+		// reach, or locked its form.
 		if err := r.Authorize(req, schema.RecordAbilityUpdate, &current); err != nil {
 			return err
 		}
-		theirs, err := r.editAttributes(&current)
-		if err != nil {
+		if err := r.checkFormLock(req, &current); err != nil {
 			return err
 		}
-		version, err := r.versionOf(&current, theirs)
-		if err != nil {
-			return err
-		}
-		if version.String() != sent {
-			access, err := bind.ResolveAccess(req, r.inputs)
+		if checked {
+			theirs, err := r.editAttributes(&current)
 			if err != nil {
 				return err
 			}
-			access.Hide(theirs)
-			return &ConflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
+			version, err := r.versionOf(&current, theirs)
+			if err != nil {
+				return err
+			}
+			if version.String() != sent {
+				access, err := bind.ResolveAccess(req, r.inputs)
+				if err != nil {
+					return err
+				}
+				access.Hide(theirs)
+				return &ConflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
+			}
 		}
 		*record.(*M) = current
 
@@ -172,11 +197,35 @@ func (r *Resource[M, U]) Update(req *web.Request, record any) error {
 	})
 }
 
+// checkFormLock fails with a 409 and the reason that locks record's form,
+// when FormLockedFunc locks it for the user on ctx.
+func (r *Resource[M, U]) checkFormLock(ctx context.Context, record *M) error {
+	reason, err := r.FormLocked(ctx, record)
+	if err != nil {
+		return err
+	}
+	if reason != "" {
+		return web.Errorf(http.StatusConflict, "%s", reason)
+	}
+
+	return nil
+}
+
 // update writes the form's fields to record.
 func (r *Resource[M, U]) update(req *web.Request, record *M) error {
 	written, err := r.validate(req, OperationEdit, record)
 	if err != nil {
 		return err
+	}
+	if r.mutateBeforeSave != nil {
+		data := r.formData(&written, OperationEdit)
+		if err := r.mutateBeforeSave(req, data, record); err != nil {
+			return err
+		}
+		if data.err != nil {
+			return fmt.Errorf("halogen: the %s resource's MutateBeforeSave: %w", r.labels.Slug, data.err)
+		}
+		written.inputs = data.written
 	}
 	if r.beforeSave != nil {
 		if err := r.beforeSave(req, record); err != nil {
@@ -235,17 +284,41 @@ func (r *Resource[M, U]) update(req *web.Request, record *M) error {
 // precognitive request's input is valid.
 func (r *Resource[M, U]) precognitive() {}
 
-// Delete deletes record.
+// Delete deletes record between the resource's delete hooks, with its
+// event before AfterDelete.
 func (r *Resource[M, U]) Delete(ctx context.Context, record any) error {
-	if err := model.Delete(ctx, record.(*M)); err != nil {
+	deleted := record.(*M)
+	if r.beforeDelete != nil {
+		if err := r.beforeDelete(ctx, deleted); err != nil {
+			return err
+		}
+	}
+	if err := model.Delete(ctx, deleted); err != nil {
 		return err
 	}
-	key, err := model.RouteKey(record, r.keyColumn)
+	key, err := model.RouteKey(deleted, r.keyColumn)
 	if err != nil {
 		return err
 	}
+	if err := event.Dispatch(ctx, RecordDeleted{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Actor: auth.ID(ctx)}); err != nil {
+		return err
+	}
+	if r.afterDelete != nil {
+		return r.afterDelete(ctx, deleted)
+	}
 
-	return event.Dispatch(ctx, RecordDeleted{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Actor: auth.ID(ctx)})
+	return nil
+}
+
+// formData returns written's values as the hooks that change them take
+// them, which write each column that they set of the form's fields, but a
+// belongs-to-many relationship's, whose links are the request's.
+func (r *Resource[M, U]) formData(written *written, operation Operation) *FormData[M] {
+	return newFormData(written.scratch.Interface().(*M), written.inputs, func(column string) (bind.Input, bool) {
+		input, ok := r.input(column, operation)
+
+		return input, ok && input.Link == nil
+	})
 }
 
 // written is a form's input that passed its rules: the scratch record that
@@ -400,6 +473,13 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 		}
 		if rule := r.chosen(req, field, record); rule != nil {
 			own = append(own, rule)
+		}
+		for _, extra := range r.columnRules[column] {
+			rules, err := extra(req, record)
+			if err != nil {
+				return written{}, err
+			}
+			own = append(own, rules...)
 		}
 		rules = append(rules, fieldRules{field: wire.Elem().Field(i).Addr().Interface(), rules: withMessages(own, field.Messages), label: field.Attribute})
 		if sent || operation == OperationCreate {

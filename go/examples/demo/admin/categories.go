@@ -12,18 +12,19 @@ import (
 	"demo/policies"
 )
 
-// Categories is each title's sections, found by their slugs in URLs, which
-// the list creates and edits in its modal: a list that searches and sorts
-// them by name and counts each section's posts, and the form that names
-// them and picks their accents. Sections under different parents may share
-// a name, as News › Releases and Events › Releases do, so only the
-// top-level ones need their own; the slug is the section's URL on the
-// website, which no other section holds, and the form checks it as the
-// editor leaves the field.
+// Categories is each title's sections, found by their slugs in URLs and
+// named by their names, which the list creates and edits in its modal: a
+// list that searches and sorts them by name and counts each section's
+// posts, and the form that names them and picks their accents. Sections
+// under different parents may share a name, as News › Releases and Events ›
+// Releases do, so only the top-level ones need their own; the slug is the
+// section's URL on the website, which no other section holds, and the form
+// checks it as the editor leaves the field.
 func Categories() *halogen.Resource[models.Category, models.User] {
 	return halogen.NewResource[models.Category, models.User]().
 		TenantOwnershipRelationship(func(c *models.Category) *int64 { return &c.PublicationID }).
 		Simple().
+		RecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).
 		Policy(halogen.Policy[models.Category, models.User]{
 			ViewAny: policies.ViewAnyCategories,
 			Create:  policies.CreateCategory,

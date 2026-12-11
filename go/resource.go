@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -36,8 +37,10 @@ type TableSchema interface {
 
 // Policy is what the users of type U may do with the records of a model M:
 // an ability for each of a resource's operations, as the application's
-// policies write them. An ability that a policy leaves out allows everyone
-// whom the panel lets in, but View, which falls back to Update.
+// policies write them. A resource refuses to boot with a policy that leaves
+// out ViewAny, Create, Update or Delete, so that no operation is open by
+// omission; one that its users may all do takes an ability that returns
+// nil. View may be left out: the users view the records they may update.
 type Policy[M any, U auth.Authenticatable] struct {
 	ViewAny func() auth.Ability[U]
 	Create  func() auth.Ability[U]
@@ -59,17 +62,26 @@ type Resource[M any, U auth.Authenticatable] struct {
 	labels              Labels
 	policy              Policy[M, U]
 	form                func(probe *bind.Probe, p *M) (bind.Form, error)
-	table               func(probe *bind.Probe, p *M) (bind.Table, error)
+	table               func(probe *bind.Probe, p *M, title string) (bind.Table, error)
 	query               func(query *model.Builder[M], user *U) *model.Builder[M]
 	owner               func(probe *bind.Probe, p *M) (bind.Field, error)
 	shared              bool
 	simple              bool
 	version             func(probe *bind.Probe, p *M) (bind.Field, error)
 	withoutVersionCheck bool
+	withoutTransactions bool
+	title               func(probe *bind.Probe, p *M) (bind.Field, error)
+	rules               []columnRules[M]
+	formLocked          func(ctx context.Context, record *M) (string, error)
+	mutateBeforeFill    func(ctx context.Context, data *FormData[M], record *M) error
+	mutateBeforeCreate  func(ctx context.Context, data *FormData[M]) error
+	mutateBeforeSave    func(ctx context.Context, data *FormData[M], record *M) error
 	beforeCreate        func(ctx context.Context) error
 	afterCreate         func(ctx context.Context, record *M) error
 	beforeSave          func(ctx context.Context, record *M) error
 	afterSave           func(ctx context.Context, record *M) error
+	beforeDelete        func(ctx context.Context, record *M) error
+	afterDelete         func(ctx context.Context, record *M) error
 
 	// What Boot resolves, once.
 	booted       bool
@@ -86,9 +98,18 @@ type Resource[M any, U auth.Authenticatable] struct {
 	cursor       bool
 	counts       map[string]string
 	indexColumns []string
+	titleColumn  string
+	columnRules  map[string][]func(ctx context.Context, record *M) ([]validation.Rule, error)
 	ownerField   *bind.Field
 	versionField *bind.Field
 	updatedAt    *bind.Field
+}
+
+// columnRules are the rules that a resource's RulesFunc adds to the field of
+// a column.
+type columnRules[M any] struct {
+	field func(probe *bind.Probe, p *M) (bind.Field, error)
+	rules func(ctx context.Context, record *M) ([]validation.Rule, error)
 }
 
 // NewResource returns the resource of the model M for the users of type U.
@@ -196,6 +217,110 @@ func (r *Resource[M, U]) WithoutVersionCheck() *Resource[M, U] {
 	return r
 }
 
+// WithoutDatabaseTransactions runs the resource's creates, saves and
+// deletes outside the transaction that the panel's DatabaseTransactions
+// wraps them in, such as a create whose AfterCreate sends mail that mustn't
+// wait for a commit. A write that needs a transaction of its own still runs
+// in one: a save that sends its record's version, a create or a save that
+// links records through a belongs-to-many field, and a save of a form that
+// FormLockedFunc locks.
+func (r *Resource[M, U]) WithoutDatabaseTransactions() *Resource[M, U] {
+	r.withoutTransactions = true
+
+	return r
+}
+
+// databaseTransactions reports whether the resource's writes run in a
+// transaction of their own, given panel, whether the panel's do.
+func (r *Resource[M, U]) databaseTransactions(panel bool) bool {
+	return panel && !r.withoutTransactions
+}
+
+// RecordTitleAttribute names the column that names each record in titles
+// and messages, such as a post's headline on its edit page, by a pointer
+// into p, a probe of the model, such as
+// func(p *models.Post) *string { return &p.Title }. The list and the record
+// pages send the column with each record, and a record's card shows it as
+// its title.
+func (r *Resource[M, U]) RecordTitleAttribute[V any](field func(p *M) *V) *Resource[M, U] {
+	r.title = func(probe *bind.Probe, p *M) (bind.Field, error) { return probe.Resolve(field(p)) }
+
+	return r
+}
+
+// RulesFunc adds the rules that rules returns, for the user on ctx and the
+// record being saved, nil on a create, to those of the form's field of the
+// column that field points to in p, a probe of the model, such as a post's
+// author, whom a writer may only set to themselves:
+//
+//	resource.RulesFunc(func(p *models.Post) *int64 { return &p.UserID },
+//		func(ctx context.Context, _ *models.Post) ([]validation.Rule, error) {
+//			return []validation.Rule{rule.In(auth.User[models.User](ctx).ID)}, nil
+//		})
+//
+// The resource refuses to boot on rules of a column that no field of its
+// form writes, since nothing would ever check them.
+func (r *Resource[M, U]) RulesFunc[V any](field func(p *M) *V, rules func(ctx context.Context, record *M) ([]validation.Rule, error)) *Resource[M, U] {
+	r.rules = append(r.rules, columnRules[M]{
+		field: func(probe *bind.Probe, p *M) (bind.Field, error) { return probe.Resolve(field(p)) },
+		rules: rules,
+	})
+
+	return r
+}
+
+// FormLockedFunc sets why a record's form is locked for the user on ctx,
+// which locked returns, or "" when it isn't, such as an issue that went
+// out: its edit page shows the form read-only under the reason, and a save
+// fails with a 409 and the reason before it validates anything. The save
+// reads the record again with its row locked, inside its transaction, and
+// asks again, so that a change that came between the two, such as a send
+// that races the save, locks it too.
+func (r *Resource[M, U]) FormLockedFunc(locked func(ctx context.Context, record *M) (string, error)) *Resource[M, U] {
+	r.formLocked = locked
+
+	return r
+}
+
+// FormLocked returns why record's form is locked for the user on ctx, by
+// FormLockedFunc, or "" when it isn't.
+func (r *Resource[M, U]) FormLocked(ctx context.Context, record any) (string, error) {
+	if r.formLocked == nil {
+		return "", nil
+	}
+
+	return r.formLocked(ctx, record.(*M))
+}
+
+// MutateBeforeFill sets the hook that changes the values that the edit and
+// View pages start record's form with, through data, a copy of the record,
+// such as a value that the page shows in another unit than the column
+// stores. The record's version stays the stored record's, and a field that
+// the user may not see stays out of the page.
+func (r *Resource[M, U]) MutateBeforeFill(hook func(ctx context.Context, data *FormData[M], record *M) error) *Resource[M, U] {
+	r.mutateBeforeFill = hook
+
+	return r
+}
+
+// MutateBeforeCreate sets the hook that changes the values that a create
+// writes, through data, once the form is valid and before BeforeCreate. An
+// error halts the create.
+func (r *Resource[M, U]) MutateBeforeCreate(hook func(ctx context.Context, data *FormData[M]) error) *Resource[M, U] {
+	r.mutateBeforeCreate = hook
+
+	return r
+}
+
+// MutateBeforeSave sets the hook that changes the values that a save writes
+// to record, through data, once the form is valid and before BeforeSave. An
+// error halts the save.
+func (r *Resource[M, U]) MutateBeforeSave(hook func(ctx context.Context, data *FormData[M], record *M) error) *Resource[M, U] {
+	r.mutateBeforeSave = hook
+
+	return r
+}
+
 // BeforeCreate sets the hook that runs before the resource creates a
 // record, once its form is valid. An error halts the create.
 func (r *Resource[M, U]) BeforeCreate(hook func(ctx context.Context) error) *Resource[M, U] {
@@ -233,6 +358,23 @@ func (r *Resource[M, U]) AfterSave(hook func(ctx context.Context, record *M) err
 	return r
 }
 
+// BeforeDelete sets the hook that runs before the resource deletes record.
+// An error halts the delete.
+func (r *Resource[M, U]) BeforeDelete(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
+	r.beforeDelete = hook
+
+	return r
+}
+
+// AfterDelete sets the hook that runs once the resource deleted record, with
+// the record as it was. An error halts the request, and rolls the delete
+// back in a panel with database transactions.
+func (r *Resource[M, U]) AfterDelete(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
+	r.afterDelete = hook
+
+	return r
+}
+
 // Form sets the resource's create and edit form, which build returns over p,
 // a probe of the model whose fields its fields point to:
 //
@@ -252,7 +394,9 @@ func (r *Resource[M, U]) Form[F FormSchema](build func(p *M) F) *Resource[M, U] 
 //		return table.New(table.NewTextColumn(&p.Name).Searchable().Sortable())
 //	})
 func (r *Resource[M, U]) Table[T TableSchema](build func(p *M) T) *Resource[M, U] {
-	r.table = func(probe *bind.Probe, p *M) (bind.Table, error) { return build(p).BindTable(probe, "") }
+	r.table = func(probe *bind.Probe, p *M, title string) (bind.Table, error) {
+		return build(p).BindTable(probe, title)
+	}
 
 	return r
 }
@@ -279,8 +423,16 @@ func (r *Resource[M, U]) boot() []error {
 		r.routeKey = named.RouteKeyName()
 	}
 
-	var problems []error
+	problems := r.policyProblems()
 	probe, p := bind.NewProbe[M]()
+	if r.title != nil {
+		field, err := r.title(probe, p)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("its record title attribute: %w", err))
+		} else {
+			r.titleColumn = field.Column
+		}
+	}
 	var form bind.Form
 	if r.form != nil {
 		if form, err = r.form(probe, p); err != nil {
@@ -290,8 +442,21 @@ func (r *Resource[M, U]) boot() []error {
 	var table bind.Table
 	if r.table == nil {
 		problems = append(problems, fmt.Errorf("it has no table: give it one with Table"))
-	} else if table, err = r.table(probe, p); err != nil {
+	} else if table, err = r.table(probe, p, r.titleColumn); err != nil {
 		problems = append(problems, fmt.Errorf("its table: %w", err))
+	}
+	r.columnRules = map[string][]func(ctx context.Context, record *M) ([]validation.Rule, error){}
+	for _, extra := range r.rules {
+		field, err := extra.field(probe, p)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("its RulesFunc: %w", err))
+			continue
+		}
+		if !slices.ContainsFunc(form.Inputs, func(input bind.Input) bool { return input.Field.Column == field.Column }) {
+			problems = append(problems, fmt.Errorf("its RulesFunc checks the %s column, which no field of its form writes: add a field of the column to the form, or remove the rules", field.Column))
+			continue
+		}
+		r.columnRules[field.Column] = append(r.columnRules[field.Column], extra.rules)
 	}
 	if !IsKebab(r.labels.Slug) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: set one with Slug, such as %q", r.labels.Slug, Kebab(r.labels.Slug)))
@@ -351,16 +516,51 @@ func (r *Resource[M, U]) boot() []error {
 		Form:               form.Schema,
 		Table:              table.Schema,
 	}
-	r.indexColumns = indexColumns(r.routeKey, table.Schema)
+	if r.titleColumn != "" {
+		r.declared.RecordTitleAttribute = new(r.titleColumn)
+	}
+	r.indexColumns = indexColumns(r.routeKey, r.titleColumn, table.Schema)
 
 	return problems
 }
 
+// policyProblems refuses a policy that leaves out an ability that the
+// resource's pages need, which would let everyone whom the panel lets in do
+// it.
+func (r *Resource[M, U]) policyProblems() []error {
+	var missing []string
+	for _, ability := range []struct {
+		name string
+		set  bool
+	}{
+		{"ViewAny", r.policy.ViewAny != nil},
+		{"Create", r.policy.Create != nil},
+		{"Update", r.policy.Update != nil},
+		{"Delete", r.policy.Delete != nil},
+	} {
+		if !ability.set {
+			missing = append(missing, ability.name)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	names := strings.Join(missing, ", ")
+	if last := len(missing) - 1; last > 0 {
+		names = strings.Join(missing[:last], ", ") + " and " + missing[last]
+	}
+
+	return []error{fmt.Errorf("its policy leaves out %s: set each to the application's ability, such as Delete: policies.DeletePost, or to an ability that returns nil to allow every user whom the panel lets in", names)}
+}
+
 // indexColumns returns the attributes that the list sends of each record:
-// its route key, and the table's columns with the columns of their
-// descriptions.
-func indexColumns(routeKey string, table schema.Table) []string {
+// its route key, its title attribute, and the table's columns with the
+// columns of their descriptions.
+func indexColumns(routeKey, title string, table schema.Table) []string {
 	columns := []string{routeKey}
+	if title != "" && title != routeKey {
+		columns = append(columns, title)
+	}
 	for _, column := range table.Columns {
 		for _, prop := range []string{"name", "description"} {
 			var name string
@@ -725,21 +925,37 @@ func (v routeValue) PathValue(string) string {
 }
 
 // Attributes returns the record as its edit and View pages receive it for
-// the user on ctx: its route key and the form's fields that they may see,
-// by their columns, a key past JavaScript's exact integers as its text, and
-// its version, which every user's page gives alike.
+// the user on ctx: its route key, its title attribute and the form's fields
+// that they may see, by their columns, as MutateBeforeFill changes them, a
+// key past JavaScript's exact integers as its text, and its version, which
+// every user's page gives alike.
 func (r *Resource[M, U]) Attributes(ctx context.Context, record any) (schema.ResourceRecord, error) {
 	access, err := bind.ResolveAccess(ctx, r.inputs)
 	if err != nil {
 		return nil, err
 	}
-	attributes, err := r.editAttributes(record.(*M))
+	stored := record.(*M)
+	attributes, err := r.editAttributes(stored)
 	if err != nil {
 		return nil, err
 	}
-	version, err := r.versionOf(record.(*M), attributes)
+	// A save compares the stored record's version, whatever the page shows.
+	version, err := r.versionOf(stored, attributes)
 	if err != nil {
 		return nil, err
+	}
+	if r.mutateBeforeFill != nil {
+		filled := *stored
+		data := newFormData(&filled, r.inputs, nil)
+		if err := r.mutateBeforeFill(ctx, data, stored); err != nil {
+			return nil, err
+		}
+		if data.err != nil {
+			return nil, fmt.Errorf("halogen: the %s resource's MutateBeforeFill: %w", r.labels.Slug, data.err)
+		}
+		if attributes, err = r.editAttributes(&filled); err != nil {
+			return nil, err
+		}
 	}
 	access.Hide(attributes)
 	encoded, err := json.Marshal(version)
@@ -751,13 +967,17 @@ func (r *Resource[M, U]) Attributes(ctx context.Context, record any) (schema.Res
 	return attributes, nil
 }
 
-// editAttributes returns the record's route key and its form's fields.
+// editAttributes returns the record's route key, its title attribute and its
+// form's fields.
 func (r *Resource[M, U]) editAttributes(record *M) (schema.ResourceRecord, error) {
 	all, err := wireRecord(record)
 	if err != nil {
 		return nil, err
 	}
 	columns := []string{r.routeKey}
+	if r.titleColumn != "" {
+		columns = append(columns, r.titleColumn)
+	}
 	for _, input := range r.inputs {
 		columns = append(columns, input.Field.Column)
 	}

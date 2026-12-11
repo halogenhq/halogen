@@ -1,0 +1,88 @@
+// Package audience tests the audience desk of The Forge in Go: the lock on
+// an issue's form once it has gone out.
+package audience
+
+import (
+	"context"
+	"strconv"
+	"testing"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/table"
+
+	"demo/models"
+	"demo/policies"
+	"demo/tests"
+)
+
+// contested is a panel of a race: its issues' form locks once an issue is
+// sent, and the lock's check on the issue as the save first read it sends
+// the issue, as a send that races the save would, since a test runs on one
+// connection. The save reads the issue again, locked, inside its
+// transaction, and checks the lock again there.
+func contested() *halogen.Panel[models.User] {
+	everyone := func(context.Context, *models.User) error { return nil }
+	all := func() auth.Ability[models.User] { return everyone }
+	each := func(*models.Issue) auth.Ability[models.User] { return everyone }
+
+	return halogen.NewPanel("desk", policies.ViewPanel()).
+		Renderer(react.New()).
+		Tenant[models.Publication]().
+		Resources(halogen.NewResource[models.Issue, models.User]().
+			Slug("contested-issues").
+			TenantOwnershipRelationship(func(i *models.Issue) *int64 { return &i.PublicationID }).
+			Policy(halogen.Policy[models.Issue, models.User]{ViewAny: all, Create: all, Update: each, Delete: each}).
+			FormLockedFunc(func(ctx context.Context, issue *models.Issue) (string, error) {
+				sending := *issue
+				if err := model.Update(ctx, &sending, db.Values{"status": models.IssueStatusSent}); err != nil {
+					return "", err
+				}
+				if issue.Status == models.IssueStatusSent {
+					return "This issue has been sent, so it can't change.", nil
+				}
+				return "", nil
+			}).
+			Form(func(i *models.Issue) *form.Form {
+				return form.New(form.NewTextInput(&i.Subject).Required())
+			}).
+			Table(func(i *models.Issue) *table.Table {
+				return table.New(table.NewTextColumn(&i.Subject))
+			}))
+}
+
+func TestASaveChecksTheLockAgainOnceItHoldsTheIssue(t *testing.T) {
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Packages = append(options.Packages, contested())
+	}))
+	ctx := client.Context()
+	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft := models.Issue{PublicationID: forge.ID, Number: 100, Subject: "Draft", Status: models.IssueStatusDraft}
+	if err := model.Create(ctx, &draft); err != nil {
+		t.Fatal(err)
+	}
+
+	edit := "/desk/forge/contested-issues/" + strconv.FormatInt(draft.ID, 10)
+	editor.From(edit+"/edit").
+		PatchJSON(edit, map[string]any{"subject": "Changed"}).
+		AssertFlash("toasts.0.title", "This issue has been sent, so it can't change.")
+	issue, err := model.Find[models.Issue](ctx, draft.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if issue.Subject != "Draft" || issue.Status != models.IssueStatusSent {
+		t.Errorf("the raced save left the issue %q and %s, not the draft's subject, sent", issue.Subject, issue.Status)
+	}
+}

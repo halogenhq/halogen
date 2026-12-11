@@ -118,7 +118,8 @@ func TestTheResourceStubRendersGo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"func Posts() *halogen.Resource[models.Post, models.User]", "form.NewTextInput(&p.Title).Required(),"} {
+	// A resource boots only with every ability its pages need.
+	for _, want := range []string{"func Posts() *halogen.Resource[models.Post, models.User]", "form.NewTextInput(&p.Title).Required(),", "ViewAny: func() auth.Ability[models.User] { return everyone },", "Delete:  each,"} {
 		if !strings.Contains(string(source), want) {
 			t.Errorf("the resource doesn't hold %s:\n%s", want, source)
 		}
