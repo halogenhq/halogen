@@ -51,6 +51,24 @@ pub fn origin<U: Authenticatable>(user: &U) -> laravel::Result<(String, Value)> 
     Ok((panel, serde_json::to_value(user.auth_id())?))
 }
 
+/// What `user` may do of `ability`, a resource's or a schema page's policy method: what the request's
+/// panel's [`authorize_with`](crate::Panel::authorize_with) hooks answer, or the policy's own `check`
+/// when they all pass. A guest skips the hooks.
+pub fn hooked<'a, U: Send + Sync + 'static>(
+    ability: crate::PolicyAbility,
+    user: Option<&'a U>,
+    check: BoxFuture<'a, laravel::auth::Access>,
+) -> BoxFuture<'a, laravel::auth::Access> {
+    Box::pin(async move {
+        if let Some(user) = user
+            && let Some(allowed) = crate::panel::before(user, ability).await?
+        {
+            return Ok(laravel::auth::Access::from(allowed));
+        }
+        check.await
+    })
+}
+
 /// Whether the current request is a Precognition request (D29), which validates and writes nothing.
 pub fn is_precognitive() -> bool {
     Precognition::current().is_some()

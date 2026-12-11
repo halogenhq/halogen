@@ -82,7 +82,18 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
     // scope in these paths alone, so that it never stands in for another type's function.
     // The checks share the policy's span too, so that the bound that a missing method fails is one
     // error at the policy rather than another at each check.
+    // Each check asks the panel's `authorize_with` hooks first, under the ability's name, which
+    // `abilities` lists.
+    let policy_name = policy_name(policy);
+    let policy_ability = |method: &str, takes_record: bool| {
+        if takes_record {
+            quote!(::halogen::PolicyAbility::of_record(#policy_name, #method))
+        } else {
+            quote!(::halogen::PolicyAbility::new(#policy_name, #method))
+        }
+    };
     let policy_check = |method: &str, takes_record: bool| {
+        let ability = policy_ability(method, takes_record);
         let method = format_ident!("{method}", span = policy.span());
         let check = if takes_record {
             quote_spanned!(policy.span()=> check_record)
@@ -90,11 +101,46 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             quote_spanned!(policy.span()=> check)
         };
         let record = takes_record.then(|| quote!(, record));
-        quote_spanned!(policy.span()=> #check({
-                    #[allow(unused_imports)]
-                    use policy_fallback::PolicyFallback as _;
-                    #policy::#method
-                }, user #record))
+        quote_spanned!(policy.span()=> ::halogen::macro_support::hooked(
+            #ability,
+            ::core::convert::Into::<::core::option::Option<&#user>>::into(user),
+            #check({
+                #[allow(unused_imports)]
+                use policy_fallback::PolicyFallback as _;
+                #policy::#method
+            }, user #record),
+        ))
+    };
+    let export_ability = policy_ability("export", false);
+    let import_ability = policy_ability("import", false);
+    let abilities_method = {
+        let view = args.view.then(|| {
+            let view = policy_ability("view", true);
+            quote!(#view,)
+        });
+        let trash = args
+            .soft_deletes
+            .is_some()
+            .then(|| [policy_ability("restore", true), policy_ability("force_delete", true)]);
+        let trash = trash.into_iter().flatten();
+        let [view_any, create, update, delete] = [
+            policy_ability("view_any", false),
+            policy_ability("create", false),
+            policy_ability("update", true),
+            policy_ability("delete", true),
+        ];
+        quote! {
+            fn abilities(&self) -> ::std::vec::Vec<::halogen::PolicyAbility> {
+                let mut abilities = ::std::vec![#view_any, #create, #view #update, #delete #(, #trash)*];
+                if self.export.is_some() {
+                    abilities.push(#export_ability);
+                }
+                if self.import.is_some() {
+                    abilities.push(#import_ability);
+                }
+                abilities
+            }
+        }
     };
     let [view_any, create_ability, update_ability, delete_ability, view_ability] = [
         ("view_any", false),
@@ -315,11 +361,11 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                     let allowed = ::std::boxed::Box::pin(async {
                         ::core::result::Result::Ok(::laravel::auth::Access::allow())
                     });
-                    PickAbility::pick(#policy::export, user, allowed).await
+                    ::halogen::macro_support::hooked(#export_ability, ::core::option::Option::Some(user), PickAbility::pick(#policy::export, user, allowed)).await
                 }
                 ::halogen::ResourceAbility::Import => {
                     let default = if is_update_only { #view_any } else { #create_ability };
-                    PickAbility::pick(#policy::import, user, default).await
+                    ::halogen::macro_support::hooked(#import_ability, ::core::option::Option::Some(user), PickAbility::pick(#policy::import, user, default)).await
                 }
             }
         }
@@ -609,6 +655,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         resource_methods: quote! {
             #resource_methods
             #trash_methods
+            #abilities_method
 
             fn delete_model<'a>(
                 &'a self,
@@ -665,5 +712,64 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         },
         nested: bound,
         doctor: doctor(args),
+    }
+}
+
+/// The name of `policy`, a path to its type as the resource names it, by which
+/// `halogen::PolicyAbility` tells its abilities apart: `PostPolicy` for `crate::models::PostPolicy`.
+fn policy_name(policy: &syn::Path) -> String {
+    policy
+        .segments
+        .last()
+        .map_or_else(String::new, |segment| segment.ident.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn methods(args: TokenStream) -> String {
+        let none = quote!();
+        let value = quote!(::core::default::Default::default());
+        let user: syn::Path = syn::parse_quote!(User);
+        let args = Args::parse(args).unwrap();
+        let context = Context {
+            resource: &format_ident!("PostResource"),
+            model: &args.model,
+            user: &user,
+            labels: &value,
+            database_transactions: &value,
+            navigation_icon: &value,
+            replaced_delete: None,
+        };
+        resource_mode(&args, &context, &none).resource_methods.to_string()
+    }
+
+    #[test]
+    fn the_resource_lists_the_abilities_that_it_checks_by_its_policys_name() {
+        let code = methods(quote!(model = Post, policy = crate::models::PostPolicy));
+        assert!(
+            code.contains(
+                ":: std :: vec ! [:: halogen :: PolicyAbility :: new (\"PostPolicy\" , \"view_any\") , :: halogen :: \
+                 PolicyAbility :: new (\"PostPolicy\" , \"create\") , :: halogen :: PolicyAbility :: of_record \
+                 (\"PostPolicy\" , \"update\") , :: halogen :: PolicyAbility :: of_record (\"PostPolicy\" , \"delete\")]"
+            ),
+            "{code}"
+        );
+        assert!(code.contains("if self . export . is_some ()"), "{code}");
+
+        let code = methods(quote!(
+            model = Post,
+            policy = PostPolicy,
+            view = true,
+            soft_deletes = Post::deleted_at
+        ));
+        for ability in [
+            "PolicyAbility :: of_record (\"PostPolicy\" , \"view\") ,",
+            "PolicyAbility :: of_record (\"PostPolicy\" , \"restore\")",
+            "PolicyAbility :: of_record (\"PostPolicy\" , \"force_delete\")",
+        ] {
+            assert!(code.contains(ability), "{ability} in {code}");
+        }
     }
 }

@@ -20,6 +20,7 @@ use super::{
     Update,
 };
 use crate::NotificationAction;
+use crate::PolicyAbility;
 use crate::action::{ActionResult, BulkOutcome, QueuedRun};
 use crate::activity_log::ActivityReach;
 use crate::cluster::ClusterInfo;
@@ -550,6 +551,13 @@ pub trait ResourceAuthorization<U>: Send + Sync {
             ResourceAbility::Create => self.can_create(user),
             ResourceAbility::Export | ResourceAbility::Import => Box::pin(async { Ok(false) }),
         }
+    }
+
+    /// The abilities of the resource's policy that the panel checks, which
+    /// [`AnyPanel::abilities`](crate::AnyPanel::abilities) lists: none by default, as a relation
+    /// manager's are its related resource's.
+    fn abilities(&self) -> Vec<PolicyAbility> {
+        Vec::new()
     }
 
     /// Whether the policy lets `user` share their saved views of the list with the team: its

@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::admin::actions::{ChangeRole, DownloadFeeStatement, RegenerateApiToken, ResetMultiFactorAuthentication};
 use crate::admin::navigation::Desk;
-use crate::admin::pages::ContactDetailsPage;
+use crate::admin::pages::{AccessPage, ContactDetailsPage};
 use crate::admin::relation_managers::{PostsRelationManager, ReviewsRelationManager};
 use crate::invitations;
 use crate::models::{Category, Post, PostPolicy, Role, User, UserPolicy};
@@ -259,9 +259,9 @@ impl StaffResource {
         managers.add::<PostsRelationManager>().add::<ReviewsRelationManager>()
     }
 
-    /// A staff member's pages: their profile, its editing, and their contact details, which the
-    /// newsroom keeps current on a page of their own.
+    /// A staff member's pages: their profile, its editing, their contact details, which the
+    /// newsroom keeps current on a page of their own, and what their role may do in the panel.
     fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
-        pages.view().edit().page::<ContactDetailsPage>()
+        pages.view().edit().page::<ContactDetailsPage>().page::<AccessPage>()
     }
 }

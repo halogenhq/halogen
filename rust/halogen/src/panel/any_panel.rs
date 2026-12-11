@@ -468,6 +468,7 @@ impl<U> Clone for AnyPanel<U> {
             edit_page_redirect: self.edit_page_redirect,
             access: self.access.clone(),
             admits_any_user: self.admits_any_user,
+            authorize_with: self.authorize_with.clone(),
             resources: self.resources.clone(),
             resources_with: self.resources_with.clone(),
             resource_slugs: self.resource_slugs.clone(),
