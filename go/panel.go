@@ -1,10 +1,12 @@
 package halogen
 
 import (
+	"context"
 	"embed"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"html/template"
 	"io/fs"
 	"strings"
 
@@ -23,18 +25,23 @@ var views embed.FS
 // of type U whom its access ability lets in. A panel is a Laravel package:
 // list it in laravel.Options.Packages, beside its renderer.
 type Panel[U auth.Authenticatable] struct {
-	id         string
-	path       string
-	brandName  string
-	loginField string
-	access     auth.Ability[U]
-	renderer   Renderer
-	resources  []AnyResource
+	id                   string
+	path                 string
+	brandName            string
+	loginField           string
+	access               auth.Ability[U]
+	renderer             Renderer
+	resources            []AnyResource
+	tenancy              tenancy[U]
+	encryptHistory       bool
+	databaseTransactions bool
 
 	// What Register sets up.
 	web          *laravel.Middleware
 	version      string
+	preloads     []string
 	translations map[string]string
+	catalogKey   string
 }
 
 // NewPanel returns the panel id, served at /id, which lets in the users whom
@@ -42,10 +49,10 @@ type Panel[U auth.Authenticatable] struct {
 //
 //	halogen.NewPanel("admin", policies.ViewPanel())
 //
-// A guest goes to the application's route named login, and a user whom
+// A guest goes to the panel's login page, at /id/login, and a user whom
 // access denies gets its denial.
 func NewPanel[U auth.Authenticatable](id string, access auth.Ability[U]) *Panel[U] {
-	return &Panel[U]{id: id, path: "/" + id, loginField: "email", access: access}
+	return &Panel[U]{id: id, path: "/" + id, loginField: "email", access: access, encryptHistory: true}
 }
 
 // Path serves the panel at path, such as /admin, in place of /id.
@@ -87,6 +94,27 @@ func (p *Panel[U]) Resources(resources ...AnyResource) *Panel[U] {
 	return p
 }
 
+// WithoutHistoryEncryption leaves the pages' state in the browser's history
+// unencrypted. The panel encrypts it unless set, and clears it when the user
+// logs out, so that the back button can't show a page of the panel to
+// whoever uses the browser next.
+func (p *Panel[U]) WithoutHistoryEncryption() *Panel[U] {
+	p.encryptHistory = false
+
+	return p
+}
+
+// DatabaseTransactions runs each of the resources' creates, saves and
+// deletes in a database transaction, with its hooks and write events, so
+// that a hook that fails rolls the write back. A save that sends its
+// record's version runs in one whatever the panel sets, since it locks the
+// record until it has written.
+func (p *Panel[U]) DatabaseTransactions() *Panel[U] {
+	p.databaseTransactions = true
+
+	return p
+}
+
 // Register installs the panel in an application: its routes, under its own
 // middleware stack, and its root view. It fails with every problem of the
 // panel's configuration, such as a field that isn't a column of its
@@ -102,10 +130,16 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	if err != nil {
 		return fmt.Errorf("halogen: the %s panel's renderer %s: %w", p.id, p.renderer.ID(), err)
 	}
-	p.version = version
-	if err := json.Unmarshal(lang.English(), &p.translations); err != nil {
+	preloads, err := entryImports(p.renderer)
+	if err != nil {
+		return fmt.Errorf("halogen: the %s panel's renderer %s: %w", p.id, p.renderer.ID(), err)
+	}
+	p.version, p.preloads = version, preloads
+	catalog := lang.English()
+	if err := json.Unmarshal(catalog, &p.translations); err != nil {
 		return fmt.Errorf("halogen: the en catalog: %w", err)
 	}
+	p.catalogKey = "halogen.translations." + locale + "." + contentHash(catalog)
 	if p.brandName == "" {
 		p.brandName = app.Config().App.Name
 	}
@@ -115,6 +149,7 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 		return err
 	}
 	app.Views(p.viewNamespace(), files)
+	app.ViewFuncs(func(context.Context) template.FuncMap { return template.FuncMap{"halogenShell": shellOf} })
 	app.Middleware(func(m *laravel.Middleware) { p.web = m })
 	app.Bare(func(route *routing.Router, _ *config.Config) { p.routes(route) })
 
@@ -140,6 +175,11 @@ func (p *Panel[U]) problems() []error {
 	if p.renderer == nil {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel has no renderer: set one with Renderer, and list the same renderer in the application's packages", p.id))
 	}
+	if p.tenancy != nil {
+		if err := p.tenancy.boot(); err != nil {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, err))
+		}
+	}
 	slugs := map[string]bool{}
 	for _, resource := range p.resources {
 		slug := resource.Labels().Slug
@@ -151,6 +191,12 @@ func (p *Panel[U]) problems() []error {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel has two resources with the slug %s: give one another with Slug", p.id, slug))
 		}
 		slugs[slug] = true
+		if p.tenancy == nil {
+			continue
+		}
+		if owned, ok := resource.(ResourceTenancy); !ok || !owned.HasTenantOwnership() {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource doesn't say which tenant owns its records: name the column that holds it with TenantOwnershipRelationship, or share them across tenants with WithoutTenantScope", p.id, slug))
+		}
 	}
 
 	return problems

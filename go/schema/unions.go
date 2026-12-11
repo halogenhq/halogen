@@ -31,6 +31,7 @@ type Column struct {
 // BuiltinComponent is a component that Halogen ships, with typed props, which the renderer tells
 // apart by its "component". It holds one of its fields.
 type BuiltinComponent struct {
+	Checkbox  *Checkbox
 	TextInput *TextInput
 }
 
@@ -48,6 +49,11 @@ func ComponentOf(builtin BuiltinComponent) (Component, error) {
 // MarshalJSONTo writes the built-in's props with its "component".
 func (b BuiltinComponent) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch {
+	case b.Checkbox != nil:
+		return json.MarshalEncode(enc, struct {
+			Component string `json:"component"`
+			*Checkbox
+		}{"Checkbox", b.Checkbox})
 	case b.TextInput != nil:
 		return json.MarshalEncode(enc, struct {
 			Component string `json:"component"`
@@ -65,6 +71,15 @@ func (b *BuiltinComponent) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		return err
 	}
 	switch name {
+	case "Checkbox":
+		props := struct {
+			Component string `json:"component"`
+			*Checkbox
+		}{Checkbox: new(Checkbox)}
+		if err := json.Unmarshal(value, &props); err != nil {
+			return err
+		}
+		*b = BuiltinComponent{Checkbox: props.Checkbox}
 	case "TextInput":
 		props := struct {
 			Component string `json:"component"`
@@ -187,6 +202,12 @@ type Records struct {
 	Paginator *Paginator
 	Simple    *SimplePaginator
 	Cursor    *CursorPaginator
+}
+
+// IsZero reports whether the page holds no paginator, as a partial reload of a page's other props
+// leaves it, so that omitzero leaves it out rather than fail to write it.
+func (r Records) IsZero() bool {
+	return r.Paginator == nil && r.Simple == nil && r.Cursor == nil
 }
 
 // MarshalJSONTo writes the paginator that the page holds.

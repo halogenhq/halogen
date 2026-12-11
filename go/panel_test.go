@@ -93,6 +93,28 @@ func TestAPanelRefusesTwoResourcesWithOneSlug(t *testing.T) {
 	}
 }
 
+// publication is a tenant that the fixture's users don't belong to.
+type publication struct {
+	ID   int64  `json:"id"`
+	Slug string `json:"slug"`
+}
+
+func TestAPanelWithTenantsRefusesUsersOfNoTenantAndAResourceThatNoTenantOwns(t *testing.T) {
+	posts := halogen.NewResource[post, user]().Table(func(p *post) *table.Table {
+		return table.New(table.NewTextColumn(&p.Title))
+	})
+
+	message := boot(t, halogen.NewPanel("admin", everyone()).Tenant[publication]().Resources(posts))
+	for _, want := range []string{
+		`its users belong to no tenants: implement halogen.HasTenants[publication] on user`,
+		`the admin panel's posts resource doesn't say which tenant owns its records`,
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
+	}
+}
+
 func TestAPanelRefusesAResourceWithNoTableOrAnIDThatIsntKebabCase(t *testing.T) {
 	posts := halogen.NewResource[post, user]().Slug("Blog_Posts")
 

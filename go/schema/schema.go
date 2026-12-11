@@ -313,6 +313,15 @@ const (
 	CardRoleMeta CardRole = "meta"
 )
 
+// Checkbox is a checkbox with its label beside it.
+type Checkbox struct {
+	FieldBase
+
+	// Accepted is whether the box must be checked, as Laravel's `accepted` rule checks, such as for
+	// terms.
+	Accepted *bool `json:"accepted,omitzero"`
+}
+
 // Color is a color from the panel's palette, as Filament names them. The renderer maps each one to
 // a theme color that works in light and dark mode.
 type Color string
