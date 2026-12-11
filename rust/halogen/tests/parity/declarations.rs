@@ -4186,8 +4186,11 @@ fn resource_names() -> Vec<Value> {
     })]
 }
 
+/// A declaration of `conformance/parity/cases.json`: its ID, and what Rust builds for it.
+pub type Declaration = (&'static str, fn() -> Vec<Value>);
+
 /// Rust's implementation of each declaration of `conformance/parity/cases.json`, by its ID: the cases it builds.
-pub fn declarations() -> Vec<(&'static str, fn() -> Vec<Value>)> {
+pub fn declarations() -> Vec<Declaration> {
     vec![
         ("forms/text-input", text_input),
         ("forms/textarea", textarea),
