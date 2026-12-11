@@ -57,15 +57,15 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         i18n::replace(message, &[("count", &count)])
     }
 
-    /// The locale of `request`: the one that [`locale_with`](Self::locale_with) picks, when it has
-    /// messages, or else the panel's.
+    /// The locale of `request`: the one that [`locale_with`](Self::locale_with) picks, or without it
+    /// the one that the user chose in the user menu, when it has messages, or else the panel's.
     pub(crate) async fn resolve_locale(&self, request: &Request) -> laravel::Result<&str> {
-        if let Some(resolve) = &self.locale_resolver {
-            let user = request.user::<U>().await?;
-            if let Some(locale) = resolve(request, user.as_ref()).and_then(|locale| self.translator.negotiate(&locale))
-            {
-                return Ok(locale);
-            }
+        let chosen = match &self.locale_resolver {
+            Some(resolve) => resolve(request, request.user::<U>().await?.as_ref()),
+            None => i18n::chosen_locale(request).filter(|locale| self.translator.offered_locale(locale).is_some()),
+        };
+        if let Some(locale) = chosen.and_then(|locale| self.translator.negotiate(&locale)) {
+            return Ok(locale);
         }
         Ok(self.translator.negotiate(&self.locale).unwrap_or(i18n::FALLBACK))
     }
@@ -442,6 +442,7 @@ impl<U> Clone for AnyPanel<U> {
             content_security_policy: Arc::clone(&self.content_security_policy),
             locale: self.locale.clone(),
             locale_resolver: self.locale_resolver.clone(),
+            locale_changed: self.locale_changed.clone(),
             translator: Arc::clone(&self.translator),
             catalogs: self.catalogs.clone(),
             timezone: self.timezone.clone(),

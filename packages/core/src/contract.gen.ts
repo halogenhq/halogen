@@ -12433,6 +12433,11 @@ export interface Panel {
      */
     locale: string;
     /**
+     * The BCP 47 tags of the locales that the user menu's language switcher offers, in the panel's
+     * order, each named in its own language. A panel with one locale offers none.
+     */
+    locales?: string[];
+    /**
      * The user attribute that the login form asks for, such as `email`.
      */
     loginField: string;

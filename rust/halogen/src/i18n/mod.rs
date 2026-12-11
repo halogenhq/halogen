@@ -11,7 +11,9 @@
 //! Halogen ships the `en` catalog, which every other locale falls back to key by key. A host adds a
 //! locale, or rewords some of Halogen's messages, with
 //! [`Panel::translations`](crate::Panel::translations), and the request's locale comes from
-//! [`Panel::locale`](crate::Panel::locale) or [`Panel::locale_with`](crate::Panel::locale_with).
+//! [`Panel::locale`](crate::Panel::locale) or [`Panel::locale_with`](crate::Panel::locale_with). A
+//! panel that offers several, with [`Panel::locales`](crate::Panel::locales), lists them in the user
+//! menu, where the user's choice is kept in the browser, which [`chosen_locale`] reads.
 //! laravel-rust has no translation module yet (upstream ask U7), so Halogen keeps its own.
 //!
 //! The application's own messages, such as its labels, are a [`Catalog`] of its own, whose keys are
@@ -27,6 +29,7 @@ use std::collections::BTreeMap;
 use std::fmt::{Display, Write};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
+use laravel::http::Request;
 use serde_json::{Map, Value};
 
 mod catalog;
@@ -48,13 +51,28 @@ pub(crate) const FALLBACK: &str = "en";
 /// jobs that the request dispatches inherit it.
 const LOCALE: &str = "halogen.locale";
 
+/// The cookie that keeps the locale that a user chose in the user menu, in the panel's path.
+pub(crate) const LOCALE_COOKIE: &str = "halogen_locale";
+
 const PLURAL_CATEGORIES: [&str; 6] = ["zero", "one", "two", "few", "many", "other"];
 
-/// The panel's catalogs, by BCP 47 tag.
+/// The locale that the user chose in the panel's user menu, which the browser keeps: what a
+/// [`Panel::locale_with`](crate::Panel::locale_with) reads for a guest, or for a user whose own
+/// setting is unset.
+///
+/// ```ignore
+/// .locale_with(|request, user: Option<&User>| user.map(|user| user.locale.clone()).or_else(|| chosen_locale(request)))
+/// ```
+pub fn chosen_locale(request: &Request) -> Option<String> {
+    request.cookie(LOCALE_COOKIE)
+}
+
+/// The panel's catalogs, by BCP 47 tag, and the locales that its user menu offers.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Translator {
     catalogs: BTreeMap<String, BTreeMap<String, String>>,
     version: u64,
+    offered: Vec<String>,
 }
 
 impl Default for Translator {
@@ -62,6 +80,7 @@ impl Default for Translator {
         let mut translator = Self {
             catalogs: BTreeMap::new(),
             version: 0,
+            offered: Vec::new(),
         };
         translator
             .add(FALLBACK, include_str!("../../resources/lang/en.json"))
@@ -118,14 +137,57 @@ impl Translator {
             .or_else(|| self.find(requested.split('-').next()?))
     }
 
-    /// The tag of the catalog for the panel's [`locale`](crate::Panel::locale), or the problem, which
-    /// keeps the panel from booting, when the locale has no messages.
-    pub(crate) fn panel_locale(&self, locale: &str) -> Result<&str, String> {
-        self.negotiate(locale).ok_or_else(|| {
-            format!(
-                "the panel's locale `{locale}` has no messages: add them with `Panel::translations(\"{locale}\", ..)`"
-            )
-        })
+    /// The problems that keep the panel from booting: its [`locale`](crate::Panel::locale), or one of
+    /// the [`locales`](crate::Panel::locales) that its user menu offers, has no messages, or the
+    /// locales it offers leave its own out, so that the menu would show none of them chosen.
+    pub(crate) fn locale_problems(&self, locale: &str) -> Vec<String> {
+        let missing = |what: &str, tag: &str| {
+            format!("{what} `{tag}` has no messages: add them with `Panel::translations(\"{tag}\", ..)`")
+        };
+        let mut problems = Vec::new();
+        if self.negotiate(locale).is_none() {
+            problems.push(missing("the panel's locale", locale));
+        }
+        for offered in &self.offered {
+            if self.negotiate(offered).is_none() {
+                problems.push(missing("the user menu's locale", offered));
+            }
+        }
+        if let Some(own) = self.negotiate(locale)
+            && !self.offered.is_empty()
+            && !self.offered.iter().any(|offered| self.negotiate(offered) == Some(own))
+        {
+            problems.push(format!(
+                "the panel's locales {:?} leave out its own locale `{locale}`: add it to `Panel::locales`",
+                self.offered
+            ));
+        }
+        problems
+    }
+
+    /// Offers `locales` in the user menu, in their order.
+    pub(crate) fn offer(&mut self, locales: Vec<String>) {
+        self.offered = locales;
+    }
+
+    /// The tags of the catalogs of the locales that the user menu offers, as the request's locale is
+    /// named, or none when it offers fewer than two, so that a panel in one language shows no choice.
+    pub(crate) fn offered(&self) -> Vec<&str> {
+        match self.offered.len() {
+            0 | 1 => Vec::new(),
+            _ => self
+                .offered
+                .iter()
+                .map(|offered| self.negotiate(offered).unwrap_or(offered))
+                .collect(),
+        }
+    }
+
+    /// The tag of the catalog of the offered locale that `requested` stands for, such as `vi` for
+    /// `VI`, if the menu offers one.
+    pub(crate) fn offered_locale(&self, requested: &str) -> Option<&str> {
+        let tag = self.negotiate(requested)?;
+        self.offered().contains(&tag).then_some(tag)
     }
 
     /// The tags of the locales that the panel has messages for, `en` among them.
@@ -366,12 +428,34 @@ mod tests {
     #[test]
     fn a_panel_locale_without_messages_fails_the_boot() {
         let translator = translator();
-        assert_eq!(translator.panel_locale("vi-VN").ok(), Some("vi"));
-        let error = translator.panel_locale("fr").unwrap_err().to_string();
-        assert!(
-            error.contains("the panel's locale `fr` has no messages: add them with `Panel::translations(\"fr\", ..)`"),
-            "{error}"
+        assert!(translator.locale_problems("vi-VN").is_empty());
+        assert_eq!(
+            translator.locale_problems("fr"),
+            ["the panel's locale `fr` has no messages: add them with `Panel::translations(\"fr\", ..)`"]
         );
+    }
+
+    #[test]
+    fn the_user_menu_offers_locales_with_messages_and_the_panels_own() {
+        let mut translator = translator();
+        translator.offer(vec!["vi".into(), "en".into()]);
+        assert!(translator.locale_problems("vi").is_empty());
+        assert_eq!(translator.offered(), ["vi", "en"]);
+        assert_eq!(translator.offered_locale("VI"), Some("vi"));
+        assert_eq!(translator.offered_locale("en-GB"), Some("en"));
+
+        translator.offer(vec!["en".into(), "fr".into()]);
+        assert_eq!(
+            translator.locale_problems("vi"),
+            [
+                "the user menu's locale `fr` has no messages: add them with `Panel::translations(\"fr\", ..)`",
+                "the panel's locales [\"en\", \"fr\"] leave out its own locale `vi`: add it to `Panel::locales`",
+            ]
+        );
+        assert_eq!(translator.offered_locale("vi"), None);
+
+        translator.offer(vec!["vi".into()]);
+        assert!(translator.offered().is_empty(), "one locale offers no choice");
     }
 
     #[test]

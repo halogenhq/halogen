@@ -678,9 +678,7 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
                 }
             }
         }
-        if let Err(problem) = self.translator.panel_locale(&self.locale) {
-            problems.push(problem);
-        }
+        problems.extend(self.translator.locale_problems(&self.locale));
         let locales = self.translator.locales();
         problems.extend(self.catalogs.iter().flat_map(|(_, check)| check(&locales)));
         match problems.is_empty() {

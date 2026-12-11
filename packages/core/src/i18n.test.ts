@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import translations from '../lang/en.json';
-import { translator } from './i18n';
+import { localeName, translator } from './i18n';
 import type { Panel } from './contract.gen';
 
 const panel = (locale: string) => ({ locale }) as Panel;
+
+describe('localeName', () => {
+    it('names each language in its own words', () => {
+        expect(localeName('vi')).toBe('Tiếng Việt');
+        expect(localeName('en')).toBe('English');
+        expect(localeName('fr')).toBe('Français');
+    });
+});
 
 describe('translator', () => {
     const t = translator({ panel: panel('en'), translations });
