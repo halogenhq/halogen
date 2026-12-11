@@ -1,19 +1,10 @@
-//! Generates the schema corpus, `packages/conformance/corpus/v{VERSION}/*.json`, from the real
-//! builders (D31): every built-in component, layout, column, filter and action, in each of its
-//! states, with the props of the page that renders it and what the page must show. The conformance
-//! package ships it, and every renderer renders every corpus that the directory holds through its
-//! `runCorpus`, so that the renderer keeps rendering schema N-1.
-//!
-//! The test rewrites a stale file and fails, so that CI catches a builder change whose corpus was not
-//! committed. It never rewrites a frozen file (`halogen-schema`'s `corpus.rs` holds the rules): a
-//! builder that no longer produces it breaks the frozen schema.
+//! Rust's half of builder parity: each declaration of `conformance/parity/cases.json`, built with the real builders
+//! (D31). A declaration builds the cases of its corpus file, every built-in component, layout, column, filter and action
+//! in each of its states, with the props of the page that renders it and what the page must show.
 
-#[path = "ui/support/mod.rs"]
-mod support;
+use crate::support;
 
 use std::collections::BTreeMap;
-use std::fs;
-use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use halogen::action::{
@@ -37,7 +28,7 @@ use halogen::form::{
     AspectRatio, Autocapitalize, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout, Pattern, SplitKey,
 };
 use halogen::import::{ImportAction, ImportColumn};
-use halogen::macro_support::RecordPage;
+use halogen::macro_support::{Labels, RecordPage};
 use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions};
 use halogen::rich_content::{CustomBlock, Mentions};
 use halogen::schema::{
@@ -4169,364 +4160,114 @@ fn chart_widgets() -> Vec<Value> {
     ]
 }
 
-/// The corpus, by file: what each covers, and its cases.
-fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
+support::model!(HttpLogEntry { id: i64, path: String });
+
+/// A resource whose model's name has several words and an acronym, which Rust spells as one word (`HttpLogEntry`, the
+/// API Guidelines' C-CASE) and Go in one case (`HTTPLogEntry`): its slug and labels derive from the name as
+/// `#[halogen::resource]` derives them, which the contract's naming rule makes the same in every language.
+fn resource_names() -> Vec<Value> {
+    let labels = Labels::new("HttpLogEntry");
+    let resource = schema::Resource {
+        slug: labels.slug,
+        model_label: labels.model_label,
+        plural_model_label: labels.plural_model_label,
+        navigation_label: labels.navigation_label,
+        record_route_key_name: "id".into(),
+        table: Table::<HttpLogEntry>::new()
+            .columns((TextColumn::new(HttpLogEntry::path),))
+            .to_schema(),
+        ..schema::Resource::default()
+    };
+    vec![json!({
+        "name": "the empty list of a resource named by the contract's rule",
+        "resource": resource,
+        "records": [],
+        "expect": [{ "text": { "message": "table.empty_state.heading", "replace": { "label": "http log entries" } } }],
+    })]
+}
+
+/// Rust's implementation of each declaration of `conformance/parity/cases.json`, by its ID: the cases it builds.
+pub fn declarations() -> Vec<(&'static str, fn() -> Vec<Value>)> {
     vec![
-        ("text-input", "TextInput in each of its types and states.", text_input()),
-        ("textarea", "Textarea.", textarea()),
-        (
-            "select",
-            "Select: options, groups, multiple, boolean, relationship and dependent.",
-            select(),
-        ),
-        ("toggle", "Toggle.", toggle()),
-        ("date-time-picker", "DateTimePicker and DatePicker.", date_time_picker()),
-        (
-            "date-time-picker-wall-time",
-            "DateTimePicker on a civil::DateTime column.",
-            wall_time_picker(),
-        ),
-        ("checkbox", "Checkbox.", checkbox()),
-        (
-            "live-fields",
-            "Live fields, which send the form's state to their `after_state_updated`.",
-            live_fields(),
-        ),
-        (
-            "conditions",
-            "Conditions that compare numbers, dates and fields, read text and count a list's items.",
-            conditions(),
-        ),
-        (
-            "select-parents",
-            "A Select whose options follow the values of several fields.",
-            select_parents(),
-        ),
-        ("checkbox-list", "CheckboxList.", checkbox_list()),
-        ("radio", "Radio.", radio()),
-        ("hidden", "Hidden.", hidden()),
-        ("toggle-buttons", "ToggleButtons.", toggle_buttons()),
-        ("tags-input", "TagsInput.", tags_input()),
-        ("key-value", "KeyValue.", key_value()),
-        ("color-picker", "ColorPicker.", color_picker()),
-        (
-            "text-details",
-            "TextInput's masks, suggestions and copy button, an accepted Toggle, Textarea's width and ColorPicker's swatches, format and transparency.",
-            text_details(),
-        ),
-        (
-            "money-input",
-            "TextInput::money: an amount of money in the page's formatting locale.",
-            money_input(),
-        ),
-        (
-            "choice-details",
-            "CheckboxList's search, descriptions, disabled options and grid; Radio's columns; ToggleButtons' tooltips, size and width; KeyValue's locks; TagsInput's affixes, split keys, color and counts.",
-            choice_details(),
-        ),
-        ("time-picker", "TimePicker.", time_picker()),
-        (
-            "date-time-picker-calendar",
-            "DateTimePicker's and DatePicker's calendar, steps and native input.",
-            date_time_picker_calendar(),
-        ),
-        (
-            "time-picker-steps",
-            "TimePicker's steps and bounds.",
-            time_picker_steps(),
-        ),
-        ("date-range-picker", "DateRangePicker.", date_range_picker()),
-        ("slider", "Slider.", slider()),
-        ("code-editor", "CodeEditor.", code_editor()),
-        ("file-upload", "FileUpload.", file_upload()),
-        (
-            "file-upload-handling",
-            "FileUpload's images, rules and file handling.",
-            file_upload_handling(),
-        ),
-        ("rich-editor", "RichEditor.", rich_editor()),
-        (
-            "rich-editor-tools",
-            "A RichEditor's dropdowns, text colors, tables, sections and grids, and its floating toolbars and heights.",
-            rich_editor_tools(),
-        ),
-        (
-            "rich-editor-content",
-            "A RichEditor's custom blocks, mentions and merge tags.",
-            rich_editor_content(),
-        ),
-        (
-            "rich-editor-collaborative",
-            "A collaborative RichEditor, which a form without a record's presence channel draws as any editor.",
-            rich_editor_collaborative(),
-        ),
-        ("markdown-editor", "MarkdownEditor.", markdown_editor()),
-        (
-            "markdown-editor-attachments",
-            "A MarkdownEditor's attached images and heights.",
-            markdown_editor_attachments(),
-        ),
-        ("repeater", "Repeater.", repeater()),
-        ("builder", "Builder.", builder()),
-        (
-            "list-items",
-            "A Builder's block picker, block icons, previews and per-block limits, and a Repeater's items whose \
-             options another item chose.",
-            list_items(),
-        ),
-        (
-            "list-modes",
-            "A Repeater's table, grid and simple modes, item numbers, start items, buttons, add-between, delete \
-             confirmation and extra item actions, a Builder's ordering options, and reorderable files and tags.",
-            list_modes(),
-        ),
-        (
-            "form-layouts",
-            "A form's Section, Grid, Group, Fieldset, Callout, Tabs and Tab, Wizard and Step, and an entry in a form.",
-            layouts(),
-        ),
-        (
-            "layout-options",
-            "Flex, FusedGroup, EmptyState and the primes, and the options of Section, Tabs, Wizard, Callout and Form.",
-            layout_options(),
-        ),
-        (
-            "section-actions",
-            "A form Section's footer actions, which its edit page shows.",
-            section_actions(),
-        ),
-        (
-            "form-actions",
-            "Actions in a form: a field's hint, prefix and suffix actions and a row of Actions.",
-            form_actions(),
-        ),
-        (
-            "field-state",
-            "Fields that derive in uppercase, trimmed or from a template, and one that keeps its value while hidden.",
-            field_state(),
-        ),
-        (
-            "field-presentation",
-            "Required marks, Markdown hints and helper text, slots, a character count and inline labels.",
-            field_presentation(),
-        ),
-        (
-            "ai-access",
-            "The profile's AI access: the user's tokens and connected clients, and New token.",
-            ai_access(),
-        ),
-        ("text-entry", "TextEntry.", text_entry()),
-        ("icon-entry", "IconEntry.", icon_entry()),
-        ("image-entry", "ImageEntry.", image_entry()),
-        ("key-value-entry", "KeyValueEntry.", key_value_entry()),
-        ("repeatable-entry", "RepeatableEntry.", repeatable_entry()),
-        ("infolist-layouts", "An infolist's layouts.", infolist_layouts()),
-        (
-            "entry-presentation",
-            "TextEntry's rich text, sizes, fonts, cuts, lists and dates, ColorEntry, CodeEntry, IconEntry's labels, \
-             ImageEntry's shapes and RepeatableEntry's table.",
-            entry_presentation(),
-        ),
-        ("text-column", "TextColumn.", text_column()),
-        ("icon-column", "IconColumn.", icon_column()),
-        (
-            "column-details",
-            "IconColumn::exists, a boolean TextColumn, the rows' links and a header tooltip on touch.",
-            column_details(),
-        ),
-        ("image-column", "ImageColumn.", image_column()),
-        (
-            "column-presentation",
-            "Columns' Markdown, type, dates, lists and numbers, their cells' own states, icon lists, image stacks and ColorColumn.",
-            column_presentation(),
-        ),
-        (
-            "filters",
-            "TernaryFilter, SelectFilter, DateFilter and QueryFilter.",
-            filters(),
-        ),
-        (
-            "filter-layouts",
-            "A table's filters in its own columns, a DateFilter with times, and a dropdown of them in columns.",
-            filter_layouts(),
-        ),
-        (
-            "filter-forms",
-            "A table's query builder, a custom filter's form, the filters form's parts, filters always on, deferred \
-             filters, and the sidebar, below and modal layouts.",
-            filter_forms(),
-        ),
-        (
-            "tables",
-            "A table's tabs, sort, search, empty state, poll, live refresh, export and import.",
-            tables(),
-        ),
-        (
-            "record-actions",
-            "Record actions: the built-ins, triggers, modals, URL actions and groups.",
-            record_actions(),
-        ),
-        (
-            "action-presentation",
-            "Record actions' triggers, badges, menu sections and placement, and button groups.",
-            action_presentation(),
-        ),
-        (
-            "toolbar-actions",
-            "Bulk actions: the built-in delete, the host's and groups.",
-            toolbar_actions(),
-        ),
-        (
-            "table-layout",
-            "A table's selection without bulk actions, density, query persistence and column manager.",
-            table_layout(),
-        ),
-        (
-            "table-pagination",
-            "A table's links to its first and last pages with the field that goes to a typed page, its page size of \
-             every record, and a selection of every matching record but some.",
-            table_pagination(),
-        ),
-        (
-            "saved-views",
-            "A list's Views menu of the user's own views and those that the team shares.",
-            saved_views(),
-        ),
-        (
-            "table-chrome",
-            "A table's row actions before its checkboxes or between them and its columns, with a row selected.",
-            table_chrome(),
-        ),
-        (
-            "table-cards",
-            "A table's columns layout of splits, stacks and a collapsible panel, in a grid of cards.",
-            table_cards(),
-        ),
-        (
-            "table-query",
-            "A table's group rows, its sort of several levels, its tabs' badge colors and default tab, and its searches.",
-            table_query(),
-        ),
-        (
-            "table-options",
-            "A table's heading, column groups, stripes, borders, record colors, column actions and expanding rows.",
-            table_options(),
-        ),
-        (
-            "relation-manager-actions",
-            "A relation manager's built-in create, attach, associate, edit, delete, detach and dissociate.",
-            relation_manager_actions(),
-        ),
-        (
-            "select-choices",
-            "Select: rich options, messages, affixes, position, reordering and option forms.",
-            select_choices(),
-        ),
-        (
-            "tree-select",
-            "Select::tree, a related record chosen in a tree.",
-            tree_select(),
-        ),
-        (
-            "chart-widgets",
-            "ChartWidget's kinds, trends, options, filter, collapse and empty state, and StatsOverviewWidget's stats.",
-            chart_widgets(),
-        ),
-        (
-            "table-counts",
-            "A table's total past its count limit, and a search that finds more records than the list reads.",
-            table_counts(),
-        ),
-        (
-            "editable-columns",
-            "ToggleColumn, CheckboxColumn, SelectColumn and TextInputColumn.",
-            editable_columns(),
-        ),
-        (
-            "one-time-code-input",
-            "OneTimeCodeInput: a code's length and a submit once every digit is in.",
-            one_time_code_input(),
-        ),
-        (
-            "soft-deletes",
-            "A resource that soft-deletes its records: the trash's filter, and the built-in restore and delete for good \
-             on a record and on the selected records.",
-            soft_deletes(),
-        ),
+        ("forms/text-input", text_input),
+        ("forms/textarea", textarea),
+        ("forms/select", select),
+        ("forms/toggle", toggle),
+        ("forms/date-time-picker", date_time_picker),
+        ("forms/date-time-picker-wall-time", wall_time_picker),
+        ("forms/checkbox", checkbox),
+        ("forms/live-fields", live_fields),
+        ("forms/conditions", conditions),
+        ("forms/select-parents", select_parents),
+        ("forms/checkbox-list", checkbox_list),
+        ("forms/radio", radio),
+        ("forms/hidden", hidden),
+        ("forms/toggle-buttons", toggle_buttons),
+        ("forms/tags-input", tags_input),
+        ("forms/key-value", key_value),
+        ("forms/color-picker", color_picker),
+        ("forms/text-details", text_details),
+        ("forms/money-input", money_input),
+        ("forms/choice-details", choice_details),
+        ("forms/time-picker", time_picker),
+        ("forms/date-time-picker-calendar", date_time_picker_calendar),
+        ("forms/time-picker-steps", time_picker_steps),
+        ("forms/date-range-picker", date_range_picker),
+        ("forms/slider", slider),
+        ("forms/code-editor", code_editor),
+        ("forms/file-upload", file_upload),
+        ("forms/file-upload-handling", file_upload_handling),
+        ("forms/rich-editor", rich_editor),
+        ("forms/rich-editor-tools", rich_editor_tools),
+        ("forms/rich-editor-content", rich_editor_content),
+        ("forms/rich-editor-collaborative", rich_editor_collaborative),
+        ("forms/markdown-editor", markdown_editor),
+        ("forms/markdown-editor-attachments", markdown_editor_attachments),
+        ("forms/repeater", repeater),
+        ("forms/builder", builder),
+        ("forms/list-items", list_items),
+        ("forms/list-modes", list_modes),
+        ("forms/form-layouts", layouts),
+        ("forms/layout-options", layout_options),
+        ("forms/section-actions", section_actions),
+        ("forms/form-actions", form_actions),
+        ("forms/field-state", field_state),
+        ("forms/field-presentation", field_presentation),
+        ("forms/ai-access", ai_access),
+        ("infolists/text-entry", text_entry),
+        ("infolists/icon-entry", icon_entry),
+        ("infolists/image-entry", image_entry),
+        ("infolists/key-value-entry", key_value_entry),
+        ("infolists/repeatable-entry", repeatable_entry),
+        ("infolists/infolist-layouts", infolist_layouts),
+        ("infolists/entry-presentation", entry_presentation),
+        ("tables/text-column", text_column),
+        ("tables/icon-column", icon_column),
+        ("tables/column-details", column_details),
+        ("tables/image-column", image_column),
+        ("tables/column-presentation", column_presentation),
+        ("tables/filters", filters),
+        ("tables/filter-layouts", filter_layouts),
+        ("tables/filter-forms", filter_forms),
+        ("tables/tables", tables),
+        ("actions/record-actions", record_actions),
+        ("actions/action-presentation", action_presentation),
+        ("actions/toolbar-actions", toolbar_actions),
+        ("tables/table-layout", table_layout),
+        ("tables/table-pagination", table_pagination),
+        ("tables/saved-views", saved_views),
+        ("tables/table-chrome", table_chrome),
+        ("tables/table-cards", table_cards),
+        ("tables/table-query", table_query),
+        ("tables/table-options", table_options),
+        ("actions/relation-manager-actions", relation_manager_actions),
+        ("forms/select-choices", select_choices),
+        ("forms/tree-select", tree_select),
+        ("widgets/chart-widgets", chart_widgets),
+        ("tables/table-counts", table_counts),
+        ("tables/editable-columns", editable_columns),
+        ("forms/one-time-code-input", one_time_code_input),
+        ("resources/soft-deletes", soft_deletes),
+        ("resources/resource-names", resource_names),
     ]
-}
-
-fn directory() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../packages/conformance/corpus/v{}", schema::VERSION))
-}
-
-/// The files that a frozen corpus holds, by name, from its checksums: none while the version isn't
-/// frozen.
-fn frozen() -> Vec<String> {
-    let checksums = directory().with_extension("sha256");
-    fs::read_to_string(checksums)
-        .map(|sums| {
-            sums.lines()
-                .filter_map(|line| line.split_once("  ").map(|(_, file)| file.to_owned()))
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
-fn pretty(value: &Value) -> String {
-    let mut out = Vec::new();
-    let formatter = serde_json::ser::PrettyFormatter::with_indent(b"    ");
-    let mut serializer = serde_json::Serializer::with_formatter(&mut out, formatter);
-    value.serialize(&mut serializer).unwrap();
-    String::from_utf8(out).unwrap() + "\n"
-}
-
-#[test]
-fn the_corpus_is_what_the_builders_produce() {
-    let directory = directory();
-    fs::create_dir_all(&directory).unwrap();
-    let frozen = frozen();
-    let mut stale = Vec::new();
-    let mut broken = Vec::new();
-    let mut written = Vec::new();
-    for (name, description, cases) in corpus() {
-        let file = format!("{name}.json");
-        let corpus = json!({ "description": description, "cases": cases });
-        written.push(file.clone());
-        let path = directory.join(&file);
-        // The same JSON in another key order is the same corpus.
-        let committed = fs::read_to_string(&path)
-            .ok()
-            .and_then(|text| serde_json::from_str::<Value>(&text).ok());
-        if committed.as_ref() == Some(&corpus) {
-            continue;
-        }
-        if frozen.contains(&file) {
-            broken.push(file);
-        } else {
-            fs::write(&path, pretty(&corpus)).unwrap();
-            stale.push(file);
-        }
-    }
-    for entry in fs::read_dir(&directory).unwrap() {
-        let file = entry.unwrap().file_name().into_string().unwrap();
-        if !written.contains(&file) {
-            if frozen.contains(&file) {
-                broken.push(file);
-            } else {
-                fs::remove_file(directory.join(&file)).unwrap();
-                stale.push(file);
-            }
-        }
-    }
-    assert!(
-        broken.is_empty(),
-        "the builders no longer produce the frozen schema v{} corpus: {broken:?}. Keep their output, or bump \
-         `halogen_schema::VERSION` (see docs/project/versions.md)",
-        schema::VERSION
-    );
-    assert!(
-        stale.is_empty(),
-        "the corpus was stale and has been regenerated: {stale:?}. Commit the new files"
-    );
 }

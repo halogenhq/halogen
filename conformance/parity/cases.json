@@ -1,0 +1,325 @@
+{
+    "description": "Builder parity. Each case names a declaration, which every language builds with its own builders in its tests, and the frozen corpus file, under conformance/corpus, whose cases the declaration must build. The expected values are the file's, which come from the contract and its rules, never from one language's output. An accepted difference is a field of the case named by the language, { \"replace\": { \"<JSON pointer into the cases>\": <value> }, \"note\": \"why\" }, and a runner refuses one without a note.",
+    "cases": [
+        {
+            "declaration": "forms/text-input",
+            "corpus": "v1/text-input.json"
+        },
+        {
+            "declaration": "forms/textarea",
+            "corpus": "v1/textarea.json"
+        },
+        {
+            "declaration": "forms/select",
+            "corpus": "v1/select.json"
+        },
+        {
+            "declaration": "forms/toggle",
+            "corpus": "v1/toggle.json"
+        },
+        {
+            "declaration": "forms/date-time-picker",
+            "corpus": "v1/date-time-picker.json"
+        },
+        {
+            "declaration": "forms/date-time-picker-wall-time",
+            "corpus": "v1/date-time-picker-wall-time.json"
+        },
+        {
+            "declaration": "forms/checkbox",
+            "corpus": "v1/checkbox.json"
+        },
+        {
+            "declaration": "forms/live-fields",
+            "corpus": "v1/live-fields.json"
+        },
+        {
+            "declaration": "forms/conditions",
+            "corpus": "v1/conditions.json"
+        },
+        {
+            "declaration": "forms/select-parents",
+            "corpus": "v1/select-parents.json"
+        },
+        {
+            "declaration": "forms/checkbox-list",
+            "corpus": "v1/checkbox-list.json"
+        },
+        {
+            "declaration": "forms/radio",
+            "corpus": "v1/radio.json"
+        },
+        {
+            "declaration": "forms/hidden",
+            "corpus": "v1/hidden.json"
+        },
+        {
+            "declaration": "forms/toggle-buttons",
+            "corpus": "v1/toggle-buttons.json"
+        },
+        {
+            "declaration": "forms/tags-input",
+            "corpus": "v1/tags-input.json"
+        },
+        {
+            "declaration": "forms/key-value",
+            "corpus": "v1/key-value.json"
+        },
+        {
+            "declaration": "forms/color-picker",
+            "corpus": "v1/color-picker.json"
+        },
+        {
+            "declaration": "forms/text-details",
+            "corpus": "v1/text-details.json"
+        },
+        {
+            "declaration": "forms/money-input",
+            "corpus": "v1/money-input.json"
+        },
+        {
+            "declaration": "forms/choice-details",
+            "corpus": "v1/choice-details.json"
+        },
+        {
+            "declaration": "forms/time-picker",
+            "corpus": "v1/time-picker.json"
+        },
+        {
+            "declaration": "forms/date-time-picker-calendar",
+            "corpus": "v1/date-time-picker-calendar.json"
+        },
+        {
+            "declaration": "forms/time-picker-steps",
+            "corpus": "v1/time-picker-steps.json"
+        },
+        {
+            "declaration": "forms/date-range-picker",
+            "corpus": "v1/date-range-picker.json"
+        },
+        {
+            "declaration": "forms/slider",
+            "corpus": "v1/slider.json"
+        },
+        {
+            "declaration": "forms/code-editor",
+            "corpus": "v1/code-editor.json"
+        },
+        {
+            "declaration": "forms/file-upload",
+            "corpus": "v1/file-upload.json"
+        },
+        {
+            "declaration": "forms/file-upload-handling",
+            "corpus": "v1/file-upload-handling.json"
+        },
+        {
+            "declaration": "forms/rich-editor",
+            "corpus": "v1/rich-editor.json"
+        },
+        {
+            "declaration": "forms/rich-editor-tools",
+            "corpus": "v1/rich-editor-tools.json"
+        },
+        {
+            "declaration": "forms/rich-editor-content",
+            "corpus": "v1/rich-editor-content.json"
+        },
+        {
+            "declaration": "forms/rich-editor-collaborative",
+            "corpus": "v1/rich-editor-collaborative.json"
+        },
+        {
+            "declaration": "forms/markdown-editor",
+            "corpus": "v1/markdown-editor.json"
+        },
+        {
+            "declaration": "forms/markdown-editor-attachments",
+            "corpus": "v1/markdown-editor-attachments.json"
+        },
+        {
+            "declaration": "forms/repeater",
+            "corpus": "v1/repeater.json"
+        },
+        {
+            "declaration": "forms/builder",
+            "corpus": "v1/builder.json"
+        },
+        {
+            "declaration": "forms/list-items",
+            "corpus": "v1/list-items.json"
+        },
+        {
+            "declaration": "forms/list-modes",
+            "corpus": "v1/list-modes.json"
+        },
+        {
+            "declaration": "forms/form-layouts",
+            "corpus": "v1/form-layouts.json"
+        },
+        {
+            "declaration": "forms/layout-options",
+            "corpus": "v1/layout-options.json"
+        },
+        {
+            "declaration": "forms/section-actions",
+            "corpus": "v1/section-actions.json"
+        },
+        {
+            "declaration": "forms/form-actions",
+            "corpus": "v1/form-actions.json"
+        },
+        {
+            "declaration": "forms/field-state",
+            "corpus": "v1/field-state.json"
+        },
+        {
+            "declaration": "forms/field-presentation",
+            "corpus": "v1/field-presentation.json"
+        },
+        {
+            "declaration": "forms/ai-access",
+            "corpus": "v1/ai-access.json"
+        },
+        {
+            "declaration": "infolists/text-entry",
+            "corpus": "v1/text-entry.json"
+        },
+        {
+            "declaration": "infolists/icon-entry",
+            "corpus": "v1/icon-entry.json"
+        },
+        {
+            "declaration": "infolists/image-entry",
+            "corpus": "v1/image-entry.json"
+        },
+        {
+            "declaration": "infolists/key-value-entry",
+            "corpus": "v1/key-value-entry.json"
+        },
+        {
+            "declaration": "infolists/repeatable-entry",
+            "corpus": "v1/repeatable-entry.json"
+        },
+        {
+            "declaration": "infolists/infolist-layouts",
+            "corpus": "v1/infolist-layouts.json"
+        },
+        {
+            "declaration": "infolists/entry-presentation",
+            "corpus": "v1/entry-presentation.json"
+        },
+        {
+            "declaration": "tables/text-column",
+            "corpus": "v1/text-column.json"
+        },
+        {
+            "declaration": "tables/icon-column",
+            "corpus": "v1/icon-column.json"
+        },
+        {
+            "declaration": "tables/column-details",
+            "corpus": "v1/column-details.json"
+        },
+        {
+            "declaration": "tables/image-column",
+            "corpus": "v1/image-column.json"
+        },
+        {
+            "declaration": "tables/column-presentation",
+            "corpus": "v1/column-presentation.json"
+        },
+        {
+            "declaration": "tables/filters",
+            "corpus": "v1/filters.json"
+        },
+        {
+            "declaration": "tables/filter-layouts",
+            "corpus": "v1/filter-layouts.json"
+        },
+        {
+            "declaration": "tables/filter-forms",
+            "corpus": "v1/filter-forms.json"
+        },
+        {
+            "declaration": "tables/tables",
+            "corpus": "v1/tables.json"
+        },
+        {
+            "declaration": "actions/record-actions",
+            "corpus": "v1/record-actions.json"
+        },
+        {
+            "declaration": "actions/action-presentation",
+            "corpus": "v1/action-presentation.json"
+        },
+        {
+            "declaration": "actions/toolbar-actions",
+            "corpus": "v1/toolbar-actions.json"
+        },
+        {
+            "declaration": "tables/table-layout",
+            "corpus": "v1/table-layout.json"
+        },
+        {
+            "declaration": "tables/table-pagination",
+            "corpus": "v1/table-pagination.json"
+        },
+        {
+            "declaration": "tables/saved-views",
+            "corpus": "v1/saved-views.json"
+        },
+        {
+            "declaration": "tables/table-chrome",
+            "corpus": "v1/table-chrome.json"
+        },
+        {
+            "declaration": "tables/table-cards",
+            "corpus": "v1/table-cards.json"
+        },
+        {
+            "declaration": "tables/table-query",
+            "corpus": "v1/table-query.json"
+        },
+        {
+            "declaration": "tables/table-options",
+            "corpus": "v1/table-options.json"
+        },
+        {
+            "declaration": "actions/relation-manager-actions",
+            "corpus": "v1/relation-manager-actions.json"
+        },
+        {
+            "declaration": "forms/select-choices",
+            "corpus": "v1/select-choices.json"
+        },
+        {
+            "declaration": "forms/tree-select",
+            "corpus": "v1/tree-select.json"
+        },
+        {
+            "declaration": "widgets/chart-widgets",
+            "corpus": "v1/chart-widgets.json"
+        },
+        {
+            "declaration": "tables/table-counts",
+            "corpus": "v1/table-counts.json"
+        },
+        {
+            "declaration": "tables/editable-columns",
+            "corpus": "v1/editable-columns.json"
+        },
+        {
+            "declaration": "forms/one-time-code-input",
+            "corpus": "v1/one-time-code-input.json"
+        },
+        {
+            "declaration": "resources/soft-deletes",
+            "corpus": "v1/soft-deletes.json"
+        },
+        {
+            "declaration": "resources/resource-names",
+            "corpus": "v1/resource-names.json"
+        }
+    ]
+}

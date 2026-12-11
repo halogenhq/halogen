@@ -1,0 +1,4 @@
+{
+    "description": "The cases that a language doesn't build yet, each as { \"language\", \"declaration\", \"phase\" }, the phase being the one that will build it. A language's coverage test fails on a case that it neither builds nor lists here, and on an entry for a case that it builds.",
+    "missing": []
+}
