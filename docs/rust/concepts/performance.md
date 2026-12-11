@@ -15,7 +15,7 @@ Panel latency includes database queries, authorization, prop serialization, netw
 
 The panel repeats middleware and access checks for every protected request. Lazy prop closures then limit work to the values the visit asks for. A bell-only reload doesn't query the orders list.
 
-A full list response includes records, query state and per-row abilities. Tab counts arrive in a deferred request, each one count query that reads no record. Widgets have independent data props: eager widgets arrive with the page, while charts can wait until visible.
+A full list response includes records, query state and per-row abilities. Tab counts arrive in a deferred request, each one count query that reads no record. Widgets have independent data props: eager widgets arrive with the page, while charts can wait until visible. A lazy computed column's values arrive in a request of their own, for the rows in view that wait for them.
 
 Reusable Inertia props keep the schema and the navigation from being sent again. Relationship filter options stay request data, because their permitted choices depend on the visit. Selected labels load together, one `in (..)` query rather than one per selected value.
 
@@ -68,7 +68,7 @@ Contains search may scan a large table. Trigram and full-text modes use their en
 
 Search input is bounded to 1,000 characters. Term splitting also has a limit, and an over-limit input is searched whole. These protections limit input processing, not database cost. Maintain indexes for the selected search mode and common filters.
 
-A [relationship column](../tables/relationship-columns.md) through a `#[belongs_to]` relation reads the related key and the shown column alone, one `in (..)` query per column for the page, so a list of orders reads its customers' names and never their other columns. A relationship through another kind of relation loads the related records of the page in one batched query. Count, presence, sum and average columns aggregate in the list's own query. Avoid application closures that query the database once per row, and inspect the actual query count when combining these features.
+A [relationship column](../tables/relationship-columns.md) through a `#[belongs_to]` relation reads the shown column alone, through the relation with its owner key and filter, so a list of orders reads its customers' names and never their other columns. Count, presence, sum and average columns are aggregates of the same kind. Each aggregate is a subquery of the list's own query, or, when that query joins another table, as a sort by a relationship does, one query for the page. A relationship through another kind of relation, or over a column whose type doesn't order, loads the related records of the page in one batched query. Avoid application closures that query the database once per row, and inspect the actual query count when combining these features.
 
 The list's own records are model reads: the query selects every column of the model, since the policy, the hooks and the computed columns receive the whole record. Keep large text and binary columns on a related model when a list never shows them.
 
@@ -97,7 +97,7 @@ Partial visits and deferred props use Inertia's loading primitives, while databa
 
 Per-record policies cost more than a single broad permission check. Halogen accepts that cost to keep record-dependent rules. A small result set with expensive abilities can still be slow; a large table with indexed cursor navigation has bounded page work.
 
-Related records are read by key and title because a list shows one column of them, while the list's own records stay whole models because your policy and hooks take the model. Filament's Eloquent queries select every column of both by default, and its PHP request lifecycle differs, so a request count alone isn't a useful comparison. Compare the complete task, its permitted records and its transferred data.
+A related record's column is read as an aggregate through the declared relation because a list shows one column of it, and the relation's owner key and filter say which record that is. The list's own records stay whole models because your policy and hooks take the model. Filament's Eloquent queries select every column of both by default, and its PHP request lifecycle differs, so a request count alone isn't a useful comparison. Compare the complete task, its permitted records and its transferred data.
 
 ## See also
 

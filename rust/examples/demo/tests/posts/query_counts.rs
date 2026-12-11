@@ -2,7 +2,7 @@
 //! the sidebar's badges' or the weekly chart's, runs only its own prop's queries, a visit from a
 //! page that has the sidebar and the same schema sends neither again, though the list reads its
 //! filters' related records on each visit, and the list and its file read their authors' and
-//! sections' keys and names alone.
+//! sections' names alone, through the posts' relations.
 
 use std::sync::{Arc, Mutex};
 
@@ -242,12 +242,19 @@ async fn the_list_and_its_file_read_the_authors_and_sections_names_alone(app: Ap
             .recycle(&forge)
             .await?;
     }
-    // The related reads by key: each selects the key and the name alone, so that no author's
-    // password or token leaves the database for a list that shows their name.
-    let related = |log: &Log, table: &str| -> Vec<String> {
-        log.take()
-            .into_iter()
-            .filter(|sql| names(sql, table) && sql.contains(" in ("))
+    // Each name comes through the post's relation as the one value of an aggregate, so that no
+    // author's password or token leaves the database for a list that shows their name.
+    let titles = |queries: &[String], table: &str| -> usize {
+        queries
+            .iter()
+            .filter(|sql| names(sql, table) && sql.contains("max("))
+            .count()
+    };
+    let whole_users = |queries: &[String]| -> Vec<String> {
+        queries
+            .iter()
+            .filter(|sql| names(sql, "users") && sql.contains(" in (") && names(sql, "password"))
+            .cloned()
             .collect()
     };
 
@@ -266,17 +273,14 @@ async fn the_list_and_its_file_read_the_authors_and_sections_names_alone(app: Ap
         .equals("records.data.1.user__name", "Zoe Writer")
         .equals("records.data.1.category__name", "News");
     let queries = log.take();
-    for (table, select) in [
-        ("users", "select id, name from users "),
-        ("categories", "select id, name from categories "),
-    ] {
-        let reads: Vec<&String> = queries
-            .iter()
-            .filter(|sql| names(sql, table) && sql.contains(" in ("))
-            .collect();
-        assert_eq!(reads.len(), 1, "one query reads the page's {table}: {queries:#?}");
-        assert!(reads[0].starts_with(select), "{reads:#?}");
+    for table in ["users", "categories"] {
+        assert_eq!(
+            titles(&queries, table),
+            1,
+            "one query reads the page's {table}' names: {queries:#?}"
+        );
     }
+    assert_eq!(whole_users(&queries), Vec::<String>::new());
 
     let file = by_author.export_rows::<PostResource>(&editor).await?;
     let author = file[0]
@@ -285,11 +289,11 @@ async fn the_list_and_its_file_read_the_authors_and_sections_names_alone(app: Ap
         .expect("the Author column");
     let authors: Vec<&str> = file[1..].iter().map(|row| row[author].as_str()).collect();
     assert_eq!(authors, ["Ann Writer", "Zoe Writer"]);
-    let reads = related(&log, "users");
-    assert!(!reads.is_empty(), "the file reads its authors' names");
+    let queries = log.take();
     assert!(
-        reads.iter().all(|sql| sql.starts_with("select id, name from users ")),
-        "{reads:#?}"
+        titles(&queries, "users") > 0,
+        "the file reads its authors' names: {queries:#?}"
     );
+    assert_eq!(whole_users(&queries), Vec::<String>::new());
     Ok(())
 }

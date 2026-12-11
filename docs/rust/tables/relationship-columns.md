@@ -14,7 +14,7 @@ filament: TextColumn
 roadmap: [P26]
 ---
 
-Relationship and aggregate columns show related data beside each record with one query per column for the whole page, and a computed column shows what a closure computes from the record.
+Relationship and aggregate columns show related data beside each record, read through the model's relations for the whole page at once, and a computed column shows what a closure computes from the record.
 
 ## Usage
 
@@ -66,7 +66,7 @@ impl OrderResource {
 | [Related value sum](#textcolumnsum) | `TextColumn::sum` | Relation and numeric column | Shows a total, zero without contributions. |
 | [Related value average](#textcolumnavg) | `TextColumn::avg` | Relation and numeric column | Shows a mean, empty without contributions. |
 | [Computed values](#textcolumncomputed) | `TextColumn::computed` | Name and `Fn(&M) -> V` | Computes each row's value. |
-| [Values loaded after the rows](#lazy) | `lazy` | Nothing | Computes a computed column's values once the table shows. |
+| [Values loaded after the rows](#lazy) | `lazy` | Nothing | Computes a computed column's values as the rows show. |
 
 Also use the shared [column options](column-basics.md).
 
@@ -74,7 +74,7 @@ Also use the shared [column options](column-basics.md).
 
 Pass a relation and its related model's column as paths. The macro names the value after both, `customer__name` here.
 
-Through a `#[belongs_to]` relation, whose foreign key the record holds, the list reads the related records' key and that column alone: one `select id, name from customers where id in (..)` for the page's distinct foreign keys. A customer's password, token or long notes never leave the database for a list that shows their name. Through any other relation, such as a many-to-many, the list loads the related records whole, one batched query for the page, and the cell holds the column of each.
+Through a `#[belongs_to]` relation, whose foreign key the record holds, the list reads that column alone, through the relation as you declared it: its owner key and its `filter` hold. The column comes as an aggregate of the one related record, `with_max` in Laravel for Rust's terms, which the database computes as a subquery of the list's own query, or as one query for the page's foreign keys when the list's query joins another table, as a sort by a relationship does. A customer's password, token or long notes never leave the database for a list that shows their name. A column whose type doesn't order, such as a `bool`, and any other relation, such as a many-to-many, load the related records whole, one batched query for the page, and the cell holds the column of each.
 
 Sorting requires `#[belongs_to]`, and joins the related table under the column's name. Search looks through the text of other relation kinds too. `url_to_related()` links the related record's page when the user may view it. A CSV export of the column reads its values the same way, one page of the file at a time.
 
@@ -92,7 +92,7 @@ TextColumn::relationship(Order::customer, Customer::name).label("Customer")
 TextColumn::relationship(Order::customer, Customer::name).url_to_related()
 ```
 
-The lookup matches the foreign key with the related model's key. A `#[belongs_to]` whose owner key is another column shows an empty cell.
+A record without a related record, its foreign key `NULL` or naming no record that the relation's filter keeps, shows an empty cell.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.relationship)
 
@@ -185,7 +185,9 @@ TextColumn::computed("contact", |customer: &Customer| {
 
 ### Values loaded after the rows [#lazy]
 
-`lazy()` keeps a computed column's values out of the list's rows, so that the rows don't wait for a closure that takes long to run. The cell shows a pulsing placeholder, which a screen reader reads as **Loading Fraud risk…**. Once any part of the table is in view, the page asks for the `lazyStates` prop, and the server runs the closure for the records of the page in view alone. A later page, another search or the next rows of a list that scrolls infinitely ask again for their own rows.
+`lazy()` keeps a computed column's values out of the list's rows, so that the rows don't wait for a closure that takes long to run. The cell shows a pulsing placeholder, which a screen reader reads as **Loading Fraud risk…**. Once any part of the table is in view, the page asks for the `lazyStates` prop with the route keys of the rows that wait, as `lazy[]=10263&lazy[]=10264`, and the server runs the closure for those records alone, a page's worth at a time, while the page's URL stays as it is. The values render as the rows' own would, Markdown and HTML sanitized.
+
+A row waits again whenever it arrives anew: the next rows of a list that scrolls infinitely, another page or search, and a refresh, a poll, a live update or a cell's write that brings the row back. Each asks for its own rows' values, so a value never outlives the row it was computed for.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -219,7 +221,7 @@ The closure is synchronous, as every computed column's is. A [relation manager](
 
 ## Testing
 
-Compare the keys that the list gives each row, such as `items_count`. `assert_computed_column_exists` checks a computed column by name, and `sort_relationship` and `sort_computed` sort by one. A lazy column is absent from `records.data`: reload its values with `reload_only(&["lazyStates"])`, and compare `lazyStates.<route key>.<column>` with `equals`. [Test tables](../testing/tables.md) covers each helper, and `laravel::db::listen` records the SQL of a visit when a test holds the list to its key-and-name reads.
+Compare the keys that the list gives each row, such as `items_count`. `assert_computed_column_exists` checks a computed column by name, and `sort_relationship` and `sort_computed` sort by one. A lazy column is absent from `records.data`: reload its values with `reload_only(&["lazyStates"])`, and compare `lazyStates.<route key>.<column>` with `equals`. [Test tables](../testing/tables.md) covers each helper, and `laravel::db::listen` records the SQL of a visit when a test holds the list to the related columns it reads.
 
 ```rust,no_run,test_harness {title="tests/tables.rs"}
 use app::admin::resources::OrderResource;

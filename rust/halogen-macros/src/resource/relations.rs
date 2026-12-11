@@ -112,8 +112,8 @@ pub(super) fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) 
 pub(super) struct Relations {
     /// The `RelationKey`s that name the columns, which `new` builds the table with.
     pub(super) keys: Vec<TokenStream>,
-    /// `related_trash`, `related_titles`, `eager`, `relation_values`, `order`, `joined`, `sort_target`
-    /// and `foreign_key`, and the helpers they and `search_condition` call.
+    /// `related_trash`, `eager`, `relation_values`, `order`, `joined`, `sort_target` and
+    /// `foreign_key`, and the helpers they and `search_condition` call.
     pub(super) fns: TokenStream,
     /// The branches of `sort_value` for the relationships' columns and the counts.
     pub(super) sort_values: TokenStream,
@@ -136,10 +136,11 @@ pub(super) struct Relations {
 /// the export's `exported` ones, which the table doesn't show. An aggregate's value comes from its
 /// relation field, as in `post.comments.count()`, so a model's `serde(rename_all)` doesn't change its
 /// key, and leaves out the related records in the trash when the panel's resource of the related
-/// model soft-deletes them. A related record's column through a `#[belongs_to]` relation is read
-/// with the related key alone, one `in (..)` query for a page's records, and through any other
-/// relation from the related records that the relation loads. A column's relation is the field and
-/// the relation method of its name.
+/// model soft-deletes them. A related record's column through a `#[belongs_to]` relation is read as
+/// a subquery of the list's own query, through the relation with its owner key and its `filter`,
+/// when the column's type orders, and through any other relation, or of a type that doesn't, from
+/// the related records that the relation loads. A column's relation is the field and the relation
+/// method of its name.
 pub(super) fn relations(
     resource: &Ident,
     user: &syn::Path,
@@ -148,7 +149,7 @@ pub(super) fn relations(
 ) -> Relations {
     let mut keys = Vec::new();
     let mut loads = Vec::new();
-    let mut title_loads = Vec::new();
+    let mut has_titles = false;
     let mut trashed: Vec<&Ident> = Vec::new();
     let mut values = Vec::new();
     let mut searches = Vec::new();
@@ -194,36 +195,30 @@ pub(super) fn relations(
         }
         let (value, load, read) = match &column.value {
             RelationValue::Column(related @ RelatedColumn { model, column }) => {
+                has_titles = true;
                 let title = name(related);
-                title_loads.push(quote_spanned!(span=>
-                    if shown.contains(&#key) && let ::core::option::Option::Some(foreign) = foreign_key(#relation_name) {
-                        let read = read_titles(records, foreign, <#model as ::laravel::model::Model>::META.key, #model::#column);
-                        titles.0.push((#key, read.await?));
-                    }
-                ));
                 (
                     quote!(Column(#title)),
                     quote_spanned!(span=>
-                        if foreign_key(#relation_name).is_none() {
-                            builder = builder.with(ResourceModel::#relation);
-                        }
+                        builder = match foreign_key(#relation_name) {
+                            ::core::option::Option::Some(_) => (&Title(ResourceModel::#relation, #model::#column)).load_title(builder),
+                            ::core::option::Option::None => builder.with(ResourceModel::#relation),
+                        };
                     ),
                     // A relation to many records, such as tags, holds the column of each.
                     quote_spanned!(span=>
-                        match foreign_key(#relation_name) {
-                            ::core::option::Option::Some(foreign) => titles.title(#key, &record[foreign.name]),
-                            ::core::option::Option::None => {
-                                ::halogen::macro_support::to_wire(match ::halogen::json::to_value(model.#relation.try_loaded())? {
-                                    Value::Array(related) => Value::Array(
-                                        related
-                                            .iter()
-                                            .map(|related| related.get(#title).cloned().unwrap_or(Value::Null))
-                                            .collect(),
-                                    ),
-                                    related => related.get(#title).cloned().unwrap_or(Value::Null),
-                                })
-                            }
-                        }
+                        ::halogen::macro_support::to_wire(match foreign_key(#relation_name).and_then(|_| (&TitleOf(&model.#relation, #model::#column)).read_title()) {
+                            ::core::option::Option::Some(title) => title,
+                            ::core::option::Option::None => match ::halogen::json::to_value(model.#relation.try_loaded())? {
+                                Value::Array(related) => Value::Array(
+                                    related
+                                        .iter()
+                                        .map(|related| related.get(#title).cloned().unwrap_or(Value::Null))
+                                        .collect(),
+                                ),
+                                related => related.get(#title).cloned().unwrap_or(Value::Null),
+                            },
+                        })
                     ),
                 )
             }
@@ -296,10 +291,15 @@ pub(super) fn relations(
                 ));
                 sort_values.push(quote_spanned!(span=>
                     if name == #key {
-                        let value = foreign_key(#relation_name)
-                            .map(|foreign| to_json(model).map(|record| titles.read(#key, &record[foreign.name])))
-                            .transpose()?
-                            .flatten();
+                        let value = match foreign_key(#relation_name).and_then(|_| (&TitleOf(&model.#relation, #model::#column)).read_title()) {
+                            ::core::option::Option::Some(title) => ::core::option::Option::Some(title),
+                            ::core::option::Option::None => model
+                                .#relation
+                                .try_loaded()
+                                .map(::halogen::json::to_value)
+                                .transpose()?
+                                .map(|related| related.get(::laravel::model::Column::name(&#model::#column)).cloned().unwrap_or(Value::Null)),
+                        };
                         let ::core::option::Option::Some(value) = value else {
                             return ::core::result::Result::Err(::laravel::Error::msg(::std::format!(
                                 "{} can't page after a record by `{name}` without its related record's title",
@@ -482,50 +482,69 @@ pub(super) fn relations(
             },
         )
     };
-    let titles = match title_loads.is_empty() {
-        true => quote! {
-            let _ = (records, shown);
-            ::core::result::Result::Ok(RelatedTitles::default())
-        },
-        false => quote! {
-            let mut titles = RelatedTitles::default();
-            #(#title_loads)*
-            ::core::result::Result::Ok(titles)
-        },
-    };
-    let read_titles = (!title_loads.is_empty()).then(|| {
+    let title_helpers = has_titles.then(|| {
         quote! {
-            /// The column `title` of the related records whose keys the foreign key `foreign` of
-            /// `records` holds, by the related key as the browser receives it, in JSON text: one
-            /// `in (..)` query, which reads the key and the column alone.
-            async fn read_titles<N: ::laravel::model::Model, T: ::laravel::db::Decode + ::halogen::json::Serialize>(
-                records: &[ResourceModel],
-                foreign: &::laravel::model::Field<ResourceModel>,
-                key: ::laravel::model::Column<N, N::Key>,
-                title: ::laravel::model::Column<N, T>,
-            ) -> ::laravel::Result<::std::collections::HashMap<::std::string::String, Value>> {
-                let mut keys: ::std::vec::Vec<::laravel::db::Value<'static>> = ::std::vec::Vec::new();
-                for record in records {
-                    let value = (foreign.value)(record).into_owned();
-                    if !is_null(&value) && !keys.contains(&value) {
-                        keys.push(value);
-                    }
+            // A relationship's column, which a `#[belongs_to]` relation reads as a subquery of the
+            // list's own query when its type orders, and any other relation from its related records.
+            struct Title<R, C>(R, C);
+
+            trait LoadsTitleAlone {
+                fn load_title(&self, builder: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel>;
+            }
+
+            impl<R, N, T> LoadsTitleAlone for Title<R, ::laravel::model::Column<N, T>>
+            where
+                R: ::laravel::model::IntoAggregate<ResourceModel, Related = N> + ::core::marker::Copy,
+                N: ::laravel::model::Model,
+                T: ::laravel::model::Ordered,
+            {
+                fn load_title(&self, builder: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel> {
+                    builder.with_max(self.0, self.1)
                 }
-                if keys.is_empty() {
-                    return ::core::result::Result::Ok(::std::collections::HashMap::new());
+            }
+
+            trait LoadsRelated {
+                fn load_title(&self, builder: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel>;
+            }
+
+            impl<R: ::laravel::model::IntoEager<ResourceModel> + ::core::marker::Copy, C> LoadsRelated for &Title<R, C> {
+                fn load_title(&self, builder: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel> {
+                    builder.with(self.0)
                 }
-                let rows: ::std::vec::Vec<(N::Key, T)> = ::halogen::macro_support::connection::<N>()?
-                    .table(<N as ::laravel::model::Model>::META.table)
-                    .select([key.name(), title.name()])
-                    .filter(key.expr().is_in(keys))
-                    .get()
-                    .await?;
-                rows.into_iter()
-                    .map(|(key, title)| {
-                        let key = ::halogen::macro_support::to_wire(::halogen::json::to_value(key)?);
-                        ::core::result::Result::Ok((key.to_string(), ::halogen::json::to_value(title)?))
-                    })
-                    .collect()
+            }
+
+            // A `#[belongs_to]` field and its related record's column, whose subquery `Title` read,
+            // told apart the same way.
+            struct TitleOf<'a, F, C>(&'a F, C);
+
+            trait ReadsTitleAlone {
+                fn read_title(&self) -> ::core::option::Option<Value>;
+            }
+
+            impl<N: ::laravel::model::Model, T: ::laravel::model::Ordered> ReadsTitleAlone
+                for TitleOf<'_, ::laravel::model::BelongsTo<N>, ::laravel::model::Column<N, T>>
+            {
+                fn read_title(&self) -> ::core::option::Option<Value> {
+                    ::core::option::Option::Some(::halogen::json::to_value(self.0.max(self.1)).unwrap_or(Value::Null))
+                }
+            }
+
+            impl<N: ::laravel::model::Model, T: ::laravel::model::Ordered> ReadsTitleAlone
+                for TitleOf<'_, ::laravel::model::BelongsTo<::core::option::Option<N>>, ::laravel::model::Column<N, T>>
+            {
+                fn read_title(&self) -> ::core::option::Option<Value> {
+                    ::core::option::Option::Some(::halogen::json::to_value(self.0.max(self.1)).unwrap_or(Value::Null))
+                }
+            }
+
+            trait ReadsRelated {
+                fn read_title(&self) -> ::core::option::Option<Value>;
+            }
+
+            impl<F, C> ReadsRelated for &TitleOf<'_, F, C> {
+                fn read_title(&self) -> ::core::option::Option<Value> {
+                    ::core::option::Option::None
+                }
             }
         }
     });
@@ -576,38 +595,9 @@ pub(super) fn relations(
             #trash
         }
 
-        /// The titles of the related records that the relationship columns read through
-        /// `#[belongs_to]` relations, by column, and by the related key as the browser receives it,
-        /// in JSON text.
-        #[derive(Default)]
-        struct RelatedTitles(::std::vec::Vec<(&'static str, ::std::collections::HashMap<::std::string::String, Value>)>);
-
-        impl RelatedTitles {
-            /// The title that the column `name` shows for a record whose foreign key is `key`: null
-            /// without a related record, and none when the column's titles weren't read.
-            fn read(&self, name: &str, key: &Value) -> ::core::option::Option<Value> {
-                let (_, titles) = self.0.iter().find(|(column, _)| *column == name)?;
-                ::core::option::Option::Some(titles.get(&key.to_string()).cloned().unwrap_or(Value::Null))
-            }
-
-            /// The title that the column `name` shows for a record whose foreign key is `key`, as the
-            /// browser receives it.
-            fn title(&self, name: &str, key: &Value) -> Value {
-                ::halogen::macro_support::to_wire(self.read(name, key).unwrap_or(Value::Null))
-            }
-        }
-
-        /// Reads the titles of `records`' related records that the `shown` relationship columns
-        /// read through `#[belongs_to]` relations, one query for each column.
-        async fn related_titles(records: &[ResourceModel], shown: &[&str]) -> ::laravel::Result<RelatedTitles> {
-            #titles
-        }
-
-        #read_titles
-
         /// Loads the relations, or their aggregates without the related records in `trash`, of the
-        /// relation columns that the table or the export shows, but the titles that
-        /// `related_titles` reads.
+        /// relation columns that the table or the export shows: a `#[belongs_to]` relation's column
+        /// as a subquery, when its type orders.
         fn eager(
             builder: ::laravel::db::Builder<ResourceModel>,
             shown: &[&str],
@@ -619,14 +609,12 @@ pub(super) fn relations(
         }
 
         /// The values of the relation columns that the table or the export shows, by name, from the
-        /// record's loaded relations and `titles`, with `record`, its JSON.
+        /// record's loaded relations.
         fn relation_values(
             model: &ResourceModel,
-            record: &Value,
             shown: &[&str],
-            titles: &RelatedTitles,
         ) -> ::laravel::Result<Map<::std::string::String, Value>> {
-            let _ = (model, record, titles);
+            let _ = model;
             #read
         }
 
@@ -675,6 +663,8 @@ pub(super) fn relations(
                 .iter()
                 .find(|column| column.relations.iter().any(|name| *name == relation))
         }
+
+        #title_helpers
 
         #search_helpers
     };
@@ -726,22 +716,28 @@ mod tests {
     }
 
     #[test]
-    fn a_related_records_column_reads_its_key_and_title_alone_through_a_belongs_to_relation() {
+    fn a_related_records_column_reads_its_title_through_the_relation_as_a_subquery() {
         let fns = relations(&format_ident!("PostResource"), &parse_quote!(User), &[author()], &[])
             .fns
             .to_string();
-        assert!(fns.contains("async fn read_titles"), "{fns}");
-        assert!(fns.contains("select ([key . name () , title . name ()])"), "{fns}");
-        assert!(fns.contains("filter (key . expr () . is_in (keys))"), "{fns}");
+        // Through the declared relation, so its owner key and its filter hold, in the list's own query.
         assert!(
-            fns.contains("titles . title (\"user__name\" , & record [foreign . name])"),
+            fns.contains("(& Title (ResourceModel :: user , User :: name)) . load_title (builder)"),
             "{fns}"
         );
-        // A relation to many records, which no foreign key of the record names, loads them whole.
+        assert!(fns.contains("builder . with_max (self . 0 , self . 1)"), "{fns}");
         assert!(
-            fns.contains("builder = builder . with (ResourceModel :: user)"),
+            fns.contains("(& TitleOf (& model . user , User :: name)) . read_title ()"),
             "{fns}"
         );
+        // A relation to many records, which no foreign key of the record names, or a column whose type
+        // doesn't order, loads the related records whole.
+        assert!(
+            fns.contains(":: core :: option :: Option :: None => builder . with (ResourceModel :: user)"),
+            "{fns}"
+        );
+        assert!(fns.contains("builder . with (self . 0)"), "{fns}");
+        assert!(!fns.contains("is_in (keys)) . get ()"), "{fns}");
         assert!(!fns.contains("untrashed_condition"), "{fns}");
     }
 
@@ -765,6 +761,6 @@ mod tests {
             fns.contains("Relation :: count_where (ResourceModel :: comments , untrashed)"),
             "{fns}"
         );
-        assert!(!fns.contains("async fn read_titles"), "{fns}");
+        assert!(!fns.contains("struct Title"), "{fns}");
     }
 }

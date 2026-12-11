@@ -19,11 +19,11 @@ Before you start, declare a resource and its typed table as described in [Tables
 
 ## Know where the time goes
 
-Measure the records query and its count separately. A [relationship column](relationship-columns.md) through a `#[belongs_to]` relation reads the related keys and names in one `in (..)` query for the page, and aggregates join the list's own query, so neither adds a query per row. Counted tabs add deferred count queries of their own. Contains matching with a leading wildcard can't use a B-tree prefix lookup. [Where a panel spends its time](../concepts/performance.md) gives the measurement procedure.
+Measure the records query and its count separately. A [relationship column](relationship-columns.md) through a `#[belongs_to]` relation reads the related column as an aggregate through the relation, and so do counts, sums and averages: a subquery of the list's own query, or one query for the page when the list joins another table, so none adds a query per row. Counted tabs add deferred count queries of their own. Contains matching with a leading wildcard can't use a B-tree prefix lookup. [Where a panel spends its time](../concepts/performance.md) gives the measurement procedure.
 
 ## Index what the list sorts and filters by
 
-Create indexes for default sorts, frequent filters and foreign-key lookups. Match a composite index's order to the query's restrictions and sort. An index on `(status, placed_at)` serves a status queue ordered by placement.
+Create indexes for default sorts, frequent filters and foreign-key lookups. Match a composite index's order to the query's restrictions and sort. An index on `(status, placed_at)` serves a status queue ordered by placement. The related table's key serves a relationship column's subquery, since the relation looks the related record up by it.
 
 Run `halogen:doctor` for unindexed foreign keys and sort columns. It also flags searched columns on tables with at least 100,000 rows.
 
@@ -69,7 +69,7 @@ table.count_limit(10_000)
 
 ## Page by keyset
 
-Choose `cursor_paginate()` or `infinite_scroll()` to read after stored sort values. Index those columns. Sort and group values must be non-null; counts, named sort methods and full-text relevance fail the boot check. Streamed exports also read by keyset, with the record's key as the tie-breaker, and a sort by a related record's column pages after that record's name, which each page of the file reads with its rows.
+Choose `cursor_paginate()` or `infinite_scroll()` to read after stored sort values. Index those columns. Sort and group values must be non-null; counts, named sort methods and full-text relevance fail the boot check. Streamed exports also read by keyset, with the record's key as the tie-breaker, and a sort by a related record's column pages after that record's value, which each page of the file reads with its rows.
 
 ```rust,standalone_crate
 # use app::*;
@@ -101,7 +101,7 @@ table
 
 ## Ask for less on each visit
 
-The list's partial reloads keep the schema and the navigation across page turns. A cell write reloads its row, and polling refreshes the records alone. Relationship filter choices load separately. Each record-dependent closure still runs once per returned row, so leave out decorations the team doesn't use.
+The list's partial reloads keep the schema and the navigation across page turns. A cell write reloads its row, and polling refreshes the records alone. A lazy computed column asks for the values of the rows in view that wait for them, and no others. Relationship filter choices load separately. Each record-dependent closure still runs once per returned row, so leave out decorations the team doesn't use.
 
 ## See also
 
