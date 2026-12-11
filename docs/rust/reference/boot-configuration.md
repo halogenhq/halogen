@@ -132,6 +132,22 @@ two navigation items name `ProductResource`: keep one
 
 Remove the duplicate explicit item so the resource has one navigation entry.
 
+### An Activity item without the Activity page
+
+```text
+the navigation item `NavigationItem::activity()` leads to the Activity page, which the panel doesn't have: open it with `activity_log_page`
+```
+
+Open the page with `activity_log_page(..)` after `activity_log::<S>()`, or remove the item.
+
+### Two Activity items
+
+```text
+two navigation items lead to the Activity page: keep one
+```
+
+Keep one `NavigationItem::activity()`, with the group and sort the page belongs at.
+
 ### An item is its own parent
 
 ```text

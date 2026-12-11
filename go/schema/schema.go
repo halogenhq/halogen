@@ -62,6 +62,11 @@ type Action struct {
 	ModalWidth Width `json:"modalWidth,omitzero"`
 	// Name is the action's wire ID.
 	Name string `json:"name"`
+	// Optimistic is the values that each row the action runs on shows at once, by column name, until
+	// the server answers: what the action writes, the same on every record, for a bulk action's
+	// selected rows and a record action's row alike. A record action whose state has its own
+	// `optimistic` shows that instead. A refused run puts the rows back.
+	Optimistic map[string]jsontext.Value `json:"optimistic,omitzero"`
 	// Outlined is whether a button shows its color as an outline on the card, rather than filled.
 	Outlined *bool `json:"outlined,omitzero"`
 	// Queued is whether the action runs on the queue rather than during the request: its run answers

@@ -119,9 +119,23 @@ export function withRecordPatch<R extends { data: ResourceRecord[] }>(
     key: string,
     patch: Record<string, unknown>,
 ): R {
+    return withRecordsPatch(records, keyName, (each) => each === key, patch);
+}
+
+/**
+ * The page of `records` with `patch`'s values over the attributes of each record whose `keyName` `patched` takes, as a
+ * bulk action that writes the same values on every selected record shows them before the server answers. The other
+ * records, and the page itself, are as they were.
+ */
+export function withRecordsPatch<R extends { data: ResourceRecord[] }>(
+    records: R,
+    keyName: string,
+    patched: (key: string) => boolean,
+    patch: Record<string, unknown>,
+): R {
     return {
         ...records,
-        data: records.data.map((record) => (String(record[keyName]) === key ? { ...record, ...patch } : record)),
+        data: records.data.map((record) => (patched(String(record[keyName])) ? { ...record, ...patch } : record)),
     };
 }
 

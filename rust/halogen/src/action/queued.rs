@@ -275,7 +275,7 @@ pub(super) fn assert_queueable<M, I>(name: &str, definition: &ActionDefinition<M
         return;
     }
     assert!(
-        !definition.downloads && !definition.undoable && !definition.per_record.is_optimistic(),
+        !definition.downloads && !definition.undoable && !definition.is_optimistic(),
         "the action `{name}` runs on the queue, after the request: it can't download a file, show its \
          outcome at once or offer an undo",
     );

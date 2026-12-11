@@ -1,6 +1,7 @@
-// Approve then Undo: a moderator approves the pending comments that they selected in the Comments queue, and puts them
-// back in the queue from the "Undo" under the run's toast. The seeded moderator works in Vietnamese, so the panel's own
-// words are the demo's `vi` catalog's. It files two pending comments from readers named for the run.
+// Approve then Undo: a moderator approves the pending comments that they selected in the Comments queue, whose rows show
+// them approved at once, and puts them back in the queue from the "Undo" under the run's toast. The seeded moderator
+// works in Vietnamese, so the panel's own words are the demo's `vi` catalog's. It files two pending comments from
+// readers named for the run.
 import type { Page } from '@playwright/test';
 
 import { expect, logIn, records, test, toast } from './support';
@@ -30,8 +31,20 @@ test('a moderator approves the selected comments, then undoes it from the toast'
     await page.goto(`/admin/forge/comments?tab=pending&search=${run}`);
     await expect(rows(page), 'the Pending tab holds both comments').toHaveCount(2);
 
+    // The run waits at the network until the rows showed it, so that their first change is the page's own.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/admin/forge/comments/bulk-actions/approve-selected**', async (route) => {
+        await held;
+        await route.continue();
+    });
     await page.getByRole('checkbox', { name: 'Chọn cả trang' }).click();
     await page.getByRole('region', { name: 'comments đã chọn' }).getByRole('button', { name: 'Approve' }).click();
+    await expect(
+        rows(page).filter({ hasText: 'Approved' }),
+        'both rows show the comments approved before the server answers',
+    ).toHaveCount(2);
+    release();
     const approved = toast(page, 'Approve: đã xong 2.', 'Thông báo');
     await approved.waitFor();
     await expect(page.getByText('Không có comments nào khớp'), 'the approved comments leave the Pending tab').toBeVisible();

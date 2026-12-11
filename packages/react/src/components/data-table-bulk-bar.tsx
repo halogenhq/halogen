@@ -1,4 +1,12 @@
-import type { Action, RecordActionState, Records, RecordVersions, Resource, TableQuery } from '@halogenhq/core';
+import type {
+    Action,
+    BulkActionNames,
+    RecordActionState,
+    Records,
+    RecordVersions,
+    Resource,
+    TableQuery,
+} from '@halogenhq/core';
 import { filterParams } from '@halogenhq/core/filters';
 import { recordsTotal, selectionCount } from '@halogenhq/core/table';
 import { usePage } from '@inertiajs/react';
@@ -13,6 +21,7 @@ import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { DropdownMenuGroup, DropdownMenuLabel } from '@/components/ui/dropdown-menu';
 import type { BulkSelection } from '@/hooks/use-bulk-selection';
 import { useTranslator } from '@/lib/i18n';
+import { optimisticRows } from '@/lib/optimistic-rows';
 import { toast } from '@/lib/toast';
 
 /** The parts of a TanStack table with `rowSelectionFeature` that the bar needs. */
@@ -33,6 +42,13 @@ type Props = {
     states: Record<string, RecordActionState>;
     /** The version of each record of the page that a bulk action requiring versions may select. */
     versions: RecordVersions;
+    /** The names of the bulk actions that each record of the page allows, by route key. */
+    allowed: BulkActionNames;
+    /**
+     * The page prop that holds the table when another page embeds it, such as a relation manager's, whose rows an
+     * optimistic bulk action shows its outcome in. A list's rows are the page's own `records`.
+     */
+    tableProp?: string;
     /** Moves the focus once the selection is cleared, since the selection bar, with its count and Clear, is gone. */
     onDeselected: () => void;
 };
@@ -54,6 +70,10 @@ const NO_STATE: RecordActionState = {};
  * A bulk action that requires versions sends each selected row's version as its page showed it, so that the server
  * rejects a record changed since. Every matching record carries none, so such an action stays disabled, with a hint,
  * while every matching record is selected.
+ *
+ * A bulk action with an `optimistic` patch shows it at once over each selected row of the page that allows the action,
+ * every row of the page but those deselected when every matching record is selected, until the server answers with the
+ * records as saved.
  */
 export function DataTableBulkBar({
     table,
@@ -65,6 +85,8 @@ export function DataTableBulkBar({
     runner,
     states,
     versions,
+    allowed,
+    tableProp,
     onDeselected,
 }: Props) {
     const t = useTranslator();
@@ -126,6 +148,15 @@ export function DataTableBulkBar({
                 onDeselected();
             },
         };
+        if (action.optimistic) {
+            const chosen = (key: string) => (allMatching ? !except.includes(key) : selected.includes(key));
+            options.optimistic = optimisticRows(
+                resource.recordRouteKeyName,
+                (key) => chosen(key) && (allowed[key]?.includes(action.name) ?? false),
+                action.optimistic,
+                tableProp,
+            );
+        }
         if (builtinName(action) === 'delete') {
             options.heading = t('table.bulk_delete.heading', {
                 records: label(count),

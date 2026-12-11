@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use laravel::auth::Ability;
 
-use super::build::{Found, find, page_url, resource_url};
+use super::build::{ACTIVITY_PATH, Found, find, page_url, resource_url};
 use crate::boot::short_name;
 use crate::http::PanelUser;
 use crate::i18n::Label;
@@ -44,6 +44,8 @@ pub(super) enum Target<U> {
     Callback(BoxUrl<U>),
     /// The list of a resource, or a page, that the panel registers.
     Registered(Registered),
+    /// The panel's Activity page.
+    Activity,
 }
 
 impl<U> Clone for Target<U> {
@@ -53,6 +55,7 @@ impl<U> Clone for Target<U> {
             Self::Url(url) => Self::Url(url.clone()),
             Self::Callback(url) => Self::Callback(Arc::clone(url)),
             Self::Registered(registered) => Self::Registered(*registered),
+            Self::Activity => Self::Activity,
         }
     }
 }
@@ -142,6 +145,19 @@ impl<U: PanelUser> NavigationItem<U> {
     pub fn page<P: PanelPage<User = U>>() -> Self {
         Self {
             target: Target::Registered(Registered::of::<P>()),
+            ..Self::new("")
+        }
+    }
+
+    /// The item of the panel's Activity page, which [`Panel::activity_log_page`] opens: with the
+    /// page's label and icon unless the item sets its own, in the item's group and at its sort, and
+    /// shown only to the users whom the page's ability allows. Without one, the page's item follows
+    /// the panel's other items, in the group without a label.
+    ///
+    /// [`Panel::activity_log_page`]: crate::Panel::activity_log_page
+    pub fn activity() -> Self {
+        Self {
+            target: Target::Activity,
             ..Self::new("")
         }
     }
@@ -252,6 +268,7 @@ impl<U: PanelUser> NavigationItem<U> {
                 Some(Found::Page(page)) => page_url(panel, page),
                 None => String::new(),
             }),
+            Target::Activity => Ok(panel.url(ACTIVITY_PATH)),
         }
     }
 }
@@ -263,6 +280,11 @@ impl<U> NavigationItem<U> {
             Target::Registered(registered) => Some(registered),
             _ => None,
         }
+    }
+
+    /// Whether the item leads to the panel's Activity page.
+    pub(super) fn is_activity(&self) -> bool {
+        matches!(self.target, Target::Activity)
     }
 }
 

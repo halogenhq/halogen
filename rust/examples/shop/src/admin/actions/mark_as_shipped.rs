@@ -15,7 +15,7 @@ impl Action<OrderResource> for MarkAsShipped {
     fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
         definition
             .icon(Icon::Truck)
-            .optimistic_with(|_| RowPatch::new().set(Order::status, OrderStatus::Shipped))
+            .optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))
     }
 
     async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
@@ -28,7 +28,8 @@ impl Action<OrderResource> for MarkAsShipped {
     }
 }
 
-/// Hands every selected order that is still open to the carrier, and skips the others.
+/// Hands every selected order that is still open to the carrier, and skips the others. The selected
+/// rows show the orders shipped at once, while the server writes them.
 #[derive(Action)]
 pub struct MarkSelectedAsShipped;
 
@@ -40,6 +41,7 @@ impl BulkAction<OrderResource> for MarkSelectedAsShipped {
             .label("Mark as shipped")
             .icon(Icon::Truck)
             .deselect_records_after_completion()
+            .optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))
     }
 
     async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {

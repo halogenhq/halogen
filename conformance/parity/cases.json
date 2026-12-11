@@ -332,6 +332,10 @@
         {
             "declaration": "resources/resource-names",
             "corpus": "v1/resource-names.json"
+        },
+        {
+            "declaration": "actions/optimistic-actions",
+            "corpus": "v1/optimistic-actions.json"
         }
     ]
 }

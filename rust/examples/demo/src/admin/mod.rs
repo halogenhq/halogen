@@ -126,6 +126,8 @@ pub fn panel() -> Panel<User> {
                 .group(Desk::Administration)
                 .visible_for(AdminPolicy::view_analytics),
         )
+        // Admins and the board review the day's changes from the Administration desk, beside the newsroom's settings.
+        .navigation_item(NavigationItem::activity().group(Desk::Administration))
         .user_menu_items([
             MenuItem::new("Style guide")
                 .url("https://theforge.example/style-guide")

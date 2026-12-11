@@ -21,7 +21,8 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for MarkAsSpam {
             .tooltip("Hide from the website as spam")
             .authorization_tooltip()
             .visible_with(|comment| comment.status != CommentStatus::Spam)
-            .optimistic_with(|_| RowPatch::new().set(Comment::status, CommentStatus::Spam))
+            .optimistic(RowPatch::new().set(Comment::status, CommentStatus::Spam))
+            .requires_version()
     }
 
     async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {
@@ -34,7 +35,7 @@ impl<R: ModelResource<Model = Comment, User = User>> Action<R> for MarkAsSpam {
     }
 }
 
-/// Hides the selected comments from the website as spam.
+/// Hides the selected comments from the website as spam, which their rows show at once.
 #[derive(Action)]
 pub struct MarkSelectedAsSpam;
 
@@ -46,6 +47,7 @@ impl BulkAction<CommentResource> for MarkSelectedAsSpam {
             .label("Mark as spam")
             .icon(Icon::ShieldX)
             .visible_with(|comment| comment.status != CommentStatus::Spam)
+            .optimistic(RowPatch::new().set(Comment::status, CommentStatus::Spam))
     }
 
     async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {

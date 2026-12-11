@@ -48,7 +48,7 @@ use halogen::widgets::{
 };
 use halogen::{
     ActionDefinition, ActionResult, Badge, BulkAction, Color, Dashboard, HasLabel, HasOptions, HasRelation, Icon,
-    ModelResource, PanelPage, RecordAbility, SoftDeletes, Status, Width,
+    ModelResource, PanelPage, RecordAbility, RowPatch, SoftDeletes, Status, Width,
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::db::Json;
@@ -394,6 +394,9 @@ bulk_action!(ArchiveSelected, |definition| definition
     .label("Archive selected")
     .icon(Icon::Archive));
 bulk_action!(FeatureSelected, |definition| definition.label("Feature selected"));
+bulk_action!(DraftSelected, |definition| definition
+    .label("Return to draft")
+    .optimistic(RowPatch::new().set(Post::status, "draft")));
 
 /// What a case expects the page to show: an element of `role` named `name`, as Testing Library
 /// queries it.
@@ -3371,6 +3374,22 @@ fn toolbar_actions() -> Vec<Value> {
     ]
 }
 
+fn optimistic_actions() -> Vec<Value> {
+    let mut table = Table::<Post>::new()
+        .columns((TextColumn::new(Post::title),))
+        .to_schema();
+    table.toolbar_actions = BulkActions::<Posts>::new().add::<DraftSelected>().to_schema();
+    vec![clicking(
+        list(
+            "a bulk action whose selected rows show its outcome at once",
+            table,
+            posts(),
+            vec![role("button", "Return to draft")],
+        ),
+        role_named("checkbox", "table.selection.select_row"),
+    )]
+}
+
 fn table_layout() -> Vec<Value> {
     let table =
         || Table::<Post>::new().columns((TextColumn::new(Post::title), TextColumn::new(Post::status).toggleable()));
@@ -4501,5 +4520,6 @@ pub fn declarations() -> Vec<Declaration> {
         ("forms/one-time-code-input", one_time_code_input),
         ("resources/soft-deletes", soft_deletes),
         ("resources/resource-names", resource_names),
+        ("actions/optimistic-actions", optimistic_actions),
     ]
 }

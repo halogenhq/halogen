@@ -7,20 +7,23 @@ use std::sync::Arc;
 use laravel::inertia;
 
 use super::NavigationBuilder;
-use super::build::{Found, find, is_visible, own_item, page_url, resource_type, resource_url};
+use super::build::{Found, can_open_activity, find, is_visible, own_item, page_url, resource_type, resource_url};
 use super::items::{Badge, NavigationItem};
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::schema;
 
 /// The badge of `item` for `user`, by the item's URL: its own, or else that of the resource or the
-/// page that it stands for. An item hidden from the user has none.
+/// page that it stands for. An item hidden from the user has none, and so has the Activity item of a
+/// user whom the page's ability turns away.
 async fn item_badge<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     item: &NavigationItem<U>,
 ) -> laravel::Result<Option<(String, schema::NavigationBadge)>> {
-    if !is_visible(item.visible.as_ref(), Some(user)).await? {
+    if !is_visible(item.visible.as_ref(), Some(user)).await?
+        || (item.is_activity() && !can_open_activity(panel, Some(user)).await?)
+    {
         return Ok(None);
     }
     let badge = match (
