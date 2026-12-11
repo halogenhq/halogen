@@ -13,7 +13,7 @@ use halogen_schema::props::{
     AuthSetUpRequiredMultiFactorAuthenticationProps, DashboardProps, PagesShowProps, ResourcesEditProps,
     ResourcesIndexProps, ResourcesRelatedProps, ResourcesViewProps, SharedProps,
 };
-use halogen_schema::{Form, Infolist, Operation, OptionForm, Panel, Resource, Widget};
+use halogen_schema::{BuiltinColumn, BuiltinComponent, Form, Infolist, Operation, OptionForm, Panel, Resource, Widget};
 use jsonschema::{Draft, Registry, Validator};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -268,6 +268,8 @@ fn presence_round_trip(name: &str) -> Read {
         "SharedProps" => round_trip::<SharedProps>,
         "Panel" => round_trip::<Panel>,
         "OptionForm" => round_trip::<OptionForm>,
+        "BuiltinComponent" => round_trip::<BuiltinComponent>,
+        "BuiltinColumn" => round_trip::<BuiltinColumn>,
         // A host's custom page has no type of Halogen's: its props are the host's own.
         "HostPageProps" => |_| Ok(()),
         name => panic!("the presence cases of `{name}` have no Rust type"),

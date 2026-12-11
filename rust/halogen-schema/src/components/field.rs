@@ -3,7 +3,7 @@ use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{Responsive, is_false};
+use super::{Responsive, is_false, present};
 use crate::{Action, Color, Expr, Icon, Operation};
 
 /// The props every built-in field has.
@@ -90,8 +90,8 @@ pub struct FieldBase {
     /// Where the component sits in its grid's order: before the others below zero, after them above it.
     #[serde(default, skip_serializing_if = "Responsive::is_empty")]
     pub column_order: Responsive<i16>,
-    /// The value the create page starts with.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// The value the create page starts with, which may be `null`.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
     pub default: Option<Value>,
     /// Whether a policy decides who sees the field (`visible_for`): the page then tells no other user
     /// about it, such as by the focus that a user shows on it.
