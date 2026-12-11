@@ -115,6 +115,7 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                                     state={{}}
                                     view="button"
                                     running={false}
+                                    modelLabel={resource.modelLabel}
                                     onRun={() => setOpened({ action, optionLabels: table.optionLabels })}
                                 />
                             ) : (

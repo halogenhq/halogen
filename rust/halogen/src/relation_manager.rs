@@ -511,17 +511,17 @@ impl ManagerAction {
         }
     }
 
-    /// The action's schema. The renderer labels a built-in action in the panel's own words; the label
-    /// here is its English one.
-    pub fn to_schema(self) -> schema::Action {
+    /// The action's schema, whose create is "New {model_label}". The renderer labels a built-in
+    /// action in the panel's own words; the label here is its English one.
+    pub fn to_schema(self, model_label: &str) -> schema::Action {
         let (label, icon) = match self {
-            Self::Create => ("New", Icon::Plus),
-            Self::Attach => ("Attach", Icon::Link),
-            Self::Associate => ("Associate", Icon::Link),
+            Self::Create => (format!("New {model_label}"), Icon::Plus),
+            Self::Attach => ("Attach".to_owned(), Icon::Link),
+            Self::Associate => ("Associate".to_owned(), Icon::Link),
         };
         schema::Action {
             name: self.name().to_owned(),
-            label: label.to_owned(),
+            label,
             icon: Some(icon),
             ..schema::Action::default()
         }
@@ -680,11 +680,12 @@ impl HeaderAction {
         options
     }
 
-    /// The action's schema, with its modal: `AttachAction`'s and `AssociateAction`'s holds a select
-    /// of the records to link, labelled `records` and searched by their `title` attribute, whose
-    /// options the action's own endpoint gives (`.../actions/attach/fields/records/options`).
-    pub fn to_schema(&self, records: &str, title: Option<&str>) -> schema::Action {
-        let mut action = self.action.to_schema();
+    /// The action's schema, with its modal: the create is "New {model_label}", and `AttachAction`'s
+    /// and `AssociateAction`'s modal holds a select of the records to link, labelled `records` and
+    /// searched by their `title` attribute, whose options the action's own endpoint gives
+    /// (`.../actions/attach/fields/records/options`).
+    pub fn to_schema(&self, model_label: &str, records: &str, title: Option<&str>) -> schema::Action {
+        let mut action = self.action.to_schema(model_label);
         action.slide_over = self.modal.slide_over;
         action.modal_width = self.modal.width;
         if let (ManagerAction::Attach | ManagerAction::Associate, Some(title)) = (self.action, title) {
@@ -1093,11 +1094,13 @@ mod tests {
             .add_with::<AttachAction>(|attach| attach.preload().search_columns([Handle]).search_columns([Name]));
         let actions: Vec<ManagerAction> = header.iter().map(HeaderAction::action).collect();
         assert_eq!(actions, [ManagerAction::Create, ManagerAction::Attach]);
-        let create = header.iter().next().unwrap().to_schema("tags", Some("name"));
+        let create = header.iter().next().unwrap().to_schema("tag", "tags", Some("name"));
+        assert_eq!(create.label, "New tag");
         assert!(create.slide_over);
         assert_eq!(create.modal_width, Some(Width::ThreeExtraLarge));
         let attach = header.iter().nth(1).unwrap();
-        let schema = attach.to_schema("tags", Some("name"));
+        let schema = attach.to_schema("tag", "tags", Some("name"));
+        assert_eq!(schema.label, "Attach");
         let picker = serde_json::to_value(&schema.schema.as_ref().unwrap()[0]).unwrap();
         assert_eq!(picker["relationship"]["preload"], true);
         let options = attach.record_options("name", Some("rust"));

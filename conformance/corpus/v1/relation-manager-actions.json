@@ -48,7 +48,7 @@
                     "headerActions": [
                         {
                             "name": "create",
-                            "label": "New",
+                            "label": "New post",
                             "icon": "plus",
                             "requiresConfirmation": false
                         },
@@ -103,7 +103,10 @@
                 {
                     "role": "button",
                     "name": {
-                        "message": "actions.create"
+                        "message": "resources.actions.new",
+                        "replace": {
+                            "label": "post"
+                        }
                     }
                 },
                 {

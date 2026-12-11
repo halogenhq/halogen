@@ -1009,7 +1009,7 @@ Comments are the magazine's only resource with a trash. A reader's request or a 
 
 | Feature | Place | Why there | Docs |
 |---|---|---|---|
-| A has-many manager, the default `CreateAction`, `EditAction` and `DeleteAction`, `icon` | Staff → Posts | A writer's body of work; a post created here is theirs. | [Resources](../../../docs/rust/resources/relation-managers.md) |
+| A has-many manager, the default `CreateAction`, whose button says "New post", `EditAction` and `DeleteAction`, `icon` | Staff → Posts | A writer's body of work; a post created here is theirs. | [Resources](../../../docs/rust/resources/relation-managers.md) |
 | A host's action in a manager's rows, `impl Action<PostsRelationManager> for Publish` | Staff → Posts | An editor publishes a writer's draft from the writer's record, under `Publish`'s own rule. | [Resources](../../../docs/rust/resources/relation-managers.md) |
 | A manager's `badge(owner)`, loaded after the page, and `is_visible(owner)` | Staff → Posts (the writer's count of posts) and Staff → Reviews (the drafts awaiting review, with a tooltip); no Posts tab on a moderator's or a viewer's record | An editor sees at a glance how much a colleague writes and has left to review, and a staff member who writes nothing has no posts to show. | [Resources](../../../docs/rust/resources/relation-managers.md) |
 | `foreign_key`, `label`, `AssociateAction`, `DissociateAction` | Staff → Reviews (`reviewed_posts`) | An editor hands out reviews and takes them back. | [Resources](../../../docs/rust/resources/relation-managers.md) |
@@ -1185,7 +1185,6 @@ Each domain area's tests use the helpers for the features it owns. The inventory
 
 Open phase tasks and upstream dependencies have these domain placements:
 
-- "New post" instead of "New" on the Staff → Posts manager's create button (P9 T9.4; the frozen schema corpus v1 holds the button at `actions.create` in its `relation-manager-actions` case);
 - Staff → Beats over `category_user`, each beat with its "lead editor" and "since" on the join row, set as the beat is attached, edited, and shown in the manager's table, with the beats' picker as a table (P9 T9.5's pivots and `pick_from_table`);
 - Minh Nguyen's "Claude Code" token showing its last use once Claude Code calls the panel's MCP server, in the E2E (P54 T54.4's resource server at `/admin/mcp`; `tests/staff/ai_access.rs` covers it through the token's guard);
 - the history of exports and imports, which keeps the failed rows of the posts import; the import dialog's drop zone, which lists the columns it expects before a file is picked; and Staff → Posts exporting one writer's posts for their fee review (P17 T17.8);

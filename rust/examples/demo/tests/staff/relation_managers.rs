@@ -95,6 +95,10 @@ async fn a_managers_table_loads_when_its_tab_asks_for_it(app: Application) -> la
         .map(|action| &action["name"])
         .collect();
     assert_eq!(header, ["create"]);
+    reload.equals(
+        &format!("{}.resource.table.headerActions.0.label", posts.prop()),
+        "New post",
+    );
 
     // A link to the open tab sends its table with the page, with its own query string.
     let deep = posts

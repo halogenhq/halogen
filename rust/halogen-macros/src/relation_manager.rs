@@ -912,7 +912,11 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                         };
                         if allowed {
                             items.push(::halogen::schema::ActionItem::from(
-                                entry.to_schema(&self.labels.plural_model_label.text(), #title_option),
+                                entry.to_schema(
+                                    &self.labels.model_label.text(),
+                                    &self.labels.plural_model_label.text(),
+                                    #title_option,
+                                ),
                             ));
                         }
                     }

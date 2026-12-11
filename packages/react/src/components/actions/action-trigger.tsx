@@ -34,6 +34,8 @@ type TriggerProps = {
     bulk?: boolean;
     /** Whether the trigger is joined to others in a button group, which outlines an icon button as it does a button. */
     joined?: boolean;
+    /** The label of the model that a built-in create makes, which names its trigger "New :label". */
+    modelLabel?: string;
 };
 
 /**
@@ -227,12 +229,21 @@ function CountBadge({ badge }: { badge: NavigationBadge }) {
  * A disabled action stays focusable and tells why, as its description for a screen reader, and in a popover that a
  * hover, a tap or Enter opens, since a touch screen shows no tooltip.
  */
-export function ActionTrigger({ action: schema, state, view: fallback, running, onRun, bulk, joined }: TriggerProps) {
+export function ActionTrigger({
+    action: schema,
+    state,
+    view: fallback,
+    running,
+    onRun,
+    bulk,
+    joined,
+    modelLabel,
+}: TriggerProps) {
     const { panel } = usePage().props;
     const t = useTranslator();
     const container = use(PopupContainer) ?? undefined;
     const action = onRecord(schema, state);
-    const label = actionLabel(action, t, bulk);
+    const label = actionLabel(action, t, bulk, modelLabel);
     const view = action.view ?? fallback;
     // An icon whose label hides, as an icon button's or a narrow container's, shows the label as its tooltip.
     const tooltip =

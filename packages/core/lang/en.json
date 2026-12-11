@@ -362,7 +362,6 @@
     "actions.delete": "Delete",
     "actions.edit": "Edit",
     "actions.view": "View",
-    "actions.create": "New",
     "actions.attach": "Attach",
     "actions.detach": "Detach",
     "actions.associate": "Associate",
