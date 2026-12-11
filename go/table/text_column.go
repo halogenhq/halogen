@@ -10,6 +10,7 @@ import (
 
 	"go.laravel.com/date"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -26,6 +27,7 @@ type TextColumn struct {
 	colors      []schema.ValueColor
 	labels      []schema.ValueLabel
 	format      schema.DateFormat
+	timezone    string
 	placeholder string
 	numeric     *schema.NumberFormat
 	prefix      string
@@ -130,6 +132,17 @@ func (c *TextColumn) DateTime() *TextColumn {
 // Date shows a date, or an instant's date, in the page's locale.
 func (c *TextColumn) Date() *TextColumn {
 	c.format = schema.DateFormatDate
+
+	return c
+}
+
+// Timezone shows an instant in the IANA time zone zone, such as
+// America/New_York, rather than in the request's, which the panel's
+// Timezone or TimezoneFunc chose. The panel fails to boot when zone isn't a
+// zone of the IANA database, or the column holds a date, which no time zone
+// shifts.
+func (c *TextColumn) Timezone(zone string) *TextColumn {
+	c.timezone = zone
 
 	return c
 }
@@ -263,6 +276,10 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 	if c.format != "" && !isMoment(field.Type) {
 		problems = append(problems, fmt.Errorf("the %s column shows a %s as a date, which only a time.Time or a date.Date column holds", field.Column, field.Type))
 	}
+	if c.timezone != "" {
+		problems = append(problems, c.checkTimezone(field))
+		text.Timezone = new(c.timezone)
+	}
 	if c.numeric != nil && text.Alignment == "" {
 		text.Alignment = schema.AlignmentEnd
 	}
@@ -310,6 +327,25 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 	}
 
 	return bound{base: &text.ColumnBase, badge: c.badge, count: counts, builtin: schema.BuiltinColumn{TextColumn: text}}, errors.Join(problems...)
+}
+
+// checkTimezone returns the problem of the column's time zone over field.
+func (c *TextColumn) checkTimezone(field bind.Field) error {
+	shown := field.Type
+	if shown.Kind() == reflect.Pointer {
+		shown = shown.Elem()
+	}
+	switch {
+	case shown == reflect.TypeFor[date.Date]():
+		return fmt.Errorf("the %s column holds a date, which no time zone shifts: drop Timezone", field.Column)
+	case shown != reflect.TypeFor[time.Time]():
+		return fmt.Errorf("the %s column shows a %s in a time zone, which only a time.Time column holds", field.Column, field.Type)
+	}
+	if _, err := i18n.LoadZone(c.timezone); err != nil {
+		return fmt.Errorf("the %s column's time zone: %w", field.Column, err)
+	}
+
+	return nil
 }
 
 // isMoment reports whether a column of type t holds an instant or a date.
