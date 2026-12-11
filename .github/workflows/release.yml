@@ -110,10 +110,12 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      # React's package ships its library build; its `build` is the panel's bundle, which the crate embeds instead.
+      # React's package ships its library build; its `build` is the panel's bundle, which the crate embeds instead. The
+      # conformance package's build bundles the schema corpus, and its declarations read core's.
       - run: npm run build --workspace @halogenhq/core
       - run: npm run build:lib --workspace @halogenhq/react
-      - run: npm pack --workspace @halogenhq/core --workspace @halogenhq/react
+      - run: npm run build --workspace @halogenhq/conformance
+      - run: npm pack --workspace @halogenhq/core --workspace @halogenhq/react --workspace @halogenhq/conformance
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: npm-packages
