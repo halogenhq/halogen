@@ -140,8 +140,8 @@ pub trait Plugin<U, P: PanelId = Admin>: Send + Sync + 'static {
         let _ = app;
     }
 
-    /// Adds the plugin's resources, pages, navigation items, render hooks and asset modules to
-    /// `panel`, with the panel's own builder methods, after the host's builder. A plugin adds to the
+    /// Adds the plugin's resources, pages, navigation items, render hooks, widgets and asset modules
+    /// to `panel`, with the panel's own builder methods, after the host's builder. A plugin adds to the
     /// host's settings with the setters that add, such as
     /// [`navigation_group`](Panel::navigation_group),
     /// [`multi_factor_authentication_provider`](Panel::multi_factor_authentication_provider) and

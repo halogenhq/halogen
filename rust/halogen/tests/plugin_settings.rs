@@ -1,7 +1,7 @@
 //! What a plugin adds to the settings of the host's panel, a hostile configuration that the reference
-//! app has no place for: a plugin that adds a navigation group, a second factor or a source of the
-//! Content Security Policy keeps the host's own, and one that sets a setting of one value that the
-//! host or another plugin set fails the boot, which names it.
+//! app has no place for: a plugin that adds a navigation group, a second factor, a source of the
+//! Content Security Policy or a widget of the home dashboard keeps the host's own, and one that sets a
+//! setting of one value that the host or another plugin set fails the boot, which names it.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -12,9 +12,10 @@ use halogen::csp::Directive;
 use halogen::custom::BoxFuture;
 use halogen::form::Form;
 use halogen::testing::prelude::*;
+use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget, WidgetPage, Widgets};
 use halogen::{
-    Colors, Density, HasLabel, Icon, NavigationGroup, NavigationItem, Page, Panel, PanelId, PanelPage, PanelUser,
-    Plugin, Renderer, any_user, schema,
+    Colors, Dashboard, Density, HasLabel, Icon, NavigationGroup, NavigationItem, Page, Panel, PanelId, PanelPage,
+    PanelUser, Plugin, Renderer, any_user, schema,
 };
 use laravel::auth::{Access, Authenticatable, UserProvider};
 use laravel::embed::Embedded;
@@ -138,8 +139,87 @@ impl Page for Profile {
     }
 }
 
+/// The host's own figures.
+#[derive(Widget)]
+struct Figures;
+
+impl Widget for Figures {
+    type User = User;
+    type Filters = ();
+    type Content = StatsOverviewWidget;
+
+    async fn content(_context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
+        Ok(StatsOverviewWidget::new([Stat::new("Orders", 12)]))
+    }
+}
+
+/// The plugin's widget: how long the shop has been up.
+#[derive(Widget)]
+struct Uptime;
+
+impl Widget for Uptime {
+    type User = User;
+    type Filters = ();
+    type Content = StatsOverviewWidget;
+
+    async fn content(_context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
+        Ok(StatsOverviewWidget::new([Stat::new("Uptime", "99.9%")]))
+    }
+}
+
+/// The host's home dashboard, with its own figures.
+struct Home;
+
+impl PanelPage for Home {
+    type User = User;
+    const SLUG: &'static str = "";
+}
+
+impl Dashboard for Home {
+    type Filters = ();
+
+    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets.add::<Figures>()
+    }
+}
+
+/// A home dashboard that leaves the plugin's widget out.
+struct Quiet;
+
+impl PanelPage for Quiet {
+    type User = User;
+    const SLUG: &'static str = "";
+}
+
+impl Dashboard for Quiet {
+    type Filters = ();
+
+    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets.add::<Figures>().without::<Uptime>()
+    }
+}
+
+/// A dashboard at a slug of its own, which shows none of the panel's widgets, and so has none to
+/// leave out.
+struct Reports;
+
+impl PanelPage for Reports {
+    type User = User;
+    const SLUG: &'static str = "reports";
+}
+
+impl Dashboard for Reports {
+    type Filters = ();
+
+    const TITLE: Option<&'static str> = Some("Reports");
+
+    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets.add::<Figures>().without::<Uptime>()
+    }
+}
+
 /// A plugin that adds to the host's settings: a group of the host's without an icon, a group of its
-/// own with its item, a second factor and its CDN's images.
+/// own with its item, a second factor, its CDN's images and a widget of the home dashboard.
 #[derive(Default)]
 struct Extras;
 
@@ -159,6 +239,21 @@ impl Plugin<User> for Extras {
             )
             .multi_factor_authentication_provider(Codes("sms"))
             .content_security_policy(|csp| csp.add(Directive::ImgSrc, ["https://cdn.extras.example"]))
+            .widget::<Uptime>()
+    }
+}
+
+/// A plugin that places its widget on a resource's page, which the home dashboard has none of.
+#[derive(Default)]
+struct Placed;
+
+impl Plugin<User> for Placed {
+    const ID: &'static str = "placed";
+    const SCHEMA: u32 = schema::VERSION;
+    type Config = ();
+
+    fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
+        panel.widget_with::<Uptime>(|widget| widget.on(WidgetPage::Index))
     }
 }
 
@@ -208,10 +303,17 @@ impl<U: PanelUser, P: PanelId> Plugin<U, P> for Reporter {
     }
 }
 
-/// The host's panel, with its groups, items, second factor and CDN, and the plugin that adds to them.
+/// The host's panel, with its groups, items, second factor, CDN and home dashboard, and the plugin
+/// that adds to them.
 fn panel() -> Panel<User> {
+    host::<Home>().plugin::<Extras>()
+}
+
+/// The host's panel with the home dashboard `D`, without plugins.
+fn host<D: Dashboard<User = User>>() -> Panel<User> {
     Panel::new(any_user::<User>)
         .renderer::<Fixture>()
+        .dashboard::<D>()
         .profile::<Profile>()
         .navigation_groups([
             NavigationGroup::new(Desk::Sales).icon(Icon::ShoppingCart),
@@ -228,10 +330,9 @@ fn panel() -> Panel<User> {
             csp.add(Directive::ImgSrc, ["https://cdn.host.example"])
                 .report_to_panel()
         })
-        .plugin::<Extras>()
 }
 
-fn configure() -> ApplicationBuilder {
+fn configure(panel: Panel<User>) -> ApplicationBuilder {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_services(|app| {
@@ -241,12 +342,17 @@ fn configure() -> ApplicationBuilder {
             auth.session::<Users>();
         })
         .with_providers(|providers| {
-            providers.add(panel());
+            providers.add(panel);
         })
 }
 
 fn create() -> Application {
-    configure().create()
+    configure(panel()).create()
+}
+
+/// The application whose home dashboard leaves the plugin's widget out.
+fn create_quiet() -> Application {
+    configure(host::<Quiet>().plugin::<Extras>()).create()
 }
 
 /// The report that `panel` fails to boot with.
@@ -266,6 +372,7 @@ fn group<'a>(page: &'a AssertableHalogenPage, label: &str) -> &'a Value {
 #[test]
 fn a_panel_whose_plugin_adds_to_its_settings_boots() {
     assert_panel_boots(&panel());
+    assert_panel_boots(&host::<Quiet>().plugin::<Extras>());
 }
 
 #[laravel::test(app = create)]
@@ -326,6 +433,32 @@ async fn a_plugins_source_joins_the_hosts_policy(app: Application) {
     );
 }
 
+#[laravel::test(app = create)]
+async fn a_plugins_widget_shows_on_the_home_dashboard_after_the_hosts(app: Application) {
+    let dashboard = app.get("/admin").acting_as(&USER).await.assert_ok().assert_halogen();
+    dashboard
+        .component("Halogen/Dashboard")
+        .equals("dashboard.widgets.0.name", "figures")
+        .equals("dashboard.widgets.1.name", "uptime")
+        .missing("dashboard.widgets.2")
+        .assert_widget_visible::<Uptime>();
+    let uptime = dashboard.widget_data::<Uptime>().await;
+    assert_eq!(uptime.stats[0].label, "Uptime");
+    assert_eq!(uptime.stats[0].value, "99.9%");
+}
+
+#[laravel::test(app = create_quiet)]
+async fn a_home_dashboard_leaves_out_a_plugins_widget(app: Application) {
+    app.get("/admin")
+        .acting_as(&USER)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("dashboard.widgets.0.name", "figures")
+        .missing("dashboard.widgets.1")
+        .assert_widget_hidden::<Uptime>();
+}
+
 #[test]
 fn a_plugin_that_sets_what_the_host_set_is_named_in_the_boot_report() {
     let report = boot_report(&panel().density(Density::Compact).plugin::<Sunset>());
@@ -372,4 +505,37 @@ fn a_plugin_that_replaces_the_hosts_policy_is_named_in_the_boot_report() {
 fn two_second_factors_of_one_id_fail_the_boot_whoever_adds_them() {
     let report = boot_report(&panel().multi_factor_authentication_provider(Codes("sms")));
     assert!(report.contains("two providers with the ID `sms`"), "{report}");
+}
+
+#[test]
+fn the_boot_refuses_a_panels_widget_that_the_home_dashboard_cant_show() {
+    let report = boot_report(&host::<Home>().widget::<Uptime>().plugin::<Extras>());
+    assert!(
+        report.contains("the `extras` plugin: it adds the widget `uptime` twice"),
+        "{report}"
+    );
+
+    let report = boot_report(&host::<Home>().plugin::<Placed>());
+    assert!(
+        report.contains("the `placed` plugin: its widget `uptime` is placed on a resource's page with `on`"),
+        "{report}"
+    );
+
+    let report = boot_report(&host::<Quiet>());
+    assert!(
+        report.contains("Quiet leaves out the widget `uptime`, which the panel doesn't add"),
+        "{report}"
+    );
+
+    let report = boot_report(&host::<Home>().dashboard::<Reports>().plugin::<Extras>());
+    assert!(
+        report.contains("Reports leaves out the panel's widget `uptime` with `without`"),
+        "{report}"
+    );
+}
+
+#[test]
+#[should_panic(expected = "`without::<W>()` leaves out a widget of the panel's home dashboard")]
+fn a_resources_widgets_leave_out_none_of_the_panels() {
+    let _ = Widgets::<User>::new().add::<Figures>().without::<Uptime>().into_vec();
 }

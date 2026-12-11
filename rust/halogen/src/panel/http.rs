@@ -88,8 +88,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Adds `plugin`, configured in code for this panel through its own builder, as in
     /// `.plugin_with(Redirects::default().navigation_group(&Desk::Administration))`, as Filament's
     /// `$panel->plugin(Plugin::make()->...)`. It registers its resources, pages, navigation items,
-    /// render hooks and asset modules as the panel registers itself, with its section of the
-    /// application's configuration, and its pages, handlers, hooks and jobs read this value with
+    /// render hooks, widgets and asset modules as the panel registers itself, with its section of
+    /// the application's configuration, and its pages, handlers, hooks and jobs read this value with
     /// [`halogen::plugin`](crate::plugin()). What the plugin installs in the application, its
     /// migrations, listeners, commands and section, it installs once, whichever panels add it
     /// ([`Plugin::services`]).

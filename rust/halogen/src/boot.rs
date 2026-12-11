@@ -232,6 +232,25 @@ impl BootChecks {
         self.problems.extend(dashboard.problems(name));
     }
 
+    /// Notes the widget that the panel adds to its home dashboard: the component of a custom widget,
+    /// and a placement on a resource's page, which a dashboard has none of.
+    pub(crate) fn panel_widget<U>(&mut self, widget: &WidgetConfiguration<U>) {
+        if let Some(component) = widget.custom_component() {
+            let owner = match self.plugin {
+                Some(_) => format!("widget `{}`", widget.name()),
+                None => format!("the panel's widget `{}`", widget.name()),
+            };
+            self.renders(owner, component.to_owned(), false);
+        }
+        if !widget.pages().is_empty() {
+            self.problems.push(format!(
+                "its widget `{}` is placed on a resource's page with `on`, but the home dashboard shows each of the \
+                 panel's widgets: drop the `on`",
+                widget.name(),
+            ));
+        }
+    }
+
     /// Notes a problem of the panel's own configuration.
     pub(crate) fn problem(&mut self, problem: String) {
         self.problems.push(problem);
@@ -637,6 +656,9 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
             problems.push(
                 "it has a social login and no login page, where its buttons show: drop `without_login()`".to_owned(),
             );
+        }
+        if let Some(dashboard) = &self.dashboard {
+            problems.extend(dashboard.panel_widget_problems(&self.widgets));
         }
         if self.dashboard.is_some() && self.home_url.is_some() {
             problems.push(
