@@ -56,12 +56,13 @@ type Select struct {
 }
 
 // selectSource is where a select's options come from when the server finds
-// them: its relationship, if any, its validation, and the queries of the
-// field-options endpoint and of the chosen options' labels.
+// them: its relationship, if any, with the rule that its value exists, and
+// the queries of the field-options endpoint and of the chosen options'
+// labels.
 type selectSource struct {
 	relationship *schema.Relationship
 	related      reflect.Type
-	rules        []validation.Rule
+	exists       validation.Rule
 	options      func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error)
 	labels       func(ctx context.Context, values []string) ([]schema.SelectOption, error)
 }
@@ -171,8 +172,9 @@ func (s *Select) MaxItems(count int) *Select {
 //	form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Searchable()
 //
 // The options come from the field-options endpoint, which searches the
-// title column as the user types, and the panel requires a record that
-// exists.
+// title column as the user types, within the scope of the related model's
+// resource in the panel, and a write chooses one of them, or keeps the
+// record's value.
 func (s *Select) Relationship[R any](relation **R, titleColumn string) *Select {
 	s.relationship = func(probe *bind.Probe, column bind.Field) (selectSource, error) {
 		found, err := probe.Relation(relation)
@@ -193,7 +195,7 @@ func (s *Select) Relationship[R any](relation **R, titleColumn string) *Select {
 		return selectSource{
 			relationship: &schema.Relationship{TitleAttribute: titleColumn},
 			related:      reflect.TypeFor[R](),
-			rules:        []validation.Rule{model.Exists[R]()},
+			exists:       model.Exists[R](),
 			options:      records.Options,
 			labels:       records.Labels,
 		}, nil
@@ -312,7 +314,6 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
 	if s.optionsFunc != nil {
 		own = append(own, optionsRule{options: s.optionsFunc, parents: optionsFrom.Fields})
 	}
-	own = append(own, source.rules...)
 
 	resolved, err := s.resolve(probe, own...)
 	if err != nil {
@@ -355,6 +356,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, bind.Input, error) {
 	}
 	input := resolved.input
 	input.Related = source.related
+	input.Exists = source.exists
 	input.Options = source.options
 	input.OptionLabels = source.labels
 	component, err := schema.ComponentOf(schema.BuiltinComponent{Select: sel})

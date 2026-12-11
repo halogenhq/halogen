@@ -142,15 +142,17 @@ func (r *Resource[M, U]) update(req *web.Request, record *M) error {
 		}
 	}
 	before := *record
-	r.apply(record, written)
+	// Update writes the values that differ from record's fields, and reads
+	// them back into record.
 	values := db.Values{}
 	for _, input := range written.inputs {
-		values[input.Field.Column] = reflect.ValueOf(record).Elem().FieldByIndex(input.Field.Index).Interface()
+		values[input.Field.Column] = written.scratch.Elem().FieldByIndex(input.Field.Index).Interface()
 	}
 	if r.versionField != nil {
-		field := reflect.ValueOf(record).Elem().FieldByIndex(r.versionField.Index)
-		field.SetInt(field.Int() + 1)
-		values[r.versionField.Column] = field.Interface()
+		current := reflect.ValueOf(record).Elem().FieldByIndex(r.versionField.Index)
+		next := reflect.New(current.Type()).Elem()
+		next.SetInt(current.Int() + 1)
+		values[r.versionField.Column] = next.Interface()
 	}
 	if err := model.Update(req, record, values); err != nil {
 		return err
@@ -244,7 +246,10 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 			own = append([]validation.Rule{rule.Required}, own...)
 		}
 		if field.Unique {
-			own = append(slices.Clone(own), model.Unique[M](column).Ignore(record))
+			own = append(slices.Clone(own), r.unique(req, column, record))
+		}
+		if rule := chosen(req, field, record); rule != nil {
+			own = append(slices.Clone(own), rule)
 		}
 		rules = append(rules, fieldRules{field: field.Field.In(scratch), rules: own, label: strings.ToLower(field.Label)})
 		if sent || operation == OperationCreate {
@@ -262,6 +267,86 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 	}
 
 	return written{scratch: scratch, inputs: inputs}, nil
+}
+
+// unique returns the rule that no other record of the resource's holds the
+// value of column: of the request's tenant's records, under a tenant, as
+// two titles may each have a tag of the same name.
+func (r *Resource[M, U]) unique(ctx context.Context, column string, record *M) model.UniqueRule[M] {
+	unique := model.Unique[M](column).Ignore(record)
+	if tenant, ok := tenantOf(ctx); ok && r.ownerField != nil {
+		unique = unique.Where(r.ownerField.Column, tenant.key)
+	}
+
+	return unique
+}
+
+// chosen returns the rule of a relationship select's value, or nil for
+// another field: one of the records that the related model's resource in
+// the panel lets the user reach, as the select's options are, or the value
+// that record holds, or else, in a panel without that resource, a record of
+// the related model.
+func chosen[M any](ctx context.Context, field bind.Input, record *M) validation.Rule {
+	if field.Related == nil || field.Exists == nil {
+		return nil
+	}
+	panel, ok := ctx.Value(panelKey{}).(requestPanel)
+	if !ok {
+		return field.Exists
+	}
+	related, ok := panel.resourceOf(field.Related)
+	if !ok {
+		return field.Exists
+	}
+	rule := chosenRule{related: related}
+	if record != nil {
+		rule.stored = keyText(reflect.ValueOf(record).Elem().FieldByIndex(field.Field.Index))
+	}
+
+	return rule
+}
+
+// chosenRule is a relationship select's rule in a panel with the related
+// model's resource: the value is the one that the record holds, stored, or
+// a record of the resource's scope, for a user whom it lets list them.
+type chosenRule struct {
+	related scopedResource
+	stored  string
+}
+
+// Validate fails with the exists rule's message on a record that the user
+// may not choose.
+func (c chosenRule) Validate(ctx context.Context, field validation.Field) error {
+	key, ok := field.Bound()
+	if !ok || c.stored != "" && fmt.Sprint(key) == c.stored {
+		return nil
+	}
+	allowed, err := isAllowed(c.related.AuthorizeViewAny(ctx))
+	if err != nil {
+		return err
+	}
+	if allowed {
+		if allowed, err = c.related.holds(ctx, key); err != nil {
+			return err
+		}
+	}
+	if !allowed {
+		return &validation.Failure{Rule: "exists"}
+	}
+
+	return nil
+}
+
+// keyText returns a key column's value as text, or "" for none.
+func keyText(value reflect.Value) string {
+	if value.Kind() == reflect.Pointer {
+		if value.IsNil() {
+			return ""
+		}
+		value = value.Elem()
+	}
+
+	return fmt.Sprint(value.Interface())
 }
 
 // startValues returns the values that the fields' expressions read: the
@@ -465,7 +550,9 @@ func (f fieldRules) FieldSpec() (ptr any, rules []validation.Rule, label, invali
 
 // panelOf returns the path of the panel that ctx's request is for.
 func panelOf(ctx context.Context) string {
-	path, _ := ctx.Value(panelKey{}).(string)
+	if panel, ok := ctx.Value(panelKey{}).(requestPanel); ok {
+		return panel.panelPath()
+	}
 
-	return path
+	return ""
 }

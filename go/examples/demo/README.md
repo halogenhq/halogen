@@ -51,7 +51,7 @@ go test ./...
 
 The tests run on SQLite in memory, or on PostgreSQL when `DATABASE_URL` names a database. Each test gets a database of its own on The Forge's seed, which `laraveltest.SeedOnce` seeds once beside `RefreshDatabase`.
 
-The conformance runner in `tests/conformance` sends every case of `conformance/http` outside `smoke/` through `halogentest`'s runner. It acts as the seeded staff member who first took the case's persona (`halogentest.ActAsFirst`) and checks every page against the contract. `tests/conformance/known-missing.json` lists each case that the Go edition doesn't pass yet, with the phase that makes it pass. The runner skips a listed case while it fails, fails a listed case that passes, and fails every other case that doesn't pass.
+The conformance runner in `tests/conformance` sends every case of `conformance/http` outside `smoke/` through `halogentest`'s runner, to the host of the application's URL, as a browser on the panel sends them. It acts as the seeded staff member who first took the case's persona (`halogentest.ActAsFirst`) and checks every page against the contract. `tests/conformance/known-missing.json` lists each case that the Go edition doesn't pass yet, with the phase that makes it pass. The runner skips a listed case while it fails, fails a listed case that passes, and fails every other case that doesn't pass.
 
 ## Coverage map
 
@@ -76,10 +76,12 @@ The conformance runner in `tests/conformance` sends every case of `conformance/h
 | Tenants: each title's pages under its slug, the titles a staff member works for, every title for an admin, and the first title they joined as the one the panel opens | `admin/panel.go`, `models.User`'s `Tenants`, `CanAccessTenant` and `DefaultTenant` | The publisher runs two titles, and a writer for one never reaches the other |
 | Records owned by their title | `admin/posts.go`, `admin/categories.go`, `admin/tags.go` (`TenantOwnershipRelationship` on `publication_id`) | Each title has its own posts, sections and tags |
 | Simple resources, created and edited in the list's modal | `admin/tags.go`, `admin/categories.go` | A tag is a name and its hashtag, and a section is a name and its slug, so neither needs a page of its own |
-| Unique fields | the tag's name and handle, the section's slug | Two tags with one name, or two sections at one URL, would confuse the website |
+| Unique fields, unique within the title | the tag's name and handle, the section's slug | Two tags with one name, or two sections at one URL, would confuse the title's website, and another title may use the same words |
 | A field derived from another, with its own rule | the tag's handle, from its name in lowercase, `alpha_num`; the section's slug, from its name, with its pattern and the website's reserved paths | Editors paste the handle as a hashtag, and the slug is the section's URL |
 | A copyable column with a prefix | the tags' handle, `#` | Editors copy the hashtag into a social post |
+| A count column, sortable by the count (`NewCountTextColumn`, with `PostsCount` tagged `model:"count"`) | the tags' and the sections' Posts | An editor sees which topics and sections hold the most posts, and which sit empty |
 | The posts' query scope | `admin/posts.go` (`QueryFunc`) | A writer reaches only their own posts, and anyone else's post is a 404 to them |
+| A default sort of two levels (`DefaultSortBy`, `NewSort`) | the posts, by stage, then the newest published | An editor reads the list in the workflow's stages, the latest first within each |
 | Version tokens and the conflict flash | `admin/posts.go` (`Version` on `lock_version`) | An editor and a writer co-edit a post, and neither overwrites the other's save |
 | A ternary filter and a multiple select filter | the posts' published and stage filters | Editors list the drafts, or what is live |
 | The posts: the headline and the SEO title, listed by key, headline, slug, stage and dates | `admin/posts.go` | The conflict case edits a post's headline |
@@ -90,11 +92,10 @@ These are what the Rust edition's panel has and the Go edition can't declare yet
 
 - **The tenant menu and the tenant's name in the shared props**: `admin/panel.go`, T70.38.
 - **Navigation without an item** (the tags, which editors curate from a post): `admin/tags.go`, T70.15.
-- **A default sort of two levels** (the posts by stage, then the newest published): `admin/posts.go`. Go's table takes one level of default sort, and the levels are T70.2's.
 - **A unique rule with a condition** (a top-level section's name, which sections under different parents may share): `admin/categories.go`, T70.6.
+- **The post's category and subcategory** (a relationship select within the title's sections, and the subcategory that follows it, each editable for those who may list the sections), with the case `protected-state/relationship-scope`: `admin/posts.go`, T70.6.
 - **The relationship filters** (the posts' author and category), which need the staff resource in the panel to scope their options: `admin/posts.go`, with the staff resource's wave of P70.
-- **Relationship counts** (the tags' and the sections' posts): `admin/tags.go`, `admin/categories.go`, T70.10.
-- **The other fields of the post's form** (author, category, reviewer, content, cover, and publishing, whose toggle and date only an editor changes): `admin/posts.go`, G2 and G3, with the field-level abilities of T70.6.
+- **The other fields of the post's form** (author, reviewer, content, cover, and publishing, whose toggle and date only an editor changes): `admin/posts.go`, G2 and G3, with the field-level abilities of T70.6.
 - **The comments, staff, venues, meetups, subscribers, issues, settings and redirects resources**, with their policies: their waves of P70.
 - **The seed's media files** (avatars, the logo, covers, venue photos, slides): the rows name their paths, and the files come with uploads, T70.13.
 - **The AI tables and Bao Le's forgotten access token** (`halogen_oauth_*`, `halogen_access_tokens`): P54 and P55, after 1.0.

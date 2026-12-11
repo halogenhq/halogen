@@ -53,6 +53,27 @@ func NewTextColumn[V any](field *V) *TextColumn {
 	return c
 }
 
+// NewCountTextColumn returns a column that shows how many records relation,
+// a pointer to the probe's field of a relationship, relates to each record:
+//
+//	table.NewCountTextColumn(&p.Comments)
+//
+// The column is named after the relationship and _count, comments_count,
+// which the model holds in its field tagged model:"count" and named for the
+// relationship and Count, as Laravel for Go loads a count:
+//
+//	CommentsCount *int64 `json:"comments_count,omitzero" model:"count"`
+//
+// A list sorts by the count, with no related records as 0, unless it pages
+// by cursor.
+func NewCountTextColumn[R any](relation *R) *TextColumn {
+	c := &TextColumn{}
+	c.column = newColumn(c, relation)
+	c.counted = true
+
+	return c
+}
+
 // Description shows the value of the column of field, another field of the
 // probe, under the cell's text, such as a post's excerpt under its title.
 func (c *TextColumn) Description(field any) *TextColumn {
@@ -217,7 +238,7 @@ func (c *TextColumn) Default(value any) *TextColumn {
 }
 
 func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
-	field, base, err := c.resolve(probe)
+	field, base, counts, err := c.resolve(probe)
 	if err != nil {
 		return bound{}, err
 	}
@@ -288,7 +309,7 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 		text.Default = encoded
 	}
 
-	return bound{base: &text.ColumnBase, badge: c.badge, builtin: schema.BuiltinColumn{TextColumn: text}}, errors.Join(problems...)
+	return bound{base: &text.ColumnBase, badge: c.badge, count: counts, builtin: schema.BuiltinColumn{TextColumn: text}}, errors.Join(problems...)
 }
 
 // isMoment reports whether a column of type t holds an instant or a date.

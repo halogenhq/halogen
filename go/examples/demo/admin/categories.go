@@ -14,8 +14,9 @@ import (
 
 // Categories is each title's sections, found by their slugs in URLs, which
 // the list creates and edits in its modal: a list that searches and sorts
-// them by name, and the form that names them, whose slug is the section's
-// URL on the website, which no other section holds.
+// them by name and counts each section's posts, and the form that names
+// them, whose slug is the section's URL on the website, which no other
+// section holds.
 func Categories() *halogen.Resource[models.Category, models.User] {
 	return halogen.NewResource[models.Category, models.User]().
 		TenantOwnershipRelationship(func(c *models.Category) *int64 { return &c.PublicationID }).
@@ -48,6 +49,7 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 			return table.New(
 				table.NewTextColumn(&c.Name).Sortable().Searchable(),
 				table.NewTextColumn(&c.Slug),
+				table.NewCountTextColumn(&c.Posts).Label("Posts").Sortable(),
 			)
 		})
 }

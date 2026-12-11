@@ -183,3 +183,63 @@ func TestATableSendsItsTabsSortPollAndEmptyState(t *testing.T) {
 		t.Errorf("the list searches %v, pages by cursor %v, by %v", bound.Searchable, bound.Cursor, bound.PageSizes)
 	}
 }
+
+// desk is a fixture of a count column: a desk's stories, whose count it
+// holds where Laravel for Go loads it.
+type desk struct {
+	ID           int64   `json:"id"`
+	Name         string  `json:"name"`
+	Stories      []story `json:"stories,omitzero" model:"has_many"`
+	StoriesCount *int64  `json:"stories_count,omitzero" model:"count"`
+}
+
+// bareDesk is a desk with no field for its stories' count.
+type bareDesk struct {
+	ID      int64   `json:"id"`
+	Stories []story `json:"stories,omitzero" model:"has_many"`
+}
+
+func TestACountColumnShowsItsRelationshipsCount(t *testing.T) {
+	probe, d := bind.NewProbe[desk]()
+	bound, err := table.New(
+		table.NewTextColumn(&d.Name),
+		table.NewCountTextColumn(&d.Stories).Sortable(),
+	).BindTable(probe, "name")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !reflect.DeepEqual(bound.Counts, map[string]string{"stories_count": "stories"}) || !reflect.DeepEqual(bound.Sortable, []string{"stories_count"}) {
+		t.Errorf("the table counts %v and sorts %v", bound.Counts, bound.Sortable)
+	}
+	got, err := json.Marshal(bound.Schema.Columns[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"component":"TextColumn","name":"stories_count","label":"Stories count","sortable":true,"searchable":false,"toggleable":false,"card":"meta"}`
+	if !equalJSON(t, got, want) {
+		t.Errorf("the count column is\n%s\nnot\n%s", got, want)
+	}
+}
+
+func TestACountColumnRefusesWhatItCantShow(t *testing.T) {
+	bareProbe, bare := bind.NewProbe[bareDesk]()
+	if _, err := table.New(table.NewCountTextColumn(&bare.Stories)).BindTable(bareProbe, ""); err == nil ||
+		!strings.Contains(err.Error(), "StoriesCount *int64 `json:\"stories_count,omitzero\" model:\"count\"`") {
+		t.Errorf("a model with no count field fails with %v", err)
+	}
+
+	probe, d := bind.NewProbe[desk]()
+	for name, build := range map[string]*table.Table{
+		"a column": table.New(table.NewCountTextColumn(&d.Name)),
+		"a search": table.New(table.NewCountTextColumn(&d.Stories).Searchable()),
+		"a cursor": table.New(table.NewCountTextColumn(&d.Stories).Sortable()).CursorPagination(),
+	} {
+		if _, err := build.BindTable(probe, ""); err == nil {
+			t.Errorf("a count with %s binds", name)
+		}
+	}
+	if _, err := table.New(table.NewCountTextColumn(&d.Stories)).CursorPagination().BindTable(probe, ""); err != nil {
+		t.Errorf("an unsortable count under a cursor fails with %v", err)
+	}
+}

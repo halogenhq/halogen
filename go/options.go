@@ -56,10 +56,13 @@ type ResourceOptions interface {
 }
 
 // scopedResource is a resource over a model whose scope another resource's
-// relationship options keep to.
+// relationship options, and the records that its writes choose, keep to.
 type scopedResource interface {
+	AnyResource
 	modelType() reflect.Type
 	scopedQuery(ctx context.Context) any
+	// holds reports whether the user may reach the record whose key is key.
+	holds(ctx context.Context, key any) (bool, error)
 }
 
 // modelType returns the resource's model.
@@ -71,6 +74,24 @@ func (r *Resource[M, U]) modelType() reflect.Type {
 // ctx's request, a *model.Builder[M].
 func (r *Resource[M, U]) scopedQuery(ctx context.Context) any {
 	return r.scoped(ctx)
+}
+
+// holds reports whether the user may reach the record whose key is key in
+// ctx's request.
+func (r *Resource[M, U]) holds(ctx context.Context, key any) (bool, error) {
+	return r.scoped(ctx).Where(r.keyColumn, "=", key).Exists(ctx)
+}
+
+// resourceOf returns the panel's resource of model, whose scope the options
+// of a relationship to model keep to, the first if the panel has several.
+func (p *Panel[U]) resourceOf(model reflect.Type) (scopedResource, bool) {
+	for _, resource := range p.resources {
+		if scoped, ok := resource.(scopedResource); ok && scoped.modelType() == model {
+			return scoped, true
+		}
+	}
+
+	return nil, false
 }
 
 // FieldRelated returns the model whose records the select field chooses,
@@ -244,20 +265,19 @@ func (pg *resourcePages[U]) filterOptions(r *web.Request) *web.Response {
 // related returns the resource of model in the panel when the user may
 // list its records, and otherwise an error that answers 403.
 func (pg *resourcePages[U]) related(r *web.Request, model reflect.Type) (AnyResource, error) {
-	for _, resource := range pg.panel.resources {
-		if scoped, ok := resource.(scopedResource); ok && scoped.modelType() == model {
-			allowed, err := isAllowed(resource.AuthorizeViewAny(r))
-			if err != nil {
-				return nil, err
-			}
-			if allowed {
-				return resource, nil
-			}
-			break
-		}
+	resource, ok := pg.panel.resourceOf(model)
+	if !ok {
+		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
+	}
+	allowed, err := isAllowed(resource.AuthorizeViewAny(r))
+	if err != nil {
+		return nil, err
+	}
+	if !allowed {
+		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
 	}
 
-	return nil, web.Errorf(http.StatusForbidden, "Forbidden")
+	return resource, nil
 }
 
 // optionsQuery returns what r's query string asks of the options.

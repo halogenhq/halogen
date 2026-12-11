@@ -2,6 +2,7 @@ package halogentest
 
 import (
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"slices"
 	"testing"
 )
@@ -91,5 +92,24 @@ func TestTheContractDescribesAPageByItsComponent(t *testing.T) {
 	}
 	if err := ValidatePartialPage("Halogen/Resources/Index", []byte(`{"unknown": true}`)); err == nil {
 		t.Error("a partial reload passes with a prop that the page doesn't have")
+	}
+}
+
+func TestAPageIsCheckedWithoutTheFrameworksProps(t *testing.T) {
+	reload := func(props string) *page {
+		var decoded map[string]jsontext.Value
+		if err := json.Unmarshal([]byte(props), &decoded); err != nil {
+			t.Fatal(err)
+		}
+		return &page{Component: "Halogen/Resources/Index", Props: decoded}
+	}
+	if problems := checkPage(reload(`{"canCreate": true, "errors": {"name": "The name field is required."}, "head": []}`), true); len(problems) > 0 {
+		t.Errorf("got %q, want the errors and the head left to the framework", problems)
+	}
+	if problems := checkPage(reload(`{"canCreate": true, "unknown": true}`), true); len(problems) == 0 {
+		t.Error("a prop that the page doesn't have passes")
+	}
+	if problems := checkPage(reload(`{"canCreate": true, "errors": {"name": 1}}`), true); len(problems) == 0 {
+		t.Error("the errors pass with a number as a message")
 	}
 }

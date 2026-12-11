@@ -29,7 +29,7 @@ type ActAs func(browser *webtest.Client, persona string) *webtest.Client
 // persona, the staff member who first took the role, read through ctx, such as a laraveltest
 // client's Context. It fails t when no user holds the persona's role.
 //
-//	cases.Case(t, name).Run(t, client.Client, halogentest.ActAsFirst[models.User](t, client.Context(), "role"))
+//	cases.Case(t, name).Run(t, client, halogentest.ActAsFirst[models.User](t, client.Context(), "role"))
 func ActAsFirst[U auth.Authenticatable](t testing.TB, ctx context.Context, column string) ActAs {
 	return func(browser *webtest.Client, persona string) *webtest.Client {
 		t.Helper()

@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"reflect"
 	"slices"
@@ -83,6 +84,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	filters      []bind.Filter
 	tabs         []bind.Tab
 	cursor       bool
+	counts       map[string]string
 	indexColumns []string
 	ownerField   *bind.Field
 	versionField *bind.Field
@@ -323,7 +325,7 @@ func (r *Resource[M, U]) boot() []error {
 	}
 
 	r.inputs, r.sortable, r.searchable, r.pageSizes = form.Inputs, table.Sortable, table.Searchable, table.PageSizes
-	r.filters, r.tabs, r.cursor = table.Filters, table.Tabs, table.Cursor
+	r.filters, r.tabs, r.cursor, r.counts = table.Filters, table.Tabs, table.Cursor, table.Counts
 	// The default sort's columns are the table's to sort by, as its sortable
 	// columns are.
 	defaultSort := table.Schema.DefaultSortThen
@@ -551,10 +553,14 @@ func filterValue(values url.Values, name string) (schema.FilterValue, bool) {
 // Index returns the page of records that query asks for, within the
 // resource's scope: those whose searchable columns contain each word of the
 // search, that its filters and its open tab keep, in the sort's order and
-// then the ID's, so that a page holds the same records each time, each with
-// its route key and the table's columns alone.
+// then the ID's, in the direction of the sort's last level, so that a page
+// holds the same records each time, each with its route key, the table's
+// columns and the counts that they show alone.
 func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listing, error) {
 	builder := r.scoped(req)
+	if len(r.counts) > 0 {
+		builder = builder.WithCount(slices.Compact(slices.Sorted(maps.Values(r.counts)))...)
+	}
 	if query.Search != nil {
 		builder = bind.Search(req, builder, r.searchable, *query.Search)
 	}
@@ -568,8 +574,20 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 			builder = bind.Constrain(builder, tab.Constraints)
 		}
 	}
+	var sorted []string
+	descending := false
 	for _, level := range query.Sort {
+		if slices.Contains(sorted, level.Name) {
+			continue
+		}
+		sorted = append(sorted, level.Name)
+		descending = level.Descending
+		relation, counts := r.counts[level.Name]
 		switch {
+		case counts && level.Descending:
+			builder = builder.OrderByCountDesc(relation)
+		case counts:
+			builder = builder.OrderByCount(relation)
 		case !r.cursor:
 			builder = bind.OrderBy(req, builder, level.Name, level.Descending)
 		case level.Descending:
@@ -580,7 +598,13 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 			builder = builder.OrderBy(level.Name)
 		}
 	}
-	builder = builder.OrderBy(r.keyColumn)
+	switch {
+	case slices.Contains(sorted, r.keyColumn):
+	case descending:
+		builder = builder.OrderByDesc(r.keyColumn)
+	default:
+		builder = builder.OrderBy(r.keyColumn)
+	}
 
 	page := req.Page(int(*query.PerPage))
 	if r.cursor {
