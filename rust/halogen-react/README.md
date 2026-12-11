@@ -32,7 +32,7 @@ Application themes import `@halogenhq/react/app.css`. `make:halogen-theme` write
 
 The renderer draws Halogen's pages, fields, columns, entries, widgets and actions, together with the application components that an asset module registers. `make:halogen-component` and `make:halogen-page --custom` generate React components from this crate's TypeScript templates.
 
-It also hosts framework-free custom elements, the shared extension contract for components, such as a plugin's, that work on every renderer. Read the [plugins guide](https://halogenhq.dev/docs/extending/build-a-plugin) for both forms and the [renderers guide](https://halogenhq.dev/docs/extending/renderers) for the contract this crate implements.
+It also hosts framework-free custom elements, the shared extension contract for components, such as a plugin's, that work on every renderer. Read [Build a plugin](https://halogenhq.dev/rust/docs/0.x/plugins/build) for both forms, [Declarations, the schema and the renderer](https://halogenhq.dev/rust/docs/0.x/concepts/schema-and-renderers) for where a renderer sits, and [Renderer requirements](https://halogenhq.dev/docs/0.x/shared/renderer-contract) for the contract this crate implements.
 
 ## Conformance
 

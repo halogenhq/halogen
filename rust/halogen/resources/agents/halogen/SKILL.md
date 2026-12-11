@@ -9,11 +9,9 @@ Halogen describes an admin panel in Rust. Typed builders produce a versioned sch
 
 ## Read the documentation for the project's version
 
-Read the application's `Cargo.lock` to find the resolved `halogen` version. Start with [Halogen's documentation index](https://halogenhq.dev/llms.txt), which lists every page with its description and Markdown URL, and pick the matching release with the site's version switcher. Follow that version's index and page URLs: `main` may differ from an installed release.
+Read the application's `Cargo.lock` to find the resolved `halogen` version. The site serves the Rust edition's latest release as `0.x` and the main branch as `main`; read the one the lock file resolves to, since `main` may differ from an installed release. Start with [the Rust edition's index](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms.txt), which lists every page of the edition and the pages that both editions share, each with its description and its Markdown URL. [The whole edition in one file](https://halogenhq.dev/llms.mdx/rust/docs/0.x/llms-full.txt) suits broader reading, and [the main branch's index](https://halogenhq.dev/llms.mdx/rust/docs/main/llms.txt) serves work against Halogen's `main`.
 
-Every page is available as Markdown by appending `.md` to its URL, as in [TextInput](https://halogenhq.dev/docs/forms/text-input.md), and a request with `Accept: text/markdown` returns Markdown too. [The full documentation](https://halogenhq.dev/llms-full.txt) and the section indexes that `llms.txt` links to suit broader reading.
-
-For work against Halogen's `main`, use [the main documentation index](https://halogenhq.dev/docs/main/llms.txt). In a checkout of Halogen's repository, the same pages are the Markdown files under the top-level `docs/`, and their samples compile against Shop, the store in `rust/examples/shop` whose products, categories, customers and orders every page uses.
+A page's Markdown is at its URL under `/llms.mdx` with `.md` appended: the page `https://halogenhq.dev/rust/docs/0.x/forms/text-input` is [`https://halogenhq.dev/llms.mdx/rust/docs/0.x/forms/text-input.md`](https://halogenhq.dev/llms.mdx/rust/docs/0.x/forms/text-input.md), and a section's opening page is the section's name with `.md`, as in `https://halogenhq.dev/llms.mdx/rust/docs/0.x/forms.md`. In a checkout of Halogen's repository, the same pages are the Markdown files under `docs/rust` and `docs/shared`, and their samples compile against Shop, the store in `rust/examples/shop` whose products, categories, customers and orders every page uses.
 
 Read the page for the task before writing code. Check signatures in [the API reference](https://docs.rs/halogen) for the resolved version, or in that version's crate source in the Cargo registry; the documentation pages come from the site.
 
@@ -21,20 +19,20 @@ Read the page for the task before writing code. Check signatures in [the API ref
 
 | Task | Documentation |
 |---|---|
-| Install a panel or a skill | [Installation](https://halogenhq.dev/docs/getting-started/installation.md), [Building with coding agents](https://halogenhq.dev/docs/getting-started/coding-agents.md) |
-| Build the example store | [Tutorial](https://halogenhq.dev/docs/tutorial/index.md) |
-| Declare resources and their pages | [Resources](https://halogenhq.dev/docs/resources/index.md) |
-| Build forms and validate input | [Forms](https://halogenhq.dev/docs/forms/index.md) |
-| List, search and filter records | [Tables](https://halogenhq.dev/docs/tables/index.md) |
-| Display record values | [Infolists](https://halogenhq.dev/docs/infolists/index.md) |
-| Run actions | [Actions](https://halogenhq.dev/docs/actions/index.md) |
-| Configure the panel | [Panels](https://halogenhq.dev/docs/panels/index.md) |
-| Authorize access | [Users and access](https://halogenhq.dev/docs/users-and-access/index.md) |
-| Extend the renderer or write a plugin | [Extending Halogen](https://halogenhq.dev/docs/extending/index.md) |
-| Verify behavior | [Testing](https://halogenhq.dev/docs/testing/index.md) |
-| Prepare a release | [Production checklist](https://halogenhq.dev/docs/production/checklist.md) |
-| Upgrade to a new minor | [Upgrade guides](https://halogenhq.dev/docs/project/upgrade/index.md) |
-| Port Filament code | [Filament to Halogen](https://halogenhq.dev/docs/reference/filament-map.md) |
+| Install a panel or a skill | [Install Halogen](https://halogenhq.dev/llms.mdx/rust/docs/0.x/getting-started/installation.md), [Build with coding agents](https://halogenhq.dev/llms.mdx/rust/docs/0.x/getting-started/coding-agents.md) |
+| Build the example store | [Build the Shop](https://halogenhq.dev/llms.mdx/rust/docs/0.x/tutorial.md) |
+| Declare resources and their pages | [Resources](https://halogenhq.dev/llms.mdx/rust/docs/0.x/resources.md) |
+| Build forms and validate input | [Forms](https://halogenhq.dev/llms.mdx/rust/docs/0.x/forms.md) |
+| List, search and filter records | [Tables, queries and filters](https://halogenhq.dev/llms.mdx/rust/docs/0.x/tables.md) |
+| Display record values | [Infolists](https://halogenhq.dev/llms.mdx/rust/docs/0.x/infolists.md) |
+| Run actions | [Actions](https://halogenhq.dev/llms.mdx/rust/docs/0.x/actions.md) |
+| Configure the panel | [Panels](https://halogenhq.dev/llms.mdx/rust/docs/0.x/panels.md) |
+| Authorize access | [Users and access](https://halogenhq.dev/llms.mdx/rust/docs/0.x/users-and-access.md) |
+| Extend the renderer or write a plugin | [Choose an extension point](https://halogenhq.dev/llms.mdx/rust/docs/0.x/extending.md), [Plugins](https://halogenhq.dev/llms.mdx/rust/docs/0.x/plugins.md) |
+| Verify behavior | [Testing a panel](https://halogenhq.dev/llms.mdx/rust/docs/0.x/testing.md) |
+| Prepare a release | [Production checklist](https://halogenhq.dev/llms.mdx/rust/docs/0.x/deployment/checklist.md) |
+| Upgrade to a new minor | [Upgrade an application](https://halogenhq.dev/llms.mdx/rust/docs/0.x/upgrade.md) |
+| Port Filament code | [Filament to Halogen](https://halogenhq.dev/llms.mdx/rust/docs/0.x/reference/filament-map.md) |
 
 ## Read a setter's name
 
