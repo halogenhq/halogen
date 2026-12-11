@@ -1038,3 +1038,78 @@ fn a_button_group_shows_its_actions_in_a_row() {
     .unwrap();
     assert_eq!(schema[0]["buttonGroup"], json!(true));
 }
+
+/// An action of another type whose ID is `publish`'s.
+struct Republish;
+
+impl ActionName for Republish {
+    const NAME: &'static str = "publish";
+}
+
+impl Action<Notes> for Republish {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Note>) -> ActionDefinition<Note> {
+        definition
+    }
+
+    async fn authorize(_user: &(), _note: &Note) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_note: &mut Note, _user: &(), _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::none())
+    }
+}
+
+/// A bulk action of another type whose ID is `rename-selected`'s.
+struct RenameEach;
+
+impl ActionName for RenameEach {
+    const NAME: &'static str = "rename-selected";
+}
+
+impl BulkAction<Notes> for RenameEach {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Note>) -> ActionDefinition<Note> {
+        definition
+    }
+
+    async fn authorize(_user: &(), _note: &Note) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_note: &mut Note, _user: &(), _input: &()) -> laravel::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+#[should_panic(
+    expected = "the actions `halogen::action::tests::Publish` and `halogen::action::tests::Republish` share \
+                           the ID `publish`: declare another for one of them with `#[action(id = \"..\")]`"
+)]
+fn two_actions_of_one_id_are_named_both() {
+    let _ = Actions::<Notes>::new()
+        .add::<Publish>()
+        .group(ActionGroup::new().add::<Republish>());
+}
+
+#[test]
+#[should_panic(
+    expected = "the actions `halogen::action::tests::Publish` and `UrlAction::new(\"Publish\")` share the ID \
+                           `publish`: give the URL action another label"
+)]
+fn an_action_and_a_url_action_of_one_id_are_named_both() {
+    let _ = Actions::<Notes>::new()
+        .add::<Publish>()
+        .add_url(UrlAction::new("Publish").url_with(|note: &Note| Some(format!("/notes/{}", note.title))));
+}
+
+#[test]
+#[should_panic(expected = "the bulk actions `halogen::action::tests::RenameSelected` and \
+                           `halogen::action::tests::RenameEach` share the ID `rename-selected`")]
+fn two_bulk_actions_of_one_id_are_named_both() {
+    let _ = BulkActions::<Notes>::new().add::<RenameSelected>().add::<RenameEach>();
+}

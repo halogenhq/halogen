@@ -1,6 +1,7 @@
 //! [`Actions`]: the actions of a resource in one place, such as its rows or a page's header, and
 //! which of them show in the panel that serves the request.
 
+use std::any::type_name;
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
@@ -47,11 +48,12 @@ impl<R: ModelResource> Entry<R> {
         }
     }
 
-    /// The name of each of the entry's actions.
-    fn names(&self) -> Vec<&str> {
+    /// The ID of each of the entry's actions, with its source: its type, or the call that built a URL
+    /// action from its label.
+    pub(super) fn ids(&self) -> Vec<(&str, &str)> {
         match self {
-            Self::RecordLess(action) => vec![action.name()],
-            entry => entry.actions().into_iter().map(RecordAction::name).collect(),
+            Self::RecordLess(action) => vec![(action.name(), action.source())],
+            entry => entry.actions().into_iter().map(RecordAction::id).collect(),
         }
     }
 
@@ -90,7 +92,7 @@ impl<R: ModelResource> Actions<R> {
     /// As [`add`](Self::add) does, and when the definition opens a page in a modal for an action
     /// other than `ViewAction`.
     pub fn add_with<A: Action<R>>(mut self, configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self {
-        assert_new(self.names_in(None), A::NAME);
+        assert_new("action", self.ids_in(None), (A::NAME, type_name::<A>()));
         self.entries
             .push((None, Entry::Action(Box::new(RecordAction::new::<A>(configure)))));
         self
@@ -102,7 +104,7 @@ impl<R: ModelResource> Actions<R> {
     ///
     /// When the resource has an action of the same name, or when `action` has no URL.
     pub fn add_url(mut self, action: UrlAction<R::Model>) -> Self {
-        assert_new(self.names_in(None), &action.name);
+        assert_new("action", self.ids_in(None), (&action.name, &action.source()));
         self.entries
             .push((None, Entry::Action(Box::new(RecordAction::from_url(action)))));
         self
@@ -115,7 +117,7 @@ impl<R: ModelResource> Actions<R> {
     /// When the resource has an action of the same name as one of the group's.
     pub fn group(mut self, group: ActionGroup<R>) -> Self {
         for action in group.actions() {
-            assert_new(self.names_in(None), action.name());
+            assert_new("action", self.ids_in(None), action.id());
         }
         self.entries.push((None, Entry::Group(group)));
         self
@@ -144,20 +146,20 @@ impl<R: ModelResource> Actions<R> {
         let panel = PanelKey::of::<P>();
         for (inner, entry) in actions(Self::new()).entries {
             assert_same_panel(inner, panel);
-            for name in entry.names() {
-                assert_new(self.names_in(Some(panel)), name);
+            for id in entry.ids() {
+                assert_new("action", self.ids_in(Some(panel)), id);
             }
             self.entries.push((Some(panel), entry));
         }
         self
     }
 
-    /// The names of the actions that show in `panel` too, or of every action without one.
-    fn names_in(&self, panel: Option<PanelKey>) -> impl Iterator<Item = &str> {
+    /// The IDs and sources of the actions that show in `panel` too, or of every action without one.
+    fn ids_in(&self, panel: Option<PanelKey>) -> impl Iterator<Item = (&str, &str)> {
         self.entries
             .iter()
             .filter(move |(other, _)| overlaps(*other, panel))
-            .flat_map(|(_, entry)| entry.names())
+            .flat_map(|(_, entry)| entry.ids())
     }
 
     /// The entries that the panel serving the request shows, or every entry outside a panel's request.
@@ -201,7 +203,7 @@ impl<R: ModelResource> Actions<R> {
     }
 
     fn add_record_less(mut self, action: RecordLessAction<R::User>) -> Self {
-        assert_new(self.names_in(None), action.name());
+        assert_new("action", self.ids_in(None), (action.name(), action.source()));
         self.entries.push((None, Entry::RecordLess(Box::new(action))));
         self
     }
@@ -381,8 +383,8 @@ impl<R: ModelResource> Actions<R> {
     /// Whether the place shows the built-in action `name`, such as the export.
     pub fn has_builtin(&self, name: BuiltinActionName) -> bool {
         self.shown()
-            .flat_map(Entry::names)
-            .any(|action| action == name.as_str())
+            .flat_map(Entry::ids)
+            .any(|(action, _)| action == name.as_str())
     }
 
     /// Every action that runs on a record, in groups or not.
@@ -399,14 +401,24 @@ impl<R: ModelResource> Actions<R> {
     }
 }
 
-/// Asserts that no action of `names` is named `name`, so that each ID finds one action: an action is
-/// added once, and two action types whose names derive one ID declare another for one of them.
-pub(super) fn assert_new<'a>(mut names: impl Iterator<Item = &'a str>, name: &str) {
-    assert!(
-        names.all(|other| other != name),
-        "the action `{name}` is added twice: add each action once, and declare another ID with \
-         `#[action(id = \"..\")]` for one of two actions whose names give `{name}`"
-    );
+/// Asserts that no action of `added`, each an ID and its source, has the ID of the `kind` of action
+/// `id` from `source`, so that each ID finds one action: an action is added once, and of two whose
+/// IDs are one, one takes another. The panic names both sources, as a widget's does.
+#[track_caller]
+pub(super) fn assert_new<'a>(
+    kind: &str,
+    mut added: impl Iterator<Item = (&'a str, &'a str)>,
+    (id, source): (&str, &str),
+) {
+    let Some((_, other)) = added.find(|(other, _)| *other == id) else {
+        return;
+    };
+    assert!(other != source, "the {kind} `{id}` is added twice: add it once");
+    let advice = match [other, source].iter().any(|source| source.starts_with("UrlAction::")) {
+        true => "give the URL action another label, or declare another ID with `#[action(id = \"..\")]` on the other",
+        false => "declare another for one of them with `#[action(id = \"..\")]`",
+    };
+    panic!("the {kind}s `{other}` and `{source}` share the ID `{id}`: {advice}");
 }
 
 /// Whether an entry of a place that shows in `panel`, or in every panel without one, shows in the

@@ -5,7 +5,7 @@
 
 use laravel::prelude::*;
 
-use crate::ai::OAuth;
+use crate::ai::Oauth;
 use crate::ai::account;
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
@@ -64,7 +64,7 @@ pub(crate) mod records {
 }
 
 /// The panel's authorization server, or a `404` when the panel has none.
-fn server<U>(panel: &AnyPanel<U>) -> laravel::Result<&OAuth<U>> {
+fn server<U>(panel: &AnyPanel<U>) -> laravel::Result<&Oauth<U>> {
     panel.oauth.as_ref().ok_or_else(|| laravel::abort(404))
 }
 

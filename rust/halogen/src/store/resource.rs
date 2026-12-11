@@ -1684,8 +1684,9 @@ pub fn record_url<R: StoreResource>(record: &R::Model, page: RecordPage) -> lara
     })
 }
 
-/// The names that a store-backed resource derives from its record's type, `M`, as a model's
-/// resource derives them from its model's name: `MediaFile`'s records are listed at `media-files`.
+/// The names that a store-backed resource derives from its record's type, `M`, by its declared
+/// [`Row::NAME`], as a model's resource derives them from its model's name: `MediaFile`'s records
+/// are listed at `media-files`.
 pub fn row_labels<M: Row>() -> Labels {
-    Labels::new(crate::boot::short_name::<M>())
+    Labels::new(M::NAME)
 }

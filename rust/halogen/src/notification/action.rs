@@ -1,8 +1,8 @@
 use laravel::url::RouteParam;
 
-use crate::action::kebab_case;
 use crate::action::trigger::{Trigger, trigger_methods};
 use crate::resource::key_segment;
+use crate::schema::names;
 use crate::{Action, ModelResource, schema};
 
 /// An action under a notification's body: a link, such as "View" for the record that the
@@ -23,8 +23,8 @@ use crate::{Action, ModelResource, schema};
 /// A link's URL is relative to the panel's page, or has the scheme `http`, `https`, `mailto` or
 /// `tel`: a notification with any other fails to send. A run posts to the record action's own
 /// endpoint, which authorizes, throttles and runs it as the record's own trigger does, so it is a
-/// type that the server knows rather than a string (D26). Its name is its label in kebab case, such
-/// as `download`.
+/// type that the server knows rather than a string (D26). Its name is its label in kebab case by the
+/// contract's naming rule, such as `download`.
 pub struct NotificationAction {
     name: String,
     trigger: Trigger,
@@ -56,7 +56,7 @@ impl NotificationAction {
     pub fn new(label: impl Into<String>) -> Self {
         let label = label.into();
         Self {
-            name: kebab_case(&label),
+            name: names::kebab(&label),
             trigger: Trigger {
                 label: Some(label.into()),
                 ..Trigger::default()
@@ -180,6 +180,11 @@ mod tests {
 
     use super::*;
     use crate::{Color, Icon};
+
+    #[test]
+    fn the_name_is_the_label_by_the_contracts_naming_rule() {
+        assert_eq!(NotificationAction::new("Open on GitHub").name, "open-on-git-hub");
+    }
 
     #[test]
     fn an_action_is_a_link_with_its_trigger() {

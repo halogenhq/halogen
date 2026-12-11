@@ -7,8 +7,8 @@
 
 use app::admin;
 use app::admin::profile::ProfilePage;
-use app::models::{OAuthClient, Role, User};
-use halogen::ai::oauth::OAuthStore;
+use app::models::{OauthClient, Role, User};
+use halogen::ai::oauth::OauthStore;
 use halogen::ai::oauth::enterprise::{
     AssertionRequest, EnterpriseGrant, EnterpriseIdentities, JWT_BEARER, Refusal, RefusalError, exchange,
 };
@@ -111,7 +111,7 @@ async fn present(assertion: &str) -> laravel::Result<Result<EnterpriseGrant<User
     };
     exchange(
         &admin::panel(),
-        &EnterpriseIdentities::of::<OAuthClient>(),
+        &EnterpriseIdentities::of::<OauthClient>(),
         &request,
         "10.0.4.1",
     )
@@ -237,7 +237,7 @@ async fn an_id_jag_for_another_client_is_refused(_app: Application) -> laravel::
     };
     let refusal = exchange(
         &admin::panel(),
-        &EnterpriseIdentities::of::<OAuthClient>(),
+        &EnterpriseIdentities::of::<OauthClient>(),
         &request,
         "10.0.4.1",
     )
@@ -255,7 +255,7 @@ async fn claude_s_first_id_jag_at_the_token_endpoint_connects_it_until_minh_revo
     let idp = IdentityProvider::new();
     let _http = idp.serve();
     let minh = staff(Role::Editor).await?;
-    assert!(<OAuthClient as OAuthStore<User>>::client(CLAUDE).await?.is_none());
+    assert!(<OauthClient as OauthStore<User>>::client(CLAUDE).await?.is_none());
 
     // Claude has never been to the consent page: the token endpoint reads its metadata document.
     let tokens = app
