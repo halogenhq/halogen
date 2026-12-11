@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/httpclient"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
 	"go.laravel.com/web"
@@ -23,6 +24,7 @@ import (
 
 	"demo/models"
 	"demo/policies"
+	"demo/services"
 )
 
 // Posts is each title's articles, from pitch to publication: a list that
@@ -229,6 +231,9 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 			action.NewActionGroup(openOriginal(), action.NewEditAction(), action.NewDeleteAction()),
 		).
 		ToolbarActions(action.NewBulkAction(PublishSelected{}), action.NewDeleteBulkAction()).
+		// An editor pulls the syndication partners' articles in from the
+		// list's header.
+		IndexHeaderActions(action.NewResourceAction(SyncPartnerFeed{})).
 		// The editor publishes and opens the original of the post they're
 		// reading or editing, as from its row.
 		EditHeaderActions(action.NewRecordAction(Publish{}), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
@@ -523,4 +528,76 @@ func visibilityDescriptions() map[string]string {
 	}
 
 	return descriptions
+}
+
+// SyncPartnerFeed pulls the partners' feed into the posts: each new article
+// becomes a draft of the editor's, filed by its original URL, and an article
+// filed before takes the feed's title and teaser.
+type SyncPartnerFeed struct{}
+
+// feedArticle is an article of the partners' feed.
+type feedArticle struct {
+	Title string `json:"title"`
+	// URL is where the article first ran, which files it: the post that
+	// holds it is the syndicated post.
+	URL     string  `json:"url"`
+	Excerpt *string `json:"excerpt"`
+}
+
+// Definition asks the editor to confirm, and says what the sync does.
+func (SyncPartnerFeed) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Label("Sync partner feed").
+		Icon("rss").
+		RequiresConfirmation().
+		ModalDescription("New articles become drafts, and those already filed take the feed's title and teaser.")
+}
+
+// Authorize lets the editors sync the feed.
+func (SyncPartnerFeed) Authorize(ctx context.Context, user *models.User) error {
+	return policies.SyncPartnerFeed()(ctx, user)
+}
+
+// Handle files the feed's articles under the title whose posts the editor
+// syncs, the partner's syndication title. A filed article is locked as it's
+// read, so that an editor's save waits for the sync's, and its save counts
+// in its lock_version.
+func (SyncPartnerFeed) Handle(ctx context.Context, user *models.User, _ struct{}) (*action.Result, error) {
+	articles, err := httpclient.GetJSON[[]feedArticle](ctx, services.From(ctx).PartnerFeedURL)
+	if err != nil {
+		return nil, err
+	}
+	publication, _ := halogen.TenantKey[int64](ctx)
+	var filed, updated int
+	err = db.TransactionWithAttempts(ctx, 3, func(ctx context.Context) error {
+		filed, updated = 0, 0
+		for _, article := range articles {
+			post, err := model.Query[models.Post]().
+				WhereEq("publication_id", publication).
+				WhereEq("canonical_url", article.URL).
+				LockForUpdate().
+				First(ctx)
+			switch {
+			case err == nil:
+				values := db.Values{"title": article.Title, "excerpt": article.Excerpt, "lock_version": nextVersion}
+				if err := model.Update(ctx, &post, values); err != nil {
+					return err
+				}
+				updated++
+			case db.IsNotFound(err):
+				post := models.Post{PublicationID: publication, UserID: user.ID, Title: article.Title, Excerpt: article.Excerpt, CanonicalURL: &article.URL}
+				if err := model.Create(ctx, &post); err != nil {
+					return err
+				}
+				filed++
+			default:
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return action.Success(fmt.Sprintf("Synced the partner feed: %d new, %d updated.", filed, updated)), nil
 }

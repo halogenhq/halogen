@@ -46,6 +46,19 @@ func CallActionAsShown(browser *webtest.Client, record, name string, version sch
 	return browser.PostJSON(record+"/actions/"+url.PathEscape(name)+"?"+query.Encode(), input)
 }
 
+// CallResourceAction runs the action named name that runs on no record, of
+// the resource whose list is at resource, such as /admin/posts, with input
+// as the modal's values, as a page's header or the table's toolbar runs it:
+//
+//	halogentest.CallResourceAction(editor, "/admin/forge/posts", "sync-partner-feed", nil).AssertFound()
+func CallResourceAction(browser *webtest.Client, resource, name string, input any) *webtest.Response {
+	if input == nil {
+		input = map[string]any{}
+	}
+
+	return browser.PostJSON(resource+"/actions/"+url.PathEscape(name), input)
+}
+
 // CallBulkAction runs the toolbar action named name of the resource whose
 // list is at resource, such as /admin/posts, on the records whose route
 // keys are keys, with input as the modal's values. The flash of the page

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"go.laravel.com/eventtest"
+	"go.laravel.com/httpclienttest"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
@@ -94,6 +95,48 @@ func TestPublishAtLeavesOutTheSecondsAsThePanelsPickersDo(t *testing.T) {
 		return
 	}
 	t.Fatal("the edit page offers no Publish")
+}
+
+func TestAnEditorSyncsThePartnerFeedFromTheListsHeader(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
+	editor := actAs(client.Client.NewBrowser(), "editor")
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	syndicated, err := model.Query[models.Post]().WhereEq("publication_id", forge.ID).WhereNotNull("canonical_url").OrderBy("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	feed := httpclienttest.New(client).Respond("https://partners.theforge.example/feed.json", httpclienttest.JSON([]map[string]any{
+		{"title": "Retitled by the partner", "url": *syndicated.CanonicalURL, "excerpt": "The partner's teaser."},
+		{"title": "Fresh from the partner", "url": "https://blog.example.org/fresh"},
+	}))
+
+	list := editor.Get("/admin/forge/posts").AssertOK()
+	halogentest.AssertHeaderActionVisible(t, list, "sync-partner-feed")
+	halogentest.AssertActionHasLabel(t, list, "sync-partner-feed", "Sync partner feed")
+	halogentest.CallResourceAction(editor.From("/admin/forge/posts"), "/admin/forge/posts", "sync-partner-feed", nil).
+		AssertRedirect("/admin/forge/posts").
+		AssertFlash("toasts.0.title", "Synced the partner feed: 1 new, 1 updated.")
+	feed.AssertSentCount(1)
+
+	retitled := postWithID(t, ctx, syndicated.ID)
+	if retitled.Title != "Retitled by the partner" || retitled.Excerpt == nil || *retitled.Excerpt != "The partner's teaser." || retitled.LockVersion != syndicated.LockVersion+1 {
+		t.Errorf("the filed article is %+v", retitled)
+	}
+	fresh := stored(t, ctx, "Fresh from the partner")
+	if fresh.PublicationID != syndicated.PublicationID || fresh.Published || fresh.CanonicalURL == nil || *fresh.CanonicalURL != "https://blog.example.org/fresh" {
+		t.Errorf("the new article is %+v", fresh)
+	}
+
+	// A writer neither sees the sync nor runs it.
+	author := actAs(client.Client.NewBrowser(), "author")
+	halogentest.AssertHeaderActionHidden(t, author.Get("/admin/forge/posts").AssertOK(), "sync-partner-feed")
+	halogentest.CallResourceAction(author, "/admin/forge/posts", "sync-partner-feed", nil).AssertForbidden()
+	feed.AssertSentCount(1)
 }
 
 func postWithID(t *testing.T, ctx context.Context, id int64) models.Post {

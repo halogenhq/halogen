@@ -51,8 +51,9 @@ func AssertBulkActionHidden(t testing.TB, response *webtest.Response, name strin
 
 // AssertHeaderActionVisible asserts that the header of a resource's page
 // shows the action named name: an edit or View page's action that has a
-// state on its record, such as delete, or the list table's, such as
-// create.
+// state on its record, such as delete, an action of the list's or the
+// create page's that runs on no record and that the user may run, or the
+// list table's, such as create.
 func AssertHeaderActionVisible(t testing.TB, response *webtest.Response, name string) {
 	t.Helper()
 	if shown := headerActions(t, response); !slices.Contains(shown, name) {
@@ -162,27 +163,33 @@ func describeToasts(toasts []schema.Notification) string {
 }
 
 // headerActions returns the names of the actions that the header of a
-// resource's page shows: an edit or View page's that have a state on its
-// record, or the list table's header actions.
+// resource's page shows: those of the page's own header that have a state
+// for the user, on the record of an edit or View page and on no record on
+// the list and the create page, and the list table's header actions.
 func headerActions(t testing.TB, response *webtest.Response) []string {
 	t.Helper()
 	p := readCheckedPage(t, response)
-	if states, ok := p.Props["actionStates"]; ok {
-		var shown map[string]jsontext.Value
-		if err := json.Unmarshal(states, &shown); err != nil {
+	var shown []string
+	states, stated := p.Props["actionStates"]
+	if stated {
+		var named map[string]jsontext.Value
+		if err := json.Unmarshal(states, &named); err != nil {
 			t.Fatalf("the page's actionStates don't read: %v", err)
 		}
-		return slices.DeleteFunc(actionNames(t, p.Props["headerActions"]), func(name string) bool {
-			_, ok := shown[name]
+		shown = slices.DeleteFunc(actionNames(t, p.Props["headerActions"]), func(name string) bool {
+			_, ok := named[name]
 			return !ok
 		})
 	}
-	table, ok := tableOf(t, p)
-	if !ok {
-		t.Fatalf("expected a list, an edit or a View page, but the page is %s", p.Component)
+	table, listed := tableOf(t, p)
+	if !listed && !stated {
+		t.Fatalf("expected a resource's page, but the page is %s", p.Component)
+	}
+	if listed {
+		shown = append(shown, actionNames(t, table.resource().Table.HeaderActions)...)
 	}
 
-	return actionNames(t, table.resource().Table.HeaderActions)
+	return shown
 }
 
 // table is the part of a page that holds a table and the states of its
