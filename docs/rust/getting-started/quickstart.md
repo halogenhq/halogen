@@ -1,6 +1,6 @@
 ---
-title: Quickstart
-description: Build a products resource with a searchable list, validated form, policy, smoke test and schema snapshot in about 15 minutes.
+title: Build your first resource
+description: Build a Products resource with typed fields, a searchable table, a policy and focused request tests.
 type: tutorial
 related:
   - getting-started/installation
@@ -11,17 +11,17 @@ prerequisites:
   - getting-started/installation
 ---
 
-Build a products resource with a searchable list, a form and a deletion rule. After about 15 minutes, you can create products in the browser and run a smoke test and schema snapshot.
+Build a Products resource with a validated form and a searchable list in about 15 minutes. The deletion rule keeps products with remaining stock in the catalog.
 
-![Shop's product form with details, pricing, inventory and category fields](../../../art/product-light.webp)
+![Shop's product form with details, pricing, inventory and category fields.](../../../art/product-light.webp)
 
 ## Before you start
 
-Complete [Installation](installation.md): the panel is registered, you can log in at `/admin`, and `laravel dev` is running.
+Finish [Install Halogen](installation.md) and verify that you can sign in at `/admin`. This focused resource uses fewer fields than the complete Shop form shown above.
 
-## The products have a table
+## Products have a database table
 
-Generate a migration, then replace its contents with the table below:
+Generate and fill the migration:
 
 ```shell
 laravel make:migration create_products_table
@@ -45,17 +45,16 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-Apply it:
-
 ```shell
 laravel migrate
 ```
 
-The command lists the applied migration. The database has a `products` table with a unique SKU and stock that defaults to zero.
 
-## A product is a model with a policy
+The table stores a unique SKU and defaults stock to zero. Its decimal price remains a decimal value in the model.
 
-Create the model, its policy and its factory in one file:
+## The model owns its deletion rule
+
+Create the model, policy and factory:
 
 ```rust,standalone_crate {title="src/models/product.rs"}
 # use app::*;
@@ -121,21 +120,19 @@ impl ProductFactory {
 # fn main() {}
 ```
 
-Declare `mod product;` in `src/models/mod.rs` and export `Product`, `ProductFactory` and `ProductPolicy` with `pub use product::{Product, ProductFactory, ProductPolicy};`.
 
-Run `cargo check`. The model and policy compile. `#[model]` gives `Product` a typed column for each field, such as `Product::price`, and the resource binds its fields and columns to them. [Authorization](../concepts/authorization.md) explains how those policy methods govern requests.
+Declare the module in `src/models/mod.rs` and export `Product`, `ProductFactory` and `ProductPolicy`. Run `cargo check` to catch a missing export or incompatible declaration. The policy returns a reason when stock prevents deletion.
 
-## The resource shows names, prices and stock
+## The panel has a form and searchable list
 
-Generate the resource from the model:
+Generate the resource:
 
 ```shell
 laravel make:halogen-resource Product --generate
 ```
 
-The command writes `src/admin/resources/products.rs`, exports it from the resources module and registers it on the panel. It also writes `tests/products_resource.rs` with smoke and snapshot tests. [Create a resource](../resources/create-a-resource.md) covers the generator's options.
 
-The generator warns that it can't choose a field for `price`, because it doesn't infer a `Decimal` input. Replace the resource with this declaration:
+The generator writes the resource, its registration and focused tests. Replace the generated form and table with this complete declaration, including the explicit decimal input:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -182,23 +179,20 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The sidebar shows **Products**. Its list has Name, Price and Stock columns. [`TextInput`](../forms/text-input.md) accepts the decimal price, and [`TextColumn`](../tables/text-column.md) formats it in USD.
 
-## The list and the form work
+Open **Products**. The list displays names, USD prices and stock. The name column is searchable and the headings offer sorting. [`TextInput`](../forms/text-input.md) supplies the numeric constraint; [`TextColumn`](../tables/text-column.md) supplies display formatting.
 
-Open **Products** and try the resource:
+## Invalid and denied operations are visible
 
-1. Open the create form. Leave **Price** empty and press **Create**. The field shows a validation error.
-2. Enter a name, SKU, price and stock of `5`, then create the product. Its edit page opens with a success toast.
-3. Try creating another product with the same SKU. The SKU field rejects the duplicate.
-4. Return to the list, search for part of the product's name and select the Price heading. The rows match the search and sort by price.
-5. Check the product's row menu. Delete is unavailable while stock is positive. Edit its stock to `0` and save; Delete becomes available.
+Create a product with stock `5`, then try the same SKU on another product. The server rejects the duplicate. Leave price empty to check required validation, then submit a nonnegative price and save.
 
-The last result comes from `ProductPolicy::delete`, which permits deletion only when stock is zero.
+The product with remaining stock cannot be deleted. Change its stock to `0` and save; the policy permits deletion. Search for part of its name and sort by price to check the table declarations too.
 
-## The smoke test and snapshot pass
+These outcomes come from validation and policy checks on the server. [Policies and record scopes](../concepts/authorization.md) explains why changing a browser control doesn't bypass them.
 
-The generated test file contains these two tests:
+## Request checks and schema snapshots cover the resource
+
+Use the generated test file:
 
 ```rust,no_run,test_harness {title="tests/products_resource.rs"}
 //! `ProductResource` lists, creates, edits and deletes products, and keeps what a user
@@ -226,23 +220,23 @@ async fn products_keep_their_schema(_app: Application) -> laravel::Result<()> {
 }
 ```
 
-The quickstart's factory leaves stock at the database default of zero, so the smoke test's user can delete its records. It visits the list under each sort, opens the forms, updates a product, deletes it and creates another from its values.
 
-Run the file:
+The factory's zero stock allows the smoke user's deletion step. The smoke helper compares requests with policy answers; the snapshot records the visible schema. Run:
 
 ```shell
 cargo test --test products_resource
 ```
 
-The snapshot assertion writes `tests/snapshots/products.user.json` and fails when the snapshot is missing. Review the file, then run the command again. Both tests pass with the saved snapshot. Commit it with your resource so later schema changes appear in review. [Smoke-test every resource](../testing/smoke-tests.md) explains the assertions.
+
+A missing snapshot is written for review and fails its assertion. Read it before accepting the file, then rerun the command. Commit the reviewed snapshot with the declaration. See [smoke tests](../testing/smoke-tests.md) for coverage and limitations.
 
 ## What you built
 
-- A products table and model with typed columns.
-- A policy that allows deletion only after stock reaches zero.
-- A form and a searchable, sortable list.
-- A smoke test and schema snapshot.
+- A product table and typed model.
+- A stock-dependent deletion policy.
+- A validated form and searchable, sortable list.
+- A smoke test and reviewable schema snapshot.
 
 ## Next
 
-Continue with the [Tutorial](../tutorial/index.md) to build Shop's related records, shipping actions, View page and dashboard.
+[Build the Shop](../tutorial/index.md)

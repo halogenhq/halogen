@@ -1,62 +1,68 @@
 ---
-title: Halogen for Rust developers
-description: Understand admin panels, the Laravel for Rust services Halogen uses, and the Rust patterns in resource declarations.
+title: Laravel foundations
+description: Understand the application services beneath a panel and the framework pages to read before defining resources.
 type: explanation
 related:
-  - concepts
   - tutorial
+  - concepts
   - getting-started/installation
   - concepts/request-lifecycle
 ---
 
-An admin panel gives your team pages for managing application records. Halogen builds those pages on Laravel for Rust's models, policies and services. You write Rust declarations for the form, list and operations; the framework supplies the application underneath them.
+An admin panel gives your team a place to manage application records. Laravel for Rust supplies the application services beneath those pages: database models, authentication, policies, routing and background work. Halogen connects those services to forms, lists and operations.
 
-## The team's application
+## The application and its panel
 
-Shop's customers buy products; its team manages the catalog and ships orders at `/admin`. The panel serves that second audience. Its lists support finding records, its forms create and edit them, and actions such as **Mark as shipped** perform business operations.
+Shop's public customers buy products; its team maintains the catalog and ships orders at `/admin`. The panel serves the second audience. A resource brings repeated record tasks together without becoming the model itself.
 
-A resource connects those repeated pages to a model. Its policy decides what the panel user may do. The dashboard brings figures and charts together without making the team visit each list.
+The model owns stored values and relationships. Its factory supplies test records. A policy expresses which users may read or change those records. A panel registers the resource and supplies navigation, login and shared settings.
 
-## The framework underneath the panel
+You can keep other application routes beside the panel. Those routes use their own handlers and access checks. Registering a panel doesn't automatically secure arbitrary model queries elsewhere in the application.
 
-[Laravel for Rust](https://laravel.com/rust) is a full-stack framework built on Axum and Tokio. Its application structure includes routing, middleware, sessions, database access and background work. Halogen uses those services:
+## Framework services the panel uses
 
-| Framework part | Role in a panel |
+| Service | Responsibility in Shop |
 |---|---|
-| [Models](https://laravel.com/rust/docs/0.x/models) | `#[model]` structs read and write tables and declare typed columns and relationships. Halogen writes through model setters so model events run. |
-| [Migrations](https://laravel.com/rust/docs/0.x/migrations) | Compiled Rust migrations create the tables and indexes. `halogen:doctor` checks the database against panel declarations. |
-| [Authorization](https://laravel.com/rust/docs/0.x/authorization) | Policies answer whether a user may perform an operation, using `bool` or `Access` with a denial reason. |
-| [Service providers](https://laravel.com/rust/docs/0.x/packages) | `providers.add(admin::panel())` registers the panel's routes, middleware and assets. |
-| [Inertia](https://laravel.com/rust/docs/0.x/inertia) | Page responses carry schema and record props for the renderer's single-page application. |
-| [Queues](https://laravel.com/rust/docs/0.x/queues) and [workflows](https://laravel.com/rust/docs/0.x/workflows) | Queued actions, exports and mail run in jobs; imports use durable workflows. |
-| [Factories](https://laravel.com/rust/docs/0.x/factories) and [testing](https://laravel.com/rust/docs/0.x/testing) | Factories create records, and test applications run panel requests with isolated configuration and databases. |
+| Models | Product columns, order relations and writes through model setters |
+| Migrations | Tables, constraints and indexes |
+| Authentication | The user who signed in and their session |
+| Policies | Whether that user may maintain the catalog or ship an order |
+| Providers | Registration of the panel's services and routes |
+| Inertia | Page names, props, redirects and SPA visits |
+| Queues | Work that runs outside the initiating request |
+| Factories and tests | Isolated records and HTTP assertions |
 
-Your application selects its database driver. Halogen enables the framework's driver-neutral database feature; its macros generate model operations in your crate. Applications can use PostgreSQL, MySQL, MariaDB or SQLite.
+Read the framework's [models](https://laravel.com/rust/docs/0.x/models), [migrations](https://laravel.com/rust/docs/0.x/migrations) and [authorization](https://laravel.com/rust/docs/0.x/authorization) guides before designing a record workflow. Use its [packages guide](https://laravel.com/rust/docs/0.x/packages) for service-provider registration.
 
-## Rust patterns in declarations
+Your application chooses the database driver. Halogen enables the driver's common capability and generates model operations in your application crate. A connection URL and a compiled driver feature must agree.
 
-Builders consume and return `self`, so one field is an expression such as `TextInput::new(Product::sku).required().max_length(32)`. The typed column determines which components and options accept it. A text-length rule on an integer input fails compilation.
+## Declarations and asynchronous work
 
-Components go in tuples to preserve their individual types. A single field still needs a trailing comma: `form.components((TextInput::new(Product::name),))`.
+Builders consume and return their value, so a field can be one expression: `TextInput::new(Product::sku).required().max_length(32)`. The column's type limits the controls and options it accepts.
 
-Traits express the kinds of extensions. `Action<OrderResource>` ties an action to the orders resource; derives such as `halogen::HasLabel` supply enum labels. Closures receive typed arguments when they compute values per record.
+Components use tuples to retain their types. A single-field tuple still needs its trailing comma. The `#[halogen::resource]` macro reads named functions such as `form` and `table` and generates the resource capabilities and request handling.
 
-Builder calls are synchronous. Database work in an action or widget is asynchronous. The `#[halogen::resource]` macro reads named functions such as `form`, `table` and `record_actions` from an implementation block and generates the resource's request handling.
+Builder declarations are synchronous. Database work in action handlers and widgets is asynchronous and returns application errors. A builder chain isn't a request and shouldn't be awaited.
 
-## Framework reading before your first resource
+## A reading path through the framework
 
-Read the framework's [Installation](https://laravel.com/rust/docs/0.x/installation) and [Directory structure](https://laravel.com/rust/docs/0.x/structure) guides to create an app and find its files. Then use the model, migration and authorization guides linked above for the types a resource builds on. The testing guide explains application setup and factories.
+Start with [installation](https://laravel.com/rust/docs/0.x/installation) to create and run the application. Read models and migrations for the database, then policies for access. The [testing guide](https://laravel.com/rust/docs/0.x/testing) explains application setup and database isolation.
 
-You can leave queues and Inertia internals until a task needs them. The [Tutorial](../tutorial/index.md) introduces each framework part while building Shop. It doesn't require experience with PHP Laravel or Filament.
+Read queues when the workflow needs background work. Read Inertia when you need custom page responses or loading behaviour. The panel's [request lifecycle](../concepts/request-lifecycle.md) explains which framework services run for its pages.
+
+The tutorial introduces these pieces while building Shop. It doesn't assume PHP Laravel or Filament experience. Follow it in order so each model, relation and policy has a defined place in the store workflow.
 
 ## Why it works this way
 
-Reusing the application's models and services lets the panel participate in its existing writes, events and background work. The panel doesn't need a separate ORM or job runner. Policies are ordinary Laravel for Rust policies that application code can call too.
+A panel using the application's services can share its writes, events and jobs. A second ORM or permissions system would require maintaining the same business rules in several places.
 
-The trade-off is learning the framework alongside Halogen. These docs focus on panel declarations and link the framework guides for the services beneath them.
+Filament also builds on its Laravel application's services. Halogen follows that relationship for Laravel for Rust, while using typed columns and a serialized schema for the browser boundary.
+
+The trade-off is learning framework conventions alongside panel declarations. Keep framework questions in the framework documentation and panel behaviour in Halogen's guides; their responsibilities meet at models, policies and request handling.
 
 ## See also
 
-- How-to: [Installation](installation.md)
-- Concept: [Core concepts](../concepts/index.md)
-- Concept: [How a panel handles a request](../concepts/request-lifecycle.md)
+- Tutorial: [Build the Shop](../tutorial/index.md)
+- Explanation: [How Halogen fits together](../concepts/index.md)
+- How-to: [Define and register a resource](../resources/create-a-resource.md)
+- Testing: [Test resources](../testing/resources.md)

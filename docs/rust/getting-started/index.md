@@ -1,22 +1,25 @@
 ---
 title: Introduction
-description: Halogen builds admin panels for Laravel for Rust from typed Rust declarations, served as a single-page app.
+description: Build an admin panel with typed declarations, server policies and a renderer that ships with your application.
 type: explanation
 related:
   - getting-started/installation
-  - tutorial
   - getting-started/quickstart
-  - getting-started/coming-from-filament
+  - tutorial
   - concepts
 ---
 
-Halogen builds admin panels for [Laravel for Rust](https://laravel.com/rust), using the vocabulary of [Filament](https://filamentphp.com). You describe forms, lists, actions and dashboards in Rust. Halogen checks your policies and serves the pages as a single-page app.
+Halogen is an admin panel framework for Laravel for Rust and Laravel for Go. You declare resources, forms, tables and actions on the server. A renderer draws their versioned schema as a single-page application.
 
-![Shop's orders list with status tabs, search, shipping actions and pagination](../../../art/orders-light.webp)
+![Shop's orders list with customer names, status tabs and shipping actions.](../../../art/orders-light.webp)
 
-## What a panel looks like
+The panel is the team's application area: Shop's staff find orders and ship them, while admins maintain its catalog. Your public storefront and other application routes can remain separate.
 
-A resource connects a model to its form, table and pages. This shortened customers resource uses Shop's models:
+## Choose a starting point
+
+Use the quickstart for one working resource, the tutorial for a store workflow, or the Filament introduction to map familiar concepts. Check requirements before adding dependencies.
+
+A resource binds controls to model columns and names its policy:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -54,33 +57,33 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-Builders take typed model columns: a missing column or an incompatible field fails compilation. The resource's policy decides which operations a user may perform, and the server checks it on requests.
 
-Rust produces the versioned schema that travels to the browser as Inertia props. The renderer draws it. The `halogen-react` crate embeds its prebuilt scripts and styles, so serving a panel takes no frontend build. Custom themes and components have their own build steps.
-
-## Who these docs are for
-
-You can start with Rust and learn the framework parts as you use them. Filament developers will recognise resources, fields and actions; their declarations use Rust's types and naming conventions. Coding agents read the same documentation as Markdown.
-
-## How the docs are organised
-
-The examples use Shop's products, categories, customers and orders. Its application compiles the Rust samples as doctests.
-
-The [Tutorial](../tutorial/index.md) builds Shop chapter by chapter. [Core concepts](../concepts/index.md) explains the schema, authorization and requests. Each feature section supplies guides and API references: [Resources](../resources/index.md), [Forms](../forms/index.md), [Tables](../tables/index.md), [Infolists](../infolists/index.md), [Actions](../actions/index.md), [Dashboards and widgets](../widgets/index.md), [Notifications](../notifications/toasts.md), [Panels](../panels/index.md), [Users and access](../users-and-access/index.md), [Realtime and collaboration](../realtime/index.md), [AI and APIs](../integrations/index.md) and [Extending Halogen](../extending/index.md).
-
-[Testing](../testing/index.md) covers assertions and smoke tests; [Deploy a panel](../deployment/deployment.md) covers running the application.
+Register that declaration on a panel to serve its pages. Its policy governs access, and its form supplies server validation. The [concepts section](../concepts/index.md) explains those boundaries.
 
 ## Guides
 
-Choose the tutorial above for a complete application, or one of these starting points:
-
-- [Installation](installation.md): add Halogen and log in.
-- [Quickstart](quickstart.md): build and test one products resource in about 15 minutes.
-- [Halogen for Filament developers](coming-from-filament.md): carry familiar concepts into Rust.
-- [Halogen for Rust developers](new-to-laravel.md): learn the framework parts a panel uses.
-- [Building with coding agents](coding-agents.md): provide the skill and version-matched documentation.
-- [Shop and The Forge](example-apps.md): find working applications to read and run.
+- [Choosing Halogen](alternatives.md) compares the architectural choices and extension costs.
+- [Install Halogen](installation.md) adds the panel, renderer and first login.
+- [Run and develop a panel](development.md) covers the local development loop.
+- [Build your first resource](quickstart.md) adds Products and a smoke test.
+- [Laravel foundations](new-to-laravel.md) introduces the services beneath a panel.
+- [Halogen for Filament developers](coming-from-filament.md) maps familiar declarations to typed builders.
+- [Build with coding agents](coding-agents.md) configures documentation and inspection tools.
+- [Shop and The Forge](example-apps.md) points to runnable examples.
 
 ## Reference
 
-[Reference](../reference/index.md) collects commands, configuration, errors and routes. [Filament to Halogen](../reference/filament-map.md) maps Filament names to Halogen APIs.
+[Requirements and compatibility](compatibility.md) lists the language, framework, database and browser requirements. Follow [testing](../testing/index.md) once the first resource is registered.
+
+## The editions and shared pages
+
+Read the Rust edition when writing a Laravel for Rust application. The Go edition covers the same subjects with its own declarations. The edition switcher preserves the section and heading where a counterpart exists.
+
+The shared section documents the wire, browser extensions and project policies once for both editions. Rust application samples compile against Shop. Wire definitions come from the neutral JSON Schema contract, rather than a backend language's types.
+
+## See also
+
+- Tutorial: [Build the Shop](../tutorial/index.md)
+- How-to: [Define and register a resource](../resources/create-a-resource.md)
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Testing: [Smoke-test resources](../testing/smoke-tests.md)
