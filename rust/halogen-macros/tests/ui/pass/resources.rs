@@ -7,9 +7,9 @@ mod models {
 
 use halogen::action::Actions;
 use halogen::form::{DateTimePicker, Form, Rule, Rules, Select, TextInput, Textarea, Toggle};
-use halogen::table::{SelectFilter, Table, TextColumn};
+use halogen::table::{SelectFilter, SortDirection, Table, TextColumn};
 use halogen::{Action, ActionDefinition, ActionResult, Icon, ResourceIdentity, ResourceNavigation, ResourceSchema};
-use laravel::auth::Access;
+use laravel::auth::{Access, policy};
 use laravel::db::Builder;
 use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 
@@ -52,6 +52,59 @@ impl CategoryResource {
 
     fn table(table: Table<Category>) -> Table<Category> {
         table
+    }
+}
+
+/// Lets its editors put the categories in order.
+pub struct ShelfPolicy;
+
+#[policy]
+impl ShelfPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        true
+    }
+
+    pub fn update(_user: &User, _category: &Category) -> bool {
+        true
+    }
+
+    pub fn delete(_user: &User, _category: &Category) -> bool {
+        true
+    }
+
+    pub fn reorder(user: &User) -> Access {
+        match user.id {
+            1 => Access::allow(),
+            _ => Access::deny("Only the editor orders the shelf."),
+        }
+    }
+}
+
+/// Categories that the user puts in order, with hooks around the write.
+#[halogen::resource(model = Category, policy = ShelfPolicy, slug = "shelf")]
+impl ShelfResource {
+    fn form(form: Form<Category>) -> Form<Category> {
+        form.components((TextInput::new(Category::name).required(),))
+    }
+
+    fn table(table: Table<Category>) -> Table<Category> {
+        table
+            .columns((TextColumn::new(Category::name),))
+            .without_pagination()
+            .default_sort(Category::position, SortDirection::Asc)
+            .reorderable(Category::position)
+    }
+
+    async fn before_reorder(_records: &[Category], _user: &User) -> laravel::Result<()> {
+        Ok(())
+    }
+
+    fn after_reorder(_records: &[Category], _user: &User) -> laravel::Result<()> {
+        Ok(())
     }
 }
 
@@ -270,6 +323,13 @@ fn main() {
 
     let categories = CategoryResource::new();
     assert_eq!(ResourceSchema::<User>::declared(&categories).record_route_key_name, "slug");
+    let shelf = ShelfResource::new();
+    assert!(ResourceIdentity::<User>::problems(&shelf).is_empty());
+    assert!(
+        halogen::ResourceAuthorization::<User>::abilities(&shelf)
+            .iter()
+            .any(|ability| ability.name() == "reorder")
+    );
 
     let posts = PostResource::new();
     let schema = ResourceSchema::<User>::declared(&posts);

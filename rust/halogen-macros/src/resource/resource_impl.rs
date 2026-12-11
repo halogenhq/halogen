@@ -155,6 +155,7 @@ const CAPABILITIES: [Capability; 13] = [
             "has_create_page",
             "can",
             "can_share_views",
+            "can_reorder",
             "owner",
             "locked_owner",
             "record",
@@ -190,6 +191,7 @@ const CAPABILITIES: [Capability; 13] = [
             "changes",
             "restorable",
             "restore",
+            "reorder",
         ],
     )
     .optional(),
@@ -677,6 +679,12 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                     exporter: self.export.as_ref().map(|export| export.to_schema(&table)),
                     ..::halogen::macro_support::resource_table(&table, #title_column)
                 };
+                if schema.table.reorderable {
+                    schema.table.reorderable = match user {
+                        ::core::option::Option::Some(user) => ::halogen::ResourceAuthorization::<#user>::can_reorder(self, user).await?,
+                        ::core::option::Option::None => false,
+                    };
+                }
                 if let ::core::option::Option::Some(infolist) = &self.infolist {
                     schema.infolist = ::core::option::Option::Some(infolist.to_schema_for(&infolist.access(user).await?));
                 }

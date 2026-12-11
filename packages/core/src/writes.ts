@@ -139,6 +139,13 @@ export function withRecordsPatch<R extends { data: ResourceRecord[] }>(
     };
 }
 
+// A record that `keys` leaves out goes after the ones it names.
+export function withRecordOrder<R extends { data: ResourceRecord[] }>(records: R, keyName: string, keys: string[]): R {
+    const place = new Map(keys.map((key, index) => [key, index]));
+    const at = (record: ResourceRecord) => place.get(String(record[keyName])) ?? keys.length;
+    return { ...records, data: [...records.data].sort((a, b) => at(a) - at(b)) };
+}
+
 /**
  * Whether a write that landed back on the page failed, which a danger toast tells: an action halted, the session
  * expired, the record is gone or the server failed. The page keeps what the user entered.

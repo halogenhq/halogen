@@ -336,6 +336,10 @@
         {
             "declaration": "actions/optimistic-actions",
             "corpus": "v1/optimistic-actions.json"
+        },
+        {
+            "declaration": "tables/reordering",
+            "corpus": "v1/reordering.json"
         }
     ]
 }

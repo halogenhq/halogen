@@ -16,8 +16,8 @@ use serde_json::{Map, Value};
 
 use super::{
     BoxFuture, FormRecord, HeadingPage, IndexRecords, Labels, Narrowing, PageHeader, PageHeaders, ParentRecord,
-    RecordAbility, RecordLessPage, RecordOptions, RecordPage, ResourceAbility, SavedRecord, TableActions, TableQuery,
-    Update,
+    RecordAbility, RecordLessPage, RecordOptions, RecordPage, Reordering, ResourceAbility, SavedRecord, TableActions,
+    TableQuery, Update,
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
@@ -574,6 +574,21 @@ pub trait ResourceWrites<U>: Send + Sync {
         let _ = (user, key);
         Box::pin(async { Err(laravel::abort(404)) })
     }
+
+    /// Puts the records of the user's query scope in the order of `keys`, their route keys, as a
+    /// [`reorderable`](crate::table::Table::reorderable) table keeps it: each record whose position
+    /// changes is written through the model's mass update of its position column, which runs no
+    /// model hooks, and dispatches [`RecordUpdated`](crate::events::RecordUpdated), between the
+    /// resource's `before_reorder` and `after_reorder`, in one transaction that locks the records.
+    ///
+    /// The policy's `reorder` and the table's `read_only_for` decide first, with a `403`. Keys that are
+    /// empty, repeated, or more than the table's selection holds are a `422`, and a key that names no
+    /// record of the scope a `404`. Keys that aren't every record of the scope write nothing and are
+    /// [`Reordering::Changed`]. A resource whose table isn't reorderable is a `404`.
+    fn reorder<'a>(&'a self, user: &'a U, keys: Vec<String>) -> BoxFuture<'a, Reordering> {
+        let _ = (user, keys);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
 }
 
 /// What a resource's policy lets a user do, and the records it lets them reach.
@@ -609,6 +624,14 @@ pub trait ResourceAuthorization<U>: Send + Sync {
     /// manager's are its related resource's.
     fn abilities(&self) -> Vec<PolicyAbility> {
         Vec::new()
+    }
+
+    /// Whether the policy's `reorder` lets `user` put the records of a
+    /// [`reorderable`](crate::table::Table::reorderable) table in order. False for a table that isn't
+    /// reorderable.
+    fn can_reorder<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool> {
+        let _ = user;
+        Box::pin(async { Ok(false) })
     }
 
     /// Whether the policy lets `user` share their saved views of the list with the team: its

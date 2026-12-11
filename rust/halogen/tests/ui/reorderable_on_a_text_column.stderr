@@ -1,0 +1,32 @@
+error[E0277]: can't keep an order in a column of type `String`
+ --> tests/ui/reorderable_on_a_text_column.rs:8:71
+  |
+8 |     let _ = Table::<Category>::new().without_pagination().reorderable(Category::name);
+  |                                                           ----------- ^^^^^^^^^^^^^^ this column isn't an integer
+  |                                                           |
+  |                                                           required by a bound introduced by this call
+  |
+  = help: the trait `Position` is not implemented for `String`
+  = note: `order_column` and `reorderable` take an `i16`, `i32` or `i64` column, which holds each record's position
+help: the following other types implement trait `Position`
+ --> src/model_column.rs
+  |
+  |             impl Position for $ty {}
+  |             ^^^^^^^^^^^^^^^^^^^^^
+  |             |
+  |             `i16`
+  |             `i32`
+  |             `i64`
+...
+  | position!(i16, i32, i64);
+  | ------------------------ in this macro invocation
+note: required by a bound in `table::reorder::<impl halogen::table::Table<M>>::reorderable`
+ --> src/table/reorder.rs
+  |
+  | impl<M: 'static> Table<M> {
+...
+  |     pub fn reorderable<C>(mut self, column: C) -> Self
+...
+  |         C::Value: Position,
+  |                   ^^^^^^^^ required by this bound in `table::reorder::<impl Table<M>>::reorderable`
+  = note: this error originates in the macro `position` (in Nightly builds, run with -Z macro-backtrace for more info)

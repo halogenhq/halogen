@@ -1,7 +1,7 @@
 //! The capabilities that a resource adds to its records' pages, each the `Resource` methods and the
 //! items of a feature of its own: the export and the import, saved views, AI access, the activity
-//! log, discussions, queued actions and the global search. A relation manager's tab has none of
-//! them but its queued actions and the global search's check.
+//! log, discussions, queued actions, the global search and the reordering. A relation manager's tab
+//! has none of them but its queued actions and the global search's check.
 
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -10,6 +10,7 @@ use super::Declaration;
 use super::export::{Exchange, ExportCode, export_code};
 use super::global_search::{GlobalSearchCode, global_search};
 use super::queued::{Queued, notify, queued};
+use super::reordering::{Reordering, reordering};
 use crate::import::{ImportCode, import_code};
 
 /// The capabilities' code.
@@ -63,6 +64,10 @@ pub(super) fn capabilities(declaration: &Declaration, exchange: &Exchange) -> sy
         items: global_search_items,
         methods: global_search_methods,
     } = global_search(args, resource, user, items, manager.is_some())?;
+    let Reordering {
+        items: reorder_items,
+        methods: reorder_methods,
+    } = reordering(declaration)?;
     Ok(Capabilities {
         items: quote! {
             #notify
@@ -73,6 +78,8 @@ pub(super) fn capabilities(declaration: &Declaration, exchange: &Exchange) -> sy
             #import_items
 
             #global_search_items
+
+            #reorder_items
         },
         methods: quote! {
             #ability_method
@@ -85,6 +92,7 @@ pub(super) fn capabilities(declaration: &Declaration, exchange: &Exchange) -> sy
 
             #import_methods
             #global_search_methods
+            #reorder_methods
         },
     })
 }

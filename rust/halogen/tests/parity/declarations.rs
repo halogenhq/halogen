@@ -104,6 +104,7 @@ support::model!(Post {
     updated_at: Timestamp,
     embargo_on: Option<civil::Date>,
     reading_time: Option<i32>,
+    position: i32,
     fee: Option<f64>,
     accent_color: Option<String>,
     tags: Json<Vec<String>>,
@@ -3504,6 +3505,44 @@ fn table_pagination() -> Vec<Value> {
     ]
 }
 
+fn reordering() -> Vec<Value> {
+    let table = || {
+        Table::<Post>::new()
+            .columns((TextColumn::new(Post::title),))
+            .without_pagination()
+            .default_sort(Post::position, halogen::table::SortDirection::Asc)
+            .reorderable(Post::position)
+            .to_schema()
+    };
+    vec![
+        list(
+            "a list whose records the user puts in order, by the button that lets them",
+            table(),
+            posts(),
+            vec![
+                role_named("button", "table.reorder.enable"),
+                role("columnheader", "Title"),
+            ],
+        ),
+        clicking(
+            list(
+                "the rows that move by their handles, which the button turns on",
+                table(),
+                posts(),
+                vec![
+                    role_named("button", "table.reorder.disable"),
+                    role_named_with(
+                        "button",
+                        "forms.fields.sortable.handle",
+                        json!({ "label": "Rust in production" }),
+                    ),
+                ],
+            ),
+            role_named("button", "table.reorder.enable"),
+        ),
+    ]
+}
+
 fn table_counts() -> Vec<Value> {
     let capped = |count: &str| {
         json!({
@@ -4521,5 +4560,6 @@ pub fn declarations() -> Vec<Declaration> {
         ("resources/soft-deletes", soft_deletes),
         ("resources/resource-names", resource_names),
         ("actions/optimistic-actions", optimistic_actions),
+        ("tables/reordering", reordering),
     ]
 }

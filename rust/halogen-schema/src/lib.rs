@@ -769,6 +769,10 @@ pub struct Table {
     /// a run of one.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub read_only: bool,
+    /// Whether the user may put the records in order, which the list sends to
+    /// `POST {panel}/{resource}/reorderings` as the route keys of every record in their new order.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub reorderable: bool,
     /// The names of the list page's header actions that the empty state offers.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub empty_state_actions: Vec<String>,

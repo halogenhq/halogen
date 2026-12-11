@@ -1545,6 +1545,9 @@ type Table struct {
 	RecordActionsPosition RecordActionsPosition `json:"recordActionsPosition,omitzero"`
 	// RecordClick is what a click on a row does: it opens the row's URL without one.
 	RecordClick RecordClick `json:"recordClick,omitzero"`
+	// Reorderable is whether the user may put the records in order, which the list sends to
+	// `POST {panel}/{resource}/reorderings` as the route keys of every record in their new order.
+	Reorderable *bool `json:"reorderable,omitzero"`
 	// SearchDebounce is how long the search input waits after the last keystroke before it searches,
 	// in milliseconds: 500 without one.
 	SearchDebounce *int64 `json:"searchDebounce,omitzero"`

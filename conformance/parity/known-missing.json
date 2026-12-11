@@ -260,6 +260,11 @@
             "language": "go",
             "declaration": "actions/optimistic-actions",
             "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/reordering",
+            "phase": "P70"
         }
     ]
 }

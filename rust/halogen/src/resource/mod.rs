@@ -507,6 +507,7 @@ pub enum RecordAbility {
             `view = true`, `pub fn view(user: &User, record: &Post)`",
     note = "a resource with `soft_deletes` also has `pub fn restore(user: &User, record: &Post)` and \
             `pub fn force_delete(user: &User, record: &Post)`",
+    note = "a resource whose table is `reorderable` also has `pub fn reorder(user: &User)`",
     note = "each returns `bool`, `Access`, or a `laravel::Result` of either, and may be `async`"
 )]
 pub trait ResourcePolicy: sealed::Sealed {}
@@ -710,6 +711,16 @@ pub enum Update {
     /// carries. The conflict holds the record's current values of the fields the edit page shows,
     /// and its current version.
     Conflict(schema::Conflict),
+}
+
+/// What [`ResourceWrites::reorder`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reordering {
+    /// It wrote each record's new position.
+    Reordered,
+    /// It wrote nothing, because the keys weren't those of every record of the user's scope, as
+    /// when a record was added or deleted since the list loaded.
+    Changed,
 }
 
 /// The version token of a record (D24), which its edit and View pages receive as `version` and a

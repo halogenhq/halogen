@@ -34,7 +34,7 @@ pub struct Post {
     pub user: BelongsTo<User>,
 }
 
-/// Found by its slug, with a column that a create may leave to its default.
+/// Found by its slug, with columns that a create may leave to their defaults.
 #[model(route_key = "slug")]
 pub struct Category {
     pub id: i64,
@@ -42,6 +42,8 @@ pub struct Category {
     pub slug: String,
     #[default]
     pub status: String,
+    #[default]
+    pub position: i32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

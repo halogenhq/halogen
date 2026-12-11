@@ -385,13 +385,14 @@ pub async fn newsroom() -> laravel::Result<()> {
     anvil(&editor, &admin).await
 }
 
-/// The sections of `publication`, parents first: name, parent and accent.
+/// The sections of `publication`, parents first, in the order of the website's menu: name, parent
+/// and accent.
 async fn sections(
     publication: &Publication,
     sections: &[(&str, Option<&str>, &str)],
 ) -> laravel::Result<Vec<Category>> {
     let mut categories: Vec<Category> = Vec::with_capacity(sections.len());
-    for &(name, parent, color) in sections {
+    for (position, &(name, parent, color)) in (1..).zip(sections) {
         let parent_id = parent.and_then(|parent| categories.iter().find(|category| category.name == parent));
         let category = create!(Category {
             publication_id: publication.id,
@@ -399,6 +400,7 @@ async fn sections(
             name,
             slug: name.slug(),
             color,
+            position,
         })
         .await?;
         categories.push(category);

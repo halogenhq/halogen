@@ -270,6 +270,10 @@ impl<R: StoreResource> StoreParts<R> {
             (!table.to_schema().tabs.is_empty(), "tabs, which narrow a model's query"),
             (table.has_groups(), "groups, which order a model's query"),
             (
+                table.is_reorderable(),
+                "`reorderable(..)`, which writes the positions through a model's query",
+            ),
+            (
                 table.pagination_mode().is_cursor(),
                 "cursor pagination, which reads a model's query after a cursor",
             ),

@@ -34,6 +34,15 @@ export const GROUP = 'group';
 /** The name under which the inputs' searches hold the list's own, beside each column's that searches on its own. */
 export const LIST_SEARCH = '';
 
+// A reorderable table takes only this list's order, since the server writes every record's position.
+export function listsTableOrder(query: TableQuery): boolean {
+    const searched = !!query.search || Object.values(query.searchColumns).some(Boolean);
+    const filtered = Object.values(query.filters).some((value) =>
+        typeof value === 'string' ? value !== '' : Object.keys(value).length > 0,
+    );
+    return !searched && !filtered && !query.group && query.sort.length === 0;
+}
+
 /** The searches as a list's inputs hold them: the list's, under `LIST_SEARCH`, and each column's that searches alone. */
 export function querySearches(query: TableQuery): Record<string, string> {
     return { ...query.searchColumns, [LIST_SEARCH]: query.search ?? '' };

@@ -11,6 +11,7 @@ mod group;
 mod layout;
 mod pagination;
 mod query;
+pub(crate) mod reorder;
 pub(crate) mod saved_view;
 pub(crate) mod search;
 pub(crate) mod sort;
@@ -53,6 +54,7 @@ pub use group::{Group, GroupOrder, GroupSpec, IntoGroups};
 pub use layout::{ColumnGroup, IntoLayoutComponents, LayoutComponent, Panel, Part, Split, Stack};
 pub use pagination::{MAX_CLIENT_SIDE_RECORDS, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
 pub use query::LazyStates;
+pub use reorder::ReorderColumn;
 pub use search::{IntoSearchColumns, MAX_ENGINE_RESULTS, MAX_RELATED_MATCHES, SearchColumn, SearchMode};
 pub use sort::{MAX_SORT_LEVELS, Sort, SortDirection, SortTarget, level_param, sort_param};
 pub use source::{Row, RowField, SourcePage, SourceQuery, TableSource, source_problems};
@@ -304,6 +306,9 @@ pub struct Table<M> {
     default_tab: Option<&'static str>,
     pagination: Pagination,
     default_sort: Vec<DefaultLevel>,
+    /// The model column that keeps the order that the user puts the records in.
+    reorder: Option<&'static str>,
+    reorder_direction: Option<SortDirection>,
     groups: Vec<GroupSpec>,
     default_group: Option<&'static str>,
     record_url: RowLink<M>,
@@ -445,6 +450,8 @@ impl<M: 'static> Table<M> {
             default_tab: None,
             pagination: Pagination::default(),
             default_sort: Vec::new(),
+            reorder: None,
+            reorder_direction: None,
             groups: Vec::new(),
             default_group: None,
             record_url: RowLink::Page,
@@ -503,6 +510,8 @@ impl<M> Clone for Table<M> {
             default_tab: self.default_tab,
             pagination: self.pagination.clone(),
             default_sort: self.default_sort.clone(),
+            reorder: self.reorder,
+            reorder_direction: self.reorder_direction,
             groups: self.groups.clone(),
             default_group: self.default_group,
             record_url: self.record_url.clone(),
