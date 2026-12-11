@@ -6,6 +6,7 @@ pages! {
     Products = "docs/rust/tutorial/products.md",
     Roles = "docs/rust/tutorial/roles.md",
     Customers = "docs/rust/tutorial/customers.md",
+    Orders = "docs/rust/tutorial/orders.md",
     Actions = "docs/rust/tutorial/actions.md",
     ViewPage = "docs/rust/tutorial/view-page.md",
     Dashboard = "docs/rust/tutorial/dashboard.md",
