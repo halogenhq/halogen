@@ -4,6 +4,8 @@ pages! {
     Overview = "docs/rust/users-and-access/index.md",
     PanelAccess = "docs/rust/users-and-access/panel-access.md",
     Login = "docs/rust/users-and-access/login.md",
+    PasswordReset = "docs/rust/users-and-access/password-reset.md",
+    EmailVerification = "docs/rust/users-and-access/email-verification.md",
     CustomizeAuthPages = "docs/rust/users-and-access/customize-auth-pages.md",
     Registration = "docs/rust/users-and-access/registration.md",
     Profile = "docs/rust/users-and-access/profile.md",

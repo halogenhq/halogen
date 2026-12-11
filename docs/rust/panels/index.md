@@ -1,6 +1,6 @@
 ---
-title: Panels
-description: A panel is a service provider that serves one admin app under one path, with its pages, navigation, brand, access rule and boot check.
+title: "Panels"
+description: Choose a panel’s access rule, renderer, routes and navigation, then configure the area your team uses.
 type: explanation
 related:
   - panels/navigation
@@ -13,11 +13,13 @@ prerequisites:
 filament: Panel configuration
 ---
 
-A panel is the admin app your team logs into. It is a Laravel for Rust service provider that registers resources, pages, account routes and assets under one path. Its builder selects the access rule, renderer, navigation and appearance.
+A panel gives a team one application area with its own entry rule, pages and navigation. It registers as a Laravel for Rust service provider, so application boot checks the panel before serving its routes.
 
-## A panel in code
+Choose the audience first: one panel can serve a whole store, while separate panels can give catalog staff and packers different entry points. A tenant-aware panel additionally selects the store within that area.
 
-Shop's panel registers its catalog and sales resources, dashboard and brand:
+## The panel declaration
+
+Shop registers its resources, dashboard and appearance through one builder:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -60,50 +62,38 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Register it in `src/app.rs` with `providers.add(admin::panel())`. `halogen:install` writes that registration.
+Add the returned provider with `providers.add(admin::panel())` in `src/app.rs`. `Panel<User>` uses the `Admin` identity and `/admin` path. The renderer supplies the page components; resource and page declarations supply their data.
 
-## How a panel works
+## Why it works this way
 
-```text
-Request → panel middleware → panel access → page policy → props → renderer
-```
+Like Filament, Halogen groups access, navigation and appearance in a panel. A Rust panel also carries its user and identity types. Resources can be reused across panels while each panel registers its own handlers and policies still govern each destination.
 
-`Panel<User>` identifies the user model and defaults to the `Admin` panel identity. Resources, dashboards and the renderer are registered by type. Typed resource URLs follow the configured path; [Resources](../resources/index.md) explains their pages.
-
-The access rule runs on each request. Each destination then enforces its own authorization. [Decide who may use a panel](../users-and-access/panel-access.md) describes entry rules; [How a panel handles a request](../concepts/request-lifecycle.md) follows the middleware and response.
-
-Resources provide record pages. [Dashboards and widgets](../widgets/index.md) provide summaries, while schema and custom pages serve other tasks. The [profile](../users-and-access/profile.md) belongs to the user's account.
-
-## The panel's options
-
-Builder calls configure these areas on the same panel. The guides below cover page registration, navigation, appearance, request handling and tenancy. Other sections cover [accounts](../users-and-access/index.md), [notifications](../notifications/database.md), [realtime](../realtime/index.md), [saved views](../tables/saved-views.md) and [activity logs](../resources/activity-log.md).
-
-The panel also connects [discussions](../realtime/discussions.md), an [MCP server](../integrations/mcp-server.md), an [HTTP API](../integrations/http-api.md) and the [assistant](../integrations/assistant.md). [Extensions](../extending/index.md) add modules, plugins and routes. [Deployment](../deployment/deployment.md) covers operational settings.
-
-Boot checks validate registrations before requests are served. [Boot checks and errors](../reference/boot-errors.md) lists failures; [`Panel` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.Panel.html) lists every method and signature.
+An item missing from navigation doesn't revoke access. The request checks panel admission, then the destination's authorization. Read [How a panel handles a request](../concepts/request-lifecycle.md) before adding middleware.
 
 ## Guides
 
-- [Build a page from fields, tables and widgets](../pages/schema-pages.md)
-- [Build a page with your own components](../pages/custom-pages.md)
+- [Add panel middleware](middleware.md)
+- [Run several panels](multiple-panels.md)
 - [Organize the navigation](navigation.md)
 - [Group resources in a cluster](clusters.md)
 - [Customize the user menu](user-menu.md)
 - [Brand a panel](branding.md)
-- [Set the layout](layout.md)
-- [Command palette and keyboard shortcuts](command-palette.md)
-- [Error pages and breadcrumbs](errors.md)
+- [Set content widths and navigation layout](layout.md)
+- [Configure the command palette](command-palette.md)
+- [Customize failed-request feedback](errors.md)
+- [Configure breadcrumbs](breadcrumbs.md)
 - [Translate a panel](languages.md)
-- [Time zones and formatting](time-zones.md)
-- [Add middleware and change requests](middleware.md)
-- [Run several panels](multiple-panels.md)
-- [Multi-tenancy](../tenancy/index.md)
-- [Tenant switching, registration and profile](../tenancy/tenant-pages.md)
-- [Serve tenants on their own domains](../tenancy/domains.md)
-- [Require a subscription](../tenancy/billing.md)
+- [Configure time zones and formatting](time-zones.md)
 
 ## Reference
 
+- [Panel configuration](configuration.md)
 - [Colors](colors.md)
 - [Icons](icons.md)
-- [Accessibility](../forms/field-basics.md)
+
+
+## See also
+
+- Explanation: [Page kinds](../pages/index.md)
+- How-to: [Decide who may use a panel](../users-and-access/panel-access.md)
+- Testing: [Smoke tests](../testing/smoke-tests.md)

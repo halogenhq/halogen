@@ -1,6 +1,7 @@
 //! The pages of `docs/rust/layouts/`.
 
 pages! {
+    Index = "docs/rust/layouts/index.md",
     Compose = "docs/rust/layouts/compose.md",
     SectionAndFieldset = "docs/rust/layouts/section-and-fieldset.md",
     GridAndFlex = "docs/rust/layouts/grid-and-flex.md",

@@ -1,6 +1,6 @@
 ---
-title: Icons
-description: The lucide icons that Icon names, custom icons from an asset module, and the places where the panel draws icons of its own.
+title: "Icons"
+description: Select built-in and custom icons and replace the panel’s interface icons by alias.
 type: reference
 related:
   - panels/branding
@@ -12,11 +12,11 @@ prerequisites:
 filament: Icons
 ---
 
-`Icon` names a built-in lucide icon or an icon registered by your asset module; `IconAlias` identifies interface icons you can replace.
+`Icon` identifies a built-in shape or registered custom icon; `IconAlias` identifies an interface location whose shape you can replace.
 
 ## Usage
 
-Pass `Icon` to navigation groups, resource or page declarations, actions, columns, entries, stats and enum `HasIcon` derives:
+Pass icons to navigation, actions, columns, entries and enum derives:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -40,19 +40,17 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Icons inherit their surrounding text color and the size of their control. They follow theme mode and [semantic colors](colors.md).
+Icons inherit control size and text color. Use an accessible label for a control whose icon replaces visible text.
 
-## The icon set
+## Built-in names
 
-Halogen's generated constants follow the `lucide-static` icon names recorded by `halogen::schema::LUCIDE_VERSION`. The renderer pins its lucide package to that release. The generated set uses version 1.85.0.
+The constants correspond to the icon names in the contract's icon catalog. `shopping-cart` is `Icon::ShoppingCart`; a missing constant fails compilation. `halogen::schema::LUCIDE_VERSION` identifies the catalog release. The renderer draws that same release.
 
-Browse [lucide icons](https://lucide.dev/icons) to find shapes. A kebab-case name becomes a PascalCase constant, such as `shopping-cart` becoming `Icon::ShoppingCart`. Missing constants fail compilation. Associated constants keep names such as `Icon::Box` and `Icon::User` qualified without introducing enum variants into other namespaces.
+Keep names qualified, including `Icon::Box` and `Icon::User`. Built-in shapes load as needed and the browser caches their chunks.
 
-Built-in icons load individually when first displayed, in chunks the browser can cache across deployments.
+## Custom shapes
 
-## Custom icons
-
-Name a custom icon with `Icon::custom` and use it in the same places:
+Declare a custom name on the server:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -70,7 +68,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Register its SVG node data in your asset module:
+Register the matching SVG node data in an asset module:
 
 ```ts {title="resources/js/halogen-extensions.ts"}
 import { registerHalogenIcon } from '@halogenhq/core/registry';
@@ -81,34 +79,32 @@ registerHalogenIcon('shop-mark', [
 ]);
 ```
 
-`registerHalogenIcon` takes lucide-format node data: SVG tags and attributes on a 24 by 24 grid. It supplies data rather than a framework component, so each renderer can draw the same icon.
+Names use kebab case. Invalid constant names fail evaluation; other invalid uses panic during construction. Duplicate frontend registration throws an error. An unregistered shape leaves an empty icon-sized space, so include the registration in a loaded asset module.
 
-Names must be kebab case. Invalid names fail constant evaluation when declared in a `const`; other uses panic during construction with "a custom icon's name is kebab-case, such as `forge-anvil`". Duplicate registration throws "The Halogen icon shop-mark is registered already". An unregistered name leaves an empty icon-sized space.
+The node data uses a 24-by-24 coordinate grid. Its data representation lets renderers draw the same shape without importing a framework component.
 
-[Asset modules](../extending/asset-modules.md) explains how to load the registration code.
+## Interface aliases
 
-## The panel's own icons
+`Panel::icons` accumulates replacements. A later value for the same alias takes precedence.
 
-Use `Panel::icons([(alias, icon)])` to replace interface defaults. Calls accumulate, and replacements may name built-in or custom icons.
-
-| `IconAlias` | Interface location |
+| Alias | Location |
 |---|---|
-| `DashboardNavigationItem` | Home dashboard navigation |
-| `SidebarGroupCollapseButton` | Group collapse chevron |
-| `TopbarOpenDatabaseNotificationsButton` | [Database notification](../notifications/database.md) bell |
-| `ThemeSwitcherLightButton`, `ThemeSwitcherDarkButton`, `ThemeSwitcherSystemButton` | Theme choices in the [user menu](user-menu.md) |
-| `UserMenuLogoutButton` | **Log out** |
-| `TablesSearchField` | Table search input |
-| `TablesFiltersTriggerButton` | Filter trigger |
-| `CreateAction`, `ViewAction`, `EditAction`, `DeleteAction` | [Built-in actions](../actions/built-in-actions.md) |
-| `AttachAction`, `DetachAction`, `AssociateAction`, `DissociateAction` | [Relation manager](../resources/relation-managers.md) actions |
-| `ExportAction`, `ImportAction` | [Export](../resources/exports.md) and [import](../resources/imports.md) |
-| `RestoreAction`, `ForceDeleteAction` | [Trash](../resources/soft-deletes.md) actions |
+| `DashboardNavigationItem` | Home navigation |
+| `SidebarGroupCollapseButton` | Navigation-group toggle |
+| `TopbarOpenDatabaseNotificationsButton` | Notification bell |
+| `ThemeSwitcherLightButton`, `ThemeSwitcherDarkButton`, `ThemeSwitcherSystemButton` | Theme menu |
+| `UserMenuLogoutButton` | Logout |
+| `TablesSearchField`, `TablesFiltersTriggerButton` | Table controls |
+| `CreateAction`, `ViewAction`, `EditAction`, `DeleteAction` | Record workflow |
+| `AttachAction`, `DetachAction`, `AssociateAction`, `DissociateAction` | Relationship mutations |
+| `ExportAction`, `ImportAction` | File workflows |
+| `RestoreAction`, `ForceDeleteAction` | Trash controls |
 
-An action alias applies wherever that built-in action appears, including forms, rows and bulk selections.
+An action alias applies to each placement of that built-in action. [Icon API](https://docs.rs/halogen/latest/halogen/struct.Icon.html) lists server names and [the icon contract](../../shared/icons.md) describes their wire representation.
+
 
 ## See also
 
-- How-to: [Brand a panel](branding.md)
-- How-to: [Organize the navigation](navigation.md)
-- Reference: [`Icon` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.Icon.html)
+- How-to: [Load asset modules](../extending/asset-modules.md)
+- Explanation: [Accessibility responsibilities](../../shared/accessibility.md)
+- Testing: [Browser tests](../testing/browser-tests.md)

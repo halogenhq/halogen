@@ -1,6 +1,6 @@
 ---
-title: Impersonate users
-description: Let authorized users act as colleagues, with a visible banner, a stop action and security events.
+title: "Impersonate users"
+description: Authorize staff support sessions, show the acting identity and restore the original user when impersonation ends.
 type: how-to
 related:
   - actions/built-in-actions
@@ -12,13 +12,9 @@ prerequisites:
 filament: Impersonate plugin
 ---
 
-Let authorized colleagues use the panel as another user to investigate their access and view of the application.
+Let an authorized support user inspect the panel through another user's access. Start with [panel admission](panel-access.md) and a resource over the panel's user model.
 
-Before you start: create a resource whose model is the panel user, such as a team list.
-
-## Define who may impersonate whom
-
-Implement `HasImpersonation` on the user model. This implementation lets admins impersonate staff:
+## Declare who can act and be a target
 
 ```rust,standalone_crate {title="src/models/user.rs"}
 # use app::*;
@@ -70,17 +66,11 @@ impl HasImpersonation for User {
 # fn main() {}
 ```
 
-| Method | Default | Purpose |
-|---|---|---|
-| `can_impersonate()` | `false` | Allows the user to start impersonation |
-| `can_be_impersonated()` | `!self.can_impersonate()` | Allows the user to be a target |
-| `find_for_impersonation(id)` | Required | Retrieves the account when starting or stopping |
+`can_impersonate` defaults to false. `can_be_impersonated` defaults to the inverse, protecting users allowed to impersonate others. `find_for_impersonation` reloads either account by its authentication key.
 
-The default target rule protects anyone allowed to impersonate others. Override it if your application's target rule differs.
+## Enable the action and feature
 
-## Add the action to the team resource
-
-Enable `Panel::impersonation()` and register `ImpersonateAction` on a user resource:
+Call `.impersonation()` on the panel, then add `ImpersonateAction` to the user resource:
 
 ```rust,standalone_crate {title="src/admin/resources/team.rs"}
 # use app::*;
@@ -157,33 +147,23 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-This resource edits existing team accounts and disables creation through its policy. The impersonation action appears in rows or on the View page when the acting user may impersonate, the target may be impersonated and the [panel access rule](panel-access.md) admits the target. It never appears on the acting user's own record. Its icon is `Icon::VenetianMask`.
-
-A resource offering this action requires panel impersonation to pass boot checks:
+Starting checks the actor, target rule and target panel admission. The start endpoint reloads the target through the user-model contract. An action without the panel feature fails boot:
 
 ```text
 the `team` resource's `ImpersonateAction` acts as another user, which the panel's impersonation does: add `impersonation()` to the panel
 ```
 
-## Start and stop impersonation
+The signed starting link is short-lived. The guard switches to the target and retains the original user's key in the session. Nested impersonation and impersonating yourself are refused.
 
-Running the action opens a signed link valid for one minute. The handler repeats the eligibility and admission checks and refuses nested impersonation. Starts are limited to 6 a minute per acting user and per IP.
+## Keep the acting session visible
 
-The guard logs in the target account and the session retains the original user's key. The target's second-factor challenge counts as passed because the impersonator has passed their own. The panel home opens with a banner identifying the account: "You're acting as Sam Rivera."
+Every page shows an impersonation banner with **Stop impersonating**. Requests use the target's policies and record scopes. Stopping reloads and restores the original user and clears the impersonation key.
 
-**Stop impersonating** sends `DELETE {panel}/impersonation`, restores the original account, clears impersonation state and returns home with "You're back in your own account." With [tenants](../tenancy/index.md), starting and stopping lead to the default tenant home of the resulting account.
+The target's MFA challenge counts as passed because the actor passed their own. Password confirmation remains user-specific, so the actor's recent confirmation doesn't grant the target one. Logout ends the acting session rather than leaving an unseen privileged login.
 
-Every policy, query and action receives the impersonated user. Writes therefore use that user's permissions. A [password confirmation](password-confirmation.md) remains tied to its user and does not transfer from the impersonator.
+Starting and stopping dispatch `ImpersonationStarted` and `ImpersonationStopped`. Audit the actor and target together when reviewing work done during these sessions.
 
-## Trace the acting accounts
-
-`ImpersonationStarted` logs at `warn`; `ImpersonationStopped` records restoration of the original account. Both name the impersonator as `actor` and the target as `impersonated`.
-
-Writes during impersonation identify the logged-in target account. Use the start and stop events with the [activity log](../resources/activity-log.md) to relate those writes to the impersonator.
-
-## Test restoration
-
-Enable impersonation in the test panel. `impersonated_by` supplies a session acting as another user, and `AssertsImpersonation` checks its state:
+## Test restoration and denied targets
 
 ```rust,no_run,test_harness {title="tests/impersonation.rs"}
 use app::admin::resources::OrderResource;
@@ -221,11 +201,12 @@ async fn an_admin_stops_acting_as_a_colleague(app: Application) -> laravel::Resu
 }
 ```
 
-To test the start action, `response.impersonation_url()` reads its signed redirect URL. After following it, `assert_impersonated_by(&admin)` checks the session.
+Assert that the target's restricted operations stay restricted, a denied target cannot be entered, and stopping restores the original identity. Use the real domain resource so the test covers the access users rely on.
+
 
 ## See also
 
-- Reference: [Built-in actions](../actions/built-in-actions.md)
-- Reference: [Policy methods](policies.md)
-- How-to: [Keep an activity log](../resources/activity-log.md)
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- How-to: [Require identity confirmation](password-confirmation.md)
+- Reference: [Security events](../reference/events.md)
 - Testing: [Test account flows](../testing/accounts.md)
