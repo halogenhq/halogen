@@ -104,7 +104,7 @@ TextInput::new(Customer::phone)
 
 ## Change the value before it's checked
 
-`dehydrate_state_using` changes the submitted JSON before the rules run:
+`dehydrate_state_with` changes the submitted JSON before the rules run:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -116,7 +116,7 @@ TextInput::new(Customer::email)
     .email()
     .required()
     .unique()
-    .dehydrate_state_using(|email| match email {
+    .dehydrate_state_with(|email| match email {
         Value::String(email) => Value::String(email.to_lowercase()),
         other => other,
     })
@@ -127,7 +127,7 @@ The closure takes and returns a `halogen::json::Value`, because the input hasn't
 
 ## Change the value before it's written
 
-`mutate_dehydrated_state_using` changes a value after validation, as its column's type:
+`mutate_dehydrated_state_with` changes a value after validation, as its column's type:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -137,7 +137,7 @@ use crate::models::Customer;
 TextInput::new(Customer::name)
     .required()
     .max_length(255)
-    .mutate_dehydrated_state_using(|name: String| {
+    .mutate_dehydrated_state_with(|name: String| {
         name.split_whitespace().collect::<Vec<_>>().join(" ")
     })
 # ; }
@@ -147,7 +147,7 @@ The closure's argument has the column's type, an `Option` for a nullable column.
 
 ## Change the value a page shows
 
-`after_state_hydrated` changes the typed value that Edit and View show, and also runs on Create's [defaults](field-basics.md#defaults). `format_state_using` then changes the JSON for Edit and View, and doesn't run on Create's defaults.
+`after_state_hydrated` changes the typed value that Edit and View show, and also runs on Create's [defaults](field-basics.md#defaults). `format_state_with` then changes the JSON for Edit and View, and doesn't run on Create's defaults.
 
 This SKU field shows the stored text in uppercase:
 
@@ -160,7 +160,7 @@ TextInput::new(Product::sku).after_state_hydrated(|sku: String| sku.to_uppercase
 # ; }
 ```
 
-Pair `format_state_using` with `dehydrate_state_using` when the form shows a value in another unit or shape than the column stores:
+Pair `format_state_with` with `dehydrate_state_with` when the form shows a value in another unit or shape than the column stores:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -175,8 +175,8 @@ struct ParcelInput {
 # fn main() { let _ =
 TextInput::new(ParcelInput::weight)
     .suffix("kg")
-    .format_state_using(|grams| Value::from(grams.as_f64().map(|grams| grams / 1000.0)))
-    .dehydrate_state_using(|kg| Value::from(kg.as_f64().map(|kg| kg * 1000.0)))
+    .format_state_with(|grams| Value::from(grams.as_f64().map(|grams| grams / 1000.0)))
+    .dehydrate_state_with(|kg| Value::from(kg.as_f64().map(|kg| kg * 1000.0)))
 # ; }
 ```
 
@@ -184,9 +184,9 @@ A typed hydration hook answers with a server error when a stored value doesn't d
 
 ## The order of the steps
 
-A submit removes characters and trims, then runs each `dehydrate_state_using`, then validates, then runs each typed `mutate_dehydrated_state_using`. The result reaches the model's setter, or the resource's hooks for an extra input.
+A submit removes characters and trims, then runs each `dehydrate_state_with`, then validates, then runs each typed `mutate_dehydrated_state_with`. The result reaches the model's setter, or the resource's hooks for an extra input.
 
-A page that shows a record runs each typed `after_state_hydrated`, then each JSON `format_state_using`. Calling a hook several times adds its changes in the order of the calls.
+A page that shows a record runs each typed `after_state_hydrated`, then each JSON `format_state_with`. Calling a hook several times adds its changes in the order of the calls.
 
 ## Change several values at once
 

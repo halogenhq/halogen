@@ -150,11 +150,11 @@ impl<M, V: FormValue> CheckboxList<M, V> {
     }
 
     /// Sets the value the create page starts with for the user who opens it, which `default` gives,
-    /// as in `default_using(|user: &User| user.topics.clone())`. A create also writes it when the input leaves
+    /// as in `default_with(|user: &User| user.topics.clone())`. A create also writes it when the input leaves
     /// the field out, as with [`default`](Self::default).
     ///
     /// A value that isn't one the column takes is a server error when the page opens.
-    pub fn default_using<U, I, O>(mut self, default: impl Fn(&U) -> I + Send + Sync + 'static) -> Self
+    pub fn default_with<U, I, O>(mut self, default: impl Fn(&U) -> I + Send + Sync + 'static) -> Self
     where
         U: Send + Sync + 'static,
         I: IntoIterator<Item = O>,
@@ -217,14 +217,14 @@ impl<M, V> CheckboxList<M, V> {
     }
 
     /// Shows the options whose value `disabled` holds for, given as text, but lets no one check them,
-    /// which the server refuses too, as in `disable_option_using(|value| value == "students")`.
+    /// which the server refuses too, as in `disabled_options_with(|value| value == "students")`.
     ///
     /// # Panics
     ///
     /// When the list is a relationship's, whose options load as the user asks for them, so that the
     /// panel fails to boot.
     #[track_caller]
-    pub fn disable_option_using(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+    pub fn disabled_options_with(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
         let name = self.field.name();
         assert!(
             self.field.relationship().is_none(),
@@ -254,7 +254,7 @@ impl<M, V> CheckboxList<M, V> {
         self
     }
 
-    /// The values that `disable_option_using` disables.
+    /// The values that `disabled_options_with` disables.
     fn disabled_values(&self) -> Vec<String> {
         match &self.disabled {
             Some(disabled) => self
@@ -428,7 +428,7 @@ mod tests {
 
     #[test]
     fn a_disabled_option_shows_but_is_refused() {
-        let list = || tags().disable_option_using(|value| value == "php");
+        let list = || tags().disabled_options_with(|value| value == "php");
         assert_eq!(schema(list())["disabledOptions"], json!(["php"]));
         assert!(errors(list(), json!(["rust", "go"])).is_empty());
         assert_eq!(

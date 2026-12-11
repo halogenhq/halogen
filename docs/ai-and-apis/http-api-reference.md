@@ -60,7 +60,7 @@ List parameters use the table's declared search, filters, sorts, groupings and p
 
 ## Responses
 
-Lists return the framework's paginator JSON, with records in `data` and metadata determined by pagination mode. Requested groups and summaries accompany the paginator. List records use the table's projection; individual records use the View page's projection. Both respect `visible_to` and `without_fields`, unless `representation::<R>()` supplies a custom representation.
+Lists return the framework's paginator JSON, with records in `data` and metadata determined by pagination mode. Requested groups and summaries accompany the paginator. List records use the table's projection; individual records use the View page's projection. Both respect `visible_for` and `without_fields`, unless `representation::<R>()` supplies a custom representation.
 
 Action requests carry `selection` and `input`. Selections take `{ keys }` or `{ all, filters, search, except }`. Responses contain per-record outcomes and the action's data.
 

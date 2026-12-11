@@ -25,7 +25,7 @@ pub struct FieldBase {
     /// The pages that leave the field out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hidden_on: Vec<Operation>,
-    /// Whether the field keeps its value while a condition hides it: the form submits it, and the
+    /// Whether the field keeps its value while an expression hides it: the form submits it, and the
     /// server validates and writes it, as it does a shown field's.
     #[serde(default, skip_serializing_if = "is_false")]
     pub dehydrated_when_hidden: bool,
@@ -93,20 +93,20 @@ pub struct FieldBase {
     /// The value the create page starts with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Value>,
-    /// Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+    /// Whether a policy decides who sees the field (`visible_for`): the page then tells no other user
     /// about it, such as by the focus that a user shows on it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub visible_to: bool,
-    /// Shows the field only while the condition holds.
+    /// Shows the field only while the expression holds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visible_when: Option<Expr>,
-    /// Hides the field while the condition holds.
+    /// Hides the field while the expression holds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hidden_when: Option<Expr>,
-    /// Requires a value while the condition holds, on top of `required` and `requiredOn`.
+    /// Requires a value while the expression holds, on top of `required` and `requiredOn`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub required_when: Option<Expr>,
-    /// Disables the field while the condition holds. A disabled field submits nothing.
+    /// Disables the field while the expression holds. A disabled field submits nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disabled_when: Option<Expr>,
     /// Fills the field from another field's value as the user types it, until the user edits this one.

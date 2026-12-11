@@ -221,7 +221,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Sends the user who opens the panel's own path to `url`, such as another site's address, and
     /// makes the panel's logo lead there, as Filament's `homeUrl`, for a panel without a home
     /// dashboard: the sidebar has no Dashboard item then. A page of the panel's own is a typed URL,
-    /// which [`home_url_using`](Self::home_url_using) takes. The panel fails to boot when a dashboard
+    /// which [`home_url_with`](Self::home_url_with) takes. The panel fails to boot when a dashboard
     /// is its home page.
     pub fn home_url(mut self, url: impl Into<Cow<'static, str>>) -> Self {
         self.home_url = Some(HomeUrl::Url(url.into()));
@@ -237,13 +237,13 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Panel::new(PortalPolicy::view_portal)
     ///     .id::<Write>()
     ///     .tenant::<Publication>()
-    ///     .home_url_using(|_user: &User| DraftResource::url_in::<Write>(ResourcePage::Index))
+    ///     .home_url_with(|_user: &User| DraftResource::url_in::<Write>(ResourcePage::Index))
     /// ```
-    pub fn home_url_using<F>(mut self, url: F) -> Self
+    pub fn home_url_with<F>(mut self, url: F) -> Self
     where
         F: Fn(&U) -> laravel::Result<String> + Send + Sync + 'static,
     {
-        self.home_url = Some(HomeUrl::Using(Arc::new(url)));
+        self.home_url = Some(HomeUrl::Callback(Arc::new(url)));
         self
     }
 }

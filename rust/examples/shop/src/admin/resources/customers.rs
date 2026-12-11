@@ -51,7 +51,7 @@ impl CustomerResource {
                 .column_span_full(),
             TextEntry::new(Customer::email)
                 .icon(Icon::Mail)
-                .url_using(|customer: &Customer| format!("mailto:{}", customer.email))
+                .url_with(|customer: &Customer| format!("mailto:{}", customer.email))
                 .copyable(),
             TextEntry::new(Customer::phone)
                 .icon(Icon::Phone)

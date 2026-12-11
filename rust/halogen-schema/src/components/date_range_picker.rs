@@ -5,7 +5,7 @@ use crate::Component;
 
 /// A range of dates, or of dates and times, that one calendar picks from its start to its end: one
 /// control over two fields, the two [`DateTimePicker`](super::DateTimePicker)s of its `children`, each
-/// of which writes its own column as a picker does. Its fields carry its conditions too, so that a
+/// of which writes its own column as a picker does. Its fields carry its expressions too, so that a
 /// range it hides submits neither of them.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

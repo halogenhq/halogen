@@ -207,7 +207,7 @@ impl<R: ModelResource> Actions<R> {
     }
 
     /// The actions as `user` sees them, which the pages receive: their modals without the fields that
-    /// `visible_to` hides from the user, and with those that `editable_by` keeps them from changing
+    /// `visible_for` hides from the user, and with those that `editable_for` keeps them from changing
     /// read-only.
     pub async fn to_schema_for(&self, user: &R::User) -> laravel::Result<Vec<schema::ActionItem>> {
         let mut items = Vec::with_capacity(self.entries.len());

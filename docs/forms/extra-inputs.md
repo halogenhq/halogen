@@ -94,7 +94,7 @@ After validation, Halogen decodes the struct and passes it to hooks that request
 | Create | `mutate_before_create(data, input, user)`, `before_create(input, user)`, `after_create(record, input, user)` |
 | Update | `mutate_before_save(data, record, input, user)`, `before_save(record, input, user)`, `after_save(record, input, user)` |
 
-Hooks can omit an input they do not need. Requesting input on a resource without `input`, or binding a field to another input struct, fails compilation. A field's [`mutate_dehydrated_state_using`](transforming-values.md#change-the-value-before-its-written) changes the decoded value delivered to hooks.
+Hooks can omit an input they do not need. Requesting input on a resource without `input`, or binding a field to another input struct, fails compilation. A field's [`mutate_dehydrated_state_with`](transforming-values.md#change-the-value-before-its-written) changes the decoded value delivered to hooks.
 
 ## Leave an input out of some saves
 

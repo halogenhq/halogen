@@ -107,7 +107,7 @@ fn post_form() -> Value {
 }
 
 #[test]
-fn fields_are_hidden_by_operation_and_by_conditions_over_the_defaults() {
+fn fields_are_hidden_by_operation_and_by_expressions_over_the_defaults() {
     let create = page_of("Halogen/Resources/Create", json!({ "resource": post_form() }));
     create
         .assert_form_field_hidden("canonical_url")
@@ -186,9 +186,9 @@ fn a_hidden_field_must_be_in_the_form() {
     page_of("Halogen/Resources/Create", json!({ "resource": post_form() })).assert_form_field_hidden("featured");
 }
 
-/// The cases that every resolver of the conditions shares (`FieldStates::resolve` and `resolveFields`).
+/// The cases that every resolver of the expressions shares (`FieldStates::resolve` and `resolveFields`).
 #[test]
-fn conditions_settle_as_the_shared_cases_do() {
+fn expressions_settle_as_the_shared_cases_do() {
     #[derive(serde::Deserialize)]
     struct Case {
         name: String,

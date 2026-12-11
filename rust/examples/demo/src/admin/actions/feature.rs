@@ -16,12 +16,12 @@ impl Action<PostResource> for Feature {
     fn definition(definition: ActionDefinition<Post, ()>) -> ActionDefinition<Post, ()> {
         definition
             .label("Feature")
-            .label_using(|post| if post.featured { "Unfeature" } else { "Feature" })
-            .icon_using(|post| if post.featured { Icon::PinOff } else { Icon::Pin })
-            .color_using(|post| if post.featured { Color::Gray } else { Color::Primary })
+            .label_with(|post| if post.featured { "Unfeature" } else { "Feature" })
+            .icon_with(|post| if post.featured { Icon::PinOff } else { Icon::Pin })
+            .color_with(|post| if post.featured { Color::Gray } else { Color::Primary })
             .authorization_notification()
             .authorization_message("An editor features posts on the home page.")
-            .visible_using(|post| post.published || post.featured)
+            .visible_with(|post| post.published || post.featured)
     }
 
     async fn authorize(user: &User, _post: &Post) -> laravel::Result<Access> {

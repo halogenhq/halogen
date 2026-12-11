@@ -120,7 +120,7 @@ Breadcrumbs lead through the parent's list and record. The typed URL helper take
 
 Each request finds the parent inside its [resource scope](scoping.md) and tenant, then checks the parent's View ability. The nested policy authorizes the requested child operation.
 
-Child queries are restricted to that parent. Asking for an item beneath a different order answers `404`. Creation supplies `order_id` on the server regardless of submitted input, so a nested resource doesn't accept `create_using`.
+Child queries are restricted to that parent. Asking for an item beneath a different order answers `404`. Creation supplies `order_id` on the server regardless of submitted input, so a nested resource doesn't accept `create_record`.
 
 ## Use everything a resource has
 

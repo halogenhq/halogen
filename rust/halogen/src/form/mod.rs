@@ -127,14 +127,14 @@ pub trait FormComponent<M>: Send + Sync + 'static {
         Vec::new()
     }
 
-    /// The `visible_to` of each layout in the component, the component itself included, with the
+    /// The `visible_for` of each layout in the component, the component itself included, with the
     /// fields that it hides from the users it denies.
     fn restrictions(&self) -> Vec<Restriction<'_>> {
         Vec::new()
     }
 }
 
-/// A layout's `visible_to`, with the fields that it hides from the users it denies, which
+/// A layout's `visible_for`, with the fields that it hides from the users it denies, which
 /// [`FormComponent::restrictions`] gives.
 pub struct Restriction<'a> {
     pub(crate) ability: &'a FieldAbility,
@@ -303,8 +303,8 @@ impl<M: 'static> Form<M> {
         Ok(self.resolve(operation, input, record, &FieldAccess::default(), &[])?.1)
     }
 
-    /// What `user` may do with the fields, by the policy methods of their `visible_to` and
-    /// `editable_by` called with `user`, and the values their `default_using` starts `user`'s create
+    /// What `user` may do with the fields, by the policy methods of their `visible_for` and
+    /// `editable_for` called with `user`, and the values their `default_with` starts `user`'s create
     /// page with.
     pub async fn access<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<FieldAccess> {
         self.access_of(user).await
@@ -329,7 +329,7 @@ impl<M: 'static> Form<M> {
             if access.is_hidden(field.name()) {
                 continue;
             }
-            if !field.is_visible_to(user).await? {
+            if !field.is_visible_for(user).await? {
                 access.hidden.push(field.name());
                 continue;
             }
@@ -394,16 +394,16 @@ impl<M: 'static> Form<M> {
 }
 
 /// What one user may do with a form's fields, as [`Form::access`] finds it: the fields that
-/// `visible_to` hides from them, their own or a layout's, and those that `editable_by` keeps them
-/// from changing. The pages leave the hidden ones out, with the layouts whose `visible_to` denies
+/// `visible_for` hides from them, their own or a layout's, and those that `editable_for` keeps them
+/// from changing. The pages leave the hidden ones out, with the layouts whose `visible_for` denies
 /// the user, and show the others read-only. The server neither validates nor writes either. It also
-/// holds the values that `default_using` starts their create page with.
+/// holds the values that `default_with` starts their create page with.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FieldAccess {
     hidden: Vec<&'static str>,
     read_only: Vec<&'static str>,
     defaults: BTreeMap<&'static str, Value>,
-    /// The `visible_to` of the layouts that the user may not see.
+    /// The `visible_for` of the layouts that the user may not see.
     denied: Vec<FieldAbility>,
     /// The relationship selects whose option forms the user may open, with whether they may create
     /// a related record and edit the chosen one, which the related model's resource allows.
@@ -424,7 +424,7 @@ pub struct OptionFormGrant {
 }
 
 impl FieldAccess {
-    /// Whether the layout `visible_to` this ability is hidden from the user.
+    /// Whether the layout `visible_for` this ability is hidden from the user.
     fn is_denied(&self, ability: &FieldAbility) -> bool {
         self.denied.contains(ability)
     }
@@ -452,7 +452,7 @@ impl FieldAccess {
         self.items.get(items).unwrap_or(&ANYTHING)
     }
 
-    /// The value that the field's `default_using`, or the create page's URL, starts the user's create
+    /// The value that the field's `default_with`, or the create page's URL, starts the user's create
     /// page with.
     pub fn default_of(&self, field: &str) -> Option<&Value> {
         self.defaults.get(field)
@@ -484,7 +484,7 @@ impl FieldAccess {
         self.defaults.insert(field, value);
     }
 
-    /// The values that the fields' `default_using`, or the create page's URL, start the user's create
+    /// The values that the fields' `default_with`, or the create page's URL, start the user's create
     /// page with, by field.
     pub fn defaults(&self) -> Map<String, Value> {
         self.defaults
@@ -833,9 +833,9 @@ mod tests {
         let cents = |value: Value| json!(value.as_f64().map(|price| (price * 100.0).round() as i64));
         let form = Form::<Post>::new().components((
             TextInput::new(Post::VIEWS)
-                .format_state_using(|value| json!(value.as_i64().map(|cents| cents as f64 / 100.0)))
-                .dehydrate_state_using(cents),
-            TextInput::new(Post::TITLE).dehydrate_state_using(|value| json!(value.as_str().map(str::trim))),
+                .format_state_with(|value| json!(value.as_i64().map(|cents| cents as f64 / 100.0)))
+                .dehydrate_state_with(cents),
+            TextInput::new(Post::TITLE).dehydrate_state_with(|value| json!(value.as_str().map(str::trim))),
         ));
         assert_eq!(
             form.format_states(json!({ "id": 1, "views": 1250, "title": " A " }))
@@ -856,10 +856,10 @@ mod tests {
         let form = Form::<Post>::new().components((
             TextInput::new(Post::TITLE).required(),
             Section::new("Admin").schema((
-                Toggle::new(Post::PUBLISHED).visible_to(is_admin),
-                Textarea::new(Post::BODY).editable_by(is_admin),
+                Toggle::new(Post::PUBLISHED).visible_for(is_admin),
+                Textarea::new(Post::BODY).editable_for(is_admin),
             )),
-            Section::new("Never").schema((TextInput::new(Post::SECRET).visible_to(never),)),
+            Section::new("Never").schema((TextInput::new(Post::SECRET).visible_for(never),)),
         ));
         let admin = ready(form.access(&Editor { admin: true })).unwrap();
         assert!(!admin.is_hidden("published") && !admin.is_locked("body"));
@@ -888,7 +888,7 @@ mod tests {
         let views = |editor: &Editor| if editor.admin { 100 } else { 1 };
         let form = Form::<Post>::new().components((
             TextInput::new(Post::TITLE).required(),
-            Select::new(Post::VIEWS).default_using(views),
+            Select::new(Post::VIEWS).default_with(views),
         ));
         assert_eq!(
             form.check(&["views"]),
@@ -916,7 +916,7 @@ mod tests {
 
     #[test]
     fn a_default_with_another_user_type_or_column_is_a_server_error() {
-        let form = Form::<Post>::new().components((Select::new(Post::VIEWS).default_using(|_: &Editor| "many"),));
+        let form = Form::<Post>::new().components((Select::new(Post::VIEWS).default_with(|_: &Editor| "many"),));
         assert_eq!(ready(form.access(&Editor { admin: true })).unwrap_err().status(), 500);
         assert_eq!(ready(form.access(&"guest")).unwrap_err().status(), 500);
     }
@@ -924,9 +924,9 @@ mod tests {
     #[test]
     fn every_field_takes_a_default_per_user() {
         let form = Form::<Post>::new().components((
-            TextInput::new(Post::TITLE).default_using(|editor: &Editor| if editor.admin { "Notes" } else { "Draft" }),
-            Toggle::new(Post::PUBLISHED).default_using(|editor: &Editor| editor.admin),
-            DateTimePicker::new(Post::EXPIRES_ON).default_using(|_: &Editor| civil::date(2026, 12, 7)),
+            TextInput::new(Post::TITLE).default_with(|editor: &Editor| if editor.admin { "Notes" } else { "Draft" }),
+            Toggle::new(Post::PUBLISHED).default_with(|editor: &Editor| editor.admin),
+            DateTimePicker::new(Post::EXPIRES_ON).default_with(|_: &Editor| civil::date(2026, 12, 7)),
         ));
         let access = ready(form.access(&Editor { admin: true })).unwrap();
         assert_eq!(access.default_of("title"), Some(&json!("Notes")));
@@ -938,7 +938,7 @@ mod tests {
     fn typed_hooks_change_the_shown_and_the_written_values_as_their_columns_type() {
         let form = Form::<Post>::new().components((TextInput::new(Post::TITLE)
             .after_state_hydrated(|title: String| title.to_uppercase())
-            .mutate_dehydrated_state_using(|title: String| format!("{title}!")),));
+            .mutate_dehydrated_state_with(|title: String| format!("{title}!")),));
         assert_eq!(
             form.format_states(json!({ "title": "rust" })).unwrap(),
             json!({ "title": "RUST" })
@@ -1006,7 +1006,7 @@ mod tests {
 
     #[test]
     fn a_policy_method_of_another_user_type_is_a_server_error() {
-        let form = Form::<Post>::new().components((Toggle::new(Post::PUBLISHED).visible_to(is_admin),));
+        let form = Form::<Post>::new().components((Toggle::new(Post::PUBLISHED).visible_for(is_admin),));
         assert_eq!(ready(form.access(&"guest")).unwrap_err().status(), 500);
     }
 

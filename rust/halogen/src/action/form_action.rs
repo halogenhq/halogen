@@ -713,7 +713,7 @@ mod tests {
             type User = Editor;
 
             fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-                definition.fill_using(|(), _: &Editor| ())
+                definition.fill_with(|(), _: &Editor| ())
             }
 
             async fn authorize(_: &Editor, _: Option<&Post>) -> laravel::Result<Access> {

@@ -9388,7 +9388,7 @@ export interface FieldBase {
      */
     suffixActions?: FormAction[];
     /**
-     * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+     * Whether a policy decides who sees the field (`visible_for`): the page then tells no other user
      * about it, such as by the focus that a user shows on it.
      */
     visibleTo?: boolean;
@@ -10312,7 +10312,7 @@ export interface ColumnBase {
     wrapHeader?: boolean;
 }
 /**
- * What a column's closures, such as `tooltip_using`, give one record's cell. The list's row carries
+ * What a column's closures, such as `tooltip_with`, give one record's cell. The list's row carries
  * it under [`CELL_STATES`], and it wins over the column's own props.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema

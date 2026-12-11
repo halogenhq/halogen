@@ -68,7 +68,7 @@ The URL stores the selected label's slug, such as `?tab=pricing`, so links and r
 | [`without_container`](#without_container) | | Leaves out the box around the tabs |
 | [`inline_label`](#inline_label) | | Sets its fields' labels beside their inputs |
 | `column_span`, `column_start`, `column_order` | `Responsive` | Its place in its parent's grid, as a [`Grid`'s components](grid-and-flex.md#column_span) |
-| `hidden_on`, `visible_when`, `hidden_when`, `visible_to` | | Shows and hides it as a [section](section-and-fieldset.md#visibility) does |
+| `hidden_on`, `visible_when`, `hidden_when`, `visible_for` | | Shows and hides it as a [section](section-and-fieldset.md#visibility) does |
 
 ## Tabs
 
@@ -86,7 +86,7 @@ The URL stores the selected label's slug, such as `?tab=pricing`, so links and r
 | [`columns`](#tabcolumns) | `impl Into<Columns>` | Lays its components out in columns of its own |
 | [`badge`](#tabbadge), [`badge_color`](#tabbadge_color) | text, `Color` | A badge after the label |
 | [`badge_count`](#tabbadge_count) | a relation | Counts the items its relationship field holds |
-| `hidden_on`, `visible_when`, `hidden_when`, `visible_to` | | Shows and hides the tab |
+| `hidden_on`, `visible_when`, `hidden_when`, `visible_for` | | Shows and hides the tab |
 
 [`tab` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.tab)
 
@@ -287,7 +287,7 @@ Tabs::new()
     .tab(Tab::new("Order").schema((TextInput::new(Order::number).required(),)))
     .tab(
         Tab::new("Totals")
-            .visible_to(|user: &User| user.is_admin())
+            .visible_for(|user: &User| user.is_admin())
             .schema((TextInput::new(Order::total).prefix("$").required(),)),
     )
 # ,)) }

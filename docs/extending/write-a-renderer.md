@@ -162,7 +162,7 @@ Export this file as `svelte-halogen/app.css` and declare it in `STYLESHEET`. An 
 
 Use each generated props type, such as `ResourcesIndexProps`, together with `SharedProps`. [Pages](renderer-contract.md#pages) lists the required names.
 
-Bind to core's form rules, decoding, conditions, drafts and write state. Use its translator, date and number formatters, color map and table state instead of separate rules in the renderer.
+Bind to core's form rules, decoding, expressions, drafts and write state. Use its translator, date and number formatters, color map and table state instead of separate rules in the renderer.
 
 Implement the container-size layout, the shared [CSS hooks](css-hooks.md) and every [render-hook place](render-hook-places.md). Host custom elements through [their contract](element-contract.md), with their properties, field events and page layout events. Show a named notice for a schema component the renderer doesn't support, and use `describeMissing` for an application component that failed to load.
 

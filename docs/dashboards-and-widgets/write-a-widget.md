@@ -148,7 +148,7 @@ impl ReportPolicy {
 # fn main() {}
 ```
 
-Apply it with `can_view` when registering the widgets:
+Apply it with `visible_for` when registering the widgets:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -183,10 +183,10 @@ impl Dashboard for ShopDashboard {
     fn widgets(widgets: Widgets<User>) -> Widgets<User> {
         widgets
             .add_with::<ShopOverview>(|widget| {
-                widget.eager().can_view(ReportPolicy::view_revenue)
+                widget.eager().visible_for(ReportPolicy::view_revenue)
             })
             .add_with::<RevenuePerWeek>(|widget| {
-                widget.can_view(ReportPolicy::view_revenue)
+                widget.visible_for(ReportPolicy::view_revenue)
             })
             .add::<OrdersByStatus>()
     }
@@ -202,7 +202,7 @@ Configure registration options through `add_with`:
 
 | Option | Effect |
 |---|---|
-| `can_view(ReportPolicy::view_revenue)` | Requires the policy ability before exposing the widget. |
+| `visible_for(ReportPolicy::view_revenue)` | Requires the policy ability before exposing the widget. |
 | `eager()` | Includes content in the initial page response. |
 | `poll(Duration::from_secs(30))` | Reloads on an interval, pausing during saves. |
 | `live::<Order>()` | Follows writes to the model's resource when broadcasting is connected. |
@@ -316,7 +316,7 @@ Remove the repeated registration from the page's widget list.
 
 ### A widget never shows for some users
 
-Check `can_view` and, for a table widget, the resource's `view_any`. Assert the result with `assert_widget_visible` or `assert_widget_hidden` in [Test pages, dashboards and widgets](../testing/pages-and-widgets.md).
+Check `visible_for` and, for a table widget, the resource's `view_any`. Assert the result with `assert_widget_visible` or `assert_widget_hidden` in [Test pages, dashboards and widgets](../testing/pages-and-widgets.md).
 
 ### A chart's queries run late
 

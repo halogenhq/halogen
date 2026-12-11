@@ -127,7 +127,7 @@ impl ProductResource {
             TextEntry::new(Product::cost)
                 .money("USD")
                 .placeholder("Not set")
-                .visible_to(ProductPolicy::view_cost),
+                .visible_for(ProductPolicy::view_cost),
             TextEntry::new(Product::stock).numeric(0).suffix(" units"),
             ColorEntry::new(Product::colors).placeholder("One color only").wrap(),
             TextEntry::new(Product::description)

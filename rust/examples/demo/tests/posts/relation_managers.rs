@@ -378,7 +378,7 @@ async fn a_tag_typed_on_a_post_that_the_magazine_has_is_the_one_it_takes(app: Ap
     let from = tags.page_url();
     let events = event::fake();
 
-    // The manager's `CreateAction::using` finds the tag by its handle, and the post takes it.
+    // The manager's `CreateAction::create_with` finds the tag by its handle, and the post takes it.
     tags.store(FormData::new().set(Tag::name, "Rust lang").set(Tag::handle, "Rust"))
         .acting_as_staff(&editor)
         .submitted_from(&from)

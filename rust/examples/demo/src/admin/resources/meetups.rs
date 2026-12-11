@@ -97,7 +97,7 @@ impl MeetupResource {
                             vec![(Level::Advanced, "Advanced"), (Level::Masterclass, "Masterclass")],
                         ),
                     ])
-                    .disable_option_using(|level| level == "masterclass"),
+                    .disabled_options_with(|level| level == "masterclass"),
                 Group::new().columns(2).column_span_full().schema((
                     // Venues book their rooms by the quarter hour.
                     DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
@@ -114,7 +114,7 @@ impl MeetupResource {
                 Select::relationship(Meetup::venue_id, Venue::name)
                     .label("Venue")
                     .preload()
-                    .option_label_using(|venue: &Venue| format!("{} ({})", venue.name, venue.city))
+                    .option_label_with(|venue: &Venue| format!("{} ({})", venue.name, venue.city))
                     // A moderator books a new venue, or fixes one's details, from the meetup.
                     .create_option_form()
                     .edit_option_form()
@@ -372,14 +372,14 @@ impl MeetupResource {
                     .date_time()
                     .date_style(DateStyle::Full)
                     .sortable()
-                    .color_using(|meetup: &Meetup| meetup.cancelled_at.map(|_| Color::Danger))
-                    .icon_using(|meetup: &Meetup| meetup.cancelled_at.map(|_| Icon::CalendarX))
-                    .tooltip_using(|meetup: &Meetup| meetup.cancellation_reason.clone()),
+                    .color_with(|meetup: &Meetup| meetup.cancelled_at.map(|_| Color::Danger))
+                    .icon_with(|meetup: &Meetup| meetup.cancelled_at.map(|_| Icon::CalendarX))
+                    .tooltip_with(|meetup: &Meetup| meetup.cancellation_reason.clone()),
                 TextColumn::new(Meetup::ends_at).label("Ends").time().toggleable(),
                 TextColumn::new(Meetup::capacity)
                     .numeric(0)
                     .placeholder("Unlimited")
-                    .color_using(|meetup: &Meetup| {
+                    .color_with(|meetup: &Meetup| {
                         let capacity = meetup.capacity?;
                         match meetup.reserved_seats {
                             reserved if reserved >= capacity => Some(Color::Danger),
@@ -387,7 +387,7 @@ impl MeetupResource {
                             _ => None,
                         }
                     })
-                    .description_using(|meetup: &Meetup| {
+                    .description_with(|meetup: &Meetup| {
                         (meetup.capacity.is_some() && meetup.reserved_seats > 0)
                             .then(|| format!("{} for sponsors", meetup.reserved_seats))
                     }),
@@ -416,7 +416,7 @@ impl MeetupResource {
                     .toggleable_hidden_by_default(),
             ))
             .filters([QueryFilter::new("upcoming").label("Upcoming").toggle().default()])
-            .default_sort_by([Sort::using("next_occurrence", SortDirection::Asc)])
+            .default_sort_by([Sort::named("next_occurrence", SortDirection::Asc)])
     }
 
     /// The meetups by their next occurrence: those still to come, the soonest first, then the
@@ -446,7 +446,7 @@ impl MeetupResource {
                         .label("Duplicate as next month's meetup")
                         .modal_description("The copy starts a month later, without this meetup's slides and agenda.")
                         .excluded_attributes((Meetup::slides, Meetup::slide_names))
-                        .mutate_record_data_using(|data, meetup: &Meetup| {
+                        .mutate_record_data_with(|data, meetup: &Meetup| {
                             let next_month = |at: Timestamp| at.plus(1.month());
                             data.set(Meetup::starts_at, next_month(meetup.starts_at));
                             data.set(Meetup::ends_at, meetup.ends_at.map(next_month));

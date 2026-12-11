@@ -30,7 +30,7 @@ impl TagsRelationManager {
     fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
         // Editors know a tag by its handle as often as by its name.
         actions
-            .add_with::<CreateAction>(CreateAction::using(Self::reuse_tag))
+            .add_with::<CreateAction>(CreateAction::create_with(Self::reuse_tag))
             .add_with::<AttachAction>(|attach| attach.preload().search_columns([Tag::handle, Tag::name]))
     }
 

@@ -80,7 +80,7 @@ Entries name model columns such as `Product::price`. Their value types determine
 
 ## The page receives what the entries show
 
-The server computes entry state before sending it to the renderer. The initial `record` contains the route key, record-title attribute and non-lazy entry values. Other model attributes stay on the server. [`visible_to`](entry-basics.md#visible_to) removes a denied entry and its state; route keys and record titles travel independently, so choose nonsensitive columns for them.
+The server computes entry state before sending it to the renderer. The initial `record` contains the route key, record-title attribute and non-lazy entry values. Other model attributes stay on the server. [`visible_for`](entry-basics.md#visible_for) removes a denied entry and its state; route keys and record titles travel independently, so choose nonsensitive columns for them.
 
 ## Layouts
 

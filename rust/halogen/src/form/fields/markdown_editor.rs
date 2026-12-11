@@ -97,11 +97,11 @@ impl<M> MarkdownEditor<M> {
     }
 
     /// Sets the value the create page starts with for the user who opens it, which `default` gives,
-    /// as in `default_using(|user: &User| user.signature.clone())`. A create also writes it when the input leaves
+    /// as in `default_with(|user: &User| user.signature.clone())`. A create also writes it when the input leaves
     /// the field out, as with [`default`](Self::default).
     ///
     /// A value that isn't one the column takes is a server error when the page opens.
-    pub fn default_using<U, S>(mut self, default: impl Fn(&U) -> S + Send + Sync + 'static) -> Self
+    pub fn default_with<U, S>(mut self, default: impl Fn(&U) -> S + Send + Sync + 'static) -> Self
     where
         U: Send + Sync + 'static,
         S: Into<String>,
@@ -119,7 +119,7 @@ impl<M> MarkdownEditor<M> {
     }
 
     /// Takes `tools` off the toolbar.
-    pub fn disable_toolbar_buttons(mut self, tools: &[MarkdownEditorTool]) -> Self {
+    pub fn without_toolbar_buttons(mut self, tools: &[MarkdownEditorTool]) -> Self {
         for group in &mut self.toolbar_buttons {
             group.retain(|tool| !tools.contains(tool));
         }
@@ -237,7 +237,7 @@ mod tests {
         let title = schema(
             MarkdownEditor::new(Post::TITLE)
                 .toolbar_buttons(&[&[MarkdownEditorTool::Bold], &[MarkdownEditorTool::Table]])
-                .disable_toolbar_buttons(&[MarkdownEditorTool::Table]),
+                .without_toolbar_buttons(&[MarkdownEditorTool::Table]),
         );
         assert!(title.get("nullable").is_none());
         assert_eq!(title["toolbarButtons"], json!([["bold"]]));
@@ -266,7 +266,7 @@ mod tests {
             (&json!("12rem"), &json!("24rem"))
         );
 
-        let plain = MarkdownEditor::new(Post::BODY).disable_toolbar_buttons(&[MarkdownEditorTool::AttachFiles]);
+        let plain = MarkdownEditor::new(Post::BODY).without_toolbar_buttons(&[MarkdownEditorTool::AttachFiles]);
         assert!(plain.field.upload().is_none(), "nothing uploads without the tool");
         assert!(schema(plain).get("fileAttachmentsAcceptedFileTypes").is_none());
     }

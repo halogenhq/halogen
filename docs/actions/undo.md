@@ -114,7 +114,7 @@ impl Action<OrderResource> for CancelOrder {
         definition
             .icon(Icon::CircleX)
             .color(Color::Danger)
-            .visible_using(|order: &Order| order.status.is_open())
+            .visible_with(|order: &Order| order.status.is_open())
     }
 
     async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
@@ -141,7 +141,7 @@ impl Action<OrderResource> for ReopenOrder {
         definition
             .label("Reopen")
             .icon(Icon::RotateCcw)
-            .visible_using(|order: &Order| order.status == OrderStatus::Cancelled)
+            .visible_with(|order: &Order| order.status == OrderStatus::Cancelled)
     }
 
     async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {

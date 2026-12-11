@@ -602,7 +602,7 @@ mod tests {
             .helper_text("As readers see it.")
             .tooltip("The post's title")
             .alignment(Alignment::Center)
-            .url_using(|_| "https://example.com".to_owned())
+            .url_with(|_| "https://example.com".to_owned())
             .open_url_in_new_tab()
             .visible_on(Operation::View)
             .visible_on(Operation::Edit);
@@ -697,7 +697,7 @@ mod tests {
     #[test]
     fn an_entry_links_only_to_a_relative_url_or_an_allowed_scheme() {
         let link =
-            |url: &'static str| Entry::url(&TextEntry::new(Post::TITLE).url_using(move |_| url.to_owned()), &Post);
+            |url: &'static str| Entry::url(&TextEntry::new(Post::TITLE).url_with(move |_| url.to_owned()), &Post);
         assert_eq!(link("/posts/1").as_deref(), Some("/posts/1"));
         assert_eq!(
             link("mailto:ann@example.com").as_deref(),
@@ -705,7 +705,7 @@ mod tests {
         );
         assert_eq!(link("javascript:alert(1)"), None);
         assert_eq!(link("data:text/html,x"), None);
-        let none = TextEntry::new(Post::TITLE).url_using(|_| None::<String>);
+        let none = TextEntry::new(Post::TITLE).url_with(|_| None::<String>);
         assert_eq!(Entry::url(&none, &Post), None);
         assert_eq!(Entry::url(&TextEntry::new(Post::TITLE), &Post), None);
     }
@@ -715,10 +715,10 @@ mod tests {
         let form = Form::<Post>::new().components((
             TextEntry::new(Post::CREATED_AT),
             TextInput::new(Post::TITLE),
-            TextEntry::computed("greeting", |_: &Post| "Hello").url_using(|_: &Post| "/hello".to_owned()),
+            TextEntry::computed("greeting", |_: &Post| "Hello").url_with(|_: &Post| "/hello".to_owned()),
             TextEntry::computed("hidden", |_: &Post| 1)
                 .hidden_on(Operation::Edit)
-                .url_using(|_: &Post| "/hidden".to_owned()),
+                .url_with(|_: &Post| "/hidden".to_owned()),
         ));
         assert_eq!(form.writable(Operation::Edit), ["title"]);
         let Value::Object(attributes) = json!({ "title": "Post", "created_at": "2026-12-02T10:00:00Z" }) else {

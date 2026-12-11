@@ -18,7 +18,7 @@ pub struct FormStatePatch {
 }
 
 /// What a live field's `after_state_updated` changed in how the page shows one field. A key that it
-/// left out keeps what the schema and the field's conditions show.
+/// left out keeps what the schema and the field's expressions show.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct FieldPatch {
     /// The options that the select offers.

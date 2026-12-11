@@ -71,10 +71,10 @@ These builders accept a policy method without a record, such as `AdminPolicy::vi
 | `Panel::new(ability)` | Password login and each protected authenticated request | Uniform credential error at login; `403` on protected requests |
 | `MultiFactorAuthentication::required_for(ability)` | Authenticated requests | An allowed user without a factor must enroll; denial leaves enrollment optional |
 | `Panel::activity_log_page(ability)` | Activity page and navigation item | No item; page returns `403` |
-| `NavigationItem::visible_to(ability)` | Sidebar construction | Item omitted |
-| `MenuItem::visible_to(ability)` | User menu construction | Item omitted |
+| `NavigationItem::visible_for(ability)` | Sidebar construction | Item omitted |
+| `MenuItem::visible_for(ability)` | User menu construction | Item omitted |
 | Render hook `visible(ability)` | Hook rendering | Component omitted; guests cannot see it |
-| Widget `can_view(ability)` | Initial load and data reloads | Widget omitted; its content does not run |
+| Widget `visible_for(ability)` | Initial load and data reloads | Widget omitted; its content does not run |
 
 See [Decide who may use a panel](panel-access.md), [Multi-factor authentication](mfa.md) and [Keep an activity log](../realtime-and-collaboration/activity-log.md) for configuration.
 
@@ -116,11 +116,11 @@ These builders take abilities without a record:
 
 | Builder | On denial | Enforcement |
 |---|---|---|
-| Field `visible_to(ability)` | Field and value omitted | Form construction and save validation |
-| Field `editable_by(ability)` | Field read-only | Form construction and save validation |
-| Layout `visible_to(ability)` | Layout and its fields omitted | Form construction and save validation |
+| Field `visible_for(ability)` | Field and value omitted | Form construction and save validation |
+| Field `editable_for(ability)` | Field read-only | Form construction and save validation |
+| Layout `visible_for(ability)` | Layout and its fields omitted | Form construction and save validation |
 | Column `visible_when(ability)` | Column and data omitted, including search, sort and filter whitelists | Data reads |
-| Entry `visible_to(ability)` | Entry and value omitted | Data reads |
+| Entry `visible_for(ability)` | Entry and value omitted | Data reads |
 
 Hidden and read-only fields are neither validated nor written by a save. [Control who sees and changes a field](../forms/field-authorization.md) covers field rules.
 

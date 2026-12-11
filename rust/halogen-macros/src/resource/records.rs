@@ -1,5 +1,5 @@
 //! The writes of a record: what the user may do to it, what a save returns, and the create, update
-//! and delete through the resource's hooks, the action's `using` or the model.
+//! and delete through the resource's hooks, the action's replaced write or the model.
 
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -18,12 +18,12 @@ pub(super) struct RecordWrites<'a> {
     pub(super) version: &'a Version,
     /// Whether the policy lets the user view the record, in `abilities`.
     pub(super) can_view: &'a TokenStream,
-    /// The write that deletes the record without the action's `using`.
+    /// The write that deletes the record without the action's replaced write.
     pub(super) delete_record_write: &'a TokenStream,
     pub(super) record_title_attribute: &'a TokenStream,
 }
 
-/// The write that deletes a record without the action's `using`: the resource's `delete_using`, or
+/// The write that deletes a record without the action's replaced write: the resource's `delete_record`, or
 /// else `model_delete`, the model's, which a relation manager makes the related resource's.
 pub(super) fn delete_record_write(
     declaration: &Declaration,
@@ -40,7 +40,7 @@ pub(super) fn delete_record_write(
                 .delete_model(user, &record)
         ),
     };
-    match &lifecycle.delete_using {
+    match &lifecycle.replaced_delete {
         Some(call) => quote!(async move { #call }),
         None => model_delete,
     }
@@ -125,13 +125,13 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
         }
 
         /// Inserts the record that a create's input describes, through the model's setters,
-        /// which run its hooks and dispatch its events, or through the action's `using` or the
-        /// resource's `create_using` in their place.
+        /// which run its hooks and dispatch its events, or through the action's replaced write or the
+        /// resource's `create_record` in their place.
         async fn create_record(
             form: ::halogen::macro_support::FormInput,
             scope: Scope<'_>,
             user: &#user,
-            using: ::core::option::Option<&::halogen::CreateUsing<ResourceModel, #user>>,
+            using: ::core::option::Option<&::halogen::ReplacedCreate<ResourceModel, #user>>,
         ) -> ::laravel::Result<ResourceModel> {
             let _ = (scope, user);
             if let ::core::option::Option::Some(using) = using {
@@ -152,7 +152,7 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
             record: &mut ResourceModel,
             form: ::halogen::macro_support::FormInput,
             user: &#user,
-            using: ::core::option::Option<&::halogen::SaveUsing<ResourceModel, #user>>,
+            using: ::core::option::Option<&::halogen::ReplacedSave<ResourceModel, #user>>,
         ) -> ::laravel::Result<()> {
             let _ = user;
             if let ::core::option::Option::Some(using) = using {
@@ -167,13 +167,13 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
         }
 
         /// Deletes the record of the resource at `slug` between the `before_delete` and
-        /// `after_delete` hooks, through the action's `using`, the resource's `delete_using` or the
+        /// `after_delete` hooks, through the action's replaced write, the resource's `delete_record` or the
         /// model, and dispatches `RecordDeleted`.
         async fn delete_record(
             slug: &str,
             user: &#user,
             record: ResourceModel,
-            using: ::core::option::Option<&::halogen::DeleteUsing<ResourceModel, #user>>,
+            using: ::core::option::Option<&::halogen::ReplacedDelete<ResourceModel, #user>>,
         ) -> ::laravel::Result<()> {
             #before_delete
             let changes = changes(::core::option::Option::Some(&record), ::core::option::Option::None)?;
@@ -254,7 +254,7 @@ mod tests {
     fn a_resources_delete_using_deletes_in_place_of_the_model() {
         let hooks = quote!(
             impl PostResource {
-                async fn delete_using(post: Post, user: &User) -> laravel::Result<()> {
+                async fn delete_record(post: Post, user: &User) -> laravel::Result<()> {
                     Ok(())
                 }
             }
@@ -263,7 +263,7 @@ mod tests {
             let write = delete_record_write(declaration, &Lifecycle::of(declaration), quote!(record.delete()));
             assert_eq!(
                 write.to_string(),
-                "async move { PostResource :: delete_using (record , user) . await }"
+                "async move { PostResource :: delete_record (record , user) . await }"
             );
         });
         declared(

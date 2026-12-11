@@ -156,7 +156,7 @@ Soft deletion needs no confirmation because the toast offers recovery. Permanent
 
 The filter offers **Without deleted records**, **With deleted records** and **Only deleted records**. The first is the default.
 
-Trash moves and permanent deletions dispatch `RecordDeleted`; restores dispatch `RecordUpdated`. The [activity log](../realtime-and-collaboration/activity-log.md) records those events. Delete [hooks](lifecycle-hooks.md) surround the trash move, and [`delete_using`](replacing-writes.md) can replace it.
+Trash moves and permanent deletions dispatch `RecordDeleted`; restores dispatch `RecordUpdated`. The [activity log](../realtime-and-collaboration/activity-log.md) records those events. Delete [hooks](lifecycle-hooks.md) surround the trash move, and [`delete_record`](replacing-writes.md) can replace it.
 
 ## What leaves the trash out
 

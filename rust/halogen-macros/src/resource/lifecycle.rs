@@ -25,9 +25,9 @@ pub(super) struct Lifecycle {
     pub(super) after_delete: TokenStream,
     /// Keeps a copy of the record that `after_delete` sees, since the model's `delete` takes it.
     pub(super) keep_deleted: Option<TokenStream>,
-    pub(super) create_using: Option<TokenStream>,
-    pub(super) save_using: Option<TokenStream>,
-    pub(super) delete_using: Option<TokenStream>,
+    pub(super) replaced_create: Option<TokenStream>,
+    pub(super) replaced_save: Option<TokenStream>,
+    pub(super) replaced_delete: Option<TokenStream>,
     pub(super) mutate_before_create: Option<TokenStream>,
     pub(super) mutate_before_save: Option<TokenStream>,
     pub(super) mutate_before_fill: Option<TokenStream>,
@@ -111,8 +111,8 @@ impl Lifecycle {
         let after_delete = hook("after_delete", quote!(&deleted, user));
         let keep_deleted =
             (!after_delete.is_empty()).then(|| quote!(let deleted = ::core::clone::Clone::clone(&record);));
-        // S-AC-27: the resource's `create_using`, `save_using` and `delete_using` write in place of the
-        // model, inside the generated path, as an action's `using` does for that action alone.
+        // S-AC-27: the resource's `create_record`, `save_record` and `delete_record` write in place of the
+        // model, inside the generated path, as an action's `save_with` or `delete_with` does for that action alone.
         let replaced = |name: &str, arguments: TokenStream| {
             function(name).map(|write| {
                 let ident = &write.sig.ident;
@@ -123,9 +123,9 @@ impl Lifecycle {
                 }
             })
         };
-        let create_using = replaced("create_using", quote!(data, user));
-        let save_using = replaced("save_using", quote!(::core::clone::Clone::clone(&*record), data, user));
-        let delete_using = replaced("delete_using", quote!(record, user));
+        let replaced_create = replaced("create_record", quote!(data, user));
+        let replaced_save = replaced("save_record", quote!(::core::clone::Clone::clone(&*record), data, user));
+        let replaced_delete = replaced("delete_record", quote!(record, user));
         // A `mutate_before_*` hook changes the form's values, typed by the model, once they are valid
         // and before the model's setters take them.
         let mutate = |name: &str, arguments: &[TokenStream]| {
@@ -162,9 +162,9 @@ impl Lifecycle {
             before_delete,
             after_delete,
             keep_deleted,
-            create_using,
-            save_using,
-            delete_using,
+            replaced_create,
+            replaced_save,
+            replaced_delete,
             mutate_before_create,
             mutate_before_save,
             mutate_before_fill,

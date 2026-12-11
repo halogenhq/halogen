@@ -201,7 +201,7 @@ impl OrderResource {
 fn packing_slip() -> UrlAction<Order> {
     UrlAction::new("Packing slip")
         .icon(Icon::Printer)
-        .url_using(|order: &Order| format!("/orders/{}/packing-slip", order.number))
+        .url_with(|order: &Order| format!("/orders/{}/packing-slip", order.number))
         .open_url_in_new_tab()
 }
 # fn main() {}

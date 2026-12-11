@@ -71,7 +71,7 @@ pub enum CardRole {
 /// column can be named so.
 pub const CELL_STATES: &str = "$cells";
 
-/// What a column's closures, such as `tooltip_using`, give one record's cell. The list's row carries
+/// What a column's closures, such as `tooltip_with`, give one record's cell. The list's row carries
 /// it under [`CELL_STATES`], and it wins over the column's own props.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

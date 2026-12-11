@@ -42,7 +42,7 @@ pub struct Wizard {
 builtin!(Wizard);
 
 /// One step of a [`Wizard`], whose components are laid out in its own `columns`, or else like the
-/// form's. A step that its conditions hide is skipped.
+/// form's. A step that its expressions hide is skipped.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Step {

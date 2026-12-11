@@ -20,7 +20,7 @@ This glossary defines the terms used in Halogen's documentation and their closes
 | assistant | The panel's AI conversation interface, using your provider and the signed-in user's access | none |
 | boot check | The checks that reject inconsistent panel declarations when the application starts | none |
 | bulk action | An operation on selected records, handled individually by `BulkAction` or together by `BulkCollectionAction` | `BulkAction` |
-| callback | A closure that the server alone runs, which a setter ending in `_using` takes, such as `label_using` | closure argument |
+| callback | A closure that the server alone runs, which a setter ending in `_with` takes, such as `label_with` | closure argument |
 | catalog | Messages identified by keys, supplied by Halogen's English JSON or an application enum deriving `Catalog` | translation files |
 | cluster | A group of resources and pages sharing a navigation item, route prefix and sub-navigation | cluster |
 | column | A displayed table value, declared by a builder such as `TextColumn` | column |
@@ -86,4 +86,4 @@ This glossary defines the terms used in Halogen's documentation and their closes
 | widget | A stats, chart, table or custom block displayed on a dashboard or resource page | widget |
 | write event | A panel event reporting a record create, update, delete or successful action run | none; model events |
 
-A builder's setter is named by what it takes: a fixed value, an `operation` (`_on`), an `expression` (`_when`), a `callback` (`_using`) or a policy `ability` (`_to`), and `without_` turns off what is on by default. [Core concepts](../core-concepts/index.md) explains how these parts fit together. [Filament to Halogen](filament-map.md) maps API names, and [Halogen for Filament developers](../getting-started/coming-from-filament.md) introduces the design differences.
+A builder's setter is named by what it takes: a fixed value, an `operation` (`_on`), an `expression` (`_when`), a `callback` (`_with`), a policy `ability` (`_for`) or a container size (`_from`), and `without_` turns off what is on by default. [Core concepts](../core-concepts/index.md) explains how these parts fit together. [Filament to Halogen](filament-map.md) maps API names, and [Halogen for Filament developers](../getting-started/coming-from-filament.md) introduces the design differences.

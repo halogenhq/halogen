@@ -159,7 +159,7 @@ Labels, field access and shared rules use [field options](field-basics.md) and [
 
 [Uploads](file-upload.md) belong to a list and field path. Each item can keep a path already stored under that field in the record's items or use a matching upload token. Other paths produce an error at the item's field path.
 
-[Relationship selects](relationship-select.md) use the related resource; input structs need no `#[belongs_to]` declaration. [Dependent options](dependent-options.md) resolve parents inside the same item. Item fields retain their `visible_to` and `editable_by` restrictions. Since saving replaces the JSON list, denial on any item field makes the list read-only and omits hidden values.
+[Relationship selects](relationship-select.md) use the related resource; input structs need no `#[belongs_to]` declaration. [Dependent options](dependent-options.md) resolve parents inside the same item. Item fields retain their `visible_for` and `editable_for` restrictions. Since saving replaces the JSON list, denial on any item field makes the list read-only and omits hidden values.
 
 `distinct()` rejects a nonempty value already present in an earlier item. It ignores blank text, `null` and `false`, so only one primary-address toggle can be checked. It performs no check outside item forms. A select can also disable values chosen in sibling items.
 

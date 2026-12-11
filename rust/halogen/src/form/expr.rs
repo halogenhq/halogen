@@ -376,7 +376,7 @@ impl FieldStates {
     /// other fields' expressions, so this repeats until no field's state changes, as the browser does
     /// before it submits.
     ///
-    /// Expressions that read one another in a cycle may never settle (see [`condition_cycle`]): when
+    /// Expressions that read one another in a cycle may never settle (see [`expression_cycle`]): when
     /// a round per field, and one more, leave some field's state still changing, this fails with
     /// the fields whose state the last round changed, in form order, rather than pick one of the
     /// states they alternate between.
@@ -394,7 +394,7 @@ impl FieldStates {
             excluded: locked.clone(),
             required: HashSet::new(),
         };
-        if !fields.iter().any(|field| field.has_conditions()) {
+        if !fields.iter().any(|field| field.has_expressions()) {
             return Ok(states);
         }
         let values_without = |excluded: &HashSet<&str>| -> Map<String, Value> {
@@ -449,7 +449,7 @@ impl FieldStates {
 /// `hidden_when` or `disabled_when` reads the next one's value, and the last one's reads the
 /// first's. Such expressions may never settle, since hiding or disabling a field changes the value
 /// that decides it. `required_when` can't take part: requiring a field doesn't change its value.
-pub(crate) fn condition_cycle(fields: &[&Field]) -> Option<Vec<&'static str>> {
+pub(crate) fn expression_cycle(fields: &[&Field]) -> Option<Vec<&'static str>> {
     let mut reads: Vec<(&'static str, Vec<&'static str>)> = Vec::new();
     for field in fields {
         let read = field
@@ -598,7 +598,7 @@ mod tests {
     }
 
     #[test]
-    fn text_and_list_fields_build_their_conditions() {
+    fn text_and_list_fields_build_their_expressions() {
         assert_eq!(
             json(field(Post::TITLE).contains("Rust")),
             json!({ "op": "contains", "field": "title", "value": "Rust" })
@@ -619,7 +619,7 @@ mod tests {
     }
 
     #[test]
-    fn conditions_combine_into_flat_lists() {
+    fn expressions_combine_into_flat_lists() {
         let published = || field(Post::PUBLISHED).is_true();
         let titled = || field(Post::TITLE).filled();
         assert_eq!(
@@ -650,7 +650,7 @@ mod tests {
     }
 
     #[test]
-    fn modifiers_put_conditions_in_the_schema() {
+    fn modifiers_put_expressions_in_the_schema() {
         let input = TextInput::new(Post::SECRET)
             .visible_when(field(Post::PUBLISHED).is_true())
             .hidden_when(field(Post::TITLE).eq("Secret"))
@@ -678,7 +678,7 @@ mod tests {
     }
 
     #[test]
-    fn hidden_and_disabled_fields_submit_nothing_for_the_other_conditions() {
+    fn hidden_and_disabled_fields_submit_nothing_for_the_other_expressions() {
         let form = Form::<Post>::new().components((
             Toggle::new(Post::PUBLISHED),
             DateTimePicker::new(Post::PUBLISHED_AT).visible_when(field(Post::PUBLISHED).is_true()),
@@ -706,7 +706,7 @@ mod tests {
     }
 
     #[test]
-    fn conditions_that_never_settle_fail() {
+    fn expressions_that_never_settle_fail() {
         let form =
             Form::<Post>::new().components((TextInput::new(Post::TITLE).hidden_when(field(Post::TITLE).filled()),));
         // Hidden while filled, then shown once it submits nothing: rather than keep whichever
@@ -748,8 +748,8 @@ mod tests {
     }
 
     #[test]
-    fn a_cycle_among_conditions_is_found() {
-        let cycle = |form: Form<Post>| condition_cycle(&form.fields().collect::<Vec<_>>());
+    fn a_cycle_among_expressions_is_found() {
+        let cycle = |form: Form<Post>| expression_cycle(&form.fields().collect::<Vec<_>>());
         assert_eq!(
             cycle(Form::new().components((TextInput::new(Post::TITLE).disabled_when(field(Post::TITLE).filled()),))),
             Some(vec!["title"])
@@ -789,7 +789,7 @@ mod tests {
         ));
         assert_eq!(
             form.check(&[]),
-            Err(SchemaError::ConditionCycle(vec!["views", "rating"])),
+            Err(SchemaError::ExpressionCycle(vec!["views", "rating"])),
             "`shares` and `price` aren't fields, so only the fields they compare with close the cycle"
         );
         let settled = Form::<Post>::new().components((

@@ -32,7 +32,7 @@ impl SortDirection {
 ///
 /// ```ignore
 /// table.default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])
-/// table.default_sort_by([Sort::using("next_occurrence", SortDirection::Asc)])
+/// table.default_sort_by([Sort::named("next_occurrence", SortDirection::Asc)])
 /// ```
 pub struct Sort<M> {
     name: &'static str,
@@ -55,7 +55,7 @@ impl<M> Sort<M> {
     /// Sorts as the resource's `#[sort(name)]` method orders the query, in `direction`, which the
     /// method receives: an order that no column holds, such as the upcoming meetups soonest first
     /// and then the past ones. `sort=name` asks for it too.
-    pub fn using(name: &'static str, direction: SortDirection) -> Self {
+    pub fn named(name: &'static str, direction: SortDirection) -> Self {
         Self {
             name,
             direction,
@@ -186,7 +186,7 @@ mod tests {
         );
         let latest = Sort::<Post>::desc(Post::CREATED_AT).level();
         assert_eq!(latest.direction, SortDirection::Desc);
-        let next = Sort::<Post>::using("next_occurrence", SortDirection::Asc).level();
+        let next = Sort::<Post>::named("next_occurrence", SortDirection::Asc).level();
         assert!(next.method);
     }
 }

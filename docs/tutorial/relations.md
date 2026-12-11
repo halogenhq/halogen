@@ -571,7 +571,7 @@ impl OrderResource {
                     .badge()
                     .labels(OrderStatus::options())
                     .colors(OrderStatus::colors())
-                    .icon_using(|order: &Order| Some(order.status.icon()))
+                    .icon_with(|order: &Order| Some(order.status.icon()))
                     .sortable(),
                 TextColumn::count(Order::items).label("Items"),
                 TextColumn::new(Order::total).money("USD").sortable(),

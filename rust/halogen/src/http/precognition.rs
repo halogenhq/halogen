@@ -3,7 +3,7 @@
 //! speak it.
 //!
 //! A request with `Precognition: true` runs the save as far as its validation, and stops before it
-//! writes: it is authorized as the save is, by the policy and by the fields' `editable_by`, then
+//! writes: it is authorized as the save is, by the policy and by the fields' `editable_for`, then
 //! validated, against only the fields that `Precognition-Validate-Only` names when it is sent, and
 //! their values decoded into their columns' types. It
 //! answers `204` with `Precognition-Success: true` when they are valid, and otherwise as the save

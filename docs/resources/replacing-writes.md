@@ -17,7 +17,7 @@ Before you start: [The life of a write](../core-concepts/writes.md) describes th
 
 ## Replace a create
 
-Return a created model from `create_using(data, user)`. This example supplies an order number on the server:
+Return a created model from `create_record(data, user)`. This example supplies an order number on the server:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -35,7 +35,7 @@ use crate::models::{Customer, Order, OrderPolicy, User};
 )]
 impl OrderResource {
     /// An order entered by the team takes the next number, as the store's own orders do.
-    async fn create_using(data: FormData<Order>, _user: &User) -> laravel::Result<Order> {
+    async fn create_record(data: FormData<Order>, _user: &User) -> laravel::Result<Order> {
         create!(Order {
             customer_id: data.get(Order::customer_id).unwrap_or_default(),
             number: next_number().await?,
@@ -75,11 +75,11 @@ The replacement receives valid `FormData<M>`. It is responsible for required mod
 
 | Function | Arguments | Result inside `laravel::Result` |
 |---|---|---|
-| `create_using` | Valid form data, user | Created model |
-| `save_using` | Stored record, valid form data, user | Saved model |
-| `delete_using` | Record, user | `()` |
+| `create_record` | Valid form data, user | Created model |
+| `save_record` | Stored record, valid form data, user | Saved model |
+| `delete_record` | Record, user | `()` |
 
-Each function may be async. `delete_using` replaces either permanent deletion or the move to the [trash](soft-deletes.md). This example erases a customer's contact information while keeping their order references:
+Each function may be async. `delete_record` replaces either permanent deletion or the move to the [trash](soft-deletes.md). This example erases a customer's contact information while keeping their order references:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -96,7 +96,7 @@ use crate::models::{Customer, CustomerPolicy, User};
 )]
 impl CustomerResource {
     /// Erases the customer's personal data and keeps the row that their orders point to.
-    async fn delete_using(mut customer: Customer, _user: &User) -> laravel::Result<()> {
+    async fn delete_record(mut customer: Customer, _user: &User) -> laravel::Result<()> {
         let email = format!("erased-{}@shop.invalid", customer.id);
         update!(customer { name: "Erased customer".to_owned(), email, phone: None }).await
     }
@@ -126,7 +126,7 @@ A [relation manager](relation-managers.md) can declare the same replacement func
 
 ## Replace the write of one action
 
-Configure a built-in action through `add_with` and `using` when only that action should use a different write:
+Configure a built-in action through `add_with` and its `create_with`, `save_with` or `delete_with` when only that action should use a different write:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -147,7 +147,7 @@ impl CustomerResource {
         actions.group(
             ActionGroup::new()
                 .add::<EditAction>()
-                .add_with::<DeleteAction>(DeleteAction::using(Self::erase)),
+                .add_with::<DeleteAction>(DeleteAction::delete_with(Self::erase)),
         )
     }
 
@@ -171,15 +171,15 @@ The `erase` helper is an ordinary resource method. It runs between the same chec
 
 | Action option | Supported placement and behavior |
 |---|---|
-| `CreateAction::using` | Manager header; the returned record is attached or given the owner's foreign key |
-| `EditAction::using` | Manager or simple-resource edit modal; page-opening Edit actions reject it at boot |
-| `DeleteAction::using` | That action's row or header placement |
+| `CreateAction::create_with` | Manager header; the returned record is attached or given the owner's foreign key |
+| `EditAction::save_with` | Manager or simple-resource edit modal; page-opening Edit actions reject it at boot |
+| `DeleteAction::delete_with` | That action's row or header placement |
 
 Each option accepts an async function or closure with the corresponding resource replacement signature. Manager creation fails boot if the manager can't relate the returned record to its owner. Imports use resource replacements, not action-specific ones. [Simple resources](simple-resources.md) describes list modals.
 
 ## Know the limits
 
-[Nested resources](nested-resources.md) supply their parent key during creation and reject `create_using`. [Store-backed resources](record-stores.md) delegate writes to the store and reject all three replacement functions.
+[Nested resources](nested-resources.md) supply their parent key during creation and reject `create_record`. [Store-backed resources](record-stores.md) delegate writes to the store and reject all three replacement functions.
 
 A stale update stops before calling its replacement.
 

@@ -140,7 +140,7 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
             ::core::result::Result::Ok(found == count)
         }
 
-        /// The columns that a create must set: none when the resource's `create_using` inserts.
+        /// The columns that a create must set: none when the resource's `create_record` inserts.
         fn required() -> ::std::vec::Vec<&'static str> {
             if #creates_itself {
                 return ::std::vec::Vec::new();

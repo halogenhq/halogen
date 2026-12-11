@@ -57,7 +57,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         i18n::replace(message, &[("count", &count)])
     }
 
-    /// The locale of `request`: the one that [`locale_using`](Self::locale_using) picks, when it has
+    /// The locale of `request`: the one that [`locale_with`](Self::locale_with) picks, when it has
     /// messages, or else the panel's.
     pub(crate) async fn resolve_locale(&self, request: &Request) -> laravel::Result<&str> {
         if let Some(resolve) = &self.locale_resolver {
@@ -70,7 +70,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         Ok(self.translator.negotiate(&self.locale).unwrap_or(i18n::FALLBACK))
     }
 
-    /// The time zone of `request`: the one that [`timezone_using`](Self::timezone_using) picks for
+    /// The time zone of `request`: the one that [`timezone_with`](Self::timezone_with) picks for
     /// its user, when it is a zone, or else the panel's.
     pub(crate) async fn resolve_timezone(&self, request: &Request) -> laravel::Result<String> {
         if let Some(resolve) = &self.timezone_resolver
@@ -83,7 +83,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
     }
 
     /// The formatting locale of `request`, whose catalog's locale is `locale`: the one that
-    /// [`formatting_locale_using`](Self::formatting_locale_using) picks, when it is a language tag,
+    /// [`formatting_locale_with`](Self::formatting_locale_with) picks, when it is a language tag,
     /// or else the panel's, or else `locale`.
     pub(crate) async fn resolve_formatting_locale(&self, request: &Request, locale: &str) -> laravel::Result<String> {
         if let Some(resolve) = &self.formatting_locale_resolver {
@@ -208,10 +208,10 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
     /// panel with tenants, whose home is a tenant's.
     pub(crate) fn home_url_for(&self, user: Option<&U>) -> laravel::Result<Option<String>> {
         match (&self.home_url, user) {
-            (None, _) | (Some(HomeUrl::Using(_)), None) => Ok(None),
+            (None, _) | (Some(HomeUrl::Callback(_)), None) => Ok(None),
             (Some(_), _) if self.is_outside_tenant() => Ok(None),
             (Some(HomeUrl::Url(url)), _) => Ok(Some(url.to_string())),
-            (Some(HomeUrl::Using(url)), Some(user)) => url(user).map(Some),
+            (Some(HomeUrl::Callback(url)), Some(user)) => url(user).map(Some),
         }
     }
 
@@ -414,7 +414,7 @@ impl<U> Clone for AnyPanel<U> {
             icons: self.icons.clone(),
             navigation_groups: self.navigation_groups.clone(),
             navigation_items: self.navigation_items.clone(),
-            navigation_using: self.navigation_using.clone(),
+            navigation_with: self.navigation_with.clone(),
             user_menu_groups: self.user_menu_groups.clone(),
             user_name: self.user_name.clone(),
             user_avatar: self.user_avatar.clone(),

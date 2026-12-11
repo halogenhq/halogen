@@ -42,19 +42,19 @@ fn main() {
     ));
     let _ = Form::<Post>::new().components((
         Select::relationship(Post::id, Post::title)
-            .query_using(|mut query, _user: &String| {
+            .query_with(|mut query, _user: &String| {
                 query.push("published");
                 query
             })
             .searchable_columns([Post::title])
             .searchable_columns([Post::status])
-            .option_label_using(|_: &Post| "Post")
+            .option_label_with(|_: &Post| "Post")
             .ignore_record()
             .preload(),
         Select::new(Post::status)
             .options([("draft", "Draft")])
             .option_groups([("Done", [("published", "Published")])])
-            .disable_option_using(|status| status == "published"),
+            .disabled_options_with(|status| status == "published"),
         Select::new(Post::tags).options([("rust", "Rust")]).min_items(1).max_items(2),
         Select::new(Post::published).boolean().default(true),
     ));

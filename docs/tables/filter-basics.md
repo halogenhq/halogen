@@ -42,7 +42,7 @@ impl OrderResource {
                     .options(OrderStatus::options())
                     .multiple()
                     .default([OrderStatus::Pending, OrderStatus::Processing])
-                    .always_on(),
+                    .always_visible(),
                 TernaryFilter::new(Order::shipped_at)
                     .name("shipped")
                     .label("Shipped"),
@@ -83,7 +83,7 @@ error[E0277]: `TernaryFilter<Customer>` isn't a filter of a `Table<app::models::
 |---|---|---|
 | [`label`](#label) | words or a catalog key | The filter's label |
 | [`name`](#name) | `&'static str` | The key the filter reads from the URL |
-| [`always_on`](#always_on) | | Keeps the filter on screen whatever the user does |
+| [`always_visible`](#always_visible) | | Keeps the filter on screen whatever the user does |
 | [`default`](#default) | the filter's value | Filters the list while the URL sets no filter |
 
 ## Every filter's options
@@ -100,11 +100,11 @@ Sets the URL key under `filter`, such as `filter[shipped]`. Defaults use the col
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.name)
 
-### `always_on`
+### `always_visible`
 
 Keeps this control visible. Once any filter is always on, other controls appear only while active or after the user adds them through **Add filter**.
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.always_on)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.always_visible)
 
 ### `default`
 

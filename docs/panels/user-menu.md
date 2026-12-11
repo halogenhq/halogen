@@ -96,7 +96,7 @@ In a panel with [tenants](tenancy.md), actions run under the current tenant. Lit
 
 ## Change the name and the avatar
 
-Set `user_name_using` and `user_avatar_using` to resolve the display values:
+Set `user_name_with` and `user_avatar_with` to resolve the display values:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -107,13 +107,13 @@ use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
-        .user_name_using(|user: &User| format!("{} ({})", user.name, user.role.label()))
-        .user_avatar_using(|user: &User| Some(format!("/avatars/{}.png", user.id)))
+        .user_name_with(|user: &User| format!("{} ({})", user.name, user.role.label()))
+        .user_avatar_with(|user: &User| Some(format!("/avatars/{}.png", user.id)))
 }
 # fn main() {}
 ```
 
-`user_name_using` takes `Fn(&User) -> String`; the example displays "Olivia Martin (Admin)". Without it, the menu reads `name`, falling back to the login. `user_avatar_using` takes `Fn(&User) -> Option<String>` and otherwise reads `avatar_url`. Missing images use initials.
+`user_name_with` takes `Fn(&User) -> String`; the example displays "Olivia Martin (Admin)". Without it, the menu reads `name`, falling back to the login. `user_avatar_with` takes `Fn(&User) -> Option<String>` and otherwise reads `avatar_url`. Missing images use initials.
 
 The default [Content Security Policy](../production/csp.md) loads images from the panel's origin. Serve avatars there or add the image origin to `img-src`.
 

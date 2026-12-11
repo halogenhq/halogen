@@ -37,15 +37,15 @@ pub(crate) fn editable_problems(name: &str, table: &schema::Table, fields: &[&Fi
         .collect()
 }
 
-type Using<M, T> = Box<dyn Fn(&M) -> Option<T> + Send + Sync>;
+type CellFn<M, T> = Box<dyn Fn(&M) -> Option<T> + Send + Sync>;
 
 /// The closures that give each record's cell a tooltip, a color, an icon or a description of its
-/// own, such as `TextColumn::tooltip_using`. The list evaluates them on the server, into each row.
+/// own, such as `TextColumn::tooltip_with`. The list evaluates them on the server, into each row.
 pub(crate) struct CellStates<M> {
-    pub(crate) tooltip: Option<Using<M, String>>,
-    pub(crate) color: Option<Using<M, Color>>,
-    pub(crate) icon: Option<Using<M, Icon>>,
-    pub(crate) description: Option<Using<M, String>>,
+    pub(crate) tooltip: Option<CellFn<M, String>>,
+    pub(crate) color: Option<CellFn<M, Color>>,
+    pub(crate) icon: Option<CellFn<M, Icon>>,
+    pub(crate) description: Option<CellFn<M, String>>,
 }
 
 impl<M> Default for CellStates<M> {
@@ -63,10 +63,10 @@ impl<M> CellStates<M> {
     /// What the closures give the cell of `record`, or `None` when they give it nothing.
     pub(crate) fn of(&self, record: &M) -> Option<CellState> {
         let state = CellState {
-            tooltip: self.tooltip.as_ref().and_then(|using| using(record)),
-            color: self.color.as_ref().and_then(|using| using(record)),
-            icon: self.icon.as_ref().and_then(|using| using(record)),
-            description: self.description.as_ref().and_then(|using| using(record)),
+            tooltip: self.tooltip.as_ref().and_then(|cell| cell(record)),
+            color: self.color.as_ref().and_then(|cell| cell(record)),
+            icon: self.icon.as_ref().and_then(|cell| cell(record)),
+            description: self.description.as_ref().and_then(|cell| cell(record)),
         };
         (!state.is_empty()).then_some(state)
     }

@@ -25,7 +25,7 @@ impl Action<StaffResource> for ChangeRole {
         definition
             .icon(Icon::ShieldUser)
             .schema((Select::new(ChangeRoleInput::role).enum_options().required(),))
-            .fill_using(|member, _: &User| ChangeRoleInput { role: member.role })
+            .fill_with(|member, _: &User| ChangeRoleInput { role: member.role })
             .modal_heading("Change their role")
             .modal_description("Their role decides what they can open and change in the panel.")
             .modal_submit_action_label("Change role")

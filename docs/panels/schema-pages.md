@@ -148,7 +148,7 @@ impl LowStockPage {
         PageTable::resource(
             TableWidget::<ProductResource>::new()
                 .columns((Product::name, Product::sku, Product::stock))
-                .query_using(|query| query.filter(Product::stock.lt(10)))
+                .query_with(|query| query.filter(Product::stock.lt(10)))
                 .default_sort(Product::stock, SortDirection::Asc),
         )
     }
@@ -230,7 +230,7 @@ impl PageAction<SettingsPage> for ClearCache {
 
 The action posts to `/admin/settings/actions/clear-cache`, under the page's policy and the action's own authorization. A denied action is hidden, and a forged request answers `403`. `PageActionGroup` gathers actions in a menu; [Place actions on pages](../actions/placing-actions.md) covers groups, modals and shortcuts.
 
-Use `header_widgets` or `footer_widgets` with `widgets.add::<ShopOverview>()` to place [widgets](../dashboards-and-widgets/write-a-widget.md) around the content. Their filters are `()`. The widgets that `can_view` allows load after the page, and a widget registered in both places fails the boot.
+Use `header_widgets` or `footer_widgets` with `widgets.add::<ShopOverview>()` to place [widgets](../dashboards-and-widgets/write-a-widget.md) around the content. Their filters are `()`. The widgets that `visible_for` allows load after the page, and a widget registered in both places fails the boot.
 
 ## Word the heading and the button for the user
 

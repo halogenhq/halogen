@@ -49,7 +49,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
 
     /// The name that the user menu shows for a user. It defaults to their `name` attribute, or else
     /// their login.
-    pub fn user_name_using<F>(mut self, name: F) -> Self
+    pub fn user_name_with<F>(mut self, name: F) -> Self
     where
         F: Fn(&U) -> String + Send + Sync + 'static,
     {
@@ -59,7 +59,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
 
     /// The URL of a user's avatar in the user menu, such as `|user: &User| user.avatar_url()`. It
     /// defaults to their `avatar_url` attribute; a user without one shows their initials.
-    pub fn user_avatar_using<F>(mut self, avatar: F) -> Self
+    pub fn user_avatar_with<F>(mut self, avatar: F) -> Self
     where
         F: Fn(&U) -> Option<String> + Send + Sync + 'static,
     {

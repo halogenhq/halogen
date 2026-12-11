@@ -9,5 +9,5 @@ use crate::models::{Comment, Post};
 pub fn add_comment() -> UrlAction<Post> {
     UrlAction::new("Add comment")
         .icon(Icon::MessageSquarePlus)
-        .url_using(|post: &Post| CommentResource::create_url_with(|data| data.set(Comment::post_id, post.id)).ok())
+        .url_with(|post: &Post| CommentResource::create_url_with(|data| data.set(Comment::post_id, post.id)).ok())
 }

@@ -29,7 +29,7 @@ impl RedirectResource {
                 .required()
                 .max_length(512)
                 .unique()
-                .dehydrate_state_using(|link| match link {
+                .dehydrate_state_with(|link| match link {
                     Value::String(link) if !link.trim().is_empty() => Value::String(path_of(&link)),
                     other => other,
                 }),

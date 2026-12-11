@@ -35,7 +35,7 @@ pub struct Column {
     card: Option<CardRole>,
     hidden: bool,
     /// The `BoxAbility<U>` of `visible_when`. The table isn't generic over the user, so it is checked
-    /// against the user type that [`Table::visible_to`](super::Table::visible_to) is called with.
+    /// against the user type that [`Table::visible_for`](super::Table::visible_for) is called with.
     visible_when: Option<Arc<dyn Any + Send + Sync>>,
     /// The model columns that a sort by this column orders by, when they aren't the column itself.
     sort_columns: Vec<&'static str>,
@@ -248,7 +248,7 @@ impl Column {
     /// # Panics
     ///
     /// When `visible_when` checks another user type than `U`, the panel's.
-    pub(crate) async fn is_visible_to<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<bool> {
+    pub(crate) async fn is_visible_for<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<bool> {
         let Some(ability) = &self.visible_when else {
             return Ok(true);
         };
@@ -436,7 +436,7 @@ macro_rules! column {
             /// Shows the column only to the users whom `ability` allows, a policy method that takes
             /// no record, as in `PostPolicy::view_cost`. It is checked on each request. To anyone
             /// else, the column is [`hidden`](Self::hidden).
-            pub fn visible_when<U, F, K>(mut self, ability: F) -> Self
+            pub fn visible_for<U, F, K>(mut self, ability: F) -> Self
             where
                 U: Send + Sync + 'static,
                 F: ::laravel::auth::Ability<U, (), K> + 'static,

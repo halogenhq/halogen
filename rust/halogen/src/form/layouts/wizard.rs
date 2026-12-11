@@ -173,7 +173,7 @@ impl<C: ?Sized> Default for Wizard<C> {
 }
 
 /// One step of a [`Wizard`], whose components are laid out in the form's columns unless it sets
-/// its own. A step that its conditions hide is skipped.
+/// its own. A step that its expressions hide is skipped.
 pub struct Step<C: ?Sized> {
     label: String,
     description: Option<String>,

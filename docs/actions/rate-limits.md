@@ -43,7 +43,7 @@ impl Action<OrderResource> for ResendConfirmation {
             .label("Resend confirmation")
             .icon(Icon::MailCheck)
             .rate_limit(Limit::per_hour(3))
-            .rate_limited_notification_using(|wait| {
+            .rate_limited_notification_with(|wait| {
                 Notification::new("Three confirmations an hour")
                     .body(format!(
                         "Resend this one in {} minutes.",
@@ -89,7 +89,7 @@ impl Action<OrderResource> for ResendConfirmation {
 
 The example permits three confirmation attempts per hour for each user and order. A fourth attempt on that order returns `429` and does not call `handle`.
 
-`rate_limited_notification_using` receives the remaining `laravel::time::ExactDuration` and builds the refusal toast. Without it, the title is **Too many attempts** and the message gives the seconds to wait. The notification belongs to a limit, so call `rate_limit` first; the other order panics while the definition is built.
+`rate_limited_notification_with` receives the remaining `laravel::time::ExactDuration` and builds the refusal toast. Without it, the title is **Too many attempts** and the message gives the seconds to wait. The notification belongs to a limit, so call `rate_limit` first; the other order panics while the definition is built.
 
 Each `Limit` replenishes its attempts one at a time over its period, and the limiter uses the application's default cache store.
 

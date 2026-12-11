@@ -76,7 +76,7 @@ Shop's orders also have a View page. `in_modal()` chooses the read-only modal fo
 | Method | Effect |
 |---|---|
 | `excluded_attributes((Product::images,))` | Omit columns so form defaults can fill them |
-| `mutate_record_data_using(\|data, product: &Product\| ..)` | Change typed `FormData` using the original record |
+| `mutate_record_data_with(\|data, product: &Product\| ..)` | Change typed `FormData` using the original record |
 
 Give a product variant its own slug and SKU and leave out its images:
 
@@ -95,7 +95,7 @@ fn record_actions(actions: Actions<ProductResource>) -> Actions<ProductResource>
                 definition
                     .label("Duplicate as a variant")
                     .excluded_attributes((Product::images,))
-                    .mutate_record_data_using(|data, product: &Product| {
+                    .mutate_record_data_with(|data, product: &Product| {
                         data.set(Product::slug, format!("{}-variant", product.slug));
                         data.set(Product::sku, format!("{}-V", product.sku));
                         data.set(Product::status, ProductStatus::Draft);
@@ -113,17 +113,17 @@ These copy options belong only to `ReplicateAction`. Setting them on another act
 
 ## Replace a built-in action's write
 
-Use resource-level `create_using`, `save_using` or `delete_using` to [replace writes throughout the resource](../resources/replacing-writes.md). To replace a write only where an action is registered, pass its `using` callback to `add_with`:
+Use resource-level `create_record`, `save_record` or `delete_record` to [replace writes throughout the resource](../resources/replacing-writes.md). To replace a write only where an action is registered, pass its `using` callback to `add_with`:
 
 | Method | Replacement | Callback arguments |
 |---|---|---|
-| `CreateAction::using(write)` | Relation header insert; returned record is related to the owner | Data and user |
-| `EditAction::using(write)` | Simple-resource or relation-manager modal update | Record, data and user |
-| `DeleteAction::using(write)` | Delete in the registered row or header placement | Record and user |
+| `CreateAction::create_with(write)` | Relation header insert; returned record is related to the owner | Data and user |
+| `EditAction::save_with(write)` | Simple-resource or relation-manager modal update | Record, data and user |
+| `DeleteAction::delete_with(write)` | Delete in the registered row or header placement | Record and user |
 
 Callbacks are async functions or closures returning `laravel::Result` of the created record or `()`. Authorization, version checks, validation, mutation hooks, transactions, after hooks, events and [activity logging](../realtime-and-collaboration/activity-log.md) surround the replacement as usual. The delete callback runs between `before_delete` and `after_delete`.
 
-An Edit action that navigates to the edit page cannot use an action-specific replacement; this fails at boot. Set the resource's `save_using` for that page.
+An Edit action that navigates to the edit page cannot use an action-specific replacement; this fails at boot. Set the resource's `save_record` for that page.
 
 ## Soft deletes
 

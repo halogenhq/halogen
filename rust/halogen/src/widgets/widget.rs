@@ -334,7 +334,7 @@ impl<U: Send + Sync + 'static> WidgetOptions<U> {
     /// Shows the widget only to the users whom `ability`, a policy method such as
     /// `AdminPolicy::view_revenue`, allows. A user it denies neither sees the widget nor receives its
     /// data, and its content never runs for them, which every reload of its data checks again.
-    pub fn can_view<F, M>(mut self, ability: F) -> Self
+    pub fn visible_for<F, M>(mut self, ability: F) -> Self
     where
         F: Ability<U, (), M> + 'static,
         M: 'static,
@@ -470,7 +470,7 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
     }
 
     /// Adds the widget `W` as `configure` sets its options:
-    /// `widgets.add_with::<RevenueChart>(|widget| widget.can_view(AdminPolicy::view_revenue).poll(Duration::from_secs(30)))`.
+    /// `widgets.add_with::<RevenueChart>(|widget| widget.visible_for(AdminPolicy::view_revenue).poll(Duration::from_secs(30)))`.
     ///
     /// # Panics
     ///
@@ -591,7 +591,7 @@ impl<U, F> WidgetConfiguration<U, F> {
 }
 
 impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
-    /// Whether `user` may see the widget: its `can_view` allows them, and a table's resource lets them
+    /// Whether `user` may see the widget: the ability of its `visible_for` allows them, and a table's resource lets them
     /// list its records.
     async fn can_view(&self, panel: &AnyPanel<U>, user: &U) -> laravel::Result<bool> {
         if let Some(ability) = &self.options.can_view

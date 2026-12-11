@@ -118,7 +118,7 @@ pub trait TableColumn<M>: Send + Sync + 'static {
         None
     }
 
-    /// What the column's closures, such as `tooltip_using`, give the cell of `record`.
+    /// What the column's closures, such as `tooltip_with`, give the cell of `record`.
     fn cell_state(&self, _record: &M) -> Option<schema::CellState> {
         None
     }
@@ -233,14 +233,14 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
 ///     .columns((
 ///         TextColumn::new(User::name).sortable().searchable(),
 ///         TextColumn::new(User::created_at).date_time(),
-///         TextColumn::new(User::salary).money("EUR").visible_when(UserPolicy::view_salary),
+///         TextColumn::new(User::salary).money("EUR").visible_for(UserPolicy::view_salary),
 ///     ))
 ///     .filters([TernaryFilter::new(User::email_verified_at).name("verified")])
 /// ```
 ///
 /// A column that is [`hidden`](TextColumn::hidden), or whose `visible_when` the user fails, is
 /// withheld: it leaves the schema, the records the page receives, and the search, sorts and filters
-/// on its column, unless another column shows that column. Until [`visible_to`](Self::visible_to)
+/// on its column, unless another column shows that column. Until [`visible_for`](Self::visible_for)
 /// checks them for a user, every column with a `visible_when` is withheld.
 ///
 /// The search looks in the [`searchable`](TextColumn::searchable) columns and those that
@@ -248,12 +248,12 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
 /// where each word matches one of those columns, unless
 /// [`without_split_search_terms`](Self::without_split_search_terms) searches for it as a whole.
 pub struct Table<M> {
-    /// The columns but the hidden ones, and once `visible_to` checked them for a user, but those the
+    /// The columns but the hidden ones, and once `visible_for` checked them for a user, but those the
     /// user may not see.
     columns: Vec<Arc<dyn TableColumn<M>>>,
     /// The names of the columns that the table withholds.
     withheld: Vec<&'static str>,
-    /// Whether `visible_to` checked the columns' `visible_when` for a user.
+    /// Whether `visible_for` checked the columns' `visible_when` for a user.
     visibility_checked: bool,
     /// The names of the relation columns, which `#[halogen::resource]` reads from their paths.
     relation_keys: Vec<RelationKey>,
@@ -261,7 +261,7 @@ pub struct Table<M> {
     searched_columns: Vec<&'static str>,
     pub(crate) split_search_terms: bool,
     search_method: Option<&'static str>,
-    search_mode: SearchMode,
+    pub(crate) search_mode: SearchMode,
     search_language: Option<&'static str>,
     search_placeholder: Option<Label>,
     search_debounce: Option<Duration>,
@@ -326,10 +326,10 @@ type ArcRecordColor<M> = Arc<dyn Fn(&M) -> Option<Color> + Send + Sync>;
 enum ReadOnly {
     /// For no one, as by default.
     Never,
-    /// For the users whom the `BoxAbility<U>` allows, which `Table::visible_to` checks against the
+    /// For the users whom the `BoxAbility<U>` allows, which `Table::visible_for` checks against the
     /// panel's user type. Until it does, the table is read-only.
     When(Arc<dyn Any + Send + Sync>),
-    /// As `visible_to` found for its user.
+    /// As `visible_for` found for its user.
     Checked(bool),
 }
 
@@ -338,7 +338,7 @@ enum ReadOnly {
 pub enum RecordUrl {
     /// The record's edit page, or its View page when the user may view but not update it.
     Page,
-    /// The URL that [`Table::record_url_using`] gives the record.
+    /// The URL that [`Table::record_url_with`] gives the record.
     Url(String),
     /// Nowhere: the row isn't a link.
     Disabled,

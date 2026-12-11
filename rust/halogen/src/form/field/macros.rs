@@ -300,7 +300,7 @@ macro_rules! field {
             /// a record such as `PostPolicy::publish`, which the server calls when it builds the page
             /// and again when it validates. For any other user, the pages leave the field and its
             /// value out, and the server neither validates nor writes it.
-            pub fn visible_to<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
+            pub fn visible_for<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
             where
                 U: Send + Sync + 'static,
             {
@@ -309,9 +309,9 @@ macro_rules! field {
             }
 
             /// Lets only the users that `ability` allows change the field, as
-            /// [`visible_to`](Self::visible_to) lets them see it. Any other user sees it read-only,
+            /// [`visible_for`](Self::visible_for) lets them see it. Any other user sees it read-only,
             /// and the server neither validates nor writes it.
-            pub fn editable_by<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
+            pub fn editable_for<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
             where
                 U: Send + Sync + 'static,
             {
@@ -348,9 +348,9 @@ macro_rules! field {
             }
 
             /// Turns the record's value into the one the edit and View pages show, such as cents
-            /// into a price. Pair it with [`dehydrate_state_using`](Self::dehydrate_state_using), which turns
+            /// into a price. Pair it with [`dehydrate_state_with`](Self::dehydrate_state_with), which turns
             /// the page's value back. Each call adds a hook after the earlier ones.
-            pub fn format_state_using(
+            pub fn format_state_with(
                 mut self,
                 format: impl Fn(::serde_json::Value) -> ::serde_json::Value + Send + Sync + 'static,
             ) -> Self {
@@ -360,7 +360,7 @@ macro_rules! field {
 
             /// Turns the submitted value into the one the field validates and writes, such as a
             /// price into cents. Each call adds a hook after the earlier ones.
-            pub fn dehydrate_state_using(
+            pub fn dehydrate_state_with(
                 mut self,
                 dehydrate: impl Fn(::serde_json::Value) -> ::serde_json::Value + Send + Sync + 'static,
             ) -> Self {
@@ -369,7 +369,7 @@ macro_rules! field {
             }
 
             /// Changes the record's value before the edit and View pages show it, as its column's
-            /// type, before any `format_state_using`, as in
+            /// type, before any `format_state_with`, as in
             /// `after_state_hydrated(|name: String| name.to_uppercase())`. Each call adds a hook after
             /// the earlier ones.
             ///
@@ -394,7 +394,7 @@ macro_rules! field {
             ///
             /// When `T` isn't the type of the field's column, so that the panel fails to boot.
             #[track_caller]
-            pub fn mutate_dehydrated_state_using<T: $crate::form::FormValue<Input = T>>(
+            pub fn mutate_dehydrated_state_with<T: $crate::form::FormValue<Input = T>>(
                 mut self,
                 hook: impl Fn(T) -> T + Send + Sync + 'static,
             ) -> Self {
@@ -470,7 +470,7 @@ macro_rules! field {
             }
 
             /// Shows `slot` after the label, before the hint, as in
-            /// `after_label(Slot::text("Public").with_icon(Icon::Globe))`. Each call adds one.
+            /// `after_label(Slot::text("Public").prefix_icon(Icon::Globe))`. Each call adds one.
             ///
             /// # Panics
             ///

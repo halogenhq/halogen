@@ -120,7 +120,7 @@ Select::tree(Product::category_id, Category::name, Category::parent_id)
 # fn main() {}
 ```
 
-The [relationship select](../forms/relationship-select.md) option `query_using` restricts both the available records and the selections the server accepts.
+The [relationship select](../forms/relationship-select.md) option `query_with` restricts both the available records and the selections the server accepts.
 
 ## Know what the server refuses
 

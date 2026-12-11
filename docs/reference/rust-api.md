@@ -66,7 +66,7 @@ Commonly used types are available directly from `halogen`:
 | Group | Items |
 |---|---|
 | Panels | `Panel`, `PanelId`, `Admin`, `is_panel`, `any_user`, `HalogenServiceProvider` |
-| Resources | `ModelResource`, `ResourceAbility`, `RecordAbility`, `ResourcePage`, `RedirectPage`, `SoftDeletes`, `ParentRecord`, `HeadingPage`, `CreateUsing`, `CreateWrite`, `SaveUsing`, `SaveWrite`, `DeleteUsing`, `DeleteWrite` |
+| Resources | `ModelResource`, `ResourceAbility`, `RecordAbility`, `ResourcePage`, `RedirectPage`, `SoftDeletes`, `ParentRecord`, `HeadingPage`, `ReplacedCreate`, `CreateWrite`, `ReplacedSave`, `SaveWrite`, `ReplacedDelete`, `DeleteWrite` |
 | Resource capabilities | `Resource`, `ResourceIdentity`, `ResourceNavigation`, `ResourceSchema`, `ResourceReads`, `ResourceAuthorization`, `ResourceActions`, `ResourceWrites`, `ResourceExports`, `ResourceImports`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceActivityLog`, `ResourceDiscussions` |
 | Pages | `Page`, `PanelPage`, `RecordPage`, `NestedResource`, `PageOptions`, `PageTable`, `SubNavigation`, `SubNavigationPage`, `Dashboard`, `Cluster` |
 | Actions | `Action`, `ActionDefinition`, `ActionResult`, `BulkAction`, `BulkCollectionAction`, `Input`, `RowPatch`, `Skip`, `Fail` |

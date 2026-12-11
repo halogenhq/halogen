@@ -91,7 +91,7 @@ Configure accepted content through [protocols](#link_protocols), [plugins](#plug
 | Method | Takes | Does |
 |---|---|---|
 | [`toolbar_buttons`](#toolbar_buttons) | groups of `RichEditorTool` or `ToolbarItem` | Sets the toolbar's buttons and dropdowns |
-| [`disable_toolbar_buttons`](#disable_toolbar_buttons) | `&[RichEditorTool]` | Takes buttons off the toolbar |
+| [`without_toolbar_buttons`](#without_toolbar_buttons) | `&[RichEditorTool]` | Takes buttons off the toolbar |
 | [`floating_toolbars`](#floating_toolbars) | `(RichEditorNode, &[RichEditorTool])` pairs | Shows tools beside the cursor in a kind of node |
 | [`without_sticky_toolbar`](#without_sticky_toolbar) | | Lets the toolbar scroll away |
 | [`link_protocols`](#link_protocols) | URL schemes | Allows links of more schemes |
@@ -171,9 +171,9 @@ RichEditor::new(Product::description).toolbar_buttons::<ToolbarItem>(&[
 
 [`ToolbarButtonGroup` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToolbarButtonGroup.html)
 
-### `disable_toolbar_buttons`
+### `without_toolbar_buttons`
 
-`RichEditor::disable_toolbar_buttons` removes tools from both ordinary groups and dropdowns. A dropdown disappears if it has no remaining tools.
+`RichEditor::without_toolbar_buttons` removes tools from both ordinary groups and dropdowns. A dropdown disappears if it has no remaining tools.
 
 ```rust,standalone_crate {preview="A Description rich editor with the default toolbar, without subscript and superscript, over the Aria headphones’ text and bullet list."}
 # use app::*;
@@ -181,12 +181,12 @@ RichEditor::new(Product::description).toolbar_buttons::<ToolbarItem>(&[
 # use crate::models::Product;
 # fn form(form: Form<Product>) -> Form<Product> { form.components((
 RichEditor::new(Product::description)
-    .disable_toolbar_buttons(&[RichEditorTool::Subscript, RichEditorTool::Superscript])
+    .without_toolbar_buttons(&[RichEditorTool::Subscript, RichEditorTool::Superscript])
 # ,)) }
 # fn main() {}
 ```
 
-[`disable_toolbar_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.disable_toolbar_buttons)
+[`without_toolbar_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.without_toolbar_buttons)
 
 ### `floating_toolbars`
 
@@ -441,7 +441,7 @@ A block form using `unique`, uploads, relationship fields or field-policy method
 
 ### `mentions`
 
-`RichEditor::mentions` offers record choices after the user types `@`, returning up to 50 title matches. Use `Mentions::searchable_columns` to change searched columns and `query_using` to narrow the scoped query:
+`RichEditor::mentions` offers record choices after the user types `@`, returning up to 50 title matches. Use `Mentions::searchable_columns` to change searched columns and `query_with` to narrow the scoped query:
 
 ```rust,standalone_crate
 # use app::*;
@@ -585,7 +585,7 @@ pub enum CustomerTag {
 async fn message(text: &str, customer: &Customer, order: &Order) -> laravel::Result<Html> {
     let first_name = customer.name.split(' ').next().unwrap_or_default().to_owned();
     rich_content::render(text)
-        .merge_tags_using(move |tag: CustomerTag| match tag {
+        .merge_tags_with(move |tag: CustomerTag| match tag {
             CustomerTag::FirstName => first_name.clone(),
             CustomerTag::OrderNumber => order.number.clone(),
         })
@@ -595,7 +595,7 @@ async fn message(text: &str, customer: &Customer, order: &Order) -> laravel::Res
 # fn main() {}
 ```
 
-Register the same custom blocks to call their `render`; other block types are dropped. Supply a `merge_tags_using` resolver for escaped replacement text. Unrecognized tags and tags without a resolver display as `{{ name }}`. Mention labels stay as stored.
+Register the same custom blocks to call their `render`; other block types are dropped. Supply a `merge_tags_with` resolver for escaped replacement text. Unrecognized tags and tags without a resolver display as `{{ name }}`. Mention labels stay as stored.
 
 Use `file_attachments_disk` to resolve paths that lack image URLs. Private URLs last 30 minutes unless visibility selects public URLs. Match the editor's `text_colors`, `link_protocols` and plugins to retain its permitted content.
 

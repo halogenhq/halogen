@@ -46,7 +46,7 @@ HALOGEN_ASSISTANT_KEY=sk-ant-...
 
 Choose a model ID available to your provider account. Provider values are `anthropic`, `openai`, `gemini`, `mistral`, `ollama` and `openai-compatible`. Set `HALOGEN_ASSISTANT_URL` for a self-hosted or compatible endpoint. Without a provider and key, the assistant has neither a route nor a button.
 
-Your application supplies the provider account and pays for its usage. In a panel with [tenants](../panels/tenancy.md), `Assistant::provider_using(|tenant| ..)` selects the provider per tenant.
+Your application supplies the provider account and pays for its usage. In a panel with [tenants](../panels/tenancy.md), `Assistant::provider_with(|tenant| ..)` selects the provider per tenant.
 
 ## Store conversations
 

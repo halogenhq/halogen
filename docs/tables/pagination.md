@@ -134,7 +134,7 @@ fn table(table: Table<Order>) -> Table<Order> {
 # fn main() {}
 ```
 
-Cursor pages have no count. Every sort and group column, including the default sort, must be non-null. Counts, `Sort::using` methods and full-text relevance are incompatible; the boot error names the offending declaration. `Order::placed_at` is non-null.
+Cursor pages have no count. Every sort and group column, including the default sort, must be non-null. Counts, `Sort::named` methods and full-text relevance are incompatible; the boot error names the offending declaration. `Order::placed_at` is non-null.
 
 ## Scroll without a pager
 

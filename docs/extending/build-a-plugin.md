@@ -137,15 +137,15 @@ impl Plugin<User> for StockAlerts {
     fn register(&self, panel: Panel<User>, config: &StockAlertsConfig) -> Panel<User> {
         let threshold = config.threshold;
         panel
-            .render_hook_using::<StockAlertsNotice>(RenderHook::SidebarNavEnd, |hook| {
-                hook.props_using(move |_admin: User| async move {
+            .render_hook_with::<StockAlertsNotice>(RenderHook::SidebarNavEnd, |hook| {
+                hook.props_with(move |_admin: User| async move {
                     Ok(StockAlertsNoticeProps {
                         count: low_on_stock(threshold).count().await?,
                         threshold,
                         url: laravel::url::route(download, ())?,
                     })
                 })
-                .visible_to(ProductPolicy::create)
+                .visible_for(ProductPolicy::create)
             })
             .authenticated_routes(|route| {
                 route.get("/stock-alerts/low-stock", download);
@@ -242,7 +242,7 @@ fn field(text: &str) -> String {
 
 `StockAlertsConfig` reads `STOCK_ALERTS_THRESHOLD`, which defaults to 10. The application's config discovery finds this section, and `register`, `boot` and the route handler receive its configured value.
 
-The hook counts the active products below the threshold. `visible_to(ProductPolicy::create)` limits both the notice and its props to the users whose policy allows that ability, Shop's admins. The renderer requests the computed count through `renderHookProps` once the hook comes into view; [Compute the props for each user](render-hooks.md#compute-the-props-for-each-user) explains that request.
+The hook counts the active products below the threshold. `visible_for(ProductPolicy::create)` limits both the notice and its props to the users whose policy allows that ability, Shop's admins. The renderer requests the computed count through `renderHookProps` once the hook comes into view; [Compute the props for each user](render-hooks.md#compute-the-props-for-each-user) explains that request.
 
 The download route runs behind the panel's authentication, and the handler then authorizes `ProductPolicy::create`. Staff receive `403`; admins receive the active products ordered by stock. The CSV helper quotes fields that contain commas, quotes or line breaks.
 

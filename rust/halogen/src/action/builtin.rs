@@ -17,7 +17,8 @@ use crate::relation_manager::{
     CreateAction, DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction, ManagerModal,
 };
 use crate::resource::{
-    CreateUsing, CreateWrite, DeleteUsing, DeleteWrite, ModelResource, RecordAbility, RecordPage, SaveUsing, SaveWrite,
+    CreateWrite, DeleteWrite, ModelResource, RecordAbility, RecordPage, ReplacedCreate, ReplacedDelete, ReplacedSave,
+    SaveWrite,
 };
 use crate::schema::BuiltinActionName;
 use crate::{Color, Icon};
@@ -46,7 +47,7 @@ pub struct DeleteBulkAction;
 /// `create` allows, after the user confirms, then goes to the copy's edit page. The copy starts from
 /// the record's values of the form's fields, as its edit page shows them, without passwords, then
 /// leaves out the definition's [`excluded_attributes`](ActionDefinition::excluded_attributes) and
-/// takes what [`mutate_record_data_using`](ActionDefinition::mutate_record_data_using) changes. The
+/// takes what [`mutate_record_data_with`](ActionDefinition::mutate_record_data_with) changes. The
 /// create's validation, hooks and [`RecordCreated`](crate::events::RecordCreated) follow, as for the
 /// create page's save, so an invalid copy, such as one whose unique slug the record holds, is a
 /// `422` that writes nothing. A has-many repeater's records stay the record's own.
@@ -56,7 +57,7 @@ pub struct DeleteBulkAction;
 ///     definition
 ///         .label("Duplicate as next month's meetup")
 ///         .excluded_attributes((Meetup::slides,))
-///         .mutate_record_data_using(|data, meetup: &Meetup| data.set(Meetup::starts_at, next_month(meetup.starts_at)))
+///         .mutate_record_data_with(|data, meetup: &Meetup| data.set(Meetup::starts_at, next_month(meetup.starts_at)))
 /// })
 /// ```
 pub struct ReplicateAction;
@@ -68,7 +69,13 @@ pub struct Replica<M> {
     pub(super) mutate: Option<BoxMutation<M>>,
 }
 
-/// A copy's change to its values, from `mutate_record_data_using`.
+impl<M> std::fmt::Debug for Replica<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Replica").finish_non_exhaustive()
+    }
+}
+
+/// A copy's change to its values, from `mutate_record_data_with`.
 type BoxMutation<M> = Box<dyn Fn(&mut FormData<M>, &M) + Send + Sync>;
 
 impl<M> Default for Replica<M> {
@@ -112,7 +119,7 @@ pub struct SaveSectionAction;
 impl CreateAction {
     /// Creates the related record through `write` in place of the relation's insert, for this
     /// relation manager's header alone (S-AC-27), as in
-    /// `actions.add_with::<CreateAction>(CreateAction::using(Self::reuse_tag))`. The related
+    /// `actions.add_with::<CreateAction>(CreateAction::create_with(Self::reuse_tag))`. The related
     /// resource's own Create page keeps its write.
     ///
     /// The manager's write path still authorizes, validates, runs `mutate_before_create`, opens the
@@ -121,13 +128,13 @@ impl CreateAction {
     /// attached through a `#[belongs_to_many]` relation, whose manager offers `AttachAction`, or with
     /// the owner's key in the data for the manager's `foreign_key`; a manager with neither fails to
     /// boot.
-    pub fn using<M, U, F>(write: F) -> impl FnOnce(ManagerModal<M>) -> ManagerModal<M>
+    pub fn create_with<M, U, F>(write: F) -> impl FnOnce(ManagerModal<M>) -> ManagerModal<M>
     where
         M: Send + 'static,
         U: Send + Sync + 'static,
         F: for<'a> CreateWrite<'a, M, U> + Send + Sync + 'static,
     {
-        let write = CreateUsing::new(write);
+        let write = ReplacedCreate::new(write);
         move |modal| modal.replace_write(Arc::new(write))
     }
 }
@@ -135,20 +142,20 @@ impl CreateAction {
 impl EditAction {
     /// Saves the record through `write` in place of the model's update, where the action edits in a
     /// modal: a relation manager's rows and a simple resource's list (S-AC-27), as in
-    /// `actions.add_with::<EditAction>(EditAction::using(Self::rename))`. A resource whose
+    /// `actions.add_with::<EditAction>(EditAction::save_with(Self::rename))`. A resource whose
     /// `EditAction` opens its edit page fails to boot with it: the page's save takes the resource's
-    /// `save_using`.
+    /// `save_record`.
     ///
     /// The write path still authorizes, checks the version, validates, runs `mutate_before_save`,
     /// opens the transaction, then calls `write` with the record as it is stored, the form's valid
     /// values and the user, and runs the after hooks, the write events and the log.
-    pub fn using<M, U, F>(write: F) -> impl FnOnce(ActionDefinition<M>) -> ActionDefinition<M>
+    pub fn save_with<M, U, F>(write: F) -> impl FnOnce(ActionDefinition<M>) -> ActionDefinition<M>
     where
         M: Send + 'static,
         U: Send + Sync + 'static,
         F: for<'a> SaveWrite<'a, M, U> + Send + Sync + 'static,
     {
-        let write = SaveUsing::new(write);
+        let write = ReplacedSave::new(write);
         move |mut definition| {
             definition.write = Some(Box::new(write));
             definition
@@ -158,17 +165,17 @@ impl EditAction {
 
 impl DeleteAction {
     /// Deletes the record through `write` in place of the model's delete, for this action alone
-    /// (S-AC-27), as in `actions.add_with::<DeleteAction>(DeleteAction::using(Self::retire))`.
+    /// (S-AC-27), as in `actions.add_with::<DeleteAction>(DeleteAction::delete_with(Self::retire))`.
     ///
     /// The write path still authorizes, opens the transaction, runs `before_delete`, then calls
     /// `write` with the record and the user, and runs `after_delete`, `RecordDeleted` and the log.
-    pub fn using<M, U, F>(write: F) -> impl FnOnce(ActionDefinition<M>) -> ActionDefinition<M>
+    pub fn delete_with<M, U, F>(write: F) -> impl FnOnce(ActionDefinition<M>) -> ActionDefinition<M>
     where
         M: Send + 'static,
         U: Send + Sync + 'static,
         F: for<'a> DeleteWrite<'a, M, U> + Send + Sync + 'static,
     {
-        let write = DeleteUsing::new(write);
+        let write = ReplacedDelete::new(write);
         move |mut definition| {
             definition.write = Some(Box::new(write));
             definition
@@ -187,10 +194,10 @@ impl DeleteAction {
     }
 }
 
-/// The write that a record action's `using` puts in place of the model's, typed by its resource.
+/// The write that a record action's `save_with` or `delete_with` puts in place of the model's, typed by its resource.
 pub(super) enum ReplacedWrite<R: ModelResource> {
-    Save(SaveUsing<R::Model, R::User>),
-    Delete(DeleteUsing<R::Model, R::User>),
+    Save(ReplacedSave<R::Model, R::User>),
+    Delete(ReplacedDelete<R::Model, R::User>),
 }
 
 impl<R: ModelResource> ReplacedWrite<R> {
@@ -203,7 +210,7 @@ impl<R: ModelResource> ReplacedWrite<R> {
     pub(super) fn new<A: 'static>(write: Box<dyn Any + Send + Sync>) -> Self {
         let action = type_name::<A>();
         let wrong_types = format!(
-            "the write of `{action}::using` takes a `{}` and a `{}`, the resource's model and the panel's user",
+            "the write that `{action}` makes in place of the model's takes a `{}` and a `{}`, the resource's model and the panel's user",
             type_name::<R::Model>(),
             type_name::<R::User>()
         );
@@ -213,7 +220,9 @@ impl<R: ModelResource> ReplacedWrite<R> {
         if TypeId::of::<A>() == TypeId::of::<DeleteAction>() {
             return Self::Delete(*write.downcast().unwrap_or_else(|_| panic!("{wrong_types}")));
         }
-        panic!("the action `{action}` writes nothing to replace: only `EditAction` and `DeleteAction` take `using`")
+        panic!(
+            "the action `{action}` writes nothing to replace: only `EditAction` takes `save_with` and `DeleteAction` `delete_with`"
+        )
     }
 }
 
@@ -259,7 +268,7 @@ impl<R: ModelResource> Action<R> for EditAction {
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
         definition
             .icon(Icon::Pencil)
-            .url_using(|record| R::record_url(record, RecordPage::Edit).ok())
+            .url_with(|record| R::record_url(record, RecordPage::Edit).ok())
     }
 
     async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {
@@ -277,7 +286,7 @@ impl<R: ModelResource> Action<R> for ViewAction {
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
         definition
             .icon(Icon::Eye)
-            .url_using(|record| R::record_url(record, RecordPage::View).ok())
+            .url_with(|record| R::record_url(record, RecordPage::View).ok())
     }
 
     async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {
@@ -296,7 +305,7 @@ impl<R: ModelResource<User: PanelUser>> Action<R> for DeleteAction {
         let definition = definition.icon(Icon::Trash).color(Color::Danger);
         // A delete that the trash keeps is undone from its toast, so it doesn't ask first (D40).
         match R::SOFT_DELETES {
-            true => definition.visible_using(|record| !R::is_trashed(record)),
+            true => definition.visible_with(|record| !R::is_trashed(record)),
             false => definition.requires_confirmation(),
         }
     }

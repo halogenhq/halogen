@@ -133,6 +133,19 @@ impl Caps {
     }
 }
 
+/// Why an import can't run, which [`ImportAction::check`] finds as the panel boots, such as a column
+/// that the resource's form has no field for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CheckImportError(String);
+
+impl std::fmt::Display for CheckImportError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for CheckImportError {}
+
 /// The import of a resource's records from a CSV file, which its `fn import` configures.
 ///
 /// ```ignore
@@ -297,10 +310,12 @@ impl<M: 'static> ImportAction<M> {
     /// Checks that the import can run, when the panel boots: it has columns, each column and each
     /// filled one is a field of `form` that writes its column, no column is imported twice, and the
     /// column that [`resolve_record`](Self::resolve_record) looks records up by is imported.
-    pub fn check(&self, form: &Form<M>) -> Result<(), String> {
+    pub fn check(&self, form: &Form<M>) -> Result<(), CheckImportError> {
         let importer = &self.importer;
         if importer.columns.is_empty() {
-            return Err("the import has no columns: add them with `columns`".into());
+            return Err(CheckImportError(
+                "the import has no columns: add them with `columns`".into(),
+            ));
         }
         let names = importer.columns.iter().map(|column| column.name);
         for name in names.chain(importer.fills.keys().map(String::as_str)) {
@@ -308,14 +323,17 @@ impl<M: 'static> ImportAction<M> {
                 .fields()
                 .any(|field| field.name() == name && !field.is_extra_input())
             {
-                return Err(format!(
+                return Err(CheckImportError(format!(
                     "the import writes `{name}` through the form, which has no field for it: add one"
-                ));
+                )));
             }
         }
         for (index, column) in importer.columns.iter().enumerate() {
             if importer.columns[..index].iter().any(|other| other.name == column.name) {
-                return Err(format!("the import has two `{}` columns", column.name));
+                return Err(CheckImportError(format!(
+                    "the import has two `{}` columns",
+                    column.name
+                )));
             }
         }
         if let Some(column) = importer
@@ -323,20 +341,22 @@ impl<M: 'static> ImportAction<M> {
             .iter()
             .find(|column| column.fallback.is_some() && column.related.is_none())
         {
-            return Err(format!(
+            return Err(CheckImportError(format!(
                 "the import column `{}` has a fallback, which only a relationship column takes",
                 column.name
-            ));
+            )));
         }
         if importer.is_update_only && importer.resolve.is_none() {
-            return Err("the import only updates records, which it finds by `resolve_record`: add it".into());
+            return Err(CheckImportError(
+                "the import only updates records, which it finds by `resolve_record`: add it".into(),
+            ));
         }
         if let Some(resolve) = importer.resolve
             && importer.column(resolve).is_none()
         {
-            return Err(format!(
+            return Err(CheckImportError(format!(
                 "the import resolves records by `{resolve}`, which it doesn't import: add an `ImportColumn` for it"
-            ));
+            )));
         }
         Ok(())
     }
@@ -864,7 +884,7 @@ mod tests {
     #[test]
     fn the_import_checks_its_columns_against_the_form() {
         let form = Form::<Post>::new().components((TextInput::new(Post::TITLE),));
-        assert!(action().check(&form).unwrap_err().contains("`views`"));
+        assert!(action().check(&form).unwrap_err().to_string().contains("`views`"));
         let both = Form::<Post>::new().components((TextInput::new(Post::TITLE), TextInput::new(Post::VIEWS)));
         assert_eq!(action().check(&both), Ok(()));
         assert!(
@@ -872,16 +892,18 @@ mod tests {
                 .resolve_record(Post::PUBLISHED)
                 .check(&both)
                 .unwrap_err()
+                .to_string()
                 .contains("`published`")
         );
         assert!(ImportAction::<Post>::new().check(&both).is_err());
         let fallback = ImportAction::<Post>::new().columns([ImportColumn::new(Post::TITLE).fallback("News")]);
-        assert!(fallback.check(&both).unwrap_err().contains("fallback"));
+        assert!(fallback.check(&both).unwrap_err().to_string().contains("fallback"));
         assert!(
             action()
                 .update_only()
                 .check(&both)
                 .unwrap_err()
+                .to_string()
                 .contains("resolve_record")
         );
         assert_eq!(action().update_only().resolve_record(Post::TITLE).check(&both), Ok(()));

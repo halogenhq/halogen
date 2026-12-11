@@ -23,10 +23,10 @@ impl Action<IssueResource> for SendIssue {
             .label("Send")
             .icon(Icon::Send)
             .requires_confirmation()
-            .modal_description_using(|issue| format!("Every subscribed reader receives #{} now.", issue.number))
+            .modal_description_with(|issue| format!("Every subscribed reader receives #{} now.", issue.number))
             .queued()
-            .visible_using(|issue| issue.status != IssueStatus::Sent)
-            .disabled_using(|issue| issue.sections.0.is_empty())
+            .visible_with(|issue| issue.status != IssueStatus::Sent)
+            .disabled_with(|issue| issue.sections.0.is_empty())
     }
 
     async fn authorize(user: &User, issue: &Issue) -> laravel::Result<Access> {

@@ -48,13 +48,13 @@ pub trait Entry<M>: Send + Sync {
     fn is_hidden_on(&self, operation: Operation) -> bool;
 
     /// Whether `user`, or a guest when `user` is `None`, may see the entry, by the policy method of its
-    /// `visible_to`. A user it denies receives neither the entry nor its value.
-    fn is_visible_to<'a>(&'a self, user: Option<&'a (dyn Any + Send + Sync)>) -> BoxFuture<'a, bool> {
+    /// `visible_for`. A user it denies receives neither the entry nor its value.
+    fn is_visible_for<'a>(&'a self, user: Option<&'a (dyn Any + Send + Sync)>) -> BoxFuture<'a, bool> {
         let _ = user;
         Box::pin(async { Ok(true) })
     }
 
-    /// Whether the entry shows on `record`, by its `visible_using` closure. A record it hides sends
+    /// Whether the entry shows on `record`, by its `visible_with` closure. A record it hides sends
     /// neither the entry nor its value.
     fn is_visible_on(&self, record: &M) -> bool {
         let _ = record;
@@ -159,7 +159,7 @@ pub(crate) struct EntryBase<M> {
     inline_label: bool,
     hidden_on: Vec<Operation>,
     visible_on: Vec<Operation>,
-    visible_to: Option<FieldAbility>,
+    visible_for: Option<FieldAbility>,
     visible: Option<Box<VisibleFn<M>>>,
     placeholder: Option<String>,
     helper_text: Option<String>,
@@ -184,7 +184,7 @@ impl<M> EntryBase<M> {
             inline_label: false,
             hidden_on: Vec::new(),
             visible_on: Vec::new(),
-            visible_to: None,
+            visible_for: None,
             visible: None,
             placeholder: None,
             helper_text: None,
@@ -247,7 +247,7 @@ impl<M> EntryBase<M> {
         U: Send + Sync + 'static,
         A: Ability<U, (), Mk> + 'static,
     {
-        self.visible_to = Some(FieldAbility::new(ability));
+        self.visible_for = Some(FieldAbility::new(ability));
     }
 
     pub(crate) fn set_visible(&mut self, visible: Box<VisibleFn<M>>) {
@@ -298,7 +298,7 @@ impl<M> EntryBase<M> {
     pub(crate) fn set_suffix_url_action(&mut self, action: UrlAction<M>) {
         assert!(
             action.has_url(),
-            "the `{}` entry's suffix action `{}` has no URL: give it one with `url_using`",
+            "the `{}` entry's suffix action `{}` has no URL: give it one with `url_with`",
             self.name,
             action.name
         );
@@ -316,8 +316,8 @@ impl<M> EntryBase<M> {
         hide_within(&mut self.hidden_on, &mut None, &mut None, layout);
     }
 
-    pub(crate) async fn is_visible_to(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<bool> {
-        match &self.visible_to {
+    pub(crate) async fn is_visible_for(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<bool> {
+        match &self.visible_for {
             Some(ability) => ability.allows(user).await,
             None => Ok(true),
         }
@@ -327,14 +327,14 @@ impl<M> EntryBase<M> {
         self.visible.as_ref().is_none_or(|visible| visible(record))
     }
 
-    /// Panics when the entry shows or acts on the View page alone, as `visible_to`, `visible_using` and a
+    /// Panics when the entry shows or acts on the View page alone, as `visible_for`, `visible_with` and a
     /// suffix action do, since a form shows its entries to every user who opens it.
     #[track_caller]
     pub(crate) fn assert_in_form(&self) {
         assert!(
-            self.visible_to.is_none() && self.visible.is_none() && self.suffix.is_none(),
-            "the `{}` entry's `visible_to`, `visible_using` and suffix action apply on the View page: put it in the \
-             resource's `infolist()`, or hide it from a form with a layout's `visible_to`",
+            self.visible_for.is_none() && self.visible.is_none() && self.suffix.is_none(),
+            "the `{}` entry's `visible_for`, `visible_with` and suffix action apply on the View page: put it in the \
+             resource's `infolist()`, or hide it from a form with a layout's `visible_for`",
             self.name
         );
     }
@@ -464,7 +464,7 @@ macro_rules! entry {
             /// a record such as `PostPolicy::view_fee`. For any other user, the View page leaves the
             /// entry out, and the server never sends its value. It applies in an infolist: a form
             /// that holds the entry fails the panel's boot.
-            pub fn visible_to<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
+            pub fn visible_for<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
             where
                 U: Send + Sync + 'static,
             {
@@ -472,11 +472,11 @@ macro_rules! entry {
                 self
             }
 
-            /// Shows the entry only on the records for which `visible_using` is true, as in
+            /// Shows the entry only on the records for which `visible_with` is true, as in
             /// `visible(|post: &Post| post.published)`. On any other record, the View page leaves the
             /// entry out, and the server never sends its value. It applies in an infolist, as
-            /// [`visible_to`](Self::visible_to) does.
-            pub fn visible_using(mut self, visible: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
+            /// [`visible_for`](Self::visible_for) does.
+            pub fn visible_with(mut self, visible: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
                 self.entry.set_visible(::std::boxed::Box::new(visible));
                 self
             }
@@ -505,10 +505,10 @@ macro_rules! entry {
                 self
             }
 
-            /// Links the value to the URL that `url_using` gives the record, relative to the panel's page
+            /// Links the value to the URL that `url_with` gives the record, relative to the panel's page
             /// or absolute, or to none. A URL whose scheme isn't `http`, `https`, `mailto` or `tel`,
             /// such as `javascript:`, links nowhere.
-            pub fn url_using<U: Into<Option<String>>>(mut self, url: impl Fn(&M) -> U + Send + Sync + 'static) -> Self {
+            pub fn url_with<U: Into<Option<String>>>(mut self, url: impl Fn(&M) -> U + Send + Sync + 'static) -> Self {
                 self.entry
                     .set_url(::std::boxed::Box::new(move |record| url(record).into()));
                 self
@@ -522,19 +522,19 @@ macro_rules! entry {
 
             /// Shows the record action `A` as a button after the value, as in
             /// `suffix_action::<Publish>()`: the View page shows it as the record offers it to the
-            /// user, hidden or disabled as the action's `authorize`, `visible_using` and `disabled` say,
+            /// user, hidden or disabled as the action's `authorize`, `visible_with` and `disabled` say,
             /// and runs it as the page's header does. `A` is one of the resource's
             /// `record_actions` or `view_header_actions`, or the View page fails with a `500` that
-            /// names it. It applies in an infolist, as [`visible_to`](Self::visible_to) does.
+            /// names it. It applies in an infolist, as [`visible_for`](Self::visible_for) does.
             pub fn suffix_action<Act: $crate::action::ActionName>(mut self) -> Self {
                 self.entry.set_suffix_action::<Act>();
                 self
             }
 
             /// Shows the URL action `action` as a button after the value, as in
-            /// `suffix_url_action(UrlAction::new("Open original").url_using(..))`, on the records that
+            /// `suffix_url_action(UrlAction::new("Open original").url_with(..))`, on the records that
             /// give it a URL that it may open. It applies in an infolist, as
-            /// [`visible_to`](Self::visible_to) does.
+            /// [`visible_for`](Self::visible_for) does.
             ///
             /// # Panics
             ///
@@ -593,11 +593,11 @@ macro_rules! entry_component {
                 $crate::entries::EntryKind::base(self).is_hidden_on(operation)
             }
 
-            fn is_visible_to<'a>(
+            fn is_visible_for<'a>(
                 &'a self,
                 user: ::core::option::Option<&'a (dyn ::std::any::Any + Send + Sync)>,
             ) -> $crate::macro_support::BoxFuture<'a, bool> {
-                ::std::boxed::Box::pin($crate::entries::EntryKind::base(self).is_visible_to(user))
+                ::std::boxed::Box::pin($crate::entries::EntryKind::base(self).is_visible_for(user))
             }
 
             fn is_visible_on(&self, record: &M) -> bool {

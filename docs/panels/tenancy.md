@@ -273,7 +273,7 @@ Resource scope doesn't change model queries. `Coupon::find` can reach every stor
 
 ## Where a member lands
 
-The panel root and login lead to the default tenant's home. That home uses the configured dashboard or `home_url_using` destination. Users without a tenant reach tenant registration if configured and authorized; otherwise they receive `403` with the catalog's `tenancy.waiting` message. [Tenant switching, registration and profile](tenant-pages.md) covers those pages.
+The panel root and login lead to the default tenant's home. That home uses the configured dashboard or `home_url_with` destination. Users without a tenant reach tenant registration if configured and authorized; otherwise they receive `403` with the catalog's `tenancy.waiting` message. [Tenant switching, registration and profile](tenant-pages.md) covers those pages.
 
 Account gates and operations stay outside tenant routing: login, sign-up, email verification, second-factor setup, password confirmation, impersonation and the user's broadcast channel. Your `routes` and `authenticated_routes` also stay under the panel root.
 

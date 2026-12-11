@@ -142,7 +142,7 @@ impl Plugin<User> for StockAlerts {
 # fn main() {}
 ```
 
-An error stops startup. This hook receives the completed panel and plugin config. `Panel::boot_using` runs the application's startup callback after plugin boot hooks.
+An error stops startup. This hook receives the completed panel and plugin config. `Panel::on_boot` runs the application's startup callback after plugin boot hooks.
 
 ## Adding a plugin
 

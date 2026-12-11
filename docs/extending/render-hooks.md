@@ -140,7 +140,7 @@ For that implementation, register the default export with `registerHalogenCompon
 
 ## Show it on one resource's pages
 
-Use `render_hook_using` to narrow a price note to the product create and edit pages:
+Use `render_hook_with` to narrow a price note to the product create and edit pages:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -168,7 +168,7 @@ pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
         .renderer::<React>()
         .resource::<ProductResource>()
-        .render_hook_using::<PriceNote>(RenderHook::PageHeaderHeadingAfter, |hook| {
+        .render_hook_with::<PriceNote>(RenderHook::PageHeaderHeadingAfter, |hook| {
             hook.props(PriceNoteProps {
                 text: "Prices include sales tax.".into(),
             })
@@ -214,15 +214,15 @@ use crate::policies::AdminPolicy;
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
         .renderer::<React>()
-        .render_hook_using::<OrdersToShip>(RenderHook::TopbarEnd, |hook| {
-            hook.props_using(|_user: User| async move {
+        .render_hook_with::<OrdersToShip>(RenderHook::TopbarEnd, |hook| {
+            hook.props_with(|_user: User| async move {
                 let open = [OrderStatus::Pending, OrderStatus::Processing];
                 let orders = Order::query().filter(Order::status.is_in(&open));
                 Ok(OrdersToShipProps {
                     count: orders.count().await?,
                 })
             })
-            .visible_to(OrderPolicy::view_any)
+            .visible_for(OrderPolicy::view_any)
         })
         .asset_module(
             AssetModule::new::<CustomElements>("/halogen/elements.js")
@@ -232,21 +232,21 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Register an `OrdersToShip` component that reads `props.count`. `visible_to(OrderPolicy::view_any)` checks the user's policy for both the component and its props. A denied user receives neither, and guests never receive hooks that use `visible_to` or `props_using`.
+Register an `OrdersToShip` component that reads `props.count`. `visible_for(OrderPolicy::view_any)` checks the user's policy for both the component and its props. A denied user receives neither, and guests never receive hooks that use `visible_for` or `props_with`.
 
 Computed props arrive through the optional shared prop `renderHookProps`. A hook entering view requests it through `WhenVisible`, so the initial page doesn't wait for the query. The request computes every hook that its ability allows, including hooks that a resource or page filter keeps off the current page.
 
-In a [tenant panel](../panels/tenancy.md), the closure runs under the request's tenant. Keep authorization in `visible_to` and apply any record scoping the query needs.
+In a [tenant panel](../panels/tenancy.md), the closure runs under the request's tenant. Keep authorization in `visible_for` and apply any record scoping the query needs.
 
 ## Troubleshooting
 
 ### The panel fails to boot: the component has no props
 
 ```text
-the render hook `topbarEnd`'s `OrdersToShip` has no props: give them with `props(..)` or `props_using(..)`
+the render hook `topbarEnd`'s `OrdersToShip` has no props: give them with `props(..)` or `props_with(..)`
 ```
 
-Call `props` or `props_using` in the registration closure, even when the props struct is empty.
+Call `props` or `props_with` in the registration closure, even when the props struct is empty.
 
 ### The component doesn't show for a guest
 

@@ -271,7 +271,7 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
     /// Whether an export may run over a queue batch whatever the list's size: the action is
     /// [`queued`](Self::queued), or offers a format that can't stream, such as XLSX. The panel needs
     /// database notifications to send the file's link then.
-    pub fn may_queue(&self) -> bool {
+    pub fn can_queue(&self) -> bool {
         self.is_queued || self.formats.iter().any(|format| !format.is_streamed())
     }
 
@@ -500,9 +500,9 @@ mod tests {
     fn a_queued_export_or_one_that_offers_xlsx_may_queue_whatever_its_size() {
         let table = Table::<Post>::new();
         let queued = ExportAction::<Post>::new().queued();
-        assert!(queued.may_queue() && prepare(&queued, &table, 1).is_queued());
+        assert!(queued.can_queue() && prepare(&queued, &table, 1).is_queued());
         let xlsx = ExportAction::<Post>::new().formats([ExportFormat::Csv, ExportFormat::Xlsx]);
-        assert!(xlsx.may_queue());
+        assert!(xlsx.can_queue());
         let workbook = xlsx.prepare(
             (xlsx.sheet(&table), ExportFormat::Xlsx),
             0,
@@ -512,7 +512,7 @@ mod tests {
         );
         assert!(workbook.is_always_queued());
         assert!(!prepare(&xlsx, &table, 0).is_queued(), "its CSV file streams");
-        assert!(!ExportAction::<Post>::new().may_queue());
+        assert!(!ExportAction::<Post>::new().can_queue());
     }
 
     #[test]

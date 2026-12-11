@@ -105,7 +105,7 @@ fn distinct(keys: &[String]) -> Vec<String> {
 ///     type Input = ();
 ///
 ///     fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {
-///         definition.icon(Icon::Send).requires_confirmation().visible_using(|post| !post.published)
+///         definition.icon(Icon::Send).requires_confirmation().visible_with(|post| !post.published)
 ///     }
 ///
 ///     async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
@@ -934,14 +934,14 @@ impl<R: ModelResource> BulkRecordAction<R> {
 
     /// Whether the action is a [`BulkCollectionAction`], whose `handle` takes every allowed record at
     /// once.
-    pub fn handles_all(&self) -> bool {
-        self.runner.handles_all()
+    pub fn is_all_records(&self) -> bool {
+        self.runner.is_all_records()
     }
 
     /// `run`, a queued run of the action, planned for it: in chunks of [`BULK_CHUNK`] keys, one job
     /// each, or for a [`BulkCollectionAction`], in one job, with the titles of its notification.
     pub fn plan(&self, run: QueuedRun) -> QueuedRun {
-        let chunk = match self.handles_all() {
+        let chunk = match self.is_all_records() {
             true => usize::MAX,
             false => BULK_CHUNK,
         };
@@ -1051,8 +1051,8 @@ impl<R: ModelResource> BulkRun<'_, R> {
 
     /// Whether the action is a [`BulkCollectionAction`], which [`run_all`](Self::run_all) runs on
     /// every allowed record at once rather than [`run`](Self::run) on each.
-    pub fn handles_all(&self) -> bool {
-        self.action.runner.handles_all()
+    pub fn is_all_records(&self) -> bool {
+        self.action.runner.is_all_records()
     }
 
     /// Whether the run writes every record or none, in one transaction (see
@@ -1063,7 +1063,7 @@ impl<R: ModelResource> BulkRun<'_, R> {
 
     /// The run with `versions`, the selected rows' versions as the list showed them, by route key,
     /// which an action that requires them compares with each locked record's.
-    pub fn with_versions(mut self, versions: BTreeMap<String, String>) -> Self {
+    pub fn versions(mut self, versions: BTreeMap<String, String>) -> Self {
         self.versions = versions;
         self
     }
@@ -1127,7 +1127,7 @@ trait BulkRunner<R: ModelResource>: Send + Sync {
         relationships: &'a Relationships<'a, R::User>,
     ) -> BoxFuture<'a, Box<dyn Any + Send + Sync>>;
 
-    fn handles_all(&self) -> bool;
+    fn is_all_records(&self) -> bool;
 
     fn run<'a>(
         &'a self,
@@ -1195,7 +1195,7 @@ impl<A: BulkAction<R>, R: ModelResource> BulkRunner<R> for Typed<A, R> {
         prepare(self.form.as_ref(), user, input, relationships)
     }
 
-    fn handles_all(&self) -> bool {
+    fn is_all_records(&self) -> bool {
         false
     }
 
@@ -1241,7 +1241,7 @@ impl<A: BulkCollectionAction<R>, R: ModelResource> BulkRunner<R> for Collected<A
         prepare(self.form.as_ref(), user, input, relationships)
     }
 
-    fn handles_all(&self) -> bool {
+    fn is_all_records(&self) -> bool {
         true
     }
 

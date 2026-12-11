@@ -84,7 +84,7 @@ The column supplies a sentence-case label, such as **Name** or **Placed at**. Th
 | [`required_on`](#required_on) | `Operation` | Requires a value on one page |
 | [`without_required_mark`](#without_required_mark) | | Drops the mark from a required field's label |
 | [`default`](#default) | a value of the column | The value a create page starts with |
-| [`default_using`](#default_using) | `Fn(&User) -> V` | The value a create page starts with, per user |
+| [`default_with`](#default_with) | `Fn(&User) -> V` | The value a create page starts with, per user |
 | [`hidden_on`](#hidden_on), [`visible_on`](#visible_on) | `Operation` | Leaves the field off a page, or off all pages but some |
 | [`disabled`](#disabled), [`disabled_on`](#disabled_on) | `Operation` for `disabled_on` | Shows the field disabled |
 | [`read_only`](#read_only) | | Shows the value without a way to change it |
@@ -101,8 +101,8 @@ Other shared options are grouped by task:
 |---|---|---|
 | Check the value | `unique`, `confirmed`, `required_if`, `rule`, `validation_message`, `live_validation`… | [Validate input](validation.md) |
 | Follow the form's values | `visible_when`, `hidden_when`, `required_when`, `disabled_when`, `dehydrated_when_hidden` | [Show, hide and disable fields](conditions.md) |
-| Decide who sees and changes it | `visible_to`, `editable_by` | [Control who sees and changes a field](field-authorization.md) |
-| Shape the value | `format_state_using`, `dehydrate_state_using`, `after_state_hydrated`, `mutate_dehydrated_state_using` | [Transform values on the way in and out](transforming-values.md) |
+| Decide who sees and changes it | `visible_for`, `editable_for` | [Control who sees and changes a field](field-authorization.md) |
+| Shape the value | `format_state_with`, `dehydrate_state_with`, `after_state_hydrated`, `mutate_dehydrated_state_with` | [Transform values on the way in and out](transforming-values.md) |
 | Run code as the user types | `after_state_updated`, `live`, `live_on_blur`, `live_debounced` | [React to input on the server](live-fields.md) |
 
 Field-specific methods belong to each component's reference, starting with [`TextInput`](text-input.md).
@@ -266,7 +266,7 @@ TextInput::new(Order::number)
 
 ### `after_label`
 
-`after_label` places a `Slot` between the label and hint. Text slots accept plain text or Markdown, `color` and `with_icon`; icon slots accept `color`. A character count belongs in `below_content`; passing it here panics during form construction and stops boot.
+`after_label` places a `Slot` between the label and hint. Text slots accept plain text or Markdown, `color` and `prefix_icon`; icon slots accept `color`. A character count belongs in `below_content`; passing it here panics during form construction and stops boot.
 
 ```rust,standalone_crate {preview="A Name input holding Aria Wireless Headphones with a gray globe icon and Public after its label."}
 # use app::*;
@@ -276,7 +276,7 @@ use halogen::{Color, Icon};
 fn form(form: Form<Product>) -> Form<Product> {
     form.components((TextInput::new(Product::name).after_label(
         Slot::text("Public")
-            .with_icon(Icon::Globe)
+            .prefix_icon(Icon::Globe)
             .color(Color::Gray),
     ),))
 }
@@ -363,7 +363,7 @@ a create could leave out `sku`, whose column the model requires: show the field 
 
 ### `default`
 
-`default` accepts a fixed value compatible with the column. Text inputs, textareas, selects, checkbox lists, radios, toggle buttons, toggles, checkboxes, date and time pickers, color pickers, hidden inputs, Markdown editors and code editors support it. All of these except `CodeEditor` also support `default_using`.
+`default` accepts a fixed value compatible with the column. Text inputs, textareas, selects, checkbox lists, radios, toggle buttons, toggles, checkboxes, date and time pickers, color pickers, hidden inputs, Markdown editors and code editors support it. All of these except `CodeEditor` also support `default_with`.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -381,9 +381,9 @@ A default rejected by runtime decoding stops boot; typed default methods reject 
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.default)
 
-### `default_using`
+### `default_with`
 
-`default_using` calculates a Create value from the panel user opening the form. The result must fit the column; `None` leaves a nullable field empty.
+`default_with` calculates a Create value from the panel user opening the form. The result must fit the column; `None` leaves a nullable field empty.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -391,19 +391,19 @@ use halogen::form::DateTimePicker;
 use laravel::time::Timestamp;
 use crate::models::{Order, User};
 # fn main() { let _ =
-DateTimePicker::new(Order::placed_at).default_using(|_: &User| laravel::now().timestamp())
+DateTimePicker::new(Order::placed_at).default_with(|_: &User| laravel::now().timestamp())
 # ; }
 ```
 
 A wrong user type or incompatible result causes a server error. Use server assignment rather than a browser-visible default for values users must not choose.
 
-[`default_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.default_using)
+[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.default_with)
 
 ## Hide and disable
 
 Page-hidden, disabled and read-only fields skip validation and writes. Edit retains their stored values. A Create default does not fill an excluded field; use model defaults, resource hooks or server assignments.
 
-Use [`visible_to`](field-authorization.md#show-a-field-to-some-users) for access restrictions and [`visible_when`](conditions.md#show-a-field-while-another-holds-a-value) for form-value expressions.
+Use [`visible_for`](field-authorization.md#show-a-field-to-some-users) for access restrictions and [`visible_when`](conditions.md#show-a-field-while-another-holds-a-value) for form-value expressions.
 
 ### `hidden_on`
 

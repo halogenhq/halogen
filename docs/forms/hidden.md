@@ -61,7 +61,7 @@ This form attributes an order to the user creating it. The request cannot choose
 | [`Hidden::new`](#hiddennew) | a column | A hidden input the browser sends |
 | [`Hidden::fill_on_create`](#hiddenfill_on_create) | a column, `Fn(&User) -> value` | A value the server sets on create |
 | [`default`](#default) | a value | The value a create writes |
-| [`default_using`](#default_using) | `Fn(&User) -> value` | The value a create page starts with, per user |
+| [`default_with`](#default_with) | `Fn(&User) -> value` | The value a create page starts with, per user |
 
 [Field options](field-basics.md) such as expressions and rules apply to hidden inputs. Labels and helper text have no visible control to accompany.
 
@@ -119,11 +119,11 @@ Hidden::new(Order::shipping_method).default(ShippingMethod::Pickup)
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Hidden.html#method.default)
 
-### `default_using`
+### `default_with`
 
 Computes the create default when the page opens. The browser receives this value and can change it. Use `fill_on_create` for assignments the user must not control. An invalid result causes a server error when the page opens.
 
-[`default_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Hidden.html#method.default_using)
+[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Hidden.html#method.default_with)
 
 ## Testing
 

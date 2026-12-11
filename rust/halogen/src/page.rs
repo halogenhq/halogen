@@ -220,7 +220,7 @@ pub trait Page: PanelPage {
     }
 
     /// The page's absolute URL, which follows the panel's path, for a link such as a sidebar item's
-    /// [`url_using`](crate::NavigationItem::url_using) or a notification's.
+    /// [`url_with`](crate::NavigationItem::url_with) or a notification's.
     ///
     /// # Errors
     ///
@@ -563,9 +563,9 @@ impl<U> PageOptions<U> {
     /// The badge of its sidebar item in this panel, for each user, in place of the page's own:
     ///
     /// ```ignore
-    /// page.navigation_badge_using(|user: &User| Box::pin(async move { Ok(Some(Badge::new(open_meetups(user).await?))) }))
+    /// page.navigation_badge_with(|user: &User| Box::pin(async move { Ok(Some(Badge::new(open_meetups(user).await?))) }))
     /// ```
-    pub fn navigation_badge_using<F>(mut self, badge: F) -> Self
+    pub fn navigation_badge_with<F>(mut self, badge: F) -> Self
     where
         F: for<'a> Fn(&'a U) -> BoxFuture<'a, Option<Badge>> + Send + Sync + 'static,
     {

@@ -222,11 +222,11 @@ The helper starts in Create. Add `.record(order.number)` for Edit. [Test forms](
 
 ### The hook runs but a field doesn't change
 
-Check `editable_by`, page disabling and read-only settings. The response includes changes only to fields the user can edit.
+Check `editable_for`, page disabling and read-only settings. The response includes changes only to fields the user can edit.
 
 ### `get` returns `None` for a field that has a value
 
-Check whether page restrictions or `visible_to` exclude it, or whether the supplied value decodes as its column type. An empty nullable field reads as `Some(None)`.
+Check whether page restrictions or `visible_for` exclude it, or whether the supplied value decodes as its column type. An empty nullable field reads as `Some(None)`.
 
 ## See also
 

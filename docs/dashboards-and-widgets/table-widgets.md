@@ -50,7 +50,7 @@ impl Widget for OrdersToPack {
 
 The widget includes the resource's search, sorting, tabs, filters and pagination. Header actions, toolbar actions and [saved views](../tables/saved-views.md) belong to the resource list. A table widget spans the full widget grid by default.
 
-The resource's `view_any` ability controls visibility alongside the widget's `can_view` rule. Every record comes from the resource's query scope for the user and tenant.
+The resource's `view_any` ability controls visibility alongside the widget's `visible_for` rule. Every record comes from the resource's query scope for the user and tenant.
 
 Search, sort, tabs, filters and pagination live under the widget's name in the page's query string. For example, `orders-to-pack[tab]=shipped&orders-to-pack[page]=2` selects the shipped tab's second page. Table controls reload only the widget's prop, keeping other widgets in place.
 
@@ -117,7 +117,7 @@ Narrow the resource model's query with a closure that takes and returns its buil
 # fn table() -> TableWidget<OrderResource> {
 // The large orders, which the team checks before they ship.
 TableWidget::<OrderResource>::new()
-    .query_using(|orders| orders.filter(Order::total.ge(Decimal::from(500))))
+    .query_with(|orders| orders.filter(Order::total.ge(Decimal::from(500))))
 # }
 # fn main() {}
 ```

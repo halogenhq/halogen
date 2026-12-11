@@ -4,7 +4,7 @@
 //!
 //! Every layout shows and hides the same way: on its pages and by its expressions, which the
 //! components it holds take on as well, so that a field it hides submits nothing, and to the users
-//! that its `visible_to` allows, so that a page leaves it out for anyone else and the server neither
+//! that its `visible_for` allows, so that a page leaves it out for anyone else and the server neither
 //! validates nor writes its fields.
 
 pub(super) mod ai_access;
@@ -105,11 +105,11 @@ impl<M: 'static> LayoutChild for dyn FormComponent<M> {
     }
 }
 
-/// Where a layout is shown: its pages and expressions, and the users that its `visible_to` allows.
+/// Where a layout is shown: its pages and expressions, and the users that its `visible_for` allows.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Shown {
     pub(crate) visibility: Visibility,
-    visible_to: Option<FieldAbility>,
+    visible_for: Option<FieldAbility>,
 }
 
 impl Shown {
@@ -124,16 +124,16 @@ impl Shown {
         );
     }
 
-    /// Whether `access`, a user's, leaves the layout out, because its `visible_to` denies them.
+    /// Whether `access`, a user's, leaves the layout out, because its `visible_for` denies them.
     fn is_denied(&self, access: &FieldAccess) -> bool {
-        self.visible_to
+        self.visible_for
             .as_ref()
             .is_some_and(|ability| access.is_denied(ability))
     }
 
-    /// The layout's `visible_to`, with the fields that it hides from a user it denies.
+    /// The layout's `visible_for`, with the fields that it hides from a user it denies.
     fn restriction<'a>(&'a self, fields: Vec<&'a Field>) -> Option<Restriction<'a>> {
-        self.visible_to.as_ref().map(|ability| Restriction { ability, fields })
+        self.visible_for.as_ref().map(|ability| Restriction { ability, fields })
     }
 }
 
@@ -153,7 +153,7 @@ trait Layout {
 }
 
 /// Gives a layout `$ty<C>` that implements [`Layout`] the modifiers that show and hide it:
-/// `hidden_on` in a form and an infolist, and `visible_when`, `hidden_when` and `visible_to` in a
+/// `hidden_on` in a form and an infolist, and `visible_when`, `hidden_when` and `visible_for` in a
 /// form.
 macro_rules! visibility {
     ($ty:ident, $what:literal) => {
@@ -201,14 +201,14 @@ macro_rules! visibility {
 
             #[doc = concat!("Shows the ", $what, " only to the users that `ability` allows, a `#[policy]` method")]
             /// without a record such as `UserPolicy::manage_api_tokens`, as a field's
-            /// [`visible_to`](crate::form::TextInput::visible_to) does. For any other user, the
+            /// [`visible_for`](crate::form::TextInput::visible_for) does. For any other user, the
             /// pages leave it out with its components, and the server neither validates nor writes
             /// its fields.
-            pub fn visible_to<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
+            pub fn visible_for<U, Mk>(mut self, ability: impl ::laravel::auth::Ability<U, (), Mk> + 'static) -> Self
             where
                 U: Send + Sync + 'static,
             {
-                $crate::form::layouts::Layout::shown(&mut self).visible_to =
+                $crate::form::layouts::Layout::shown(&mut self).visible_for =
                     Some($crate::form::field::FieldAbility::new(ability));
                 self
             }

@@ -108,7 +108,7 @@ impl<M> QueryFilter<M> {
     /// ```ignore
     /// QueryFilter::new("reading_time")
     ///     .schema(|form: Form<ReadingTime>| form.components((..)))
-    ///     .indicators_using(|input: &ReadingTime| match input.min {
+    ///     .indicators_with(|input: &ReadingTime| match input.min {
     ///         Some(min) => vec![Indicator::new(format!("At least {min} min")).removing(ReadingTime::min)],
     ///         None => Vec::new(),
     ///     })
@@ -118,7 +118,7 @@ impl<M> QueryFilter<M> {
     ///
     /// Before [`schema`](Self::schema), or on another input than the form's.
     #[track_caller]
-    pub fn indicators_using<I: Input + Sync>(
+    pub fn indicators_with<I: Input + Sync>(
         mut self,
         indicators: impl Fn(&I) -> Vec<Indicator> + Send + Sync + 'static,
     ) -> Self {

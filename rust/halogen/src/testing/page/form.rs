@@ -17,7 +17,7 @@ impl<R> AssertableHalogenPage<R> {
         self
     }
 
-    /// Assert that the resource's form has no field `name`, such as one that `visible_to` leaves out
+    /// Assert that the resource's form has no field `name`, such as one that `visible_for` leaves out
     /// for the user.
     #[track_caller]
     pub fn assert_form_field_does_not_exist(&self, name: &str) -> &Self {
@@ -30,7 +30,7 @@ impl<R> AssertableHalogenPage<R> {
     /// Assert that the page hides its form's field `name`: `hidden_on` hides it, or a layout around
     /// it, on the page's operation, or its `visible_when` or `hidden_when` does over the values that
     /// the page starts the form with, the record's or the fields' defaults. The field must be in the
-    /// form; one that `visible_to` leaves out isn't (see
+    /// form; one that `visible_for` leaves out isn't (see
     /// [`assert_form_field_does_not_exist`](Self::assert_form_field_does_not_exist)).
     #[track_caller]
     pub fn assert_form_field_hidden(&self, name: &str) -> &Self {
@@ -87,7 +87,7 @@ impl<R> AssertableHalogenPage<R> {
     }
 
     /// Assert that the page shows its form's field `name` read-only, as `read_only` does, or
-    /// `editable_by` for a user whom the policy doesn't let change it.
+    /// `editable_for` for a user whom the policy doesn't let change it.
     #[track_caller]
     pub fn assert_form_field_read_only(&self, name: &str) -> &Self {
         let read_only = self.form_field(name)["readOnly"] == true;
@@ -195,7 +195,7 @@ impl<'a> FormState<'a> {
                 .fields
                 .iter()
                 .filter(|field| {
-                    let (hidden, disabled) = conditions(field, &self.submitted);
+                    let (hidden, disabled) = expressions(field, &self.submitted);
                     hidden || disabled
                 })
                 .filter_map(|field| field["name"].as_str())
@@ -214,7 +214,7 @@ impl<'a> FormState<'a> {
         let mut shown = Vec::new();
         shown_components(self.components, self.operation, &mut shown);
         match shown.into_iter().find(|component| component["name"] == name) {
-            Some(component) => conditions(component, &self.submitted).0,
+            Some(component) => expressions(component, &self.submitted).0,
             None => true,
         }
     }
@@ -222,19 +222,19 @@ impl<'a> FormState<'a> {
     /// Whether the page shows the field `name` disabled.
     pub(super) fn is_disabled(&self, name: &str) -> bool {
         find_field(self.components, name)
-            .is_some_and(|field| is_disabled_on(field, self.operation) || conditions(field, &self.submitted).1)
+            .is_some_and(|field| is_disabled_on(field, self.operation) || expressions(field, &self.submitted).1)
             || self.unsettled.contains(name)
     }
 }
 
 /// Whether `component`'s expressions hide it, and whether they disable it, over `values`.
-fn conditions(component: &Value, values: &Map<String, Value>) -> (bool, bool) {
+fn expressions(component: &Value, values: &Map<String, Value>) -> (bool, bool) {
     let holds = |prop: &str| {
         component
             .get(prop)
             .map(|expr| match serde_json::from_value::<Expr>(expr.clone()) {
                 Ok(expr) => expr.evaluate(values),
-                Err(error) => panic!("the `{prop}` of `{}` isn't a condition: {error}", component["name"]),
+                Err(error) => panic!("the `{prop}` of `{}` isn't an expression: {error}", component["name"]),
             })
     };
     (

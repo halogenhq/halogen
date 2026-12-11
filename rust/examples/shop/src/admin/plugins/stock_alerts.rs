@@ -36,15 +36,15 @@ impl Plugin<User> for StockAlerts {
     fn register(&self, panel: Panel<User>, config: &StockAlertsConfig) -> Panel<User> {
         let threshold = config.threshold;
         panel
-            .render_hook_using::<StockAlertsNotice>(RenderHook::SidebarNavEnd, |hook| {
-                hook.props_using(move |_admin: User| async move {
+            .render_hook_with::<StockAlertsNotice>(RenderHook::SidebarNavEnd, |hook| {
+                hook.props_with(move |_admin: User| async move {
                     Ok(StockAlertsNoticeProps {
                         count: low_on_stock(threshold).count().await?,
                         threshold,
                         url: laravel::url::route(download, ())?,
                     })
                 })
-                .visible_to(ProductPolicy::create)
+                .visible_for(ProductPolicy::create)
             })
             .authenticated_routes(|route| {
                 route.get("/stock-alerts/low-stock", download);

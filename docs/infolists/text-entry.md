@@ -743,7 +743,7 @@ TextEntry::computed("margin", |product: &Product| {
 })
 .money("USD")
 .placeholder("No cost set")
-.visible_to(ProductPolicy::view_cost)
+.visible_for(ProductPolicy::view_cost)
 # ,)) }
 # fn main() {}
 ```

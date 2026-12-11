@@ -427,7 +427,7 @@ OrderResource can't apply `Tab::query("pending")`: add a `#[tab("pending")]` met
 OrderResource's `#[tab("pending")]` method applies nothing: add `Tab::query("pending")` to `table()`
 ```
 
-The declaration and the method it names don't match. Pair `Tab::query` with `#[tab]`, `Sort::using` with `#[sort]`, `Table::search_using` with `#[search]`, `TernaryFilter::query` with `#[ternary]` and `QueryFilter::new` with `#[filter]`. Remove a method nothing names, or add its declaration. An unused filter method reports "applies no filter".
+The declaration and the method it names don't match. Pair `Tab::query` with `#[tab]`, `Sort::named` with `#[sort]`, `Table::search_by` with `#[search]`, `TernaryFilter::query` with `#[ternary]` and `QueryFilter::new` with `#[filter]`. Remove a method nothing names, or add its declaration. An unused filter method reports "applies no filter".
 
 ### A relation hidden from the macro
 
@@ -552,10 +552,10 @@ The group's column holds NULL, which a cursor can't order by. Group by a non-nul
 ### A cursor sort through a method
 
 ```text
-OrderResource can't sort by `by_total`: a cursor-paginated table can't sort through a method. Remove `Sort::using("by_total", ..)` or `cursor_paginate()`
+OrderResource can't sort by `by_total`: a cursor-paginated table can't sort through a method. Remove `Sort::named("by_total", ..)` or `cursor_paginate()`
 ```
 
-A method's sort can't become a cursor. Replace `Sort::using(..)` with a column's sort, or use numbered pagination.
+A method's sort can't become a cursor. Replace `Sort::named(..)` with a column's sort, or use numbered pagination.
 
 ### A cursor sort by a count
 
@@ -600,10 +600,10 @@ A browser table doesn't group records. Remove `.groups(..)` or `.client_side()`.
 ### Client-side search through a method
 
 ```text
-ProductResource can't search through `by_sku` in the browser: remove `search_using("by_sku")` or `client_side()`
+ProductResource can't search through `by_sku` in the browser: remove `search_by("by_sku")` or `client_side()`
 ```
 
-The browser can't call the server's method. Remove `.search_using(..)` or `.client_side()`.
+The browser can't call the server's method. Remove `.search_by(..)` or `.client_side()`.
 
 ### Client-side search of an absent column
 
@@ -624,10 +624,10 @@ The browser searches with its own contains match. Remove `.search_mode(..)`, or 
 ### A search mode that goes unused
 
 ```text
-ProductResource searches through `by_sku`, which leaves its search mode unused: remove `search_using("by_sku")` or `search_mode(SearchMode::FullText)`
+ProductResource searches through `by_sku`, which leaves its search mode unused: remove `search_by("by_sku")` or `search_mode(SearchMode::FullText)`
 ```
 
-A named search method takes the place of the mode. Keep `.search_using(..)` or `.search_mode(..)`; see [Search a table](../tables/search.md).
+A named search method takes the place of the mode. Keep `.search_by(..)` or `.search_mode(..)`; see [Search a table](../tables/search.md).
 
 ### A trashed filter without soft deletes
 

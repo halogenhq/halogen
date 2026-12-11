@@ -74,7 +74,7 @@ Read exposure alone refuses `POST`. MCP exposure and API exposure are independen
 
 ## Define a stable representation
 
-By default, record reads use the View page's projection and lists use the table's. `visible_to` and `without_fields` narrow both. To give consumers a shape independent of table changes, supply a representation implementing `Serialize + JsonSchema`, built from the record.
+By default, record reads use the View page's projection and lists use the table's. `visible_for` and `without_fields` narrow both. To give consumers a shape independent of table changes, supply a representation implementing `Serialize + JsonSchema`, built from the record.
 
 For example, define `ProductFeedItem` with the SKU, name, price and stock availability, then select it in `ProductResource::api`:
 

@@ -68,7 +68,7 @@ impl<M: 'static> RecordModal<M> {
     }
 
     /// The heading, description and content's entries that the modal shows `user` of `record`, whose
-    /// `attributes` are the record as its model serializes it. An entry that its `visible_to` or
+    /// `attributes` are the record as its model serializes it. An entry that its `visible_for` or
     /// `visible` hides sends no value.
     pub(super) async fn apply<U: Send + Sync + 'static>(
         &self,
@@ -110,13 +110,13 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
 
     /// The modal's heading on each record, such as `|comment| format!("Approve {}'s comment?",
     /// comment.author_name)`, in place of [`modal_heading`](Self::modal_heading).
-    pub fn modal_heading_using(mut self, heading: impl Fn(&M) -> String + Send + Sync + 'static) -> Self {
+    pub fn modal_heading_with(mut self, heading: impl Fn(&M) -> String + Send + Sync + 'static) -> Self {
         self.record_modal.heading = Some(Box::new(heading));
         self
     }
 
     /// The text under the modal's heading, such as what the action changes. Unless this or
-    /// [`modal_description_using`](Self::modal_description_using) sets it, a confirmation, which has no
+    /// [`modal_description_with`](Self::modal_description_with) sets it, a confirmation, which has no
     /// fields, content or footer actions, asks whether to go on, and any other modal has none.
     pub fn modal_description(mut self, description: impl Into<String>) -> Self {
         self.modal.description = Some(description.into());
@@ -125,7 +125,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
 
     /// The text under the modal's heading on each record, in place of
     /// [`modal_description`](Self::modal_description).
-    pub fn modal_description_using(mut self, description: impl Fn(&M) -> String + Send + Sync + 'static) -> Self {
+    pub fn modal_description_with(mut self, description: impl Fn(&M) -> String + Send + Sync + 'static) -> Self {
         self.record_modal.description = Some(Box::new(description));
         self
     }
@@ -283,8 +283,8 @@ mod tests {
     #[test]
     fn a_record_modal_words_and_shows_each_record() {
         let definition = ActionDefinition::<Post, ()>::new()
-            .modal_heading_using(|_| "Publish it?".into())
-            .modal_description_using(|_| "It goes live.".into())
+            .modal_heading_with(|_| "Publish it?".into())
+            .modal_description_with(|_| "It goes live.".into())
             .content(Infolist::new().components((TextEntry::new(Post::TITLE),)));
         assert!(definition.record_modal.is_set());
         assert_eq!(

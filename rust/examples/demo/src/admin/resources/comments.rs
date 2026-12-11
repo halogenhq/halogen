@@ -84,7 +84,7 @@ impl CommentResource {
                 TextColumn::new(Comment::author_name)
                     .label("Author")
                     .searchable()
-                    .description_using(|comment: &Comment| comment.author_email.clone())
+                    .description_with(|comment: &Comment| comment.author_email.clone())
                     .card_title(),
                 TextColumn::new(Comment::body)
                     .searchable()
@@ -141,7 +141,7 @@ impl CommentResource {
             .infinite_scroll()
             .max_selectable_records(500)
             .record_click(RecordClick::Select)
-            .record_color_using(|comment: &Comment| (comment.status == CommentStatus::Spam).then_some(Color::Danger))
+            .record_color_with(|comment: &Comment| (comment.status == CommentStatus::Spam).then_some(Color::Danger))
             .expand(Infolist::new().components((TextEntry::new(Comment::body).label("Comment"),)))
             .expand_single()
             .density(TableDensity::Comfortable)

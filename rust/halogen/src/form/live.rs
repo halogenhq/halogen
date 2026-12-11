@@ -75,8 +75,8 @@ macro_rules! modifiers {
             /// The field sends the state as its value changes, unless
             /// [`live_on_blur`](Self::live_on_blur) or [`live_debounced`](Self::live_debounced)
             /// says otherwise. The request is authorized as a save of the page is: the policy's
-            /// `create`, or its `update` of the record, and the fields' `visible_to` and
-            /// `editable_by`. `hook` reads only the fields that the user may see, and sets only
+            /// `create`, or its `update` of the record, and the fields' `visible_for` and
+            /// `editable_for`. `hook` reads only the fields that the user may see, and sets only
             /// those that they may change. A user of another type than `hook` takes is a server error.
             pub fn after_state_updated<U, F>(mut self, hook: F) -> Self
             where

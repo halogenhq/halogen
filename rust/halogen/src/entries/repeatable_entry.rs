@@ -370,7 +370,7 @@ mod tests {
 
     fn comments() -> RepeatableEntry<Post, Comment> {
         RepeatableEntry::relationship(Post::comments).schema((
-            TextEntry::computed("votes", |_: &Comment| 2).url_using(|_: &Comment| "/comments/1".to_owned()),
+            TextEntry::computed("votes", |_: &Comment| 2).url_with(|_: &Comment| "/comments/1".to_owned()),
             Section::new("More").schema((TextEntry::computed("hidden", |_: &Comment| 1).hidden_on(Operation::View),)),
         ))
     }

@@ -54,7 +54,7 @@ pub fn panel() -> Panel<User, Warehouse> {
         .path("/warehouse")
         .renderer::<React>()
         .top_navigation()
-        .home_url_using(|_user: &User| {
+        .home_url_with(|_user: &User| {
             OrderResource::url_in::<Warehouse>(ResourcePage::Index)
         })
         .resource::<OrderResource>()
@@ -71,7 +71,7 @@ The warehouse mounts at `/warehouse` and reuses the orders and customers [resour
 `.id::<Warehouse>()` comes right after `Panel::new`, but its plugins came before it, bound to the panel `admin`: call `.id` first
 ```
 
-The example's [top navigation](navigation.md) suits the smaller panel. `home_url_using` sends its root and brand link to Orders. Reusing the resource doesn't narrow the list to open orders; express that requirement in its query. Registering Customers makes its scoped, authorized records available to the order form.
+The example's [top navigation](navigation.md) suits the smaller panel. `home_url_with` sends its root and brand link to Orders. Reusing the resource doesn't narrow the list to open orders; express that requirement in its query. Registering Customers makes its scoped, authorized records available to the order form.
 
 ## Generate a panel
 
@@ -109,7 +109,7 @@ pub fn panel() -> Panel<User> {
         .renderer::<React>()
         .navigation_item(
             NavigationItem::new("Packing table")
-                .url_using(|_user: &User| {
+                .url_with(|_user: &User| {
                     OrderResource::url_in::<Warehouse>(ResourcePage::Index)
                 })
                 .icon(Icon::Package)
@@ -168,7 +168,7 @@ Register the same schema or [custom page](custom-pages.md) type in each panel. `
 | `navigation_group` | `&'static (dyn HasLabel + Sync)` | Assign a group |
 | `without_navigation_group` | No argument | Clear the page's group |
 | `navigation_sort` | `i32` | Item order |
-| `navigation_badge_using` | `for<'a> Fn(&'a User) -> BoxFuture<'a, Option<Badge>>` | Replace the badge resolver |
+| `navigation_badge_with` | `for<'a> Fn(&'a User) -> BoxFuture<'a, Option<Badge>>` | Replace the badge resolver |
 
 Here `BoxFuture` is `halogen::resource::BoxFuture`, whose output includes `laravel::Result`. Badge closures return `Ok(Some(badge))` or `Ok(None)`.
 

@@ -63,7 +63,7 @@ The pricing grid uses one column below 28 rem and three from that container widt
 | [`schema`](#schema) | components | Sets its components |
 | [`column_span`](#column_span), [`column_start`](#column_start), [`column_order`](#column_order) | `Responsive` | Its place in its parent's grid |
 | [`inline_label`](#inline_label) | | Sets its fields' labels beside their inputs |
-| `hidden_on`, `visible_when`, `hidden_when`, `visible_to` | | Shows and hides it as a [section](section-and-fieldset.md#visibility) does |
+| `hidden_on`, `visible_when`, `hidden_when`, `visible_for` | | Shows and hides it as a [section](section-and-fieldset.md#visibility) does |
 
 `Flex` controls:
 
@@ -72,7 +72,7 @@ The pricing grid uses one column below 28 rem and three from that container widt
 | [`from`](#from) | `ContainerSize` | The size from which the row forms |
 | `schema` | components | Sets its components |
 | `column_span`, `column_start`, `column_order` | `Responsive` | Its place in its parent's grid, as a [`Grid`'s](#column_span) |
-| `hidden_on`, `visible_when`, `hidden_when`, `visible_to` | | Shows and hides it as a [section](section-and-fieldset.md#visibility) does |
+| `hidden_on`, `visible_when`, `hidden_when`, `visible_for` | | Shows and hides it as a [section](section-and-fieldset.md#visibility) does |
 
 ## Container sizes
 

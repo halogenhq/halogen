@@ -237,7 +237,7 @@ impl ImageResource {
         table
             .columns((
                 TextColumn::new(Image::name).sortable(),
-                TextColumn::new(Image::size).visible_when(ImagePolicy::view_size),
+                TextColumn::new(Image::size).visible_for(ImagePolicy::view_size),
             ))
             .paginated([2])
     }

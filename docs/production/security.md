@@ -26,11 +26,11 @@ Panel pages ask search engines for `noindex, nofollow`.
 
 ## What a request may reach
 
-Resource policies authorize lists, creates, edits, saves and deletes. The resource macro calls the required methods by name, so missing methods fail compilation. Actions require `authorize`; bulk actions check each record. Dashboards and custom pages use `authorize`, schema pages use their policies, and widgets use `can_view`.
+Resource policies authorize lists, creates, edits, saves and deletes. The resource macro calls the required methods by name, so missing methods fail compilation. Actions require `authorize`; bulk actions check each record. Dashboards and custom pages use `authorize`, schema pages use their policies, and widgets use `visible_for`.
 
 Every resource operation reads through its [query scope](../resources/scoping.md), including searches, exports, actions and writes. A record outside that scope answers `404`. Relationship controls use the related resource's scope. A relationship whose model has no resource in the panel fails the boot check.
 
-Field access applies on both sides of a form. `visible_to` and `editable_by` determine which fields the user sees or can edit; saves neither validate nor write fields the user can't change.
+Field access applies on both sides of a form. `visible_for` and `editable_for` determine which fields the user sees or can edit; saves neither validate nor write fields the user can't change.
 
 With [multi-tenancy](../panels/tenancy.md), missing tenants and tenants the user can't access both answer `404`. Tenant conditions precede the resource's query hook, and creates set ownership on the server. Each tenant resource must declare ownership or explicitly select shared scope.
 

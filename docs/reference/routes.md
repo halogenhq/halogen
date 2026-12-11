@@ -22,7 +22,7 @@ Browser routes use Halogen's own stack. Assets, readiness probes, CSP reports an
 | Compression | Brotli or gzip, as the browser accepts |
 | `EncryptCookies` | Encrypts the panel's cookies, apart from the theme's, the color scheme's and the sidebar's, which the browser writes |
 | `StartSession` | The session |
-| `SetLocale` | The request's locale, from `Panel::locale` or `locale_using` |
+| `SetLocale` | The request's locale, from `Panel::locale` or `locale_with` |
 | `HandleAppearance` | The light, dark or system theme |
 | `HandleInertiaRequests` | The shared props, the asset version and the `noindex, nofollow` head |
 | `PageExpired` | A toast, rather than an error page, for an expired CSRF token |

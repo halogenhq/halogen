@@ -54,7 +54,7 @@ pub(crate) struct RegisteredHook<U> {
     /// Who sees it, or every user the hook shows to.
     pub(crate) visible: Option<BoxAbility<U>>,
     /// Its props for the user, when each visit computes them.
-    pub(crate) props_using: Option<BoxHookProps<U>>,
+    pub(crate) props_with: Option<BoxHookProps<U>>,
 }
 
 impl<U> Clone for RegisteredHook<U> {
@@ -63,13 +63,13 @@ impl<U> Clone for RegisteredHook<U> {
             item: self.item.clone(),
             resources: self.resources.clone(),
             visible: self.visible.clone(),
-            props_using: self.props_using.clone(),
+            props_with: self.props_with.clone(),
         }
     }
 }
 
 /// How a component renders in a hook, which
-/// [`Panel::render_hook_using`](crate::Panel::render_hook_using) configures: its props, set
+/// [`Panel::render_hook_with`](crate::Panel::render_hook_with) configures: its props, set
 /// once or computed per visit, who sees it, and the resources and pages it renders on.
 pub struct HookRegistration<U, C: HookComponent> {
     hook: RegisteredHook<U>,
@@ -92,7 +92,7 @@ impl<U: Send + Sync + 'static, C: HookComponent> HookRegistration<U, C> {
                 },
                 resources: Vec::new(),
                 visible: None,
-                props_using: None,
+                props_with: None,
             },
             has_props: false,
             problems: Vec::new(),
@@ -109,7 +109,7 @@ impl<U: Send + Sync + 'static, C: HookComponent> HookRegistration<U, C> {
                 .problems
                 .push(format!("its props don't serialize to JSON: {error}")),
         }
-        self.hook.props_using = None;
+        self.hook.props_with = None;
         self.has_props = true;
         self
     }
@@ -118,19 +118,19 @@ impl<U: Send + Sync + 'static, C: HookComponent> HookRegistration<U, C> {
     /// a page that shows the component asks for them, such as a count of the user's records:
     ///
     /// ```ignore
-    /// .props_using(|user: User| async move {
+    /// .props_with(|user: User| async move {
     ///     Ok(BrokenLinksProps { count: broken_links(&user).await? })
     /// })
     /// ```
     ///
     /// Guests never see a component whose props come from the user.
-    pub fn props_using<F, Fut>(mut self, props: F) -> Self
+    pub fn props_with<F, Fut>(mut self, props: F) -> Self
     where
         F: Fn(U) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = laravel::Result<C::Props>> + Send + 'static,
     {
         let props = Arc::new(props);
-        self.hook.props_using = Some(Arc::new(move |user| {
+        self.hook.props_with = Some(Arc::new(move |user| {
             let props = Arc::clone(&props);
             Box::pin(async move { Ok(serde_json::to_value(props(user).await?)?) })
         }));
@@ -141,7 +141,7 @@ impl<U: Send + Sync + 'static, C: HookComponent> HookRegistration<U, C> {
 
     /// Shows the component only to the users whom `ability`, a policy method without a record such
     /// as `RedirectPolicy::create`, allows. Guests never see it.
-    pub fn visible_to<F, M>(mut self, ability: F) -> Self
+    pub fn visible_for<F, M>(mut self, ability: F) -> Self
     where
         F: Ability<U, (), M> + 'static,
         M: 'static,
@@ -175,17 +175,17 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// The panel fails to boot when `C`'s `COMPONENT` is empty or `props` doesn't serialize to JSON,
     /// and, for a plugin's hook, when none of the plugin's asset modules lists the component.
     pub fn render_hook<C: HookComponent>(self, hook: RenderHook, props: C::Props) -> Self {
-        self.render_hook_using::<C>(hook, |registration| registration.props(props))
+        self.render_hook_with::<C>(hook, |registration| registration.props(props))
     }
 
     /// Renders the component `C` in `hook` as `configure` sets it up: its props, set once with
     /// [`props`](HookRegistration::props) or computed for the user on each visit with
-    /// [`props_using`](HookRegistration::props_using), who sees it, with
-    /// [`visible_to`](HookRegistration::visible_to), and the resources and pages it renders on, with
+    /// [`props_with`](HookRegistration::props_with), who sees it, with
+    /// [`visible_for`](HookRegistration::visible_for), and the resources and pages it renders on, with
     /// [`resource`](HookRegistration::resource) and [`pages`](HookRegistration::pages):
     ///
     /// ```ignore
-    /// panel.render_hook_using::<RedirectsBanner>(RenderHook::PageHeaderHeadingAfter, |hook| {
+    /// panel.render_hook_with::<RedirectsBanner>(RenderHook::PageHeaderHeadingAfter, |hook| {
     ///     hook.props(RedirectsBannerProps { post_path: "/posts/".into() })
     ///         .resource::<PostResource>()
     ///         .pages([PageComponent::ResourcesEdit])
@@ -194,7 +194,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// The panel fails to boot as for [`render_hook`](Self::render_hook), and when the component has
     /// no props.
-    pub fn render_hook_using<C: HookComponent>(
+    pub fn render_hook_with<C: HookComponent>(
         mut self,
         hook: RenderHook,
         configure: impl FnOnce(HookRegistration<U, C>) -> HookRegistration<U, C>,
@@ -211,13 +211,13 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         }
         if !registration.has_props {
             self.checks.problem(format!(
-                "the {owner}'s `{}` has no props: give them with `props(..)` or `props_using(..)`",
+                "the {owner}'s `{}` has no props: give them with `props(..)` or `props_with(..)`",
                 C::COMPONENT
             ));
         }
         self.checks.component(owner, C::COMPONENT);
         let mut registered = registration.hook;
-        if registered.props_using.is_some() {
+        if registered.props_with.is_some() {
             registered.item.props_key = Some(self.render_hooks.len().to_string());
         }
         self.render_hooks.push(registered);
@@ -256,7 +256,7 @@ pub(crate) async fn props<U: Clone + Send + Sync + 'static>(
 ) -> laravel::Result<BTreeMap<String, Value>> {
     let mut props = BTreeMap::new();
     for hook in hooks {
-        let (Some(key), Some(compute)) = (&hook.item.props_key, &hook.props_using) else {
+        let (Some(key), Some(compute)) = (&hook.item.props_key, &hook.props_with) else {
             continue;
         };
         if is_shown(hook, Some(user)).await? {
@@ -268,13 +268,13 @@ pub(crate) async fn props<U: Clone + Send + Sync + 'static>(
 
 /// Whether any of the hooks computes its props on each visit, which the page then asks for.
 pub(crate) fn has_lazy_props<U>(hooks: &[RegisteredHook<U>]) -> bool {
-    hooks.iter().any(|hook| hook.props_using.is_some())
+    hooks.iter().any(|hook| hook.props_with.is_some())
 }
 
 /// Whether `hook` renders for `member`, or for a guest without one.
 async fn is_shown<U: Send + Sync + 'static>(hook: &RegisteredHook<U>, member: Option<&U>) -> laravel::Result<bool> {
     let Some(user) = member else {
-        return Ok(hook.visible.is_none() && hook.props_using.is_none() && shows_to_guests(hook.item.hook));
+        return Ok(hook.visible.is_none() && hook.props_with.is_none() && shows_to_guests(hook.item.hook));
     };
     match &hook.visible {
         Some(ability) => Ok(ability.check(user).await?.allowed()),
@@ -323,7 +323,7 @@ mod tests {
             },
             resources: Vec::new(),
             visible: None,
-            props_using: None,
+            props_with: None,
         }
     }
 
@@ -379,7 +379,7 @@ mod tests {
     fn props_computed_per_visit_are_keyed_and_hidden_from_guests() {
         let mut lazy = hook(RenderHook::SidebarNavEnd);
         lazy.item.props_key = Some("0".into());
-        lazy.props_using = Some(Arc::new(|()| Box::pin(async { Ok(json!({ "count": 3 })) })));
+        lazy.props_with = Some(Arc::new(|()| Box::pin(async { Ok(json!({ "count": 3 })) })));
         let hooks = [lazy, hook(RenderHook::BodyEnd)];
         assert!(has_lazy_props(&hooks));
         assert_eq!(

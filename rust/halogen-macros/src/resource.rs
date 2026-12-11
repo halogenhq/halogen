@@ -260,7 +260,7 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
         labels: &labels,
         database_transactions: &transactions.database,
         navigation_icon: &navigation.icon,
-        delete_using: lifecycle.delete_using.as_ref(),
+        replaced_delete: lifecycle.replaced_delete.as_ref(),
     };
     let mode = match &manager {
         None => resource_mode(&args, &context, &narrow),
@@ -306,7 +306,7 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
         title_column: &title_column,
         filter_relationship_options: &filters.options,
         capabilities: &capabilities.methods,
-        create_action_using: &saving.create_action_using,
+        create_action_write: &saving.create_action_write,
         page_methods: &page_methods(declaration, &title_column),
     };
     let check_version = version.check(
@@ -540,9 +540,9 @@ pub(crate) struct Context<'a> {
     /// Whether the writes run in a transaction: the panel's setting, or the resource's own.
     pub database_transactions: &'a TokenStream,
     pub navigation_icon: &'a TokenStream,
-    /// The resource's `delete_using`, called with `record` and `user`, which deletes in place of the
+    /// The resource's `delete_record`, called with `record` and `user`, which deletes in place of the
     /// model.
-    pub delete_using: Option<&'a TokenStream>,
+    pub replaced_delete: Option<&'a TokenStream>,
 }
 
 /// Parses `args` and `block` as `#[halogen::resource(args)]` does, and runs `test` on what it

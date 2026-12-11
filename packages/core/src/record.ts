@@ -36,7 +36,7 @@ export function recordTitle(resource: Resource, record: ResourceRecord) {
 }
 
 /**
- * The key of a list's row under which it carries what its columns' closures, such as `TextColumn::tooltip_using`, give
+ * The key of a list's row under which it carries what its columns' closures, such as `TextColumn::tooltip_with`, give
  * its cells, by column name: the server's `CELL_STATES`.
  */
 export const CELL_STATES = '$cells';

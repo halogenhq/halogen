@@ -149,7 +149,7 @@ pub(super) fn soft_deleting(
             }
         },
         resource_methods: quote! {
-            fn soft_deletes(&self) -> bool {
+            fn has_soft_deletes(&self) -> bool {
                 true
             }
 

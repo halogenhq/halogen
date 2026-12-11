@@ -61,7 +61,7 @@ fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
     let open_customer =
         UrlAction::new("Open customer")
             .icon(Icon::User)
-            .url_using(|order: &Order| {
+            .url_with(|order: &Order| {
                 CustomerResource::url(ResourcePage::Edit(&order.customer_id)).ok()
             });
 
@@ -344,7 +344,7 @@ After the compiler checks trait membership, the boot check verifies placements i
 - record actions without a record, or resource actions in rows;
 - exports or imports outside list headers and toolbars, without their configuration, or configured but displayed nowhere;
 - duplicate names within a placement, including reserved built-in names;
-- cycles between modal field conditions;
+- cycles between modal field expressions;
 - conflicting or unsupported [key bindings](key-bindings.md#what-the-boot-check-refuses);
 - `ImpersonateAction` without panel [impersonation](../users-and-access/impersonation.md);
 - queued actions without database notifications.

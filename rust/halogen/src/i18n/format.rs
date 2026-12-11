@@ -5,7 +5,7 @@ const FORMATTING_LOCALE: &str = "halogen.formatting_locale";
 /// The BCP 47 locale that the current panel request writes its numbers, amounts of money and dates
 /// in, such as `vi` or `en-GB`: the one that
 /// [`Panel::formatting_locale`](crate::Panel::formatting_locale) or
-/// [`Panel::formatting_locale_using`](crate::Panel::formatting_locale_using) chose, or else the
+/// [`Panel::formatting_locale_with`](crate::Panel::formatting_locale_with) chose, or else the
 /// request's locale, whose messages the page shows. Outside a panel's request, as in a console
 /// command, it is `en`.
 ///

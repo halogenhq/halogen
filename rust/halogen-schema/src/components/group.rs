@@ -37,7 +37,7 @@ pub struct Group {
 builtin!(Group);
 
 /// Where a component that writes nothing itself, such as a layout, is shown: the pages that hide
-/// it, and the conditions over the form's values that show or hide it. Its fields carry them too, so
+/// it, and the expressions over the form's values that show or hide it. Its fields carry them too, so
 /// that a field it hides submits nothing. A layout whose every component hides hides too.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -45,10 +45,10 @@ pub struct Visibility {
     /// The pages that leave the layout out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hidden_on: Vec<Operation>,
-    /// Shows the component only while the condition holds.
+    /// Shows the component only while the expression holds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visible_when: Option<Expr>,
-    /// Hides the component while the condition holds.
+    /// Hides the component while the expression holds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hidden_when: Option<Expr>,
 }

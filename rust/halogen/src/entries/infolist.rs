@@ -74,14 +74,14 @@ impl<M: 'static> LayoutChild for dyn InfolistComponent<M> {
 /// ```ignore
 /// Infolist::new().components((
 ///     TextEntry::new(Post::title),
-///     TextEntry::new(Post::fee).money("VND").visible_to(PostPolicy::view_fee),
+///     TextEntry::new(Post::fee).money("VND").visible_for(PostPolicy::view_fee),
 ///     Section::new("Activity").lazy().schema((TextEntry::computed("comments", |post: &Post| post.comment_count()),)),
 /// ))
 /// ```
 ///
 /// The page receives the states of its entries with the record, except a lazy section's, which it
 /// loads once the section shows (see [`Section::lazy`](crate::form::Section::lazy)). An entry that
-/// its `visible_to` or `visible` hides from the user or the record is left out of both the page's
+/// its `visible_for` or `visible` hides from the user or the record is left out of both the page's
 /// infolist and its states (see [`InfolistAccess`]).
 ///
 /// A relationship entry, as in `TextEntry::relationship(Post::user, User::name)`, shows a relation
@@ -94,7 +94,7 @@ pub struct Infolist<M> {
 }
 
 /// What one user may see of an infolist, on one record or on every record, as
-/// [`Infolist::access`] and [`Infolist::access_on`] find it: the entries that their `visible_to`
+/// [`Infolist::access`] and [`Infolist::access_on`] find it: the entries that their `visible_for`
 /// and `visible` hide, and on a record, its entries' suffix actions with their states.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct InfolistAccess {
@@ -174,7 +174,7 @@ impl<M: 'static> Infolist<M> {
     }
 
     /// What `user`, or a guest when `user` is `None`, may see of the infolist on every record, as the
-    /// pages without a record receive it: the entries that their `visible_to` hides. A `visible`
+    /// pages without a record receive it: the entries that their `visible_for` hides. A `visible`
     /// closure needs a record, so this leaves its entry in.
     ///
     /// # Errors
@@ -184,7 +184,7 @@ impl<M: 'static> Infolist<M> {
         let user = user.map(|user| -> &(dyn Any + Send + Sync) { user });
         let mut access = InfolistAccess::default();
         for shown in self.all_entries() {
-            if !shown.entry.is_visible_to(user).await? {
+            if !shown.entry.is_visible_for(user).await? {
                 access.hidden.push(shown.entry.name());
             }
         }
@@ -192,7 +192,7 @@ impl<M: 'static> Infolist<M> {
     }
 
     /// What `user`, or a guest when `user` is `None`, may see of the infolist on `record`: the entries
-    /// that their `visible_to` or `visible` hide, without the suffix actions of the others, as an
+    /// that their `visible_for` or `visible` hide, without the suffix actions of the others, as an
     /// action's modal, a lazy section and a guest's View page receive it.
     ///
     /// # Errors
@@ -212,7 +212,7 @@ impl<M: 'static> Infolist<M> {
         Ok(access)
     }
 
-    /// What `user` may see of the infolist on `record`: the entries that their `visible_to` or
+    /// What `user` may see of the infolist on `record`: the entries that their `visible_for` or
     /// `visible` hide, and the suffix actions of the others, as `record` offers them to the user. An
     /// entry's [`suffix_action`](super::TextEntry::suffix_action) is the action of its name among
     /// `actions`, the places of the resource's record actions, such as its rows' and its View
@@ -429,7 +429,7 @@ mod tests {
 
     fn infolist() -> Infolist<Post> {
         Infolist::new().columns(3).components((
-            TextEntry::new(Post::TITLE).url_using(|_: &Post| "/blog/hello".to_owned()),
+            TextEntry::new(Post::TITLE).url_with(|_: &Post| "/blog/hello".to_owned()),
             TextEntry::computed("secret", |_: &Post| "hush").hidden_on(Operation::View),
             Grid::new().schema((TextEntry::new(Post::VIEWS),)),
             Group::new()
@@ -460,8 +460,8 @@ mod tests {
             true
         }
         let infolist = Infolist::new().components((
-            TextEntry::new(Post::TITLE).visible_to(anyone),
-            TextEntry::new(Post::VIEWS).visible_to(staff),
+            TextEntry::new(Post::TITLE).visible_for(anyone),
+            TextEntry::new(Post::VIEWS).visible_for(staff),
         ));
         let guest = ready(infolist.access_to(None::<&Reader>, &Post)).unwrap();
         assert!(!guest.is_hidden("title") && guest.is_hidden("views"));

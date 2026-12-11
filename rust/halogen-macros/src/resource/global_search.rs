@@ -137,8 +137,8 @@ pub(super) fn global_search(
         .map(|limit| quote!(.results_limit(#limit)));
     let sort = global.sort.as_ref().map(|sort| quote!(.sort(#sort)));
     let split = global.split_terms.map(|split| match split {
-        true => quote!(.split_terms()),
-        false => quote!(.without_split_terms()),
+        true => quote!(.split_search_terms()),
+        false => quote!(.without_split_search_terms()),
     });
     let modify = call(
         "modify_global_search_query",
@@ -269,7 +269,7 @@ pub(super) fn global_search(
             search: &str,
         ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
             use ::halogen::table::SearchMode;
-            let mode = table.searches_with();
+            let mode = ::halogen::macro_support::search_mode(&table);
             if SEARCHES_ENGINE && matches!(mode, SearchMode::Engine) && #engine_covers {
                 return ::core::result::Result::Ok(engine_searched(builder, table, search).await?.0);
             }
@@ -330,7 +330,7 @@ pub(super) fn global_search(
                 if !::halogen::ResourceAuthorization::<#user>::can_view_any(self, ::core::option::Option::Some(user)).await? {
                     return ::core::result::Result::Ok(::core::option::Option::None);
                 }
-                let table = global.table(self.table.visible_to(::core::option::Option::Some(user)).await?);
+                let table = global.table(self.table.for_user(::core::option::Option::Some(user)).await?);
                 let columns = global.columns_for(&table);
                 if columns.is_empty() || table.search_terms(search).is_empty() {
                     return ::core::result::Result::Ok(::core::option::Option::None);

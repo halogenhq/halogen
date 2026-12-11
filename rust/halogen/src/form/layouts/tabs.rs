@@ -424,8 +424,8 @@ mod tests {
         let form = Form::<Post>::new().components((
             Tabs::new()
                 .tab(Tab::new("Details").schema((TextInput::new(Post::TITLE),)))
-                .tab(Tab::new("Admin").schema((Toggle::new(Post::PUBLISHED).visible_to(never),))),
-            Tabs::new().tab(Tab::new("Secret").schema((Textarea::new(Post::BODY).visible_to(never),))),
+                .tab(Tab::new("Admin").schema((Toggle::new(Post::PUBLISHED).visible_for(never),))),
+            Tabs::new().tab(Tab::new("Secret").schema((Textarea::new(Post::BODY).visible_for(never),))),
         ));
         let access = ready(form.access(&())).unwrap();
         let schema = serde_json::to_value(form.to_schema_for(&access)).unwrap();
@@ -446,7 +446,7 @@ mod tests {
             .tab(Tab::new("Details").schema((TextInput::new(Post::TITLE),)))
             .tab(
                 Tab::new("Admin")
-                    .visible_to(never)
+                    .visible_for(never)
                     .schema((Toggle::new(Post::PUBLISHED),)),
             ),));
         let access = ready(form.access(&())).unwrap();

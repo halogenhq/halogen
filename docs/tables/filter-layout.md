@@ -290,7 +290,7 @@ ProductResource's filters form lays the `status` filter out twice
 
 ## Keep the everyday filters in view
 
-Use [`always_on`](filter-basics.md#always_on) for frequently used controls. Once one filter declares it, others appear only when active or added through **Add filter**.
+Use [`always_visible`](filter-basics.md#always_visible) for frequently used controls. Once one filter declares it, others appear only when active or added through **Add filter**.
 
 ## Load only the filters a list uses
 

@@ -107,7 +107,7 @@ Every other message keeps its default, tenant, account and error messages includ
 the panel's locale `es` has no messages: add them with `Panel::translations("es", ..)`
 ```
 
-Use `locale_using` to prefer a user's stored language, then a request header:
+Use `locale_with` to prefer a user's stored language, then a request header:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -122,7 +122,7 @@ pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
         .renderer::<React>()
         .translations("es", r#"{ "resources.created": "Creado." }"#)
-        .locale_using(|request: &Request, user: Option<&User>| {
+        .locale_with(|request: &Request, user: Option<&User>| {
             if let Some(locale) = user.and_then(|user| user.locale.clone()) {
                 return Some(locale);
             }

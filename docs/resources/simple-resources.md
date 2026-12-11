@@ -142,7 +142,7 @@ fn table(table: Table<Category>) -> Table<Category> {
 
 ## Replace the modal's save
 
-Supply `EditAction::using` to replace the action’s write. Validation, authorization, hooks, events and version checks still run. [Replace a write](replacing-writes.md) documents the replacement function.
+Supply `EditAction::save_with` to replace the action’s write. Validation, authorization, hooks, events and version checks still run. [Replace a write](replacing-writes.md) documents the replacement function.
 
 ## Choose between a simple resource and pages
 

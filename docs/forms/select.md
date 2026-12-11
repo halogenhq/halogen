@@ -90,10 +90,10 @@ Boot rejects option values incompatible with the column. Giving the numeric disc
 | [`enum_options`](#enum_options) | | Offers every variant of the column's enum |
 | [`option_groups`](#option_groups) | `(heading, options)` pairs | Files the options under headings |
 | [`boolean`](#boolean) | | Offers **Yes** and **No** on a `bool` column |
-| [`options_using`](#options_using) | another field, `Fn(value) -> Future` | Loads the options for another field's value |
-| [`search_results_using`](#search_results_using) | `Fn(String) -> Future` | Finds options on the server as the user types |
-| [`option_label_using`](#option_label_using) | `Fn(value) -> Future` | Labels a value that no loaded option holds |
-| [`default`](#default), [`default_using`](#default_using) | a value, or `Fn(&User) -> value` | The option a create form starts with |
+| [`options_with`](#options_with) | another field, `Fn(value) -> Future` | Loads the options for another field's value |
+| [`search_results_with`](#search_results_with) | `Fn(String) -> Future` | Finds options on the server as the user types |
+| [`option_label_with`](#option_label_with) | `Fn(value) -> Future` | Labels a value that no loaded option holds |
+| [`default`](#default), [`default_with`](#default_with) | a value, or `Fn(&User) -> value` | The option a create form starts with |
 | [`multiple`](#multiple) | | Picks several options |
 | [`min_items`](#min_items), [`max_items`](#max_items) | `u32` | Bounds how many options are chosen |
 | [`reorderable`](#reorderable) | | Lets the user order the chosen options |
@@ -103,7 +103,7 @@ Boot rejects option values incompatible with the column. Giving the numeric disc
 | [`search_debounce`](#search_debounce) | `Duration` | Waits for a pause in the typing before a search |
 | [`descriptions`](#descriptions) | `(value, text)` pairs | A line of text under an option's label |
 | [`icons`](#icons) | `(value, Icon)` pairs | An icon before an option's label |
-| [`disable_option_using`](#disable_option_using) | `Fn(&str) -> bool` | Shows some options without letting the user pick them |
+| [`disabled_options_with`](#disabled_options_with) | `Fn(&str) -> bool` | Shows some options without letting the user pick them |
 | [`loading_message`](#loading_message), [`searching_message`](#searching_message), [`no_search_results_message`](#no_search_results_message), [`no_options_message`](#no_options_message), [`search_prompt`](#search_prompt) | `impl Into<String>` | Replaces the panel's words in the list |
 | [`without_selectable_placeholder`](#without_selectable_placeholder) | | Keeps the user from going back to no choice |
 | [`position`](#position) | `SelectPosition` | Fixes the side the list opens on |
@@ -198,15 +198,15 @@ Select::new(Product::featured).boolean()
 
 [`boolean` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.boolean)
 
-### `options_using`
+### `options_with`
 
-`Select::options_using` loads choices asynchronously from one parent column or a tuple of up to four parents. Empty parents yield no choices. Changing a parent reloads the list and clears invalid selections; saving checks the choices against the submitted parents. [Make options follow other fields](dependent-options.md) explains the setup.
+`Select::options_with` loads choices asynchronously from one parent column or a tuple of up to four parents. Empty parents yield no choices. Changing a parent reloads the list and clears invalid selections; saving checks the choices against the submitted parents. [Make options follow other fields](dependent-options.md) explains the setup.
 
-[`options_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.options_using)
+[`options_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.options_with)
 
-### `search_results_using`
+### `search_results_with`
 
-`Select::search_results_using` sends search text to a server closure that returns option pairs. It enables [`searchable`](#searchable) without loading the full list into the page.
+`Select::search_results_with` sends search text to a server closure that returns option pairs. It enables [`searchable`](#searchable) without loading the full list into the page.
 
 ```rust,ignore
 /// Every country of ISO 3166, by name.
@@ -226,26 +226,26 @@ async fn countries_matching(
         .collect())
 }
 
-Select::new(Order::shipping_country).search_results_using(countries_matching)
+Select::new(Order::shipping_country).search_results_with(countries_matching)
 ```
 
-Pair the search closure with `option_label_using` so submitted values can be checked independently of search results.
+Pair the search closure with `option_label_with` so submitted values can be checked independently of search results.
 
-[`search_results_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.search_results_using)
+[`search_results_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.search_results_with)
 
-### `option_label_using`
+### `option_label_with`
 
-`Select::option_label_using` looks up a selected value's label, including stored selections absent from loaded results. Returning `None` marks the value invalid.
+`Select::option_label_with` looks up a selected value's label, including stored selections absent from loaded results. Returning `None` marks the value invalid.
 
 ```rust,ignore
 Select::new(Order::shipping_country)
-    .search_results_using(countries_matching)
-    .option_label_using(|country: String| async move {
+    .search_results_with(countries_matching)
+    .option_label_with(|country: String| async move {
         Ok(COUNTRIES.contains(&country.as_str()).then_some(country))
     })
 ```
 
-[`option_label_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.option_label_using)
+[`option_label_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.option_label_with)
 
 ### `default`
 
@@ -268,9 +268,9 @@ Select::new(Customer::newsletters)
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.default)
 
-### `default_using`
+### `default_with`
 
-`Select::default_using` calculates the Create selection from the user opening the page. An incompatible return value causes a server error.
+`Select::default_with` calculates the Create selection from the user opening the page. An incompatible return value causes a server error.
 
 ```rust,standalone_crate
 # use app::*;
@@ -281,7 +281,7 @@ Select::new(Customer::newsletters)
 // Admins enter the orders that a customer pays by invoice, already paid.
 Select::new(Order::status)
     .enum_options()
-    .default_using(|user: &User| match user.is_admin() {
+    .default_with(|user: &User| match user.is_admin() {
         true => OrderStatus::Processing,
         false => OrderStatus::Pending,
     })
@@ -290,7 +290,7 @@ Select::new(Order::status)
 # fn main() {}
 ```
 
-[`default_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.default_using)
+[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.default_with)
 
 ## Several values
 
@@ -465,9 +465,9 @@ fn form(form: Form<Order>) -> Form<Order> {
 
 [`icons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.icons)
 
-### `disable_option_using`
+### `disabled_options_with`
 
-`Select::disable_option_using` disables matching choices while leaving them visible. Saving a disabled value fails. The closure receives values as strings, including `"true"` and `"false"`.
+`Select::disabled_options_with` disables matching choices while leaving them visible. Saving a disabled value fails. The closure receives values as strings, including `"true"` and `"false"`.
 
 ```rust,standalone_crate
 # use app::*;
@@ -478,15 +478,15 @@ fn form(form: Form<Order>) -> Form<Order> {
 // The carrier's tracking marks an order delivered, never the team.
 Select::new(Order::status)
     .enum_options()
-    .disable_option_using(|status: &str| status == "delivered")
+    .disabled_options_with(|status: &str| status == "delivered")
 #     ,))
 # }
 # fn main() {}
 ```
 
-Boot rejects combining disabled-option predicates with `options_using`. Return only permitted choices from the dependent source.
+Boot rejects combining disabled-option predicates with `options_with`. Return only permitted choices from the dependent source.
 
-[`disable_option_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.disable_option_using)
+[`disabled_options_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.disabled_options_with)
 
 ## Messages
 

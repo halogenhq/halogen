@@ -154,13 +154,13 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
 
     /// Splits the search into words, each of which a record must match, whether or not the table
     /// splits its own search.
-    pub fn split_terms(mut self) -> Self {
+    pub fn split_search_terms(mut self) -> Self {
         self.split_terms = Some(true);
         self
     }
 
     /// Searches for the search as a whole, whether or not the table splits its own search.
-    pub fn without_split_terms(mut self) -> Self {
+    pub fn without_split_search_terms(mut self) -> Self {
         self.split_terms = Some(false);
         self
     }
@@ -206,7 +206,7 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
     /// columns are others, whose terms then match as [`SearchMode::Contains`] does: an index covers
     /// one list of columns, which MySQL and MariaDB match only whole.
     pub fn full_text_columns(&self, table: &Table<M>, is_text: impl Fn(&str) -> bool) -> Option<Vec<&'static str>> {
-        if table.searches_with() != SearchMode::FullText {
+        if table.search_mode != SearchMode::FullText {
             return None;
         }
         let is_indexed = |name: &str| is_text(name) && table.is_search_folded(name);
@@ -320,10 +320,10 @@ mod tests {
     fn a_column_that_the_table_withholds_from_the_user_is_not_searched() {
         let table = Table::<Post>::new().columns((
             TextColumn::new(Post::TITLE),
-            TextColumn::new(Post::BODY).visible_when(view_body),
+            TextColumn::new(Post::BODY).visible_for(view_body),
         ));
         let names = |viewer: Viewer| -> Vec<&str> {
-            let table = ready(table.visible_to(Some(&viewer))).unwrap();
+            let table = ready(table.for_user(Some(&viewer))).unwrap();
             search()
                 .columns_for(&table)
                 .iter()
@@ -375,10 +375,10 @@ mod tests {
         assert_eq!(index(&[title, body], &exact), Some(vec!["title"]));
         // A column withheld from the user leaves the index that the list reads for them, and the search.
         let withheld = table(
-            TextColumn::new(Post::BODY).searchable().visible_when(view_body),
+            TextColumn::new(Post::BODY).searchable().visible_for(view_body),
             SearchMode::FullText,
         );
-        let guest = ready(withheld.visible_to(Some(&Viewer { is_editor: false }))).unwrap();
+        let guest = ready(withheld.for_user(Some(&Viewer { is_editor: false }))).unwrap();
         assert_eq!(index(&[title, body], &guest), Some(vec!["title"]));
     }
 
@@ -386,7 +386,7 @@ mod tests {
     fn the_search_splits_its_terms_as_the_table_unless_it_says_otherwise() {
         let table = || Table::<Post>::new().without_split_search_terms();
         assert_eq!(search().table(table()).search_terms("rust release"), ["rust release"]);
-        let split = search().split_terms().table(table());
+        let split = search().split_search_terms().table(table());
         assert_eq!(split.search_terms("rust \"release notes\""), ["rust", "release notes"]);
         assert_eq!(search().limit(), RESULTS_LIMIT);
         assert_eq!(search().results_limit(3).sort(2).sort_order(), Some(2));
@@ -418,12 +418,12 @@ mod tests {
     fn an_action_carries_its_label_and_safe_url_alone() {
         let actions = [
             UrlAction::<Post>::new("View on blog")
-                .url_using(|_| "https://forge.example/hello".to_owned())
+                .url_with(|_| "https://forge.example/hello".to_owned())
                 .open_url_in_new_tab(),
-            UrlAction::<Post>::new("Unsafe").url_using(|_| "javascript:alert(1)".to_owned()),
+            UrlAction::<Post>::new("Unsafe").url_with(|_| "javascript:alert(1)".to_owned()),
             UrlAction::<Post>::new("Hidden")
-                .url_using(|_| "/hidden".to_owned())
-                .visible_using(|_| false),
+                .url_with(|_| "/hidden".to_owned())
+                .visible_with(|_| false),
         ];
         let result = search()
             .result(

@@ -40,7 +40,7 @@ impl BulkAction<ProductResource> for ArchiveSelected {
             .label("Archive")
             .icon(Icon::Archive)
             .requires_confirmation()
-            .visible_using(|product: &Product| product.status != ProductStatus::Archived)
+            .visible_with(|product: &Product| product.status != ProductStatus::Archived)
             .queued()
     }
 

@@ -30,6 +30,7 @@ pub mod global_search;
 mod http;
 pub mod i18n;
 pub mod import;
+#[doc(hidden)]
 pub mod macro_support;
 pub mod mail;
 mod model_column;
@@ -93,10 +94,10 @@ pub use render_hook::RenderHook;
 pub use render_hook::{HookComponent, HookRegistration};
 pub use renderer::Renderer;
 pub use resource::{
-    CreateUsing, CreateWrite, DeleteUsing, DeleteWrite, HeadingPage, ModelResource, ParentRecord, RecordAbility,
-    Resource, ResourceAbility, ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceDiscussions,
-    ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads,
-    ResourceSchema, ResourceTenancy, ResourceWrites, SaveUsing, SaveWrite, SoftDeletes,
+    CreateWrite, DeleteWrite, HeadingPage, ModelResource, ParentRecord, RecordAbility, ReplacedCreate, ReplacedDelete,
+    ReplacedSave, Resource, ResourceAbility, ResourceActions, ResourceActivityLog, ResourceAuthorization,
+    ResourceDiscussions, ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation,
+    ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, SaveWrite, SoftDeletes,
 };
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};

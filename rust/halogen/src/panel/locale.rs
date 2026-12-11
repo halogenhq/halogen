@@ -30,9 +30,9 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// ```ignore
     /// Panel::new(AdminPolicy::view_panel)
     ///     .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
-    ///     .locale_using(|_request, user: Option<&User>| user.map(|user| user.locale.clone()))
+    ///     .locale_with(|_request, user: Option<&User>| user.map(|user| user.locale.clone()))
     /// ```
-    pub fn locale_using<F>(mut self, resolve: F) -> Self
+    pub fn locale_with<F>(mut self, resolve: F) -> Self
     where
         F: Fn(&Request, Option<&U>) -> Option<String> + Send + Sync + 'static,
     {
@@ -89,9 +89,9 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// ```ignore
     /// Panel::new(AdminPolicy::view_panel)
     ///     .timezone("Asia/Ho_Chi_Minh")
-    ///     .timezone_using(|user: &User| user.timezone.clone())
+    ///     .timezone_with(|user: &User| user.timezone.clone())
     /// ```
-    pub fn timezone_using<F>(mut self, resolve: F) -> Self
+    pub fn timezone_with<F>(mut self, resolve: F) -> Self
     where
         F: Fn(&U) -> Option<String> + Send + Sync + 'static,
     {
@@ -124,9 +124,9 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// ```ignore
     /// Panel::new(AdminPolicy::view_panel)
-    ///     .formatting_locale_using(|_request, user: Option<&User>| user.and_then(|user| user.number_locale.clone()))
+    ///     .formatting_locale_with(|_request, user: Option<&User>| user.and_then(|user| user.number_locale.clone()))
     /// ```
-    pub fn formatting_locale_using<F>(mut self, resolve: F) -> Self
+    pub fn formatting_locale_with<F>(mut self, resolve: F) -> Self
     where
         F: Fn(&Request, Option<&U>) -> Option<String> + Send + Sync + 'static,
     {

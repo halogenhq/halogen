@@ -110,7 +110,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I>
         for plugin in &panel.registered_plugins {
             plugin.boot(&panel, Some(app.config())).await?;
         }
-        for boot in &panel.boot_using {
+        for boot in &panel.on_boot {
             boot(&panel).await?;
         }
         Ok(())

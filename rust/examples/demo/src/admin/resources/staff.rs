@@ -64,7 +64,7 @@ impl StaffResource {
     /// A colleague added here is invited, as from the Settings page: the same account, with no
     /// password that someone else typed, and the same mail to set their own. Their beats follow, and
     /// they fill the rest of their profile in once they log in.
-    async fn create_using(data: FormData<User>, _user: &User) -> laravel::Result<User> {
+    async fn create_record(data: FormData<User>, _user: &User) -> laravel::Result<User> {
         let name = data.get(User::name).unwrap_or_default();
         let email = data.get(User::email).unwrap_or_default();
         let role = data.get(User::role).unwrap_or(Role::Author);
@@ -107,7 +107,7 @@ impl StaffResource {
                         .enum_options()
                         .required()
                         .default(Role::Author)
-                        .editable_by(UserPolicy::assign_role)
+                        .editable_for(UserPolicy::assign_role)
                         .disabled_on(Operation::Edit),
                     Textarea::new(User::bio)
                         .rows(3)
@@ -164,7 +164,7 @@ impl StaffResource {
                         Section::new("API access")
                             .description("The magazine's API reads the token.")
                             .icon(Icon::Lock)
-                            .visible_to(UserPolicy::manage_api_tokens)
+                            .visible_for(UserPolicy::manage_api_tokens)
                             .schema((TextInput::new(User::api_token)
                                 .label("API token")
                                 .min_length(32)
@@ -222,7 +222,7 @@ impl StaffResource {
                     .label("Fees")
                     .money("VND")
                     .header_tooltip("What the magazine paid for their posts")
-                    .visible_when(PostPolicy::view_fee),
+                    .visible_for(PostPolicy::view_fee),
                 TextColumn::avg(User::posts, Post::reading_time)
                     .label("Average reading time")
                     .wrap_header()

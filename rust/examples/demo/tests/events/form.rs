@@ -345,7 +345,7 @@ async fn a_meetup_has_a_few_topics_of_one_word_each(app: Application) -> laravel
 }
 
 #[laravel::test]
-async fn a_group_that_its_condition_hides_writes_none_of_its_fields(app: Application) -> laravel::Result<()> {
+async fn a_group_that_its_expression_hides_writes_none_of_its_fields(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     app.halogen()

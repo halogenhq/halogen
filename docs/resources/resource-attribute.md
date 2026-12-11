@@ -276,7 +276,7 @@ Only `form` and `table` are required. Functions that build a schema are synchron
 | `before_delete(record, user)`, `after_delete(record, user)` | Around a delete | [Run code before and after a write](lifecycle-hooks.md) |
 | `mutate_before_create(data, user)`, `mutate_before_save(data, record, user)` | Change the form's valid values before the write | [Run code before and after a write](lifecycle-hooks.md#change-the-forms-values-before-theyre-written) |
 | `mutate_before_fill(data, record, user)` | Change the values a page shows a record with | [Run code before and after a write](lifecycle-hooks.md#change-what-the-form-shows) |
-| `create_using(data, user)`, `save_using(record, data, user)`, `delete_using(record, user)` | Perform the write in place of the model | [Replace a write](replacing-writes.md) |
+| `create_record(data, user)`, `save_record(record, data, user)`, `delete_record(record, user)` | Perform the write in place of the model | [Replace a write](replacing-writes.md) |
 | `create_page_redirect(record)`, `edit_page_redirect(record)` | Where a save goes, a `ResourcePage` | [Customize the Create and Edit pages](create-and-edit-pages.md) |
 | `created_notification(record)`, `saved_notification(record)` | The save's toast, an `Option<Notification>` | [Customize the Create and Edit pages](create-and-edit-pages.md) |
 

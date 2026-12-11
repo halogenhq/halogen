@@ -58,7 +58,7 @@ impl OrderResource {
 
 `visible_when` evaluates in the browser as the status changes. On save, the server evaluates it again and leaves a hidden field out of validation and writes, even when the request supplies a value for it. `hidden_when` takes the same expression and hides the field while it holds.
 
-Every setter that ends in `_when` takes an expression, which runs in both places. A setter that ends in `_using` takes a closure that the server alone runs, and one that ends in `_on` takes an [operation](#show-a-field-on-some-pages-only).
+Every setter that ends in `_when` takes an expression, which runs in both places. A setter that ends in `_with` takes a closure that the server alone runs, and one that ends in `_on` takes an [operation](#show-a-field-on-some-pages-only).
 
 ## Write an expression
 

@@ -45,7 +45,7 @@ pub fn panel() -> Panel<User, Write> {
         .email_verification()
         .tenant::<Publication>()
         // The portal has no dashboard: a writer comes to write.
-        .home_url_using(|_| DraftResource::url_in::<Write>(ResourcePage::Index))
+        .home_url_with(|_| DraftResource::url_in::<Write>(ResourcePage::Index))
         .locale("vi")
         .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
         .catalog::<Portal>()
@@ -59,7 +59,7 @@ pub fn panel() -> Panel<User, Write> {
         .custom_page_with::<CalendarPage>(|page| {
             page.navigation_label("Gặp mặt")
                 .without_navigation_group()
-                .navigation_badge_using(|_| Box::pin(CalendarPage::week_badge("Gặp mặt tuần này")))
+                .navigation_badge_with(|_| Box::pin(CalendarPage::week_badge("Gặp mặt tuần này")))
         })
         .asset_module(AssetModule::new::<React>("/build/halogen-extensions.js").pages([CalendarPage::COMPONENT]))
         .theme("/build/halogen/theme.css")

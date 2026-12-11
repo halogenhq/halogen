@@ -248,7 +248,7 @@ pub trait ResourceSchema<U>: Send + Sync {
     ) -> BoxFuture<'a, schema::Resource>;
 
     /// The form of the pages as `user` may see it, and what they may do with its fields: without
-    /// the fields that `visible_to` hides from them, and with those that `editable_by` keeps them
+    /// the fields that `visible_for` hides from them, and with those that `editable_for` keeps them
     /// from changing read-only (see [`Form::access`](crate::form::Form::access)).
     fn form_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, (schema::Form, FieldAccess)>;
 
@@ -274,8 +274,8 @@ pub trait ResourceSchema<U>: Send + Sync {
     fn form_actions(&self) -> Vec<&FormActionEntry>;
 
     /// The table's record and bulk actions as `user` sees them, which the schema of every page
-    /// carries: their modals without the fields that `visible_to` hides from the user, and with
-    /// those that `editable_by` keeps them from changing read-only (see
+    /// carries: their modals without the fields that `visible_for` hides from the user, and with
+    /// those that `editable_for` keeps them from changing read-only (see
     /// [`Actions::to_schema_for`](crate::action::Actions::to_schema_for)).
     fn table_actions_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, TableActions>;
 
@@ -420,7 +420,7 @@ pub trait ResourceReads<U>: Send + Sync {
 
     /// The options of the select on `field` whose options depend on other fields, for `parent`,
     /// the value of the one field or a list of the fields' values in order (see
-    /// [`Select::options_using`](crate::form::Select::options_using)). None when `field` isn't such a
+    /// [`Select::options_with`](crate::form::Select::options_with)). None when `field` isn't such a
     /// select.
     fn dependent_options<'a>(
         &'a self,
@@ -492,7 +492,7 @@ pub trait ResourceWrites<U>: Send + Sync {
     ) -> BoxFuture<'a, Update>;
 
     /// Deletes `record`, a record of the resource's model, for `user`, as the resource deletes its
-    /// records: through its `delete_using`, the model, or into the trash when it
+    /// records: through its `delete_record`, the model, or into the trash when it
     /// [soft-deletes](super::SoftDeletes) them, as a relation manager of the model deletes its rows.
     /// The caller runs the hooks and dispatches the events. A record of another model is a `500`.
     fn delete_model<'a>(&'a self, user: &'a U, record: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, ()> {
@@ -501,7 +501,7 @@ pub trait ResourceWrites<U>: Send + Sync {
     }
 
     /// Whether the resource [soft-deletes](super::SoftDeletes) its records.
-    fn soft_deletes(&self) -> bool {
+    fn has_soft_deletes(&self) -> bool {
         false
     }
 

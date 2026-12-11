@@ -142,19 +142,19 @@ The name in the module's manifest must match the component's `COMPONENT`. [Inser
 |---|---|
 | In the document or a guest page's form, with `props` set once | Guests and the panel's users |
 | Anywhere else | The panel's users |
-| With `props_using` | The logged-in users, never guests |
+| With `props_with` | The logged-in users, never guests |
 | With `visible(ability)` | The users whom the ability allows, never guests |
 
 Fixed props sent to guests are public page data. A visibility ability checks access before either the component or its computed props are included.
 
 ## Narrowing a place
 
-`render_hook_using::<C>` configures a `HookRegistration`:
+`render_hook_with::<C>` configures a `HookRegistration`:
 
 | Method | Takes | Does |
 |---|---|---|
 | `props` | `C::Props` | Sets the props once, for every page and user |
-| `props_using` | `Fn(User) -> impl Future<Output = laravel::Result<C::Props>>` | Computes props when the renderer requests the optional shared prop `renderHookProps` |
+| `props_with` | `Fn(User) -> impl Future<Output = laravel::Result<C::Props>>` | Computes props when the renderer requests the optional shared prop `renderHookProps` |
 | `visible` | a policy method without a record, such as `OrderPolicy::view_any` | Shows the component only to the users it allows |
 | `resource::<R>()` | a resource type | Renders only on `R`'s pages: its list, create, edit and View pages and its related pages. Call again to add a resource |
 | `pages` | `PageComponent`s | Renders only on those pages |
@@ -192,7 +192,7 @@ The `pages` filter accepts `halogen::schema::PageComponent`:
 
 ## What the boot checks
 
-A registration fails the panel's checks if `COMPONENT` is empty, fixed props fail JSON serialization, or neither `props` nor `props_using` supplies data. The empty-name error is:
+A registration fails the panel's checks if `COMPONENT` is empty, fixed props fail JSON serialization, or neither `props` nor `props_with` supplies data. The empty-name error is:
 
 ```text
 the render hook `sidebarNavEnd`'s `COMPONENT` is empty: give it the name that the asset module registers
@@ -201,7 +201,7 @@ the render hook `sidebarNavEnd`'s `COMPONENT` is empty: give it the name that th
 A missing props registration reports:
 
 ```text
-the render hook `sidebarNavEnd`'s `StockAlertsNotice` has no props: give them with `props(..)` or `props_using(..)`
+the render hook `sidebarNavEnd`'s `StockAlertsNotice` has no props: give them with `props(..)` or `props_with(..)`
 ```
 
 The component also needs a manifest entry in a module for the panel's renderer or custom elements. An application's hook can use any compatible panel module; a plugin's hook needs one of that plugin's modules.

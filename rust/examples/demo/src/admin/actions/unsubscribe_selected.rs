@@ -18,7 +18,7 @@ impl BulkAction<SubscriberResource> for UnsubscribeSelected {
             .label("Unsubscribe")
             .icon(Icon::MailX)
             .requires_confirmation()
-            .visible_using(|subscriber| subscriber.status != SubscriberStatus::Unsubscribed)
+            .visible_with(|subscriber| subscriber.status != SubscriberStatus::Unsubscribed)
             .queued()
     }
 

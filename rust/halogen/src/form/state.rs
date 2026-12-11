@@ -22,9 +22,9 @@ use crate::testing::IntoInput;
 /// how the page shows each field.
 ///
 /// What the hook changes is what the page shows: the save validates by the fields' own rules and
-/// conditions, which the server evaluates again. A field that a save must leave out or require
+/// expressions, which the server evaluates again. A field that a save must leave out or require
 /// takes `visible_when`, `disabled_when` or `required_when`, and a hook sets the values that the
-/// conditions read.
+/// expressions read.
 pub struct FormState<M> {
     operation: Operation,
     values: Map<String, Value>,
@@ -101,19 +101,19 @@ impl<M> FormState<M> {
     }
 
     /// Hides `column`'s field from the page, or shows it again, whatever its schema says. Its
-    /// conditions still hide it while they hold.
+    /// expressions still hide it while they hold.
     pub fn set_hidden<C: ModelColumn<M>>(&mut self, column: C, hidden: bool) {
         self.field(column.name()).hidden = Some(hidden);
     }
 
-    /// Shows `column`'s field required on the page, or not. Its rules and conditions still require
+    /// Shows `column`'s field required on the page, or not. Its rules and expressions still require
     /// it on the save.
     pub fn set_required<C: ModelColumn<M>>(&mut self, column: C, required: bool) {
         self.field(column.name()).required = Some(required);
     }
 
     /// Shows `column`'s field disabled on the page, or not, so that it submits nothing while
-    /// disabled. Its schema and conditions still disable it.
+    /// disabled. Its schema and expressions still disable it.
     pub fn set_disabled<C: ModelColumn<M>>(&mut self, column: C, disabled: bool) {
         self.field(column.name()).disabled = Some(disabled);
     }

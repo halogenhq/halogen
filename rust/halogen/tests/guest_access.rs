@@ -179,14 +179,14 @@ fn panel() -> Panel<User> {
         .navigation_item(
             NavigationItem::new("Newsletter")
                 .url("https://example.com/newsletter")
-                .visible_to(LinkPolicy::anyone),
+                .visible_for(LinkPolicy::anyone),
         )
         .navigation_item(
             NavigationItem::new("Handbook")
                 .url("https://example.com/handbook")
-                .visible_to(LinkPolicy::staff),
+                .visible_for(LinkPolicy::staff),
         )
-        .navigation_item(NavigationItem::new("My page").url_using(|user: &User| Ok(format!("/people/{}", user.id))))
+        .navigation_item(NavigationItem::new("My page").url_with(|user: &User| Ok(format!("/people/{}", user.id))))
 }
 
 fn configure(panel: Panel<User>) -> ApplicationBuilder {

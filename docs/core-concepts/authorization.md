@@ -88,7 +88,7 @@ An action requires an `authorize` method. Shop's `MarkAsShipped` calls `OrderPol
 
 Editable cells ask the row's `update` policy. Custom pages, dashboards and widgets have their own authorization, including the endpoints that supply their data and operations.
 
-For fields, `visible_to` and `editable_by` accept policy methods that take the user without a record. The former withholds the field and its value; the latter can display the value read-only. A save leaves denied fields out of validation and writing. This example restricts the customer's phone field to admins:
+For fields, `visible_for` and `editable_for` accept policy methods that take the user without a record. The former withholds the field and its value; the latter can display the value read-only. A save leaves denied fields out of validation and writing. This example restricts the customer's phone field to admins:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -113,7 +113,7 @@ fn form(form: Form<Customer>) -> Form<Customer> {
         TextInput::new(Customer::phone)
             .tel()
             .max_length(32)
-            .visible_to(ContactDetailsPolicy::view_phone),
+            .visible_for(ContactDetailsPolicy::view_phone),
     ))
 }
 # fn main() {}

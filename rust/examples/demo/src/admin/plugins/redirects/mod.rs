@@ -60,7 +60,7 @@ impl Plugin<User> for Redirects {
             .page::<CheckLinkPage>()
             .navigation_item(
                 NavigationItem::new("Search Console")
-                    .url_using(move |_| {
+                    .url_with(move |_| {
                         Ok(format!(
                             "https://search.google.com/search-console/index?resource_id={property}"
                         ))
@@ -68,18 +68,18 @@ impl Plugin<User> for Redirects {
                     .open_url_in_new_tab()
                     .icon(Icon::SearchCheck)
                     .group(Desk::Administration)
-                    .visible_to(RedirectPolicy::create),
+                    .visible_for(RedirectPolicy::create),
             )
-            .render_hook_using::<RedirectsNotice>(RenderHook::PageHeaderHeadingAfter, |hook| {
+            .render_hook_with::<RedirectsNotice>(RenderHook::PageHeaderHeadingAfter, |hook| {
                 hook.props(RedirectsNoticeProps {
                     post_path: config.post_path.clone(),
                 })
                 .resource::<PostResource>()
                 .pages([PageComponent::ResourcesEdit])
             })
-            .render_hook_using::<BrokenLinksNotice>(RenderHook::SidebarNavEnd, |hook| {
-                hook.props_using(|_editor| broken_links::notice())
-                    .visible_to(RedirectPolicy::create)
+            .render_hook_with::<BrokenLinksNotice>(RenderHook::SidebarNavEnd, |hook| {
+                hook.props_with(|_editor| broken_links::notice())
+                    .visible_for(RedirectPolicy::create)
             })
             .authenticated_routes(|route| {
                 route.get("/redirects/broken-links", broken_links::download);

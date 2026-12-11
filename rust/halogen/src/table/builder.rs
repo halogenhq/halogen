@@ -162,7 +162,7 @@ impl<M: 'static> Table<M> {
     /// record, as in `PostPolicy::read_only`: it offers them no record or toolbar action, no column
     /// action and no selection, and the panel refuses their run of one of its actions with a `403`,
     /// unless the record's View or edit page offers that action too. It is checked on each request.
-    pub fn read_only_when<U, F, K>(mut self, ability: F) -> Self
+    pub fn read_only_for<U, F, K>(mut self, ability: F) -> Self
     where
         U: Send + Sync + 'static,
         F: laravel::auth::Ability<U, (), K> + 'static,
@@ -172,7 +172,7 @@ impl<M: 'static> Table<M> {
         self
     }
 
-    /// Whether the table is read-only for the user that [`visible_to`](Self::visible_to) checked it
+    /// Whether the table is read-only for the user that [`visible_for`](Self::visible_for) checked it
     /// for. A table with a `read_only_when` that no user check has run on is read-only.
     pub fn is_read_only(&self) -> bool {
         match self.read_only {
@@ -225,7 +225,7 @@ impl<M: 'static> Table<M> {
     /// Tints the row of each record in the color that `color` gives it, or leaves it as it is for
     /// `None`, as spam comments show in danger. The color is one of the design system's, so that the
     /// tint holds its contrast in both themes.
-    pub fn record_color_using(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self {
+    pub fn record_color_with(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self {
         self.record_color = Some(Arc::new(color));
         self
     }
@@ -247,7 +247,7 @@ impl<M: 'static> Table<M> {
     }
 
     /// The states of the [`expand`](Self::expand)'s entries on `record`, whose attributes are
-    /// `attributes`, without those that the entries' `visible_to` or `visible` hide from `user`, or
+    /// `attributes`, without those that the entries' `visible_for` or `visible` hide from `user`, or
     /// `None` for a table that doesn't expand.
     pub async fn expansion_states<U: Send + Sync + 'static>(
         &self,
@@ -450,11 +450,11 @@ impl<M: 'static> Table<M> {
     /// # Panics
     ///
     /// When a column's `visible_when` checks another user type than `U`.
-    pub async fn visible_to<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<Self> {
+    pub async fn for_user<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<Self> {
         let mut columns = Vec::with_capacity(self.columns.len());
         let mut withheld = self.withheld.clone();
         for column in &self.columns {
-            if self.visibility_checked || column.column().is_visible_to(user).await? {
+            if self.visibility_checked || column.column().is_visible_for(user).await? {
                 columns.push(Arc::clone(column));
             } else {
                 withheld.push(column.column().name());
@@ -466,7 +466,7 @@ impl<M: 'static> Table<M> {
             ReadOnly::When(ability) => {
                 let ability = ability.downcast_ref::<BoxAbility<U>>().unwrap_or_else(|| {
                     panic!(
-                        "the table's `read_only_when` checks another user than the panel's `{}`",
+                        "the table's `read_only_for` checks another user than the panel's `{}`",
                         std::any::type_name::<U>()
                     )
                 });
@@ -535,7 +535,7 @@ impl<M: 'static> Table<M> {
     /// Sorts the list by `levels` in turn while its query asks for no sort, each of which orders the
     /// records that the ones before it order alike, as in
     /// `default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])`. The table may
-    /// then be sorted by each level's column, and by each `Sort::using` method, which a query asks
+    /// then be sorted by each level's column, and by each `Sort::named` method, which a query asks
     /// for by its name.
     pub fn default_sort_by(mut self, levels: impl IntoIterator<Item = Sort<M>>) -> Self {
         self.default_sort = levels.into_iter().map(|level| level.level()).collect();
@@ -550,7 +550,7 @@ impl<M: 'static> Table<M> {
     /// #[search("full_text")]
     /// fn full_text(query: Builder<Post>, user: &User, search: &str) -> Builder<Post> { .. }
     /// ```
-    pub fn search_using(mut self, name: &'static str) -> Self {
+    pub fn search_by(mut self, name: &'static str) -> Self {
         self.search_method = Some(name);
         self
     }
@@ -581,9 +581,9 @@ impl<M: 'static> Table<M> {
     /// isn't a link: a `javascript:` URL could run script in the panel.
     ///
     /// ```ignore
-    /// table.record_url_using(|post: &Post| post.published.then(|| format!("/blog/{}", post.slug)))
+    /// table.record_url_with(|post: &Post| post.published.then(|| format!("/blog/{}", post.slug)))
     /// ```
-    pub fn record_url_using<R: Into<Option<String>>>(mut self, url: impl Fn(&M) -> R + Send + Sync + 'static) -> Self {
+    pub fn record_url_with<R: Into<Option<String>>>(mut self, url: impl Fn(&M) -> R + Send + Sync + 'static) -> Self {
         self.record_url = RowLink::Custom(Arc::new(move |record| url(record).into()));
         self
     }

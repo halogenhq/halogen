@@ -109,11 +109,11 @@ pub fn panel() -> Panel<User> {
         // Writers start a post from the sidebar, wherever they are.
         .navigation_item(
             NavigationItem::new("New post")
-                .url_using(|_| PostResource::url(ResourcePage::Create))
+                .url_with(|_| PostResource::url(ResourcePage::Create))
                 .icon(Icon::FilePlus)
                 .group(Desk::Newsroom)
                 .sort(1)
-                .visible_to(PostPolicy::create),
+                .visible_for(PostPolicy::create),
         )
         // Categories file the posts, so the newsroom finds them under Posts.
         .navigation_item(NavigationItem::resource::<resources::CategoryResource>().parent_item::<PostResource>())
@@ -123,24 +123,24 @@ pub fn panel() -> Panel<User> {
                 .open_url_in_new_tab()
                 .icon(Icon::ChartLine)
                 .group(Desk::Administration)
-                .visible_to(AdminPolicy::view_analytics),
+                .visible_for(AdminPolicy::view_analytics),
         )
         .user_menu_items([
             MenuItem::new("Style guide")
                 .url("https://theforge.example/style-guide")
                 .open_url_in_new_tab()
                 .icon(Icon::BookOpen)
-                .visible_to(AdminPolicy::view_style_guide),
+                .visible_for(AdminPolicy::view_style_guide),
             // Writers pitch and draft in the contributors' portal, which their session opens as it is.
             MenuItem::new("Contributor portal")
                 .url(write::PATH)
                 .icon(Icon::PenLine)
-                .visible_to(PortalPolicy::view_portal),
+                .visible_for(PortalPolicy::view_portal),
         ])
         // Writers start their pitches over, apart from the links above.
         .user_menu_items([MenuItem::action::<ClearMyDrafts>()])
-        .user_name_using(|user: &User| format!("{} ({})", user.name, user.role.label()))
-        .user_avatar_using(User::avatar_url)
+        .user_name_with(|user: &User| format!("{} ({})", user.name, user.role.label()))
+        .user_avatar_with(User::avatar_url)
         .unsaved_changes_alerts()
         // Posts, meetups and issues are scheduled to the minute.
         .form_defaults(FormDefaults::new().without_seconds())
@@ -187,12 +187,12 @@ pub fn panel() -> Panel<User> {
         .auth_middleware(CacheHeaders::new().private().no_store())
         // The newsroom works on Hanoi time, and staff who work away from it on their own.
         .timezone("Asia/Ho_Chi_Minh")
-        .timezone_using(|user: &User| user.timezone.clone())
+        .timezone_with(|user: &User| user.timezone.clone())
         .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
         .catalog::<newsroom::Newsroom>()
         // A Hanoi newsroom: the staff member's language, or else the browser's first, such as `vi-VN`,
         // which Halogen matches to the `vi` messages.
-        .locale_using(|request, user: Option<&User>| match user {
+        .locale_with(|request, user: Option<&User>| match user {
             Some(user) => Some(user.locale.clone()),
             None => {
                 let language = request.header("accept-language")?.split([',', ';']).next()?;

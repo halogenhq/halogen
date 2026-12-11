@@ -25,7 +25,7 @@ impl BulkAction<PostResource> for PublishSelected {
             .modal_description("Readers see the selected posts that are ready at once.")
             .deselect_records_after_completion()
             .rate_limit(Limit::per_minute(10))
-            .visible_using(|post| !post.published)
+            .visible_with(|post| !post.published)
             .requires_version()
     }
 

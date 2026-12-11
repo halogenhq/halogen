@@ -77,7 +77,7 @@ Flash data carries feedback such as toasts from the preceding write. Rust define
 
 Record projection limits the attributes sent to a page. A list projects its table values; record pages project the values their form or infolist uses, together with identifying information. Declaring a model column alone does not expose it. Password values and fields excluded from model serialization stay out of the ordinary projection.
 
-Field authorization narrows that projection for the requesting user. `visible_to` removes a denied field and its value; `editable_by` can leave a field visible but read-only. The server also ignores unauthorized input during a save. [`without_projection`](../forms/field-authorization.md) opts into sending whole model records and therefore requires reviewing everything the model serializes.
+Field authorization narrows that projection for the requesting user. `visible_for` removes a denied field and its value; `editable_for` can leave a field visible but read-only. The server also ignores unauthorized input during a save. [`without_projection`](../forms/field-authorization.md) opts into sending whole model records and therefore requires reviewing everything the model serializes.
 
 Policies, hooks and display closures execute on the server. The browser receives their results, such as an action's availability or a cell's icon. Declarative conditions such as `visible_when` are serialized as expressions so the form can react to typing; the server evaluates them again when validating input.
 

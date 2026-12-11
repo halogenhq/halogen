@@ -67,7 +67,7 @@ impl<M: 'static> Table<M> {
 
     /// The columns a search looks in: those of the searchable columns, then those that
     /// [`searchable`](Self::searchable) adds, but the withheld ones. A table searched
-    /// [`search_using`](Self::search_using) a method looks in none.
+    /// [`search_by`](Self::search_by) a method looks in none.
     pub fn searchable_columns(&self) -> Vec<&'static str> {
         if self.search_method.is_some() {
             return Vec::new();
@@ -88,7 +88,7 @@ impl<M: 'static> Table<M> {
 
     /// The labels that the search input's default placeholder names, when they aren't those of the
     /// columns marked searchable, which the renderer names otherwise: with the model columns that
-    /// [`Table::searchable`] adds and no column shows, or none for a [`Table::search_using`]
+    /// [`Table::searchable`] adds and no column shows, or none for a [`Table::search_by`]
     /// method.
     pub(super) fn search_labels(&self) -> Option<Vec<String>> {
         if self.search_method.is_some() {
@@ -304,7 +304,7 @@ impl<M: 'static> Table<M> {
 
     /// The values that the table's computed columns compute from `record`, by column name, which
     /// its row carries beside the record's attributes, and under [`CELL_STATES`](schema::CELL_STATES)
-    /// what the columns' closures, such as `tooltip_using`, give its cells, by column name.
+    /// what the columns' closures, such as `tooltip_with`, give its cells, by column name.
     pub fn computed_states(&self, record: &M) -> Map<String, Value> {
         let mut states: Map<String, Value> = self
             .shown_columns()

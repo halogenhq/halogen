@@ -85,11 +85,11 @@ pub fn panel() -> Panel<User> {
         .resource::<OrderResource>()
         .navigation_item(
             NavigationItem::new("New order")
-                .url_using(|_user: &User| OrderResource::url(ResourcePage::Create))
+                .url_with(|_user: &User| OrderResource::url(ResourcePage::Create))
                 .icon(Icon::CirclePlus)
                 .group(Department::Sales)
                 .sort(0)
-                .visible_to(OrderPolicy::create),
+                .visible_for(OrderPolicy::create),
         )
         .navigation_item(
             NavigationItem::new("Storefront")
@@ -104,7 +104,7 @@ pub fn panel() -> Panel<User> {
 | Method | Takes | Purpose |
 |---|---|---|
 | `url` | `impl Into<Cow<'static, str>>` | Fixed destination |
-| `url_using` | `Fn(&User) -> laravel::Result<String>` | Per-user typed destination |
+| `url_with` | `Fn(&User) -> laravel::Result<String>` | Per-user typed destination |
 | `open_url_in_new_tab` | No argument | Open another tab |
 | `icon`, `active_icon` | `Icon` | Normal and current-page icons |
 | `group` | Typed group value | Group membership |
@@ -113,7 +113,7 @@ pub fn panel() -> Panel<User> {
 | `badge` | `Fn(User) -> impl Future<Output = laravel::Result<Option<Badge>>>` | Deferred badge |
 | `parent_item::<T>()` | Resource or page type | Parent navigation item |
 
-Fixed URLs don't acquire a panel path or tenant segment. Use `url_using` and a typed URL for panel destinations. Guests can't resolve a user-dependent URL and don't see those links. Missing destinations fail boot with "a navigation item has no URL".
+Fixed URLs don't acquire a panel path or tenant segment. Use `url_with` and a typed URL for panel destinations. Guests can't resolve a user-dependent URL and don't see those links. Missing destinations fail boot with "a navigation item has no URL".
 
 Resources and pages retain their policies when shown in navigation. A custom link's visibility rule controls its item; the destination must enforce its own access.
 
@@ -226,7 +226,7 @@ These options are mutually exclusive in pairs. Boot fails for `top_navigation` w
 
 ## Build the navigation for each user
 
-Use `navigation_using` to replace automatic navigation with a per-user builder:
+Use `navigation_with` to replace automatic navigation with a per-user builder:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -247,7 +247,7 @@ pub fn panel() -> Panel<User> {
         .resource::<CustomerResource>()
         .resource::<ProductResource>()
         .resource::<CategoryResource>()
-        .navigation_using(|builder, user: &User| {
+        .navigation_with(|builder, user: &User| {
             let builder = builder.items([NavigationItem::page::<ShopDashboard>()]);
             match user.role {
                 Role::Admin => builder

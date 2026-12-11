@@ -170,7 +170,7 @@ impl Action<OrderResource> for RefundOrder {
             .requires_confirmation()
             .modal_description("The customer gets back what they paid.")
             .requires_password_confirmation()
-            .visible_using(|order: &Order| order.status != OrderStatus::Cancelled)
+            .visible_with(|order: &Order| order.status != OrderStatus::Cancelled)
     }
 
     async fn authorize(user: &User, _order: &Order) -> laravel::Result<Access> {
@@ -242,7 +242,7 @@ fn definition(
     definition
         .icon(Icon::PackagePlus)
         .authorization_tooltip()
-        .disabled_using(|product: &Product| product.status == ProductStatus::Archived)
+        .disabled_with(|product: &Product| product.status == ProductStatus::Archived)
         .tooltip("An archived product takes no stock.")
 }
 #     async fn authorize(_user: &User, _product: &Product) -> laravel::Result<Access> {

@@ -60,7 +60,7 @@ pub struct Field {
     nullable: bool,
     needs_value: bool,
     default: Option<Value>,
-    default_using: Option<UserDefault>,
+    default_with: Option<UserDefault>,
     fill_on_create: Option<UserDefault>,
     rules: FieldRules,
     password: bool,
@@ -78,8 +78,8 @@ pub struct Field {
     required_when: Option<Expr>,
     disabled_when: Option<Expr>,
     derive_from: Option<DeriveFrom>,
-    visible_to: Option<FieldAbility>,
-    editable_by: Option<FieldAbility>,
+    visible_for: Option<FieldAbility>,
+    editable_for: Option<FieldAbility>,
     options_from: Option<OptionsFrom>,
     relationship: Option<RecordOptions>,
     upload: Option<Upload>,
@@ -138,7 +138,7 @@ impl Field {
             nullable,
             needs_value: false,
             default: None,
-            default_using: None,
+            default_with: None,
             fill_on_create: None,
             rules: FieldRules::default(),
             password: false,
@@ -156,8 +156,8 @@ impl Field {
             required_when: None,
             disabled_when: None,
             derive_from: None,
-            visible_to: None,
-            editable_by: None,
+            visible_for: None,
+            editable_for: None,
             options_from: None,
             relationship: None,
             upload: None,
@@ -278,8 +278,8 @@ impl Field {
             || self.visible_when.is_some()
             || self.hidden_when.is_some()
             || self.disabled_when.is_some()
-            || self.visible_to.is_some()
-            || self.editable_by.is_some()
+            || self.visible_for.is_some()
+            || self.editable_for.is_some()
     }
 
     /// The value the create page starts with, which a create also writes when the input leaves
@@ -291,12 +291,12 @@ impl Field {
     /// Whether a create gives the column a value without the user: a `default`, one per user, or one
     /// that the server fills in.
     pub(crate) fn has_default(&self) -> bool {
-        self.default.is_some() || self.default_using.is_some() || self.fill_on_create.is_some()
+        self.default.is_some() || self.default_with.is_some() || self.fill_on_create.is_some()
     }
 
-    /// The value the create page starts with for `user`, when a `default_using` gives one.
-    pub(crate) fn default_using(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
-        self.default_using.as_ref().map(|default| (default.0)(user)).transpose()
+    /// The value the create page starts with for `user`, when a `default_with` gives one.
+    pub(crate) fn default_with(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
+        self.default_with.as_ref().map(|default| (default.0)(user)).transpose()
     }
 
     /// Whether the server alone sets the field, as a
@@ -393,15 +393,15 @@ impl Field {
         Ok(self.format_state(value))
     }
 
-    /// The value the create page starts with for `user`, from `default_using` or `default`, after
+    /// The value the create page starts with for `user`, from `default_with` or `default`, after
     /// the field's `after_state_hydrated` hooks, when it has any: a value that the hooks leave as it
     /// is needs no entry beside the schema's `default`.
     ///
     /// # Errors
     ///
-    /// A `500` when `default_using` or a hook can't give or read the value as its column's.
+    /// A `500` when `default_with` or a hook can't give or read the value as its column's.
     pub(crate) fn hydrated_default(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
-        let default = match self.default_using(user)? {
+        let default = match self.default_with(user)? {
             Some(default) => default,
             None if self.hydrated.is_empty() => return Ok(None),
             None => match &self.default {
@@ -433,14 +433,14 @@ impl Field {
         self.dehydrated_when_hidden
     }
 
-    /// Whether `user` may see the field, as its `visible_to` decides.
-    pub(crate) async fn is_visible_to(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
-        allows(self.visible_to.as_ref(), user).await
+    /// Whether `user` may see the field, as its `visible_for` decides.
+    pub(crate) async fn is_visible_for(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
+        allows(self.visible_for.as_ref(), user).await
     }
 
-    /// Whether `user` may change the field, as its `editable_by` decides.
+    /// Whether `user` may change the field, as its `editable_for` decides.
     pub(crate) async fn is_editable_by(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
-        allows(self.editable_by.as_ref(), user).await
+        allows(self.editable_for.as_ref(), user).await
     }
 
     /// The rules that validate the field's input on both pages: `required` first when both require
@@ -502,7 +502,7 @@ impl Field {
             required_when: self.required_when.clone(),
             disabled_when: self.disabled_when.clone(),
             derive_from: self.derive_from.clone(),
-            visible_to: self.visible_to.is_some(),
+            visible_to: self.visible_for.is_some(),
             // Only a hook makes a request worth sending.
             live: self
                 .after_state_updated
@@ -516,7 +516,7 @@ impl Field {
     }
 
     /// Whether the field has any expression, which the server then evaluates on the input.
-    pub(crate) fn has_conditions(&self) -> bool {
+    pub(crate) fn has_expressions(&self) -> bool {
         self.visible_when.is_some()
             || self.hidden_when.is_some()
             || self.disabled_when.is_some()
@@ -668,7 +668,7 @@ impl Field {
         default: impl Fn(&U) -> O + Send + Sync + 'static,
         value: impl Fn(O) -> Option<Value> + Send + Sync + 'static,
     ) {
-        self.default_using = Some(UserDefault::new(self.name, default, value));
+        self.default_with = Some(UserDefault::new(self.name, default, value));
     }
 
     pub(crate) fn set_fill_on_create(&mut self, fill: UserDefault) {
@@ -852,11 +852,11 @@ impl Field {
     }
 
     pub(crate) fn set_visible_to(&mut self, ability: FieldAbility) {
-        self.visible_to = Some(ability);
+        self.visible_for = Some(ability);
     }
 
     pub(crate) fn set_editable_by(&mut self, ability: FieldAbility) {
-        self.editable_by = Some(ability);
+        self.editable_for = Some(ability);
     }
 
     /// The options of a select that depend on another field's value.
@@ -947,7 +947,7 @@ impl Field {
 
     /// Whether a policy method decides who may see or change the field.
     pub(crate) fn has_policy(&self) -> bool {
-        self.visible_to.is_some() || self.editable_by.is_some()
+        self.visible_for.is_some() || self.editable_for.is_some()
     }
 }
 
@@ -1011,7 +1011,7 @@ impl fmt::Debug for TypedStateFn {
 type DefaultFn = dyn Fn(&(dyn Any + Send + Sync)) -> laravel::Result<Value> + Send + Sync;
 
 /// A field's default that depends on the user who opens the create page, from a field's
-/// `default_using`. Like a [`FieldAbility`], it is boxed over any user: a user of another type than
+/// `default_with`. Like a [`FieldAbility`], it is boxed over any user: a user of another type than
 /// the one it takes is a server error.
 #[derive(Clone)]
 pub(crate) struct UserDefault(Arc<DefaultFn>);

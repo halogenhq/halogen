@@ -70,7 +70,7 @@ Shop joins each address's postal code and city into one control. The postal code
 | [`schema`](#schema) | fields | Sets the fused fields |
 | [`columns`](#columns) | `u8` | Sets the columns of the fields' row |
 | [`column_span`](#column_span), [`column_start`](#column_start), [`column_order`](#column_order) | `Responsive` | Places the group in its parent's grid |
-| `hidden_on`, `visible_when`, `hidden_when`, `visible_to` | | Show and hide the group as they do a [section](section-and-fieldset.md#visibility) |
+| `hidden_on`, `visible_when`, `hidden_when`, `visible_for` | | Show and hide the group as they do a [section](section-and-fieldset.md#visibility) |
 
 ## One control on one row
 

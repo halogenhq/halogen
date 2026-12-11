@@ -510,7 +510,7 @@ struct Modal {
     allow_duplicates: bool,
     search_columns: Vec<&'static str>,
     scope: Option<RecordOptions>,
-    /// The create that [`CreateAction::using`] puts in place of the relation's insert.
+    /// The create that [`CreateAction::create_with`] puts in place of the relation's insert.
     write: Option<Arc<dyn Any + Send + Sync>>,
 }
 
@@ -524,7 +524,7 @@ impl fmt::Debug for Modal {
             .field("allow_duplicates", &self.allow_duplicates)
             .field("search_columns", &self.search_columns)
             .field("options_scope", &self.scope.is_some())
-            .field("replaces_write", &self.write.is_some())
+            .field("has_replaced_write", &self.write.is_some())
             .finish()
     }
 }
@@ -565,7 +565,7 @@ impl<N> ManagerModal<N> {
     /// Narrows the records to pick, and that a link may choose, with `scope`, which takes the query
     /// of the records the owner has none of yet, in the related resource's `query` scope, and the
     /// panel's user, as in `options_scope(|query, _: &User| query.filter(Tag::archived.eq(false)))`.
-    pub fn query_using<U, F>(mut self, scope: F) -> Self
+    pub fn query_with<U, F>(mut self, scope: F) -> Self
     where
         N: HasQuery,
         U: Send + Sync + 'static,
@@ -584,7 +584,7 @@ impl<N> ManagerModal<N> {
         self
     }
 
-    /// Puts `write`, a [`CreateUsing`](crate::CreateUsing), in place of the relation's insert.
+    /// Puts `write`, a [`ReplacedCreate`](crate::ReplacedCreate), in place of the relation's insert.
     pub(crate) fn replace_write(mut self, write: Arc<dyn Any + Send + Sync>) -> Self {
         self.modal.write = Some(write);
         self
@@ -604,15 +604,15 @@ impl HeaderAction {
         self.action
     }
 
-    /// The create that [`CreateAction::using`] puts in place of the relation's insert: none without
+    /// The create that [`CreateAction::create_with`] puts in place of the relation's insert: none without
     /// one, or when it takes another model than `M` or another user than `U`, which
-    /// [`replaces_write`](Self::replaces_write) tells apart.
-    pub fn create_using<M: 'static, U: 'static>(&self) -> Option<&crate::CreateUsing<M, U>> {
+    /// [`has_replaced_write`](Self::has_replaced_write) tells apart.
+    pub fn replaced_create<M: 'static, U: 'static>(&self) -> Option<&crate::ReplacedCreate<M, U>> {
         self.modal.write.as_deref()?.downcast_ref()
     }
 
-    /// Whether [`CreateAction::using`] replaces the action's write.
-    pub fn replaces_write(&self) -> bool {
+    /// Whether [`CreateAction::create_with`] replaces the action's write.
+    pub fn has_replaced_write(&self) -> bool {
         self.modal.write.is_some()
     }
 
@@ -794,7 +794,7 @@ impl<M: ModelResource> HeaderActions<M> {
         );
         assert!(
             modal.write.is_none() || action == ManagerAction::Create,
-            "the action `{}` creates nothing, so it takes no `using`: only `CreateAction` does",
+            "the action `{}` creates nothing, so it takes no `create_with`: only `CreateAction` does",
             action.name()
         );
         assert!(

@@ -42,11 +42,11 @@ impl<M> Textarea<M> {
     }
 
     /// Sets the value the create page starts with for the user who opens it, which `default` gives,
-    /// as in `default_using(|user: &User| user.signature.clone())`. A create also writes it when the input leaves
+    /// as in `default_with(|user: &User| user.signature.clone())`. A create also writes it when the input leaves
     /// the field out, as with [`default`](Self::default).
     ///
     /// A value that isn't one the column takes is a server error when the page opens.
-    pub fn default_using<U, S>(mut self, default: impl Fn(&U) -> S + Send + Sync + 'static) -> Self
+    pub fn default_with<U, S>(mut self, default: impl Fn(&U) -> S + Send + Sync + 'static) -> Self
     where
         U: Send + Sync + 'static,
         S: Into<String>,
@@ -76,7 +76,7 @@ impl<M> Textarea<M> {
 
     /// Asks Grammarly's browser extension to leave the input alone, as for code or a log, whose
     /// text it would mark up.
-    pub fn disable_grammarly(mut self) -> Self {
+    pub fn without_grammarly(mut self) -> Self {
         self.disable_grammarly = true;
         self
     }
@@ -149,7 +149,7 @@ mod tests {
     #[test]
     fn a_textarea_sends_its_width_and_whether_grammarly_reads_it() {
         let log = serde_json::to_value(FormComponent::<Post>::to_schema(
-            &Textarea::new(Post::BODY).cols(60).disable_grammarly(),
+            &Textarea::new(Post::BODY).cols(60).without_grammarly(),
         ))
         .unwrap();
         assert_eq!((&log["cols"], &log["disableGrammarly"]), (&json!(60), &json!(true)));

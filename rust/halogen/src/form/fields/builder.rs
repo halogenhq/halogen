@@ -42,7 +42,7 @@ use crate::{Icon, schema};
 /// compile. The browser sends the blocks as a JSON array of `{ "type": "heading", "data": { .. } }`
 /// objects, as serde's adjacently tagged enum reads them. Builders share the runtime of a
 /// [`Repeater`](crate::form::Repeater): the server validates each block's `data` with its type's
-/// form, whose conditions read the block's own values, and reports its errors under its path, such
+/// form, whose expressions read the block's own values, and reports its errors under its path, such
 /// as `content.0.data.content`. A block of a type that the builder doesn't declare fails as
 /// `content.0`, and one of a type past its [`Block::max_items`] fails as `content`. A list of more
 /// than [`MAX_ITEMS_FOR_PROCESSING`] blocks fails with a `413` before any is validated.
@@ -919,7 +919,7 @@ mod tests {
             ContentBlock::SPACER,
             |block| {
                 block.components((TextInput::new(Spacer::HEIGHT)
-                    .format_state_using(|height| json!(height.as_i64().map(|height| height * 10))),))
+                    .format_state_with(|height| json!(height.as_i64().map(|height| height * 10))),))
             },
         ),));
         assert_eq!(

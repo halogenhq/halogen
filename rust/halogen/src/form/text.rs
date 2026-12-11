@@ -107,7 +107,7 @@ impl Slot {
     }
 
     /// Shows `icon` before the text.
-    pub fn with_icon(mut self, icon: Icon) -> Self {
+    pub fn prefix_icon(mut self, icon: Icon) -> Self {
         if let FieldSlot::Text { icon: slot, .. } = &mut self.0 {
             *slot = Some(icon);
         }
@@ -167,7 +167,7 @@ mod tests {
     fn a_slot_is_a_text_an_icon_or_a_count() {
         assert_eq!(
             Slot::text("Public")
-                .with_icon(Icon::Globe)
+                .prefix_icon(Icon::Globe)
                 .color(Color::Success)
                 .to_schema(),
             FieldSlot::Text {

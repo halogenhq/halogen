@@ -72,7 +72,7 @@ Query scopes and `Access::deny_as_not_found` hide records with `404`. A [locked 
 
 ## Check fields and actions per role
 
-For a field that `visible_to` protects, use `assert_form_field_exists` for the roles it admits and `assert_form_field_does_not_exist` for the others. For `editable_by`, use `assert_form_field_read_only` when the user can see the field but not edit it. Then attempt a save and check that the forbidden field's value is ignored.
+For a field that `visible_for` protects, use `assert_form_field_exists` for the roles it admits and `assert_form_field_does_not_exist` for the others. For `editable_for`, use `assert_form_field_read_only` when the user can see the field but not edit it. Then attempt a save and check that the forbidden field's value is ignored.
 
 Check a denied action with `assert_record_action_hidden` or `assert_record_action_disabled`, then attempt to run it through `call_action`. The run must return `403`; the [action guide](actions.md#check-what-the-page-offers) explains the page assertions.
 
@@ -107,7 +107,7 @@ The comparison redacts the values that vary between users or runs:
 |---|---|
 | A URL that starts with `APP_URL` | The `{APP_URL}` prefix |
 | A date and time | `[timestamp]`; a plain date stays |
-| A field's default that `default_using` computes | `[default_using]` |
+| A field's default that `default_with` computes | `[default_with]` |
 | A value under a key that ends in `token`, `csrf`, `xsrf`, `password`, `secret` or `apikey` | `[redacted]`; the match ignores case, underscores and hyphens |
 | A URL's `signature` parameter | `signature=[redacted]` |
 

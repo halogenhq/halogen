@@ -61,7 +61,7 @@ impl CustomerResource {
                 .label("Spent")
                 .money("USD")
                 .header_tooltip("Every order's total, shipping included")
-                .visible_when(ReportPolicy::view_revenue),
+                .visible_for(ReportPolicy::view_revenue),
             TextColumn::new(Customer::created_at)
                 .label("Customer since")
                 .date()
@@ -85,7 +85,7 @@ This customer list makes phone numbers optional and restricts spending figures t
 | [`sortable`](#sortable) | | Lets users sort by the column |
 | [`searchable`](#searchable) | | Adds the column to the table's search |
 | [`toggleable`](#toggleable), [`toggleable_hidden_by_default`](#toggleable_hidden_by_default) | | Lets users hide or show the column |
-| [`visible_when`](#visible_when) | a policy method without a record | Shows the column to the users it allows |
+| [`visible_for`](#visible_for) | a policy method without a record | Shows the column to the users it allows |
 | [`hidden`](#hidden) | | Shows the column to nobody |
 | [`visible_from`](#visible_from) | `ContainerSize` | Shows the column once the table is that wide |
 | [`alignment`](#alignment) | `Alignment` | Places the content within each cell |
@@ -96,7 +96,7 @@ This customer list makes phone numbers optional and restricts spending figures t
 | [`wrap_header`](#wrap_header) | | Breaks a long header over several lines |
 | [`sort_nulls`](#sort_nulls) | `Nulls` | Puts the records without a value first |
 | [`card_title`](#card_title-card_description-card_badge-card_meta), [`card_description`](#card_title-card_description-card_badge-card_meta), [`card_badge`](#card_title-card_description-card_badge-card_meta), [`card_meta`](#card_title-card_description-card_badge-card_meta) | | Places the column on a record's card on a phone |
-| [`url_using`](#url_using) | `Fn(&M) -> Option<String>` | Links each cell |
+| [`url_with`](#url_with) | `Fn(&M) -> Option<String>` | Links each cell |
 | [`url_to_related`](#url_to_related) | | Links a relationship's cell to the related record |
 
 Type-specific methods belong to [`TextColumn`](text-column.md), [`IconColumn`](icon-column.md), [`ImageColumn`](image-column.md), [`ColorColumn`](color-column.md) and the [editable columns](editable-cells.md).
@@ -228,7 +228,7 @@ TextColumn::new(Customer::phone).toggleable_hidden_by_default()
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.toggleable_hidden_by_default)
 
-### `visible_when`
+### `visible_for`
 
 Check a policy ability without a record on every request. Denial withholds the column's schema and values, including its closures, searches, sorts and filters. A separate visible column bound to the same attribute can still expose that attribute.
 
@@ -248,12 +248,12 @@ Check a policy ability without a record on every request. Denial withholds the c
 # fn table(table: Table<Customer>) -> Table<Customer> { table.columns((
 TextColumn::sum(Customer::orders, Order::total)
     .money("USD")
-    .visible_when(ReportPolicy::view_revenue)
+    .visible_for(ReportPolicy::view_revenue)
 # ,)) }
 # fn main() {}
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.visible_when)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.visible_for)
 
 ### `hidden`
 
@@ -391,16 +391,16 @@ TextColumn::new(Order::number).card_title()
 
 Rows open the edit page by default, or the View page for a user who has view access alone. A cell can link to another destination.
 
-### `url_using`
+### `url_with`
 
 Return an optional cell URL from the record. Supported destinations are relative URLs and the `http`, `https`, `mailto` and `tel` schemes. `None` leaves the value unlinked. A cell link takes precedence over its row link.
 
 ```rust,ignore
 TextColumn::new(Customer::email)
-    .url_using(|customer: &Customer| Some(format!("mailto:{}", customer.email)))
+    .url_with(|customer: &Customer| Some(format!("mailto:{}", customer.email)))
 ```
 
-[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.url_using)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.url_with)
 
 ### `url_to_related`
 

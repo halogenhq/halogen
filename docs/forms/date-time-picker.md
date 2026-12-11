@@ -82,7 +82,7 @@ error[E0277]: a date component can't show a column of type `String`
 
 | Method | Takes | Does |
 |---|---|---|
-| [`default`](#default), [`default_using`](#default_using) | a date, or `Fn(&User) -> date` | The value a create form starts with |
+| [`default`](#default), [`default_with`](#default_with) | a date, or `Fn(&User) -> date` | The value a create form starts with |
 | [`without_time`](#without_time) | | Picks a day only |
 | [`without_seconds`](#without_seconds), [`seconds`](#seconds) | | Leaves out or shows the seconds |
 | [`timezone`](#timezone) | `&str` | Shows an instant in another zone |
@@ -142,9 +142,9 @@ DateTimePicker::new(Product::sale_starts_at)
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.default)
 
-### `default_using`
+### `default_with`
 
-`DateTimePicker::default_using` computes the Create value when the page opens. The closure receives the panel user and can read the clock. An incompatible result causes a server error:
+`DateTimePicker::default_with` computes the Create value when the page opens. The closure receives the panel user and can read the clock. An incompatible result causes a server error:
 
 ```rust,standalone_crate
 # use app::*;
@@ -154,13 +154,13 @@ DateTimePicker::new(Product::sale_starts_at)
 # fn form(form: Form<Order>) -> Form<Order> {
 #     form.components((
 // A phone order is placed as the call ends.
-DateTimePicker::new(Order::placed_at).default_using(|_: &User| Timestamp::now())
+DateTimePicker::new(Order::placed_at).default_with(|_: &User| Timestamp::now())
 #     ,))
 # }
 # fn main() {}
 ```
 
-[`default_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.default_using)
+[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.default_with)
 
 ## Time
 

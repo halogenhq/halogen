@@ -40,7 +40,7 @@ impl<U> Clone for MenuTarget<U> {
 /// ```ignore
 /// Panel::new(AdminPolicy::view_panel)
 ///     .user_menu_items([
-///         MenuItem::new("Billing").url("/billing").icon(Icon::CreditCard).visible_to(AdminPolicy::view_billing),
+///         MenuItem::new("Billing").url("/billing").icon(Icon::CreditCard).visible_for(AdminPolicy::view_billing),
 ///         MenuItem::new("Help").url("https://help.example.com").open_url_in_new_tab(),
 ///     ])
 ///     .user_menu_items([MenuItem::action::<ClearMyDrafts>()])
@@ -109,7 +109,7 @@ impl<U: PanelUser> MenuItem<U> {
 
     /// Shows the item only to the users whom `ability`, a policy method without a record such as
     /// `AdminPolicy::view_billing`, allows.
-    pub fn visible_to<F, M>(mut self, ability: F) -> Self
+    pub fn visible_for<F, M>(mut self, ability: F) -> Self
     where
         F: Ability<U, (), M> + 'static,
         M: 'static,

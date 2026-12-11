@@ -13,7 +13,7 @@ pub(super) type UrlFn<M> = dyn Fn(&M) -> Option<String> + Send + Sync;
 ///
 /// ```ignore
 /// UrlAction::new("View on blog")
-///     .url_using(|post: &Post| post.published.then(|| format!("/blog/{}", post.slug)))
+///     .url_with(|post: &Post| post.published.then(|| format!("/blog/{}", post.slug)))
 ///     .open_url_in_new_tab()
 /// ```
 ///
@@ -28,7 +28,7 @@ pub struct UrlAction<M> {
 }
 
 impl<M> UrlAction<M> {
-    /// An action labelled `label` that opens the record's URL, which `url_using` sets.
+    /// An action labelled `label` that opens the record's URL, which `url_with` sets.
     pub fn new(label: impl Into<String>) -> Self {
         let label = label.into();
         Self {
@@ -49,7 +49,7 @@ impl<M> UrlAction<M> {
 
     /// The URL the action opens for a record, relative to the panel's page or absolute, or `None`
     /// for a record that doesn't show the action.
-    pub fn url_using<U: Into<Option<String>>>(mut self, url: impl Fn(&M) -> U + Send + Sync + 'static) -> Self {
+    pub fn url_with<U: Into<Option<String>>>(mut self, url: impl Fn(&M) -> U + Send + Sync + 'static) -> Self {
         self.url = Some(Box::new(move |record| url(record).into()));
         self
     }
@@ -60,8 +60,8 @@ impl<M> UrlAction<M> {
         self
     }
 
-    /// Shows the action only on the records for which `visible_using` is true.
-    pub fn visible_using(mut self, visible: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
+    /// Shows the action only on the records for which `visible_with` is true.
+    pub fn visible_with(mut self, visible: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
         self.visible = Some(Box::new(visible));
         self
     }
@@ -105,7 +105,7 @@ impl<M> UrlAction<M> {
     }
 }
 
-/// The URL that `url_using` gives `record`, when it is one a URL action may open (`crate::url`).
+/// The URL that `url_with` gives `record`, when it is one a URL action may open (`crate::url`).
 pub(super) fn safe_url<M>(url: &UrlFn<M>, record: &M) -> Option<String> {
     url(record).filter(|url| is_safe_url(url))
 }
@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn only_safe_urls_open() {
-        let action = UrlAction::<Post>::new("Open").url_using(|post| post.slug.to_owned());
+        let action = UrlAction::<Post>::new("Open").url_with(|post| post.slug.to_owned());
         let url = action.url.as_deref().unwrap();
         for allowed in ["/blog/1", "https://example.com", "mailto:ann@example.com"] {
             assert_eq!(safe_url(url, &Post { slug: allowed }).as_deref(), Some(allowed));
@@ -166,7 +166,7 @@ mod tests {
         for denied in ["javascript:alert(1)", " javascript:x", "data:text/html,x"] {
             assert_eq!(safe_url(url, &Post { slug: denied }), None, "{denied}");
         }
-        let none = UrlAction::<Post>::new("Open").url_using(|_| None);
+        let none = UrlAction::<Post>::new("Open").url_with(|_| None);
         assert_eq!(safe_url(none.url.as_deref().unwrap(), &Post { slug: "/" }), None);
     }
 }
