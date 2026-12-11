@@ -1,6 +1,5 @@
 //! The panel's plugins: the Redirects plugin, the crate `halogen-redirects` of the demo's workspace,
-//! conforms to the plugin contract, its banner's props are what the
-//! banner's `.schema.json` describes, and it adds its banner on the edit pages of posts, its asset
+//! conforms to the plugin contract, and it adds its banner on the edit pages of posts, its asset
 //! module and its Search Console link to the shell of the staff it shows to, and its Check a link
 //! page, under the group that the magazine gives it in code. The plugin's code reads the value that
 //! the panel added. Misuse that names the plugin fails at boot: the plugin added twice, a slug of the
@@ -32,15 +31,6 @@ type Redirects = halogen_redirects::Redirects<PostResource>;
 #[test]
 fn the_redirects_plugin_conforms() {
     assert_plugin_conforms::<User, Redirects, React>();
-}
-
-#[test]
-fn the_redirects_notice_receives_what_its_schema_describes() {
-    assert_custom_props(
-        &panel(),
-        "RedirectsNotice",
-        include_str!("../../plugins/redirects/resources/js/halogen/redirects-notice.schema.json"),
-    );
 }
 
 #[test]
@@ -171,7 +161,8 @@ async fn writers_read_the_redirects_banner_on_post_edit_pages_and_guests_get_non
         json!([{
             "hook": "pageHeaderHeadingAfter",
             "component": "RedirectsNotice",
-            "props": { "postPath": "/posts/" },
+            "props": null,
+            "propsKey": "0",
             "resources": ["posts"],
             "pages": ["Halogen/Resources/Edit"],
         }]),

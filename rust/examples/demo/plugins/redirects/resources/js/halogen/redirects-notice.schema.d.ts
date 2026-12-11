@@ -13,4 +13,8 @@ export interface RedirectsNoticeProps {
      * Where the website serves a post, before its slug.
      */
     postPath: string;
+    /**
+     * The old links of the post whose edit page it heads, oldest first, which still lead to it.
+     */
+    oldLinks: string[];
 }

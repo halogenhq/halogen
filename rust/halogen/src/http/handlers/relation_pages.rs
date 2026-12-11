@@ -15,6 +15,7 @@ use crate::http::PanelUser;
 use crate::page::{ActivePage, RecordFrame, SubPage, record_breadcrumbs, relation_slug, sub_navigation};
 use crate::panel::AnyPanel;
 use crate::relation_manager::{RelationManager, RelationManagerTab, prop_name, scoped_query};
+use crate::render_hook::{self, HookPage};
 use crate::resource::{RecordPage, key_segment};
 use crate::schema::PageComponent;
 use crate::tenancy::Segments;
@@ -36,6 +37,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
         match sub_page.kind() {
             SubPage::Page(record_page) if record_page.slug() == page => {
                 let owner = resource.authorization().owner(&user, &key, RecordPage::View).await?;
+                enter_record_page(&*resource, owner.record());
                 let version = resource.reads().record_version(owner.record())?;
                 let title = record_page.label().to_owned();
                 let frame = RecordFrame {
@@ -108,6 +110,7 @@ async fn relation_page<U: PanelUser>(
     let name = manager.relationship();
     related_resource(panel, user, manager.related_model()).await?;
     let owner = resource.authorization().owner(user, key, RecordPage::View).await?;
+    enter_record_page(&**resource, owner.record());
     let title = manager.label().to_owned();
     let breadcrumbs = record_breadcrumbs(panel, &**resource, owner.record(), key, title.clone())?;
     let slug = relation_slug(name);
@@ -164,4 +167,14 @@ async fn relation_page<U: PanelUser>(
     Ok(inertia::render(PageComponent::ResourcesRelated, props)
         .without_ssr()
         .into_response())
+}
+
+/// Names the page of `record`, a record of `resource` that the policy let the user view, as the page
+/// whose render hooks' props the request computes.
+fn enter_record_page<U>(resource: &dyn Resource<U>, record: &(dyn std::any::Any + Send + Sync)) {
+    let slug = resource.identity().slug();
+    render_hook::enter(match resource.identity().record_key(record) {
+        Ok(key) => HookPage::record(slug, key),
+        Err(_) => HookPage::resource(slug),
+    });
 }

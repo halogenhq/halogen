@@ -1,15 +1,17 @@
 //! What the Redirects plugin adds to the panel through its extension points: its stylesheet, linked
 //! after the panel's own; its download of the redirects that lead nowhere, a route behind the panel's
 //! login and its policy; the editors' notice of how many there are, whose props each visit computes;
-//! and the banner under the heading of a post's edit page alone.
+//! and the banner under the heading of a post's edit page alone, which lists that post's own old
+//! links.
 
+use app::admin::resources::PostResource;
 use app::models::{Post, Role};
 use halogen::testing::prelude::*;
 use halogen_redirects::{Redirect, RedirectStatus};
 use laravel::Application;
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::support::staff;
 use crate::support::{ActingAsStaff, forge};
@@ -105,6 +107,66 @@ async fn the_editors_notice_counts_the_redirects_that_lead_nowhere(app: Applicat
         hooks.iter().all(|hook| hook["component"] != "BrokenLinksNotice")
     });
     page.reload_only(&["renderHookProps"])
+        .await
+        .equals("renderHookProps", json!({}));
+    Ok(())
+}
+
+/// The props of the hook whose component is `component` on `page`, which each visit computes.
+async fn hook_props(page: &AssertableHalogenPage, component: &str) -> Value {
+    let hooks = page.prop("panel.renderHooks").cloned().unwrap_or_default();
+    let hook = hooks
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|hook| hook["component"] == component)
+        .unwrap_or_else(|| panic!("the page renders `{component}`"));
+    let key = hook["propsKey"].as_str().expect("its props' key").to_owned();
+    let reload = page.reload_only(&["renderHookProps"]).await;
+    reload
+        .prop(&format!("renderHookProps.{key}"))
+        .cloned()
+        .unwrap_or_default()
+}
+
+#[laravel::test]
+async fn the_redirects_banner_on_a_posts_edit_page_lists_that_posts_own_old_links(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let author = staff(Role::Author).await?;
+    let renamed = create!(Post::factory() { user: &author, title: "Rust in 2026" })
+        .recycle(&forge)
+        .await?;
+    let other = create!(Post::factory() { user: &author, title: "Go in 2026" })
+        .recycle(&forge)
+        .await?;
+    for (post, title) in [(&renamed, "Rust in 2027"), (&other, "Go in 2027")] {
+        app.halogen()
+            .tenant(&forge)
+            .update::<PostResource>(post.id, FormData::new().set(Post::title, title))
+            .acting_as_staff(&author)
+            .await;
+    }
+
+    let edit = app
+        .halogen()
+        .tenant(&forge)
+        .edit::<PostResource>(renamed.id)
+        .acting_as_staff(&author)
+        .await
+        .assert_halogen();
+    assert_eq!(
+        hook_props(&edit, "RedirectsNotice").await,
+        json!({ "postPath": "/posts/", "oldLinks": ["/posts/rust-in-2026"] }),
+    );
+
+    // The banner renders on the pages of posts alone, so the dashboard computes no props for it.
+    app.get("/admin/forge")
+        .acting_as_staff(&author)
+        .await
+        .assert_halogen()
+        .reload_only(&["renderHookProps"])
         .await
         .equals("renderHookProps", json!({}));
     Ok(())

@@ -7,10 +7,18 @@
         "postPath": {
             "type": "string",
             "description": "Where the website serves a post, before its slug."
+        },
+        "oldLinks": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "description": "The old links of the post whose edit page it heads, oldest first, which still lead to it."
         }
     },
     "required": [
-        "postPath"
+        "postPath",
+        "oldLinks"
     ],
     "additionalProperties": false
 }

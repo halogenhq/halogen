@@ -174,6 +174,13 @@ pub trait ResourceIdentity<U>: Send + Sync {
         Err(laravel::abort(500))
     }
 
+    /// The key of `record`, a record of the resource's model, as the write events carry it, such as
+    /// `42`. A record of another model is a `500`.
+    fn record_key(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<Value> {
+        let _ = record;
+        Err(laravel::abort(500))
+    }
+
     /// Runs `write` in one database transaction on the model's connection, whose own transactions
     /// inside it, such as an [`update`](ResourceWrites::update)'s, become savepoints: an error that
     /// `write` returns rolls it all back, and one that a write inside it returns rolls back that

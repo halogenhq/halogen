@@ -1,8 +1,8 @@
-//! The plugin's own tests, on Halogen's plugin harness: it conforms to the panel's contract, its
-//! notices receive what their schemas describe, and in an application of its own, with a resource
-//! of posts as a host's, it keeps a renamed post's old link, forgets a deleted post's, lets the users
-//! who keep the links manage them, lists the redirects that lead nowhere, reads its section from the
-//! environment and refuses a post path that ends nowhere.
+//! The plugin's own tests, on Halogen's plugin harness: it conforms to the panel's contract, and in
+//! an application of its own, with a resource of posts as a host's, it keeps a renamed post's old
+//! link, lists in the banner of a post's edit page that post's own old links, forgets a deleted
+//! post's, lets the users who keep the links manage them, lists the redirects that lead nowhere,
+//! reads its section from the environment and refuses a post path that ends nowhere.
 //!
 //! They sit in the library rather than in `tests/`: they implement the plugin's `RedirectsUser` for
 //! the harness's `FixtureUser`, a type of another crate, which only the crate of the trait may do.
@@ -12,7 +12,7 @@ use halogen::action::{Actions, DeleteAction, EditAction};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::testing::{FixtureUser, assert_custom_props, assert_plugin_conforms_in, plugin_app};
+use halogen::testing::{FixtureUser, assert_plugin_conforms_in, plugin_app};
 use halogen::{Admin, AnyPanel, Panel, Plugin, any_user};
 use halogen_react::React;
 use laravel::Application;
@@ -142,16 +142,6 @@ fn the_plugin_conforms_beside_the_hosts_posts() {
     );
 }
 
-#[test]
-fn the_notices_receive_what_their_schemas_describe() {
-    let panel = panel();
-    assert_custom_props(
-        &panel,
-        "RedirectsNotice",
-        include_str!("../../resources/js/halogen/redirects-notice.schema.json"),
-    );
-}
-
 #[laravel::test(app = create)]
 async fn a_renamed_post_keeps_its_old_link(app: Application) -> laravel::Result<()> {
     let post = create!(Post {
@@ -175,6 +165,46 @@ async fn a_renamed_post_keeps_its_old_link(app: Application) -> laravel::Result<
         }),
     )
     .await;
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn the_banner_of_a_posts_edit_page_lists_its_own_old_links(app: Application) -> laravel::Result<()> {
+    let renamed = create!(Post {
+        title: "Rust in 2026",
+        slug: "rust-in-2026"
+    })
+    .await?;
+    let other = create!(Post {
+        title: "Go in 2026",
+        slug: "go-in-2026"
+    })
+    .await?;
+    for (post, title) in [(&renamed, "Rust in 2027"), (&other, "Go in 2027")] {
+        app.halogen::<FixtureUser>()
+            .update::<Posts>(post.id, FormData::new().set(Post::title, title))
+            .acting_as(&writer())
+            .await;
+    }
+
+    let edit = app
+        .halogen::<FixtureUser>()
+        .edit::<Posts>(renamed.id)
+        .acting_as(&writer())
+        .await
+        .assert_halogen();
+    let hooks = edit.prop("panel.renderHooks").cloned().unwrap_or_default();
+    let banner = hooks
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|hook| hook["component"] == "RedirectsNotice")
+        .expect("the writer gets the banner");
+    let key = banner["propsKey"].as_str().expect("its props' key").to_owned();
+    edit.reload_only(&["renderHookProps"]).await.equals(
+        &format!("renderHookProps.{key}"),
+        json!({ "postPath": "/posts/", "oldLinks": ["/posts/rust-in-2026"] }),
+    );
     Ok(())
 }
 

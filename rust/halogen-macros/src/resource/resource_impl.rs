@@ -80,6 +80,7 @@ const CAPABILITIES: [Capability; 13] = [
             "entry_relations",
             "route_key_of",
             "record_title",
+            "record_key",
             "transaction",
             "parent_model",
             "cluster",
