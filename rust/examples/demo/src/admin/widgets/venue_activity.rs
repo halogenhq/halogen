@@ -7,6 +7,7 @@ use crate::models::{Meetup, User};
 
 /// The meetups a venue has held and the seats they reserved, under the venue's page, or until it
 /// has held one, a link to plan its first for those who may.
+#[derive(Widget)]
 pub struct VenueActivity;
 
 impl Widget for VenueActivity {

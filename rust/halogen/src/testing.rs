@@ -2,7 +2,8 @@
 //!
 //! [`TestPanel`] sends requests to a resource's pages and endpoints, with the input that [`FormData`]
 //! types by the model's columns, and writes an import's row or reads an export's rows without a
-//! queue; [`AssertableHalogenPage`] asserts on the pages Halogen renders, typed by their resource;
+//! queue; [`AssertableHalogenPage`] asserts on the pages Halogen renders, typed by their resource,
+//! and [`AssertsHalogenJson`] reads the JSON that the panel's other endpoints answer;
 //! [`assert_panel_boots`] runs the checks of the panel's boot, [`assert_resource_smoke`] walks a
 //! resource through every page and write, as an allowed user and as denied ones, and
 //! [`assert_schema_snapshot`] keeps what each role may see of a resource in a file of its own,
@@ -61,6 +62,7 @@ mod form_state;
 mod global_search;
 mod http_case;
 mod impersonation;
+mod json;
 mod multi_factor_authentication;
 mod page;
 mod panel;
@@ -99,6 +101,7 @@ pub use self::form_state::{FormStateResponse, TestFormState};
 pub use self::global_search::{AssertableGlobalSearch, AssertsGlobalSearch, SearchedResource};
 pub use self::http_case::{HttpCase, HttpCases};
 pub use self::impersonation::{AssertsImpersonation, ImpersonatesUsers};
+pub use self::json::AssertsHalogenJson;
 pub use self::multi_factor_authentication::{
     EmailAuthenticationCodes, PassesMultiFactorChallenges, app_authentication_code,
 };
@@ -121,6 +124,7 @@ pub use self::widgets::WidgetData;
 /// the codes of multi-factor authentication, the links of an email change, the impersonations and
 /// the assertions of write and security events.
 pub mod prelude {
+    pub use super::AssertsHalogenJson;
     pub use super::StoreFixtures;
     pub use super::TestAccessToken;
     pub use super::{ActivityEvent, ActivityLogAssertions};

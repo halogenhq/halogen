@@ -5,6 +5,7 @@ use crate::models::{Customer, Order, OrderStatus, User};
 
 /// The last 30 days' revenue, orders, new customers and average order, each against the 30 days
 /// before, with its day-by-day trend. Cancelled orders count for none of them.
+#[derive(Widget)]
 pub struct ShopOverview;
 
 impl Widget for ShopOverview {

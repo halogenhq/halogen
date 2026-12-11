@@ -4,6 +4,7 @@
 
 use app::admin::resources::PostResource;
 use app::models::{Role, Tag, User};
+use halogen::schema::SelectOption;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -33,11 +34,11 @@ async fn an_editor_creates_a_tag_from_the_post_form_which_the_select_chooses(app
         .option_form::<PostResource>("tags")
         .acting_as_staff(&editor)
         .await
-        .assert_ok()
-        .json();
-    assert_eq!(modal["heading"], "Create tag");
-    assert_eq!(modal["resourceUrl"], "/admin/forge/tags");
-    let fields: Vec<_> = modal["form"]["components"]
+        .assert_option_form();
+    assert_eq!(modal.heading, "Create tag");
+    assert_eq!(modal.resource_url, "/admin/forge/tags");
+    let form = serde_json::to_value(&modal.form)?;
+    let fields: Vec<_> = form["components"]
         .as_array()
         .expect("the tag form's fields")
         .iter()
@@ -68,8 +69,7 @@ async fn an_editor_creates_a_tag_from_the_post_form_which_the_select_chooses(app
     kotlin()
         .header("accept", "application/json")
         .await
-        .assert_unprocessable()
-        .assert_invalid(&["name", "handle"]);
+        .assert_halogen_invalid(&["name", "handle"]);
     Ok(())
 }
 
@@ -125,15 +125,15 @@ async fn the_reviewers_show_with_their_portraits(app: Application) -> laravel::R
         .options::<PostResource>("reviewer_id")
         .acting_as_staff(&editor)
         .await
-        .assert_ok()
-        .json();
+        .assert_options();
     assert_eq!(
         options,
-        json!([{
-            "value": editor.id.to_string(),
-            "label": "Eve Editor (eve@editor.example)",
-            "image": "/storage/avatars/eve.png",
-        }])
+        [SelectOption {
+            value: editor.id.to_string(),
+            label: "Eve Editor (eve@editor.example)".into(),
+            image: Some("/storage/avatars/eve.png".into()),
+            ..SelectOption::default()
+        }]
     );
     Ok(())
 }

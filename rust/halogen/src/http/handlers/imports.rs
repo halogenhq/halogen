@@ -29,7 +29,7 @@ pub(crate) struct StoreImport {
     mapping: Option<Map<String, Value>>,
 }
 
-/// Imports a CSV file or an Excel workbook into the resource's records: `POST {panel}/{resource}/import`,
+/// Imports a CSV file or an Excel workbook into the resource's records: `POST {panel}/{resource}/imports`,
 /// a multipart form of `file` and `mapping` (see [`crate::import`]). The file is read and checked
 /// during the request, off the async runtime's threads: one that is neither CSV nor a workbook, that
 /// reaches a cap of the import's bytes or rows or of the panel's columns or cell bytes, that has no
@@ -134,7 +134,7 @@ pub(crate) mod example {
     use crate::resource::ResourceAbility;
 
     /// Downloads a CSV file of the import's columns, its header the columns' labels and its row their
-    /// examples, every cell kept from running as a formula: `GET {panel}/{resource}/import/example`,
+    /// examples, every cell kept from running as a formula: `GET {panel}/{resource}/imports/example`,
     /// the dialog's "Download example CSV". The policy's import ability decides who may download it,
     /// as it does who may import.
     pub(crate) async fn show<U: PanelUser, I: PanelId>(

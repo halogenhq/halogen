@@ -14,6 +14,10 @@ use crate::resource::TableQuery;
 
 /// A row of a table that a [`TableSource`] fills, which `#[derive(halogen::Row)]` implements.
 pub trait Row: Serialize + Send + Sync + 'static {
+    /// The row type's declared name, its identifier, from which a schema page's table derives its
+    /// labels by the contract's naming rule: `CrawlError` rows are "crawl errors".
+    const NAME: &'static str;
+
     /// The field that tells the rows apart, marked `#[row(key)]`, with which every sort ends.
     const KEY: &'static str;
 }
@@ -235,6 +239,7 @@ mod tests {
     }
 
     impl Row for CrawlError {
+        const NAME: &'static str = "CrawlError";
         const KEY: &'static str = "url";
     }
 

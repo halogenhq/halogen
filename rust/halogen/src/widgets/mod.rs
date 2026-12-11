@@ -24,11 +24,14 @@ pub use aggregate::{
     Trend, TrendRow, TrendValue, Within,
 };
 pub use chart::{ChartFilter, ChartWidget, Dataset};
+pub use halogen_macros::Widget;
 pub use stats::{EmptyState, ListUrl, Stat, StatsOverviewWidget};
 pub use table::{ModelQueryOf, TableWidget};
 pub(crate) use table::{TableDefaults, page as table_page};
 pub use widget::CustomWidget;
-pub use widget::{Context, Data, Widget, WidgetConfiguration, WidgetContent, WidgetOptions, WidgetPage, Widgets};
-pub(crate) use widget::{Location, name, placement_problems, prop_name, props, resource_props};
+pub use widget::{
+    Context, Data, Widget, WidgetConfiguration, WidgetContent, WidgetName, WidgetOptions, WidgetPage, Widgets,
+};
+pub(crate) use widget::{Location, placement_problems, prop_name, props, resource_props};
 
 pub use crate::schema::{ChartType, Columns, ContainerSize, Curve, Interval, Responsive};

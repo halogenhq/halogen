@@ -1,6 +1,6 @@
 # Halogen's contract
 
-The contract describes everything that passes between a Halogen backend and a renderer: the schema that a page carries, each page's props and the props every page shares, the records and their paginators, flash data, errors, a table's query string, uploads, broadcasts, the message catalog and the icons. Every backend emits it and every renderer reads it, whatever the language, and both are tested against it.
+The contract describes everything that passes between a Halogen backend and a renderer: the schema that a page carries, each page's props and the props every page shares, the records and their paginators, flash data, errors, a table's query string, uploads, broadcasts, the message catalog, the icons, and the rule that names what the wire identifies. Every backend emits it and every renderer reads it, whatever the language, and both are tested against it.
 
 `v1/` holds schema version 1, one JSON Schema file per area:
 
@@ -19,7 +19,7 @@ The contract describes everything that passes between a Halogen backend and a re
 | `catalog.schema.json` | The message catalog |
 | `icons.schema.json` | Lucide's release that the panel draws, its icon names and a custom icon's name |
 
-`conformance/contract/v1/` holds the presence cases, and `conformance/corpus/v1/` the frozen schema corpus that the contract validates.
+`conformance/contract/v1/` holds the presence cases, `conformance/corpus/v1/` the frozen schema corpus that the contract validates, and `conformance/vectors/names.json` the cases of the naming rule.
 
 ## Rules
 
@@ -33,7 +33,7 @@ The contract describes everything that passes between a Halogen backend and a re
 - **`v` is a `const` per major.** A schema and a resource carry `"v": 1` in v1. A breaking change makes `v2/` with `"v": 2`.
 - **No number past 2^53.** An integer is at most 2^53 − 1 (`9007199254740991`), the largest that JavaScript holds exactly.
 - **Absent and `null` are distinct.** A field that may be absent is not in `required`; a field that may be `null` says so in its type. Where a field allows both, the three states mean different things: absent means the visit left the prop out (a deferred, optional, lazy or once prop, or a partial reload), `null` means the server sent nothing for it, and a value is the value. Each language's types keep the three apart: Rust with `Option<Option<T>>`. The presence cases hold each such field in each state, and every language's contract suite validates and round-trips them.
-- **Names.** Properties are camelCase with Filament's property names; record attributes keep their column names; Laravel for Rust's paginator keeps its own snake_case keys.
+- **Property names.** Properties are camelCase with Filament's property names; record attributes keep their column names; Laravel for Rust's paginator keeps its own snake_case keys.
 
 ## The query string
 
@@ -55,12 +55,30 @@ A table that isn't the page's own, such as a relation manager's or a widget's, n
 
 ## Wire IDs
 
-Every ID on the wire derives from a name that the host declares, by one rule in every language, never through a language's type paths or string helpers:
-- **Kebab case:** a dash before each capital but the first, then lowercase: `BlogPost` is `blog-post` and `HTTPClient` is `h-t-t-p-client`.
-- **A resource's slug** is the kebab case of the plural of its model's name, by `pluralizer` 0.6's English rules; its model label, plural label and navigation label derive from the same name.
-- **Overrides:** a resource's `slug`, `model_label`, `plural_model_label` and `navigation_label`, an action's ID, a widget's name and a page's or a cluster's slug may each be set explicitly. Boot fails on an ID that isn't kebab-case or that repeats within its scope.
+Every ID that Halogen derives comes from a name that the host declares, by one rule that each language implements as Halogen's own code. No language's type paths enter it, and neither do an edition's string helpers, which differ: Laravel for Rust's `Str::kebab` puts a dash before every capital, so `HTTPClient` would be `h-t-t-p-client`, while Laravel for Go's `str.Kebab` keeps the acronym whole. Rust spells an acronym as one word (`HttpLog`) and Go keeps an initialism in one case (`HTTPLog`), and the rule gives both `http-log`.
 
-`conformance/vectors/names.json` lists names with each ID they derive, acronyms, digits, irregular and uncountable words included, and every language passes it.
+**The words of a name.** A name splits into runs of letters and digits, at any other character. Within a run, a capital starts a new word when a lowercase letter or a digit comes before it, or when a capital comes before it and a lowercase letter after it: a run of capitals is one word, its last capital starting the next word when a lowercase letter follows. Each word is in lowercase. `BlogPost` is `blog post`; `HttpLog` and `HTTPLog` are both `http log`; `OAuthClient` is `o auth client`; `Top10Post` is `top10 post`; and a digit joins the word before it, so `ChangeAuthor2` is `change author2`.
+
+**What derives from the words:**
+
+| Derived | Rule | `BlogPost` |
+|---|---|---|
+| An ID: an action's ID, a widget's name, a page's or a cluster's slug | The words joined by `-` | `blog-post` |
+| A title: a page's or a cluster's title, a relation manager's tab | The words joined by spaces, each with a capital first | `Blog Post` |
+| A resource's slug | The ID with its last word in the plural | `blog-posts` |
+| A resource's model label | The words joined by spaces | `blog post` |
+| Its plural model label | The model label with its last word in the plural | `blog posts` |
+| Its navigation label | The plural model label with the first letter of each word as a capital, a word starting after a character that is neither a letter, a digit nor an apostrophe | `Blog Posts` |
+
+A plural is that of the npm package `pluralize`'s English rules as `pluralizer` 0.6 ports them: `person` is `people`, `category` is `categories`, and an uncountable word, such as `sheep`, `media` or `staff`, stays as it is. A word that ends in a digit takes an `s`: `report2024` is `report2024s`.
+
+**The declared name.** In Rust, it is the item's identifier: an action's and a widget's type, a schema page's type without `Page`, a cluster's without `Cluster`, a resource's model, and a page table's row type. In Go, it is the name that the declaration states, so a type's package path never enters.
+
+**Declared IDs and labels.** Each ID may be declared instead: a resource's `slug`, `model_label`, `plural_model_label` and `navigation_label`, an action's `id`, a widget's `name`, and a page's or a cluster's `slug` and `title`. A name with an acronym derives "http log" whichever way it is spelt, so it declares its labels to read "HTTP log".
+
+**Valid IDs.** An ID is in kebab case: words of lowercase ASCII letters and digits joined by single dashes, such as `blog-posts` or `top10-posts`. A derived ID that isn't, from a name with letters outside ASCII, is declared. A backend refuses an ID that isn't kebab case, and one that repeats within its scope (the panel's slugs, a resource's actions, a page's widgets), before it serves a request.
+
+`conformance/vectors/names.json` holds the cases: names with their ID, their title and the slug and labels of a resource whose model has the name, acronyms in both spellings, digits, irregular and uncountable words included. Every language passes it.
 
 ## Changing the contract
 
@@ -69,13 +87,14 @@ A change is a reviewed pull request that changes the contract, the corpus case t
 2. **Breaking changes** go in a new major: a removed or renamed property, a property that becomes required, a narrowed type or a changed meaning. `v2/` starts as a copy of `v1/` with `"v": 2`, renderers accept schema N-1, and `v1/`'s corpus stays frozen.
 3. **A contract that misdescribes the frozen wire** is fixed in the contract. A wire that is wrong is fixed in the backend through the phase that owns it, with the contract and the corpus following in the same change.
 
-The corpus is frozen at release: a corpus file changes only through a reviewed change to its case, which every language reproduces. The product's version (npm, the crates, the Go module) is separate from the schema's `v`.
+The corpus is frozen at release: a corpus file changes only through a reviewed change to its case, which every language reproduces. The product's version (npm, the crates, the Go module) is separate from the schema's `v`. Each change to `v1/` is copied into `rust/halogen-schema/contract/v1/` in the same commit, which CI checks identical.
 
 ## Tests
 
 - `packages/conformance/src/contract.test.ts` compiles every file with Ajv 8 (`ajv/dist/2020`) and `ajv-formats` in strict mode, and validates every corpus file and presence case.
 - `rust/halogen-schema/tests/contract.rs` validates the same files with the `jsonschema` crate, deserializes each into its Rust type and serializes it back to equal JSON.
-- `halogen::testing`, with the `contract-checks` feature, validates every page, flash and JSON response that a host's feature tests receive.
+- `halogen::testing`, with the `contract-checks` feature, validates every page that a host's feature tests read, partial reloads included, its flash and its errors, and the JSON of the endpoints that the test kit reads: the global search, a form's state, a relationship select's options and option form, an upload's token and the validation errors of a JSON request.
+- `halogen`'s unit tests derive every case of `conformance/vectors/names.json`.
 - `packages/core/src/contract.gen.ts` is generated from these files by `json2ts` (`npm run contract:types --workspace @halogenhq/core`), and `npm run check` fails when it differs.
 
 A presence case file names a definition (`ref`), a valid `document` of it, and `cases`: each names a `field` and a `state`, `absent`, `null` or `value` with its `value`. A case's document is the file's document with the field left out, set to `null` or set to the value.

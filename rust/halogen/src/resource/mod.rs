@@ -12,7 +12,6 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use laravel::auth::{Ability, Access};
-use laravel::str::Str;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -27,6 +26,7 @@ use crate::Notification;
 use crate::form::{FieldAccess, FormData};
 use crate::relation_manager::{ModelQuery, Owner, scoped_query};
 use crate::schema;
+use crate::schema::names;
 use crate::schema::props::{RecordGroup, SortLevel};
 use crate::table::{FilterValue, MAX_FILTER_VALUES, TAB, read_filter_key};
 
@@ -718,8 +718,10 @@ fn unique(names: impl Iterator<Item = String>) -> Vec<String> {
     unique
 }
 
-/// The names a resource shows for its model, derived from the model's name as Filament does: the
-/// records of `BlogPost` are listed at `blog-posts` under "Blog Posts", and each is a "blog post".
+/// The names a resource shows for its model, derived from the model's declared name by the contract's
+/// naming rule (`halogen_schema::names`): the records of `BlogPost` are listed at `blog-posts` under
+/// "Blog Posts", and each is a "blog post". A run of capitals is one word, so `HttpLog` and `HTTPLog`
+/// both list at `http-logs` as "http log": a name with an acronym declares its labels.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Labels {
     /// The URL segment, as in `blog-posts`.
@@ -733,18 +735,18 @@ pub struct Labels {
 }
 
 impl Labels {
-    /// The names derived from the model's name, such as `BlogPost`.
+    /// The names derived from the model's declared name, such as `BlogPost`.
     pub fn new(model: &str) -> Self {
-        let model = model.kebab();
-        Self::derived(model.plural(), &model.replace('-', " "))
+        let words = names::words(model);
+        Self::derived(names::plural(&words.join("-")), &words.join(" "))
     }
 
     fn derived(slug: String, model_label: &str) -> Self {
-        let plural_model_label = model_label.plural();
+        let plural_model_label = names::plural(model_label);
         Self {
             slug,
             model_label: model_label.to_owned(),
-            navigation_label: plural_model_label.title(),
+            navigation_label: names::title(&plural_model_label),
             plural_model_label,
         }
     }
@@ -763,7 +765,7 @@ impl Labels {
     /// Sets the name of many records. The navigation label follows from it.
     pub fn plural_model_label(mut self, label: &str) -> Self {
         self.plural_model_label = label.to_owned();
-        self.navigation_label = label.title();
+        self.navigation_label = names::title(label);
         self
     }
 
@@ -1090,14 +1092,27 @@ mod tests {
         assert!(!check(BoxAbility::new(anyone), Some(&Reader)));
     }
 
+    /// Every case of the contract's naming rule, which every language passes.
     #[test]
-    fn labels_derive_from_the_model_name() {
-        let labels = Labels::new("BlogPost");
-        assert_eq!(labels.slug, "blog-posts");
-        assert_eq!(labels.model_label, "blog post");
-        assert_eq!(labels.plural_model_label, "blog posts");
-        assert_eq!(labels.navigation_label, "Blog Posts");
-        assert_eq!(Labels::new("Category").slug, "categories");
+    fn names_derive_by_the_contracts_rule() {
+        let vectors: Value = serde_json::from_str(include_str!("../../../../conformance/vectors/names.json"))
+            .expect("the naming vectors are JSON");
+        let cases = vectors["cases"].as_array().expect("the naming cases");
+        assert!(!cases.is_empty());
+        for case in cases {
+            let name = case["name"].as_str().expect("a case's name");
+            let labels = Labels::new(name);
+            let derived = serde_json::json!({
+                "name": name,
+                "id": names::kebab(name),
+                "title": names::headline(name),
+                "slug": labels.slug,
+                "modelLabel": labels.model_label,
+                "pluralModelLabel": labels.plural_model_label,
+                "navigationLabel": labels.navigation_label,
+            });
+            assert_eq!(&derived, case, "`{name}`");
+        }
     }
 
     #[test]

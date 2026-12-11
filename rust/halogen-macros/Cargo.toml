@@ -18,6 +18,8 @@ proc-macro = true
 search = []
 
 [dependencies]
+# The contract's naming rule, which derives a type's IDs and titles from its name.
+halogen-schema = { path = "../halogen-schema", version = "0.2.0" }
 proc-macro2 = "1"
 quote = "1"
 syn = { version = "2", features = ["full", "visit"] }

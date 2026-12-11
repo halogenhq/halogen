@@ -176,6 +176,7 @@ use crate::models::{Category, User};
 #     pub to: Option<civil::Date>,
 #     pub category_id: Option<i64>,
 # }
+# #[derive(Widget)]
 # pub struct DailyRevenue;
 # impl Widget for DailyRevenue {
 #     type User = User;
@@ -185,6 +186,7 @@ use crate::models::{Category, User};
 #         Ok(ChartWidget::line())
 #     }
 # }
+# #[derive(Widget)]
 # pub struct StockLevels;
 # impl Widget for StockLevels {
 #     type User = User;
@@ -248,6 +250,7 @@ use crate::models::{Order, OrderStatus, User};
 # }
 
 /// The revenue of each day that the reports' filters name.
+#[derive(Widget)]
 pub struct DailyRevenue;
 
 impl Widget for DailyRevenue {

@@ -1,7 +1,8 @@
 //! The contract's checks of what a feature test receives, with the `contract-checks` feature: every
-//! page's props, its flash and its errors, and the JSON that the test kit reads, each validated
-//! against Halogen's contract (`halogen_schema::contract`), so that a backend that drifts from the
-//! wire fails its host's tests. Without the feature, nothing is checked.
+//! page's props, its flash and its errors, and the JSON that the test kit reads (the global search,
+//! a form's state, a select's options and option form, an upload's token and a JSON request's
+//! validation errors), each validated against Halogen's contract (`halogen_schema::contract`), so that
+//! a backend that drifts from the wire fails its host's tests. Without the feature, nothing is checked.
 
 use serde_json::Value;
 
@@ -23,6 +24,14 @@ pub(crate) enum Wire {
     GlobalSearch,
     /// What a form's hook or action changed in the form.
     FormStatePatch,
+    /// The options that a relationship select's option search answers.
+    Options,
+    /// The modal of a relationship select's option form.
+    OptionForm,
+    /// The token that an upload answers.
+    UploadToken,
+    /// The errors of a `422` to a JSON request.
+    ValidationErrorResponse,
 }
 
 /// Panics when `value` isn't what the contract describes as `wire`, naming the test, `what` the value
@@ -89,6 +98,10 @@ fn check(wire: &Wire, value: &Value) -> Result<(), (String, Vec<String>)> {
         Wire::ValidationErrors => "errors.schema.json#/$defs/ValidationErrors".to_owned(),
         Wire::GlobalSearch => "pages.schema.json#/$defs/GlobalSearchResultGroup".to_owned(),
         Wire::FormStatePatch => "schema.schema.json#/$defs/FormStatePatch".to_owned(),
+        Wire::Options => "schema.schema.json#/$defs/SelectOption".to_owned(),
+        Wire::OptionForm => "schema.schema.json#/$defs/OptionForm".to_owned(),
+        Wire::UploadToken => "uploads.schema.json#/$defs/UploadToken".to_owned(),
+        Wire::ValidationErrorResponse => "errors.schema.json#/$defs/ValidationErrorResponse".to_owned(),
     };
     let validator = Arc::clone(
         VALIDATORS
@@ -98,7 +111,7 @@ fn check(wire: &Wire, value: &Value) -> Result<(), (String, Vec<String>)> {
             .or_insert_with(|| {
                 let reference = json!({ "$ref": format!("{BASE}{definition}") });
                 let schema = match wire {
-                    Wire::GlobalSearch => json!({ "type": "array", "items": reference }),
+                    Wire::GlobalSearch | Wire::Options => json!({ "type": "array", "items": reference }),
                     Wire::PartialPageProps(component) => partial(&page(component)),
                     _ => reference,
                 };
@@ -215,6 +228,20 @@ mod tests {
         );
         let (_, problems) = check(&wire(), &json!({ "tabCounts": "3", "recordUri": {} })).unwrap_err();
         assert_eq!(problems.len(), 2, "{problems:?}");
+    }
+
+    #[test]
+    fn the_endpoints_json_takes_its_definitions() {
+        let options = json!([{ "value": "7", "label": "Eve Editor", "image": "/storage/avatars/eve.png" }]);
+        assert_contract(Wire::Options, "the options", &options);
+        assert!(check(&Wire::Options, &json!([{ "value": 7, "label": "Eve" }])).is_err());
+        assert_contract(Wire::UploadToken, "the upload's token", &json!({ "token": "abc" }));
+        let (definition, _) = check(&Wire::UploadToken, &json!({ "token": "abc", "path": "x" })).unwrap_err();
+        assert_eq!(definition, "uploads.schema.json#/$defs/UploadToken");
+        let errors = json!({ "message": "The status is invalid.", "errors": { "status": ["The status is invalid."] } });
+        assert_contract(Wire::ValidationErrorResponse, "the errors", &errors);
+        assert!(check(&Wire::ValidationErrorResponse, &json!({ "errors": { "status": [] } })).is_err());
+        assert!(check(&Wire::OptionForm, &json!({ "heading": 3 })).is_err());
     }
 
     #[test]

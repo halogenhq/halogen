@@ -399,8 +399,7 @@ impl<U: PanelUser, S: TableSource<U>> SourceTable<U> for Sourced<U, S> {
                     })
                 }
             };
-            let name = std::any::type_name::<S::Row>().rsplit("::").next().unwrap_or_default();
-            let labels = Labels::new(name);
+            let labels = Labels::new(<S::Row as Row>::NAME);
             let resource = schema::Resource {
                 v: Version,
                 slug: slug.to_owned(),

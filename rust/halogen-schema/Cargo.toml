@@ -11,6 +11,8 @@ keywords.workspace = true
 categories.workspace = true
 
 [dependencies]
+# The plurals of the contract's naming rule (`src/names.rs`): the English rules of the npm package `pluralize`.
+pluralizer = "0.6.0"
 serde.workspace = true
 serde_json.workspace = true
 # Keeps a prop's absence apart from its null (`Option<Option<T>>`), as the contract does.

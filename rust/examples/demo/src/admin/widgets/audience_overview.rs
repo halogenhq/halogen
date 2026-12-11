@@ -9,6 +9,7 @@ use crate::models::{Comment, CommentStatus, Meetup, Subscriber, SubscriberPolicy
 /// The editor-in-chief's morning: the readers who subscribed over the last 30 days against the 30
 /// before, with their daily trend, for those who may see the readers; the comments waiting for a
 /// moderator, which lead to the moderation queue's Pending tab; and the meetups ahead.
+#[derive(Widget)]
 pub struct AudienceOverview;
 
 impl Widget for AudienceOverview {

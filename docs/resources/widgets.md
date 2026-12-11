@@ -30,6 +30,7 @@ use halogen::{Color, Icon};
 use crate::models::{Product, ProductPolicy, ProductStatus, User};
 
 /// The active products, and how many of them are low on stock or sold out.
+#[derive(Widget)]
 pub struct StockLevels;
 
 impl Widget for StockLevels {
@@ -111,6 +112,7 @@ use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget, WidgetPage, W
 use crate::models::{Customer, CustomerPolicy, Order, OrderStatus, User};
 
 /// The orders a customer placed and what they spent, cancelled orders left out.
+#[derive(Widget)]
 pub struct CustomerOrders;
 
 impl Widget for CustomerOrders {
@@ -178,6 +180,7 @@ Use `add_with` for access and refresh options. This registration limits the widg
 # use std::time::Duration;
 # use halogen::widgets::{Context, StatsOverviewWidget, Widget, WidgetPage, Widgets};
 # use crate::models::{ProductPolicy, User};
+# #[derive(Widget)]
 # pub struct StockLevels;
 # impl Widget for StockLevels {
 #     type User = User;

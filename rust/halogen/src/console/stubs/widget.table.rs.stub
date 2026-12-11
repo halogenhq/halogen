@@ -4,6 +4,7 @@ use crate::admin::resources::{{ resource }};
 use crate::models::User;
 
 /// The records of `{{ resource }}` in its own table, read-only, for the users it lets list them.
+#[derive(Widget)]
 pub struct {{ widget }};
 
 impl Widget for {{ widget }} {

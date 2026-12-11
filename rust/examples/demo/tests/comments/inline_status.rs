@@ -97,8 +97,7 @@ async fn a_writer_may_not_change_a_status_nor_a_moderator_choose_another_value(
         .acting_as_staff(&staff(Role::Moderator).await?)
         .header("accept", "application/json")
         .await
-        .assert_unprocessable()
-        .assert_invalid(&["status"]);
+        .assert_halogen_invalid(&["status"]);
     app.halogen()
         .tenant(&forge)
         .update_column::<CommentResource, _>(comment.id, Comment::author_name, "Spammer")

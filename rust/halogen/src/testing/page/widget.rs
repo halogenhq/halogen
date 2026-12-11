@@ -9,9 +9,9 @@ impl<R> AssertableHalogenPage<R> {
     /// `can_view` and its table's resource let the user see.
     #[track_caller]
     pub fn assert_widget_visible<W: Widget>(&self) -> &Self {
-        let name = widgets::name::<W>();
+        let name = W::NAME;
         let shown = self.widget_names();
-        self.check(shown.contains(&name.as_str()), || {
+        self.check(shown.contains(&name), || {
             format!("expected the page to show the widget `{name}`, but it shows {shown:?}")
         })
     }
@@ -19,12 +19,12 @@ impl<R> AssertableHalogenPage<R> {
     /// Assert that the page hides the widget `W` from the user, who then receives nothing of it.
     #[track_caller]
     pub fn assert_widget_hidden<W: Widget>(&self) -> &Self {
-        let name = widgets::name::<W>();
+        let name = W::NAME;
         let shown = self.widget_names();
-        self.check(!shown.contains(&name.as_str()), || {
+        self.check(!shown.contains(&name), || {
             format!("expected the page to hide the widget `{name}`, but it shows it")
         });
-        self.missing(&widgets::prop_name(&name))
+        self.missing(&widgets::prop_name(name))
     }
 
     /// What the widget `W` shows on the page, typed by its content: a `StatsOverview` for a
@@ -41,7 +41,7 @@ impl<R> AssertableHalogenPage<R> {
         W::Content: WidgetData,
     {
         self.assert_widget_visible::<W>();
-        let prop = widgets::prop_name(&widgets::name::<W>());
+        let prop = widgets::prop_name(W::NAME);
         let reload = match self.page.prop(&prop) {
             Some(_) => None,
             None => Some(self.reload_only(&[&prop])),

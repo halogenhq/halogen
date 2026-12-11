@@ -1,3 +1,4 @@
+use halogen_schema::names;
 use proc_macro2::{Span, TokenStream};
 use quote::{quote, quote_spanned};
 use syn::ext::IdentExt;
@@ -254,7 +255,9 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         slug: None,
         model_label,
         plural_model_label,
-        navigation_label: Some(label.unwrap_or_else(|| LitStr::new(&headline(&relation), relation.span()))),
+        navigation_label: Some(
+            label.unwrap_or_else(|| LitStr::new(&names::headline(&relation.unraw().to_string()), relation.span())),
+        ),
         navigation_icon: icon,
         navigation_group: None,
         navigation_sort: None,
@@ -290,24 +293,6 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
             is_visible,
         },
     ))
-}
-
-/// A relation's name in title case, as its tab's label: `reviewed_posts` is "Reviewed Posts".
-fn headline(relation: &Ident) -> String {
-    relation
-        .unraw()
-        .to_string()
-        .split('_')
-        .filter(|word| !word.is_empty())
-        .map(|word| {
-            let mut chars = word.chars();
-            chars
-                .next()
-                .map(|first| first.to_uppercase().chain(chars).collect::<String>())
-                .unwrap_or_default()
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
 }
 
 /// Where `header_actions`, `record_actions` and `toolbar_actions` name the actions that depend on the

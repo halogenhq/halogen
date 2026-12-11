@@ -1,6 +1,6 @@
 ---
 title: Routes and query strings
-description: Panel endpoints, middleware, throttles and query-string parameters.
+description: Panel endpoints, middleware, throttles, query-string parameters and the rule that names the URLs' segments.
 type: reference
 related:
   - core-concepts/request-lifecycle
@@ -11,7 +11,23 @@ related:
 
 Panel routes use the panel path, `/admin` in Shop, with an optional host restriction from `Panel::domain`.
 
-In the tables, `{panel}` is the panel path, `{resource}` a resource slug and `{key}` a record route key. Shop orders use their `number`; products use their `slug`. Page and resource slugs use kebab-case. Feature-specific routes require the corresponding panel feature.
+In the tables, `{panel}` is the panel path, `{resource}` a resource slug and `{key}` a record route key. Shop orders use their `number`; products use their `slug`. Feature-specific routes require the corresponding panel feature. Collections take the plural, as Laravel's resource routes do: `exports`, `imports`, `saved-views`.
+
+## How names become URLs
+
+Every slug and ID in a URL derives from a name you declare, by one rule that Halogen applies in every language it runs in, unless you declare the slug or ID yourself:
+
+| Segment | Derived from | Example | Declared with |
+|---|---|---|---|
+| `{resource}` | The model's name, its last word in the plural | `OrderItem` → `order-items` | `slug = ".."` on `#[halogen::resource]` |
+| `{page}` | The page's type without `Page` | `StockReportPage` → `stock-report` | `slug = ".."` on `#[halogen::page]` |
+| `{cluster}` | The cluster's type without `Cluster` | `CatalogCluster` → `catalog` | `slug = ".."` on `#[halogen::cluster]` |
+| `{action}` | The action's type | `MarkAsShipped` → `mark-as-shipped` | `#[action(id = "..")]` beside `#[derive(halogen::Action)]` |
+| `{widget}` | The widget's type | `RevenuePerWeek` → `revenue-per-week` | `#[widget(name = "..")]` beside `#[derive(Widget)]` |
+
+The name splits into words before each capital that follows a lowercase letter or a digit. A run of capitals is one word, its last capital starting the next word when a lowercase letter follows, so `HttpLog` and `HTTPLog` both give `http-log`, and a digit joins the word before it, so `Top10Product` gives `top10-product`. The words are joined by dashes in lowercase. A resource's plural follows English: `Person` gives `people`, and an uncountable word such as `media` keeps its form.
+
+Each slug and ID is in kebab case: words of lowercase ASCII letters and digits joined by single dashes. A declared action ID, widget name, page slug or cluster slug that isn't fails to compile, as does a derived one from a name with letters outside ASCII, which then declares its own. A resource slug that isn't, or a slug that two resources, pages or clusters share, prevents the boot.
 
 ## The middleware stack
 
@@ -133,8 +149,8 @@ A cluster prefixes its member resources, for example `{panel}/catalog/products`.
 | `POST` | `{panel}/{resource}/exports` | Starts an [export](../resources/exports.md). 10 a minute. |
 | `GET` | `{panel}/{resource}/exports/{file}` | A queued export's file |
 | `GET` | `{panel}/{resource}/exports/streams/{token}` | A streamed CSV export, by its signed link |
-| `POST` | `{panel}/{resource}/import` | Starts an [import](../resources/imports.md). 5 a minute. |
-| `GET` | `{panel}/{resource}/import/example` | The example CSV |
+| `POST` | `{panel}/{resource}/imports` | Starts an [import](../resources/imports.md). 5 a minute. |
+| `GET` | `{panel}/{resource}/imports/example` | The example CSV |
 | `GET` | `{panel}/{resource}/imports/{import}/failures` | The rows an import failed on |
 | `GET` | `{panel}/{resource}/action-downloads/{token}` | An action's download, by its signed link |
 | `POST` | `{panel}/{resource}/saved-views` | Creates a user's [saved view](../tables/saved-views.md) |
@@ -245,7 +261,7 @@ List-query state is encoded in the URL. The server accepts only searches, sorts 
 | `cursor` | `cursor=eyJ…` | The page of a cursor-paginated table |
 | `total` | `total=320` | The count the list already made, which the next pages carry so it isn't counted again |
 
-Tables sharing a page use separate prefixes: `orders[search]=10263` for a relation manager and `recent-orders[page]=2` for a widget.
+Tables sharing a page use separate prefixes: `orders[search]=10263` for a relation manager and `recent-orders[page]=2` for a widget, under the widget's name.
 
 ## Other query strings
 

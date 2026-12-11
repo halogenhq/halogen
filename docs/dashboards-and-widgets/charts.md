@@ -26,6 +26,7 @@ use halogen::widgets::{ChartWidget, Context, Curve, Interval, Trend, Widget};
 use crate::models::{Order, OrderStatus, User};
 
 /// The revenue of each of the last 16 weeks.
+#[derive(Widget)]
 pub struct RevenuePerWeek;
 
 impl Widget for RevenuePerWeek {
@@ -123,6 +124,7 @@ use laravel::time::ToSpan;
 use crate::models::{Order, OrderStatus, User};
 
 /// How the orders of the last 30 days stand, one slice per status.
+#[derive(Widget)]
 pub struct OrdersByStatus;
 
 impl Widget for OrdersByStatus {
@@ -229,6 +231,7 @@ Add a [partition](#partitions) as a series and replace the chart's labels with i
 # use app::*;
 # use halogen::widgets::{Context, ChartWidget, Interval, Trend, Widget};
 # use crate::models::{Customer, User};
+# #[derive(Widget)]
 # struct W;
 # impl Widget for W {
 #     type User = User;
@@ -263,6 +266,7 @@ Each `TrendValue` contains `start`, `interval`, `aggregate` and `partial`. Value
 # use app::*;
 # use halogen::widgets::{Context, ChartWidget, Interval, Trend, Widget};
 # use crate::models::{Customer, User};
+# #[derive(Widget)]
 # struct W;
 # impl Widget for W {
 #     type User = User;
@@ -301,6 +305,7 @@ use halogen::widgets::{ChartWidget, Context, Partition, Widget};
 use crate::models::{OrderItem, Product, User};
 
 /// The units of each product that the shop has sold.
+#[derive(Widget)]
 pub struct UnitsByProduct;
 
 impl Widget for UnitsByProduct {
@@ -431,6 +436,7 @@ use serde::{Deserialize, Serialize};
 use crate::models::{Order, User};
 
 /// The revenue of each week of the last quarter, or each month of the last year.
+#[derive(Widget)]
 pub struct Revenue;
 
 /// How far back the revenue goes.
