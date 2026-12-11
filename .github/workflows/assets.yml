@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# A newer commit on the same branch or pull request supersedes a run that hasn't finished.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   dist:
     runs-on: ubuntu-latest
