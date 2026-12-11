@@ -11,8 +11,9 @@ use laravel::auth::Access;
 use serde_json::{Map, Value};
 
 use super::builtin::assert_not_builtin;
+use super::bulk::Titles;
 use super::run::{assert_no_uploads, modal_for, validate};
-use super::{ActionDefinition, ActionName, ActionResult, Input, RecordLessAction, Relationships};
+use super::{ActionDefinition, ActionName, ActionResult, BulkOutcome, Input, RecordLessAction, Relationships};
 use crate::form::Form;
 use crate::resource::{BoxFuture, RecordAbility, ResourceAbility, ResourceIdentity};
 use crate::schema;
@@ -127,7 +128,8 @@ pub trait PanelBulkAction<U>: ActionName + Send + Sync + 'static {
     /// Runs the action on the record of `resource` whose route key is `key`: `Ok(true)` once it ran on
     /// it, `Ok(false)` when the record doesn't allow it, and a [`Skip`](super::Skip) or a
     /// [`Fail`](super::Fail) with its reason, as a resource's own bulk action answers. Each record
-    /// gets a transaction of its own, as a record action's run does.
+    /// gets a transaction of its own, as a record action's run does, and an
+    /// [`atomic`](ActionDefinition::atomic) action's records share one, which a failure rolls back.
     fn handle(
         user: &U,
         resource: &dyn ResourceIdentity<U>,
@@ -159,6 +161,10 @@ pub(crate) trait PreparedBulk<U>: Send + Sync {
 pub(crate) struct AddedAction<U> {
     pub(crate) action: RecordLessAction<U>,
     pub(crate) placement: Placement,
+    /// Whether a bulk action runs on every selected record or on none.
+    atomic: bool,
+    /// A bulk action's toast titles.
+    titles: Titles,
     runner: Box<dyn AddedRunner<U>>,
 }
 
@@ -174,11 +180,15 @@ impl<U> std::fmt::Debug for AddedAction<U> {
 impl<U: Send + Sync + 'static> AddedAction<U> {
     /// The header action `A`.
     pub(crate) fn header<A: PanelResourceAction<U>>() -> Self {
-        let (mut action, form) = defined::<A, U, A::Input>(A::NAME, A::definition(ActionDefinition::new()));
+        let definition = A::definition(ActionDefinition::new());
+        assert_not_bulk(A::NAME, &definition);
+        let (mut action, form) = defined::<A, U, A::Input>(A::NAME, definition);
         action.schema.is_resource_action = true;
         Self {
             action,
             placement: Placement::Header(A::ABILITY),
+            atomic: false,
+            titles: Titles::default(),
             runner: Box::new(Header::<A, U> {
                 form,
                 action: PhantomData,
@@ -188,10 +198,14 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
 
     /// The record action `A`.
     pub(crate) fn record<A: PanelRecordAction<U>>() -> Self {
-        let (action, form) = defined::<A, U, A::Input>(A::NAME, A::definition(ActionDefinition::new()));
+        let definition = A::definition(ActionDefinition::new());
+        assert_not_bulk(A::NAME, &definition);
+        let (action, form) = defined::<A, U, A::Input>(A::NAME, definition);
         Self {
             action,
             placement: Placement::Record(A::ABILITY),
+            atomic: false,
+            titles: Titles::default(),
             runner: Box::new(Record::<A, U> {
                 form,
                 action: PhantomData,
@@ -201,10 +215,14 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
 
     /// The bulk action `A`.
     pub(crate) fn bulk<A: PanelBulkAction<U>>() -> Self {
-        let (action, form) = defined::<A, U, A::Input>(A::NAME, A::definition(ActionDefinition::new()));
+        let definition = A::definition(ActionDefinition::new());
+        let (atomic, titles) = (definition.atomic, definition.titles.clone());
+        let (action, form) = defined::<A, U, A::Input>(A::NAME, definition);
         Self {
             action,
             placement: Placement::Bulk(A::ABILITY),
+            atomic,
+            titles,
             runner: Box::new(Bulk::<A, U> {
                 form,
                 action: PhantomData,
@@ -239,6 +257,28 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
     /// `access`: a `403` otherwise.
     pub(crate) fn authorize(&self, access: Access) -> laravel::Result<()> {
         self.action.authorize_with(access)
+    }
+
+    /// Refuses a run of an action that
+    /// [requires a password confirmation](ActionDefinition::requires_password_confirmation) by a user
+    /// who hasn't given one recently, with a `423`, as a resource's own action's run does: a record
+    /// action names its resource's slug and the record's route key in `record`.
+    pub(crate) async fn require_confirmation(&self, record: Option<(&str, &str)>) -> laravel::Result<()> {
+        crate::auth::confirmation::require::<U>(&self.action.schema, record).await
+    }
+
+    /// Whether the bulk action runs on every selected record or on none
+    /// ([`ActionDefinition::atomic`]).
+    pub(crate) fn is_atomic(&self) -> bool {
+        self.atomic
+    }
+
+    /// The outcome of the bulk action's run on the selected route keys `keys`, before it runs on any,
+    /// with its toast's titles.
+    pub(crate) fn outcome(&self, keys: &[String]) -> BulkOutcome {
+        let mut outcome = BulkOutcome::new(keys);
+        outcome.titles = self.titles.clone();
+        outcome
     }
 
     /// Whether the action's own `authorize` lets `user` run it on `resource`, for a header action.
@@ -283,6 +323,15 @@ fn defined<A: 'static, U: Send + Sync + 'static, I: Input>(
     let (action, form) = RecordLessAction::defined(name, type_name::<A>(), definition);
     assert_no_uploads(name, form.as_ref(), "the actions that `Panel::resources_with` adds");
     (action, form)
+}
+
+/// Refuses what only a bulk action has, for the header or record action named `name`.
+fn assert_not_bulk<I>(name: &str, definition: &ActionDefinition<(), I>) {
+    assert!(
+        !definition.atomic && definition.titles.is_empty(),
+        "the action `{name}` that `Panel::resources_with` adds runs on one record or on none: only a bulk action is \
+         atomic or has its toast's titles",
+    );
 }
 
 /// The typed half of an [`AddedAction`]: its modal and its run.

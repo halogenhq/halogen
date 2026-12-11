@@ -1,18 +1,19 @@
 //! `Panel::resources_with`, which no resource of the reference app uses until P66's Translatable
-//! does: a plugin adds a header, a record and a bulk action and a column to every resource of the
-//! panel, and each resource's policy decides who sees and runs each action.
+//! does: a plugin adds header, record and bulk actions and a column to every resource of the panel,
+//! and each resource's policy decides who sees and runs each action, through the ability that the
+//! action names alone.
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use halogen::action::{PanelBulkAction, PanelRecordAction, PanelResourceAction};
-use halogen::form::{Form, TextInput};
-use halogen::store::{Capability, RecordStore};
+use halogen::action::{Fail, PanelBulkAction, PanelRecordAction, PanelResourceAction};
+use halogen::form::{Form, FormData, TextInput};
+use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::{
-    Action, ActionDefinition, ActionResult, Admin, Panel, PanelColumn, Plugin, Renderer, ResourceAbility,
-    ResourceIdentity, Row, any_user, schema,
+    Action, ActionDefinition, ActionResult, Admin, Panel, PanelColumn, Plugin, RecordAbility, Renderer,
+    ResourceAbility, ResourceIdentity, Row, any_user, schema,
 };
 use laravel::auth::{Authenticatable, UserProvider};
 use laravel::embed::Embedded;
@@ -72,6 +73,9 @@ impl UserProvider for Users {
 
 const EDITOR: User = User { id: 1 };
 
+/// The editor of the panel whose writes run in transactions.
+const DESK_EDITOR: User = User { id: 2 };
+
 /// A note, whose text is its key.
 #[derive(Debug, Clone, PartialEq, Serialize, Row)]
 pub struct Note {
@@ -97,12 +101,27 @@ impl TableSource<User> for Notes {
 }
 
 impl RecordStore<User> for Notes {
-    const CAPABILITIES: &'static [Capability] = &[Capability::Find];
+    const CAPABILITIES: &'static [Capability] = &[Capability::Find, Capability::Update, Capability::Delete];
 
     async fn find(&self, key: &str, _user: &User) -> laravel::Result<Option<Note>> {
         Ok(["first", "second"]
             .contains(&key)
             .then(|| Note { text: key.to_owned() }))
+    }
+
+    async fn update(
+        &self,
+        key: &str,
+        _version: Option<&str>,
+        _data: FormData<Note>,
+        user: &User,
+    ) -> laravel::Result<Stored<Note>> {
+        let note = self.find(key, user).await?.ok_or_else(|| laravel::abort(404))?;
+        Ok(Stored::Saved(note))
+    }
+
+    async fn delete(&self, _key: &str, _user: &User) -> laravel::Result<()> {
+        Ok(())
     }
 }
 
@@ -156,7 +175,32 @@ impl ArchivePolicy {
     }
 }
 
-#[halogen::resource(store = Notes, policy = DraftPolicy, user = User, slug = "drafts", without_create_page, without_edit_page)]
+/// Lets everyone list the shredder's notes and delete them, and nobody view or update one.
+pub struct ShredderPolicy;
+
+impl ShredderPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn view(_user: &User, _note: &Note) -> bool {
+        false
+    }
+
+    pub fn create(_user: &User) -> bool {
+        false
+    }
+
+    pub fn update(_user: &User, _note: &Note) -> bool {
+        false
+    }
+
+    pub fn delete(_user: &User, _note: &Note) -> bool {
+        true
+    }
+}
+
+#[halogen::resource(store = Notes, policy = DraftPolicy, user = User, slug = "drafts", without_create_page)]
 impl DraftResource {
     fn form(form: Form<Note>) -> Form<Note> {
         form.components((TextInput::new(Note::text),))
@@ -167,8 +211,19 @@ impl DraftResource {
     }
 }
 
-#[halogen::resource(store = Notes, policy = ArchivePolicy, user = User, slug = "archive", without_create_page, without_edit_page)]
+#[halogen::resource(store = Notes, policy = ArchivePolicy, user = User, slug = "archive", without_create_page)]
 impl ArchiveResource {
+    fn form(form: Form<Note>) -> Form<Note> {
+        form.components((TextInput::new(Note::text),))
+    }
+
+    fn table(table: Table<Note>) -> Table<Note> {
+        table.columns((TextColumn::new(Note::text),))
+    }
+}
+
+#[halogen::resource(store = Notes, policy = ShredderPolicy, user = User, slug = "shredder", without_create_page, without_edit_page)]
+impl ShredderResource {
     fn form(form: Form<Note>) -> Form<Note> {
         form.components((TextInput::new(Note::text),))
     }
@@ -250,13 +305,102 @@ impl PanelBulkAction<User> for Star {
     }
 }
 
+/// The records that `Discard` and `DiscardSelected` ran on, as `user:slug/key`.
+static DISCARDED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Discards a record of any resource, for a user whom its policy lets delete it and who confirmed
+/// their password recently.
+#[derive(Action)]
+pub struct Discard;
+
+impl PanelRecordAction<User> for Discard {
+    type Input = ();
+
+    const ABILITY: RecordAbility = RecordAbility::Delete;
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition.icon(schema::Icon::Trash).requires_password_confirmation()
+    }
+
+    async fn handle(
+        user: &User,
+        resource: &dyn ResourceIdentity<User>,
+        key: &str,
+        _input: (),
+    ) -> laravel::Result<ActionResult> {
+        DISCARDED
+            .lock()
+            .unwrap()
+            .push(format!("{}:{}/{key}", user.id, resource.slug()));
+        Ok(ActionResult::success("Discarded."))
+    }
+}
+
+/// Discards the selected records of any resource, for a user whom its policy lets delete them and
+/// who confirmed their password recently. The second note is kept for good.
+#[derive(Action)]
+pub struct DiscardSelected;
+
+impl PanelBulkAction<User> for DiscardSelected {
+    type Input = ();
+
+    const ABILITY: RecordAbility = RecordAbility::Delete;
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition.icon(schema::Icon::Trash).requires_password_confirmation()
+    }
+
+    async fn handle(
+        user: &User,
+        resource: &dyn ResourceIdentity<User>,
+        key: &str,
+        _input: &(),
+    ) -> laravel::Result<bool> {
+        if key == "second" {
+            return Err(Fail("the second note is kept".to_owned()).into());
+        }
+        DISCARDED
+            .lock()
+            .unwrap()
+            .push(format!("{}:{}/{key}", user.id, resource.slug()));
+        Ok(true)
+    }
+}
+
+/// Shreds the selected records of any resource, every one or none.
+#[derive(Action)]
+pub struct ShredSelected;
+
+impl PanelBulkAction<User> for ShredSelected {
+    type Input = ();
+
+    const ABILITY: RecordAbility = RecordAbility::Delete;
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition.icon(schema::Icon::Trash).atomic()
+    }
+
+    async fn handle(
+        user: &User,
+        resource: &dyn ResourceIdentity<User>,
+        key: &str,
+        _input: &(),
+    ) -> laravel::Result<bool> {
+        DISCARDED
+            .lock()
+            .unwrap()
+            .push(format!("{}:{}/{key}", user.id, resource.slug()));
+        Ok(true)
+    }
+}
+
 /// How long each note is, by its key.
 async fn lengths(_slug: &str, keys: &[String], _user: Option<&User>) -> laravel::Result<BTreeMap<String, Value>> {
     Ok(keys.iter().map(|key| (key.clone(), json!(key.len()))).collect())
 }
 
-/// A plugin that adds the import, the pin, the star and the notes' lengths to every resource of the
-/// panel.
+/// A plugin that adds the import, the pin, the star, the discards and the notes' lengths to every
+/// resource of the panel.
 #[derive(Default)]
 struct NotesPlugin;
 
@@ -270,7 +414,10 @@ impl Plugin<User> for NotesPlugin {
             additions
                 .add_header_action::<Import>()
                 .add_record_action::<Pin>()
+                .add_record_action::<Discard>()
                 .add_bulk_action::<Star>()
+                .add_bulk_action::<DiscardSelected>()
+                .add_bulk_action::<ShredSelected>()
                 .add_column(PanelColumn::new("length", lengths).label("Length"))
         })
     }
@@ -281,10 +428,20 @@ fn panel() -> Panel<User> {
         .renderer::<Fixture>()
         .resource::<DraftResource>()
         .resource::<ArchiveResource>()
+        .resource::<ShredderResource>()
         .plugin::<NotesPlugin>()
 }
 
 fn create() -> Application {
+    application(panel())
+}
+
+/// The application of the panel whose writes run in transactions.
+fn create_with_transactions() -> Application {
+    application(panel().database_transactions())
+}
+
+fn application(panel: Panel<User>) -> Application {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_services(|app| {
@@ -294,8 +451,8 @@ fn create() -> Application {
         .with_auth(|auth, _| {
             auth.session::<Users>();
         })
-        .with_providers(|providers| {
-            providers.add(panel());
+        .with_providers(move |providers| {
+            providers.add(panel);
         })
         .create()
 }
@@ -436,4 +593,88 @@ async fn a_plugins_bulk_action_runs_on_the_selected_records_whose_policy_allows_
             .assert_redirect();
     }
     assert_eq!(*STARRED.lock().unwrap(), ["drafts/first", "drafts/second"]);
+}
+
+/// What `user` discarded, as `slug/key`.
+fn discarded_by(user: &User) -> Vec<String> {
+    let prefix = format!("{}:", user.id);
+    DISCARDED
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|entry| entry.strip_prefix(&prefix).map(str::to_owned))
+        .collect()
+}
+
+/// The shredder's policy lets `user` delete its notes, and neither view nor update one: the
+/// discards, which need `delete` alone, show and run once `user` confirmed their password, and the
+/// shredder, a store with no transaction, refuses to shred every note or none.
+async fn discards_with_the_delete_ability_alone(app: &Application, user: &User) {
+    let index = app.halogen().index_url::<ShredderResource>();
+    let shredder = app
+        .halogen()
+        .index::<ShredderResource>()
+        .acting_as(user)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    shredder
+        .has("recordActions.first.discard")
+        .missing("recordActions.first.pin");
+    assert!(names(shredder.prop("bulkActions.first")).contains(&"discard-selected"));
+
+    app.post("/admin/shredder/first/actions/discard")
+        .json(json!({}))
+        .acting_as(user)
+        .await
+        .assert_status(423);
+    app.post("/admin/shredder/bulk-actions/discard-selected")
+        .json(json!({ "keys": ["first", "second"] }))
+        .acting_as(user)
+        .await
+        .assert_status(423);
+    assert_eq!(discarded_by(user), Vec::<String>::new());
+
+    app.post("/admin/shredder/first/actions/discard")
+        .json(json!({}))
+        .acting_as(user)
+        .with_password_confirmed(user)
+        .await
+        .assert_redirect();
+    assert_eq!(discarded_by(user), ["shredder/first"]);
+
+    let ran = app
+        .post("/admin/shredder/bulk-actions/discard-selected")
+        .json(json!({ "keys": ["first", "second"] }))
+        .acting_as(user)
+        .with_password_confirmed(user)
+        .from(&index)
+        .await;
+    ran.assert_redirect_to(&index);
+    app.halogen()
+        .index::<ShredderResource>()
+        .acting_as(user)
+        .with_cookies_from(&ran)
+        .await
+        .assert_halogen()
+        .assert_outcome("first", Outcome::Succeeded)
+        .assert_outcome("second", Outcome::Failed);
+    assert_eq!(discarded_by(user), ["shredder/first", "shredder/first"]);
+
+    app.post("/admin/shredder/bulk-actions/shred-selected")
+        .json(json!({ "keys": ["first", "second"] }))
+        .acting_as(user)
+        .await
+        .assert_status(500);
+    assert_eq!(discarded_by(user), ["shredder/first", "shredder/first"]);
+}
+
+#[laravel::test(app = create)]
+async fn a_plugins_action_needs_only_the_ability_that_it_names(app: Application) {
+    discards_with_the_delete_ability_alone(&app, &EDITOR).await;
+}
+
+#[laravel::test(app = create_with_transactions)]
+async fn a_plugins_action_needs_only_the_ability_that_it_names_in_a_transaction(app: Application) {
+    discards_with_the_delete_ability_alone(&app, &DESK_EDITOR).await;
 }

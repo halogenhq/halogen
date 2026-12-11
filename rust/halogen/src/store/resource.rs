@@ -745,6 +745,10 @@ impl<R: StoreResource> ResourceIdentity<R::User> for R {
         write
     }
 
+    fn has_transactions(&self) -> bool {
+        false
+    }
+
     fn record_title(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<String> {
         let record = record.downcast_ref::<R::Model>().ok_or_else(|| laravel::abort(500))?;
         match self.parts().title_of(record)? {
@@ -1255,6 +1259,13 @@ impl<R: StoreResource> ResourceAuthorization<R::User> for R {
             };
             R::check(user, &record, ability).await?.authorize()?;
             Ok(Owner::new(record))
+        })
+    }
+
+    fn record<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, Owner> {
+        Box::pin(async move {
+            let store = laravel::resolve::<R::Store>().await?;
+            Ok(Owner::new(find::<R>(&store, user, key).await?))
         })
     }
 

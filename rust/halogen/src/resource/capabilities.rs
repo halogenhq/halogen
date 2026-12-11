@@ -187,6 +187,13 @@ pub trait ResourceIdentity<U>: Send + Sync {
     /// write alone.
     fn transaction<'a>(&'a self, write: BoxFuture<'a, ()>) -> BoxFuture<'a, ()>;
 
+    /// Whether [`transaction`](Self::transaction) rolls back what `write` did on an error, as a
+    /// database transaction does: a store-backed resource's runs the write as it is, so an
+    /// [`atomic`](crate::ActionDefinition::atomic) bulk run can't promise every record or none.
+    fn has_transactions(&self) -> bool {
+        true
+    }
+
     /// The model of a nested resource's parent records, or none for a resource that isn't nested.
     fn parent_model(&self) -> Option<TypeId> {
         None
@@ -585,6 +592,22 @@ pub trait ResourceAuthorization<U>: Send + Sync {
     /// left it, for a record page's save. A key outside the scope is a `404`, and a denial a `403`.
     fn locked_owner<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Owner> {
         self.owner(user, key, RecordPage::View)
+    }
+
+    /// The record whose route key is `key`, within the user's query scope, of which the policy is
+    /// asked nothing, for a caller that asks it the ability that it needs, as an action that
+    /// [`Panel::resources_with`](crate::Panel::resources_with) adds asks the one it names. A key
+    /// outside the scope is a `404`, as is every key by default, as for a relation manager.
+    fn record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Owner> {
+        let _ = (user, key);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
+    /// The record of [`record`](Self::record), read again inside the transaction of a write and
+    /// locked until it ends. By default it is read as [`record`](Self::record) reads it, for records
+    /// that no transaction holds, as a store's.
+    fn locked_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Owner> {
+        self.record(user, key)
     }
 
     /// `query`, a query of the resource's model, narrowed to the query scope of `user` or a guest, as

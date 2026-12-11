@@ -90,7 +90,7 @@ pub(crate) fn is_noted_recent() -> bool {
 ///
 /// A Precognition request runs nothing, and a queued run's job inherits the note of the request that
 /// queued it, so neither is refused.
-pub(crate) async fn require<U: PanelUser>(
+pub(crate) async fn require<U: Send + Sync + 'static>(
     action: &schema::Action,
     record: Option<(&str, &str)>,
 ) -> laravel::Result<()> {

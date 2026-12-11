@@ -14,14 +14,14 @@ use serde_json::{Map, Value};
 
 use super::{
     BoxFuture, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility,
-    RecordLessPage, RecordOptions, RecordPage, Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization,
+    RecordLessPage, RecordOptions, Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization,
     ResourceDiscussions, ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation,
     ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, TableActions, TableQuery,
 };
 use crate::NotificationAction;
 use crate::action::{
     ActionResult, AddedAction, BulkOutcome, PanelBulkAction, PanelRecordAction, PanelResourceAction, Placement,
-    QueuedRun, Relationships,
+    PreparedBulk, QueuedRun, RecordOutcome, Relationships, Skip,
 };
 use crate::form::{Field, FieldAccess, FileRules};
 use crate::i18n::Label;
@@ -364,9 +364,9 @@ impl<U: Send + Sync + 'static> Added<U> {
     }
 
     /// What the policy says of `user` running a record or bulk action under `ability` on the
-    /// record whose route key is `key`, within the user's reach: a `404` outside it. Inside a
-    /// transaction the record is read again and locked until it ends, as a run of the resource's own
-    /// action reads it.
+    /// record whose route key is `key`, within the user's reach: a `404` outside it. The policy is
+    /// asked `ability` alone, as the list's rows tell it. Inside a transaction the record is read
+    /// again and locked until it ends, as a run of the resource's own action reads it.
     async fn record_access(
         &self,
         user: &U,
@@ -375,11 +375,11 @@ impl<U: Send + Sync + 'static> Added<U> {
         locked: bool,
     ) -> laravel::Result<Access> {
         let authorization = self.inner.authorization();
-        let owner = match locked {
-            true => authorization.locked_owner(user, key).await?,
-            false => authorization.owner(user, key, RecordPage::View).await?,
+        let record = match locked {
+            true => authorization.locked_record(user, key).await?,
+            false => authorization.record(user, key).await?,
         };
-        authorization.access(user, owner.record(), ability).await
+        authorization.access(user, record.record(), ability).await
     }
 
     /// Runs `run` with what the policy says of `user` running an added record or bulk action under
@@ -411,6 +411,28 @@ impl<U: Send + Sync + 'static> Added<U> {
             }))
             .await?;
         Ok(result)
+    }
+
+    /// Runs `prepared`, an added bulk action, on the record whose route key is `key`, as
+    /// [`on_record`](Self::on_record) runs it: `None` for a record that the policy doesn't let `user`
+    /// run it on under `ability`, or that is outside the user's reach, which the run rejects, as a
+    /// resource's own bulk run rejects it.
+    async fn run_bulk_on(
+        &self,
+        user: &U,
+        key: &str,
+        ability: RecordAbility,
+        database_transactions: bool,
+        prepared: &dyn PreparedBulk<U>,
+    ) -> laravel::Result<Option<bool>> {
+        let identity = self.inner.identity();
+        self.on_record(user, key, ability, database_transactions, move |access| async move {
+            if !access.is_ok_and(|access| access.allowed()) {
+                return Ok(None);
+            }
+            Ok(Some(prepared.handle(user, identity, key).await?))
+        })
+        .await
     }
 
     fn adds_columns(&self, table: &mut schema::Table) {
@@ -797,6 +819,7 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
             let ran = self
                 .on_record(user, key, ability, database_transactions, move |access| async move {
                     added.authorize(access?)?;
+                    added.require_confirmation(Some((identity.slug(), key))).await?;
                     Ok(Some(added.run(user, identity, Some(key), input, relationships).await?))
                 })
                 .await?;
@@ -819,6 +842,7 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
         };
         Box::pin(async move {
             added.authorize(self.header_access(user, added).await?)?;
+            added.require_confirmation(None).await?;
             let relationships = Relationships::new(self, related).for_action(action);
             added
                 .run(user, self.inner.identity(), None, input, &relationships)
@@ -873,27 +897,56 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
                 return Err(laravel::abort(404));
             };
             added.authorize(Access::allow())?;
+            added.require_confirmation(None).await?;
             let relationships = Relationships::new(self, related).for_action(action);
             let prepared = added.prepare_bulk(user, input, &relationships).await?;
             let prepared = &*prepared;
-            let identity = self.inner.identity();
-            let mut outcome = BulkOutcome::new(keys);
-            for key in keys {
-                let ran = self
-                    .on_record(user, key, ability, database_transactions, move |access| async move {
-                        // A record outside the user's reach, or that the policy denies, is rejected, as a
-                        // resource's own bulk run rejects it.
-                        if !access.is_ok_and(|access| access.allowed()) {
-                            return Ok(None);
-                        }
-                        Ok(Some(prepared.handle(user, identity, key).await?))
-                    })
-                    .await;
-                match ran {
-                    Ok(None) => {}
-                    Ok(Some(ran)) => outcome.record(key, None, Ok(ran)),
-                    Err(error) => outcome.record(key, None, Err(error)),
+            let mut outcome = added.outcome(keys);
+            if !added.is_atomic() {
+                for key in keys {
+                    let ran = self
+                        .run_bulk_on(user, key, ability, database_transactions, prepared)
+                        .await;
+                    counts(&mut outcome, key, ran);
                 }
+                return Ok(outcome);
+            }
+            let identity = self.inner.identity();
+            if !identity.has_transactions() {
+                return Err(laravel::Error::msg(format!(
+                    "the resource `{}` can't run the atomic bulk action `{}`: a store has no transaction to write \
+                     every record or none in",
+                    identity.slug(),
+                    added.name(),
+                )));
+            }
+            if keys.is_empty() {
+                return Ok(outcome);
+            }
+            for key in keys {
+                outcome.set(key, None, RecordOutcome::NotAttempted(None));
+            }
+            // Each record of an atomic run writes in a savepoint of the run's transaction, so that a
+            // `Skip` rolls back its record alone, and any other error the whole run. The run promises
+            // that, so it takes its transaction even where the panel's writes run without one.
+            let mut failed = None;
+            let ran = identity
+                .transaction(Box::pin(async {
+                    for key in keys {
+                        match self.run_bulk_on(user, key, ability, true, prepared).await {
+                            Err(error) if !error.is::<Skip>() => {
+                                failed = Some(key.as_str());
+                                return Err(error);
+                            }
+                            Ok(None) => outcome.set(key, None, RecordOutcome::Rejected(None)),
+                            ran => counts(&mut outcome, key, ran),
+                        }
+                    }
+                    Ok(())
+                }))
+                .await;
+            if let Err(error) = ran {
+                outcome.roll_back(keys, failed, &error);
             }
             Ok(outcome)
         })
@@ -905,6 +958,16 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
 
     fn queue_run<'a>(&'a self, user: &'a U, run: QueuedRun) -> BoxFuture<'a, ()> {
         self.inner.actions().queue_run(user, run)
+    }
+}
+
+/// Counts what an added bulk action's run did with the record whose route key is `key`: nothing for
+/// a record that it rejected, which stays so.
+fn counts(outcome: &mut BulkOutcome, key: &str, ran: laravel::Result<Option<bool>>) {
+    match ran {
+        Ok(None) => {}
+        Ok(Some(ran)) => outcome.record(key, None, Ok(ran)),
+        Err(error) => outcome.record(key, None, Err(error)),
     }
 }
 

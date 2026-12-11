@@ -48,6 +48,10 @@ pub(crate) struct Mode {
     pub run_action: TokenStream,
     pub relation_managers: TokenStream,
     pub owner: TokenStream,
+    /// The bodies of `record` and `locked_record`: the record of `key` within the user's scope, which
+    /// the policy isn't asked about, as it is and locked.
+    pub record: TokenStream,
+    pub locked_record: TokenStream,
     pub scope: TokenStream,
     pub access: TokenStream,
     /// The checks that `new` runs on the built resource.
@@ -641,6 +645,14 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 ::halogen::macro_support::RecordPage::View => ::halogen::RecordAbility::View,
             };
             allows(scope, user, &model, ability).await?.authorize()?;
+            ::core::result::Result::Ok(::halogen::relation_manager::Owner::new(model))
+        },
+        record: quote! {
+            let model = find(user, key, scope).await?;
+            ::core::result::Result::Ok(::halogen::relation_manager::Owner::new(model))
+        },
+        locked_record: quote! {
+            let model = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
             ::core::result::Result::Ok(::halogen::relation_manager::Owner::new(model))
         },
         scope: quote! {

@@ -54,6 +54,43 @@ impl<U> AnyPanel<U> {
         })
     }
 
+    /// The message of `key` in the request's locale, with its `:name` placeholders replaced.
+    pub(crate) fn trans(&self, key: &str, replacements: &[(&str, &dyn Display)]) -> String {
+        i18n::replace(self.translator.message(&i18n::locale(), key), replacements)
+    }
+
+    /// The form of the plural message `key` for `count` in the request's locale, with `count` for its
+    /// `:count`.
+    pub(crate) fn trans_choice(&self, key: &str, count: usize) -> String {
+        let message = self.translator.plural_message(&i18n::locale(), key, count);
+        i18n::replace(message, &[("count", &count)])
+    }
+
+    /// The path that the request's pages and resources answer under: `{panel}/{tenant}` under a
+    /// tenant, or else the panel's own path.
+    pub(crate) fn base_path(&self) -> String {
+        format!("{}{}", self.path, self.tenant_path().unwrap_or_default())
+    }
+
+    /// The request's tenant's path under the panel's, `/{tenant}` or `/{prefix}/{tenant}`, or none
+    /// past the panel's with a [tenant domain](Panel::tenant_domain), when the request is this
+    /// panel's and [`IdentifyTenant`](crate::http::middleware::IdentifyTenant) found its tenant.
+    fn tenant_path(&self) -> Option<String> {
+        if !self.tenancy.is_enabled() || !self.is_current() {
+            return None;
+        }
+        let current = tenancy::current()?;
+        Some(match self.tenancy.domain {
+            Some(_) => String::new(),
+            None => tenancy::tenant_path(self.tenancy.route_prefix.as_deref(), &current.segment),
+        })
+    }
+
+    /// Whether the panel serves the current request, or served the request that dispatched the job.
+    pub(crate) fn is_current(&self) -> bool {
+        current_name().is_some_and(|current| current == self.name())
+    }
+
     /// The settings of the panel's AI access: those that [`mcp`](Panel::mcp) set, or the defaults.
     pub(crate) fn mcp_settings(&self) -> Cow<'_, Mcp> {
         self.mcp
@@ -132,18 +169,6 @@ impl<U> AnyPanel<U> {
 }
 
 impl<U: Authenticatable + Serialize> AnyPanel<U> {
-    /// The message of `key` in the request's locale, with its `:name` placeholders replaced.
-    pub(crate) fn trans(&self, key: &str, replacements: &[(&str, &dyn Display)]) -> String {
-        i18n::replace(self.translator.message(&i18n::locale(), key), replacements)
-    }
-
-    /// The form of the plural message `key` for `count` in the request's locale, with `count` for its
-    /// `:count`.
-    pub(crate) fn trans_choice(&self, key: &str, count: usize) -> String {
-        let message = self.translator.plural_message(&i18n::locale(), key, count);
-        i18n::replace(message, &[("count", &count)])
-    }
-
     /// The locale of `request`: the one that [`locale_with`](Self::locale_with) picks, or without it
     /// the one that the user chose in the user menu, when it has messages, or else the panel's.
     pub(crate) async fn resolve_locale(&self, request: &Request) -> laravel::Result<&str> {
@@ -246,31 +271,6 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
             (None, Some(_)) => format!("{}{}{path}", laravel::config().app.url.trim_end_matches('/'), self.path),
             (None, None) => laravel::url::to(&format!("{}{path}", self.path)),
         }
-    }
-
-    /// The path that the request's pages and resources answer under: `{panel}/{tenant}` under a
-    /// tenant, or else the panel's own path.
-    pub(crate) fn base_path(&self) -> String {
-        format!("{}{}", self.path, self.tenant_path().unwrap_or_default())
-    }
-
-    /// The request's tenant's path under the panel's, `/{tenant}` or `/{prefix}/{tenant}`, or none
-    /// past the panel's with a [tenant domain](Panel::tenant_domain), when the request is this
-    /// panel's and [`IdentifyTenant`](crate::http::middleware::IdentifyTenant) found its tenant.
-    fn tenant_path(&self) -> Option<String> {
-        if !self.tenancy.is_enabled() || !self.is_current() {
-            return None;
-        }
-        let current = tenancy::current()?;
-        Some(match self.tenancy.domain {
-            Some(_) => String::new(),
-            None => tenancy::tenant_path(self.tenancy.route_prefix.as_deref(), &current.segment),
-        })
-    }
-
-    /// Whether the panel serves the current request, or served the request that dispatched the job.
-    pub(crate) fn is_current(&self) -> bool {
-        current_name().is_some_and(|current| current == self.name())
     }
 
     /// Whether the panel has tenants and the request identified none, as on the page that registers a

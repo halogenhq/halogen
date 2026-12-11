@@ -125,7 +125,7 @@ pub use self::group::ActionGroup;
 pub use self::impersonate::ImpersonateAction;
 pub use self::input::{Input, InputField};
 pub use self::page::{PageAction, PageActionGroup, PageActions};
-pub(crate) use self::panel_wide::{AddedAction, Placement};
+pub(crate) use self::panel_wide::{AddedAction, Placement, PreparedBulk};
 pub use self::panel_wide::{PanelBulkAction, PanelRecordAction, PanelResourceAction};
 pub use self::queued::{IN_REQUEST_BUDGET, MAX_QUEUED_RECORDS, QueuedActions, QueuedKind, QueuedRun};
 pub(crate) use self::record::version_text;

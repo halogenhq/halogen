@@ -1083,6 +1083,14 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             let _ = (scope, user, key, page);
             ::core::result::Result::Err(::laravel::abort(404))
         },
+        record: quote! {
+            let _ = (scope, user, key);
+            ::core::result::Result::Err(::laravel::abort(404))
+        },
+        locked_record: quote! {
+            let _ = (scope, user, key);
+            ::core::result::Result::Err(::laravel::abort(404))
+        },
         scope: quote! {
             let meta = <ResourceModel as ::laravel::model::Model>::META;
             let key = ::std::format!("{}.{}", meta.table, meta.key.name());
