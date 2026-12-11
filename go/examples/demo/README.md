@@ -174,6 +174,7 @@ These are what the Rust edition's panel has and the Go edition doesn't place yet
 - **The tenant menu and the tenant's name in the shared props**: `admin/panel.go`, T70.38.
 - **Navigation without an item** (the tags, which editors curate from a post), **and the staff's navigation icon and group**: `admin/tags.go` and `admin/staff.go`, T70.15.
 - **The Newsroom catalog** (`Catalog` with the dashboard filter's "Ngày" and the global search's details): `admin/panel.go`, with the dashboard (T70.17) and the global search (T70.33) that word them.
+- **A column's, filter's and tab's label from an application's catalog** (the `Portal` catalog's Title, Stage and Updated on the contributors' drafts): the contributors' portal at `/write`, a panel of its own, T70.38.
 - **The staff's global search** by name and email: `admin/staff.go`, T70.33.
 - **The posts' query filters and tabs** (My posts, Has comments and Reading time with its chips; All, Needs review and Scheduled, with their counts in a deferred prop), **the category filter** (preloaded, with an Uncategorized option) **and the author, category and comments columns** (`NewRelationshipTextColumn`, `NewCountTextColumn` with `CommentsCount` tagged `model:"count"`): `admin/posts.go`, T70.10, whose builders exist. The cases `lists/query-filters` and `lists/tab-counts` wait for them in `tests/conformance/known-missing.json`.
 - **The author filter** (`NewRelationshipSelectFilter` on the post's author), whose options the staff resource scopes: `admin/posts.go`, T70.10.
