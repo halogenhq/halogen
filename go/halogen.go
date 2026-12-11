@@ -1,0 +1,44 @@
+// Package halogen is an admin panel for Laravel for Go: resources declared
+// with typed builders over a model's fields, drawn by a renderer from the
+// schema that Halogen's contract describes.
+//
+// A panel is a Laravel package, which bootstrap/app.go installs:
+//
+//	laravel.Options{
+//		Packages: []laravel.Package{
+//			halogen.NewPanel("admin", policies.ViewPanel).
+//				Renderer(react.New()).
+//				Resources(admin.Products()),
+//		},
+//	}
+//
+// A resource takes its form and its table as functions over a probe, a zero
+// value of its model, so that each builder names a column by a pointer to its
+// field, as form.NewTextInput(&p.Name) does: the compiler checks the field,
+// and the panel resolves it to its column when it registers.
+package halogen
+
+import "halogenhq.dev/halogen/schema"
+
+// Operation is the page a form is on, for setters such as RequiredOn and
+// HiddenOn: its create page, its edit page, or the View page, which shows it
+// read-only.
+type Operation = schema.Operation
+
+// The pages a form is on.
+const (
+	OperationCreate = schema.OperationCreate
+	OperationEdit   = schema.OperationEdit
+	OperationView   = schema.OperationView
+)
+
+// Status is how a toast reads: its color and icon.
+type Status = schema.Status
+
+// The ways a toast reads.
+const (
+	StatusSuccess = schema.StatusSuccess
+	StatusWarning = schema.StatusWarning
+	StatusDanger  = schema.StatusDanger
+	StatusInfo    = schema.StatusInfo
+)
