@@ -30,6 +30,7 @@ type story struct {
 	Words       int        `json:"words"`
 	AuthorID    int64      `json:"author_id"`
 	Author      *author    `json:"author,omitzero" model:"belongs_to"`
+	Editors     []author   `json:"editors,omitzero" model:"belongs_to_many"`
 }
 
 func bindForm(t *testing.T, build func(s *story) *form.Form) (bind.Form, error) {
@@ -77,6 +78,22 @@ func TestASelectOfABelongsToRelationshipLoadsItsOptionsFromTheServer(t *testing.
 	}
 	if bound.Inputs[0].Options == nil || bound.Inputs[0].OptionLabels == nil {
 		t.Error("the select finds neither its options nor its chosen option's label")
+	}
+}
+
+func TestABelongsToManySelectPreloadsItsOptions(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewBelongsToManySelect(&s.Editors, "name").Preload())
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	relationship, err := json.Marshal(component(t, bound, 0)["relationship"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"preload":true,"titleAttribute":"name"}`; !equalJSON(t, relationship, want) {
+		t.Errorf("the select's relationship is %s, not %s", relationship, want)
 	}
 }
 

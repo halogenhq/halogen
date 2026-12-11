@@ -550,6 +550,9 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		Relationship:    source.relationship,
 		OptionsFrom:     optionsFrom,
 	}
+	if s.link != nil {
+		sel.Relationship = relationshipOf(s.titleColumn)
+	}
 	if s.preload && sel.Relationship != nil {
 		sel.Relationship.Preload = new(true)
 	}
@@ -563,9 +566,6 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		if s.maxItems > 0 {
 			sel.MaxItems = new(s.maxItems)
 		}
-	}
-	if s.link != nil {
-		sel.Relationship = relationshipOf(s.titleColumn)
 	}
 	setFlags(map[**bool]bool{
 		&sel.Boolean:                      s.boolean,
