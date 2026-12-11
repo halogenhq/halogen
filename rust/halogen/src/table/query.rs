@@ -304,10 +304,13 @@ impl<M: 'static> Table<M> {
 
     /// The values that the table's computed columns compute from `record`, by column name, which
     /// its row carries beside the record's attributes, and under [`CELL_STATES`](schema::CELL_STATES)
-    /// what the columns' closures, such as `tooltip_with`, give its cells, by column name.
-    pub fn computed_states(&self, record: &M) -> Map<String, Value> {
+    /// what the columns' closures, such as `tooltip_with`, give its cells, by column name. The
+    /// [`lazy`](super::TextColumn::lazy) columns' values are among them when `lazy` is
+    /// [`LazyStates::Inline`].
+    pub fn computed_states(&self, record: &M, lazy: LazyStates) -> Map<String, Value> {
         let mut states: Map<String, Value> = self
             .shown_columns()
+            .filter(|column| lazy == LazyStates::Inline || !column.is_lazy())
             .filter_map(|column| Some((column.column().name().to_owned(), column.state(record)?)))
             .collect();
         let cells: Map<String, Value> = self
@@ -327,6 +330,20 @@ impl<M: 'static> Table<M> {
             );
         }
         states
+    }
+
+    /// The values that the table's [`lazy`](super::TextColumn::lazy) columns compute from `record`, by
+    /// column name.
+    pub fn lazy_states(&self, record: &M) -> Map<String, Value> {
+        self.shown_columns()
+            .filter(|column| column.is_lazy())
+            .filter_map(|column| Some((column.column().name().to_owned(), column.state(record)?)))
+            .collect()
+    }
+
+    /// Whether a column that the table shows is [`lazy`](super::TextColumn::lazy).
+    pub fn has_lazy_columns(&self) -> bool {
+        self.shown_columns().any(|column| column.is_lazy())
     }
 
     /// Renders the values of `records`, the list's paginator, as the columns show them: the text of
@@ -565,4 +582,16 @@ impl TableQuery {
         }
         self
     }
+}
+
+/// Where a list's rows find the values of the table's [`lazy`](super::TextColumn::lazy) columns.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum LazyStates {
+    /// In each row, as a relation manager's and a table widget's rows carry them.
+    #[default]
+    Inline,
+    /// Nowhere yet: the list's page asks for them once its table shows.
+    Deferred,
+    /// Apart from the rows, by route key, which the page asked for.
+    Loaded,
 }

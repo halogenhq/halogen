@@ -8,8 +8,8 @@ import {
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
-import { RECORD_PROPS } from '@halogenhq/core/table';
-import { Link, usePage } from '@inertiajs/react';
+import { awaitingLazyStates, RECORD_PROPS, withLazyStates } from '@halogenhq/core/table';
+import { Link, usePage, WhenVisible } from '@inertiajs/react';
 import { PlusIcon } from 'lucide-react';
 import { lazy, useMemo } from 'react';
 import { Suspense } from '@/components/suspense';
@@ -32,7 +32,8 @@ const RecordModal = lazy(() => import('@/components/record-modal').then((module)
 /**
  * A resource's list: its table, between its widgets, beside its sub-navigation. A simple resource's list creates and
  * edits its records in a modal, which its URL opens, as `?edit=12`: the server sends what the modal starts from with
- * a visit to that URL, and the list's links ask for it alone, through a partial reload of the modal's prop.
+ * a visit to that URL, and the list's links ask for it alone, through a partial reload of the modal's prop. The values
+ * of the table's lazy columns arrive after the rows, as `lazyStates`, which the page asks for once the table shows.
  */
 export default function Index({
     resource: schema,
@@ -45,6 +46,7 @@ export default function Index({
     recordVersions,
     groups,
     summaries,
+    lazyStates,
     query,
     filterIndicators,
     tabCounts,
@@ -66,6 +68,10 @@ export default function Index({
         [schema, filters],
     );
     const saved = [...RECORD_PROPS, 'tabCounts', ...widgetProps];
+    const routeKey = schema.recordRouteKeyName;
+    const rows = useMemo(() => withLazyStates(records, lazyStates, routeKey), [records, lazyStates, routeKey]);
+    // A page that answers `null` has no lazy column to ask about.
+    const awaiting = lazyStates === null ? [] : awaitingLazyStates(schema.table.columns, rows.data, routeKey);
     return (
         <SubNavigation items={subNavigation}>
             <div className="flex flex-col gap-region">
@@ -73,33 +79,36 @@ export default function Index({
                 <Widgets widgets={headerWidgets} />
                 <RenderHook hook="pageHeaderWidgetsAfter" />
                 <RenderHook hook="listRecordsTableBefore" />
-                <DataTable
-                    resource={resource}
-                    records={records}
-                    can={can}
-                    recordUrls={recordUrls ?? undefined}
-                    recordActions={recordActions ?? undefined}
-                    bulkActions={bulkActions ?? undefined}
-                    recordVersions={recordVersions ?? undefined}
-                    toolbarStates={actionStates}
-                    headerActions={headerActions}
-                    query={query}
-                    groups={groups}
-                    summaries={summaries}
-                    filterIndicators={filterIndicators}
-                    tabCounts={tabCounts}
-                    searchCapped={searchCapped}
-                    canCreate={canCreate}
-                    queryProps={widgetProps}
-                    editInModal={
-                        simple
-                            ? {
-                                  url: (record) => recordModalUrl(url, recordKey(schema, record)),
-                                  only: RECORD_MODAL_VISIT.only,
-                              }
-                            : undefined
-                    }
-                />
+                <div className="relative">
+                    {awaiting.length > 0 && <LazyStatesLoader key={awaiting.join(' ')} />}
+                    <DataTable
+                        resource={resource}
+                        records={rows}
+                        can={can}
+                        recordUrls={recordUrls ?? undefined}
+                        recordActions={recordActions ?? undefined}
+                        bulkActions={bulkActions ?? undefined}
+                        recordVersions={recordVersions ?? undefined}
+                        toolbarStates={actionStates}
+                        headerActions={headerActions}
+                        query={query}
+                        groups={groups}
+                        summaries={summaries}
+                        filterIndicators={filterIndicators}
+                        tabCounts={tabCounts}
+                        searchCapped={searchCapped}
+                        canCreate={canCreate}
+                        queryProps={widgetProps}
+                        editInModal={
+                            simple
+                                ? {
+                                      url: (record) => recordModalUrl(url, recordKey(schema, record)),
+                                      only: RECORD_MODAL_VISIT.only,
+                                  }
+                                : undefined
+                        }
+                    />
+                </div>
                 <RenderHook hook="listRecordsTableAfter" />
                 <RenderHook hook="pageFooterWidgetsBefore" />
                 <Widgets widgets={footerWidgets} />
@@ -116,6 +125,20 @@ export default function Index({
                 </Suspense>
             )}
         </SubNavigation>
+    );
+}
+
+/**
+ * Asks for the values of the lazy columns of the rows that wait for them once any part of the table shows, which the
+ * server answers for the page in view. A row that the next page brings, or another search, starts the loader anew.
+ */
+function LazyStatesLoader() {
+    return (
+        <div aria-hidden className="pointer-events-none absolute inset-0 *:h-full">
+            <WhenVisible data="lazyStates" always fallback={null}>
+                {null}
+            </WhenVisible>
+        </div>
     );
 }
 

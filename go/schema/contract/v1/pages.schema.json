@@ -2713,6 +2713,16 @@
                                 }
                             ]
                         },
+                        "lazyStates": {
+                            "additionalProperties": {
+                                "$ref": "./records.schema.json#/$defs/ResourceRecord"
+                            },
+                            "description": "The values of the table's lazy columns, by the route key of each record of the page and then by\ncolumn name, which the page asks for once the table shows: `null` for a table without lazy\ncolumns.",
+                            "type": [
+                                "object",
+                                "null"
+                            ]
+                        },
                         "query": {
                             "description": "The table's search, sort, group, filters, tab and page.",
                             "allOf": [

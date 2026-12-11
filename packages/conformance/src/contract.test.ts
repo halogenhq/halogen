@@ -56,6 +56,7 @@ const sceneProps: Record<string, string> = {
     query: 'ResourcesIndexProps',
     groups: 'ResourcesIndexProps',
     summaries: 'ResourcesIndexProps',
+    lazyStates: 'ResourcesIndexProps',
     tabCounts: 'ResourcesIndexProps',
     searchCapped: 'ResourcesIndexProps',
     savedViews: 'ResourcesIndexProps',

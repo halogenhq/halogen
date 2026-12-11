@@ -10753,6 +10753,10 @@
                             },
                             "type": "array"
                         },
+                        "lazy": {
+                            "description": "Whether the value is one that the server computes apart from the record, which the cell shows a\nplaceholder for until the page's `lazyStates` holds it.",
+                            "type": "boolean"
+                        },
                         "limit": {
                             "description": "How many characters show before the text is cut, with the whole text on hover.",
                             "minimum": 0,

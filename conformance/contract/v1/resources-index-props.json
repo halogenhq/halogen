@@ -157,6 +157,23 @@
             "value": []
         },
         {
+            "field": "lazyStates",
+            "state": "absent"
+        },
+        {
+            "field": "lazyStates",
+            "state": "null"
+        },
+        {
+            "field": "lazyStates",
+            "state": "value",
+            "value": {
+                "42": {
+                    "page_views": 1280
+                }
+            }
+        },
+        {
             "field": "recordActions",
             "state": "absent"
         },

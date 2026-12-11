@@ -79,6 +79,15 @@ pub struct ResourcesIndexProps {
         with = "serde_with::rust::double_option"
     )]
     pub summaries: Option<Option<TableSummaries>>,
+    /// The values of the table's lazy columns, by the route key of each record of the page and then by
+    /// column name, which the page asks for once the table shows: none for a table without lazy
+    /// columns.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub lazy_states: Option<Option<BTreeMap<String, ResourceRecord>>>,
     /// The table's search, sort, group, filters, tab and page.
     #[serde(default)]
     pub query: TableQuery,

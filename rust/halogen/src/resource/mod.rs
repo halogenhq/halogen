@@ -32,7 +32,7 @@ use crate::relation_manager::{ModelQuery, Owner, scoped_query};
 use crate::schema;
 use crate::schema::names;
 use crate::schema::props::{RecordGroup, SortLevel, TableSummaries};
-use crate::table::{FilterValue, MAX_FILTER_VALUES, TAB, read_filter_key};
+use crate::table::{FilterValue, LazyStates, MAX_FILTER_VALUES, TAB, read_filter_key};
 
 /// The boxed future that the methods of a resource's capabilities return, of a `laravel::Result<T>`.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
@@ -531,6 +531,7 @@ pub struct Narrowing {
     query: Option<Box<dyn Fn(ModelQuery) -> ModelQuery + Send + Sync>>,
     limit: Option<u64>,
     of_widget: bool,
+    lazy_states: LazyStates,
 }
 
 impl Narrowing {
@@ -539,6 +540,16 @@ impl Narrowing {
             query,
             limit,
             of_widget: true,
+            lazy_states: LazyStates::Inline,
+        }
+    }
+
+    /// The list's own narrowing, which leaves the lazy columns' values out of its rows, or reads them
+    /// alone when its page asks for them.
+    pub(crate) fn of_list(lazy_states: LazyStates) -> Self {
+        Self {
+            lazy_states,
+            ..Self::default()
         }
     }
 
@@ -559,9 +570,15 @@ impl Narrowing {
         self.limit
     }
 
-    /// Whether the list reads its columns' summaries: a table widget shows none.
+    /// Whether the list reads its columns' summaries: a table widget shows none, and a page that asks
+    /// for the lazy columns' values alone reads nothing else.
     pub fn should_summarize(&self) -> bool {
-        !self.of_widget
+        !self.of_widget && self.lazy_states != LazyStates::Loaded
+    }
+
+    /// Where the list's rows find the values of the table's lazy columns.
+    pub fn lazy_states(&self) -> LazyStates {
+        self.lazy_states
     }
 }
 
@@ -572,6 +589,7 @@ impl fmt::Debug for Narrowing {
             .field("query", &self.query.is_some())
             .field("limit", &self.limit)
             .field("of_widget", &self.of_widget)
+            .field("lazy_states", &self.lazy_states)
             .finish()
     }
 }
@@ -600,6 +618,9 @@ pub struct IndexRecords {
     pub groups: Option<Vec<RecordGroup>>,
     /// The summaries of the table's columns, when they have any.
     pub summaries: Option<TableSummaries>,
+    /// The values of the table's lazy columns, by route key and then by column name, when the list's
+    /// page asked for them and the table has lazy columns.
+    pub lazy_states: Option<BTreeMap<String, Map<String, Value>>>,
     /// The chips of the custom filters that the query sets, by filter name, as their `indicators`
     /// give them.
     pub filter_indicators: BTreeMap<String, Vec<schema::FilterIndicator>>,

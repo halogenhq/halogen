@@ -21,12 +21,14 @@ import type {
     Widget,
     Width,
 } from '@halogenhq/core';
+import type { LazyStates } from '@halogenhq/core/table';
 
 /**
  * The page's props beside a form's, an infolist's or a list's schema: the entries' URLs, the labels of the options
  * that a select shows, the errors of a failed save, what the form's actions that run on the server are for the user,
  * and the endpoint that a live field sends the form's state to; for a list, what its query applies over the first
- * page and the page size, the groups of its records, the summaries of its columns, how many records each tab with a
+ * page and the page size, the groups of its records, the summaries of its columns, the values of its lazy columns by
+ * route key, how many records each tab with a
  * badge keeps, the numbered page that its records are, as Laravel for Rust's `Paginator` sends it without its `data`,
  * when they aren't all the records on one page, whether its search engine found more records than the list reads,
  * and the user's saved views of it with whether they may share theirs; for a form that places the user's AI access,
@@ -43,6 +45,7 @@ export type SceneProps = {
     query?: Partial<TableQuery>;
     groups?: RecordGroup[];
     summaries?: TableSummaries;
+    lazyStates?: LazyStates;
     tabCounts?: Record<string, number>;
     paginator?: Omit<Paginator, 'data'>;
     searchCapped?: boolean;

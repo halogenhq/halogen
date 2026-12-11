@@ -3192,6 +3192,14 @@ export type ResourcesIndexProps = SharedProps & {
      */
     heading?: PageHeading;
     /**
+     * The values of the table's lazy columns, by the route key of each record of the page and then by
+     * column name, which the page asks for once the table shows: `null` for a table without lazy
+     * columns.
+     */
+    lazyStates?: {
+        [k: string]: ResourceRecord;
+    } | null;
+    /**
      * The table's search, sort, group, filters, tab and page.
      */
     query: TableQuery;
@@ -5486,6 +5494,11 @@ export type TextColumn = ColumnBase & {
      * The text shown for each value, in place of the value.
      */
     labels?: ValueLabel[];
+    /**
+     * Whether the value is one that the server computes apart from the record, which the cell shows a
+     * placeholder for until the page's `lazyStates` holds it.
+     */
+    lazy?: boolean;
     /**
      * How many characters show before the text is cut, with the whole text on hover.
      */

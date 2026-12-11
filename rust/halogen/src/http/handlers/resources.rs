@@ -26,7 +26,7 @@ use crate::resource::{
 };
 use crate::resource_url::bracketed;
 use crate::schema::{self, Operation, PageComponent, Status};
-use crate::table::{EMPTY_OPTION, FilterValue, TAB};
+use crate::table::{EMPTY_OPTION, FilterValue, LazyStates, TAB};
 use crate::tenancy::{FiveSegments, Segments};
 use crate::widgets::{Location, WidgetPage, resource_props};
 use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage, Resource};
@@ -148,6 +148,7 @@ async fn list<U: PanelUser>(
             },
             groups => row_prop(|page| json(&page.groups)),
             summaries => live(records_prop(page, |page| json(&page.summaries)), &listeners),
+            lazyStates => lazy_states_prop(Some(&user), &resource, &query),
             query => inertia::lazy({
                 let (query, page) = (query.clone(), records(&resource, Some(&user), &query));
                 async move || page.await.map(|page| with_current_page(query, &page))
@@ -231,6 +232,7 @@ async fn guest_list<U: PanelUser>(
         recordVersions => inertia::null(),
         groups => records_prop(page, |page| json(&page.groups)),
         summaries => records_prop(page, |page| json(&page.summaries)),
+        lazyStates => lazy_states_prop(None, &resource, &query),
         query => inertia::lazy({
             let (query, page) = (query.clone(), records(&resource, None, &query));
             async move || page.await.map(|page| with_current_page(query, &page))
@@ -357,7 +359,7 @@ fn records<U: PanelUser>(
         |(resource, user, query)| async move {
             resource
                 .reads()
-                .index(user.as_ref(), query, Narrowing::default())
+                .index(user.as_ref(), query, Narrowing::of_list(LazyStates::Deferred))
                 .await
                 .map(Arc::new)
         },
@@ -405,6 +407,21 @@ fn records_prop<U: PanelUser, T: Serialize + Send + 'static>(
 ) -> Prop {
     let page = records(resource, user, query);
     inertia::lazy(async move || page.await.map(|page| pick(&page)))
+}
+
+/// The values of the table's lazy columns on the page's records, by route key, as an optional prop,
+/// which the page asks for once its table shows. Each answer adds the values of its rows to those
+/// that the page holds, as a list that scrolls infinitely appends its rows.
+fn lazy_states_prop<U: PanelUser>(user: Option<&U>, resource: &Arc<dyn Resource<U>>, query: &TableQuery) -> Prop {
+    let (user, resource, query) = (user.cloned(), Arc::clone(resource), query.clone());
+    inertia::optional(async move || {
+        resource
+            .reads()
+            .index(user.as_ref(), query, Narrowing::of_list(LazyStates::Loaded))
+            .await
+            .map(|page| page.lazy_states)
+    })
+    .merge()
 }
 
 /// The states of the table's expansion's entries on the record that the query string's `expand`

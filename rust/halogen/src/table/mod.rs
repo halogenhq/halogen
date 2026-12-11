@@ -52,6 +52,7 @@ pub use filters::trashed_filter::{Trashed, TrashedFilter};
 pub use group::{Group, GroupOrder, GroupSpec, IntoGroups};
 pub use layout::{ColumnGroup, IntoLayoutComponents, LayoutComponent, Panel, Part, Split, Stack};
 pub use pagination::{MAX_CLIENT_SIDE_RECORDS, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
+pub use query::LazyStates;
 pub use search::{MAX_ENGINE_RESULTS, MAX_RELATED_MATCHES, SearchMode};
 pub use sort::{MAX_SORT_LEVELS, Sort, SortDirection, SortTarget, level_param, sort_param};
 pub use source::{Row, RowField, SourcePage, SourceQuery, TableSource, source_problems};
@@ -133,6 +134,11 @@ pub trait TableColumn<M>: Send + Sync + 'static {
     fn summaries(&self) -> &[Summary] {
         &[]
     }
+
+    /// Whether the list computes the column's value apart from its rows, once the table shows.
+    fn is_lazy(&self) -> bool {
+        false
+    }
 }
 
 /// A filter of a `Table<M>`.
@@ -204,6 +210,10 @@ impl<M: 'static> TableColumn<M> for Box<dyn TableColumn<M>> {
 
     fn summaries(&self) -> &[Summary] {
         (**self).summaries()
+    }
+
+    fn is_lazy(&self) -> bool {
+        (**self).is_lazy()
     }
 }
 

@@ -213,6 +213,11 @@
         },
         {
             "language": "go",
+            "declaration": "tables/lazy-column-state",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
             "declaration": "tables/table-options",
             "phase": "P70"
         },

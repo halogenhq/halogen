@@ -454,14 +454,34 @@ fn computed_columns_compute_their_states_and_sort_by_their_columns() {
         TextColumn::computed("score", |_: &Post| 3).visible_for(view_rating),
     ));
     assert_eq!(
-        table.computed_states(&Post),
+        table.computed_states(&Post, LazyStates::Inline),
         Map::from_iter([("headline".to_owned(), json!("Hello"))])
     );
     assert_eq!(table.sortable_columns(), ["headline"]);
     assert_eq!(table.sort_columns("headline"), Some(vec!["title", "body"]));
     assert_eq!(table.sort_columns("title"), None);
     let admin = ready(table.for_user(Some(&Viewer { is_admin: true }))).unwrap();
-    assert_eq!(admin.computed_states(&Post)["score"], json!(3));
+    assert_eq!(admin.computed_states(&Post, LazyStates::Inline)["score"], json!(3));
+}
+
+#[test]
+fn a_list_leaves_a_lazy_columns_value_out_of_its_rows_until_its_page_asks_for_it() {
+    let table = Table::<Post>::new().columns((
+        TextColumn::computed("headline", |_: &Post| "Hello"),
+        TextColumn::computed("views", |_: &Post| 1280).lazy(),
+    ));
+    let headline = Map::from_iter([("headline".to_owned(), json!("Hello"))]);
+    let views = Map::from_iter([("views".to_owned(), json!(1280))]);
+    assert!(table.has_lazy_columns());
+    assert_eq!(table.computed_states(&Post, LazyStates::Deferred), headline);
+    assert_eq!(table.computed_states(&Post, LazyStates::Loaded), headline);
+    assert_eq!(table.lazy_states(&Post), views);
+    let mut inline = headline;
+    inline.extend(views);
+    assert_eq!(table.computed_states(&Post, LazyStates::Inline), inline);
+    let schema = table.to_schema();
+    assert_eq!(schema.columns[1].props["lazy"], json!(true));
+    assert!(schema.columns[0].props.get("lazy").is_none());
 }
 
 #[test]
@@ -474,7 +494,7 @@ fn rows_carry_their_cells_states_and_rendered_values() {
         ))
         .record_actions_position(RecordActionsPosition::BeforeCells);
     assert_eq!(
-        table.computed_states(&Post),
+        table.computed_states(&Post, LazyStates::Inline),
         Map::from_iter([(
             schema::CELL_STATES.to_owned(),
             json!({ "title": { "tooltip": "Pinned" } })
@@ -787,7 +807,10 @@ fn rows_that_do_something_else_on_a_click_lead_nowhere_and_carry_their_color() {
         .description("Every post")
         .without_stacked_on_mobile();
     assert_eq!(table.record_url_of(&Post), RecordUrl::Disabled);
-    assert_eq!(table.computed_states(&Post)[schema::RECORD_COLOR], json!("danger"));
+    assert_eq!(
+        table.computed_states(&Post, LazyStates::Inline)[schema::RECORD_COLOR],
+        json!("danger")
+    );
     let schema = serde_json::to_value(table.to_schema()).unwrap();
     for (key, value) in [
         ("recordClick", json!("select")),

@@ -3651,6 +3651,24 @@ fn table_chrome() -> Vec<Value> {
     ]
 }
 
+fn lazy_column_state() -> Vec<Value> {
+    let table = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::title),
+            TextColumn::computed("reach", |_: &Post| "Trending").lazy(),
+        ))
+        .to_schema();
+    vec![with_props(
+        list(
+            "a lazy column's value, which the page's lazy states hold apart from the row, and a placeholder for a row that waits for its own",
+            table,
+            posts(),
+            vec![role("columnheader", "Reach"), text("Trending")],
+        ),
+        json!({ "lazyStates": { "1": { "reach": "Trending" } } }),
+    )]
+}
+
 fn summaries() -> Vec<Value> {
     let footer = Table::<Post>::new()
         .columns((
@@ -4468,6 +4486,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("tables/table-cards", table_cards),
         ("tables/table-query", table_query),
         ("tables/summaries", summaries),
+        ("tables/lazy-column-state", lazy_column_state),
         ("tables/table-options", table_options),
         ("actions/relation-manager-actions", relation_manager_actions),
         ("forms/select-choices", select_choices),

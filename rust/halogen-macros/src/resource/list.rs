@@ -154,7 +154,7 @@ pub(super) fn pages(
             resource: &#resource,
             records: &[ResourceModel],
             shown: &[&str],
-            row: impl Fn(&ResourceModel, Value) -> #index_row,
+            row: impl Fn(&ResourceModel, Value) -> (#index_row, ::core::option::Option<::halogen::json::Map<::std::string::String, Value>>),
             scope: Scope<'_>,
         ) -> ::laravel::Result<(
             ::std::vec::Vec<#index_row>,
@@ -167,6 +167,7 @@ pub(super) fn pages(
                 >,
                 ::std::collections::BTreeMap<::std::string::String, ::std::vec::Vec<::std::string::String>>,
                 ::std::collections::BTreeMap<::std::string::String, Value>,
+                ::std::collections::BTreeMap<::std::string::String, ::halogen::json::Map<::std::string::String, Value>>,
             ),
         )> {
             let mut rows = ::std::vec::Vec::with_capacity(records.len());
@@ -175,6 +176,7 @@ pub(super) fn pages(
             let mut states = ::std::collections::BTreeMap::new();
             let mut bulk = ::std::collections::BTreeMap::new();
             let mut versions = ::std::collections::BTreeMap::new();
+            let mut lazy_states = ::std::collections::BTreeMap::new();
             for model in records {
                 let mut record = to_json(model)?;
                 let key = route_key(&record)?;
@@ -203,10 +205,14 @@ pub(super) fn pages(
                         versions.insert(key.clone(), version);
                     }
                 }
+                let (row, lazy) = row(model, record);
+                if let ::core::option::Option::Some(lazy) = lazy {
+                    lazy_states.insert(key.clone(), lazy);
+                }
                 can.insert(key, abilities(user, model, scope).await?);
-                rows.push(row(model, record));
+                rows.push(row);
             }
-            ::core::result::Result::Ok((rows, (can, urls, states, bulk, versions)))
+            ::core::result::Result::Ok((rows, (can, urls, states, bulk, versions, lazy_states)))
         }
     }
 }
@@ -235,7 +241,11 @@ pub(super) fn sorting(
             let query = client_query(table, query);
             let shown: ::std::vec::Vec<&str> = table.iter_columns().map(::halogen::table::Column::name).collect();
             #index_names
-            let row = |model: &ResourceModel, record: Value| #index_row_of;
+            // A page that asks for the lazy columns' values reads them beside each row.
+            let loads_lazy_states = narrowing.lazy_states() == ::halogen::table::LazyStates::Loaded;
+            let row = |model: &ResourceModel, record: Value| {
+                (#index_row_of, loads_lazy_states.then(|| table.lazy_states(model)))
+            };
             let (matching, search_capped) = filtered(table, &query, user, scope).await?;
             let matching = eager(narrowing.narrow(matching), &shown);
             let sort = Sort::of(table, &query)?;
@@ -243,7 +253,7 @@ pub(super) fn sorting(
             let per_page = narrowing.limit().unwrap_or_else(|| table.per_page(query.per_page));
             // The framework serializes the paginator, around the projected records.
             let mut scroll = ::core::option::Option::None;
-            let (mut records, (mut groups, group_values), paged, (can, record_urls, record_actions, bulk_actions, record_versions)) = match table.pagination_mode() {
+            let (mut records, (mut groups, group_values), paged, (can, record_urls, record_actions, bulk_actions, record_versions, lazy_states)) = match table.pagination_mode() {
                 _ if narrowing.limit().is_some() => {
                     let page = simple_page(&builder, per_page, ::core::option::Option::None).await?;
                     let groups = record_groups(table, &query, page.items())?;
@@ -299,6 +309,7 @@ pub(super) fn sorting(
                 record_versions,
                 groups,
                 summaries,
+                lazy_states: (loads_lazy_states && table.has_lazy_columns()).then_some(lazy_states),
                 filter_indicators: table.filter_indicators(&query.filters),
                 scroll,
                 search_capped,

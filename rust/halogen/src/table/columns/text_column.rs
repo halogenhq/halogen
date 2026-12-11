@@ -229,6 +229,14 @@ impl<M, V> TextColumn<M, V, Computed> {
         self.column.set_without_global_search();
         self
     }
+
+    /// Computes the value once the list's table shows, for the rows of its page, rather than with the
+    /// rows, as for a value that is slow to compute. The cell shows a placeholder until then. A
+    /// relation manager's and a table widget's rows carry the value.
+    pub fn lazy(mut self) -> Self {
+        self.builtin.lazy = true;
+        self
+    }
 }
 
 impl<M, V> TextColumn<M, V, Related> {
@@ -893,6 +901,10 @@ impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for TextColumn<M, V, S> 
 
     fn summaries(&self) -> &[Summary] {
         &self.summaries
+    }
+
+    fn is_lazy(&self) -> bool {
+        self.builtin.lazy
     }
 
     fn render_value(&self, value: &mut Value) {

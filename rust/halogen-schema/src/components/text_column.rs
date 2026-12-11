@@ -115,6 +115,10 @@ pub struct TextColumn {
     /// The summaries of the column that the table's footer and its group rows show, in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub summarizers: Vec<Summarizer>,
+    /// Whether the value is one that the server computes apart from the record, which the cell shows a
+    /// placeholder for until the page's `lazyStates` holds it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub lazy: bool,
 }
 
 builtin_column!(TextColumn);
