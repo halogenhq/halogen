@@ -70,14 +70,14 @@ type BoxBadge<U> = Arc<dyn Fn(U) -> BoxFuture<'static, Option<Badge>> + Send + S
 ///             .url_using(|_user| PostResource::url(ResourcePage::Create))
 ///             .icon(Icon::SquarePen)
 ///             .group(Desk::Newsroom)
-///             .visible(PostPolicy::create),
+///             .visible_to(PostPolicy::create),
 ///     )
 ///     .navigation_item(NavigationItem::resource::<CategoryResource>().parent_item::<PostResource>())
 ///     .navigation_item(
 ///         NavigationItem::new("Reports")
 ///             .url("https://reports.example.com")
 ///             .open_url_in_new_tab()
-///             .visible(AdminPolicy::view_reports),
+///             .visible_to(AdminPolicy::view_reports),
 ///     )
 /// ```
 pub struct NavigationItem<U> {

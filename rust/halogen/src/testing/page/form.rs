@@ -123,7 +123,7 @@ impl<R: ModelResource> AssertableHalogenPage<R> {
 }
 
 /// A form as its page starts it: the components it shows on the page's operation, and the values
-/// that its fields submit once their conditions settle, as the browser resolves them
+/// that its fields submit once their expressions settle, as the browser resolves them
 /// (`packages/core/src/expr.ts`).
 pub(super) struct FormState<'a> {
     operation: Operation,
@@ -132,9 +132,9 @@ pub(super) struct FormState<'a> {
     pub(super) fields: Vec<&'a Value>,
     /// The shown fields that `disabled` or `disabled_on` disable on the page.
     disabled: HashSet<&'a str>,
-    /// What the form submits once the fields' conditions settle.
+    /// What the form submits once the fields' expressions settle.
     pub(super) submitted: Map<String, Value>,
-    /// The fields whose conditions never settle, which the browser disables.
+    /// The fields whose expressions never settle, which the browser disables.
     pub(super) unsettled: HashSet<&'a str>,
 }
 
@@ -170,8 +170,8 @@ impl<'a> FormState<'a> {
         form
     }
 
-    /// Evaluates the fields' conditions until no field's state changes: a hidden or disabled field
-    /// submits nothing, nor does a read-only one, which can change the others' conditions. When a
+    /// Evaluates the fields' expressions until no field's state changes: a hidden or disabled field
+    /// submits nothing, nor does a read-only one, which can change the others' expressions. When a
     /// round per field, and one more, leave some field's state still changing, those fields are
     /// unsettled.
     fn settle(&mut self, values: &Map<String, Value>) {
@@ -227,7 +227,7 @@ impl<'a> FormState<'a> {
     }
 }
 
-/// Whether `component`'s conditions hide it, and whether they disable it, over `values`.
+/// Whether `component`'s expressions hide it, and whether they disable it, over `values`.
 fn conditions(component: &Value, values: &Map<String, Value>) -> (bool, bool) {
     let holds = |prop: &str| {
         component

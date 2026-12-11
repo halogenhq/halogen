@@ -181,7 +181,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Renders the component `C` in `hook` as `configure` sets it up: its props, set once with
     /// [`props`](HookRegistration::props) or computed for the user on each visit with
     /// [`props_using`](HookRegistration::props_using), who sees it, with
-    /// [`visible`](HookRegistration::visible), and the resources and pages it renders on, with
+    /// [`visible_to`](HookRegistration::visible_to), and the resources and pages it renders on, with
     /// [`resource`](HookRegistration::resource) and [`pages`](HookRegistration::pages):
     ///
     /// ```ignore

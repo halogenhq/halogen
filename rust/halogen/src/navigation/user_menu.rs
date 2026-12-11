@@ -40,7 +40,7 @@ impl<U> Clone for MenuTarget<U> {
 /// ```ignore
 /// Panel::new(AdminPolicy::view_panel)
 ///     .user_menu_items([
-///         MenuItem::new("Billing").url("/billing").icon(Icon::CreditCard).visible(AdminPolicy::view_billing),
+///         MenuItem::new("Billing").url("/billing").icon(Icon::CreditCard).visible_to(AdminPolicy::view_billing),
 ///         MenuItem::new("Help").url("https://help.example.com").open_url_in_new_tab(),
 ///     ])
 ///     .user_menu_items([MenuItem::action::<ClearMyDrafts>()])

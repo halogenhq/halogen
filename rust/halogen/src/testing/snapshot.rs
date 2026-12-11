@@ -23,8 +23,8 @@ const REDACTED: &str = "[redacted]";
 ///
 /// - the application's URL, `APP_URL`, which begins the host URLs, reads `{APP_URL}`;
 /// - a date and time, such as a field's default of now, reads `[timestamp]`;
-/// - the default that a field's `default_with` gives the user, such as their own key as a post's
-///   author, reads `[default_with]`;
+/// - the default that a field's `default_using` gives the user, such as their own key as a post's
+///   author, reads `[default_using]`;
 /// - the value of a CSRF token, a password, a secret or an API key, by its key, such as `_token`,
 ///   `csrfToken`, `password`, `client_secret` or `api_key`, reads `[redacted]`, and so does a URL's
 ///   `signature`.
@@ -73,7 +73,7 @@ where
     Ok(())
 }
 
-/// Redacts the `default` of each field of `form` that `default_with` starts with a value of the
+/// Redacts the `default` of each field of `form` that `default_using` starts with a value of the
 /// user's own, such as their key, by the field's name in `defaults`.
 fn redact_user_defaults(form: &mut Value, defaults: &Map<String, Value>) {
     match form {
@@ -84,7 +84,7 @@ fn redact_user_defaults(form: &mut Value, defaults: &Map<String, Value>) {
                 .is_some_and(|name| defaults.contains_key(name));
             for (key, value) in object {
                 match is_user_default && key == "default" {
-                    true => *value = Value::String("[default_with]".into()),
+                    true => *value = Value::String("[default_using]".into()),
                     false => redact_user_defaults(value, defaults),
                 }
             }
@@ -192,7 +192,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_defaults_of_default_with_are_redacted() {
+    fn only_the_defaults_of_default_using_are_redacted() {
         let mut form = json!({
             "components": [
                 { "name": "user_id", "default": "60" },
@@ -201,7 +201,7 @@ mod tests {
         });
         let defaults = Map::from_iter([("user_id".to_owned(), json!(60))]);
         redact_user_defaults(&mut form, &defaults);
-        assert_eq!(form["components"][0]["default"], "[default_with]");
+        assert_eq!(form["components"][0]["default"], "[default_using]");
         assert_eq!(form["components"][1]["schema"][0]["default"], "draft");
     }
 }

@@ -816,7 +816,7 @@ impl<M, V> RichEditor<M, V> {
     /// ([`RichEditorTool::MergeTags`]), each a value of a type whose serde form is its name, with its
     /// label, as `merge_tags(SubscriberTag::options())` gives them. The content stores a tag by its
     /// name, and keeps only these; the renderer replaces each with its value (see
-    /// [`RichContentRenderer::merge_tags`](crate::rich_content::RichContentRenderer::merge_tags)).
+    /// [`RichContentRenderer::merge_tags_using`](crate::rich_content::RichContentRenderer::merge_tags_using)).
     ///
     /// # Panics
     ///

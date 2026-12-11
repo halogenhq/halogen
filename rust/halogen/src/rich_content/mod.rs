@@ -320,7 +320,7 @@ impl<T: RichContentSource + ?Sized> RichContentSource for &T {
 ///
 /// The content is sanitized with the editor's allow-list first, whatever wrote it. Each custom
 /// block that the renderer declares is replaced by its [`render`](CustomBlock::render), and any
-/// other dropped; each merge tag by its value from [`merge_tags_using`](RichContentRenderer::merge_tags);
+/// other dropped; each merge tag by its value from [`merge_tags_using`](RichContentRenderer::merge_tags_using);
 /// and each image without a URL, as a private disk's, takes a signed URL of the attachments' disk.
 /// A mention shows as the editor shows it: `@` and its label.
 pub fn render<S: RichContentSource + ?Sized>(content: &S) -> RichContentRenderer<'_> {
