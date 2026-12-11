@@ -769,10 +769,129 @@ func (r *FormStateResponse) Patch() schema.FormStatePatch {
 // AssertSet fails the test unless the hook set the field name to value, as the field submits it.
 func (r *FormStateResponse) AssertSet(name string, value any) *FormStateResponse {
 	r.t.Helper()
-	patch := r.Patch()
+	assertSet(r.t, r.Patch(), r.Response.Body, name, value)
+
+	return r
+}
+
+// AssertNotSet fails the test when the hook changed the field name from what the user had.
+func (r *FormStateResponse) AssertNotSet(name string) *FormStateResponse {
+	r.t.Helper()
+	assertNotSet(r.t, r.Patch(), r.Response.Body, name)
+
+	return r
+}
+
+// FormAction returns a run of the form action name, an action beside a field of the create
+// form, whose state the run reads and changes, as the browser sends it:
+//
+//	posts.FormAction("publish-now", map[string]any{"title": "Rust"}).
+//		Record(5).
+//		Send(t, editor).
+//		AssertSet("published", true)
+func (r Resource) FormAction(name string, state map[string]any) *FormAction {
+	return &FormAction{url: r.url + "/form-actions/" + url.PathEscape(name), state: maps.Clone(state)}
+}
+
+// FormAction is a run of a form action, which sends the form's state as the browser does. It
+// runs on the create page's form, which [FormAction.Record] turns into the edit page's.
+type FormAction struct {
+	url   string
+	key   string
+	state map[string]any
+}
+
+// Record runs the action on the edit page of the record whose route key is key, which the policy
+// must let the user update.
+func (a *FormAction) Record(key any) *FormAction {
+	a.key = fmt.Sprint(key)
+
+	return a
+}
+
+// Send runs the action from browser, and returns its answer, which an error answers as any other,
+// such as a 404 for a field that the user doesn't see.
+func (a *FormAction) Send(t testing.TB, browser *webtest.Client) *FormActionResponse {
+	t.Helper()
+	body := map[string]any{"action": "create", "state": a.state}
+	if a.key != "" {
+		body["action"], body["key"] = "update", a.key
+	}
+
+	return &FormActionResponse{t: t, Response: browser.PostJSON(a.url, body)}
+}
+
+// FormActionResponse is the answer to a [FormAction]: what the action changed in the form, the
+// toast it shows and the page it leads to.
+type FormActionResponse struct {
+	// Response is the HTTP response, for the framework's assertions.
+	Response *webtest.Response
+	t        testing.TB
+}
+
+// Result returns what the action did, after checking it against the contract. It stops the test
+// when the request failed, such as with a 404.
+func (r *FormActionResponse) Result() schema.FormActionResult {
+	r.t.Helper()
+	if r.Response.Status != http.StatusOK {
+		r.t.Fatalf("want the action's result, but the request failed with %d: %s", r.Response.Status, r.Response.Body)
+	}
+	if err := Validate(DefinitionFormActionResult, []byte(r.Response.Body)); err != nil {
+		r.t.Fatalf("the action's result: %v", err)
+	}
+	var result schema.FormActionResult
+	if err := json.Unmarshal([]byte(r.Response.Body), &result); err != nil {
+		r.t.Fatalf("the action's result doesn't read as one: %v", err)
+	}
+
+	return result
+}
+
+// AssertSet fails the test unless the action set the field name to value, as the field submits
+// it.
+func (r *FormActionResponse) AssertSet(name string, value any) *FormActionResponse {
+	r.t.Helper()
+	assertSet(r.t, r.Result().FormStatePatch, r.Response.Body, name, value)
+
+	return r
+}
+
+// AssertNotSet fails the test when the action changed the field name from what the user had.
+func (r *FormActionResponse) AssertNotSet(name string) *FormActionResponse {
+	r.t.Helper()
+	assertNotSet(r.t, r.Result().FormStatePatch, r.Response.Body, name)
+
+	return r
+}
+
+// AssertNotification fails the test unless the action shows a toast of status whose title is
+// title.
+func (r *FormActionResponse) AssertNotification(status schema.Status, title string) *FormActionResponse {
+	r.t.Helper()
+	toast := r.Result().Notification
+	if toast == nil || toast.Status != status || toast.Title != title {
+		r.t.Errorf("want a %s toast titled %q, but the action answered %s", status, title, r.Response.Body)
+	}
+
+	return r
+}
+
+// AssertRedirect fails the test unless the action leads to to.
+func (r *FormActionResponse) AssertRedirect(to string) *FormActionResponse {
+	r.t.Helper()
+	if redirect := r.Result().Redirect; redirect == nil || *redirect != to {
+		r.t.Errorf("want the action to lead to %s, but it answered %s", to, r.Response.Body)
+	}
+
+	return r
+}
+
+// assertSet fails t unless patch, which body holds, sets the field name to value.
+func assertSet(t testing.TB, patch schema.FormStatePatch, body, name string, value any) {
+	t.Helper()
 	want, err := json.Marshal(value, json.Deterministic(true))
 	if err != nil {
-		r.t.Fatal(err)
+		t.Fatal(err)
 	}
 	got, set := patch.State[name]
 	if set {
@@ -782,18 +901,14 @@ func (r *FormStateResponse) AssertSet(name string, value any) *FormStateResponse
 		}
 	}
 	if !set || !slices.Equal(got, jsontext.Value(want)) {
-		r.t.Errorf("want %s to be set to %s, but the form's changes are %s", name, want, r.Response.Body)
+		t.Errorf("want %s to be set to %s, but the form's changes are %s", name, want, body)
 	}
-
-	return r
 }
 
-// AssertNotSet fails the test when the hook changed the field name from what the user had.
-func (r *FormStateResponse) AssertNotSet(name string) *FormStateResponse {
-	r.t.Helper()
-	if _, set := r.Patch().State[name]; set {
-		r.t.Errorf("want %s to be left as it was, but the form's changes are %s", name, r.Response.Body)
+// assertNotSet fails t when patch, which body holds, changes the field name.
+func assertNotSet(t testing.TB, patch schema.FormStatePatch, body, name string) {
+	t.Helper()
+	if _, set := patch.State[name]; set {
+		t.Errorf("want %s to be left as it was, but the form's changes are %s", name, body)
 	}
-
-	return r
 }
