@@ -34,9 +34,9 @@ pub struct Column {
     grow: bool,
     card: Option<CardRole>,
     hidden: bool,
-    /// The `BoxAbility<U>` of `visible_when`. The table isn't generic over the user, so it is checked
+    /// The `BoxAbility<U>` of `visible_for`. The table isn't generic over the user, so it is checked
     /// against the user type that [`Table::visible_for`](super::Table::visible_for) is called with.
-    visible_when: Option<Arc<dyn Any + Send + Sync>>,
+    visible_for: Option<Arc<dyn Any + Send + Sync>>,
     /// The model columns that a sort by this column orders by, when they aren't the column itself.
     sort_columns: Vec<&'static str>,
     /// The model column whose value shows below the column's own.
@@ -126,7 +126,7 @@ impl Column {
             grow: false,
             card: None,
             hidden: false,
-            visible_when: None,
+            visible_for: None,
             sort_columns: Vec::new(),
             description: None,
             storage: None,
@@ -203,9 +203,9 @@ impl Column {
         self.hidden
     }
 
-    /// Whether the column shows only to the users whom its `visible_when` allows.
+    /// Whether the column shows only to the users whom its `visible_for` allows.
     pub fn has_visibility_check(&self) -> bool {
-        self.visible_when.is_some()
+        self.visible_for.is_some()
     }
 
     /// The model columns that a sort by this column orders by.
@@ -243,18 +243,18 @@ impl Column {
         }
     }
 
-    /// Whether `visible_when`, if any, allows `user` to see the column.
+    /// Whether `visible_for`, if any, allows `user` to see the column.
     ///
     /// # Panics
     ///
-    /// When `visible_when` checks another user type than `U`, the panel's.
+    /// When `visible_for` checks another user type than `U`, the panel's.
     pub(crate) async fn is_visible_for<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<bool> {
-        let Some(ability) = &self.visible_when else {
+        let Some(ability) = &self.visible_for else {
             return Ok(true);
         };
         let ability = ability.downcast_ref::<BoxAbility<U>>().unwrap_or_else(|| {
             panic!(
-                "the `visible_when` of the `{}` column checks another user than the panel's `{}`",
+                "the `visible_for` of the `{}` column checks another user than the panel's `{}`",
                 self.name,
                 std::any::type_name::<U>()
             )
@@ -395,8 +395,8 @@ impl Column {
         self.editable = true;
     }
 
-    pub(crate) fn set_visible_when<U: Send + Sync + 'static>(&mut self, ability: BoxAbility<U>) {
-        self.visible_when = Some(Arc::new(ability));
+    pub(crate) fn set_visible_for<U: Send + Sync + 'static>(&mut self, ability: BoxAbility<U>) {
+        self.visible_for = Some(Arc::new(ability));
     }
 }
 
@@ -442,7 +442,7 @@ macro_rules! column {
                 F: ::laravel::auth::Ability<U, (), K> + 'static,
                 K: 'static,
             {
-                self.column.set_visible_when($crate::resource::BoxAbility::new(ability));
+                self.column.set_visible_for($crate::resource::BoxAbility::new(ability));
                 self
             }
 

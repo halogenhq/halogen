@@ -119,7 +119,7 @@ These builders take abilities without a record:
 | Field `visible_for(ability)` | Field and value omitted | Form construction and save validation |
 | Field `editable_for(ability)` | Field read-only | Form construction and save validation |
 | Layout `visible_for(ability)` | Layout and its fields omitted | Form construction and save validation |
-| Column `visible_when(ability)` | Column and data omitted, including search, sort and filter whitelists | Data reads |
+| Column `visible_for(ability)` | Column and data omitted, including search, sort and filter whitelists | Data reads |
 | Entry `visible_for(ability)` | Entry and value omitted | Data reads |
 
 Hidden and read-only fields are neither validated nor written by a save. [Control who sees and changes a field](../forms/field-authorization.md) covers field rules.

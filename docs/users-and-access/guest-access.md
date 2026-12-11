@@ -111,7 +111,7 @@ pub fn panel() -> Panel<User> {
 
 A resource's `query`, `#[filter]`, `#[search]`, `#[tab]` and `#[ternary]` methods run with `None` when they accept `Option<&User>`. A method requiring `&User` yields no records for a guest. A [record store](../resources/record-stores.md) likewise exposes no records because it requires a user.
 
-Use guest-aware abilities for a column's `visible_when` or an entry's `visible_for`. The same argument rule controls whether guests can see their values.
+Use guest-aware abilities for a column's or an entry's `visible_for`. The same argument rule controls whether guests can see their values.
 
 Guest lists omit row and header actions, selection, saved views, widgets and relationship filters. Guest View pages render only the permitted infolist, including lazy sections. They omit actions, relation managers, widgets, activity and discussions. An infolist is required: the page refuses the request rather than falling back to a form.
 

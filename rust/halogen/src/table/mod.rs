@@ -238,10 +238,10 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
 ///     .filters([TernaryFilter::new(User::email_verified_at).name("verified")])
 /// ```
 ///
-/// A column that is [`hidden`](TextColumn::hidden), or whose `visible_when` the user fails, is
+/// A column that is [`hidden`](TextColumn::hidden), or whose `visible_for` ability the user fails, is
 /// withheld: it leaves the schema, the records the page receives, and the search, sorts and filters
-/// on its column, unless another column shows that column. Until [`visible_for`](Self::visible_for)
-/// checks them for a user, every column with a `visible_when` is withheld.
+/// on its column, unless another column shows that column. Until [`for_user`](Self::for_user)
+/// checks them for a user, every column with a `visible_for` is withheld.
 ///
 /// The search looks in the [`searchable`](TextColumn::searchable) columns and those that
 /// [`searchable`](Self::searchable) adds. It splits the search into words, and finds the records
@@ -253,7 +253,7 @@ pub struct Table<M> {
     columns: Vec<Arc<dyn TableColumn<M>>>,
     /// The names of the columns that the table withholds.
     withheld: Vec<&'static str>,
-    /// Whether `visible_for` checked the columns' `visible_when` for a user.
+    /// Whether `for_user` checked the columns' `visible_for` for a user.
     visibility_checked: bool,
     /// The names of the relation columns, which `#[halogen::resource]` reads from their paths.
     relation_keys: Vec<RelationKey>,

@@ -305,7 +305,7 @@ impl<W: Widget + ?Sized> Context<'_, W> {
 
 /// How a widget shows on a page, which [`Widgets::add_with`] configures.
 pub struct WidgetOptions<U> {
-    can_view: Option<BoxAbility<U>>,
+    visible_for: Option<BoxAbility<U>>,
     poll: Option<Duration>,
     live: Vec<TypeId>,
     cache: Option<(Span, Span)>,
@@ -361,7 +361,7 @@ impl<U: Send + Sync + 'static> WidgetOptions<U> {
         F: Ability<U, (), M> + 'static,
         M: 'static,
     {
-        self.can_view = Some(BoxAbility::new(ability));
+        self.visible_for = Some(BoxAbility::new(ability));
         self
     }
 
@@ -467,7 +467,7 @@ impl<U, F> Clone for WidgetConfiguration<U, F> {
 impl<U> Clone for WidgetOptions<U> {
     fn clone(&self) -> Self {
         Self {
-            can_view: self.can_view.clone(),
+            visible_for: self.visible_for.clone(),
             poll: self.poll,
             live: self.live.clone(),
             cache: self.cache,
@@ -532,7 +532,7 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
             "the widget `{name}`'s component is empty: give its `CustomWidget` the name that the asset module registers"
         );
         let options = configure(WidgetOptions {
-            can_view: None,
+            visible_for: None,
             poll: None,
             live: Vec::new(),
             cache: None,
@@ -636,7 +636,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
     /// Whether `user` may see the widget: the ability of its `visible_for` allows them, and a table's resource lets them
     /// list its records.
     async fn can_view(&self, panel: &AnyPanel<U>, user: &U) -> laravel::Result<bool> {
-        if let Some(ability) = &self.options.can_view
+        if let Some(ability) = &self.options.visible_for
             && !ability.check(user).await?.allowed()
         {
             return Ok(false);

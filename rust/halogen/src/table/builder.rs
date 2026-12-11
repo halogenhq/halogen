@@ -172,8 +172,8 @@ impl<M: 'static> Table<M> {
         self
     }
 
-    /// Whether the table is read-only for the user that [`visible_for`](Self::visible_for) checked it
-    /// for. A table with a `read_only_when` that no user check has run on is read-only.
+    /// Whether the table is read-only for the user that [`for_user`](Self::for_user) checked it
+    /// for. A table with a `read_only_for` that no user check has run on is read-only.
     pub fn is_read_only(&self) -> bool {
         match self.read_only {
             ReadOnly::Never => false,
@@ -444,12 +444,12 @@ impl<M: 'static> Table<M> {
     }
 
     /// The table as `user` sees it, or a guest when `user` is `None`, without the columns whose
-    /// `visible_when` denies them. Check it on each request, and build the page's schema and query
+    /// `visible_for` denies them. Check it on each request, and build the page's schema and query
     /// from it.
     ///
     /// # Panics
     ///
-    /// When a column's `visible_when` checks another user type than `U`.
+    /// When a column's `visible_for` checks another user type than `U`.
     pub async fn for_user<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<Self> {
         let mut columns = Vec::with_capacity(self.columns.len());
         let mut withheld = self.withheld.clone();

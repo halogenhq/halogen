@@ -280,7 +280,7 @@ pub trait ResourceSchema<U>: Send + Sync {
     fn table_actions_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, TableActions>;
 
     /// Whether the table is read-only for `user` (see
-    /// [`Table::read_only_when`](crate::table::Table::read_only_when)).
+    /// [`Table::read_only_for`](crate::table::Table::read_only_for)).
     fn is_table_read_only<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
 
     /// The actions in the header of the list or the create page, `page`, as `user` sees them, with
