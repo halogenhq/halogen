@@ -1,9 +1,11 @@
 package react_test
 
 import (
+	"context"
 	"encoding/json/v2"
 	"io/fs"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -11,8 +13,16 @@ import (
 	"go.laravel.com"
 	"go.laravel.com/laraveltest"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
 )
+
+// member is a user of the panel that the renderer draws, of whom these tests need none.
+type member struct{}
+
+func (member) AuthIdentifier() string    { return "" }
+func (member) AuthPassword() string      { return "" }
+func (member) AuthRememberToken() string { return "" }
 
 func TestTheBundleIsServedWithNoNode(t *testing.T) {
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{react.New()}})
@@ -85,5 +95,42 @@ func TestTheStylesheetIsAFileOfThePackage(t *testing.T) {
 	renderer := react.New()
 	if file, ok := strings.CutPrefix(renderer.Stylesheet(), renderer.Package()+"/"); !ok || file == "" {
 		t.Errorf("the stylesheet %s isn't a file of %s", renderer.Stylesheet(), renderer.Package())
+	}
+}
+
+func TestThePanelPreloadsTheChunksThatTheEntryImports(t *testing.T) {
+	renderer := react.New()
+	manifest, err := fs.ReadFile(renderer.Assets(), "manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var chunks map[string]struct {
+		File    string   `json:"file"`
+		IsEntry bool     `json:"isEntry"`
+		Imports []string `json:"imports"`
+	}
+	if err := json.Unmarshal(manifest, &chunks); err != nil {
+		t.Fatal(err)
+	}
+	var imports []string
+	for _, chunk := range chunks {
+		if chunk.IsEntry && chunk.File == "app.js" {
+			imports = chunk.Imports
+		}
+	}
+	if len(imports) == 0 {
+		t.Fatal("the bundle's entry imports no chunk")
+	}
+
+	panel := halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).Renderer(renderer)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	body := client.Get("/admin/login").AssertOK().Body
+	for _, name := range imports {
+		// The URL that the entry's import resolves to, with no ?id=, so the browser fetches the
+		// chunk once.
+		want := regexp.MustCompile(`<link rel="modulepreload" href="[^"]*/vendor/` + react.Namespace + `/` + regexp.QuoteMeta(chunks[name].File) + `"`)
+		if !want.MatchString(body) {
+			t.Errorf("the page doesn't preload %s:\n%s", chunks[name].File, body)
+		}
 	}
 }
