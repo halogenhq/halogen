@@ -1,0 +1,129 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A list's query filters narrow it with their own queries: \"My posts\" keeps the persona's posts when on, \"Has comments\" the posts with comments or, with false, those without, and \"Reading time\" reads its form's fields, which show as chips, and filters nothing when its rules refuse them.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": { "filter[mine]": "true", "per_page": "25" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 55, "$etc": true },
+                            { "id": 47, "$etc": true },
+                            { "id": 39, "$etc": true },
+                            { "id": 31, "$etc": true },
+                            { "id": 23, "$etc": true },
+                            { "id": 15, "$etc": true },
+                            { "id": 7, "$etc": true },
+                            { "id": 59, "$etc": true },
+                            { "id": 51, "$etc": true },
+                            { "id": 43, "$etc": true },
+                            { "id": 35, "$etc": true },
+                            { "id": 27, "$etc": true },
+                            { "id": 19, "$etc": true },
+                            { "id": 11, "$etc": true },
+                            { "id": 3, "$etc": true }
+                        ],
+                        "total": 15,
+                        "$etc": true
+                    },
+                    "filterIndicators": {},
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "filter[mine]": "false" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 60, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "filter[has_comments]": "true" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 30, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": { "filter[has_comments]": "false", "filter[stage]": "draft" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 58, "$etc": true },
+                            { "id": 50, "$etc": true },
+                            { "id": 42, "$etc": true },
+                            { "id": 34, "$etc": true },
+                            { "id": 26, "$etc": true },
+                            { "id": 18, "$etc": true },
+                            { "id": 10, "$etc": true },
+                            { "id": 2, "$etc": true }
+                        ],
+                        "total": 8,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": { "filter[reading_time][min]": "17", "filter[reading_time][max]": "18" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 50, "$etc": true },
+                            { "id": 18, "$etc": true },
+                            { "id": 5, "$etc": true },
+                            { "id": 48, "$etc": true },
+                            { "id": 35, "$etc": true },
+                            { "id": 33, "$etc": true },
+                            { "id": 3, "$etc": true },
+                            { "id": 20, "$etc": true }
+                        ],
+                        "total": 8,
+                        "$etc": true
+                    },
+                    "filterIndicators": {
+                        "reading_time": [
+                            { "label": "Reads in 17 min or more", "removable": true, "field": "min" },
+                            { "label": "Reads in 18 min or less", "removable": true, "field": "max" }
+                        ]
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "filter[reading_time][min]": "0" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "total": 60, "$etc": true }, "filterIndicators": {}, "$etc": true }
+            }
+        }
+    ]
+}
