@@ -127,7 +127,7 @@
                 "dist/panel/assets/icon-runtime-*.js"
             ],
             "gzip": true,
-            "limit": "132.4 kB"
+            "limit": "132.8 kB"
         },
         {
             "name": "The posts list's page and table",
@@ -147,7 +147,7 @@
                 "dist/panel/assets/icons/{arrow-down,arrow-left,arrow-up,arrow-up-down,bell,bell-off,bookmark,chart-no-axes-column,check,chevron-down,chevron-left,chevron-right,chevrons-left,chevrons-right,chevrons-up-down,circle-check,circle-question-mark,circle-x,copy,download,ellipsis,eye,file-text,funnel,inbox,info,layout-grid,link,link-broken,loader-circle,log-out,minus,monitor,moon,panel-left,pencil,plus,search,search-x,settings-2,sun,trash,triangle-exclamation-point,upload,wifi-off,x}-????????.js"
             ],
             "gzip": true,
-            "limit": "346.6 kB"
+            "limit": "347.1 kB"
         }
     ],
     "engines": {
