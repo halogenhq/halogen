@@ -647,7 +647,9 @@ func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) 
 		return schema.Resource{}, err
 	}
 	declared := r.declared
-	r.declareActions(ctx, &declared)
+	if err := r.declareActions(ctx, &declared); err != nil {
+		return schema.Resource{}, err
+	}
 	declared.Form, err = r.formFor(ctx, access)
 
 	return declared, err

@@ -79,6 +79,23 @@ func TestPublishSelectedRunsOnTheReadyPostsAlone(t *testing.T) {
 	}
 }
 
+func TestPublishAtLeavesOutTheSecondsAsThePanelsPickersDo(t *testing.T) {
+	client := tests.New(t)
+	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+
+	for _, item := range editor.Get("/admin/forge/posts/5/edit").AssertOK().Prop[[]map[string]any]("headerActions") {
+		if item["name"] != "publish" {
+			continue
+		}
+		picker := item["schema"].([]any)[0].(map[string]any)
+		if picker["component"] != "DateTimePicker" || picker["withoutSeconds"] != true {
+			t.Errorf("Publish's modal picks %v", picker)
+		}
+		return
+	}
+	t.Fatal("the edit page offers no Publish")
+}
+
 func postWithID(t *testing.T, ctx context.Context, id int64) models.Post {
 	t.Helper()
 	post, err := model.Query[models.Post]().WhereEq("id", id).First(ctx)

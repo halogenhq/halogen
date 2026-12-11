@@ -298,6 +298,10 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	headerActions, err := actionSchema(r, pg.placed(placeViewHeader))
+	if err != nil {
+		return web.Fail(err)
+	}
 	resourceProp, err := pg.schemaProp(r)
 	if err != nil {
 		return web.Fail(err)
@@ -309,7 +313,7 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		CanView:          true,
 		ActionStates:     actionStates,
 		EntryURLs:        map[string]string{},
-		HeaderActions:    actionSchema(r, pg.placed(placeViewHeader)),
+		HeaderActions:    headerActions,
 		HeaderWidgets:    []schema.Widget{},
 		FooterWidgets:    []schema.Widget{},
 		RelationManagers: []schema.RelationManagerTab{},
@@ -348,6 +352,10 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	headerActions, err := actionSchema(r, pg.placed(placeEditHeader))
+	if err != nil {
+		return web.Fail(err)
+	}
 	resourceProp, err := pg.recordSchemaProp(r, record)
 	if err != nil {
 		return web.Fail(err)
@@ -358,7 +366,7 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		CanView:          canView,
 		ActionStates:     actionStates,
 		FormActions:      formActions,
-		HeaderActions:    actionSchema(r, pg.placed(placeEditHeader)),
+		HeaderActions:    headerActions,
 		HeaderWidgets:    []schema.Widget{},
 		FooterWidgets:    []schema.Widget{},
 		EntryURLs:        map[string]string{},

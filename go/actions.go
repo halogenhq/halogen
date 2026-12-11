@@ -143,11 +143,16 @@ func defaultActions() [places][]bind.ActionItem {
 	}
 }
 
-// declareActions sets the table's actions on declared, with each built-in's
-// label in ctx's locale.
-func (r *Resource[M, U]) declareActions(ctx context.Context, declared *schema.Resource) {
-	declared.Table.RecordActions = actionSchema(ctx, r.actions.bound[placeRecord])
-	declared.Table.ToolbarActions = actionSchema(ctx, r.actions.bound[placeToolbar])
+// declareActions sets the table's actions on declared, as actionSchema
+// shows them for the request on ctx.
+func (r *Resource[M, U]) declareActions(ctx context.Context, declared *schema.Resource) error {
+	var err error
+	if declared.Table.RecordActions, err = actionSchema(ctx, r.actions.bound[placeRecord]); err != nil {
+		return err
+	}
+	declared.Table.ToolbarActions, err = actionSchema(ctx, r.actions.bound[placeToolbar])
+
+	return err
 }
 
 // boundActions returns the resource's actions in place.
@@ -166,9 +171,10 @@ type actionLists interface {
 	boundFormActions() []bind.FormAction
 }
 
-// actionSchema returns items as a page shows them, with each built-in's
-// label in ctx's locale.
-func actionSchema(ctx context.Context, items []bind.ActionItem) []schema.ActionItem {
+// actionSchema returns items as a page shows them for the request on ctx:
+// each built-in's label in ctx's locale, and each modal's form as its
+// adjustments change it for the request.
+func actionSchema(ctx context.Context, items []bind.ActionItem) ([]schema.ActionItem, error) {
 	shown := make([]schema.ActionItem, 0, len(items))
 	for _, item := range items {
 		switch {
@@ -177,15 +183,26 @@ func actionSchema(ctx context.Context, items []bind.ActionItem) []schema.ActionI
 			if item.Action.LabelKey != "" {
 				action.Label = translate(ctx, item.Action.LabelKey)
 			}
+			if len(item.Action.Adjustments) > 0 {
+				modal, err := bind.Adjust(ctx, item.Action.Adjustments, schema.Form{Components: action.Schema})
+				if err != nil {
+					return nil, err
+				}
+				action.Schema = modal.Components
+			}
 			shown = append(shown, schema.ActionItem{Action: &action})
 		case item.Group != nil:
 			group := item.Group.Schema
-			group.Group = actionSchema(ctx, item.Group.Items)
+			items, err := actionSchema(ctx, item.Group.Items)
+			if err != nil {
+				return nil, err
+			}
+			group.Group = items
 			shown = append(shown, schema.ActionItem{Group: &group})
 		}
 	}
 
-	return shown
+	return shown, nil
 }
 
 // translate returns the message of key in ctx's locale, by the panel's

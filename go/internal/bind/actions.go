@@ -106,6 +106,9 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 // runs of it. A record is a pointer to the resource's model, as an any.
 type Action struct {
 	Schema schema.Action
+	// Adjustments are what the components of the action's modal change for
+	// each request, as a form's do.
+	Adjustments []Adjustment
 	// LabelKey is the catalog key of a built-in's label, which the page
 	// words in the request's locale.
 	LabelKey string

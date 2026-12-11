@@ -17,7 +17,7 @@ import (
 // Into binds r's body into target, and validates each input's member of
 // values, a pointer to the struct whose probe bound inputs, which is target
 // or one of its members, with the input's rules on operation's page, its
-// messages and its label. A body that fails is the framework's 422, with
+// messages and its label in the request's locale. A body that fails is the framework's 422, with
 // each field's errors under its path in the body.
 func Into(r *web.Request, target, values any, inputs []bind.Input, operation schema.Operation) error {
 	value := reflect.ValueOf(values)
@@ -29,7 +29,7 @@ func Into(r *web.Request, target, values any, inputs []bind.Input, operation sch
 		rules = append(rules, field{
 			ptr:   input.Field.In(value),
 			rules: input.RulesOn(operation, false),
-			label: input.Attribute,
+			label: input.AttributeIn(r),
 		})
 	}
 

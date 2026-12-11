@@ -167,7 +167,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		if err != nil {
 			problems = append(problems, fmt.Errorf("the %s action's modal: %w", name, err))
 		}
-		action.Schema.Schema, inputs = bound.Schema.Components, bound.Inputs
+		action.Schema.Schema, action.Adjustments, inputs = bound.Schema.Components, bound.Adjustments, bound.Inputs
 	}
 	d.trigger.apply(&action.Schema, defaultLabel(name))
 	d.modal.apply(&action.Schema)
