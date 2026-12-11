@@ -531,15 +531,6 @@ These outline pages have no file yet: the landing pages that no old page fed, an
 ```text
 tables/client-side
 tables/text-formatting
-testing/http-api
-testing/assistant
-deployment/index
-reference/boot-configuration
-reference/boot-resources
-reference/boot-forms
-reference/boot-tables
-reference/boot-actions
-reference/compile-errors
 ```
 
 ## Old pages and where their content is

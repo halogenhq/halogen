@@ -101,7 +101,7 @@ let assistant = fake_assistant()
     .then_text("There are 12 pending orders.");
 ```
 
-Assert shared context, requested approvals and permitted rendering without a provider network call. [Test the assistant](../testing/mcp.md#script-the-assistant) covers the fake and budget assertions.
+Assert shared context, requested approvals and permitted rendering without a provider network call. [Test the assistant](../testing/assistant.md) covers the fake and budget assertions.
 
 ## See also
 

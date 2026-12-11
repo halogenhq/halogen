@@ -14,6 +14,12 @@
     "routes",
     "filament-map",
     "---Diagnostics---",
-    "boot-errors"
+    "boot-errors",
+    "boot-configuration",
+    "boot-resources",
+    "boot-forms",
+    "boot-tables",
+    "boot-actions",
+    "compile-errors"
   ]
 }

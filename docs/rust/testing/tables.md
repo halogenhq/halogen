@@ -1,22 +1,20 @@
 ---
 title: Test tables
-description: Test table queries, record order, counts, saved views, global search and external data sources.
+description: Check list queries, totals, saved views, sources and global search.
 type: how-to
 related:
-  - testing/resources
-  - tables/search
-  - tables
-  - tables/saved-views
+  - testing/index
+  - concepts/type-safety
+  - concepts/writes
 prerequisites:
-  - testing
-  - tables
+  - testing/set-up
 ---
 
-Test a list's record selection, ordering and counts through the query string its controls send.
-
-Before you start: [Test resource pages and writes](resources.md) to open a list and read its props.
+Test the records a list selects and the order it gives them. Begin with [resource requests](resources.md), then configure the query before the list helper.
 
 ## Search, sort and filter the list
+
+Send typed query helpers before `index`: `search`, `sort`, `filter` and `filter_relationship` encode the list query. The compiler keeps model columns tied to the resource. Use route keys in record assertions and select an explicit sort when search relevance could vary by engine.
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -65,8 +63,6 @@ async fn the_catalog_finds_the_active_headphones(
 }
 ```
 
-Build table state before calling `index`. Typed query helpers accept the resource model's columns and relations; mixing models in the query or opening another model's list fails to compile. Record assertions use route keys, such as a product's slug.
-
 | Helper | Query |
 |---|---|
 | `search("headphones")` | `search=headphones` |
@@ -78,11 +74,9 @@ Build table state before calling `index`. Typed query helpers accept the resourc
 | `filter_named("low_stock", true)` | `filter[low_stock]=true` |
 | `query([("per_page", 25), ("page", 2)])` | `per_page=25&page=2` |
 
-A list-valued filter emits repeated `filter[name][]` pairs. Date filters accept `from..until`, with either endpoint optional. Use `filter_named` for a renamed filter, a custom form or a [query filter](../tables/query-filter.md). `query` encodes arbitrary pairs, including brackets. `SortDirection` is in the testing prelude.
-
 ## Open a tab, a group or a sort of several levels
 
-Use `query` for controls whose values describe more than one column:
+Use `query` for tabs, grouping, column searches and several sort levels. `query.sort`, `query.group` and `query.searchColumns` show accepted state; `groups` describes each page’s group spans. Group ordering precedes user sorts so pages retain contiguous groups.
 
 | Query pair | Effect |
 |---|---|
@@ -91,21 +85,13 @@ Use `query` for controls whose values describe more than one column:
 | `("sort", "-status,placed_at")` | Sort at up to five levels, dropping unsupported levels |
 | `("search_columns[email]", "mai")` | Run a [column search](../tables/search.md) |
 
-Inspect the applied state with `equals`: `query.sort` lists names and descending flags; `query.group` is the active group or `null`; `query.searchColumns` holds accepted column searches. `groups` describes each page's groups with `key`, `title`, `start` and `count`. Group ordering comes before the selected sort so groups remain together across pages.
-
-Full-text relevance varies by database. Specify a sort when a test needs a repeatable record order.
-
 ## Count the records
 
-`assert_count_table_records(n)` checks `records.total` when present, otherwise the number of rows on the current page. Simple and cursor pagination have no total. To test navigation that carries an existing total, send it explicitly, for example `query([("page", "210"), ("total", "10001")])`.
-
-With a [count limit](../tables/large-tables.md), an over-limit total is the limit plus one: `10001` for `count_limit(10_000)`. The renderer displays "10,000+" using `resource.table.countLimit`. A search or filter with fewer matches returns the exact count.
+`assert_count_table_records` checks the total when supplied and otherwise counts the current page. Simple and cursor pagination have no total. A count cap returns the limit plus one above the cap, such as `10001` for 10,000; narrower matches keep exact totals. Page-only requests can carry an existing `total`.
 
 ## Filter with a custom filter or the query builder
 
-A [custom filter](../tables/index.md) nests its form values under its name. `filter_named("price", json!({ "min": 50, "max": 200 }))` sends `filter[price][min]` and `filter[price][max]`. Invalid form values leave that filter inactive. Inspect applied chips in `filterIndicators`, keyed by filter name, with `label`, `removable` and the `field` cleared on removal.
-
-A [query builder](../tables/query-builder.md) takes a position-keyed object through `filter_named("builder", rules)`. Each rule names a constraint, operator and value; `or` contains position-keyed groups:
+`filter_named` accepts custom filter objects and query-builder trees. Inspect accepted chips through `filterIndicators`. Invalid custom-form values leave the filter inactive. Unsupported operators, constraints or oversized query trees invalidate the entire builder tree. Append `.inverse` to supported operators to negate them.
 
 ```json
 {
@@ -117,25 +103,15 @@ A [query builder](../tables/query-builder.md) takes a position-keyed object thro
 }
 ```
 
-Use `.inverse` on an operator to negate it, such as `starts_with.inverse`. Unsupported constraints, operators or excessive tree size invalidate the whole tree, leaving it unapplied. Column types constrain the operators at compile time.
-
 ## Test saved views
 
-Use these helpers for a table with [saved views](../tables/saved-views.md):
+Use `save_view`, `update_view` and `delete_view` for saved state. `SavedViewChoice` configures the name, default, sharing and layout. An owned private view is the default choice. Another user’s view returns `404` on writes, even if shared. Sharing requires its ability. Invalid names, queries over 8,000 characters and invalid layouts return `422`; names have 1–255 characters.
 
-- `save_view::<R>(choice)` stores the preceding query. `SavedViewChoice::new("Pending in Asia")` is private; `as_default()`, `shared()` and `layout(..)` set its other choices.
-- `update_view::<R>(&id, changes)` applies `halogen::SavedViewChanges` to its name, state, sharing or default status.
-- `delete_view::<R>(&id)` removes it.
-
-Successful writes redirect back with a toast. A view owned by someone else returns `404`, including a shared view; tables with `without_saved_views()` also return `404`. Sharing requires `share_views` or returns `403`. Invalid names, queries over 8,000 characters and invalid layouts return `422`; names must contain 1–255 characters.
-
-Read the menu with `saved_views()`, which includes `can_share` and puts the user's views before shared ones. `saved_view(name)` returns its ID, query and layout state, and `shared`, `is_default` and `is_own` flags. `assert_saved_view_missing(name)` checks that no accessible view has that name.
-
-A query-free initial visit redirects to the user's default view. Explicit queries and list reloads keep their own state. Check the initial redirect with `assert_redirect_to`.
+Read `saved_views()` and `saved_view(name)` to inspect ownership and layout. A query-free initial visit may redirect to the default view; explicit state and reloads keep their query.
 
 ## Test a table from another source
 
-Test an external [`TableSource`](../resources/record-stores.md) directly with typed rows and `SourceQuery`:
+Test `TableSource` with its typed rows and `SourceQuery`. `source_problems` checks that source capabilities support the table. Include the row key last in ordering so tied values neither repeat nor disappear across pages. The example deliberately gives several parcels equal delay values.
 
 ```rust,no_run,test_harness {title="tests/late_parcels.rs"}
 use std::collections::BTreeMap;
@@ -233,23 +209,12 @@ async fn parcels_that_tie_keep_one_order(_app: Application) -> laravel::Result<(
 }
 ```
 
-`source_problems::<User, S>(owner, &table)` checks that the source's `SORTABLE`, `SEARCHABLE` and `FILTERABLE` declarations support the table's configuration. An empty result means the declarations agree; each problem is a boot-check message.
-
-Include the row key as the last sort level, as the panel's source query does. The sample checks that tied values neither repeat nor disappear between pages.
-
 ## Test the global search
 
-Call `global_search("aria")`, then `assert_global_search()` to inspect the [global search](../resources/global-search.md) groups:
-
-- `assert_global_search_result::<ProductResource>(&product.slug)` and `assert_global_search_result_missing` check a record.
-- `assert_global_search_result_url::<ProductResource, _>(&product.slug, ResourcePage::Edit(&product.slug))` checks its destination.
-- `assert_global_search_group::<CustomerResource>()` and `assert_global_search_group_missing` check a whole resource group.
-
-Global search uses each resource's query scope. Exercise roles whose record access differs.
+Use `global_search` followed by `assert_global_search`. Assert resource groups, record presence and typed destination URLs. Search still uses each resource’s scope; include users with different record access.
 
 ## See also
 
-- Guide: [Search a table](../tables/search.md)
-- Reference: [Filter basics](../tables/filter-basics.md)
-- Guide: [Save views of a list](../tables/saved-views.md)
-- Reference: [`halogen::testing`](reference.md#requests-to-a-resource)
+- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
+- Reference: [Testing helpers and assertions](../testing/reference.md)

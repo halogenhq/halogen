@@ -1,36 +1,28 @@
 ---
-title: Tune performance
-description: Tune list queries, counts, search and widgets, and understand the panel’s asset caching, compression and bundle budgets.
+title: Diagnose and tune performance
+description: Measure panel requests and bound query, count, widget and asset costs.
 type: how-to
 related:
-  - concepts/performance
-  - tables/large-tables
-  - tables/pagination
-  - deployment/doctor
-  - reference/databases
+  - deployment/index
+  - concepts/type-safety
+  - concepts/writes
 prerequisites:
-  - concepts/performance
+  - concepts/schema-and-renderers
 ---
 
-Reduce slow panel requests by measuring queries, matching indexes to list access paths and bounding the work of large lists.
-
-Before you start: read [Performance](../concepts/performance.md) for the request and loading model.
+Measure the request before changing its configuration. Read [where the panel spends time](../concepts/performance.md), then use database plans and traces to locate expensive work.
 
 ## Find the slow part
 
-Run [Check a release with `halogen:doctor`](doctor.md) against your database. The command reports unindexed relation keys and sort paths. For tables with at least 100,000 rows, it flags searchable columns and default pagination for review. It doesn't verify search indexes.
-
-[Export traces](observability.md#export-traces) to separate authorization, validation, write and query time. Resource and action fields on the panel's spans distinguish a slow order-list query from other requests to the same route.
+Run the doctor against production-like data for missing relation and sort indexes. At 100,000 rows it flags search and exact counts for review, without verifying search indexes. Trace resource and action attributes to separate list queries from authorization, validation and writes.
 
 ## Index what the lists sort and look up
 
-Create indexes for foreign keys, sortable columns and the default sort. If every query first restricts a tenant or parent, place those equality columns before the sorted column. [Fix what the doctor reports](doctor.md#fix-what-the-doctor-reports) covers the checks and a migration.
-
-Compare each index with the query's filtering and ordering. Use the database's execution plan to investigate queries that remain slow.
+Index foreign keys, sortable columns and default ordering. Put tenant and parent equality columns before the sort column. Compare indexes with actual filtering and ordering through the engine’s execution plan.
 
 ## Count large lists with a limit
 
-Set count and search behavior in the resource's `table` method:
+A count cap reads at most cap plus one matching keys and displays an over-cap total with a plus sign. It uses no row estimate. Simple and cursor pagination omit totals; they cannot combine with a count cap. Page-only reloads can carry the total to avoid recounting.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -59,8 +51,6 @@ impl OrderResource {
 # fn main() {}
 ```
 
-This orders list counts up to 10,000 and uses trigram search. On PostgreSQL, create the corresponding search index before applying that mode to a large table.
-
 | Mode | Result in the list | Use |
 |---|---|---|
 | Exact, the default | Total and numbered pages | A complete total helps users navigate. |
@@ -68,11 +58,9 @@ This orders list counts up to 10,000 and uses trigram search. On PostgreSQL, cre
 | `simple_paginate()` | Previous/next without a total | Counting adds little value. |
 | `cursor_paginate()` | Previous/next by cursor, without offsets or a total | Users page deeply through a stable sort order. |
 
-The capped count reads a subquery limited to 10,001 matching keys on every engine. It doesn't use estimated statistics. Page-only partial reloads carry the total in the query string to avoid repeating the count. [Paginate and count](../tables/pagination.md) describes mode constraints, including the rejection of a count limit with simple or cursor pagination.
-
 ## Search large lists through an index
 
-`SearchMode::Contains` matches substrings, for which a B-tree index generally can't make a leading-wildcard search selective. Choose a mode with a suitable search index when scans dominate the request:
+Contains search remains a substring match and can scan despite a B-tree index. Trigram uses PostgreSQL’s matching index and falls back to contains on other engines. Full-text search uses each engine’s index and relevance order. Engine search caps retrieval at 1,000 keys before resource scoping.
 
 | Mode | Behavior |
 |---|---|
@@ -80,19 +68,15 @@ The capped count reads a subquery limited to 10,001 matching keys on every engin
 | `FullText` | Full-text search on each engine, ordered by relevance until the user chooses a sort. |
 | `Engine` | Retrieval through the model's search engine, capped at 1,000 keys before resource scoping. |
 
-[Search a table](../tables/search.md) gives index migrations. [Databases](../reference/databases.md#search) describes each engine's implementation.
-
 ## Send only what a page shows
 
-Keep projection enabled so lists select their route key, record title, displayed columns and required relationship keys. Related records load the keys and titles needed for display. `without_projection` selects and serializes whole records, increasing data exposure; the doctor reports that opt-out.
+Keep projection enabled to send declared page attributes. `without_projection` sends whole records, including columns hidden by the schema, and receives a doctor finding. Use partial reloads for data that changes independently.
 
-Use partial reloads when only part of the page needs refreshing. List and record props evaluate when requested, so an unread-count or widget reload needn't read the list.
-
-The resource schema is an Inertia `once` prop keyed by a hash of its visible schema. Navigation and user-menu reuse depends on user attributes, tenant, locale, panel messages and the application's run. Relationship selects request options when opened, or on display with `preload()`, fetching keys and titles up to their option limit, 50 by default.
+Projection selects route key, record title, displayed attributes and required relationship keys. Related data loads only keys and titles needed for display. List and record props evaluate when requested. The resource schema is an Inertia once prop keyed by its visible-schema hash. Navigation reuse accounts for user attributes, tenant, locale, messages and application run. Select options load on opening or through `preload()`, up to 50 by default.
 
 ## Load widgets after the page, and cache the slow ones
 
-Widget data is deferred by default; charts wait until visible. Use `eager()` for a widget that should arrive with the page, and cache expensive data when some age is acceptable:
+Choose eager, deferred or lazy widget delivery by what the user needs first. Cache expensive calculations with an appropriate user and tenant boundary, and invalidate them when relevant data changes. Test actual query counts and latency.
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -123,31 +107,18 @@ impl Dashboard for ShopDashboard {
 # fn main() {}
 ```
 
-The revenue widget's cached result stays fresh for 10 minutes. During the stale interval it can serve that result while recomputing in the background. Its key includes the widget type, page filters, user identity, location, scoped table query and tenant ownership scope. [Write a widget](../widgets/write-a-widget.md) explains durations and loading options.
+Widget data is deferred by default; charts wait until visible. The example keeps revenue data fresh for ten minutes and permits stale data during background recomputation. Cache identity includes widget type, filters, user, location, scoped table query and tenant ownership scope.
 
 ## Use the panel's asset caching and compression
 
-Exclude authenticated pages from shared proxy caches. Public panel assets have separate cache rules:
+Embedded assets use versioned URLs and caching headers. Keep standard compression and dynamic imports; avoid bundling every optional control into the first page. Treat published bundle budgets as regression limits rather than permission to skip measurement.
 
-| Asset | Cache behavior |
-|---|---|
-| Content-hashed chunks, fonts and icons | `public, max-age=31536000, immutable`; content changes produce another filename. |
-| Fixed-name renderer entries, stylesheets and shared modules | Immutable with the matching content-hash query string; otherwise `no-cache`. Plugin and application stylesheets also use versioned URLs. |
+Exclude authenticated pages from shared proxy caches. Content-hashed chunks, fonts and icons use a one-year immutable cache. Fixed-name entries and shared modules are immutable with the matching hash query; otherwise they use no-cache. Eligible HTML, Inertia and assets use Brotli or gzip. Compression excludes known bodies below 32 bytes, gRPC, event streams, non-SVG images and CSV, including streamed exports. An outer compression layer does not compress twice.
 
-Eligible asset, HTML and Inertia responses use Brotli or gzip according to the request. The compression predicate excludes bodies known to be under 32 bytes, gRPC, event streams and images other than SVG. CSV responses, including streamed exports, are excluded too. An application-level framework `CompressionLayer` doesn't compress an already compressed response again.
-
-Action modals load their form renderer on opening. A list visit doesn't load that form renderer. CI checks these gzip budgets from the authoritative `size-limit` section of `packages/react/package.json`:
-
-| Budget | Limit |
-|---|---|
-| Shared shell | 132.4 kB |
-| Posts list's page and table | 34.7 kB |
-| Posts list's whole first load, including layout, imported chunks and icons | 346.5 kB |
-
-These budgets apply to configured file groups for the reference posts list. Their globs can also include matching chunks loaded later; use browser measurements to assess your own page's requests.
+Action modal forms load when opened. The renderer package’s gzip budgets are 132.8 kB for the shell, 34.7 kB for the reference posts page/table and 347.1 kB for its full first load. These configured file groups can include matching later-loaded chunks; measure actual browser requests for your page.
 
 ## See also
 
-- How-to: [Keep large tables fast](../tables/large-tables.md)
-- Reference: [Databases](../reference/databases.md)
-- Reference: [`Table`](../tables/index.md)
+- Reference: [Production checklist](checklist.md)
+- Testing: [Test events and collaboration](../testing/events-and-notifications.md)
+- Explanation: [Security boundaries and responsibilities](../concepts/security.md)

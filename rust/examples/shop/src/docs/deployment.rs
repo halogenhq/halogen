@@ -1,6 +1,7 @@
 //! The pages of `docs/rust/deployment/`.
 
 pages! {
+    Overview = "docs/rust/deployment/index.md",
     Deployment = "docs/rust/deployment/deployment.md",
     Doctor = "docs/rust/deployment/doctor.md",
     Workers = "docs/rust/deployment/workers.md",

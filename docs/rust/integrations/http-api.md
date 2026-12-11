@@ -140,7 +140,7 @@ app.halogen()
     .assert_ok();
 ```
 
-[Test the HTTP API](../testing/mcp.md#call-the-http-api) covers validation problems, preconditions, queued responses and denied records.
+[Test the HTTP API](../testing/http-api.md) covers validation problems, preconditions, queued responses and denied records.
 
 ## See also
 

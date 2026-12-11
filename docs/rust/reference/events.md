@@ -1,19 +1,22 @@
 ---
-title: Events
-description: Write, security, account, AI and realtime events, including payloads and dispatch behavior.
+title: Server events
+description: Look up write, security, account, credential and realtime event payloads.
 type: reference
 related:
+  - reference/index
+  - concepts/type-safety
   - concepts/writes
-  - testing/events-and-notifications
-  - resources/activity-log
-  - deployment/observability
+prerequisites:
+  - concepts/schema-and-renderers
 ---
 
-Panel events report record writes, security decisions and account activity to Laravel for Rust listeners.
+Panel events expose writes and access decisions to application listeners. [The write lifecycle](../concepts/writes.md) explains transaction boundaries.
 
 ## Write events
 
-Write events live in `halogen::events`. They identify a record by its primary key and carry changes to form columns. Only panel writes dispatch them; direct model writes dispatch the model's own events.
+Panel writes dispatch events with primary keys, even when routes use slugs. Direct model writes use framework model events instead. Changed form attributes appear as `FieldChange { field, old, new }`: creates have null old values and deletes null resulting values. Secrets use `[redacted]`; many-to-many values are string keys.
+
+`change(field)` returns a matching change. Dispatch-time listeners share the write transaction; ordinary listeners run after commit. Jobs inherit actor and panel context, and tenant identity is read through `halogen::tenancy::key`.
 
 | Event | When |
 |---|---|
@@ -23,8 +26,6 @@ Write events live in `halogen::events`. They identify a record by its primary ke
 | `ActionRan` | The panel ran an action on a record. Its changes hold the form's fields whose columns the action changed. |
 | `BulkActionRan` | The panel ran a bulk action on one of the selected records, inside that record's transaction. None for a record it skipped or that rolled back. |
 
-A write dispatches after changing the record, inside its transaction when [panel transactions](../concepts/writes.md) are enabled. Bulk runs dispatch for each successful record and omit skipped or rolled-back records.
-
 | Field | Type | Holds |
 |---|---|---|
 | `panel` | `String` | The panel's path, such as `/admin` |
@@ -33,14 +34,6 @@ A write dispatches after changing the record, inside its transaction when [panel
 | `actor` | `Value` | The key of the user who wrote |
 | `action` | `String` | `ActionRan` and `BulkActionRan` only: the action's wire name, such as `mark-as-shipped` |
 | `changes` | `Vec<FieldChange>` | The form's fields whose columns the write changed |
-
-`FieldChange` contains `field: String`, `old: Value` and `new: Value`. Create changes have `old: null`; delete changes have `new: null`. Non-null secrets use `halogen::events::MASKED`, the string `[redacted]`: this covers `PasswordHash`, `Encrypted` and columns excluded from model serialization. A `#[belongs_to_many]` field contains related keys as strings.
-
-Use `event.change("status")` to obtain an `Option<&FieldChange>`.
-
-### Listen inside the write's transaction
-
-`#[listener(at_dispatch)]` runs with the write, so database work in the listener commits or rolls back with it. Other listeners run after commit. This listener removes a sold-out product from the featured selection:
 
 ```rust,standalone_crate {title="src/listeners/products.rs"}
 # use app::*;
@@ -69,11 +62,9 @@ pub async fn unfeature_sold_out(event: Event<RecordUpdated>) -> laravel::Result<
 # fn main() {}
 ```
 
-Jobs dispatched from hooks or actions inherit hidden context: `halogen::events::ACTOR` holds the user's key and `halogen::events::PANEL` the panel path. Read the tenant with `halogen::tenancy::key`.
-
 ## Security events
 
-Security listeners run when dispatched, outside a transaction. The panel logs each event through `tracing`; listener failures are reported without stopping the request.
+Security events log through tracing before listener dispatch. Listener errors are reported without failing the request. Paths omit query strings; actor keys are JSON values, filenames optional strings and row counts unsigned integers. Restrict access to identifiers retained in logs.
 
 | Event | When | Fields | Logged at |
 |---|---|---|---|
@@ -82,33 +73,29 @@ Security listeners run when dispatched, outside a transaction. The panel logs ea
 | `LoggedIn` | A login | `panel`, `actor`, `ip` | `info` |
 | `LoggedOut` | A logout | `panel`, `actor` | `info` |
 | `PasswordResetRequested` | A request for a reset link, whether or not the login has an account | `panel`, `login`, `ip` | `info` |
-| `PasswordReset` | A new password set through a reset link, which logs the user's other sessions out | `panel`, `actor`, `ip` | `info` |
+| `PasswordReset` | A replacement password set through a reset link, which logs the user's other sessions out | `panel`, `actor`, `ip` | `info` |
 | `AuthorizationDenied` | A `403` to a logged-in user, or a save the policy denies, which returns to its form with a toast | `panel`, `actor`, `method`, `path` | `warn` |
 | `ExportDownloaded` | A streamed export, or a queued export's file, downloaded | `panel`, `resource`, `actor`, `file` | `info` |
 | `ImportStarted` | An import the panel queued | `panel`, `resource`, `actor`, `rows` | `info` |
 
-`panel`, `resource`, `login`, `ip`, `method` and `path` are `String`. `actor` is a JSON `Value`; `file` is `Option<String>` and `rows` is `u64`. The path omits the query string. Streamed exports have no file name.
-
 ## Account events
 
-Account flows use the same security-event dispatch and logging behavior:
+Account events use the same dispatch and logging rules. Actor and impersonated keys are JSON values; panel and IP fields are strings. Passwords are excluded.
 
 | Event | When | Fields | Logged at |
 |---|---|---|---|
 | `Registered` | A guest signed up through the panel's [registration](../users-and-access/registration.md) | `panel`, `actor`, `ip` | `info` |
-| `EmailChangeRequested` | A user asked to [change their email address](../users-and-access/email-change.md), which waits for the new address's link | `panel`, `actor` | `info` |
-| `EmailChanged` | The new address was verified through its link | `panel`, `actor`, `ip` | `info` |
+| `EmailChangeRequested` | A user asked to [change their email address](../users-and-access/email-change.md), which waits for the requested address's link | `panel`, `actor` | `info` |
+| `EmailChanged` | The requested address was verified through its link | `panel`, `actor`, `ip` | `info` |
 | `EmailChangeReverted` | The old address's link undid a change, or blocked one that waited | `panel`, `actor`, `ip` | `warn` |
 | `ImpersonationStarted` | A user began to [act as another](../users-and-access/impersonation.md) | `panel`, `actor`, `impersonated`, `ip` | `warn` |
 | `ImpersonationStopped` | A user stopped acting as another | `panel`, `actor`, `impersonated` | `info` |
 | `PasswordConfirmed` | A user [confirmed it's them](../users-and-access/password-confirmation.md), with their password or second factor | `panel`, `actor`, `ip` | `info` |
 | `PasswordConfirmationFailed` | A confirmation with a wrong password, code or passkey | `panel`, `actor`, `ip` | `warn` |
 
-`actor` and `impersonated` are JSON keys. `panel` and `ip` are strings. Events contain identifiers, never passwords.
-
 ## AI events
 
-[AI access](../integrations/access.md) dispatches these through `halogen::events`. `Value` below is a JSON value and `Grant` is `halogen::ai::Grant`.
+Credential events carry grant metadata without token secrets. Refused grants identify issuer and reason without the assertion. Actor-associated events can enter the activity log without a record association.
 
 | Event | Dispatched when | Payload beyond `panel: String` | Level |
 |---|---|---|---|
@@ -119,21 +106,23 @@ Account flows use the same security-event dispatch and logging behavior:
 | `AiScopeElevated` | A user grants additional scopes | `actor: Value`, `client: String`, `added: Grant` | `info` |
 | `AiGrantRefused` | An identity-provider grant is refused | `issuer: Option<String>`, `client: String`, `reason: String`, `ip: String` | `warn` |
 
-`Timestamp` is `laravel::time::Timestamp`. Creation events omit token secrets; refused grants omit the assertion. The [activity log](../resources/activity-log.md) records security, account and AI events with their actor, without a record association.
-
 ## Realtime events
 
-[Broadcasting](../realtime/set-up.md) sends identifiers to subscribed browsers. Each browser reloads record data under its own user's policy.
+Broadcast messages identify changes so each browser reloads through its own policy and scope. `RecordsChanged` includes panel, optional tenant, resource, key, actor and deletion flag. Discussion changes carry a message ID.
+
+Channel names strip outer path slashes and replace inner slashes with semicolons. Tenant segments precede resources. An invalid record-channel key falls back to the resource channel. Notifications broadcast on the recipient channel.
 
 | Event | Module | Channels | Fields |
 |---|---|---|---|
 | `RecordsChanged` | `halogen::broadcast` | `halogen.{panel}.{resource}`, and the record's own `halogen.{panel}.{resource}.{key}`, each under the write's tenant | `panel`, `tenant`, `resource`, `key`, `actor`, `deleted` |
 | `DiscussionChanged` | `halogen::discussions` | The discussed record's or page's private channel | `message`, the message's ID |
 
-`RecordsChanged` contains `panel: String`, `tenant: Option<String>`, `resource: String`, `key: Value`, `actor: Value` and `deleted: bool`. `DiscussionChanged::message` is a string ID.
-
-Channel names remove outer slashes from panel paths and replace inner slashes with `;`. A tenant segment precedes the resource: `halogen.admin.north-shop.orders`. Invalid channel characters or dots in a record key prevent its record channel; the resource channel still receives the event. `Notification::broadcast` uses the event name `halogen.notification` on the recipient's channel.
-
 ## Testing events
 
-Use `assert_write_event` for write events, `assert_security_event` for security, account and AI events, and `assert_record_broadcast` with the broadcast fake. [Test events, notifications and realtime](../testing/events-and-notifications.md) shows these assertions. [Trace requests and audit security](../deployment/observability.md) covers their logs.
+Use event and broadcast fakes with `assert_write_event`, `assert_security_event` and `assert_record_broadcast`. Test database and notification delivery separately when fakes suppress listeners. See [event tests](../testing/events-and-notifications.md).
+
+## See also
+
+- How-to: [Deploy a panel](../deployment/deployment.md)
+- Testing: [Set up tests](../testing/set-up.md)
+- Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)

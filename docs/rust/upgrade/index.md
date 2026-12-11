@@ -1,79 +1,41 @@
 ---
-title: Upgrade guide
-description: Choose a version guide, align Halogen packages, and verify your application before deploying.
+title: Upgrade an application
+description: Upgrade matching packages, apply each minor release guide and verify the deployed panel.
 type: how-to
 related:
-  - upgrade/0-3
-  - upgrade/0-2
-  - getting-started/compatibility
-  - shared/changelog
-  - deployment/deployment
+  - upgrade/index
+  - concepts/type-safety
+  - concepts/writes
+prerequisites:
+  - concepts/schema-and-renderers
 ---
 
-Upgrade a Halogen application by aligning its dependencies, applying each intervening version's guide in order and checking the panel before deployment.
-
-Before you start: read [Version support](../getting-started/compatibility.md) for compatibility requirements and support windows.
+Upgrade one minor release at a time so compiler errors and runtime checks identify a bounded set of changes. Before 1.0, minor releases may change public APIs. Back up stored data and record the application’s locked versions before starting.
 
 ## Pick the guides you need
 
-| Target API line | Starting API line | Laravel for Rust | Guide |
-|---|---|---|---|
-| 0.3 | 0.2 | 0.3 | [Upgrading to 0.3 from 0.2](0-3.md) |
-| 0.2 | 0.1 | 0.3 | [Upgrading to 0.2 from 0.1](0-2.md) |
-
-Each guide describes an API line. Confirm that your target is published in the [release history](../../shared/changelog.md), which records 0.2.0 on 2026-12-10 and 0.1.0 on 2026-12-08.
-
-Patch releases preserve compatibility. Before 1.0, each minor release may require application changes, so an application two lines behind follows both guides, oldest first. A Cargo requirement of `"0.2"` accepts compatible 0.2 releases and excludes 0.3.
+Apply [0.2 from 0.1](0-2.md), then [0.3 from 0.2](0-3.md) when crossing both releases. Each guide groups changes by impact and retains before/after examples and searchable diagnostics. Skip a step only when its affected condition does not apply.
 
 ## Raise every piece together
 
-Set `halogen` and its renderer crate to the same target line, beside the framework line that the table names:
+Update Halogen and its renderer to matching product versions. Match application-owned frontend packages too, including core and renderer imports used by custom components or themes. Follow the framework upgrade guide for the resolved version. Keep the application’s database driver feature.
 
-```toml {title="Cargo.toml"}
-[dependencies]
-halogen = "0.3"
-halogen-react = "0.3"
-laravel-rust = { version = "0.3", features = ["database-postgres"] }
-```
-
-Choose `database-mysql` or `database-sqlite` instead for those engines. The renderer depends on the matching Halogen release. Mixing minor lines can resolve two copies of `halogen`, whose renderer traits are distinct types.
-
-For frontend code of your own, align the npm packages too:
-
-```json {title="package.json"}
-{
-    "devDependencies": {
-        "@halogenhq/core": "^0.3.0",
-        "@halogenhq/react": "^0.3.0"
-    }
-}
-```
-
-Update both lock files and rebuild your [theme](../extending/themes.md) or [asset module](../extending/asset-modules.md). Keep the manifests, lock files and application changes in one commit.
+Update the lock files deliberately and rebuild custom assets. Product versions and schema version are separate: a package upgrade does not by itself change the wire version.
 
 ## Make each version's changes
 
-Work through each guide's high, medium and low impact lists. Every entry names the code it affects, the compiler error or behavior that reveals it and the change to make, with the code before and after. Before 1.0, most breaking changes show up as compiler errors, so build first and search the guide for each error's text. Then check behavior through your feature tests and screenshots.
+Read high-impact entries first, then review medium and low entries against your declarations and integrations. Rename generated models and exports where required, preserve explicit table names and migrate storage only when the guide requires it. Search for replaced-write hooks that may compile without being invoked.
 
 ## Check the result
 
-Run the application's tests:
-
-```shell
-cargo test
-```
-
-The `panel_boots` test that `halogen:install` generates runs the [boot check](../concepts/type-safety.md), including the renderer's compatibility. A renderer that targets a different schema version fails that check.
-
-Run [`halogen:doctor`](../deployment/doctor.md) against a copy of the production database to check indexes and deployment settings. An application with imports migrates the workflow and row-receipt storage before it processes them.
+Compile the application, run boot and resource smoke tests, then check roles, refused writes, snapshots and important actions. Run browser workflows for changed controls and custom components. Review generated diffs rather than accepting them without inspection. Enable contract checks in development dependencies to validate page and JSON responses.
 
 ## Deploy
 
-Follow [Deploy a panel](../deployment/deployment.md). The renderer's bundle is embedded in `halogen-react` and ships with the binary. Include the rebuilt assets of your application's themes and asset modules, and restart workers so they load the release's code.
+Migrate once, run `halogen:doctor --strict` with production settings, then admit traffic and restart workers. Check generated-file links and background delivery. Keep the encryption key stable and use the [production checklist](../deployment/checklist.md) for infrastructure.
 
 ## See also
 
-- How-to: [Upgrading to 0.3 from 0.2](0-3.md)
-- How-to: [Upgrading to 0.2 from 0.1](0-2.md)
-- Reference: [Version support](../getting-started/compatibility.md)
+- Reference: [Release and support policy](../../shared/support-policy.md)
 - How-to: [Deploy a panel](../deployment/deployment.md)
+- Testing: [Smoke-test every resource](../testing/smoke-tests.md)

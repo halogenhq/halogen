@@ -1,36 +1,24 @@
 ---
 title: Test in a browser
-description: Run browser scenarios against your panel on a private port with a database created for the run.
+description: Run semantic browser scenarios on an isolated database and a private port.
 type: how-to
 related:
-  - testing/set-up
-  - forms/field-basics
-  - extending/custom-components
-  - actions/optimistic
+  - testing/index
+  - concepts/type-safety
+  - concepts/writes
 prerequisites:
-  - testing
+  - testing/set-up
 ---
 
-Test browser interactions against a running panel with Playwright, a dedicated database and a private port.
-
-Before you start: [Set up tests](set-up.md) for the server behavior your scenarios depend on.
+Use a browser for behavior that HTTP props cannot prove: focus, keys, optimistic rollback, custom controls, presence, passkeys and layout. Keep policy and storage checks in [feature tests](set-up.md).
 
 ## Choose what needs a browser
 
-Use browser scenarios for behavior that page-prop and HTTP assertions cannot establish:
-
-- keyboard shortcuts, command-palette navigation and table dialogs;
-- [optimistic changes](../actions/optimistic.md), including rollback after a refused write;
-- rendering and interaction in [custom components](../extending/custom-components.md), pages and elements;
-- live-field interactions, presence and communication between browsers;
-- passkey ceremonies with a virtual authenticator;
-- layout, screenshots and accessibility at different viewport widths.
-
-Keep policy, validation and database assertions in feature tests.
+Choose a user-visible workflow and its failure path. For an optimistic action, arrange a server refusal after the list loads, then verify rollback and the refusal toast. Cover keyboard behavior and accessibility alongside pointer interaction.
 
 ## Add a Playwright workspace
 
-Create an `e2e/` package from the application root:
+Create an application-owned `e2e` package and commit its dependency lock. Install the browser and use Playwright’s web-server lifecycle to manage only the server started by this suite.
 
 ```shell
 mkdir e2e
@@ -41,11 +29,11 @@ npm pkg set type=module 'scripts.e2e=playwright test' 'scripts.check=oxlint --de
 npx playwright install chromium
 ```
 
-Commit the lock file. Run the remaining commands from the application root.
-
 ## Serve the panel on a private port
 
-Use Playwright's [web server configuration](https://playwright.dev/docs/test-webserver) to migrate, seed and serve the test application:
+Build the application before starting the suite. Require an explicit disposable database before running destructive migrations. Use a free port from 8001 upward, generate the application key and seed deterministic fixtures.
+
+Run one worker when scenarios share that seed. Let Playwright stop its server, then delete the run-owned database. Never point `migrate:fresh` at a database holding data you need.
 
 ```ts {title="e2e/playwright.config.ts"}
 import { join } from 'node:path';
@@ -86,21 +74,17 @@ export default defineConfig({
 });
 ```
 
-Choose a free port at 8001 or above. Build Shop from its application directory, create the run's database and start the suite:
-
 ```shell
 cargo build
 createdb -h 127.0.0.1 shop_e2e
 E2E_PORT=8001 DATABASE_URL=postgres://127.0.0.1/shop_e2e npm --prefix e2e run e2e
 ```
 
-Set the application's encryption key with `cargo run -- key:generate` before authenticated scenarios. The required `DATABASE_URL` environment variable selects the run's database before `migrate:fresh`; point it only at a disposable database.
-
-The deterministic seed supplies shared fixtures, so this configuration uses one worker. After Playwright stops the server, remove the database with `dropdb -h 127.0.0.1 shop_e2e`.
-
 ## Find elements as a user does
 
-Use role, label and text [locators](https://playwright.dev/docs/locators) to exercise the visible interface:
+Locate controls by role, label and visible text. The shipping scenario checks the Shipped tab after success because the Pending tab removes the order. Use public `data-halogen` hooks only when testing the hooks themselves.
+
+Run axe for automated accessibility checks and inspect keyboard and visual behavior separately. Enforce semantic selectors with the Playwright lint rule.
 
 ```ts {title="e2e/orders.spec.ts"}
 import AxeBuilder from '@axe-core/playwright';
@@ -140,10 +124,6 @@ test('the orders list has no accessibility violation', async ({ page }) => {
 });
 ```
 
-The shipping action updates the row optimistically. After success, the Pending tab excludes it, so the scenario checks the Shipped tab. For a rollback scenario, arrange for the server to refuse the run after the list opens, then check that the row returns with the refusal toast.
-
-Enforce semantic locators through oxlint's JavaScript plugin support:
-
 ```json {title="e2e/.oxlintrc.json"}
 {
     "jsPlugins": ["eslint-plugin-playwright"],
@@ -157,23 +137,16 @@ Enforce semantic locators through oxlint's JavaScript plugin support:
 }
 ```
 
-The `allowed` selectors are explicit contract hooks. Use them only for scenarios that check those hooks; ordinary interactions should find controls by their accessible names.
-
 ## Compare screenshots
 
-Keep the browser and rendering environment consistent with the screenshot baselines. A Playwright Linux container can serve a browser through `playwright run-server`, with the suite connecting through `connectOptions`.
-
-Mask changing values with `toHaveScreenshot` options or hide them with a stylesheet. Capture relevant phone, tablet and desktop widths in light and dark. When an intended visual change requires `--update-snapshots`, review each resulting image. Playwright's [visual comparison guide](https://playwright.dev/docs/test-snapshots) describes baseline handling.
+Pin the rendering environment to the baseline browser, operating system and fonts. Mask changing content while preserving layout. Capture relevant widths in light and dark, and inspect each changed image before accepting a baseline update.
 
 ## Read a failure
 
-Open retained traces from `test-results/` with `npx playwright show-trace` to inspect page state, network traffic and console output for each step. Screenshot failures include expected, actual and diff images. Capture server stderr, for example with `2> e2e/server.log` in the web-server command, to inspect request failures alongside the trace.
+Open the retained trace to inspect page state, requests and console output. Compare expected, actual and diff screenshots. Capture server stderr alongside the browser trace to distinguish a failed request from a rendering failure.
 
 ## See also
 
-- Guide: [Set up tests](set-up.md)
-- Concept: [Accessibility](../forms/field-basics.md)
-- Guide: [Show changes before the server answers](../actions/optimistic.md)
-- Playwright: [Web server configuration](https://playwright.dev/docs/test-webserver)
-- Playwright: [Locators](https://playwright.dev/docs/locators)
-- Playwright: [Visual comparisons](https://playwright.dev/docs/test-snapshots)
+- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
+- Reference: [Testing helpers and assertions](../testing/reference.md)
