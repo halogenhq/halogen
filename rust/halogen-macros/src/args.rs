@@ -10,7 +10,8 @@ pub(crate) struct Args {
     pub model: Path,
     /// The policy, which a relation manager has none of: its related resource's authorizes its records.
     pub policy: Option<Path>,
-    pub user: Path,
+    /// The `user` argument, which a declaration generic over the user takes from its parameter.
+    pub user: Option<Path>,
     pub slug: Option<LitStr>,
     pub model_label: Option<LitStr>,
     pub plural_model_label: Option<LitStr>,
@@ -412,7 +413,7 @@ impl Args {
         Ok(Self {
             model,
             policy: Some(policy.ok_or_else(|| missing("policy"))?),
-            user: user.unwrap_or_else(|| syn::parse_quote!(crate::models::User)),
+            user,
             slug,
             model_label,
             plural_model_label,

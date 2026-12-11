@@ -260,7 +260,10 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         #revoke_ai_access_items
         #discussion_items
 
-        /// A policy method that takes no record, or the default that stands for a missing one.
+        /// A policy method that takes no record, or the default that stands for a missing one. A
+        /// method's marker is `(M,)`, which no default's marker is: over a user that is a generic
+        /// parameter, another crate could implement `Ability` for the default, and the two impls
+        /// would overlap.
         trait PickAbility<M> {
             fn pick<'a>(
                 self,
@@ -269,7 +272,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>;
         }
 
-        impl<A: ::laravel::auth::Ability<#user, (), M> + 'static, M: 'static> PickAbility<M> for A {
+        impl<A: ::laravel::auth::Ability<#user, (), M> + 'static, M: 'static> PickAbility<(M,)> for A {
             fn pick<'a>(
                 self,
                 user: &'a #user,

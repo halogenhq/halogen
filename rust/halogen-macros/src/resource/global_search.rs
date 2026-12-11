@@ -29,10 +29,10 @@ pub(super) const GLOBAL_SEARCH_HOOKS: [&str; 5] = [
 pub(super) fn global_search(
     args: &Args,
     resource: &Ident,
+    user: &syn::Path,
     items: &[ImplItem],
     is_manager: bool,
 ) -> syn::Result<GlobalSearchCode> {
-    let user = &args.user;
     let hook = |name: &str| {
         items.iter().find_map(|item| match item {
             ImplItem::Fn(function) if function.sig.ident == name => Some(function),
@@ -395,7 +395,7 @@ mod tests {
             ))
             .unwrap();
             let resource = self_type(&block, "halogen::resource", "PostResource").unwrap().clone();
-            let code = global_search(&args, &resource, &block.items, false).unwrap();
+            let code = global_search(&args, &resource, &syn::parse_quote!(User), &block.items, false).unwrap();
             code.items.to_string()
         };
         let engine = search(quote!(table.search_mode(SearchMode::Engine)));

@@ -24,6 +24,7 @@ mod doctor;
 mod export;
 mod finders;
 mod form_records;
+pub(crate) mod generics;
 mod global_search;
 mod has_many;
 pub(crate) mod hooks;
@@ -64,6 +65,7 @@ use self::database::database;
 use self::export::Exchange;
 use self::finders::finders;
 use self::form_records::{FormRecords, edit_record, form_records};
+use self::generics::{UserParameter, declared_user};
 use self::has_many::{has_many_code, has_many_repeaters};
 use self::infolist::Infolist;
 use self::labels::resource_labels;
@@ -98,30 +100,63 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
     generate(args, block, None)
 }
 
-/// The name of the type that an `impl` block under `attribute` implements, such as `PostResource`.
+/// The name of the type that an `impl` block under `attribute` implements, such as `PostResource`,
+/// which takes no generic parameters.
 pub(crate) fn self_type<'a>(block: &'a ItemImpl, attribute: &str, example: &str) -> syn::Result<&'a Ident> {
+    let ident = type_name(block, attribute, example)?;
+    if !block.generics.params.is_empty() || takes_arguments(block) {
+        return Err(syn::Error::new_spanned(
+            &block.generics,
+            format!("`{attribute}` takes no generic parameters"),
+        ));
+    }
+    Ok(ident)
+}
+
+/// The name of the type that an `impl` block under `attribute` implements, and its user parameter
+/// when it is generic over the host's user, as `impl<U: AnnouncementsUser> AnnouncementResource<U>`
+/// is.
+pub(crate) fn generic_self_type<'a>(
+    block: &'a ItemImpl,
+    attribute: &str,
+    example: &str,
+) -> syn::Result<(&'a Ident, Option<UserParameter>)> {
+    let ident = type_name(block, attribute, example)?;
+    let user = UserParameter::of(block, ident, attribute)?;
+    Ok((ident, user))
+}
+
+/// The name of the type that `block` implements: a plain inherent `impl` of a named type, with or
+/// without generic arguments.
+fn type_name<'a>(block: &'a ItemImpl, attribute: &str, example: &str) -> syn::Result<&'a Ident> {
     if let Some((_, trait_, _)) = &block.trait_ {
         return Err(syn::Error::new_spanned(
             trait_,
             format!("`{attribute}` goes on an inherent `impl`, such as `impl {example} {{ .. }}`"),
         ));
     }
-    if !block.generics.params.is_empty() {
-        return Err(syn::Error::new_spanned(
-            &block.generics,
-            format!("`{attribute}` takes no generic parameters"),
-        ));
-    }
-    let Type::Path(self_ty) = &*block.self_ty else {
-        return Err(syn::Error::new_spanned(
-            &block.self_ty,
-            format!("expected a type name, such as `{example}`"),
-        ));
+    let named = match &*block.self_ty {
+        Type::Path(self_ty) if self_ty.qself.is_none() && self_ty.path.leading_colon.is_none() => {
+            match &self_ty.path.segments.iter().collect::<Vec<_>>()[..] {
+                [segment] => Some(&segment.ident),
+                _ => None,
+            }
+        }
+        _ => None,
     };
-    self_ty
-        .path
-        .get_ident()
-        .ok_or_else(|| syn::Error::new_spanned(self_ty, format!("expected a type name, such as `{example}`")))
+    named.ok_or_else(|| syn::Error::new_spanned(&block.self_ty, format!("expected a type name, such as `{example}`")))
+}
+
+/// Whether the self type of `block` takes generic arguments.
+fn takes_arguments(block: &ItemImpl) -> bool {
+    match &*block.self_ty {
+        Type::Path(self_ty) => self_ty
+            .path
+            .segments
+            .last()
+            .is_some_and(|segment| !segment.arguments.is_none()),
+        _ => false,
+    }
 }
 
 /// The `impl` block of a resource or a relation manager, which each feature's emitter reads.
@@ -134,6 +169,8 @@ pub(crate) struct Declaration<'a> {
     pub user: &'a syn::Path,
     /// The user's name, `User`, for the errors.
     pub user_name: &'a Ident,
+    /// The block's user parameter, when it is generic over the host's user.
+    pub user_parameter: Option<&'a UserParameter>,
     pub manager: Option<&'a Manager>,
     /// The attribute, `#[halogen::resource]` or `#[halogen::relation_manager]`, for the errors.
     pub attribute: &'static str,
@@ -171,10 +208,15 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
         Some(_) => "#[halogen::relation_manager]",
         None => "#[halogen::resource]",
     };
-    let resource = &self_type(&block, attribute, "PostResource")?.clone();
-    let (model, user) = (&args.model, &args.user);
+    let (resource, user_parameter) = generic_self_type(&block, attribute, "PostResource")?;
+    let resource = &resource.clone();
+    let user = &declared_user(args.user.as_ref(), user_parameter.as_ref())?;
+    let model = &args.model;
     let model_name = &model.segments.last().expect("a path has a segment").ident;
-    let user_name = &user.segments.last().expect("a path has a segment").ident;
+    let user_name = match &user_parameter {
+        Some(parameter) => &parameter.declared,
+        None => &user.segments.last().expect("a path has a segment").ident,
+    };
     let marks = Marks::take(&mut block.items, model_name, user_name)?;
     let declaration = &Declaration {
         args: &args,
@@ -183,10 +225,12 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
         model_name,
         user,
         user_name,
+        user_parameter: user_parameter.as_ref(),
         manager: manager.as_ref(),
         attribute,
         items: &block.items,
     };
+    generics::check_generic(declaration)?;
     let form = declaration.required("form", "Form")?;
     let table = declaration.required("table", "Table")?;
     nesting::check_nested_hooks(declaration)?;
@@ -453,41 +497,27 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
     ];
     let action_fields = &mode.action_fields;
     let fields = quote!(#action_fields #attributes_fields);
-    Ok(expansion(declaration, &block, &fields, &row_structs, &items))
+    expansion(declaration, &block, &fields, &row_structs, &items)
 }
 
 /// The resource's struct, of the fields of `new`'s parts with `fields`, its rows' structs, `rows`,
 /// and its `items` in a `const` block that names its model `ResourceModel`, beside `block`, the
-/// `impl` that declares it.
+/// `impl` that declares it. A resource generic over the user declares its struct with the block's
+/// generics, and each of its items that names the user declares the parameter.
 fn expansion(
     declaration: &Declaration,
     block: &ItemImpl,
     fields: &TokenStream,
     rows: &TokenStream,
     items: &[TokenStream],
-) -> TokenStream {
-    let Declaration { resource, model, .. } = *declaration;
-    // Spanned at the arguments, so that an error points at the model or policy the user wrote. A
-    // struct that isn't a `#[model]` fails the check. The model is then named `ResourceModel`
-    // through the type its create returns, which stays unknown for such a struct rather than
-    // becoming a type whose every use is another error. Records only pass through functions whose
-    // signatures name `ResourceModel`, which keeps them unknown too.
-    let is_model = quote_spanned!(model.span()=>
-        const _: fn() = || {
-            fn is_model<T: ::laravel::model::Model>() {}
-            is_model::<#model>();
-        };
-    );
-    let record = quote_spanned!(model.span()=>
-        type ResourceModel = <
-            <<#model as ::laravel::model::Model>::Create as ::core::future::IntoFuture>::Output as CreateOutput
-        >::Model;
-    );
-    quote! {
-        #is_model
-
-        #block
-
+) -> syn::Result<TokenStream> {
+    let Declaration {
+        resource,
+        model,
+        user_parameter,
+        ..
+    } = *declaration;
+    let declared = quote! {
         pub struct #resource {
             form: ::halogen::form::Form<#model>,
             infolist: ::core::option::Option<::halogen::entries::Infolist<#model>>,
@@ -505,6 +535,37 @@ fn expansion(
                 Self::new()
             }
         }
+    };
+    let items: TokenStream = items.iter().cloned().collect();
+    let (declared, items) = match user_parameter {
+        None => (declared, items),
+        Some(user) => (
+            user.declared_names(user.forward(&[resource], declared)?),
+            user.forward(&[resource], items)?,
+        ),
+    };
+    // Spanned at the arguments, so that an error points at the model or policy the user wrote. A
+    // struct that isn't a `#[model]` fails the check. The model is then named `ResourceModel`
+    // through the type its create returns, which stays unknown for such a struct rather than
+    // becoming a type whose every use is another error. Records only pass through functions whose
+    // signatures name `ResourceModel`, which keeps them unknown too.
+    let is_model = quote_spanned!(model.span()=>
+        const _: fn() = || {
+            fn is_model<T: ::laravel::model::Model>() {}
+            is_model::<#model>();
+        };
+    );
+    let record = quote_spanned!(model.span()=>
+        type ResourceModel = <
+            <<#model as ::laravel::model::Model>::Create as ::core::future::IntoFuture>::Output as CreateOutput
+        >::Model;
+    );
+    Ok(quote! {
+        #is_model
+
+        #block
+
+        #declared
 
         #rows
 
@@ -525,9 +586,9 @@ fn expansion(
 
             type RouteKey = <ResourceModel as ::laravel::routing::RouteModel>::Key;
 
-            #(#items)*
+            #items
         };
-    }
+    })
 }
 
 /// What the expansion of a resource and of a relation manager share, which their own parts take.
@@ -551,16 +612,19 @@ pub(crate) struct Context<'a> {
 pub(crate) fn declared(args: TokenStream, block: TokenStream, test: impl FnOnce(&Declaration)) {
     let args = Args::parse(args).expect("the arguments parse");
     let block: ItemImpl = syn::parse2(block).expect("the block parses");
-    let resource = self_type(&block, "#[halogen::resource]", "PostResource").expect("a resource");
+    let (resource, user_parameter) =
+        generic_self_type(&block, "#[halogen::resource]", "PostResource").expect("a resource");
+    let user = declared_user(args.user.as_ref(), user_parameter.as_ref()).expect("a user");
     let segment = |path: &syn::Path| path.segments.last().expect("a path has a segment").ident.clone();
-    let (model_name, user_name) = (segment(&args.model), segment(&args.user));
+    let (model_name, user_name) = (segment(&args.model), segment(&user));
     test(&Declaration {
         args: &args,
         resource,
         model: &args.model,
         model_name: &model_name,
-        user: &args.user,
+        user: &user,
         user_name: &user_name,
+        user_parameter: user_parameter.as_ref(),
         manager: None,
         attribute: "#[halogen::resource]",
         items: &block.items,
