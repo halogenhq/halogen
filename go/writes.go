@@ -246,7 +246,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 			own = append([]validation.Rule{rule.Required}, own...)
 		}
 		if field.Unique {
-			own = append(slices.Clone(own), model.Unique[M](column).Ignore(record))
+			own = append(slices.Clone(own), r.unique(req, column, record))
 		}
 		rules = append(rules, fieldRules{field: field.Field.In(scratch), rules: own, label: strings.ToLower(field.Label)})
 		if sent || operation == OperationCreate {
@@ -264,6 +264,18 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 	}
 
 	return written{scratch: scratch, inputs: inputs}, nil
+}
+
+// unique returns the rule that no other record of the resource's holds the
+// value of column: of the request's tenant's records, under a tenant, as
+// two titles may each have a tag of the same name.
+func (r *Resource[M, U]) unique(ctx context.Context, column string, record *M) model.UniqueRule[M] {
+	unique := model.Unique[M](column).Ignore(record)
+	if tenant, ok := tenantOf(ctx); ok && r.ownerField != nil {
+		unique = unique.Where(r.ownerField.Column, tenant.key)
+	}
+
+	return unique
 }
 
 // startValues returns the values that the fields' expressions read: the

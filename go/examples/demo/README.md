@@ -76,7 +76,7 @@ The conformance runner in `tests/conformance` sends every case of `conformance/h
 | Tenants: each title's pages under its slug, the titles a staff member works for, every title for an admin, and the first title they joined as the one the panel opens | `admin/panel.go`, `models.User`'s `Tenants`, `CanAccessTenant` and `DefaultTenant` | The publisher runs two titles, and a writer for one never reaches the other |
 | Records owned by their title | `admin/posts.go`, `admin/categories.go`, `admin/tags.go` (`TenantOwnershipRelationship` on `publication_id`) | Each title has its own posts, sections and tags |
 | Simple resources, created and edited in the list's modal | `admin/tags.go`, `admin/categories.go` | A tag is a name and its hashtag, and a section is a name and its slug, so neither needs a page of its own |
-| Unique fields | the tag's name and handle, the section's slug | Two tags with one name, or two sections at one URL, would confuse the website |
+| Unique fields, unique within the title | the tag's name and handle, the section's slug | Two tags with one name, or two sections at one URL, would confuse the title's website, and another title may use the same words |
 | A field derived from another, with its own rule | the tag's handle, from its name in lowercase, `alpha_num`; the section's slug, from its name, with its pattern and the website's reserved paths | Editors paste the handle as a hashtag, and the slug is the section's URL |
 | A copyable column with a prefix | the tags' handle, `#` | Editors copy the hashtag into a social post |
 | The posts' query scope | `admin/posts.go` (`QueryFunc`) | A writer reaches only their own posts, and anyone else's post is a 404 to them |
