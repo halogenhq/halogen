@@ -1,5 +1,5 @@
-// Package models holds Shop's models: its team, and the catalog's
-// categories, products and tags.
+// Package models holds Shop's models: its team, the catalog's categories,
+// products and tags, and the customers and their orders.
 package models
 
 import (
@@ -28,9 +28,15 @@ type User struct {
 	EmailVerifiedAt *time.Time `json:"email_verified_at"`
 	Password        string     `json:"-"`
 	Role            Role       `json:"role"`
-	RememberToken   *string    `json:"-"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	// Locale is the language the panel speaks to them, a BCP 47 tag such as
+	// es, or nil for the panel's.
+	Locale *string `json:"locale"`
+	// Timezone is the IANA time zone they work in, such as Europe/Madrid, or
+	// nil for the panel's.
+	Timezone      *string   `json:"timezone"`
+	RememberToken *string   `json:"-"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }
 
 var _ auth.Authenticatable = User{}
