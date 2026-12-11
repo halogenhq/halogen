@@ -199,9 +199,10 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                 async fn then(self) -> ::laravel::Result<()> {
                     // The file's format is one of the export's, which the resource declares.
                     let resource = #resource::new();
-                    let ::core::option::Option::Some(action) = &resource.export else {
-                        return ::core::result::Result::Err(::laravel::abort(404));
-                    };
+                    let action = resource
+                        .export
+                        .as_ref()
+                        .ok_or_else(|| ::laravel::Error::msg("the resource no longer has an export"))?;
                     let notification = self.export.finish::<#user, _>(action).await?;
                     (&Notifies(&self.user)).send(notification).await
                 }
