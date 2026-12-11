@@ -70,8 +70,8 @@ func Products() *halogen.Resource[models.Product, models.User] {
 					form.NewSection("Status").Schema(
 						form.NewToggleButtons(&p.Status).
 							EnumOptions(models.ProductStatuses...).
-							Colors(statusButtonColors()).
-							Icons(statusIcons()).
+							Colors(statusButtonColors(models.ProductStatuses)).
+							Icons(statusIcons(models.ProductStatuses)).
 							Default(models.ProductStatusDraft).
 							Grouped().
 							HiddenLabel(),
@@ -91,66 +91,12 @@ func Products() *halogen.Resource[models.Product, models.User] {
 				table.NewTextColumn(&p.Stock).Numeric(0).Sortable(),
 				table.NewTextColumn(&p.Status).
 					Badge().
-					Labels(statusLabels()...).
-					Colors(statusColors()...).
+					Labels(statusLabels(models.ProductStatuses)...).
+					Colors(statusColors(models.ProductStatuses)...).
 					Sortable(),
 			).Filters(
-				table.NewSelectFilter(&p.Status).Options(statusOptions()...),
+				table.NewSelectFilter(&p.Status).Options(statusOptions(models.ProductStatuses)...),
 				table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category"),
 			)
 		})
-}
-
-// statusOptions are a product's statuses as a filter offers them.
-func statusOptions() []schema.SelectOption {
-	var options []schema.SelectOption
-	for _, status := range models.ProductStatuses {
-		options = append(options, form.Option(string(status), status.Label()))
-	}
-
-	return options
-}
-
-// statusLabels are the labels of a product's statuses, as its list shows
-// them.
-func statusLabels() []schema.ValueLabel {
-	var labels []schema.ValueLabel
-	for _, status := range models.ProductStatuses {
-		labels = append(labels, table.ValueLabel(status, status.Label()))
-	}
-
-	return labels
-}
-
-// statusColors are the colors of a product's statuses, as its list shows
-// them.
-func statusColors() []schema.ValueColor {
-	var colors []schema.ValueColor
-	for _, status := range models.ProductStatuses {
-		colors = append(colors, table.ValueColor(status, status.Color()))
-	}
-
-	return colors
-}
-
-// statusButtonColors are the colors of a product's statuses by their
-// values, as its status buttons show the chosen one.
-func statusButtonColors() map[string]schema.Color {
-	colors := map[string]schema.Color{}
-	for _, status := range models.ProductStatuses {
-		colors[string(status)] = status.Color()
-	}
-
-	return colors
-}
-
-// statusIcons are the icons of a product's statuses by their values, as its
-// status buttons show them.
-func statusIcons() map[string]schema.Icon {
-	icons := map[string]schema.Icon{}
-	for _, status := range models.ProductStatuses {
-		icons[string(status)] = status.Icon()
-	}
-
-	return icons
 }

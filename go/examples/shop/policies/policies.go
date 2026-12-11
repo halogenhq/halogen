@@ -1,6 +1,7 @@
 // Package policies says what each member of the shop's team may do: the
-// whole team enters the admin panel, reads the catalog and looks after the
-// customers, and an admin alone changes the catalog and deletes a customer.
+// whole team enters the admin panel, reads the catalog, looks after the
+// customers and takes and ships their orders, and an admin alone changes the
+// catalog and deletes a customer or an order.
 package policies
 
 import (
@@ -100,6 +101,64 @@ func DeleteCustomer(*models.Customer) auth.Ability[models.User] {
 
 		return auth.Deny("Only an admin deletes a customer.")
 	}
+}
+
+// ViewAnyOrders lets the whole team list the orders.
+func ViewAnyOrders() auth.Ability[models.User] {
+	return everyone
+}
+
+// CreateOrder lets the whole team take an order.
+func CreateOrder() auth.Ability[models.User] {
+	return everyone
+}
+
+// UpdateOrder lets the whole team change an order.
+func UpdateOrder(*models.Order) auth.Ability[models.User] {
+	return everyone
+}
+
+// DeleteOrder lets an admin delete an order.
+func DeleteOrder(*models.Order) auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		if user.Role == models.RoleAdmin {
+			return nil
+		}
+
+		return auth.Deny("Only an admin deletes an order.")
+	}
+}
+
+// ShipOrder lets the whole team hand an order to the carrier, once it has
+// been paid for or packed.
+func ShipOrder(order *models.Order) auth.Ability[models.User] {
+	return func(context.Context, *models.User) error {
+		if order.Status.IsOpen() {
+			return nil
+		}
+
+		return auth.Deny("Only a pending or processing order ships.")
+	}
+}
+
+// ViewAnyOrderItems lets the whole team list the orders' lines.
+func ViewAnyOrderItems() auth.Ability[models.User] {
+	return everyone
+}
+
+// CreateOrderItem lets the whole team add a line to an order.
+func CreateOrderItem() auth.Ability[models.User] {
+	return everyone
+}
+
+// UpdateOrderItem lets the whole team change an order's line.
+func UpdateOrderItem(*models.OrderItem) auth.Ability[models.User] {
+	return everyone
+}
+
+// DeleteOrderItem lets the whole team delete an order's line.
+func DeleteOrderItem(*models.OrderItem) auth.Ability[models.User] {
+	return everyone
 }
 
 // everyone allows the whole team.

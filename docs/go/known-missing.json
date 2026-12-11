@@ -7,7 +7,8 @@
     },
     {
       "page": "actions/bulk-actions",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "bulk actions have no Atomic and no handler over the whole selection, and a record action can't read the selection (T70.9)"
     },
     {
       "page": "actions/confirmation",
@@ -15,7 +16,8 @@
     },
     {
       "page": "actions/index",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "it describes resource, page and user-menu actions, downloads and optimistic runs, which Go's actions don't have yet (T70.9)"
     },
     {
       "page": "actions/key-bindings",
@@ -27,7 +29,8 @@
     },
     {
       "page": "actions/optimistic",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "actions have no optimistic row patch (T70.9)"
     },
     {
       "page": "actions/placing-actions",
@@ -39,7 +42,8 @@
     },
     {
       "page": "actions/rate-limits",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "definitions have no notification of their own for a throttled run, and there are no resource, page or user-menu actions, downloads or password confirmation (T70.9)"
     },
     {
       "page": "actions/reference",
@@ -47,7 +51,8 @@
     },
     {
       "page": "actions/results",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "notifications have no actions, so a toast has no buttons, and results no download or partial work (T70.9)"
     },
     {
       "page": "actions/undo",
@@ -55,16 +60,13 @@
     },
     {
       "page": "actions/url-actions",
-      "phase": "P70"
-    },
-    {
-      "page": "actions/write-an-action",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "URL actions have no VisibleFor and resources no create URL with values filled in (T70.45), and entries have no suffix URL action (T70.15)"
     },
     {
       "page": "concepts/authorization",
       "phase": "P70",
-      "reason": "halogen.Policy has no Restore or ForceDelete (T70.29), and its samples need actions (T70.9) and Go Shop's orders (T70.12)"
+      "reason": "halogen.Policy has no Restore or ForceDelete (T70.29)"
     },
     {
       "page": "concepts/index",
@@ -205,8 +207,7 @@
     },
     {
       "page": "forms/field-authorization",
-      "phase": "P70",
-      "reason": "layouts have no VisibleFor and resources no FormLocked (T70.9), and its samples need Go Shop's orders (T70.12)"
+      "phase": "P70"
     },
     {
       "page": "forms/field-basics",
@@ -219,7 +220,8 @@
     },
     {
       "page": "forms/form-actions",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "halogentest has no form action call (T70.11), and there are no schema pages (T70.15)"
     },
     {
       "page": "forms/form-state",
@@ -249,8 +251,7 @@
     },
     {
       "page": "forms/radio",
-      "phase": "P70",
-      "reason": "its samples need Go Shop's orders (T70.12)"
+      "phase": "P70"
     },
     {
       "page": "forms/relationship-select",
@@ -294,8 +295,7 @@
     },
     {
       "page": "forms/toggle-buttons",
-      "phase": "P70",
-      "reason": "ToggleButtons has no Multiple setter (T70.5), and its samples need Go Shop's orders (T70.12)"
+      "phase": "P70"
     },
     {
       "page": "forms/transforming-values",
@@ -412,12 +412,12 @@
     {
       "page": "layouts/compose",
       "phase": "P70",
-      "reason": "its samples need FileUpload (T70.13), a layout's VisibleFor (T70.7) and Go Shop's orders (T70.12)"
+      "reason": "its samples need FileUpload (T70.13)"
     },
     {
       "page": "layouts/content",
       "phase": "P70",
-      "reason": "callouts have no actions and content no client actions (T70.9), and its samples need Repeater (T70.14) and Go Shop's orders (T70.12)"
+      "reason": "its samples need Repeater (T70.14)"
     },
     {
       "page": "layouts/fused-group",
@@ -437,7 +437,7 @@
     {
       "page": "layouts/section-and-fieldset",
       "phase": "P70",
-      "reason": "sections have no header or footer actions (T70.9), related record (T70.14), lazy loading (T70.16) or VisibleFor (T70.7), and its samples need Go Shop's orders (T70.12)"
+      "reason": "sections have no related record (T70.14) or lazy loading (T70.16)"
     },
     {
       "page": "layouts/tabs",
@@ -447,7 +447,7 @@
     {
       "page": "layouts/wizard",
       "phase": "P70",
-      "reason": "its samples need Repeater (T70.14), a step's callback once it validates (T70.7) and Go Shop's orders (T70.12)"
+      "reason": "its samples need Repeater (T70.14), and a step has no callback once it validates (T70.7)"
     },
     {
       "page": "notifications/broadcast",
@@ -664,7 +664,8 @@
     },
     {
       "page": "resources/create-page",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "resources have no create page redirect or created notification and panels no redirect default (T70.45), and the Create page has no header actions, content width or WithoutStickyFormActions"
     },
     {
       "page": "resources/definition",
@@ -672,7 +673,8 @@
     },
     {
       "page": "resources/edit-page",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "resources have no edit page redirect or saved notification and panels no redirect default (T70.45), the Edit page has no WithoutStickyFormActions, and its section sample needs RichEditor (T70.14)"
     },
     {
       "page": "resources/exports",
@@ -700,7 +702,8 @@
     },
     {
       "page": "resources/lifecycle-hooks",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "its follow-up sample deletes a product's images, which need FileUpload (T70.13), and resources have no extra input for their hooks"
     },
     {
       "page": "resources/linking",
@@ -736,7 +739,8 @@
     },
     {
       "page": "resources/simple-resources",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "its sample sets the navigation's icon, group and sort (T70.15), and the Edit action can't replace the modal's write, as Rust's save_with does (T70.9)"
     },
     {
       "page": "resources/soft-deletes",
