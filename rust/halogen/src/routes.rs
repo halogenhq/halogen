@@ -25,8 +25,8 @@ use crate::http::handlers::{
 use crate::http::middleware::{
     AllowGuests, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
     HandleInertiaRequests, IdentifyTenant, PageExpired, PreventRequestsDuringMaintenance, RedirectIfAuthenticated,
-    ReportMaintenance, RequireMultiFactorChallenge, RequirePasswordConfirmation, RequireTenantSubscription,
-    RequireVerifiedEmail, SCHEME_COOKIE, SET_UP_PATH, SetLocale, compression,
+    RenderMaintenance, ReportMaintenance, RequireMultiFactorChallenge, RequirePasswordConfirmation,
+    RequireTenantSubscription, RequireVerifiedEmail, SCHEME_COOKIE, SET_UP_PATH, SetLocale, compression,
 };
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
@@ -55,11 +55,10 @@ pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel
 /// The panel's routes under its path.
 fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     // The browser writes the theme's and the sidebar's cookies, which the server reads as they are.
-    let mut web = MiddlewareGroup::new().with(compression()).with(EncryptCookies::except([
-        COOKIE,
-        SCHEME_COOKIE,
-        SIDEBAR_COOKIE,
-    ]));
+    let mut web = MiddlewareGroup::new()
+        .with(compression())
+        .with(EncryptCookies::except([COOKIE, SCHEME_COOKIE, SIDEBAR_COOKIE]))
+        .with(PreventRequestsDuringMaintenance(panel.clone()));
     // Around the session, which is read before the request and written back after it.
     if let Some(lock) = panel.session_lock {
         web = web.with(lock);
@@ -69,7 +68,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .with(SetLocale(panel.clone()))
         .with(HandleAppearance(panel.branding.theme))
         .with(inertia::middleware(HandleInertiaRequests(panel.clone())))
-        .with(PreventRequestsDuringMaintenance(panel.clone()))
+        .with(RenderMaintenance(panel.clone()))
         .with(PageExpired(panel.clone()))
         .with(panel.middleware.clone());
     let head = Head::new()

@@ -1,3 +1,4 @@
+use laravel::auth::Authenticatable;
 use laravel::cache;
 use laravel::cookie::Cookie;
 use laravel::http::header::{REFRESH, RETRY_AFTER};
@@ -100,17 +101,17 @@ fn hash(secret: &str) -> String {
     hex::encode(Sha256::digest(secret.as_bytes()))
 }
 
-/// Answers the panel's requests with `503 Service Unavailable` while `halogen:down` holds the
-/// application in maintenance, as Laravel's `PreventRequestsDuringMaintenance` does: a visit gets the
-/// error page, as an Inertia response for an Inertia visit, and a request that expects JSON gets
-/// JSON, each with the `Retry-After` and `Refresh` that the command was given. `GET {panel}/{secret}`
-/// sets a cookie that lets its browser through for 12 hours, then leads to the panel's home. It runs
-/// inside Inertia's middleware, which draws the page, and before the CSRF check, so that a save
-/// gets the page rather than a `419`.
+/// Holds the panel's requests while `halogen:down` holds the application in maintenance, as Laravel's
+/// `PreventRequestsDuringMaintenance` does, before the session and anything that reads the user, so
+/// that a migration of the users' table can't fail a request before it gets its `503`.
+/// `GET {panel}/{secret}` sets a cookie that lets its browser through for 12 hours, then leads to the
+/// panel's home, and a browser with the cookie goes on as usual. Any other request goes on held:
+/// [`RenderMaintenance`] answers it inside Inertia's middleware, and until then the locale and the
+/// shared props read no user (see [`request_user`]).
 pub(crate) struct PreventRequestsDuringMaintenance<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for PreventRequestsDuringMaintenance<U, P> {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+    async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
         let Some(maintenance) = Maintenance::current().await? else {
             return Ok(next.run(request).await);
         };
@@ -127,9 +128,43 @@ impl<U: PanelUser, P: PanelId> Middleware for PreventRequestsDuringMaintenance<U
             let cookie = Cookie::new(COOKIE, bypass).max_age(BYPASS_HOURS.hours());
             return Ok(Redirect::to(self.0.root_url("")).with_cookie(cookie).into_response());
         }
-        if maintenance.is_bypassed(request.cookie(COOKIE).as_deref()) {
-            return Ok(next.run(request).await);
+        if !maintenance.is_bypassed(request.cookie(COOKIE).as_deref()) {
+            request.extensions_mut().insert(Held(maintenance));
         }
+        Ok(next.run(request).await)
+    }
+}
+
+/// The maintenance that holds a request, which [`PreventRequestsDuringMaintenance`] adds to it.
+#[derive(Clone)]
+struct Held(Maintenance);
+
+/// Whether maintenance holds `request`, which then gets its `503` whatever it asks.
+pub(crate) fn is_held(request: &Request) -> bool {
+    request.extension::<Held>().is_some()
+}
+
+/// The user of `request`, or none while maintenance holds it: its `503` shows no user, so that it
+/// answers while a migration changes the users' table.
+pub(crate) async fn request_user<U: Authenticatable>(request: &Request) -> laravel::Result<Option<U>> {
+    match is_held(request) {
+        true => Ok(None),
+        false => request.user::<U>().await,
+    }
+}
+
+/// Answers a request that maintenance holds with `503 Service Unavailable`: a visit gets the error
+/// page, as an Inertia response for an Inertia visit, and a request that expects JSON gets JSON in the
+/// request's locale, each with the `Retry-After` and `Refresh` that `halogen:down` was given. It runs
+/// inside Inertia's middleware, which draws the page, and before the CSRF check, so that a save gets
+/// the page rather than a `419`.
+pub(crate) struct RenderMaintenance<U, P: PanelId = Admin>(pub Panel<U, P>);
+
+impl<U: PanelUser, P: PanelId> Middleware for RenderMaintenance<U, P> {
+    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        let Some(Held(maintenance)) = request.extension::<Held>().cloned() else {
+            return Ok(next.run(request).await);
+        };
         let response = match request.header("x-inertia").is_some() || !request.expects_json() {
             true => inertia::render(
                 PageComponent::Error,

@@ -3,7 +3,7 @@
 //! a session that the other changed meanwhile.
 
 use app::admin::resources::PostResource;
-use app::models::{Post, Role, User};
+use app::models::{Post, Role};
 use halogen::testing::FormData;
 use halogen::testing::prelude::*;
 use laravel::task;
@@ -11,17 +11,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::{draft, forge, pass_challenge, staff};
-
-/// `member`'s session, logged in through the panel's login and challenge as the browser does: the
-/// requests that send its cookies share it.
-async fn log_in(app: &Application, member: &User) -> TestResponse {
-    let login = app
-        .post("/admin/login")
-        .json(json!({ "email": member.email, "password": "password" }))
-        .await;
-    pass_challenge(app, &login, member).await
-}
+use crate::support::{draft, forge, log_in, staff};
 
 /// The times that the page of `response` shows the toast `title`.
 fn toasts(response: &TestResponse, title: &str) -> usize {

@@ -5,9 +5,11 @@
 
 use app::models::Role;
 use halogen::testing::prelude::*;
+use laravel::db;
 use laravel::testing::prelude::*;
+use serde_json::Value;
 
-use crate::support::{ActingAsStaff, staff};
+use crate::support::{ActingAsStaff, log_in, staff};
 
 /// The Forge with its cache in the database, which the deploy's command shares with the web servers.
 fn with_database_cache() -> Application {
@@ -65,6 +67,42 @@ async fn the_deploy_holds_the_panel_in_maintenance_until_it_is_up(app: Applicati
     app.command("halogen:up").await.assert_successful();
     app.get("/admin/forge").acting_as_staff(&editor).await.assert_ok();
     app.get("/admin/ready").await.assert_no_content();
+    Ok(())
+}
+
+#[laravel::test(app = with_database_cache)]
+async fn a_logged_in_editor_gets_the_maintenance_page_while_a_migration_holds_the_users_table(
+    app: Application,
+) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let session = log_in(&app, &editor).await;
+    app.command("halogen:down --retry=60").await.assert_successful();
+    // The release's migration has the users' table, while the cache and the sessions answer.
+    db::query!("ALTER TABLE users RENAME TO users_migrating")
+        .statement()
+        .await?;
+
+    app.get("/admin/forge")
+        .with_cookies_from(&session)
+        .await
+        .assert_status(503)
+        .assert_header("retry-after", "60")
+        .assert_halogen()
+        .component("Halogen/Error")
+        .equals("error.status", 503)
+        .equals("auth.user", Value::Null);
+    app.get("/admin/forge/posts")
+        .with_cookies_from(&session)
+        .header("accept", "application/json")
+        .await
+        .assert_status(503)
+        .assert_header("retry-after", "60");
+
+    db::query!("ALTER TABLE users_migrating RENAME TO users")
+        .statement()
+        .await?;
+    app.command("halogen:up").await.assert_successful();
+    app.get("/admin/forge").with_cookies_from(&session).await.assert_ok();
     Ok(())
 }
 

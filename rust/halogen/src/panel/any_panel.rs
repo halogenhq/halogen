@@ -14,6 +14,7 @@ use super::{AnyPanel, HomeUrl};
 use crate::action::PageActions;
 use crate::ai::Mcp;
 use crate::form::item_form_fields;
+use crate::http::middleware::request_user;
 use crate::page::{AnyPage, Page, PanelPage, Registered};
 use crate::plugin::{AssetModule, Stylesheet};
 use crate::resource::Resource;
@@ -170,10 +171,11 @@ impl<U> AnyPanel<U> {
 
 impl<U: Authenticatable + Serialize> AnyPanel<U> {
     /// The locale of `request`: the one that [`locale_with`](Self::locale_with) picks, or without it
-    /// the one that the user chose in the user menu, when it has messages, or else the panel's.
+    /// the one that the user chose in the user menu, when it has messages, or else the panel's. While
+    /// maintenance holds the request, the resolvers here see no user.
     pub(crate) async fn resolve_locale(&self, request: &Request) -> laravel::Result<&str> {
         let chosen = match &self.locale_resolver {
-            Some(resolve) => resolve(request, request.user::<U>().await?.as_ref()),
+            Some(resolve) => resolve(request, request_user::<U>(request).await?.as_ref()),
             None => i18n::chosen_locale(request).filter(|locale| self.translator.offered_locale(locale).is_some()),
         };
         if let Some(locale) = chosen.and_then(|locale| self.translator.negotiate(&locale)) {
@@ -186,7 +188,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
     /// its user, when it is a zone, or else the panel's.
     pub(crate) async fn resolve_timezone(&self, request: &Request) -> laravel::Result<String> {
         if let Some(resolve) = &self.timezone_resolver
-            && let Some(user) = request.user::<U>().await?
+            && let Some(user) = request_user::<U>(request).await?
             && let Some(zone) = resolve(&user).filter(|zone| i18n::zone_problem(zone).is_none())
         {
             return Ok(zone);
@@ -199,7 +201,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
     /// or else the panel's, or else `locale`.
     pub(crate) async fn resolve_formatting_locale(&self, request: &Request, locale: &str) -> laravel::Result<String> {
         if let Some(resolve) = &self.formatting_locale_resolver {
-            let user = request.user::<U>().await?;
+            let user = request_user::<U>(request).await?;
             if let Some(tag) = resolve(request, user.as_ref()).filter(|tag| i18n::tag_problem(tag).is_none()) {
                 return Ok(tag);
             }

@@ -26,7 +26,9 @@ pub(crate) use handle_appearance::{COOKIE, HandleAppearance, SCHEME_COOKIE, appe
 pub(crate) use handle_inertia_requests::HandleInertiaRequests;
 pub(crate) use handle_inertia_requests::panel_user;
 pub(crate) use identify_tenant::IdentifyTenant;
-pub(crate) use maintenance::{KEY, Maintenance, PreventRequestsDuringMaintenance, ReportMaintenance};
+pub(crate) use maintenance::{
+    KEY, Maintenance, PreventRequestsDuringMaintenance, RenderMaintenance, ReportMaintenance, is_held, request_user,
+};
 pub(crate) use page_expired::PageExpired;
 pub(crate) use redirect_if_authenticated::RedirectIfAuthenticated;
 pub(crate) use require_multi_factor_challenge::RequireMultiFactorChallenge;
