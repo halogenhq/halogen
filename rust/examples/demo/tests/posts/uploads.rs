@@ -20,22 +20,17 @@ use crate::support::{Masthead, forge, new_post, staff};
 
 /// Uploads `file` for the post form's `field` as `user`, in a session of its own.
 async fn upload(app: &Application, user: &User, field: &str, file: Attachment) -> TestResponse {
-    app.post("/admin/forge/uploads")
+    let forge = forge().await.expect("The Forge");
+    app.halogen()
+        .tenant(&forge)
+        .upload::<PostResource>(field, file)
         .acting_as_staff(user)
-        .header("accept", "application/json")
-        .form([("resource", "posts"), ("field", field)])
-        .attach("file", file)
         .await
 }
 
 /// A cover called `name` that the website's slot takes: 16:9, at its 640 pixels.
 fn cover_image(name: &str) -> Attachment {
     Attachment::fake_image(name, 640, 360)
-}
-
-fn token(upload: &TestResponse) -> String {
-    upload.assert_ok();
-    upload.json()["token"].as_str().expect("the upload's token").to_owned()
 }
 
 async fn waiting_uploads(local: &FakeDisk) -> laravel::Result<Vec<String>> {
@@ -81,7 +76,7 @@ async fn a_cover_uploads_then_saves_on_the_disk(app: Application) -> laravel::Re
     );
 
     let uploaded = upload(&app, &author, "cover", cover_image("cover.png")).await;
-    let cover = token(&uploaded);
+    let cover = uploaded.assert_upload_token();
     assert_eq!(waiting_uploads(&local).await?.len(), 1, "the upload waits for a save");
 
     app.halogen()
@@ -157,7 +152,7 @@ async fn a_new_cover_replaces_the_old_and_removing_it_deletes_it(app: Applicatio
     local.assert_exists("covers/old.png").await;
 
     let uploaded = upload(&app, &author, "cover", cover_image("new.png")).await;
-    let cover = token(&uploaded);
+    let cover = uploaded.assert_upload_token();
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::cover, &cover))
@@ -240,7 +235,7 @@ async fn a_token_is_good_only_in_its_session_for_a_day(app: Application) -> lara
     let with_cover = |cover: &str| FormData::new().set(Post::cover, cover).set(Post::cover_licensed, true);
 
     let uploaded = upload(&app, &author, "cover", cover_image("cover.png")).await;
-    let cover = token(&uploaded);
+    let cover = uploaded.assert_upload_token();
     // Another session, such as another user's, can't submit it.
     app.halogen()
         .tenant(&forge)
@@ -279,7 +274,7 @@ async fn saves_that_take_one_upload_side_by_side_store_a_copy_each(app: Applicat
         .recycle(&forge)
         .await?;
     let uploaded = upload(&app, &editor, "cover", cover_image("cover.png")).await;
-    let cover = token(&uploaded);
+    let cover = uploaded.assert_upload_token();
     let save = |title: &str| {
         app.halogen()
             .tenant(&forge)
@@ -337,15 +332,13 @@ async fn an_upload_passes_the_fields_rules(app: Application) -> laravel::Result<
 
     upload(&app, &author, "cover", Attachment::fake("cover.png", 4))
         .await
-        .assert_unprocessable()
-        .assert_invalid(&["file"]);
+        .assert_halogen_invalid(&["file"]);
     upload(&app, &author, "title", cover_image("cover.png"))
         .await
         .assert_not_found();
-    app.post("/admin/forge/uploads")
-        .header("accept", "application/json")
-        .form([("resource", "posts"), ("field", "cover")])
-        .attach("file", cover_image("cover.png"))
+    app.halogen()
+        .tenant(&forge)
+        .upload::<PostResource>("cover", cover_image("cover.png"))
         .await
         .assert_unauthorized();
     Ok(())
@@ -381,7 +374,7 @@ async fn a_cover_too_narrow_or_off_its_shape_is_refused_at_upload_and_on_save(ap
     // A save checks the upload again, as when the rules tightened after it: here a portrait has
     // taken the cover's place on the disk.
     let uploaded = upload(&app, &author, "cover", cover_image("cover.png")).await;
-    let cover = token(&uploaded);
+    let cover = uploaded.assert_upload_token();
     let waiting = waiting_uploads(&local).await?.remove(0);
     local
         .put(
@@ -504,7 +497,7 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
     assert!(!tools.contains("\"h1\"") && tools.contains("\"h2\""), "{tools}");
 
     let uploaded = upload(&app, &author, "content", Attachment::fake_image("diagram.png", 64, 48)).await;
-    let image = token(&uploaded);
+    let image = uploaded.assert_upload_token();
     app.halogen().tenant(&forge)
         .store_raw::<PostResource>(json!({
             "user_id": author.id,
@@ -573,12 +566,11 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
 
 /// Uploads `file` for the post form's `field` as `user` on the edit page of the post `record`.
 async fn upload_for(app: &Application, user: &User, field: &str, record: i64, file: Attachment) -> TestResponse {
-    let record = record.to_string();
-    app.post("/admin/forge/uploads")
+    let forge = forge().await.expect("The Forge");
+    app.halogen()
+        .tenant(&forge)
+        .edit_upload::<PostResource>(record, field, file)
         .acting_as_staff(user)
-        .header("accept", "application/json")
-        .form([("resource", "posts"), ("field", field), ("record", &record)])
-        .attach("file", file)
         .await
 }
 
@@ -639,7 +631,7 @@ async fn uploads_that_no_save_took_count_against_the_quota(app: Application) -> 
     let local = storage::fake("local")?;
     let author = staff(Role::Author).await?;
     let first = upload(&app, &author, "cover", cover_image("cover.png")).await;
-    let cover = token(&first);
+    let cover = first.assert_upload_token();
     let bytes = local.size(&waiting_uploads(&local).await?[0]).await?;
     app.swap(app::admin::panel().max_pending_upload_bytes(bytes * 2));
 

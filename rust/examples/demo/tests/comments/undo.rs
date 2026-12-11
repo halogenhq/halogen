@@ -51,7 +51,8 @@ async fn a_moderator_undoes_a_bulk_approve_but_for_a_comment_changed_since(app: 
         .assert_redirect();
 
     let events = event::fake();
-    app.post(&undo)
+    app.halogen::<User>()
+        .undo(&undo)
         .acting_as_staff(&moderator)
         .from("/admin/forge/comments")
         .follow_redirects()
@@ -96,7 +97,8 @@ async fn an_approval_from_a_comments_row_is_undone_from_its_toast(app: Applicati
         .undo_url();
     assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Approved);
 
-    app.post(&undo)
+    app.halogen::<User>()
+        .undo(&undo)
         .acting_as_staff(&moderator)
         .from("/admin/forge/comments")
         .follow_redirects()
@@ -119,25 +121,54 @@ async fn an_undo_works_once_for_whom_ran_it_until_its_toast_closes_or_it_expires
     let third = pending_comment(&post).await?.id;
     let undo = approve_selected(&app, &moderator, &[first]).await;
 
-    app.post(&undo).acting_as_staff(&colleague).await.assert_not_found();
-    app.post(undo.replace("/comments/", "/posts/"))
+    app.halogen::<User>()
+        .undo(&undo)
+        .acting_as_staff(&colleague)
+        .await
+        .assert_not_found();
+    app.halogen::<User>()
+        .undo(&undo.replace("/comments/", "/posts/"))
         .acting_as_staff(&moderator)
         .await
         .assert_not_found();
-    app.post(&undo).acting_as_staff(&moderator).await.assert_redirect();
-    app.post(&undo).acting_as_staff(&moderator).await.assert_not_found();
+    app.halogen::<User>()
+        .undo(&undo)
+        .acting_as_staff(&moderator)
+        .await
+        .assert_redirect();
+    app.halogen::<User>()
+        .undo(&undo)
+        .acting_as_staff(&moderator)
+        .await
+        .assert_not_found();
     assert_eq!(Comment::find_or_fail(first).await?.status, CommentStatus::Pending);
 
     // A toast that closes without its Undo forgets it.
     let closed = approve_selected(&app, &moderator, &[third]).await;
-    app.delete(&closed).acting_as_staff(&colleague).await.assert_not_found();
-    app.delete(&closed).acting_as_staff(&moderator).await.assert_status(204);
-    app.post(&closed).acting_as_staff(&moderator).await.assert_not_found();
+    app.halogen::<User>()
+        .forget_undo(&closed)
+        .acting_as_staff(&colleague)
+        .await
+        .assert_not_found();
+    app.halogen::<User>()
+        .forget_undo(&closed)
+        .acting_as_staff(&moderator)
+        .await
+        .assert_status(204);
+    app.halogen::<User>()
+        .undo(&closed)
+        .acting_as_staff(&moderator)
+        .await
+        .assert_not_found();
     assert_eq!(Comment::find_or_fail(third).await?.status, CommentStatus::Approved);
 
     let expired = approve_selected(&app, &moderator, &[second]).await;
     app.travel(11.minutes());
-    app.post(&expired).acting_as_staff(&moderator).await.assert_not_found();
+    app.halogen::<User>()
+        .undo(&expired)
+        .acting_as_staff(&moderator)
+        .await
+        .assert_not_found();
     assert_eq!(Comment::find_or_fail(second).await?.status, CommentStatus::Approved);
     Ok(())
 }

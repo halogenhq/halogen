@@ -563,14 +563,15 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     }
 
     /// Fetches the options of the relationship select on `field`, filtered by the
-    /// [`search`](Self::search).
+    /// [`search`](Self::search), which [`assert_options`](super::AssertsHalogenJson::assert_options) reads.
     #[track_caller]
     pub fn options<R: Resource<U> + Default>(&self, field: &str) -> TestRequest {
         self.app.get(self.url::<R>(&format!("/fields/{field}/options")))
     }
 
     /// Fetches the create option form of the relationship select on `field`: the form of the related
-    /// model's resource, as the select's modal shows it to the user.
+    /// model's resource, as the select's modal shows it to the user, which
+    /// [`assert_option_form`](super::AssertsHalogenJson::assert_option_form) reads.
     #[track_caller]
     pub fn option_form<R: Resource<U> + Default>(&self, field: &str) -> TestRequest {
         self.app.get(self.url::<R>(&format!("/fields/{field}/option-form")))
@@ -621,6 +622,56 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     #[track_caller]
     pub fn filter_options<R: Resource<U> + Default>(&self, filter: &str) -> TestRequest {
         self.app.get(self.url::<R>(&format!("/filters/{filter}/options")))
+    }
+
+    /// Uploads `file` for the file field at `field` of the resource's create form, as the field does
+    /// before the save, `POST {panel}/uploads`: `upload::<PostResource>("cover", file)`, whose token
+    /// [`assert_upload_token`](super::AssertsHalogenJson::assert_upload_token) reads.
+    #[track_caller]
+    pub fn upload<R: Resource<U> + Default>(&self, field: &str, file: Attachment) -> TestRequest {
+        let resource = R::default();
+        self.app
+            .post(format!("{}/uploads", self.path))
+            .header("accept", "application/json")
+            .form([("resource", resource.identity().slug()), ("field", field)])
+            .attach("file", file)
+    }
+
+    /// Uploads `file` for the file field at `field` of the edit form of the record whose route key is
+    /// `key`, as [`upload`](Self::upload) does for the create form.
+    #[track_caller]
+    pub fn edit_upload<R: Resource<U> + Default>(
+        &self,
+        key: impl Display,
+        field: &str,
+        file: Attachment,
+    ) -> TestRequest {
+        let resource = R::default();
+        let key = key.to_string();
+        self.app
+            .post(format!("{}/uploads", self.path))
+            .header("accept", "application/json")
+            .form([
+                ("resource", resource.identity().slug()),
+                ("field", field),
+                ("record", &key),
+            ])
+            .attach("file", file)
+    }
+
+    /// Undoes the run of an undoable action, `POST {panel}/{resource}/undo/{id}`, at the `url` that the
+    /// run's toast offers, which [`undo_url`](super::AssertableHalogenPage::undo_url) reads. It goes back
+    /// with a toast that tells how the undo went.
+    #[track_caller]
+    pub fn undo(&self, url: &str) -> TestRequest {
+        self.app.post(url)
+    }
+
+    /// Forgets the undo at `url` once its toast closes without the user picking "Undo",
+    /// `DELETE {panel}/{resource}/undo/{id}`, which answers `204`.
+    #[track_caller]
+    pub fn forget_undo(&self, url: &str) -> TestRequest {
+        self.app.delete(url)
     }
 
     /// Searches the panel's records for `search` as the command palette does,
