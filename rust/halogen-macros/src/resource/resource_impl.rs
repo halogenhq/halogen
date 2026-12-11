@@ -187,6 +187,7 @@ const CAPABILITIES: [Capability; 13] = [
             "delete_model",
             "has_soft_deletes",
             "untrashed",
+            "changes",
             "restorable",
             "restore",
         ],
@@ -903,6 +904,19 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             write: ::halogen::macro_support::BoxFuture<'a, ()>,
         ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
             ::std::boxed::Box::pin(transaction(true, async move || write.await))
+        }
+
+        fn changes(
+            &self,
+            before: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+            after: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+        ) -> ::laravel::Result<::std::vec::Vec<::halogen::events::FieldChange>> {
+            let (::core::option::Option::Some(before), ::core::option::Option::Some(after)) =
+                (before.downcast_ref::<ResourceModel>(), after.downcast_ref::<ResourceModel>())
+            else {
+                return ::core::result::Result::Err(::laravel::abort(500));
+            };
+            changes(::core::option::Option::Some(before), ::core::option::Option::Some(after))
         }
 
         fn run_bulk_action<'a>(

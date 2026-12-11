@@ -1,10 +1,11 @@
 //! The comments' trash: a moderator's delete puts a comment there, out of the queue, the website,
 //! its post's comment count and View page, the Deleted records filter lists it, an editor restores
-//! it, from the delete's own toast too, and an admin deletes it for good.
+//! it, from the delete's own toast too, on the comments' list and on a post's Comments page, and an
+//! admin deletes it for good.
 
 use app::admin::relation_managers::CommentsRelationManager;
 use app::admin::resources::{CommentResource, PostResource};
-use app::models::{Comment, Role};
+use app::models::{Comment, Role, User};
 use halogen::action::{DeleteAction, DeleteBulkAction, ForceDeleteAction, RestoreAction, RestoreBulkAction};
 use halogen::events::{RecordDeleted, RecordUpdated};
 use halogen::testing::prelude::*;
@@ -276,31 +277,66 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
 #[laravel::test]
 async fn a_posts_comments_page_deletes_into_the_trash_and_leaves_it_out(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
+    let (moderator, editor) = (staff(Role::Moderator).await?, staff(Role::Editor).await?);
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let comment = pending_comment(&post).await?;
     let gone = pending_comment(&post).await?;
+    let slip = pending_comment(&post).await?;
     let comments = app
         .halogen()
         .tenant(&forge)
         .relation_manager::<PostResource, CommentsRelationManager>(post.id);
+    let from = comments.page_url();
 
     comments
         .call_action::<DeleteAction>(gone.id, ())
         .acting_as_staff(&moderator)
+        .from(&from)
+        .follow_redirects()
         .await
-        .assert_redirect();
+        .assert_halogen()
+        .assert_notified(Status::Success, "Deleted.")
+        // A moderator restores nothing, so the toast offers no Restore.
+        .assert_no_toast_action("undo");
     assert!(Comment::find_or_fail(gone.id).await?.deleted_at.is_some());
 
+    // An editor's delete offers the Restore that the comments' own list offers, under their slug.
+    let restore = comments
+        .call_action::<DeleteAction>(slip.id, ())
+        .acting_as_staff(&editor)
+        .from(&from)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Deleted.")
+        .undo_url();
+    assert!(restore.contains("/comments/undo/"), "{restore}");
+    assert!(Comment::find_or_fail(slip.id).await?.deleted_at.is_some());
+    app.halogen::<User>()
+        .undo(&restore)
+        .acting_as_staff(&moderator)
+        .await
+        .assert_not_found();
+    app.halogen::<User>()
+        .undo(&restore)
+        .acting_as_staff(&editor)
+        .from(&from)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notification(Notification::new("Undone.").status(Status::Success));
+    assert_eq!(Comment::find_or_fail(slip.id).await?.deleted_at, None);
+
     let page = comments.page().acting_as_staff(&moderator).await.assert_halogen();
-    let shown: Vec<i64> = page
+    let mut shown: Vec<i64> = page
         .prop(&format!("{}.records.data", comments.prop()))
         .and_then(Value::as_array)
         .expect("the post's comments")
         .iter()
         .filter_map(|record| record["id"].as_i64())
         .collect();
-    assert_eq!(shown, [comment.id]);
+    shown.sort_unstable();
+    assert_eq!(shown, [comment.id, slip.id]);
     Ok(())
 }
 

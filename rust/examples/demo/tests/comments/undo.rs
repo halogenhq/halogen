@@ -1,9 +1,10 @@
-//! The "Undo" under the toast of `Approve` and of its bulk run, which puts back each comment's
-//! status but those that changed since, once, for the moderator who approved them, until the toast
-//! closes or ten minutes pass.
+//! The "Undo" under the toast of `Approve` and of its bulk run, from the queue and from a post's
+//! Comments page, which puts back each comment's status but those that changed since, once, for the
+//! moderator who approved them, until the toast closes or ten minutes pass.
 
 use app::admin::actions::{Approve, ApproveSelected, MarkAsSpam};
-use app::admin::resources::CommentResource;
+use app::admin::relation_managers::CommentsRelationManager;
+use app::admin::resources::{CommentResource, PostResource};
 use app::models::{Comment, CommentStatus, Role, User};
 use halogen::events::RecordUpdated;
 use halogen::testing::prelude::*;
@@ -101,6 +102,49 @@ async fn an_approval_from_a_comments_row_is_undone_from_its_toast(app: Applicati
         .undo(&undo)
         .acting_as_staff(&moderator)
         .from("/admin/forge/comments")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notification(Notification::new("Undone.").status(Status::Success));
+    assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Pending);
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_approval_from_a_posts_comments_page_is_undone_from_its_toast(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let colleague = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    let comment = pending_comment(&post).await?;
+    let comments = app
+        .halogen()
+        .tenant(&forge)
+        .relation_manager::<PostResource, CommentsRelationManager>(post.id);
+    let from = comments.page_url();
+
+    let undo = comments
+        .call_action::<Approve>(comment.id, ())
+        .acting_as_staff(&moderator)
+        .from(&from)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Comment approved.")
+        .undo_url();
+    // The undo is the comments' own, as the queue's is.
+    assert!(undo.contains("/comments/undo/"), "{undo}");
+    assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Approved);
+
+    app.halogen::<User>()
+        .undo(&undo)
+        .acting_as_staff(&colleague)
+        .await
+        .assert_not_found();
+    app.halogen::<User>()
+        .undo(&undo)
+        .acting_as_staff(&moderator)
+        .from(&from)
         .follow_redirects()
         .await
         .assert_halogen()

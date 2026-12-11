@@ -26,6 +26,7 @@ use crate::activity_log::ActivityReach;
 use crate::cluster::ClusterInfo;
 use crate::console::doctor::Inspection;
 use crate::discussions::{DiscussionKey, RecordDiscussion};
+use crate::events::FieldChange;
 use crate::export::{Export, ExportRequest, QueuedExport};
 use crate::form::{Field, FieldAccess, FileRules};
 use crate::import::{ImportedRow, Importer, QueuedImport};
@@ -541,6 +542,19 @@ pub trait ResourceWrites<U>: Send + Sync {
     /// that doesn't [soft-delete](super::SoftDeletes) its records.
     fn untrashed(&self) -> Option<laravel::db::Condition> {
         None
+    }
+
+    /// What a write changed in the columns of the resource's form, from `before` to `after`, two
+    /// records of the resource's model, as its write events carry it (D25), for a relation manager's
+    /// run on the related records. None for a resource that reports no changes. A record of another
+    /// model is a `500`.
+    fn changes(
+        &self,
+        before: &(dyn Any + Send + Sync),
+        after: &(dyn Any + Send + Sync),
+    ) -> laravel::Result<Vec<FieldChange>> {
+        let _ = (before, after);
+        Ok(Vec::new())
     }
 
     /// The route keys among `keys` of the records in the trash that the policy's `restore` lets
