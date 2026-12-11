@@ -28,7 +28,7 @@ function Tabs({ onChange }: { onChange: (name: string) => void }) {
                 setValue(name);
             }}
         >
-            <DataTableTabs tabs={tabs} counts={{ drafts: 4 }} label="Posts" />
+            <DataTableTabs tabs={tabs} active={value} counts={{ drafts: 4 }} label="Posts" />
             <TabsContent value={value}>
                 <p>The {value} posts</p>
             </TabsContent>
@@ -51,6 +51,22 @@ describe('DataTableTabs', () => {
         const panel = screen.getByRole('tabpanel', { name: /^Drafts/ });
         expect(drafts.getAttribute('aria-controls')).toBe(panel.id);
         expect(panel.textContent).toBe('The drafts posts');
+    });
+
+    it('marks the tabs, each tab and its badge with the frozen CSS hooks, the open tab active', () => {
+        render(<Tabs onChange={() => {}} />);
+        const list = screen.getByRole('tablist', { name: 'Posts tabs' });
+        expect(list.hasAttribute('data-halogen-tabs')).toBe(true);
+        const all = screen.getByRole('tab', { name: 'All' });
+        const drafts = screen.getByRole('tab', { name: /^Drafts/ });
+        expect(all.getAttribute('data-halogen-tab')).toBe('all');
+        expect(all.getAttribute('data-halogen-state')).toBe('active');
+        expect(drafts.getAttribute('data-halogen-state')).toBe('inactive');
+        expect(screen.getByText('4').getAttribute('data-halogen-badge')).toBe('');
+        expect(screen.getByText('4').getAttribute('data-halogen-color')).toBe('warning');
+        fireEvent.click(drafts);
+        expect(drafts.getAttribute('data-halogen-state')).toBe('active');
+        expect(all.getAttribute('data-halogen-state')).toBe('inactive');
     });
 
     it("follows WAI-ARIA's tabs pattern, with the list as the panel its tabs control", async () => {

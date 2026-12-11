@@ -189,6 +189,8 @@ function Items({
                 <div
                     key={component.name}
                     hidden={state.hidden}
+                    data-halogen-field={component.component}
+                    data-halogen-state={context.store.errors[component.name] ? 'invalid' : 'valid'}
                     className={cn('min-w-0', inlineLabel(component, context), span.className)}
                     style={span.style}
                 >
@@ -275,6 +277,8 @@ function Items({
             <div
                 key={component.name}
                 hidden={state.hidden}
+                data-halogen-field={component.component}
+                data-halogen-state={context.store.errors[component.name] ? 'invalid' : 'valid'}
                 className={cn('min-w-0', inlineLabel(component, context), span.className)}
                 style={span.style}
             >
@@ -309,7 +313,7 @@ function Cards({ components, context }: { components: AnyComponent[]; context: F
                 hidden={card.components.every((component) => isHidden(component, context.store))}
                 className="col-span-full min-w-0"
             >
-                <div className="section-card">
+                <div data-halogen-card="" className="section-card">
                     <div className="section-body">
                         <grid.GridLayout columns={context.columns}>
                             <Items

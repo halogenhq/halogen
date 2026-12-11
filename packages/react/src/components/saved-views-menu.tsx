@@ -200,7 +200,7 @@ export function SavedViewsMenu({ views, base, layout, onApply, onLayout }: Props
                 />
             )}
             <AlertDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(undefined)}>
-                <AlertDialogContent>
+                <AlertDialogContent data-halogen-modal="">
                     <AlertDialogHeader>
                         <AlertDialogTitle>
                             {t('table.views.delete_dialog.heading', { name: deleting?.name ?? '' })}

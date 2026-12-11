@@ -55,7 +55,10 @@ export function AppSidebarHeader({
         place === 'sidebar' ? overPage || panel.sidebar?.collapsible !== 'none' : place === 'topbar' && overPage;
 
     return (
-        <header className="sticky top-0 z-shell flex h-topbar shrink-0 items-center gap-2 border-b bg-background px-page">
+        <header
+            data-halogen-topbar=""
+            className="sticky top-0 z-shell flex h-topbar shrink-0 items-center gap-2 border-b bg-background px-page"
+        >
             <RenderHook hook="topbarStart" />
             {toggle && (
                 <>
@@ -152,7 +155,11 @@ export function PageBreadcrumbs({ title, breadcrumbs }: { title: string; breadcr
     return (
         <>
             {crumbs.length > 0 && (
-                <Breadcrumb aria-label={t('layout.breadcrumbs')} className="hidden min-w-0 sm:block">
+                <Breadcrumb
+                    data-halogen-breadcrumbs=""
+                    aria-label={t('layout.breadcrumbs')}
+                    className="hidden min-w-0 sm:block"
+                >
                     <BreadcrumbList className="flex-nowrap">
                         {crumbs.map((crumb, index) => (
                             <Fragment key={index}>

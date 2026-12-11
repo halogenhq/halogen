@@ -24,7 +24,8 @@ export function ActionButton({
     return (
         <Button
             variant={VARIANT[appearance]}
-            data-color={color}
+            data-halogen-button={appearance}
+            data-halogen-color={color}
             pendingAnnouncement={t('controls.pending')}
             className={cn(colorClass(color, ROLE[appearance]), className)}
             {...props}

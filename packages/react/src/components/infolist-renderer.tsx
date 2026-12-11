@@ -94,7 +94,7 @@ export function InfolistRenderer({
                     />
                 ) : (
                     <div key={index} className="col-span-full min-w-0">
-                        <div className="section-card">
+                        <div data-halogen-card="" className="section-card">
                             <div className="section-body">
                                 <grid.GridLayout columns={columns}>
                                     <Items
