@@ -41,7 +41,7 @@ impl<M: 'static> Table<M> {
                     .search_debounce
                     .map(|debounce| u64::try_from(debounce.as_millis()).unwrap_or(u64::MAX)),
                 search_on_blur: self.search_on_blur,
-                search_mode: self.search_mode,
+                search_mode: self.matching_search_mode(),
                 groups: self.shown_groups().map(GroupSpec::to_schema).collect(),
                 default_group: self
                     .default_group

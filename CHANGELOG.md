@@ -52,6 +52,7 @@ The [upgrade guide](docs/rust/upgrade/0-3.md) walks through its breaking changes
 
 ### Fixed
 
+- **Full-text search:** a list that searches in `SearchMode::FullText` and withholds a column of its index from a user through `visible_for` answered `500` on MySQL and MariaDB, which have no index over the columns left to that user. Their search, and their global search, match those columns as `Contains` does, in the table's default sort.
 - **The schema types:** a field's `default`, a text column's `default` and the passkey options of the multi-factor challenge and the confirm page read `null` as a value of their own and write it back, where `halogen-schema` dropped a `null` it read.
 - **Releases:** the release workflow packs `@halogenhq/react` with its library build, where it built only the panel's bundle, which the package leaves out.
 - **Forms:** a field heading too narrow for its label and its hint, as an inline label's column can be, wraps the hint under the label, where the hint ran over the control beside it.

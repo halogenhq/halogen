@@ -210,6 +210,8 @@ Select `SearchMode::FullText` for words and phrases. With no explicit user sort,
 
 PostgreSQL uses `websearch_to_tsquery`; the default language is `english`. Its index must match the declared columns, order and language. MySQL and MariaDB use boolean `MATCH .. AGAINST` with a matching FULLTEXT index; stop words and short terms follow engine rules. SQLite uses a trigger-maintained `{table}_fts` table with `unicode61` and `remove_diacritics 2`.
 
+The index covers the searchable text columns of a user who sees every column. When `visible_for` withholds one of them from a user, that user's search matches the columns left to them as Contains does, in the table's default sort: MySQL and MariaDB read an index only over its whole column list, and a match in the withheld column would tell its value. The list's schema then reports Contains for that user.
+
 ```rust,standalone_crate
 # use app::*;
 # use halogen::table::{SearchMode, Table};
@@ -369,6 +371,10 @@ Contains matching on SQLite folds ASCII case. Use FTS5-backed FullText search wh
 ### A full-text search on MySQL finds nothing in a test
 
 InnoDB full-text indexes read committed rows. Records inside an uncommitted test transaction are absent from the full-text index.
+
+### A full-text search lists some users' results in the default sort
+
+The table withholds a column of its index from those users, so their search matches as Contains does. Show the column to everyone who searches the list, or leave it out of the search.
 
 ## See also
 

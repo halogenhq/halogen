@@ -10,7 +10,7 @@ mod models {
 use halogen::ResourceIdentity;
 use halogen::entries::TextEntry;
 use halogen::form::{Form, Select, TextInput, Textarea};
-use halogen::table::{Group, IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
+use halogen::table::{Group, IconColumn, SearchMode, SelectFilter, Table, TernaryFilter, TextColumn};
 use laravel::auth::policy;
 use laravel::model::{BelongsTo, HasMany, model};
 use serde_json::{Value, json};
@@ -402,4 +402,45 @@ fn a_table_groups_by_a_related_record_only_through_a_belongs_to_relation() {
           `#[belongs_to]` relation, whose foreign key the record holds"
         ]
     );
+}
+
+fn reads_bodies(user: Option<&User>) -> bool {
+    user.is_some()
+}
+
+// A hostile configuration: a full-text index over a body that guests don't see.
+#[halogen::resource(model = Post, policy = PostPolicy)]
+impl FullTextPostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table
+            .columns((
+                TextColumn::new(Post::title).searchable(),
+                TextColumn::new(Post::body).searchable().visible_for(reads_bodies),
+            ))
+            .searchable((Post::id,))
+            .search_mode(SearchMode::FullText)
+    }
+}
+
+/// The output of a future that is ready at once, as a sync ability's check is.
+fn ready<T>(future: impl Future<Output = T>) -> T {
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    match std::pin::pin!(future).poll(&mut context) {
+        std::task::Poll::Ready(output) => output,
+        std::task::Poll::Pending => panic!("the future isn't ready"),
+    }
+}
+
+#[test]
+fn a_full_text_search_matches_as_contains_for_a_user_denied_a_column_of_its_index() {
+    let resource = FullTextPostResource::new();
+    let guest = ready(resource.table.for_user(None::<&User>)).unwrap();
+    assert_eq!(guest.searchable_columns(), ["title", "id"]);
+    assert_eq!(guest.full_text_columns(), None);
+    assert_eq!(guest.to_schema().search_mode, SearchMode::Contains);
+    assert!(!guest.orders_by_relevance(Some("rust")));
 }

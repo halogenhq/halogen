@@ -191,9 +191,50 @@ impl<M: 'static> Table<M> {
     /// Whether a search of `search` orders the records that it finds by relevance, which a
     /// full-text search does while the list asks for no sort.
     pub fn orders_by_relevance(&self, search: Option<&str>) -> bool {
-        self.search_mode.orders_by_relevance()
+        self.matching_search_mode().orders_by_relevance()
             && self.search_method.is_none()
             && search.is_some_and(|search| !self.search_terms(search).is_empty())
+    }
+
+    /// The text columns of the table's full-text index that a search matches its terms in, for the
+    /// user who sees the table. None unless it searches in [`SearchMode::FullText`], and when it
+    /// withholds one of them from the user, whose search then matches as [`SearchMode::Contains`]
+    /// does: MySQL and MariaDB read an index only over the whole list of columns that it covers, and
+    /// a match in a withheld column would tell its value.
+    pub fn full_text_columns(&self) -> Option<&[&'static str]> {
+        if self.search_mode != SearchMode::FullText || self.search_method.is_some() {
+            return None;
+        }
+        let searched = self.searchable_columns();
+        self.full_text_index
+            .iter()
+            .all(|name| searched.contains(name))
+            .then_some(self.full_text_index.as_slice())
+    }
+
+    /// How the search matches its searchable columns for the user who sees the table: as
+    /// [`search_mode`](Self::search_mode) sets it, but [`SearchMode::Contains`] for a full-text
+    /// search that can't read its index.
+    pub(crate) fn matching_search_mode(&self) -> SearchMode {
+        match self.search_mode {
+            SearchMode::FullText if self.full_text_columns().is_none() => SearchMode::Contains,
+            mode => mode,
+        }
+    }
+
+    /// Reads the text columns of the table's full-text index: its searchable columns that `is_text`
+    /// tells are text, but those that the search doesn't fold, as a user who sees every column that
+    /// the table may show searches them.
+    pub(crate) fn index_full_text(&mut self, is_text: impl Fn(&str) -> bool) {
+        let everyone = Self {
+            visibility_checked: true,
+            ..self.clone()
+        };
+        self.full_text_index = everyone
+            .searchable_columns()
+            .into_iter()
+            .filter(|name| is_text(name) && everyone.is_search_folded(name))
+            .collect();
     }
 
     /// What the table's search mode asks of it that it can't have, for `owner`'s boot check: a mode

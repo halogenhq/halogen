@@ -115,9 +115,17 @@ pub async fn locked_form<M: 'static, U: Send + Sync + 'static>(
     Ok(Some((locked, access)))
 }
 
-/// How `table`'s search matches its searchable columns, as its `search_mode` set it.
-pub fn search_mode<M>(table: &crate::table::Table<M>) -> crate::table::SearchMode {
-    table.search_mode
+/// How `table`'s search matches its searchable columns for the user who sees it: as its
+/// `search_mode` set it, but `Contains` for a full-text search that can't read its index.
+pub fn search_mode<M: 'static>(table: &crate::table::Table<M>) -> crate::table::SearchMode {
+    table.matching_search_mode()
+}
+
+/// Gives `table` the text columns of its full-text index: its searchable columns that `is_text`
+/// tells are text, but those that the search doesn't fold, as a user who sees every column searches
+/// them.
+pub fn index_full_text<M: 'static>(table: &mut crate::table::Table<M>, is_text: impl Fn(&str) -> bool) {
+    table.index_full_text(is_text);
 }
 
 /// The milliseconds of a resource's `autosave` delay, as its schema carries them.

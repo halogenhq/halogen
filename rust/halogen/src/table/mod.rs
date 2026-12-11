@@ -266,6 +266,8 @@ pub struct Table<M> {
     relation_keys: Vec<RelationKey>,
     /// The model columns that `searchable` adds to the search.
     searched_columns: Vec<&'static str>,
+    /// The text columns that a full-text index covers, which `#[halogen::resource]` reads at boot.
+    full_text_index: Vec<&'static str>,
     pub(crate) split_search_terms: bool,
     search_method: Option<&'static str>,
     pub(crate) search_mode: SearchMode,
@@ -406,6 +408,7 @@ impl<M: 'static> Table<M> {
             visibility_checked: false,
             relation_keys: Vec::new(),
             searched_columns: Vec::new(),
+            full_text_index: Vec::new(),
             split_search_terms: true,
             search_method: None,
             search_mode: SearchMode::Contains,
@@ -463,6 +466,7 @@ impl<M> Clone for Table<M> {
             visibility_checked: self.visibility_checked,
             relation_keys: self.relation_keys.clone(),
             searched_columns: self.searched_columns.clone(),
+            full_text_index: self.full_text_index.clone(),
             split_search_terms: self.split_search_terms,
             search_method: self.search_method,
             search_mode: self.search_mode,
