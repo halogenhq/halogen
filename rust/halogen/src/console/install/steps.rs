@@ -365,9 +365,9 @@ impl Project<'_> {
         if !self.read(PANEL).unwrap_or_default().contains(".oauth_store::<") {
             notes.push(Note::Snippet(
                 format!("Serve the MCP server with OAuth, in {PANEL}"),
-                "use crate::models::{AccessToken, OAuthClient};\nuse halogen::ai::Mcp;\n\n\
+                "use crate::models::{AccessToken, OauthClient};\nuse halogen::ai::Mcp;\n\n\
                  Panel::new(AdminPolicy::view_panel)\n    .mcp(Mcp::new().oauth())\n    \
-                 .access_tokens::<AccessToken>()\n    .oauth_store::<OAuthClient>()"
+                 .access_tokens::<AccessToken>()\n    .oauth_store::<OauthClient>()"
                     .to_owned(),
             ));
         }

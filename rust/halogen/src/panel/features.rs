@@ -9,9 +9,9 @@ use serde::Serialize;
 
 use super::Panel;
 use crate::activity_log::{ActivityLog, ActivityLogStore};
-use crate::ai::oauth::OAuthStore;
+use crate::ai::oauth::OauthStore;
 use crate::ai::oauth::enterprise::EnterpriseIdentityStore;
-use crate::ai::{AccessTokenStore, AccessTokens, Mcp, OAuth};
+use crate::ai::{AccessTokenStore, AccessTokens, Mcp, Oauth};
 use crate::collaboration::CollaborationDraftStore;
 use crate::collaboration::drafts::Drafts;
 use crate::database_notifications::{DatabaseNotificationStore, store};
@@ -262,8 +262,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// the tokens, and the links between an organization's identity provider's users and the panel's,
     /// which its grant finds a user through. `halogen:prune` deletes the codes and tokens that expired
     /// or were revoked more than a day ago.
-    pub fn oauth_store<S: OAuthStore<U> + EnterpriseIdentityStore<U>>(mut self) -> Self {
-        self.oauth = Some(OAuth::of::<S>());
+    pub fn oauth_store<S: OauthStore<U> + EnterpriseIdentityStore<U>>(mut self) -> Self {
+        self.oauth = Some(Oauth::of::<S>());
         self
     }
 

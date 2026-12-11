@@ -6,9 +6,9 @@
 use app::admin::profile::ProfilePage;
 use std::time::Duration;
 
-use app::models::{OAuthClient, OAuthToken, Role, User};
-use halogen::ai::oauth::{ACCESS_TOKEN_LIFETIME, OAuthStore, OAuthTokenRow};
-use halogen::ai::{Grant, OAuth};
+use app::models::{OauthClient, OauthToken, Role, User};
+use halogen::ai::oauth::{ACCESS_TOKEN_LIFETIME, OauthStore, OauthTokenRow};
+use halogen::ai::{Grant, Oauth};
 use halogen::events::{AiClientAuthorized, AiClientRevoked, AiScopeElevated};
 use halogen::testing::assert_security_event;
 use halogen::testing::prelude::*;
@@ -440,7 +440,7 @@ async fn a_refresh_token_replayed_while_it_rotates_leaves_no_replacement_active(
 ) -> laravel::Result<()> {
     let linh = staff(Role::Admin).await?;
     let (client_id, tokens) = connect(&app, &linh, "read").await;
-    let original = OAuthToken::first_where(OAuthToken::user_id.eq(linh.id))
+    let original = OauthToken::first_where(OauthToken::user_id.eq(linh.id))
         .await?
         .expect("the token that the code gave");
     let rotated = Notify::new();
@@ -448,7 +448,7 @@ async fn a_refresh_token_replayed_while_it_rotates_leaves_no_replacement_active(
     // One request rotates the refresh token and holds its transaction open, its replacement stored,
     // while the same refresh token comes again.
     let rotation = laravel::db::transaction(async |_| {
-        let replacement = OAuthTokenRow {
+        let replacement = OauthTokenRow {
             client: original.oauth_client_id.to_string(),
             token_hash: "a".repeat(64),
             refresh_token_hash: Some("b".repeat(64)),
@@ -457,7 +457,7 @@ async fn a_refresh_token_replayed_while_it_rotates_leaves_no_replacement_active(
             expires_at: laravel::now().timestamp() + ACCESS_TOKEN_LIFETIME,
             refresh_expires_at: None,
         };
-        let replacement = <OAuthClient as OAuthStore<User>>::rotate_token(&original.id.to_string(), &linh, replacement)
+        let replacement = <OauthClient as OauthStore<User>>::rotate_token(&original.id.to_string(), &linh, replacement)
             .await?
             .expect("the first rotation");
         rotated.notify_one();
@@ -479,7 +479,7 @@ async fn a_refresh_token_replayed_while_it_rotates_leaves_no_replacement_active(
 
     replay.assert_status(400).assert_json_path("error", "invalid_grant");
     replacement?;
-    let replacement = OAuthToken::first_where(OAuthToken::token_hash.eq("a".repeat(64)))
+    let replacement = OauthToken::first_where(OauthToken::token_hash.eq("a".repeat(64)))
         .await?
         .expect("the replacement's row");
     assert!(
@@ -496,9 +496,9 @@ async fn a_refresh_token_replayed_while_it_rotates_leaves_no_replacement_active(
 async fn a_token_issued_for_another_resource_is_refused(app: Application) -> laravel::Result<()> {
     let linh = staff(Role::Admin).await?;
     let client_id = register(&app).await;
-    let client = <OAuthClient as OAuthStore<User>>::client(&client_id).await?.unwrap();
+    let client = <OauthClient as OauthStore<User>>::client(&client_id).await?.unwrap();
 
-    let oauth = OAuth::<User>::of::<OAuthClient>();
+    let oauth = Oauth::<User>::of::<OauthClient>();
     let foreign = oauth
         .issue(
             &linh,
@@ -529,7 +529,7 @@ async fn revoking_a_connection_or_a_token_stops_it_at_the_next_call(app: Applica
     let forge = forge().await?;
     let events = event::fake();
     let linh = staff(Role::Admin).await?;
-    let oauth = OAuth::<User>::of::<OAuthClient>();
+    let oauth = Oauth::<User>::of::<OauthClient>();
 
     // Linh revokes Claude from her profile: its consent and its tokens go.
     let (client_id, tokens) = connect(&app, &linh, "read").await;

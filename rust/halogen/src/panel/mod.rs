@@ -31,7 +31,7 @@ use serde::Serialize;
 pub(crate) use self::mounted::{CURRENT, CURRENT_URL, Panels, current, current_id, current_name};
 pub use self::provider::HalogenServiceProvider;
 use crate::activity_log::ActivityLog;
-use crate::ai::{AccessTokens, Mcp, OAuth};
+use crate::ai::{AccessTokens, Mcp, Oauth};
 use crate::auth::email_change::EmailChangeRoutes;
 use crate::auth::impersonation::ImpersonationRoutes;
 use crate::auth::social::SocialLogin;
@@ -218,7 +218,7 @@ pub struct AnyPanel<U> {
     /// The panel's MCP server's settings, which [`mcp`](Panel::mcp) turns it on with.
     pub(crate) mcp: Option<Mcp>,
     /// The tables of the panel's authorization server, which [`oauth_store`](Panel::oauth_store) names.
-    pub(crate) oauth: Option<OAuth<U>>,
+    pub(crate) oauth: Option<Oauth<U>>,
     pub(crate) middleware: MiddlewareGroup,
     pub(crate) auth_middleware: MiddlewareGroup,
     pub(crate) content_security_policy: Arc<ContentSecurityPolicy>,

@@ -11,15 +11,15 @@ prerequisites:
 filament: PanelsRenderHook
 ---
 
-`RenderHook` identifies a layout position that hosts components implementing `HookComponent`.
+A render hook place is a position in the panel's layout where your components render. `RenderHook` names each place, and a component that implements `HookComponent` fills it.
 
 ## Places
 
-Hooks render registrations in insertion order. Their JSON names are camelCase, such as `sidebarNavEnd`.
+A place renders its components in the order you register them. On the wire a place's name is camelCase, such as `sidebarNavEnd`.
 
 ### The document
 
-Document hooks appear on authenticated and guest pages.
+The document's places appear on the panel's pages and on its guest pages.
 
 | Place | Where |
 |---|---|
@@ -28,7 +28,7 @@ Document hooks appear on authenticated and guest pages.
 
 ### The guest pages' forms
 
-Each pair surrounds the form on its named page.
+Each pair surrounds the form of the page it names.
 
 | Place | Where | Page |
 |---|---|---|
@@ -41,7 +41,7 @@ Each pair surrounds the form on its named page.
 
 ### The layout
 
-These places require the surrounding layout part: sidebar hooks need a sidebar, top-bar hooks need a top bar, and tenant-menu hooks need a tenant menu.
+A layout place shows where its part of the layout does: the sidebar's places need a sidebar, the top bar's a top bar and the tenant menu's a tenant menu.
 
 | Place | Where |
 |---|---|
@@ -60,7 +60,7 @@ These places require the surrounding layout part: sidebar hooks need a sidebar, 
 
 ### A page's header
 
-Pages with headers include resource lists and record pages, schema pages, custom pages and dashboards.
+Resource lists, record pages, schema pages, custom pages and dashboards have a header.
 
 | Place | Where |
 |---|---|
@@ -71,7 +71,7 @@ Pages with headers include resource lists and record pages, schema pages, custom
 
 ### Widgets
 
-Widget hooks surround the page's widget regions even when those regions contain no widgets.
+The widget places surround a page's widget regions, also when a region holds no widget.
 
 | Place | Where | Pages |
 |---|---|---|
@@ -95,7 +95,7 @@ Widget hooks surround the page's widget regions even when those regions contain 
 
 ## Registering a component
 
-For example, mount a support component at the end of the body:
+For example, a support chat mounts at the end of the body:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -134,7 +134,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The name in the module's manifest must match the component's `COMPONENT`. [Insert content with render hooks](render-hooks.md) covers its implementation.
+The name in the asset module's manifest is the component's `COMPONENT`. [Insert content with render hooks](render-hooks.md) shows how to write the component itself.
 
 ## Who sees a place
 
@@ -142,10 +142,10 @@ The name in the module's manifest must match the component's `COMPONENT`. [Inser
 |---|---|
 | In the document or a guest page's form, with `props` set once | Guests and the panel's users |
 | Anywhere else | The panel's users |
-| With `props_with` | The logged-in users, never guests |
+| With `props_with` | The signed-in users, never guests |
 | With `visible(ability)` | The users whom the ability allows, never guests |
 
-Fixed props sent to guests are public page data. A visibility ability checks access before either the component or its computed props are included.
+Props that a guest page carries are public data of that page. A visibility ability is checked before the component or its computed props reach the page.
 
 ## Narrowing a place
 
@@ -154,20 +154,20 @@ Fixed props sent to guests are public page data. A visibility ability checks acc
 | Method | Takes | Does |
 |---|---|---|
 | `props` | `C::Props` | Sets the props once, for every page and user |
-| `props_with` | `Fn(User) -> impl Future<Output = laravel::Result<C::Props>>` | Computes props when the renderer requests the optional shared prop `renderHookProps` |
+| `props_with` | `Fn(User) -> impl Future<Output = laravel::Result<C::Props>>` | Computes the props when the renderer asks for the optional shared prop `renderHookProps` |
 | `visible` | a policy method without a record, such as `OrderPolicy::view_any` | Shows the component only to the users it allows |
-| `resource::<R>()` | a resource type | Renders only on `R`'s pages: its list, create, edit and View pages and its related pages. Call again to add a resource |
+| `resource::<R>()` | a resource type | Renders only on `R`'s pages: its list, create, edit and View pages and its related pages. Call it again to add a resource |
 | `pages` | `PageComponent`s | Renders only on those pages |
 
-`render_hook::<C>(place, props)` is the fixed-props shorthand. Repeated resource scopes form a set of allowed resources; page scopes form a set of allowed page components. When both sets are populated, a page must match both.
+`render_hook::<C>(place, props)` is the shorthand for fixed props. Resource scopes add up to a set of resources and page scopes to a set of pages; with both, a page renders the component when it belongs to both sets.
 
-Resource scopes resolve to slugs from the panel's registered resources. If none resolves, the serialized filter is empty and the renderer treats it as unrestricted. Register each scoped resource on the panel; builder order doesn't affect resolution.
+A resource scope resolves to the slug of a resource that the panel registers. When none resolves, the filter on the wire is empty and the renderer shows the component everywhere, so register each scoped resource on the panel. The order of the builder's calls doesn't matter.
 
-Use `visible` for access control. Resource and page scopes filter rendering in the browser. When a visible computed hook requests `renderHookProps`, the server computes every hook allowed by its visibility check, regardless of those rendering filters.
+Use `visible` for access. Resource and page scopes only filter what the browser draws: when a page asks for `renderHookProps`, the server computes the props of every component that its visibility allows, whatever those filters say.
 
 ## Page components
 
-The `pages` filter accepts `halogen::schema::PageComponent`:
+The `pages` filter takes `halogen::schema::PageComponent`, whose variants name the built-in pages:
 
 | Variant | Page |
 |---|---|
@@ -188,23 +188,23 @@ The `pages` filter accepts `halogen::schema::PageComponent`:
 | `ResourcesView` | A record's View page |
 | `ResourcesRelated` | A record's page of related records |
 | `ActivityIndex` | The panel's activity log |
-| `OAuthAuthorize` | The MCP client consent page |
+| `OauthAuthorize` | The consent page of an MCP client |
 
 ## What the boot checks
 
-A registration fails the panel's checks if `COMPONENT` is empty, fixed props fail JSON serialization, or neither `props` nor `props_with` supplies data. The empty-name error is:
+A registration fails the panel's boot when its `COMPONENT` is empty, when its fixed props don't serialize to JSON, or when neither `props` nor `props_with` gives it props. An empty name reports:
 
 ```text
 the render hook `sidebarNavEnd`'s `COMPONENT` is empty: give it the name that the asset module registers
 ```
 
-A missing props registration reports:
+Missing props report:
 
 ```text
 the render hook `sidebarNavEnd`'s `StockAlertsNotice` has no props: give them with `props(..)` or `props_with(..)`
 ```
 
-The component also needs a manifest entry in a module for the panel's renderer or custom elements. An application's hook can use any compatible panel module; a plugin's hook needs one of that plugin's modules.
+The component also needs an entry in the manifest of an asset module for the panel's renderer or for custom elements. An application's component may come from any of the panel's modules; a plugin's comes from one of that plugin's modules.
 
 ## See also
 

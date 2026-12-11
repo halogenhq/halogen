@@ -12,9 +12,11 @@ prerequisites:
   - extending/renderers
 ---
 
-The renderer contract defines the Rust declaration, embedded assets, pages, shared modules and conformance checks required to draw a panel.
+A renderer draws a panel from its schema and props. The contract lists what it provides for that: a declaration on the server, a built bundle, a page for each built-in page, the shared modules of the import map, and the conformance checks that say it's complete.
 
 ## The `Renderer` trait
+
+On the Rust side a renderer is a type that implements `halogen::Renderer`, which a panel picks with `.renderer::<R>()`:
 
 | Constant | Type | What it is | `React`'s |
 |---|---|---|---|
@@ -29,7 +31,7 @@ The renderer contract defines the Rust declaration, embedded assets, pages, shar
 | `EXTENSION` | `&'static str` | The file extension of the components that the generators write | `"tsx"` |
 | `STUBS` | `&'static [(&'static str, &'static str)]` | The generators' templates, by the [stubs' names](#stubs) | six |
 
-Schema checks compare `SCHEMA` to the panel's `halogen::schema::VERSION`. They don't compare crate release numbers. `PATH` supports Rust scaffolding, while `PACKAGE`, `EXTENSION` and `STUBS` control frontend scaffolding.
+The boot compares `SCHEMA` with the panel's `halogen::schema::VERSION`, never the crates' release numbers. `PATH` serves the Rust scaffolding; `PACKAGE`, `EXTENSION` and `STUBS` serve the frontend's.
 
 ## The bundle
 
@@ -42,35 +44,35 @@ Schema checks compare `SCHEMA` to the panel's `halogen::schema::VERSION`. They d
 | `runtime/halogen-core.js`, `runtime/halogen-core-registry.js`, `runtime/inertia-core.js` | The entries of Halogen's shared modules |
 | The entries of `SHARED_MODULES` | The framework's shared modules |
 
-Serve the bundle under `/vendor/halogen-{ID}/`, using that base in the build. Required entry names stay fixed. The vendor route compresses files and serves content-versioned URLs as immutable assets.
+The panel serves the bundle under `/vendor/halogen-{ID}/`, so the build uses that base. The entries keep the names above. The vendor route compresses the files and serves content-versioned URLs as immutable assets.
 
-The main script, stylesheet and fonts hashes contribute to Inertia's version. With `APP_DEBUG` enabled and `DIST` present, files are read from that directory; otherwise the embedded bundle supplies them.
+The hashes of the main script, its stylesheet and the fonts' stylesheet make up Inertia's asset version. With `APP_DEBUG` on and `DIST` present, the panel reads the files from that directory; otherwise the embedded bundle serves them.
 
 ## The root view
 
-Halogen writes the initial HTML. Its head includes the CSP nonce metadata, the import map and module preloads when modules are present, font and main stylesheet links, brand variables, shell styles and the nonce-bearing renderer script.
+Halogen writes the first HTML response. Its head holds the CSP nonce's metadata, the import map and the module preloads when the panel has asset modules, the links to the fonts and the main stylesheet, the brand's variables, the shell's styles and the renderer's script with its nonce.
 
-The body holds Inertia's `#app` with the initial page data. A first-paint shell uses those props until the renderer populates the root. Core exports the request nonce as `cspNonce` for scripts and styles created in the browser.
+The body holds Inertia's `#app` with the first page's data. A first-paint shell draws from those props until the renderer fills the root. Core exports the request's nonce as `cspNonce` for the scripts and styles that the browser creates.
 
 ## The import map
 
-Asset modules import shared runtime code by bare specifiers. Every renderer supplies the neutral entries:
+Asset modules import shared runtime code by bare specifiers. Every renderer provides these entries:
 
 | Specifier | Entry | What a module shares through it |
 |---|---|---|
 | `@halogenhq/core` | `runtime/halogen-core.js` | The types' runtime values, the formatters, the translator, the colour map and the rules |
 | `@halogenhq/core/registry` | `runtime/halogen-core-registry.js` | The registry that the module fills |
-| `@inertiajs/core` | `runtime/inertia-core.js` | Inertia's router and HTTP client, so a module never runs a second router |
+| `@inertiajs/core` | `runtime/inertia-core.js` | Inertia's router and HTTP client, so a module never starts a second router |
 
-`SHARED_MODULES` adds renderer-specific entries. React supplies `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`, `@halogenhq/react` and `@tiptap/core`.
+`SHARED_MODULES` adds the framework's own entries. React's are `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`, `@halogenhq/react` and `@tiptap/core`.
 
-Each shared entry must be a bundle file and a manifest entry with its exports preserved. Chunks should import shared implementation chunks rather than versioned entry facades, avoiding duplicate runtime instances. Extension builds keep all import-map specifiers external.
+Each shared entry is a file of the bundle and an entry of its manifest, with its exports kept. Chunks import the shared implementation chunks, never the versioned entries, so that the page runs one instance of each runtime. An extension's build keeps every specifier of the import map external.
 
 ## Pages
 
-Resolve each `PageComponent` name to a renderer page accepting its generated props:
+The server renders each built-in page under its Inertia component's name, and the renderer resolves that name to a page that takes the page's props. The props' types come from the contract's definitions and ship in `@halogenhq/core`:
 
-| Name | Props type in `@halogenhq/core` |
+| Component | Props type in `@halogenhq/core` |
 |---|---|
 | `Halogen/Auth/Login` | `AuthLoginProps` |
 | `Halogen/Auth/RequestPasswordReset` | `AuthRequestPasswordResetProps` |
@@ -89,15 +91,15 @@ Resolve each `PageComponent` name to a renderer page accepting its generated pro
 | `Halogen/Resources/View` | `ResourcesViewProps` |
 | `Halogen/Resources/Related` | `ResourcesRelatedProps` |
 | `Halogen/Activity/Index` | `ActivityIndexProps` |
-| `Halogen/OAuth/Authorize` | `OAuthAuthorizeProps` |
+| `Halogen/OAuth/Authorize` | `OauthAuthorizeProps` |
 
-The generated TypeScript `PageComponent` union can type a complete page map. Each page also receives `SharedProps`, including panel configuration, navigation, asset modules, render hooks, translations and the authenticated user. Optional props arrive when requested.
+The generated `PageComponent` union types a complete map of pages. Each page's props include `SharedProps`: the panel's configuration, its navigation, asset modules and render hooks, the translations and the signed-in user. Optional props arrive when the page asks for them.
 
-Names outside `Halogen/` identify registered [custom pages](../panels/custom-pages.md). Draw them inside the panel layout with their title, content width and server-provided header actions. [Schema](../reference/schema.md) documents the wire types.
+A name outside `Halogen/` is a registered [custom page](../panels/custom-pages.md). The renderer draws it inside the panel's layout, with its title, its content width and the header actions that the server sends. [Schema](../reference/schema.md) documents the wire's types.
 
 ## The registry
 
-Load modules before resolving the initial page, then use the registered loaders and definitions:
+The renderer loads the panel's asset modules before it resolves the first page, then draws from what they registered:
 
 | Function | What the renderer does with it |
 |---|---|
@@ -105,25 +107,25 @@ Load modules before resolving the initial page, then use the registered loaders 
 | `registeredComponent(name)` | The loader of a custom field's, column's, entry's, widget's or render hook's component in its framework |
 | `registeredPage(name)` | The loader of a custom page's component in its framework |
 | `registeredElement(name)` | The custom element's registration: `{ tag, load }`, or `undefined` |
-| `defineHalogenElement(name)` | A promise of its tag after loading the module, or `undefined` if it fails |
+| `defineHalogenElement(name)` | A promise of its tag once the module has loaded, or `undefined` if it fails |
 | `registeredIcon(name)` | The icon node that `Icon::custom(name)` names |
 | `registeredEditorExtensions(name)` | A rich editor plugin's extensions |
 | `describeMissing(t, name, urls, isBroken)` | The text of the notice or error page in place of a component that can't render |
 
-Host elements according to [the custom element contract](element-contract.md). Assign their properties before connection and on updates, handle field change and blur events, and forward page layout events. Keep field labels, helper text and errors outside the element.
+The renderer hosts custom elements as [the custom element contract](element-contract.md) describes. It sets their properties before they connect and on each update, handles a field's change and blur events, and forwards a page's layout events. A field's label, helper text and errors stay outside the element.
 
 ## What a renderer draws
 
 | Requirement | Behavior |
 |---|---|
-| Schema coverage | Draw every built-in component; identify unknown components visibly |
-| Responsive layout | Apply container-size values within their region, from `xs` through `7xl` |
-| Render hooks | Render every [documented place](render-hook-places.md) with resource and page filters and computed-props loading |
-| CSS hooks | Set the shared [region and density attributes](css-hooks.md) |
-| Design system | Use core's tokens, preset, patterns and fonts |
-| Icons | Use the lucide release required by the schema corpus |
-| CSP | Carry the request nonce on dynamically created scripts and styles |
-| Accessibility | Pass the conformance suite's WCAG 2.2 A and AA axe checks |
+| Schema coverage | Every built-in component, and a visible notice for an unknown one |
+| Responsive layout | Container-size values within their region, from `xs` through `7xl` |
+| Render hooks | Every [documented place](render-hook-places.md), with its resource and page filters and its computed props loaded on request |
+| CSS hooks | The shared [region and density attributes](css-hooks.md) |
+| Design system | Core's tokens, preset, patterns and fonts |
+| Icons | The lucide release that the schema corpus follows |
+| CSP | The request's nonce on every script and style created in the browser |
+| Accessibility | The conformance suite's axe checks of WCAG 2.2 A and AA |
 
 ## Stubs
 
@@ -136,11 +138,11 @@ Host elements according to [the custom element contract](element-contract.md). A
 | `extensions.vite.config` | The Vite configuration that builds the application's asset module; `{{ external }}` is filled with the import map's specifiers |
 | `theme.css` | A theme's entry; `{{ stylesheet }}` is `STYLESHEET` and `{{ build }}` the command that builds it |
 
-`halogen:stubs` publishes component and page templates with the renderer's `EXTENSION`; other names use `.stub`. The stylesheet template also receives `{{ build }}`, the build command.
+`halogen:stubs` publishes the component and page templates with the renderer's `EXTENSION`, and the others with `.stub`.
 
 ## Conformance
 
-Check the crate, component rendering and full application behavior separately.
+Three checks cover a renderer: its crate, its drawing of components, and the whole application in a browser.
 
 ### The crate's check
 
@@ -153,11 +155,11 @@ fn the_react_renderer_conforms() {
 }
 ```
 
-`assert_renderer_conforms` checks the ID, schema number, required files, parseable manifest, shared entries and six stub names. It also checks that `STYLESHEET` begins with `PACKAGE` followed by `/` and a nonempty path. It doesn't inspect files in the npm package, so verify that export when packaging.
+`assert_renderer_conforms` checks the ID, the schema version, the required files, a manifest that parses, the shared entries and the six stubs' names. It also checks that `STYLESHEET` is `PACKAGE` followed by `/` and a path. It doesn't read the npm package, so check that the package exports the stylesheet when you pack it.
 
 ### The package suites
 
-Implement `mount(scene, container)` to draw a conformance scene and return its unmount function:
+The renderer implements `mount(scene, container)`, which draws a conformance scene and returns its unmount function:
 
 ```ts {title="src/conformance.test.ts"}
 import { runCorpus, runElements } from '@halogenhq/conformance';
@@ -170,16 +172,16 @@ runElements({ mount });
 
 | Suite | What it checks |
 |---|---|
-| `runCorpus({ mount, lucide })` | Renders every case of the schema corpus, forms, infolists, lists and widgets generated from Halogen's builders in each of their states, for every schema version included in the checkout. It clicks what a case clicks, finds what it expects by role, label and text, and checks each case's layout per container size. A case fails on a component drawn as unknown, a console error or an axe violation of WCAG 2.2 A or AA. The suite also fails when `lucide` isn't the release that the schema's icons follow |
-| `runElements({ mount })` | Registers a fixture custom element of each kind and checks the renderer hosts it: a field's label names the element's control, `halogen-change` writes the form's value and `focusout` sends a live field's state, a column's and an entry's values show, a widget's and a render hook's props arrive, and a custom page's `halogen-layout` sets its title while its header shows its actions, whose modal opens and runs |
+| `runCorpus({ mount, lucide })` | Renders every case of the schema corpus, the forms, infolists, lists and widgets generated from Halogen's builders in each of their states, for every schema version in the checkout. It clicks what a case clicks, finds what it expects by role, label and text, and checks each case's layout per container size. A case fails on a component drawn as unknown, a console error or an axe violation of WCAG 2.2 A or AA. The suite also fails when `lucide` isn't the release that the schema's icons follow |
+| `runElements({ mount })` | Registers a fixture custom element of each kind and checks that the renderer hosts it: a field's label names the element's control, `halogen-change` writes the form's value and `focusout` sends a live field's state, a column's and an entry's values show, a widget's and a render hook's props arrive, and a custom page's `halogen-layout` sets its title while its header shows its actions, whose modal opens and runs |
 
-Scenes cover forms, infolists, lists, widgets, render hooks and custom pages. They run under `/admin` with the English catalog. The framework-free suites find controls by roles, labels and text.
+The scenes cover forms, infolists, lists, widgets, render hooks and custom pages. They run under `/admin` with the English catalog, and the suites find controls by role, label and text, whatever the framework.
 
-`@halogenhq/conformance` is a private workspace package in Halogen's repository. Run it from a checkout rather than installing it from npm.
+`@halogenhq/conformance` is a private package of Halogen's repository: run it from a checkout, since npm doesn't publish it.
 
 ### The reference app's scenarios
 
-Run the reference application's Playwright scenarios in a project named by the renderer ID, with its own server and screenshot baselines. The scenarios cover six widths from 390 to 1920 pixels, in light and dark modes. Renderer-specific scenarios carry a tag such as `@react`.
+The reference application's Playwright scenarios run in a project named by the renderer's ID, with its own server and screenshot baselines. They cover six widths, from 390 to 1920 pixels, in light and dark mode. A scenario that only one renderer runs carries its tag, such as `@react`.
 
 ## See also
 
