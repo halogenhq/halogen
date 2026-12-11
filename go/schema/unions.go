@@ -189,6 +189,12 @@ type Records struct {
 	Cursor    *CursorPaginator
 }
 
+// IsZero reports whether the page holds no paginator, as a partial reload of a page's other props
+// leaves it, so that omitzero leaves it out rather than fail to write it.
+func (r Records) IsZero() bool {
+	return r.Paginator == nil && r.Simple == nil && r.Cursor == nil
+}
+
 // MarshalJSONTo writes the paginator that the page holds.
 func (r Records) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch {
