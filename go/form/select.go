@@ -21,8 +21,8 @@ func Option(value, label string) schema.SelectOption {
 	return schema.SelectOption{Value: value, Label: label}
 }
 
-// Group returns a group of a select's options under label.
-func Group(label string, options ...schema.SelectOption) schema.OptionGroup {
+// OptionGroup returns a group of a select's options under label.
+func OptionGroup(label string, options ...schema.SelectOption) schema.OptionGroup {
 	return schema.OptionGroup{Label: label, Options: options}
 }
 
@@ -119,7 +119,7 @@ func (s *Select) EnumOptions[E Labeled](values ...E) *Select {
 }
 
 // OptionGroups sets the options in groups under their labels, as
-// form.Group("Engineering", form.Option("go", "Go")) gives them.
+// form.OptionGroup("Engineering", form.Option("go", "Go")) gives them.
 func (s *Select) OptionGroups(groups ...schema.OptionGroup) *Select {
 	s.groups = append(s.groups, groups...)
 

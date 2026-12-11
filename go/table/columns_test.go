@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/date"
+
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -24,6 +26,7 @@ type story struct {
 	Status      string     `json:"status"`
 	Featured    bool       `json:"featured"`
 	PublishedAt *time.Time `json:"published_at"`
+	EmbargoOn   *date.Date `json:"embargo_on"`
 	Fee         *float64   `json:"fee"`
 	Words       int        `json:"words"`
 	WriterID    *int64     `json:"writer_id"`
@@ -65,6 +68,18 @@ func TestColumnsSendTheirFormatsAndTheirPlacesOnACard(t *testing.T) {
 	}
 }
 
+func TestAColumnShowsAnInstantInItsOwnTimeZone(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.PublishedAt).DateTime().Timezone("America/New_York"))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if zone := string(bound.Schema.Columns[0].Props["timezone"]); zone != `"America/New_York"` {
+		t.Errorf("the column's time zone is %s", zone)
+	}
+}
+
 func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 	tests := map[string]struct {
 		build func(s *story) *table.Table
@@ -87,6 +102,24 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 				return table.New(table.NewTextColumn(&s.Title)).Filters(table.NewTernaryFilter(&s.Title))
 			},
 			"neither a bool nor nullable",
+		},
+		"a time zone of a date": {
+			func(s *story) *table.Table {
+				return table.New(table.NewTextColumn(&s.EmbargoOn).Date().Timezone("Asia/Ho_Chi_Minh"))
+			},
+			"holds a date, which no time zone shifts",
+		},
+		"a time zone of text": {
+			func(s *story) *table.Table {
+				return table.New(table.NewTextColumn(&s.Title).Timezone("Asia/Ho_Chi_Minh"))
+			},
+			"which only a time.Time column holds",
+		},
+		"a time zone that isn't one": {
+			func(s *story) *table.Table {
+				return table.New(table.NewTextColumn(&s.PublishedAt).Timezone("Mars/Olympus"))
+			},
+			`the published_at column's time zone: "Mars/Olympus" isn't a time zone of the IANA database`,
 		},
 		"a poll of a millisecond": {
 			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Title)).Poll(time.Millisecond) },

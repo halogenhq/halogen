@@ -1,6 +1,7 @@
 package form
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -116,8 +118,8 @@ func (d *DateTimePicker) SuffixIcon(icon schema.Icon) *DateTimePicker {
 }
 
 // MinDate rejects dates before day, which the calendar doesn't offer
-// either. An instant's date is its date in the picker's time zone, or in
-// UTC for a picker of the date alone.
+// either. An instant's date is its date in the picker's time zone, or else
+// in the panel's, and in UTC for a picker of the date alone.
 func (d *DateTimePicker) MinDate(day date.Date) *DateTimePicker {
 	d.minDate = &day
 
@@ -360,7 +362,8 @@ func formatWallTime(stored jsontext.Value) (jsontext.Value, error) {
 
 // bounds returns the rules of MinDate and MaxDate: on dates, the days
 // themselves, and on instants, the first instant of the minimum's day and of
-// the day after the maximum's, in the picker's time zone.
+// the day after the maximum's, in the picker's time zone, or else in the
+// request's, which the panel's Timezone or TimezoneFunc chose.
 func (d *DateTimePicker) bounds(calendar bool) []validation.Rule {
 	var rules []validation.Rule
 	zone := time.UTC
@@ -369,20 +372,38 @@ func (d *DateTimePicker) bounds(calendar bool) []validation.Rule {
 			zone = location
 		}
 	}
+	shown := !calendar && !d.withoutTime && d.timezone == ""
 	if d.minDate != nil {
-		if calendar {
+		switch {
+		case calendar:
 			rules = append(rules, rule.AfterOrEqual(*d.minDate))
-		} else {
+		case shown:
+			rules = append(rules, requestDayRule{day: *d.minDate, check: rule.AfterOrEqual})
+		default:
 			rules = append(rules, rule.AfterOrEqual(d.minDate.In(zone)))
 		}
 	}
 	if d.maxDate != nil {
-		if calendar {
+		switch {
+		case calendar:
 			rules = append(rules, rule.BeforeOrEqual(*d.maxDate))
-		} else {
+		case shown:
+			rules = append(rules, requestDayRule{day: d.maxDate.AddDays(1), check: rule.Before})
+		default:
 			rules = append(rules, rule.Before(d.maxDate.AddDays(1).In(zone)))
 		}
 	}
 
 	return rules
+}
+
+// requestDayRule compares an instant with the first instant of day in the
+// request's time zone, which each request may set apart.
+type requestDayRule struct {
+	day   date.Date
+	check func(other any) rule.Check
+}
+
+func (r requestDayRule) Validate(ctx context.Context, field validation.Field) error {
+	return r.check(r.day.In(i18n.Timezone(ctx))).Validate(ctx, field)
 }

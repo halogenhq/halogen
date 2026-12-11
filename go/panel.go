@@ -3,7 +3,6 @@ package halogen
 import (
 	"context"
 	"embed"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"html/template"
@@ -14,8 +13,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
-
-	"halogenhq.dev/halogen/lang"
 )
 
 //go:embed views
@@ -36,13 +33,12 @@ type Panel[U auth.Authenticatable] struct {
 	tenancy              tenancy[U]
 	encryptHistory       bool
 	databaseTransactions bool
+	languages            languages[U]
 
 	// What Register sets up.
-	web          *laravel.Middleware
-	version      string
-	preloads     []string
-	translations map[string]string
-	catalogKey   string
+	web      *laravel.Middleware
+	version  string
+	preloads []string
 }
 
 // NewPanel returns the panel id, served at /id, which lets in the users whom
@@ -136,7 +132,11 @@ func (p *Panel[U]) DatabaseTransactions() *Panel[U] {
 // fails when it starts rather than on a request. Laravel may call it more
 // than once, and each call sets the panel up the same way.
 func (p *Panel[U]) Register(app *laravel.Registrar) error {
-	if problems := p.problems(); len(problems) > 0 {
+	problems := p.problems()
+	for _, problem := range p.languages.boot() {
+		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, problem))
+	}
+	if len(problems) > 0 {
 		return errors.Join(problems...)
 	}
 
@@ -149,11 +149,6 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 		return fmt.Errorf("halogen: the %s panel's renderer %s: %w", p.id, p.renderer.ID(), err)
 	}
 	p.version, p.preloads = version, preloads
-	catalog := lang.English()
-	if err := json.Unmarshal(catalog, &p.translations); err != nil {
-		return fmt.Errorf("halogen: the en catalog: %w", err)
-	}
-	p.catalogKey = "halogen.translations." + locale + "." + contentHash(catalog)
 	if p.brandName == "" {
 		p.brandName = app.Config().App.Name
 	}

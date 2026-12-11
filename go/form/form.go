@@ -20,16 +20,20 @@ var saves = []schema.Operation{schema.OperationCreate, schema.OperationEdit}
 
 // Form is a resource's form: its components, laid out in a grid of columns.
 type Form struct {
-	components []Component
-	columns    schema.Responsive[int]
+	components      []Component
+	columns         schema.Responsive[int]
+	maxWidth        schema.Width
+	tableOfContents bool
 }
 
-// Component is a part of a form: a field, such as a [TextInput], or a
-// control over several fields, such as a [DateRangePicker].
+// Component is a part of a form: a field, such as a [TextInput], a layout
+// that holds components, such as a [Section], or content that writes
+// nothing, such as a [Callout].
 type Component interface {
-	// bind resolves the component's fields over probe and returns its schema
-	// and the inputs that it writes.
-	bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
+	// bindWithin resolves the component over probe, inside layouts whose
+	// visibility is outer, and returns its schema and the inputs of its
+	// fields.
+	bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error)
 }
 
 // New returns a form of components, which lays them out in as many of two
@@ -56,34 +60,47 @@ func (f *Form) ResponsiveColumns(columns schema.Responsive[int]) *Form {
 	return f
 }
 
+// MaxWidth sets how wide the form is at most. Without it, the form fills
+// the page's content width.
+func (f *Form) MaxWidth(width schema.Width) *Form {
+	f.maxWidth = width
+
+	return f
+}
+
+// TableOfContents lists the headings of the form's sections beside it, as
+// links that jump to each one.
+func (f *Form) TableOfContents() *Form {
+	f.tableOfContents = true
+
+	return f
+}
+
 // BindForm resolves the form's fields over probe, the value that the
 // resource's form function received. The panel calls it when it registers,
 // and fails with every field that isn't a column. Two fields may share a
 // column when no page writes it through both, such as a post's author that
 // a hidden field fills on create and a read-only select shows on edit.
 func (f *Form) BindForm(probe *bind.Probe) (bind.Form, error) {
-	bound := bind.Form{Schema: schema.Form{Columns: f.columns}}
-	var problems []error
-	for i, component := range f.components {
-		component, inputs, err := component.bind(probe)
-		if err != nil {
-			problems = append(problems, fmt.Errorf("the form's component %d: %w", i+1, err))
-			continue
-		}
-		for _, input := range inputs {
-			for _, other := range bound.Inputs {
-				if other.Field.Column == input.Field.Column && slices.ContainsFunc(saves, func(operation schema.Operation) bool {
-					return input.Writes(operation) && other.Writes(operation)
-				}) {
-					problems = append(problems, fmt.Errorf("the form has two fields that write %s's %s column on one page: keep one, or hide one there", probe.Model(), input.Field.Column))
-					break
-				}
+	components, inputs, err := bindChildren(probe, visibility{}, "the form", f.components)
+	bound := bind.Form{
+		Schema: schema.Form{
+			Columns:         f.columns,
+			Components:      components,
+			MaxWidth:        f.maxWidth,
+			TableOfContents: flagOn(f.tableOfContents),
+		},
+		Inputs: inputs,
+	}
+	problems := []error{err}
+	for i, input := range inputs {
+		for _, other := range inputs[:i] {
+			if other.Field.Column == input.Field.Column && slices.ContainsFunc(saves, func(operation schema.Operation) bool {
+				return input.Writes(operation) && other.Writes(operation)
+			}) {
+				problems = append(problems, fmt.Errorf("the form has two fields that write %s's %s column on one page: keep one, or hide one there", probe.Model(), input.Field.Column))
+				break
 			}
-			bound.Inputs = append(bound.Inputs, input)
-		}
-		// A field that fills its value on create shows on no page.
-		if !slices.ContainsFunc(inputs, func(input bind.Input) bool { return input.FillOnCreate != nil }) {
-			bound.Schema.Components = append(bound.Schema.Components, component)
 		}
 	}
 

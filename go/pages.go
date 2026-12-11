@@ -5,7 +5,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"net/http"
-	"strings"
 	"unicode"
 	"unicode/utf8"
 
@@ -320,7 +319,7 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	if err := pg.panel.transaction(r, func(r *web.Request) error { return writes.Delete(r, record) }); err != nil {
 		return web.Fail(err)
 	}
-	NewNotification(pg.panel.trans("resources.deleted", nil)).Send(r)
+	NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Send(r)
 
 	return web.RedirectRoute(pg.panel.routeName(pg.resource.Labels().Slug, "index"), routeParams(r)...)
 }
@@ -349,10 +348,10 @@ func (pg *resourcePages[U]) failed(r *web.Request, err error) *web.Response {
 	case status == http.StatusUnprocessableEntity || precognitive:
 		return web.Fail(err)
 	case status == http.StatusNotFound:
-		message = pg.panel.trans("resources.missing", nil)
+		message = pg.panel.trans(r, "resources.missing", nil)
 	case status >= http.StatusInternalServerError:
 		r.Report(err)
-		message = pg.panel.trans("resources.failed", nil)
+		message = pg.panel.trans(r, "resources.failed", nil)
 	}
 	NewNotification(message).Status(StatusDanger).Send(r)
 
@@ -448,7 +447,7 @@ func (pg *resourcePages[U]) headerActions(r *web.Request, record any) ([]schema.
 
 	return append(actions, schema.ActionItem{Action: &schema.Action{
 		Name:                 "delete",
-		Label:                pg.panel.trans("actions.delete", nil),
+		Label:                pg.panel.trans(r, "actions.delete", nil),
 		Icon:                 "trash",
 		Color:                schema.ColorDanger,
 		RequiresConfirmation: true,
@@ -459,7 +458,7 @@ func (pg *resourcePages[U]) headerActions(r *web.Request, record any) ([]schema.
 // saved sends the toast of a save, message with the resource's model label.
 func (pg *resourcePages[U]) saved(r *web.Request, message string) {
 	label := pg.resource.Labels().ModelLabel
-	NewNotification(upperFirst(pg.panel.trans(message, map[string]string{"label": label}))).Send(r)
+	NewNotification(upperFirst(pg.panel.trans(r, message, map[string]string{"label": label}))).Send(r)
 }
 
 // redirectToEdit goes to record's edit page.
@@ -481,20 +480,6 @@ func isAllowed(err error) (bool, error) {
 	}
 
 	return err == nil, err
-}
-
-// trans returns the message of key in the panel's catalog, with each
-// :name placeholder replaced by its value in replace.
-func (p *Panel[U]) trans(key string, replace map[string]string) string {
-	message, ok := p.translations[key]
-	if !ok {
-		return key
-	}
-	for name, value := range replace {
-		message = strings.ReplaceAll(message, ":"+name, value)
-	}
-
-	return message
 }
 
 // upperFirst returns text with its first letter in upper case, as a toast's

@@ -8,9 +8,9 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// Text is the type of a column that a [Textarea] edits: text, or a pointer
-// to it for a nullable column.
-type Text interface {
+// Textual is the type of a column that a [Textarea] edits: text, or a
+// pointer to it for a nullable column.
+type Textual interface {
 	~string | *string
 }
 
@@ -32,7 +32,7 @@ type Textarea struct {
 // receives:
 //
 //	form.NewTextarea(&p.Excerpt).Rows(3)
-func NewTextarea[V Text](field *V) *Textarea {
+func NewTextarea[V Textual](field *V) *Textarea {
 	t := &Textarea{}
 	t.field = newField(t, field)
 	t.textCleaning = textCleaning[*Textarea]{self: t}

@@ -120,8 +120,8 @@ func selectField(t testing.TB) []any {
 			formOf(t, func(p *story) *form.Form {
 				return form.New(form.NewSelect(&p.Category).
 					OptionGroups(
-						form.Group("Engineering", form.Option("rust", "Rust"), form.Option("web", "Web")),
-						form.Group("Community", form.Option("events", "Events"), form.Option("jobs", "Jobs")),
+						form.OptionGroup("Engineering", form.Option("rust", "Rust"), form.Option("web", "Web")),
+						form.OptionGroup("Community", form.Option("events", "Events"), form.Option("jobs", "Jobs")),
 					).
 					DisabledOptionsFunc(func(category string) bool { return category == "jobs" }))
 			}),
