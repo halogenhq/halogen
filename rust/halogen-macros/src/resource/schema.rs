@@ -25,9 +25,9 @@ pub(super) fn resource_schema(
             ::halogen::schema::Resource {
                 v: ::halogen::schema::Version,
                 slug: resource.labels.slug.clone(),
-                model_label: resource.labels.model_label.clone(),
-                plural_model_label: resource.labels.plural_model_label.clone(),
-                navigation_label: resource.labels.navigation_label.clone(),
+                model_label: resource.labels.model_label.text(),
+                plural_model_label: resource.labels.plural_model_label.text(),
+                navigation_label: resource.labels.navigation_label.text(),
                 record_route_key_name: <ResourceModel as ::laravel::model::Model>::META.route_key.into(),
                 record_title_attribute: #record_title_attribute,
                 form: resource.form.to_schema(),

@@ -2,9 +2,9 @@
 //! its title, so each rename moves the post to a new link, and the plugin keeps the old one as a
 //! [`Redirect`] to the new, which the website answers with. Editors manage the redirects, add their
 //! own and check where a reader's link leads. A writer reads, under the heading of the post they
-//! edit, that a rename keeps the old link working, and an editor reads at the end of the sidebar's
-//! navigation how many redirects lead to a post that no longer exists, with the list of them to
-//! download.
+//! edit, that a rename keeps the old link working, with the post's own old links, and an editor reads
+//! at the end of the sidebar's navigation how many redirects lead to a post that no longer exists,
+//! with the list of them to download.
 //!
 //! The plugin knows nothing of the application's models. The application implements
 //! [`RedirectsUser`] for its user, which says who keeps and who reads the links, and [`PostLinks`]
@@ -32,8 +32,8 @@ use std::marker::PhantomData;
 use halogen::events::{RecordCreated, RecordDeleted, RecordUpdated};
 use halogen::schema::PageComponent;
 use halogen::{
-    AnyPanel, AssetModule, CustomElements, HasLabel, HookComponent, Icon, NavigationItem, Panel, PanelId, PanelUser,
-    Plugin, RenderHook, Resource,
+    AnyPanel, AssetModule, CustomElements, HasLabel, HookComponent, HookPage, Icon, NavigationItem, Panel, PanelId,
+    PanelUser, Plugin, RenderHook, Resource,
 };
 use laravel::config::{Config, Env, Section};
 use laravel::container::Registrar;
@@ -42,6 +42,7 @@ use laravel::event::Event;
 use laravel::model::{create, update};
 use laravel::str::Str;
 use serde::Serialize;
+use serde_json::Value;
 
 pub use self::broken_links::{BrokenLinksNotice, BrokenLinksNoticeProps, broken_links, download};
 pub use self::model::{Redirect, RedirectFactory, RedirectPolicy, RedirectStatus};
@@ -60,7 +61,7 @@ pub trait RedirectsUser: PanelUser {
 
 /// The application's resource of the website's posts, which the website serves at the plugin's
 /// post path, each at the slug of one of its fields: the plugin keeps a post's old link when a save
-/// of the resource changes that field, and shows its banner on the resource's edit page. The
+/// of the resource changes that field, and lists them in its banner on the post's edit page. The
 /// application implements it for its resource, as `impl PostLinks for PostResource`.
 pub trait PostLinks: Default + Send + Sync + 'static {
     /// The field whose slug ends a post's link, such as `title`.
@@ -142,7 +143,7 @@ where
     }
 
     fn register(&self, panel: Panel<U, P>, config: &RedirectsConfig) -> Panel<U, P> {
-        let property = config.search_console_property.clone();
+        let (property, post_path) = (config.search_console_property.clone(), config.post_path.clone());
         let search_console = NavigationItem::new("Search Console")
             .url_with(move |_| {
                 Ok(format!(
@@ -165,14 +166,12 @@ where
             })
             .navigation_item(search_console)
             .render_hook_with::<RedirectsNotice>(RenderHook::PageHeaderHeadingAfter, |hook| {
-                hook.props(RedirectsNoticeProps {
-                    post_path: config.post_path.clone(),
-                })
-                .resource::<R>()
-                .pages([PageComponent::ResourcesEdit])
+                hook.props_with(move |_writer, page| notice(post_path.clone(), page))
+                    .resource::<R>()
+                    .pages([PageComponent::ResourcesEdit])
             })
             .render_hook_with::<BrokenLinksNotice>(RenderHook::SidebarNavEnd, |hook| {
-                hook.props_with(|_editor| broken_links::notice::<U, R>())
+                hook.props_with(|_editor, _page| broken_links::notice::<U, R>())
                     .visible_for(RedirectPolicy::create::<U>)
             })
             .authenticated_routes(|route| {
@@ -215,11 +214,29 @@ where
 pub struct RedirectsNoticeProps {
     /// Where the website serves a post, before its slug.
     pub post_path: String,
+    /// The old links of the post whose edit page it heads, oldest first, which still lead to it.
+    pub old_links: Vec<String>,
 }
 
-/// The banner under the heading of a post's edit page that a renamed post keeps its old link, which
-/// tells a writer that a better title breaks no link.
+/// The banner under the heading of a post's edit page that a renamed post keeps its old link, with
+/// the old links that the post kept, which tells a writer that a better title breaks no link.
 pub struct RedirectsNotice;
+
+/// The banner's props on `page`, a post's edit page, which each visit computes: the old links that
+/// the post kept, read once the page read the post under its policy.
+async fn notice(post_path: String, page: HookPage) -> laravel::Result<RedirectsNoticeProps> {
+    let old_links = match page.record_key().and_then(Value::as_i64) {
+        Some(post_id) => {
+            Redirect::query()
+                .filter(Redirect::post_id.eq(post_id))
+                .order_by(Redirect::id.asc())
+                .pluck(Redirect::from_path)
+                .await?
+        }
+        None => Vec::new(),
+    };
+    Ok(RedirectsNoticeProps { post_path, old_links })
+}
 
 impl HookComponent for RedirectsNotice {
     const COMPONENT: &'static str = "RedirectsNotice";

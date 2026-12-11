@@ -140,7 +140,9 @@ impl PanelPage for Masthead {
 impl Page for Masthead {
     type Data = ();
 
-    const TITLE: &'static str = "Masthead";
+    fn title() -> halogen::i18n::Label {
+        "Masthead".into()
+    }
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())
@@ -162,7 +164,9 @@ impl PanelPage for RegisterPublication {
 impl Page for RegisterPublication {
     type Data = ();
 
-    const TITLE: &'static str = "Register publication";
+    fn title() -> halogen::i18n::Label {
+        "Register publication".into()
+    }
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())

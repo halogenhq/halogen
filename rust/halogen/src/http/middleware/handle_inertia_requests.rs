@@ -204,13 +204,14 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             .zip(attributes.as_ref())
             .map(|(user, attributes)| panel_user(&self.0, user, attributes))
             .transpose()?;
-        // A hook's props for the user, which a page that shows one of those hooks asks for.
+        // A hook's props for the user on the page, which a page that shows one of those hooks asks for,
+        // once the page's handler has named its resource and record.
         let hook_props = member
             .clone()
             .filter(|_| render_hook::has_lazy_props(&self.0.render_hooks))
             .map(|user| {
-                let hooks = self.0.render_hooks.clone();
-                inertia::optional(async move || render_hook::props(&hooks, &user).await)
+                let (hooks, slugs) = (self.0.render_hooks.clone(), self.0.resource_slugs.clone());
+                inertia::optional(async move || render_hook::props(&hooks, &slugs, &user).await)
             });
         // A notification broadcast to the user reloads their unread count, and shows as a toast.
         let live_count = match (&member, &panel_user) {

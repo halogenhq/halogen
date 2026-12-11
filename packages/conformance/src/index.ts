@@ -17,6 +17,7 @@ export type {
     FormScene,
     InfolistScene,
     ListScene,
+    MenuScene,
     Mount,
     NotificationScene,
     RenderHookScene,

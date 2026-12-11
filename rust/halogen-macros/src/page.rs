@@ -25,8 +25,9 @@ struct Args {
     /// The resource whose records a record page shows, which `record` marks.
     resource: Option<Path>,
     slug: Option<LitStr>,
-    title: Option<LitStr>,
-    navigation_label: Option<LitStr>,
+    /// Words or a catalog's key, as `navigation_label`.
+    title: Option<Expr>,
+    navigation_label: Option<Expr>,
     /// An `Icon`, such as `Icon::Settings`.
     navigation_icon: Option<Expr>,
     /// A value of the host's type of groups, such as `Desk::Newsroom`.
@@ -51,7 +52,8 @@ impl Args {
         let (mut max_content_width, mut resource, mut record, mut cluster) = (None, None, false, None);
         let mut discussions = false;
         let mut requires_tenant_subscription = None;
-        let mut strings: [(&str, Option<LitStr>); 3] = [("slug", None), ("title", None), ("navigation_label", None)];
+        let mut slug: Option<LitStr> = None;
+        let mut labels: [(&str, Option<Expr>); 2] = [("title", None), ("navigation_label", None)];
         let parser = syn::meta::parser(|meta: ParseNestedMeta| {
             fn set<T: syn::parse::Parse>(slot: &mut Option<T>, meta: &ParseNestedMeta) -> syn::Result<()> {
                 if slot.is_some() {
@@ -113,7 +115,10 @@ impl Args {
                 return set::<LitBool>(&mut navigation, &meta)
                     .map_err(|_| meta.error("`navigation` takes `true` or `false`"));
             }
-            for (name, slot) in &mut strings {
+            if meta.path.is_ident("slug") {
+                return set(&mut slug, &meta);
+            }
+            for (name, slot) in &mut labels {
                 if meta.path.is_ident(name) {
                     return set(slot, &meta);
                 }
@@ -125,7 +130,7 @@ impl Args {
             ))
         });
         parser.parse2(tokens)?;
-        let [slug, title, navigation_label] = strings.map(|(_, value)| value);
+        let [title, navigation_label] = labels.map(|(_, value)| value);
         if let Some(slug) = slug.as_ref().filter(|slug| !names::is_kebab(&slug.value())) {
             return Err(syn::Error::new_spanned(
                 slug,
@@ -260,14 +265,22 @@ fn impls(args: &Args, block: &ItemImpl, page: &syn::Ident, user: &Path) -> syn::
         Some(slug) => slug.clone(),
         None => derived_id(page, "halogen::page", "slug", base)?,
     };
-    let title = args
-        .title
-        .clone()
-        .unwrap_or_else(|| LitStr::new(&names::headline(base), page.span()));
-    let navigation_label = args
-        .navigation_label
-        .as_ref()
-        .map(|label| quote!(const NAVIGATION_LABEL: &'static str = #label;));
+    let title = match &args.title {
+        Some(title) => title.to_token_stream(),
+        None => LitStr::new(&names::headline(base), page.span()).to_token_stream(),
+    };
+    let title = quote! {
+        fn title() -> ::halogen::i18n::Label {
+            ::core::convert::Into::into(#title)
+        }
+    };
+    let navigation_label = args.navigation_label.as_ref().map(|label| {
+        quote! {
+            fn navigation_label() -> ::halogen::i18n::Label {
+                ::core::convert::Into::into(#label)
+            }
+        }
+    });
     let navigation_icon = args.navigation_icon.as_ref().map(|icon| {
         quote_spanned!(icon.span()=>
             const NAVIGATION_ICON: ::core::option::Option<::halogen::Icon> = ::core::option::Option::Some(#icon);
@@ -344,7 +357,7 @@ fn impls(args: &Args, block: &ItemImpl, page: &syn::Ident, user: &Path) -> syn::
                 }
             }
         });
-        let title_fn = function("title").map(|function| {
+        let title_fn = function("heading").map(|function| {
             let ident = &function.sig.ident;
             quote! {
                 fn #ident(user: &#user, record: &#model, data: &Self::Data) -> ::std::string::String {
@@ -376,7 +389,7 @@ fn impls(args: &Args, block: &ItemImpl, page: &syn::Ident, user: &Path) -> syn::
                 type Data = #data;
 
                 const SLUG: &'static str = #slug;
-                const TITLE: &'static str = #title;
+                #title
                 #navigation_label
                 #navigation_icon
                 #max_content_width
@@ -475,7 +488,7 @@ fn impls(args: &Args, block: &ItemImpl, page: &syn::Ident, user: &Path) -> syn::
             }
         })
     };
-    let title_fn = heading("title", quote!(::std::string::String));
+    let title_fn = heading("heading", quote!(::std::string::String));
     let subheading = heading("subheading", quote!(::core::option::Option<::std::string::String>));
     let submit_label = heading("submit_label", quote!(::core::option::Option<::std::string::String>));
     let widgets = ["header_widgets", "footer_widgets"].map(|name| {
@@ -559,7 +572,7 @@ fn impls(args: &Args, block: &ItemImpl, page: &syn::Ident, user: &Path) -> syn::
         impl ::halogen::Page for #page {
             type Data = #data;
 
-            const TITLE: &'static str = #title;
+            #title
             const SHOULD_REGISTER_NAVIGATION: bool = #should_register_navigation;
             #navigation_label
             #navigation_icon
@@ -710,7 +723,7 @@ mod tests {
             "{tokens}"
         );
         assert!(tokens.contains("fn subheading"), "{tokens}");
-        assert!(!tokens.contains("fn title"), "{tokens}");
+        assert!(!tokens.contains("fn heading"), "{tokens}");
         assert!(
             tokens.contains(":: core :: option :: Option :: Some (SettingsPage :: table ())"),
             "{tokens}"

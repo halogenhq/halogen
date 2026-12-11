@@ -281,13 +281,15 @@ async fn the_portal_shows_writers_the_months_meetups_alone(app: Application) -> 
         json!({ "label": "1", "tooltip": "Gặp mặt tuần này" }),
     );
 
-    // The posts that are out and the meetups' pages are the staff's, in `/admin`.
+    // The portal's title for it, from its catalog. The posts that are out and the meetups' pages are the staff's, in
+    // `/admin`.
     let page = app
         .get("/write/forge/calendar")
         .acting_as(&writer)
         .await
         .assert_ok()
         .assert_halogen();
+    page.equals("title", "Lịch gặp mặt");
     page.component("Calendar").equals("props.moveUrl", Value::Null);
     let shown: Vec<_> = events(&page)
         .iter()

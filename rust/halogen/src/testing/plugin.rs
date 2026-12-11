@@ -177,7 +177,9 @@ mod tests {
     impl<U: Authenticatable + Serialize> Page for Masthead<U> {
         type Data = ();
 
-        const TITLE: &'static str = "Masthead";
+        fn title() -> crate::i18n::Label {
+            "Masthead".into()
+        }
 
         async fn authorize(_user: &U) -> laravel::Result<Access> {
             Ok(Access::allow())
@@ -224,7 +226,9 @@ mod tests {
     impl Page for Colophon {
         type Data = ();
 
-        const TITLE: &'static str = "Colophon";
+        fn title() -> crate::i18n::Label {
+            "Colophon".into()
+        }
 
         async fn authorize(_user: &FixtureUser) -> laravel::Result<Access> {
             Ok(Access::allow())

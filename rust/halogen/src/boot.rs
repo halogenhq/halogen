@@ -183,9 +183,9 @@ impl BootChecks {
         let name = short_name::<P>();
         self.slugs.push((self.owner(name), P::SLUG.to_owned()));
         self.renders(name.to_owned(), P::COMPONENT.to_owned(), true);
-        if is_blank(P::TITLE) {
+        if is_blank(&P::title().text()) {
             self.problems
-                .push(format!("{name} has an empty title: give it a `TITLE`"));
+                .push(format!("{name} has an empty title: give it a `title`"));
         }
         let actions = page.header_actions_schema();
         let mut unlabeled = Vec::new();

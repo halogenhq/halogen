@@ -469,7 +469,7 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
         // The home dashboard is the panel's own Dashboard item.
         let shown = D::SHOULD_REGISTER_NAVIGATION && !Self::is_home();
         shown.then_some(Navigation {
-            label: D::NAVIGATION_LABEL.or(D::TITLE).unwrap_or_default(),
+            label: D::NAVIGATION_LABEL.or(D::TITLE).unwrap_or_default().into(),
             icon: D::NAVIGATION_ICON,
             group: D::NAVIGATION_GROUP,
             sort: D::NAVIGATION_SORT,

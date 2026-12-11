@@ -47,7 +47,7 @@ async fn tenant_menu<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Re
             return Ok(None);
         }
         Ok::<_, laravel::Error>(Some(schema::MenuItem {
-            label: tenant_page.label.to_owned(),
+            label: (tenant_page.label)().text(),
             url: Some(match outside_tenant {
                 true => panel.root_url(&format!("/{}", page.slug())),
                 false => panel.url(&format!("/{}", page.slug())),

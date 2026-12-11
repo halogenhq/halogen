@@ -81,6 +81,39 @@ pub enum RenderHook {
     RelationManagerBefore,
     /// Below the relation managers.
     RelationManagerAfter,
+    /// The start of a table's toolbar, before its search.
+    TableToolbarStart,
+    /// The end of a table's toolbar, after its Filters and View buttons.
+    TableToolbarEnd,
+    /// The end of a table's empty state, below its heading, its description and its actions, such as a
+    /// link to import records.
+    TableEmptyStateEnd,
+    /// Before each row's actions, once per row: the component receives the row's record's route key as
+    /// `recordKey` beside its props.
+    TableRecordActionsBefore,
+    /// After each row's actions, once per row, with the row's record's route key as `recordKey`.
+    TableRecordActionsAfter,
+    /// The start of the form of a resource's create or edit page or of a schema page, above its fields.
+    FormStart,
+    /// The end of the form, below its fields and above its buttons.
+    FormEnd,
+    /// Above an action modal's content and form, below its heading.
+    ActionModalContentBefore,
+    /// Below an action modal's form, above its buttons.
+    ActionModalContentAfter,
+    /// The start of a table widget, above its heading and its table.
+    TableWidgetStart,
+    /// The end of a table widget, below its table.
+    TableWidgetEnd,
+    /// Inside the user menu, above its items, as a group of the menu of its own.
+    UserMenuItemsBefore,
+    /// Inside the user menu, below its items and above its appearance and language choices, as a group
+    /// of the menu of its own.
+    UserMenuItemsAfter,
+    /// Inside the tenant menu, above its tenants.
+    TenantMenuItemsBefore,
+    /// Inside the tenant menu, below its items and above the registration of a tenant.
+    TenantMenuItemsAfter,
 }
 
 /// A component that a [`RenderHook`] renders, by the name its asset module registers it under, and
@@ -96,7 +129,7 @@ pub struct RenderHookComponent {
     /// computes, which `propsKey` names.
     pub props: Value,
     /// The key of the component's props in the optional shared prop `renderHookProps`, which the
-    /// page asks for once the component shows, when each visit computes them for the user.
+    /// page asks for once the component shows, when each visit computes them for the user on the page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub props_key: Option<String>,
     /// The slugs of the resources on whose pages it renders, or every page's when empty.

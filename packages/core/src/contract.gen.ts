@@ -12065,7 +12065,22 @@ export type RenderHook =
     | 'listRecordsTableBefore'
     | 'listRecordsTableAfter'
     | 'relationManagerBefore'
-    | 'relationManagerAfter';
+    | 'relationManagerAfter'
+    | 'tableToolbarStart'
+    | 'tableToolbarEnd'
+    | 'tableEmptyStateEnd'
+    | 'tableRecordActionsBefore'
+    | 'tableRecordActionsAfter'
+    | 'formStart'
+    | 'formEnd'
+    | 'actionModalContentBefore'
+    | 'actionModalContentAfter'
+    | 'tableWidgetStart'
+    | 'tableWidgetEnd'
+    | 'userMenuItemsBefore'
+    | 'userMenuItemsAfter'
+    | 'tenantMenuItemsBefore'
+    | 'tenantMenuItemsAfter';
 /**
  * One of Tailwind's breakpoints, a width of the window: the shell alone lays out by it, while what
  * the pages hold follows the width of its own container (see [`ContainerSize`](crate::ContainerSize)).
@@ -12604,7 +12619,7 @@ export interface RenderHookComponent {
     props: unknown;
     /**
      * The key of the component's props in the optional shared prop `renderHookProps`, which the
-     * page asks for once the component shows, when each visit computes them for the user.
+     * page asks for once the component shows, when each visit computes them for the user on the page.
      */
     propsKey?: string;
     /**
@@ -12787,8 +12802,9 @@ export interface SharedProps {
      */
     queuedRuns?: QueuedRun[] | null;
     /**
-     * The props of the render hooks' components that each visit computes for the user, by their
-     * `propsKey`, once a page that shows one of them asks for them.
+     * The props of the render hooks' components that each visit computes for the user on the page,
+     * with its resource and its record, by their `propsKey`, once a page that shows one of them asks
+     * for them. A component scoped to resources has props on those resources' pages alone.
      */
     renderHookProps?: {
         [k: string]: unknown;

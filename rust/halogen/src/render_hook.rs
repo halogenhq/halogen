@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use laravel::auth::{Ability, Authenticatable};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::resource::{BoxAbility, BoxFuture};
@@ -41,8 +41,66 @@ pub trait HookComponent: 'static {
     type Props: Serialize;
 }
 
-/// The props that a hook's component receives for a user, which each visit computes.
-type BoxHookProps<U> = Arc<dyn Fn(U) -> BoxFuture<'static, Value> + Send + Sync>;
+/// The page that a hook's component renders on, which [`HookRegistration::props_with`] receives with
+/// the user: the slug of the resource whose page it is, and the key of the page's record once the
+/// page read it under the record's policy, as the record's edit, View and related pages and its record
+/// pages do. A page of no resource, such as the dashboard or a custom page, has neither.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct HookPage {
+    resource: Option<String>,
+    record_key: Option<Value>,
+}
+
+impl HookPage {
+    /// The page of the resource whose slug is `resource`, as its list and its create page are.
+    pub fn resource(resource: impl Into<String>) -> Self {
+        Self {
+            resource: Some(resource.into()),
+            record_key: None,
+        }
+    }
+
+    /// The page of the record whose key is `key`, as the write events carry it, such as `42`, of the
+    /// resource whose slug is `resource`.
+    pub fn record(resource: impl Into<String>, key: Value) -> Self {
+        Self {
+            resource: Some(resource.into()),
+            record_key: Some(key),
+        }
+    }
+
+    /// The slug of the resource whose page it is, such as `posts`.
+    pub fn resource_slug(&self) -> Option<&str> {
+        self.resource.as_deref()
+    }
+
+    /// The key of the page's record, such as `42`, which the resource's policy let the user see.
+    pub fn record_key(&self) -> Option<&Value> {
+        self.record_key.as_ref()
+    }
+}
+
+/// The key under which a resource's page keeps its [`HookPage`] in the request's hidden context, which
+/// the hooks' props read once the page has rendered.
+const PAGE: &str = "halogen.render_hook_page";
+
+/// Records `page` as the request's page, which the hooks' props computed for the request receive. A
+/// resource's page calls it once it has read its record under the record's policy.
+pub(crate) fn enter(page: HookPage) {
+    if laravel::context::Context::current().is_some() {
+        laravel::context::add_hidden(PAGE, page);
+    }
+}
+
+/// The request's page, as a resource's page recorded it, or a page of no resource.
+fn current_page() -> HookPage {
+    laravel::context::Context::current()
+        .and_then(|_| laravel::context::get_hidden(PAGE))
+        .unwrap_or_default()
+}
+
+/// The props that a hook's component receives for a user on a page, which each visit computes.
+type BoxHookProps<U> = Arc<dyn Fn(U, HookPage) -> BoxFuture<'static, Value> + Send + Sync>;
 
 /// A component that the panel renders in a hook, with what decides who sees it and on which pages.
 pub(crate) struct RegisteredHook<U> {
@@ -124,25 +182,30 @@ impl<U: Send + Sync + 'static, C: HookComponent> HookRegistration<U, C> {
         self
     }
 
-    /// The props that the component receives for the logged-in user, which each visit computes once
-    /// a page that shows the component asks for them, such as a count of the user's records:
+    /// The props that the component receives for the logged-in user on the page it renders on, which
+    /// each visit computes once a page that shows the component asks for them, such as a count of the
+    /// user's records, or the redirects of the post whose edit page it heads:
     ///
     /// ```ignore
-    /// .props_with(|user: User| async move {
-    ///     Ok(BrokenLinksProps { count: broken_links(&user).await? })
+    /// .props_with(|_user: User, page: HookPage| async move {
+    ///     let post = page.record_key().and_then(Value::as_i64);
+    ///     Ok(OldLinksProps { links: old_links(post).await? })
     /// })
     /// ```
     ///
-    /// Guests never see a component whose props come from the user.
+    /// The [`HookPage`] names the resource whose page it is and, on a record's page, the record's key,
+    /// once the page read the record under its policy. A component scoped to resources with
+    /// [`resource`](Self::resource) has its props computed on those resources' pages alone. Guests never
+    /// see a component whose props come from the user.
     pub fn props_with<F, Fut>(mut self, props: F) -> Self
     where
-        F: Fn(U) -> Fut + Send + Sync + 'static,
+        F: Fn(U, HookPage) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = laravel::Result<C::Props>> + Send + 'static,
     {
         let props = Arc::new(props);
-        self.hook.props_with = Some(Arc::new(move |user| {
+        self.hook.props_with = Some(Arc::new(move |user, page| {
             let props = Arc::clone(&props);
-            Box::pin(async move { Ok(serde_json::to_value(props(user).await?)?) })
+            Box::pin(async move { Ok(serde_json::to_value(props(user, page).await?)?) })
         }));
         self.hook.item.props = Value::Null;
         self.has_props = true;
@@ -259,22 +322,43 @@ pub(crate) async fn visible<U: Send + Sync + 'static>(
     Ok(shown)
 }
 
-/// The props of the components of the panel's hooks that `user` sees and that each visit computes,
-/// by their keys.
+/// The props of the components of the panel's hooks that `user` sees on the request's page and that
+/// each visit computes, by their keys, with `slugs`, the slugs of the panel's resources by type.
 pub(crate) async fn props<U: Clone + Send + Sync + 'static>(
     hooks: &[RegisteredHook<U>],
+    slugs: &BTreeMap<TypeId, String>,
     user: &U,
+) -> laravel::Result<BTreeMap<String, Value>> {
+    props_on(hooks, slugs, user, &current_page()).await
+}
+
+/// The props of the hooks that `user` sees on `page`, as [`props`] computes them.
+async fn props_on<U: Clone + Send + Sync + 'static>(
+    hooks: &[RegisteredHook<U>],
+    slugs: &BTreeMap<TypeId, String>,
+    user: &U,
+    page: &HookPage,
 ) -> laravel::Result<BTreeMap<String, Value>> {
     let mut props = BTreeMap::new();
     for hook in hooks {
         let (Some(key), Some(compute)) = (&hook.item.props_key, &hook.props_with) else {
             continue;
         };
-        if is_shown(hook, Some(user)).await? {
-            props.insert(key.clone(), compute(user.clone()).await?);
+        if renders_on(hook, slugs, page) && is_shown(hook, Some(user)).await? {
+            props.insert(key.clone(), compute(user.clone(), page.clone()).await?);
         }
     }
     Ok(props)
+}
+
+/// Whether `hook` renders on `page`: one scoped to resources on those resources' pages alone.
+fn renders_on<U>(hook: &RegisteredHook<U>, slugs: &BTreeMap<TypeId, String>, page: &HookPage) -> bool {
+    hook.resources.is_empty()
+        || page.resource_slug().is_some_and(|slug| {
+            hook.resources
+                .iter()
+                .any(|resource| slugs.get(resource).is_some_and(|scoped| scoped == slug))
+        })
 }
 
 /// Whether any of the hooks computes its props on each visit, which the page then asks for.
@@ -390,15 +474,35 @@ mod tests {
     fn props_computed_per_visit_are_keyed_and_hidden_from_guests() {
         let mut lazy = hook(RenderHook::SidebarNavEnd);
         lazy.item.props_key = Some("0".into());
-        lazy.props_with = Some(Arc::new(|()| Box::pin(async { Ok(json!({ "count": 3 })) })));
+        lazy.props_with = Some(Arc::new(|(), _| Box::pin(async { Ok(json!({ "count": 3 })) })));
         let hooks = [lazy, hook(RenderHook::BodyEnd)];
         assert!(has_lazy_props(&hooks));
+        let slugs = BTreeMap::new();
         assert_eq!(
-            block_on(props(&hooks, &())).unwrap(),
+            block_on(props_on(&hooks, &slugs, &(), &HookPage::default())).unwrap(),
             BTreeMap::from([("0".to_owned(), json!({ "count": 3 }))])
         );
-        let slugs = BTreeMap::new();
         assert_eq!(block_on(visible(&hooks, &slugs, None)).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn props_computed_per_visit_receive_the_page_of_their_resources_alone() {
+        struct Posts;
+        let mut banner = hook(RenderHook::PageHeaderHeadingAfter);
+        banner.item.props_key = Some("0".into());
+        banner.resources = vec![TypeId::of::<Posts>()];
+        banner.props_with = Some(Arc::new(|(), page: HookPage| {
+            Box::pin(async move { Ok(json!({ "post": page.record_key() })) })
+        }));
+        let hooks = [banner];
+        let slugs = BTreeMap::from([(TypeId::of::<Posts>(), "posts".to_owned())]);
+        let props_on_page = |page: HookPage| block_on(props_on(&hooks, &slugs, &(), &page)).unwrap();
+        assert_eq!(
+            props_on_page(HookPage::record("posts", json!(42))),
+            BTreeMap::from([("0".to_owned(), json!({ "post": 42 }))])
+        );
+        assert_eq!(props_on_page(HookPage::record("tags", json!(42))), BTreeMap::new());
+        assert_eq!(props_on_page(HookPage::default()), BTreeMap::new());
     }
 
     #[test]

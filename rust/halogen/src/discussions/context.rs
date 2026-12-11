@@ -155,7 +155,7 @@ async fn page_under<U: PanelUser>(
         context_type: slug.to_owned(),
         title: page
             .navigation()
-            .map_or_else(|| slug.to_owned(), |navigation| navigation.label.to_owned()),
+            .map_or_else(|| slug.to_owned(), |navigation| navigation.label.text()),
         path: format!("/{slug}"),
         url: panel.url(&format!("/{slug}/discussion")),
         channel: Some(broadcast::resource_channel(

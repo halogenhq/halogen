@@ -266,7 +266,9 @@ impl PanelPage for Masthead {
 impl Page for Masthead {
     type Data = ();
 
-    const TITLE: &'static str = "Masthead";
+    fn title() -> halogen::i18n::Label {
+        "Masthead".into()
+    }
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())
@@ -288,7 +290,9 @@ impl PanelPage for StyleGuide {
 impl Page for StyleGuide {
     type Data = ();
 
-    const TITLE: &'static str = "Style guide";
+    fn title() -> halogen::i18n::Label {
+        "Style guide".into()
+    }
     const REQUIRES_TENANT_SUBSCRIPTION: Option<bool> = Some(false);
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {

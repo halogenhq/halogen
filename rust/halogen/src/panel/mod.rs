@@ -311,7 +311,7 @@ impl<U> Default for GlobalSearchOptions<U> {
 #[derive(Clone, Copy)]
 pub(crate) struct Profile {
     pub(crate) page: TypeId,
-    pub(crate) label: &'static str,
+    pub(crate) label: fn() -> crate::i18n::Label,
     pub(crate) icon: Icon,
 }
 

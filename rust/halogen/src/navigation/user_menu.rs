@@ -263,7 +263,7 @@ pub(crate) async fn user_menu<U: PanelUser>(
         && page.can_access(user).await?
     {
         let item = schema::MenuItem {
-            label: profile.label.to_owned(),
+            label: (profile.label)().text(),
             url: Some(format!("{}/{}", panel.base_path(), page.slug())),
             icon: Some(profile.icon),
             ..schema::MenuItem::default()

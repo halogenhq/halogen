@@ -94,7 +94,7 @@ pub use panel::{
 pub use panel_id::{Admin, PanelId, is_panel};
 pub use plugin::{AssetModule, ModuleTarget, Plugin, plugin};
 pub use render_hook::RenderHook;
-pub use render_hook::{HookComponent, HookRegistration};
+pub use render_hook::{HookComponent, HookPage, HookRegistration};
 pub use renderer::Renderer;
 pub use resource::{
     ColumnValues, CreateWrite, DeleteWrite, HeadingPage, ModelResource, PanelColumn, ParentRecord, RecordAbility,

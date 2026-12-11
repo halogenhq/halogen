@@ -108,7 +108,7 @@ Without `authorize_submit`, admitted users may submit. Without `submit`, the pag
 | `mount` | Load initial input | Field defaults |
 | `submit` | Save validated input | Read-only |
 | `authorize_submit` | Authorize the write | Page admission |
-| `title`, `subheading`, `submit_label` | Resolve heading and button text | Declared title, no subheading, **Save changes** |
+| `heading`, `subheading`, `submit_label` | Resolve heading and button text | The title, no subheading, **Save changes** |
 | `header_actions` | Declare typed commands | None |
 | `header_widgets`, `footer_widgets` | Place widgets | None |
 | `table` | Place a table below the form | None |
@@ -261,7 +261,7 @@ Callbacks receive the user and optional mounted input:
 #         })
 #     }
 #
-fn title(_user: &User, settings: Option<&StoreSettings>) -> String {
+fn heading(_user: &User, settings: Option<&StoreSettings>) -> String {
     match settings {
         Some(settings) => format!("{} settings", settings.store_name),
         None => "Settings".to_owned(),
@@ -279,11 +279,13 @@ fn submit_label(_user: &User, _settings: Option<&StoreSettings>) -> Option<Strin
 # fn main() {}
 ```
 
-Changing the heading doesn't rename navigation. The macro's `navigation_label` controls that item. A wizard may supply its own final submit label.
+`heading` replaces the title on the page and in the browser tab for that user, and doesn't rename the sidebar item: the macro's `navigation_label` controls that item. A wizard may supply its own final submit label.
 
 ## Place and generate the page
 
-The macro requires `policy`; `user` defaults to `crate::models::User`. Its `slug`, `title`, navigation label, icon, group, sort and parent options configure its location. `navigation = false` keeps routes without an item. `cluster`, `max_content_width`, `discussions` and `requires_tenant_subscription` connect the corresponding panel features.
+The macro requires `policy`; `user` defaults to `crate::models::User`. Its `slug`, `title`, navigation label, icon, group, sort and parent options configure its location. `title` and `navigation_label` take words or a key of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog), as `title = ShopText::StoreSettings`, which resolves in the request's locale. `navigation = false` keeps routes without an item. `cluster`, `max_content_width`, `discussions` and `requires_tenant_subscription` connect the corresponding panel features.
+
+`page_with` shows the page differently in one panel: its `PageOptions` set the slug, the title, the navigation label, group and sort, and the badge there. A title that a panel sets replaces the page's heading for every user of that panel.
 
 ```sh
 laravel make:halogen-page Settings --form

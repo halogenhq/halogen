@@ -1,7 +1,7 @@
 use std::future::Future;
 
 use halogen::custom::{CustomPage, PageHandler, PageHandlers};
-use halogen::i18n::timezone;
+use halogen::i18n::{Label, timezone};
 use halogen::{Badge, HasLabel, Icon, ResourcePage, Width};
 use laravel::auth::{Ability, Access};
 use laravel::http::Query;
@@ -87,12 +87,15 @@ impl CustomPage for CalendarPage {
 
     const COMPONENT: &'static str = "Calendar";
     const SLUG: &'static str = "calendar";
-    const TITLE: &'static str = "Calendar";
     const NAVIGATION_ICON: Option<Icon> = Some(Icon::Calendar);
     const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = Some(&Desk::Events);
     const NAVIGATION_SORT: Option<i32> = Some(3);
     // A month grid reads better the wider it is.
     const MAX_CONTENT_WIDTH: Option<Width> = Some(Width::Full);
+
+    fn title() -> Label {
+        "Calendar".into()
+    }
 
     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
         Ability::check(AdminPolicy::view_panel, Some(user), ())
@@ -183,7 +186,7 @@ impl CustomPage for CalendarPage {
 impl CalendarPage {
     /// The badge of the meetups of the next seven days, with `tooltip`, which each panel words in its
     /// own language.
-    pub async fn week_badge(tooltip: &'static str) -> laravel::Result<Option<Badge>> {
+    pub async fn week_badge(tooltip: impl Into<Label>) -> laravel::Result<Option<Badge>> {
         let zone = timezone();
         let today = today(&zone);
         let from = start(today, &zone)?;

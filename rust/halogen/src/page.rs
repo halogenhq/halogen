@@ -22,6 +22,7 @@ use crate::form::{
 use crate::http::PanelUser;
 use crate::http::handlers::{form_action_runs, page_action_runs, pages};
 use crate::http::precognition::{HandlePrecognitiveRequests, Precognition};
+use crate::i18n::Label;
 use crate::navigation::Badge;
 use crate::options::HasLabel;
 use crate::panel::AnyPanel;
@@ -85,11 +86,14 @@ pub trait Page: PanelPage {
     /// fields.
     type Data: Input;
 
-    /// The page's heading and the title of its browser tab.
-    const TITLE: &'static str;
+    /// The page's heading and the title of its browser tab: words, or a key of a
+    /// [`Catalog`](crate::i18n::Catalog), which resolves in the request's locale.
+    fn title() -> Label;
 
     /// The label of its sidebar item, its title unless set.
-    const NAVIGATION_LABEL: &'static str = Self::TITLE;
+    fn navigation_label() -> Label {
+        Self::title()
+    }
 
     /// The icon of its sidebar item, if any.
     const NAVIGATION_ICON: Option<Icon> = None;
@@ -188,10 +192,10 @@ pub trait Page: PanelPage {
     }
 
     /// The page's heading and the title of its browser tab for `user`, with the data that `mount`
-    /// gave, when it gave some: its [`TITLE`](Self::TITLE) by default.
-    fn title(user: &Self::User, data: Option<&Self::Data>) -> String {
+    /// gave, when it gave some: its [`title`](Self::title) by default.
+    fn heading(user: &Self::User, data: Option<&Self::Data>) -> String {
         let _ = (user, data);
-        Self::TITLE.to_owned()
+        Self::title().text()
     }
 
     /// The line under the page's heading for `user`, with the data that `mount` gave: none by default.
@@ -409,9 +413,9 @@ impl<U: PanelUser, S: TableSource<U>> SourceTable<U> for Sourced<U, S> {
             let resource = schema::Resource {
                 v: Version,
                 slug: slug.to_owned(),
-                model_label: labels.model_label,
-                plural_model_label: labels.plural_model_label,
-                navigation_label: labels.navigation_label,
+                model_label: labels.model_label.text(),
+                plural_model_label: labels.plural_model_label.text(),
+                navigation_label: labels.navigation_label.text(),
                 record_route_key_name: <S::Row as Row>::KEY.to_owned(),
                 table,
                 ..schema::Resource::default()
@@ -504,7 +508,7 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
 
 /// What the sidebar shows of a page.
 pub(crate) struct Navigation {
-    pub label: &'static str,
+    pub label: Label,
     pub icon: Option<Icon>,
     pub group: Option<&'static (dyn HasLabel + Sync)>,
     pub sort: Option<i32>,
@@ -528,7 +532,8 @@ pub(crate) type BoxBadge<U> = Arc<dyn for<'a> Fn(&'a U) -> BoxFuture<'a, Option<
 /// [`Panel::custom_page_with`]: crate::Panel::custom_page_with
 pub struct PageOptions<U> {
     slug: Option<String>,
-    label: Option<&'static str>,
+    title: Option<Label>,
+    label: Option<Label>,
     /// The group in place of the page's, `Some(None)` for none.
     group: Option<Option<&'static (dyn HasLabel + Sync)>>,
     sort: Option<i32>,
@@ -540,6 +545,7 @@ impl<U> std::fmt::Debug for PageOptions<U> {
         formatter
             .debug_struct("PageOptions")
             .field("slug", &self.slug)
+            .field("title", &self.title)
             .field("label", &self.label)
             .finish_non_exhaustive()
     }
@@ -549,6 +555,7 @@ impl<U> PageOptions<U> {
     pub(crate) fn new() -> Self {
         Self {
             slug: None,
+            title: None,
             label: None,
             group: None,
             sort: None,
@@ -562,9 +569,17 @@ impl<U> PageOptions<U> {
         self
     }
 
-    /// The label of its sidebar item in this panel.
-    pub fn navigation_label(mut self, label: &'static str) -> Self {
-        self.label = Some(label);
+    /// The page's heading and the title of its browser tab in this panel, in place of its own and
+    /// of its heading for the user: words, or a key of a [`Catalog`](crate::i18n::Catalog).
+    pub fn title(mut self, title: impl Into<Label>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// The label of its sidebar item in this panel: words, or a key of a
+    /// [`Catalog`](crate::i18n::Catalog).
+    pub fn navigation_label(mut self, label: impl Into<Label>) -> Self {
+        self.label = Some(label.into());
         self
     }
 
@@ -606,10 +621,15 @@ impl<U> PageOptions<U> {
         cluster.map_or_else(|| slug.to_owned(), |cluster| cluster.path(slug))
     }
 
+    /// The options' title, or else the page's `title`.
+    pub(crate) fn title_or(&self, title: fn() -> Label) -> Label {
+        self.title.clone().unwrap_or_else(title)
+    }
+
     /// `navigation`, with the options' label, group and sort in place of the page's.
     pub(crate) fn navigation(&self, navigation: Navigation) -> Navigation {
         Navigation {
-            label: self.label.unwrap_or(navigation.label),
+            label: self.label.clone().unwrap_or(navigation.label),
             icon: navigation.icon,
             group: self.group.unwrap_or(navigation.group),
             sort: self.sort.or(navigation.sort),
@@ -637,6 +657,15 @@ pub(crate) struct Registered<P: Page> {
 }
 
 impl<P: Page> Registered<P> {
+    /// The page's heading for `user`, with the data that `mount` gave: the panel's title for it, or
+    /// else the page's heading.
+    pub(crate) fn heading(&self, user: &P::User, data: Option<&P::Data>) -> String {
+        self.options
+            .title
+            .as_ref()
+            .map_or_else(|| P::heading(user, data), Label::text)
+    }
+
     /// Builds the page's form for the panel `I`, which shows it as `options` say.
     pub(crate) fn new<I: PanelId>(options: PageOptions<P::User>) -> Self {
         Self {
@@ -722,7 +751,7 @@ impl<P: Page> Registered<P> {
         schema::Page {
             v: Version,
             slug: self.path.clone(),
-            title: P::TITLE.into(),
+            title: self.options.title_or(P::title).text(),
             subheading: None,
             form: self.form.to_schema(),
             has_submit: P::HAS_SUBMIT,
@@ -817,7 +846,7 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
     fn navigation(&self) -> Option<Navigation> {
         P::SHOULD_REGISTER_NAVIGATION.then(|| {
             self.options.navigation(Navigation {
-                label: P::NAVIGATION_LABEL,
+                label: P::navigation_label(),
                 icon: P::NAVIGATION_ICON,
                 group: P::NAVIGATION_GROUP,
                 sort: P::NAVIGATION_SORT,
@@ -956,11 +985,14 @@ pub trait RecordPage: Send + Sync + 'static {
     /// The page's path segment under its record, such as `seo-preview`.
     const SLUG: &'static str;
 
-    /// The page's heading.
-    const TITLE: &'static str;
+    /// The page's heading: words, or a key of a [`Catalog`](crate::i18n::Catalog), which resolves in
+    /// the request's locale.
+    fn title() -> Label;
 
     /// The text of the page's item in the record's sub-navigation.
-    const NAVIGATION_LABEL: &'static str = Self::TITLE;
+    fn navigation_label() -> Label {
+        Self::title()
+    }
 
     /// The icon of the page's item in the record's sub-navigation.
     const NAVIGATION_ICON: Option<Icon> = None;
@@ -1007,14 +1039,14 @@ pub trait RecordPage: Send + Sync + 'static {
         <Self::Resource as ModelResource>::check(user, record, RecordAbility::Update)
     }
 
-    /// The page's heading for `user` on `record`: [`TITLE`](Self::TITLE) by default.
-    fn title(
+    /// The page's heading for `user` on `record`: its [`title`](Self::title) by default.
+    fn heading(
         user: &<Self::Resource as ModelResource>::User,
         record: &<Self::Resource as ModelResource>::Model,
         data: &Self::Data,
     ) -> String {
         let _ = (user, record, data);
-        Self::TITLE.to_owned()
+        Self::title().text()
     }
 
     /// Runs `write`, the page's submit, in a database transaction when `enabled`, as
@@ -1083,7 +1115,7 @@ impl<P: RecordPage> RegisteredRecordPage<P> {
 pub(crate) trait AnyRecordPage<U>: Send + Sync {
     fn slug(&self) -> &'static str;
 
-    fn label(&self) -> &'static str;
+    fn label(&self) -> String;
 
     fn icon(&self) -> Option<Icon>;
 
@@ -1132,8 +1164,8 @@ where
         P::SLUG
     }
 
-    fn label(&self) -> &'static str {
-        P::NAVIGATION_LABEL
+    fn label(&self) -> String {
+        P::navigation_label().text()
     }
 
     fn icon(&self) -> Option<Icon> {
@@ -1496,7 +1528,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
                 active == ActivePage::Edit,
             ),
             SubPage::Page(page) => (
-                page.label().to_owned(),
+                page.label(),
                 page.icon(),
                 format!("{base}/{}", page.slug()),
                 can_view && page.allows(user, record).await?,
@@ -1510,7 +1542,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
                         None => false,
                     };
                 (
-                    manager.label().to_owned(),
+                    manager.label(),
                     manager.icon(),
                     format!("{base}/{}", relation_slug(manager.relationship())),
                     allowed,
@@ -1522,7 +1554,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
                     continue;
                 };
                 (
-                    nested.navigation().navigation_label().to_owned(),
+                    nested.navigation().navigation_label(),
                     nested.navigation().navigation_icon(),
                     format!("{base}/{}", nested.identity().slug()),
                     can_view && nested.authorization().can_view_any(Some(user)).await?,
@@ -1588,7 +1620,7 @@ mod tests {
 
     fn group(options: &PageOptions<()>, page: Option<&'static (dyn HasLabel + Sync)>) -> Option<String> {
         let navigation = Navigation {
-            label: "Calendar",
+            label: "Calendar".into(),
             icon: None,
             group: page,
             sort: None,

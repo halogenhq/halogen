@@ -1,7 +1,7 @@
 //! The Stock alerts plugin: the admins, who keep the catalog, read at the end of the sidebar how many
 //! active products run low on stock, and download their list to reorder them.
 
-use halogen::{AnyPanel, AssetModule, CustomElements, HookComponent, Panel, Plugin, RenderHook};
+use halogen::{AnyPanel, AssetModule, CustomElements, HookComponent, HookPage, Panel, Plugin, RenderHook};
 use laravel::auth::Authenticated;
 use laravel::config::Section;
 use laravel::db::Builder;
@@ -48,7 +48,7 @@ impl Plugin<User> for StockAlerts {
         let threshold = config.threshold;
         panel
             .render_hook_with::<StockAlertsNotice>(self.place.unwrap_or(RenderHook::SidebarNavEnd), |hook| {
-                hook.props_with(move |_admin: User| async move {
+                hook.props_with(move |_admin: User, _page: HookPage| async move {
                     Ok(StockAlertsNoticeProps {
                         count: low_on_stock(threshold).count().await?,
                         threshold,

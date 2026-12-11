@@ -174,6 +174,13 @@ pub trait ResourceIdentity<U>: Send + Sync {
         Err(laravel::abort(500))
     }
 
+    /// The key of `record`, a record of the resource's model, as the write events carry it, such as
+    /// `42`. A record of another model is a `500`.
+    fn record_key(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<Value> {
+        let _ = record;
+        Err(laravel::abort(500))
+    }
+
     /// Runs `write` in one database transaction on the model's connection, whose own transactions
     /// inside it, such as an [`update`](ResourceWrites::update)'s, become savepoints: an error that
     /// `write` returns rolls it all back, and one that a write inside it returns rolls back that
@@ -203,7 +210,7 @@ pub trait ResourceIdentity<U>: Send + Sync {
 /// A resource's item in the sidebar and the headings of its pages.
 pub trait ResourceNavigation<U>: Send + Sync {
     /// The label of the resource's sidebar item.
-    fn navigation_label(&self) -> &str;
+    fn navigation_label(&self) -> String;
     /// The icon of the resource's sidebar item, if any.
     fn navigation_icon(&self) -> Option<Icon>;
     /// The label of the sidebar group the resource's item is in, if any.

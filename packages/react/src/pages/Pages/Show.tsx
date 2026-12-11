@@ -92,6 +92,7 @@ export default function Show({
                         <AlertDescription>{page.submitDenial}</AlertDescription>
                     </Alert>
                 )}
+                <RenderHook hook="formStart" />
                 <WizardActions value={{ submit, cancel: null }}>
                     <FormRenderer
                         store={store}
@@ -103,6 +104,7 @@ export default function Show({
                         fillsPage
                     />
                 </WizardActions>
+                <RenderHook hook="formEnd" />
                 {endpoint && !hasWizard(components) && <div className="flex gap-2">{submit()}</div>}
             </FieldGroup>
         </form>

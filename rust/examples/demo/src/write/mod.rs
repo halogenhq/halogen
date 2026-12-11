@@ -73,11 +73,12 @@ pub fn panel() -> Panel<User, Write> {
         .database_transactions()
         .resource::<DraftResource>()
         // The staff's Calendar, in the portal's top bar rather than under the staff's Events desk, with the meetups
-        // that writers pitch around.
+        // that writers pitch around, in the portal's words.
         .custom_page_with::<CalendarPage>(|page| {
-            page.navigation_label("Gặp mặt")
+            page.title(Portal::MeetupCalendar)
+                .navigation_label(Portal::Meetups)
                 .without_navigation_group()
-                .navigation_badge_with(|_| Box::pin(CalendarPage::week_badge("Gặp mặt tuần này")))
+                .navigation_badge_with(|_| Box::pin(CalendarPage::week_badge(Portal::MeetupsThisWeek)))
         })
         .asset_module(AssetModule::new::<React>("/build/halogen-extensions.js").pages([CalendarPage::COMPONENT]))
         .theme("/build/halogen/theme.css")

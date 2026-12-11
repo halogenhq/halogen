@@ -5,6 +5,7 @@ import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { CreateLink } from '@/components/create-link';
 import { HostComponent } from '@/components/host-component';
 import { Icon } from '@/components/icon';
+import { RenderHook } from '@/components/render-hook';
 import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
 
@@ -26,8 +27,8 @@ type Props = {
 
 /**
  * What a list without rows shows: the table's empty state, with its heading, description and icon, the create action
- * and the actions that the table names, or the host's component in their place; or, when a search or filter narrows
- * the list, that nothing matches, with a Reset.
+ * and the actions that the table names, or the host's component in their place, then the `tableEmptyStateEnd` render
+ * hook; or, when a search or filter narrows the list, that nothing matches, with a Reset.
  */
 export function DataTableEmpty({ resource, narrowed, createUrl, headerActions, states, onReset }: Props) {
     const t = useTranslator();
@@ -40,7 +41,12 @@ export function DataTableEmpty({ resource, narrowed, createUrl, headerActions, s
     const component = table.emptyStateComponent;
 
     if (!narrowed && component) {
-        return <HostComponent<RenderHookProps> name={component.component} props={{ props: component.props }} />;
+        return (
+            <>
+                <HostComponent<RenderHookProps> name={component.component} props={{ props: component.props }} />
+                <RenderHook hook="tableEmptyStateEnd" />
+            </>
+        );
     }
 
     return (
@@ -83,6 +89,7 @@ export function DataTableEmpty({ resource, narrowed, createUrl, headerActions, s
                     </div>
                 )
             )}
+            {!narrowed && <RenderHook hook="tableEmptyStateEnd" />}
         </div>
     );
 }

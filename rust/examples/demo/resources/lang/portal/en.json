@@ -2,6 +2,9 @@
     "sign_up.heading": "Write for us",
     "sign_up.notice": "Once you verify your email address, an editor adds you to the publications you write for.",
     "sign_up.byline": "Printed under your articles.",
+    "drafts.post": "post",
+    "drafts.posts": "posts",
+    "drafts.my_posts": "My posts",
     "drafts.title": "Title",
     "drafts.stage": "Stage",
     "drafts.excerpt": "Excerpt",
@@ -9,5 +12,8 @@
     "drafts.updated": "Updated",
     "drafts.submit_for_review": "Send to the editors",
     "drafts.too_many": "You have :count unpublished posts. Finish or delete one before starting another.",
-    "drafts.slug_taken": "Another post already has the address \":slug\". Choose another title."
+    "drafts.slug_taken": "Another post already has the address \":slug\". Choose another title.",
+    "calendar.title": "Meetup calendar",
+    "calendar.meetups": "Meetups",
+    "calendar.this_week": "Meetups this week"
 }

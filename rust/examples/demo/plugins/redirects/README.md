@@ -9,7 +9,7 @@ It is The Forge's plugin, the crate of the demo's workspace that shows how a plu
 - The `Redirect` resource, with its migration, its policy and a column of the post that each kept link belongs to.
 - The Check a link page, which tells where a link leads, pasted whole or as its path.
 - A link to the website's Search Console property, for the editors.
-- A banner under the heading of a post's edit page, which tells the writer that a rename breaks no link.
+- A banner under the heading of a post's edit page, which tells the writer that a rename breaks no link and lists the old links that still lead to that post.
 - The editors' notice at the end of the sidebar's navigation of the redirects that lead nowhere, with their list as a CSV file at `GET {panel}/redirects/broken-links`.
 - The listeners that keep a renamed post's old link, refuse a new post a link that leads elsewhere and forget a deleted post's links, in the save's transaction.
 

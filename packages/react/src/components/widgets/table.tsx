@@ -3,6 +3,7 @@ import { usePage } from '@inertiajs/react';
 import { useMemo } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { DataTable } from '@/components/data-table';
+import { RenderHook } from '@/components/render-hook';
 
 type Props = {
     data: TableWidgetData;
@@ -16,7 +17,8 @@ type Props = {
 /**
  * A table widget: its resource's table under the widget's heading, with the record actions that the widget offers,
  * whose state lives under the widget's `name` in the page's query string, as `latest-posts[page]=2`, and whose visits
- * reload the widget's prop alone. A table without pagination shows its first records, with no pager.
+ * reload the widget's prop alone, between the `tableWidgetStart` and `tableWidgetEnd` render hooks. A table without
+ * pagination shows its first records, with no pager.
  */
 export function TableWidget({ data, name, prop, heading, description }: Props) {
     const { panel } = usePage().props;
@@ -39,6 +41,7 @@ export function TableWidget({ data, name, prop, heading, description }: Props) {
     });
     return (
         <>
+            <RenderHook hook="tableWidgetStart" />
             <DataTable
                 resource={resource}
                 records={data.records}
@@ -55,6 +58,7 @@ export function TableWidget({ data, name, prop, heading, description }: Props) {
                     runner,
                 }}
             />
+            <RenderHook hook="tableWidgetEnd" />
             {runner.modal}
         </>
     );

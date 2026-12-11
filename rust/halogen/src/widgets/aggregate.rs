@@ -506,7 +506,7 @@ impl Stat {
         StatAggregate {
             query: None,
             aggregate: Aggregate::count(),
-            label: Labels::new(M::model_name()).navigation_label,
+            label: Labels::new(M::model_name()).navigation_label.text(),
             comparison: None,
         }
     }

@@ -93,7 +93,8 @@ Replace the generated declaration with the store's feature:
 ```rust,standalone_crate {title="src/admin/plugins/stock_alerts.rs"}
 # use app::*;
 use halogen::{
-    AnyPanel, AssetModule, CustomElements, HookComponent, Panel, Plugin, RenderHook,
+    AnyPanel, AssetModule, CustomElements, HookComponent, HookPage, Panel, Plugin,
+    RenderHook,
 };
 use laravel::auth::Authenticated;
 use laravel::config::Section;
@@ -139,7 +140,7 @@ impl Plugin<User> for StockAlerts {
         let place = self.place.unwrap_or(RenderHook::SidebarNavEnd);
         panel
             .render_hook_with::<StockAlertsNotice>(place, |hook| {
-                hook.props_with(move |_admin: User| async move {
+                hook.props_with(move |_admin: User, _page: HookPage| async move {
                     Ok(StockAlertsNoticeProps {
                         count: low_on_stock(threshold).count().await?,
                         threshold,
@@ -241,7 +242,7 @@ fn field(text: &str) -> String {
 # fn main() {}
 ```
 
-The hook computes the count and the download's URL on each visit, for the users who may create products. The route checks the same ability again before it answers with the CSV, since a hidden notice protects no endpoint. The query reads Shop's whole catalog under its catalog policy; a plugin for a catalog with tenants scopes it to the tenant.
+The hook computes the count and the download's URL on each visit, for the users who may create products. The notice counts the whole catalog on every page, so it leaves aside the `HookPage` that names the page's resource and record. The route checks the same ability again before it answers with the CSV, since a hidden notice protects no endpoint. The query reads Shop's whole catalog under its catalog policy; a plugin for a catalog with tenants scopes it to the tenant.
 
 ## Let each panel place the notice
 
@@ -306,7 +307,7 @@ Generate the browser's type from it:
 npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen
 ```
 
-Keep the Rust struct and the schema in step: `assert_custom_props` checks representative props against the schema in a test.
+Keep the Rust struct and the schema in step. `assert_custom_props` checks props set once with `props` against their schema; the notice's props are computed on each visit, so a feature test reads them from a page's partial reload of `renderHookProps`, at the `propsKey` that the notice's registration carries.
 
 ## Draw the notice in the browser
 

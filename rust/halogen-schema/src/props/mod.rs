@@ -83,8 +83,9 @@ pub struct SharedProps {
         with = "serde_with::rust::double_option"
     )]
     pub database_notifications: Option<Option<DatabaseNotificationPage>>,
-    /// The props of the render hooks' components that each visit computes for the user, by their
-    /// `propsKey`, once a page that shows one of them asks for them.
+    /// The props of the render hooks' components that each visit computes for the user on the page,
+    /// with its resource and its record, by their `propsKey`, once a page that shows one of them asks
+    /// for them. A component scoped to resources has props on those resources' pages alone.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",

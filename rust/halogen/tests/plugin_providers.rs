@@ -195,7 +195,9 @@ impl PanelPage for Profile {
 impl Page for Profile {
     type Data = ();
 
-    const TITLE: &'static str = "Profile";
+    fn title() -> halogen::i18n::Label {
+        "Profile".into()
+    }
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())

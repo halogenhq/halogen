@@ -11,6 +11,7 @@ use laravel::auth::Ability;
 use super::build::{Found, find, page_url, resource_url};
 use crate::boot::short_name;
 use crate::http::PanelUser;
+use crate::i18n::Label;
 use crate::page::PanelPage;
 use crate::panel::AnyPanel;
 use crate::resource::{BoxAbility, BoxFuture};
@@ -81,7 +82,7 @@ type BoxBadge<U> = Arc<dyn Fn(U) -> BoxFuture<'static, Option<Badge>> + Send + S
 ///     )
 /// ```
 pub struct NavigationItem<U> {
-    pub(super) label: Cow<'static, str>,
+    pub(super) label: Label,
     pub(super) target: Target<U>,
     pub(super) icon: Option<Icon>,
     pub(super) active_icon: Option<Icon>,
@@ -104,8 +105,10 @@ impl<U> std::fmt::Debug for NavigationItem<U> {
 }
 
 impl<U: PanelUser> NavigationItem<U> {
-    /// An item that the panel needs a [`url`](Self::url) or [`url_with`](Self::url_with) for.
-    pub fn new(label: impl Into<Cow<'static, str>>) -> Self {
+    /// An item that the panel needs a [`url`](Self::url) or [`url_with`](Self::url_with) for, with
+    /// `label`: words, or a key of a [`Catalog`](crate::i18n::Catalog), which resolves in the
+    /// request's locale.
+    pub fn new(label: impl Into<Label>) -> Self {
         Self {
             label: label.into(),
             target: Target::None,
@@ -317,9 +320,10 @@ impl Badge {
     }
 
     /// What the badge counts, such as "Meetups this week", which a tooltip shows and assistive
-    /// technology reads with the item.
-    pub fn tooltip(mut self, tooltip: impl Into<String>) -> Self {
-        self.0.tooltip = Some(tooltip.into());
+    /// technology reads with the item: words, or a key of a [`Catalog`](crate::i18n::Catalog) in the
+    /// request's locale.
+    pub fn tooltip(mut self, tooltip: impl Into<Label>) -> Self {
+        self.0.tooltip = Some(tooltip.into().text());
         self
     }
 }

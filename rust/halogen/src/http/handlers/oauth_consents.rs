@@ -263,7 +263,7 @@ async fn resources<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Resu
         if resource.authorization().can_view_any(Some(user)).await? {
             resources.push(ConsentResource {
                 slug: resource.identity().slug().to_owned(),
-                label: resource.navigation().navigation_label().to_owned(),
+                label: resource.navigation().navigation_label(),
             });
         }
     }

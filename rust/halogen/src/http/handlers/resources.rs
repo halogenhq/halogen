@@ -19,6 +19,7 @@ use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
 use crate::page::{ActivePage, sub_navigation};
 use crate::panel::AnyPanel;
+use crate::render_hook::{self, HookPage};
 use crate::resource::{
     FormRecord, HeadingPage, IndexRecords, Narrowing, PageHeader, RecordLessPage, RecordOptions, RecordPage,
     SavedRecord, TableQuery, Update, key_segment,
@@ -72,6 +73,7 @@ async fn list<U: PanelUser>(
         // Listing the records fails with the policy's denial and its message.
         records(&resource, Some(&user), &query).await?;
     }
+    render_hook::enter(HookPage::resource(resource.identity().slug()));
     let counted: Vec<String> = schema
         .table
         .tabs
@@ -563,6 +565,7 @@ async fn create_page<U: PanelUser>(
     if !resource.authorization().can_create(&user).await? {
         return Err(laravel::abort(403));
     }
+    render_hook::enter(HookPage::resource(resource.identity().slug()));
     let fill = bracketed(request.uri().query().unwrap_or_default(), "fill");
     let form = resource.schema().create_form_for(&user, fill).await?;
     let (schema, access, schema_prop) = once_schema(panel, &*resource, with_form(&*resource, &user, form).await?)?;
@@ -761,6 +764,7 @@ async fn record_page<U: PanelUser>(
         locked_form,
         infolist,
     } = record;
+    render_hook::enter(HookPage::record(resource.identity().slug(), record_key.clone()));
     hydrate_extra_inputs(&resource.schema().form_fields(), &mut record)?;
     let (mut visible, access) = match locked_form.filter(|_| operation == Operation::Edit) {
         Some(locked) => with_form(&**resource, user, locked).await?,
@@ -1401,7 +1405,7 @@ pub(crate) mod nested {
         let cluster = parent.identity().cluster().map(|cluster| cluster.breadcrumb(panel));
         let breadcrumbs = cluster.into_iter().chain([
             schema::Breadcrumb {
-                title: parent.navigation().navigation_label().to_owned(),
+                title: parent.navigation().navigation_label(),
                 url: Some(panel.url(&format!("/{}", parent.identity().slug()))),
             },
             schema::Breadcrumb {
