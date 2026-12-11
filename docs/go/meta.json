@@ -1,4 +1,16 @@
 {
   "title": "Go",
-  "pages": []
+  "pages": [
+    "---Start---",
+    "getting-started",
+    "concepts",
+    "---Build---",
+    "panels",
+    "forms",
+    "notifications",
+    "---Connect people and clients---",
+    "users-and-access",
+    "---Look up and maintain---",
+    "reference"
+  ]
 }
