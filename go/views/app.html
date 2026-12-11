@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="{{.Data.locale}}">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta property="csp-nonce" nonce="{{cspNonce}}">
+        <link rel="stylesheet" href="{{vendorAsset .Data.assets "fonts.css"}}">
+        <link rel="stylesheet" href="{{vendorAsset .Data.assets "app.css"}}">
+        <script type="module" src="{{vendorAsset .Data.assets "app.js"}}" nonce="{{cspNonce}}"></script>
+        {{.Head}}
+    </head>
+    <body class="h-full antialiased">
+        {{.Body}}
+    </body>
+</html>
