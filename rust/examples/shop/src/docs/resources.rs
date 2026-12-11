@@ -4,6 +4,7 @@ pages! {
     Overview = "docs/rust/resources/index.md",
     CreateAResource = "docs/rust/resources/create-a-resource.md",
     ListPage = "docs/rust/resources/list-page.md",
+    CreatePage = "docs/rust/resources/create-page.md",
     EditPage = "docs/rust/resources/edit-page.md",
     ViewPage = "docs/rust/resources/view-page.md",
     Authorization = "docs/rust/resources/authorization.md",

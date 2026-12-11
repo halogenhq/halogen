@@ -1,47 +1,45 @@
 ---
 title: Write a widget
-description: Define a widget's content and name, scope its queries, and configure its visibility, placement, loading, caching and refreshes.
+description: Compute scoped widget content and configure its identity, audience, placement, loading, refreshes and cache.
 type: how-to
 related:
   - widgets/stats
   - widgets/charts
-  - widgets/table-widgets
-  - resources/widgets
   - testing/pages-and-widgets
 prerequisites:
   - widgets
 filament: Widget
 ---
 
-Write a widget that computes its figures for the panel's user and loads wherever your team needs it.
+A widget computes content for the acting user and can be placed on several pages without duplicating its query.
 
-Before you start: [Dashboards and widgets](index.md) explains how pages, widgets and their data relate.
+Read [Dashboards and widgets](index.md) for the page model. Choose [stats](stats.md), [charts](charts.md) or a [resource table](table-widgets.md) as its content.
 
-## Generate a widget
+## Generate the declaration
 
-Generate a stats overview in `src/admin/widgets/`:
+Create a stats overview:
 
 ```sh
 laravel make:halogen-widget OrdersToShip
 ```
 
-The command exports the widget from `widgets/mod.rs` and registers it on the home dashboard that `halogen:install` wrote. These flags choose its kind and its data:
+The generator exports the widget and registers it on the installed home dashboard. Select one kind:
 
-| Flag | Result |
+| Flag | Effect |
 |---|---|
-| `--stats` | A stats overview, the default kind. With `--model Order`, it starts with `Stat::count::<Order>()`. |
-| `--chart` | A line chart. With a model, it counts the records of each of the last 30 days by `created_at`, or by the first timestamp column. |
-| `--table --resource OrderResource` | A table widget over that resource. |
-| `--model Order` | The model of a stats overview or a chart. |
-| `--path src/models/order.rs` | The model's file, when `src/lib.rs` doesn't lead to it; needs `--model`. |
-| `--without-dashboard` | Exports the widget without registering it on the home dashboard. |
-| `--force` | Overwrites an existing widget file. |
+| `--stats` | Stats overview; the default. |
+| `--chart` | Line chart. |
+| `--table --resource OrderResource` | Table over the named resource. |
+| `--model Order` | Starts counts for stats or a timestamp-based chart. |
+| `--path src/models/order.rs` | Resolves a model not reachable from `src/lib.rs`; requires `--model`. |
+| `--without-dashboard` | Omits dashboard registration. |
+| `--force` | Overwrites the file. |
 
-Choose one kind. A table needs `--resource` and takes neither `--model` nor `--path`. [Console commands](../reference/commands.md) covers the generators.
+A table requires a resource and rejects model/path flags. Inspect the generated query before using its figures for decisions.
 
-## Compute what it shows
+## Compute scoped content
 
-A widget is a type that derives `Widget`, which gives it its name, and implements `Widget` with the panel's user model, the filters it reads and its content. This overview links the counts of pending and processing orders to their tabs of the list:
+Derive `Widget` to supply a name, then implement its user, filters, content and asynchronous content function:
 
 ```rust,standalone_crate {title="src/admin/widgets/orders_to_ship.rs"}
 # use app::*;
@@ -87,24 +85,20 @@ impl Widget for OrdersToShip {
 # fn main() {}
 ```
 
-`Content` is a [`StatsOverviewWidget`](stats.md), a [`ChartWidget`](charts.md), a [`TableWidget`](table-widgets.md) or a [custom widget](#draw-it-with-your-own-component). `Filters` matches the [dashboard's filters](dashboards.md#filter-the-widgets); use `()` on a resource's page or on a dashboard without filters. `HEADING` and `DESCRIPTION` give the widget's title and its supporting text.
+Pass `context.scope` queries to aggregates. Aggregates don't infer resource scopes from their columns. Without a registered resource for the model, `scope` leaves the query unchanged.
 
-The content function receives a `Context`:
-
-| Method | Returns |
+| Context method | Value |
 |---|---|
-| `user()` | The panel's user. |
-| `filters()` | The dashboard's validated filters, with their defaults. |
-| `scope::<M>(query)` | The query after the model's resource applies its user and tenant scope. A model without a registered resource keeps the query as given. |
-| `table_query()` | The surrounding resource list's search, filters and sort, or `None`. |
-| `record_key()` | The route key on an edit or View page, or `None`. |
-| `page()` | `Some(WidgetPage::Index)`, `Edit` or `View` on a resource's page; `None` on a dashboard. |
-| `is_panel::<P>()` | Whether the request belongs to the panel `P`. |
-| `chart_filter::<F>()` | The selected [chart filter](charts.md#a-charts-filter), or its default. |
+| `user()` | Acting panel user. |
+| `filters()` | Validated dashboard filters. |
+| `scope::<M>(query)` | Query restricted by the registered model resource. |
+| `table_query()` | Surrounding resource list state, or `None`. |
+| `record_key()` | Edit or View route key, or `None`. |
+| `page()` | Resource page kind, or `None` on dashboards. |
+| `is_panel::<P>()` | Whether this request belongs to panel `P`. |
+| `chart_filter::<F>()` | Chart selection, falling back to its default. |
 
-Pass scoped queries to the aggregates yourself. `context.scope` applies the registered resource's query scope; it doesn't replace the widget's authorization. Outside a widget, `OrderResource::scoped_query(&user)` gives the resource's scope. A widget that [several panels](../panels/multiple-panels.md) share can branch on `is_panel`.
-
-Override `heading` for a title that depends on the user or the filters. It runs with the page, before the content loads:
+Use `Filters = ()` for resource widgets and dashboards without filters. Override the heading when it depends on context:
 
 ```rust,standalone_crate {title="src/admin/widgets/orders_to_ship.rs"}
 # use app::*;
@@ -126,11 +120,11 @@ fn heading(context: &Context<'_, Self>) -> Option<String> {
 # fn main() {}
 ```
 
-## Name it
+The heading runs with the page, before deferred content. Keep expensive data work in `content`.
 
-The widget's name keys its data in the page's props and its state in the URL, such as a chart's choice or a table's page: `OrdersToShip` is `orders-to-ship`, so its table's second page is `orders-to-ship[page]=2`. `#[derive(Widget)]` derives the name from the type's name by [Halogen's naming rule](../reference/routes.md#how-names-become-urls), which splits it into words before each capital and joins them with dashes, a run of capitals counting as one word.
+## Declare a stable name
 
-Declare the name with `#[widget(name = "..")]` to keep a URL that people have bookmarked after you rename the type, or when the type's name has letters outside ASCII:
+The derived name follows the [wire naming rule](../reference/routes.md): `OrdersToShip` becomes `orders-to-ship`. It keys the prop and URL state, such as `orders-to-ship[page]=2`. Override it explicitly when necessary:
 
 ```rust,standalone_crate {title="src/admin/widgets/orders_to_ship.rs"}
 # use app::*;
@@ -152,11 +146,11 @@ pub struct ShippingQueue;
 # fn main() {}
 ```
 
-A name is in kebab case: lowercase ASCII letters and digits in words joined by single dashes. A name that isn't fails to compile.
+Names must use lowercase ASCII words and digits joined by single dashes. Invalid names fail compilation. Names must also be distinct within a page.
 
-## Choose who sees it
+## Restrict the audience
 
-Define a policy ability for the figures that only admins may read:
+Define an ability for figures that only admins may read:
 
 ```rust,standalone_crate {title="src/policies/report.rs"}
 # use app::*;
@@ -176,7 +170,7 @@ impl ReportPolicy {
 # fn main() {}
 ```
 
-Apply it with `visible_for` where the widgets are registered:
+Apply it to the registration:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -222,31 +216,29 @@ impl Dashboard for ShopDashboard {
 # fn main() {}
 ```
 
-Halogen checks the ability before it runs the content, on partial reloads too. A user it denies receives neither the widget's schema nor its data. A table widget also needs its resource's `view_any` ability.
+Halogen checks visibility before content on full visits and partial reloads. Denied users receive neither schema nor data. A table widget additionally requires its resource's `view_any`.
 
-## Place and load a widget [#place-and-load-a-widget]
+## Place and load a widget
 
-`add_with` takes the registration's options:
-
-| Option | Effect |
+| Registration method | Effect |
 |---|---|
-| `visible_for(ReportPolicy::view_revenue)` | Needs the policy ability before it shows the widget. |
-| `eager()` | Puts the content in the page's first response. |
-| `poll(Duration::from_secs(30))` | Reloads on an interval, pausing during saves. |
-| `live::<Order>()` | Follows the writes to the model's resource when broadcasting is connected. |
-| `cache(10.minutes(), 1.hour())` | Serves fresh data for the first duration, and stale data while it computes again in the background until the second. |
-| `column_span(2)`, `column_span_full()` | Sets the widget's span in the grid. |
-| `visible_from(ContainerSize::Lg)` | Hides the widget below a grid 32 rem wide. |
-| `placeholder_height(320)` | Keeps 320 pixels while the data loads. |
-| `on(WidgetPage::Index)` | Keeps a resource's widget to that page. Repeat it for other pages. |
+| `visible_for(ability)` | Authorizes before sending content. |
+| `eager()` | Computes content in the initial response. |
+| `poll(Duration)` | Reloads periodically, pausing during writes. |
+| `live::<Model>()` | Refreshes after resource broadcasts. |
+| `cache(fresh, stale)` | Uses fresh data, then stale data while recomputing. |
+| `column_span(n)`, `column_span_full()` | Sets the grid span. |
+| `visible_from(ContainerSize)` | Hides below a container width. |
+| `placeholder_height(pixels)` | Reserves loading space. |
+| `on(WidgetPage)` | Selects resource page kinds; repeat for several kinds. |
 
-Most widgets load after the page, each in its own request. Charts wait until they scroll into view, then load their data and their drawing code. An `eager` widget runs with the first request, so the page waits for it. A content request that fails shows an error and a retry button inside its widget.
+Most widgets defer data into separate requests. Charts wait until visible and load their drawing code then. Eager content delays the initial response. A content failure stays inside the widget with a retry control.
 
-`visible_from` controls the display by the container's width. It doesn't authorize the data: deferred stats and tables still load while hidden. A hidden chart waits until it shows, unless it is eager.
+Responsive hiding isn't authorization. Hidden stats and tables can still load; a hidden chart waits for visibility unless eager.
 
-## Keep it current
+## Keep content current
 
-Combine live updates with polling as a fallback:
+Use live updates with a polling fallback:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -274,13 +266,11 @@ widgets.add_with::<OrdersToShip>(|widget| {
 # fn main() {}
 ```
 
-In a panel that [broadcasts](../realtime/set-up.md), `live::<Order>()` listens for other browsers' writes to the orders resource. The subscription needs that resource's `view_any` ability. A reload asks for this widget's prop alone and keeps the page's filters and input.
+Connected live subscriptions replace polling. Without a connected Reverb server, the polling interval applies. A resource subscription requires `view_any`. Partial reloads request the widget prop and retain surrounding form and table state. Table widgets follow their own resource automatically.
 
-A connected live widget takes broadcasts in place of polling. Without a connected Reverb server, the `poll` interval applies. Polling also suits data that doesn't come from a resource. Table widgets follow their own resource by themselves. [Keep lists, records and widgets live](../realtime/live-data.md) explains the broadcasts.
+## Cache expensive queries
 
-## Cache expensive figures
-
-`cache(fresh, stale)` caches the computed content:
+Set fresh and stale durations:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -295,11 +285,11 @@ widgets.add_with::<RevenuePerWeek>(|widget| widget.cache(10.minutes(), 1.hour())
 # fn main() {}
 ```
 
-This serves the cached data for 10 minutes. For the rest of the hour, it serves the stale data while it computes them again in the background. The key holds the widget's type, the user, the tenant's scope, the validated filters, the surrounding table's query or record, and the widget's URL state. Users don't share cached figures.
+This serves fresh content for ten minutes and stale content while recomputing for the rest of the hour. Keys include widget type, user, tenant, validated filters, surrounding record or table state and widget URL state. Cached figures aren't shared between users.
 
-## Show it on a resource's page
+## Place content beside records
 
-Register widgets in a resource's `header_widgets` or `footer_widgets`. `on` selects the list, edit or View page:
+Resource header and footer hooks register the same widget types:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -325,48 +315,31 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Without `on`, the widget shows on all three kinds of page. The pages it leaves out receive neither its data nor its component's code. A widget can sit in the header and the footer on different kinds of page; a placement that overlaps fails the boot.
+Without `on`, a resource widget appears on List, Edit and View. Restrict it when its content requires record or table context. Overlapping header/footer placement fails boot. [Resource widgets](../resources/widgets.md) covers contextual queries.
 
-`table_query()` reads the surrounding list's state, and `record_key()` names the surrounding record. [Add widgets to a resource's pages](../resources/widgets.md) covers these contexts. A [schema page](../pages/schema-pages.md) has header and footer widgets too.
-
-## Draw it with your own component
-
-Set `Content` to a struct that implements `CustomWidget` to draw it through your [asset module](../extending/asset-modules.md). The registered component receives the struct as `data`. [Write a custom field, column or entry](../extending/custom-components.md) describes the Rust props and the component's registration.
+For custom drawing, return serializable content implementing `CustomWidget` and register its component through an asset module. The component receives the content as `data`; the [server integration guide](../extending/custom-components.md) covers registration.
 
 ## Troubleshooting
 
-### The panel panics: "is added twice"
+### Repeated registration
 
 ```text
 the widget `orders-to-ship` is added twice
 ```
 
-Remove the repeated registration from the page's widget list.
+Register each widget once in a page's list.
 
-### The panel panics: "share the name"
+### Shared name
 
 ```text
 the widgets `crate::admin::widgets::OrdersToShip` and `crate::reports::OrdersToShip` share the name `orders-to-ship`: declare another for one of them with `#[widget(name = "..")]`
 ```
 
-Two widgets on one page derive the same name, which keys both their data. Declare another name for one of them.
+Declare distinct names for different widget types on one page. A type that implements `Widget` without deriving its name also fails compilation. Visibility assertions help distinguish a denied widget from one waiting to load.
 
-### The compiler says a type "has no widget name"
-
-The type implements `Widget` without deriving its name. Add `#[derive(Widget)]` to it.
-
-### A widget never shows for some users
-
-Check `visible_for` and, for a table widget, its resource's `view_any`. Assert the outcome with `assert_widget_visible` or `assert_widget_hidden`, as [Test pages, dashboards and widgets](../testing/pages-and-widgets.md) shows.
-
-### A chart's queries run late
-
-Charts load when they scroll into view. Set `eager()` to put their data in the first response.
 
 ## See also
 
+- How-to: [Build a dashboard](dashboards.md)
 - Reference: [Stats widgets](stats.md)
-- Reference: [Chart widgets](charts.md)
-- Reference: [Table widgets](table-widgets.md)
-- Reference: [Routes and query strings](../reference/routes.md)
 - Testing: [Test pages, dashboards and widgets](../testing/pages-and-widgets.md)

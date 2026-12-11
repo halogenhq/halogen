@@ -13,13 +13,13 @@ filament: Export action
 roadmap: [P17]
 ---
 
-Download the list's matching records or a selection as CSV or an Excel workbook.
+Export the current matching records or a selection as CSV or an Excel workbook, under the same resource access boundary.
 
-Before you start: configure the [List page](list-page.md), whose query determines the export's records and ordering.
+Configure the [List page](list-page.md) first. [Authorization](../concepts/authorization.md) explains why export checks don't end when the dialog opens.
 
-## Add an export
+## Offer an export
 
-Declare `export` to offer the table's columns with their display formatting:
+Declare an exporter over the table's columns:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -55,13 +55,13 @@ impl ProductResource {
 # fn main() {}
 ```
 
-**Export** opens a dialog with the matching row count and column checkboxes. Visible table columns start checked. Search, filters, tab and sort determine the exported list. Screen decorations such as icons and truncation don't affect the cell values.
+The dialog starts with visible columns selected and shows the matching row count. Search, filters, tab and sort determine records and order. Display formatting carries through; screen decorations such as truncation and icons don't become cell content.
 
-`laravel make:halogen-exporter Product` adds this function. `--generate` includes additional model columns except secrets; `--xlsx` offers workbook output.
+`make:halogen-exporter Product` adds the function. `--generate` offers further non-secret model columns; `--xlsx` offers workbook output.
 
-## Choose the columns
+## Select data and formatting
 
-Use `columns` to override table formatting or include other values. A tuple accepts mixed column types; an array accepts one type:
+Override the table-derived columns:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -103,28 +103,23 @@ impl ProductResource {
 # fn main() {}
 ```
 
-| API | Cell content or formatting |
+| Column method | Purpose |
 |---|---|
-| `ExportColumn::new(Product::sku)` | Model value with the table label when available |
-| `relationship(Product::category, Category::name)` | Related values, joined by `, ` for to-many relations |
-| `count`, `sum`, `avg` | Related aggregates |
-| `state(\|product: &Product\| ..)` | Computed record value |
-| `format(\|status: ProductStatus\| ..)` | Formatted value, applied per list item |
-| `label` | Header text or catalog key |
-| `prefix`, `suffix` | Affixes for nonempty cells |
-| `limit(n)` | Character limit with `...` |
-| `separator("; ")` | Join separator for lists |
-| `without_formula_injection_protection()` | Omit spreadsheet formula escaping for trusted values |
+| `new` | Read a typed model column. |
+| `relationship` | Read related values, joining to-many results. |
+| `count`, `sum`, `avg` | Compute related aggregates. |
+| `state_with` | Compute a value from `&Product`. |
+| `format_with` | Format a typed value, per item for lists. |
+| `label` | Set text or a catalog key. |
+| `prefix`, `suffix`, `separator`, `limit` | Format nonempty values and lists. |
 
-Formula-like cells, including values starting with `=` or `+`, receive a leading single quote by default. Columns withheld by user visibility checks stay out of the export.
+Formula-like values receive a leading quote to prevent spreadsheet evaluation. Only trusted content should use `without_formula_injection_protection()`. User-hidden columns remain excluded.
 
-## Shape the dialog
+`without_default_selection()` starts with no checked columns. Output keeps declared column order, regardless of checkbox selection order.
 
-`formats([ExportFormat::Xlsx, ExportFormat::Csv])` offers those formats and initially selects the first. CSV is the default. `without_default_selection()` starts with no columns checked.
+## Offer workbook output
 
-The output follows the export's column order regardless of checkbox selection order.
-
-## Offer an Excel workbook
+Choose allowed formats in preference order:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -148,29 +143,19 @@ fn export(action: ExportAction<Product>) -> ExportAction<Product> {
 # fn main() {}
 ```
 
-XLSX requires the `xlsx` Cargo feature, enabled by default. Cells contain text and numbers rather than formulas. Output continues onto further sheets when needed and uses temporary files to limit memory use.
+CSV is the default. XLSX uses the default-enabled `xlsx` feature and always queues because the archive must finish before downloading. Workbooks use bounded temporary storage and continue onto further sheets as needed.
 
-Workbooks always use the queue because the completed archive must exist before downloading.
+## Bound large exports
 
-## Export large lists
+CSV streams UTF-8 with a byte order mark in batches of 500. The default cap is 50,000 rows and the timeout five minutes; configure `max_rows` and `timeout` for your workload.
 
-CSV streams as UTF-8 with a byte order mark. It reads batches of 500 using sorted values and the record key to continue through the list.
+An explicit `queued()`, workbook format or oversized matching list uses jobs and sends a database notification linking the result. Without database notifications, configurations requiring queues fail boot; an oversized stream is refused until the query is narrowed.
 
-| Option | Default | Effect |
-|---|---|---|
-| `max_rows` | 50,000 | Streamed row cap |
-| `timeout` | Five minutes | Maximum streamed request time |
-| `queued()` | Off | Queue regardless of row count |
+Planning freezes ordered keys in files of 10,000. Jobs read bounded batches under the originating panel and tenant, repeat authorization and omit deleted or ineligible records. Later additions aren't included. Changing an eligible record's sort value doesn't duplicate it. A final callback assembles output and notifies the requester.
 
-An explicitly queued export, a workbook, or a list exceeding the streamed cap uses queue jobs. A [database notification](../notifications/database.md) links the requesting user to the result. Without notifications, an oversized streamed export is refused until the user narrows the list. Formats and configurations that require queuing fail boot without notifications.
+## Export selected records
 
-Queued planning freezes the ordered keys in files of 10,000 keys. Jobs read their keys in bounded batches under the originating panel and tenant. They omit deleted records and records that fall outside the matching query or scope. Records added after planning aren't included; eligible records whose sort values change aren't duplicated.
-
-A final callback assembles the parts and notifies the user. Queue workers must be [running](../deployment/workers.md). If a streamed export exceeds its timeout, the download fails rather than presenting a complete file.
-
-## Export a selection
-
-Add `ExportBulkAction` to export selected records with the same dialog and settings:
+Register the bulk action:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -199,15 +184,11 @@ fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
 # fn main() {}
 ```
 
-The selection is intersected with the list query. Selecting every match exports those matches except explicitly unchecked records. A toolbar export suppresses the default header export. Registering the bulk action without `export` prevents boot.
+Selections intersect the current query. Selecting every match excludes explicitly unchecked records. Toolbar export suppresses default header placement. A custom header must retain `add_export()` if needed. Missing configuration, unsupported placement or no placement fails boot.
 
-## Place the Export button elsewhere
+## Authorize every stage
 
-Use `add_export()` in `index_header_actions` or `toolbar_actions` for an export that doesn't require selection. Explicit header functions replace default placement. Boot rejects unsupported placements, unconfigured export actions and configured exports with no placement.
-
-## Choose who may export
-
-The export checks `view_any` and the optional `export(user)` method. Without the latter, `view_any` suffices:
+The optional export ability narrows `view_any`:
 
 ```rust,standalone_crate {title="src/models/customer.rs"}
 # use app::*;
@@ -233,17 +214,13 @@ impl CustomerPolicy {
 # fn main() {}
 ```
 
-Denied users receive no export action. Authorization runs again when starting, downloading and processing queued jobs. Custom code can ask for `ResourceAbility::Export`.
+Without it, listing access suffices. Starting, processing jobs and downloading repeat access checks. Denied users receive no export control.
 
-## Keep the files
+Queued downloads belong to their requester. Files use the panel disk or `file_disk`; unconfigured/public disks fail boot unless explicitly permitted. Retention defaults to a week. Expired downloads return `410` before pruning removes their files; history records outcome and row counts.
 
-Queued files use the panel's files disk or the export's `file_disk("exports")`. Boot rejects an unconfigured disk or a public disk without `allow_public_files_disk`. Downloads belong to the requesting user.
+## Export a relationship
 
-Retention defaults to a week and can be set with `exports_retention(30.days())`. Expired links answer `410` even before `halogen:prune` removes the file. Export history records the user, timestamps, row count, outcome and file.
-
-## Export a related list
-
-A manager export contains only its owner's related records:
+A manager exporter retains its owner boundary:
 
 ```rust,ignore {title="src/admin/relation_managers/orders.rs"}
 #[halogen::relation_manager(
@@ -262,11 +239,11 @@ impl OrdersRelationManager {
 }
 ```
 
-[Manage related records](relation-managers.md) covers owner and related-record access.
+It doesn't become an export of every related model record.
 
-## Ask for options in the dialog
+## Collect export options
 
-Add validated typed input fields through `options::<I>()`:
+Typed input supplies validated dialog options:
 
 ```rust,ignore {title="src/admin/resources/products.rs"}
 fn export(action: ExportAction<Product>) -> ExportAction<Product> {
@@ -274,13 +251,13 @@ fn export(action: ExportAction<Product>) -> ExportAction<Product> {
 }
 ```
 
-## Test the export
+## Verify the output
 
-Start a default export with `export::<ProductResource>()`. Use `export_with::<ProductResource>(choice)` to choose columns, format and selection. [Test exports and imports](../testing/exports-and-imports.md) covers streamed and queued results.
+Use `export::<R>()` for defaults and `export_with::<R>(choice)` for columns, format and selection. [Export tests](../testing/exports-and-imports.md) cover streamed content, queued completion, denials and downloads. A timeout must fail the download rather than present incomplete output as complete.
+
 
 ## See also
 
-- How-to: [Import records](imports.md)
-- Reference: [Built-in actions](../actions/built-in-actions.md)
 - Testing: [Test exports and imports](../testing/exports-and-imports.md)
-- How-to: [Run queue workers, the scheduler and pruning](../deployment/workers.md)
+- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
+- Testing: [Test resource pages and writes](../testing/resources.md)

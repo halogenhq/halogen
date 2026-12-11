@@ -1,23 +1,23 @@
 ---
-title: Link to a resource's pages
+title: Link to pages and actions
 description: Build typed resource URLs across panels, open action modals, and prefill create forms.
 type: how-to
 related:
   - resources/labels-and-urls
-  - resources/linking
-  - notifications/database
+  - notifications/reference
   - panels/multiple-panels
+  - resources/record-pages
 prerequisites:
   - resources
 ---
 
-Build resource links with typed route keys for notifications, actions and prefilled create forms.
+Build links from resource and action types so panel paths, route keys and modal destinations stay aligned with the declaration.
 
-Before you start: [Set labels, URLs and navigation](labels-and-urls.md) explains the segments used in these URLs.
+[Resources](index.md) explains page kinds. [Labels and URLs](labels-and-urls.md) defines their segments; the helpers below encode record keys as individual path segments.
 
-## Link to one of a resource's pages
+## Link to record pages
 
-Call the resource's `url` helper with a `ResourcePage`. This notification links to an order's Edit page:
+Pass a typed `ResourcePage` to the resource helper:
 
 ```rust,standalone_crate {title="src/notifications.rs"}
 # use app::*;
@@ -43,12 +43,12 @@ pub fn about_order(
 
 | Variant | Destination |
 |---|---|
-| `Index` | List |
-| `Create` | Create form |
-| `Edit(&key)` | Edit record |
-| `View(&key)` | View record |
+| `Index` | List. |
+| `Create` | Creation form. |
+| `Edit(&key)` | Edit. |
+| `View(&key)` | Read-only record page. |
 
-The helper expects the model's route-key type: an order number or product slug is a `String`; a customer id is an `i64`. A product id can't stand in for its slug:
+The key type follows the model route key. A product uses its slug, so its integer ID doesn't compile as that key:
 
 ```rust,compile_fail,standalone_crate
 # use app::*;
@@ -64,17 +64,11 @@ fn edit_url(product: &Product) -> laravel::Result<String> {
 # fn main() {}
 ```
 
-The helper returns an error if the requested panel isn't registered.
+A missing panel registration returns an error from URL construction. A valid URL still needs policy and scope checks when visited.
 
-## Know where a URL points
+## Retain panel and tenant context
 
-Tenant-aware URLs use the request's tenant, including its [domain](../tenancy/domains.md). Jobs dispatched by that request retain its tenant context. Without request or job context, links use the panel path, which routes users to their default tenant. See [Multi-tenancy](../tenancy/index.md).
-
-A [cluster](../panels/clusters.md) adds its prefix. A [simple resource](simple-resources.md) uses modal queries, such as `/admin/categories?edit=12`. A [nested resource](nested-resources.md) takes the parent key first: `OrderItemResource::url(&order.number, ResourcePage::Index)`. A [record page](record-pages.md) uses its record, as in `ShippingLabelPage::url(&order)`.
-
-## Link into another panel
-
-`url` targets `halogen::Admin`. Use `url_in::<P>` for another panel ID:
+A normal `url` targets `Admin`; select another panel ID explicitly:
 
 ```rust,standalone_crate {title="src/admin/links.rs"}
 # use app::*;
@@ -95,11 +89,13 @@ pub fn in_the_warehouse(order: &Order) -> laravel::Result<String> {
 # fn main() {}
 ```
 
-[Run several panels](../panels/multiple-panels.md) describes ID types and registration. When your code can't name the resource type, use `ResourcePage::Edit(&key).url::<User, Admin>("orders")`.
+Tenant-aware URLs use that panel's tenant context, including domains. Jobs dispatched by tenant requests retain it. Without tenant context, the panel path sends the user through its default-tenant resolution.
 
-## Open an action from a link
+Clusters add their prefix. Simple resources turn Create/Edit destinations into modal query URLs. Nested resource helpers take the parent key first; record-page helpers use their record. Prefer those helpers over string concatenation.
 
-`action_url::<A>(&key)` links to the list with that record's action modal open:
+## Open an action modal
+
+Build the action destination with its type:
 
 ```rust,standalone_crate {title="src/mail/to_ship.rs"}
 # use app::*;
@@ -114,11 +110,11 @@ pub fn ship_link(order: &Order) -> laravel::Result<String> {
 # fn main() {}
 ```
 
-The server authorizes opening the modal. Visiting the link never runs the action; an action without a modal opens nothing. [Open an action from a link](linking.md) covers this flow.
+The link opens the registered action's modal; it doesn't itself run a server write. The endpoint retains resource scope and action authorization. Use notification `run` only for actions collecting no input when immediate invocation is intended.
 
-## Start a create form with values
+## Prefill creation
 
-Use `create_url_with` to populate writable fields through typed values:
+Supply typed initial form values:
 
 ```rust,standalone_crate {title="src/admin/links.rs"}
 # use app::*;
@@ -132,13 +128,13 @@ pub fn new_order_for(customer: &Customer) -> laravel::Result<String> {
 # fn main() {}
 ```
 
-The URL carries `fill[customer_id]=42`. List values repeat a query key such as `fill[tags][]`.
+Prefilled values remain input subject to form validation and server ownership rules. They don't grant access or replace trusted server defaults. Share only values appropriate for URL visibility.
 
-Only fields the create writes and the user may see and change accept prefills. Hidden or locked fields, tenant columns, `fill_on_create` columns, extra inputs, unknown names and invalid column values are ignored. Prefills supply initial values; saving still authorizes and validates them.
+Test links against the configured panel and tenant, including simple-resource modal destinations. Renaming a type can change derived IDs, so declare a stable ID when bookmarked action links must retain it.
+
 
 ## See also
 
-- How-to: [Set labels, URLs and navigation](labels-and-urls.md)
-- How-to: [Open an action from a link](linking.md)
-- Reference: [Database notifications](../notifications/database.md)
-- How-to: [Run several panels](../panels/multiple-panels.md)
+- Reference: [Notification options](../notifications/reference.md)
+- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
+- Testing: [Test resource pages and writes](../testing/resources.md)

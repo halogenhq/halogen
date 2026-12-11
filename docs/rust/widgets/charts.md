@@ -1,22 +1,21 @@
 ---
 title: Chart widgets
-description: Plot datasets, time trends and grouped aggregates, with typed filters and an accessible table of values.
+description: Plot scoped trends, grouped totals and coordinate datasets with typed filters and an accessible data table.
 type: reference
 related:
   - widgets/write-a-widget
   - widgets/stats
-  - widgets/dashboards
   - testing/pages-and-widgets
 prerequisites:
   - widgets
 filament: ChartWidget
 ---
 
-`ChartWidget` displays datasets as a chart and provides the same values in a data table.
+`ChartWidget` plots datasets and offers the same values as a table through **Show the data**.
 
 ## Usage
 
-This widget charts Shop's revenue across 16 weekly buckets, excluding cancelled orders:
+Compute a scoped trend in `Widget::content`, then give it to the chart:
 
 ```rust,standalone_crate {title="src/admin/widgets/revenue_per_week.rs"}
 # use app::*;
@@ -59,44 +58,33 @@ impl Widget for RevenuePerWeek {
 # fn main() {}
 ```
 
-The chart occupies one grid column by default. Shared [widget options](write-a-widget.md#place-and-load-a-widget) control its span, authorization and loading. Charts load their data and drawing code when they scroll into view; `eager()` includes the data with the page.
+Charts load data and drawing code when visible unless registered as eager. The drawing is hidden from assistive technology, which reads the data table.
 
-**Show the data** opens the values in a table beneath the drawing. Assistive technology reads the table; the drawing is hidden from it.
+**Binds to:** labelled numeric datasets, coordinate points, or aggregate queries over model columns.
+
+**Compiles only on:** numeric columns for numeric aggregates, date/time columns for trends, and the related model's text column for partition labels. Chart filters implement `ChartFilter`, supplied by the required option, default and serialization traits.
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`new`](#new) | `ChartType` | Selects a chart kind explicitly. |
-| [`line`, `bar`, `area`](#line-bar-area) | | Plots values along category labels. |
-| [`pie`, `doughnut`, `polar_area`](#pie-doughnut-polar_area) | | Draws slices from the first dataset. |
-| [`radar`](#radar) | | Draws a polygon over labelled spokes. |
-| [`scatter`, `bubble`](#scatter-bubble) | | Plots coordinates, with optional sizes. |
-| [`labels`](#labels) | iterable of strings | Sets category labels. |
-| [`dataset`](#dataset) | `Dataset` | Adds a series. |
-| [`trend`](#trend) | label, `&[TrendValue]` | Adds time-bucketed values. |
-| [`partition`](#partition) | label, `&[PartitionValue]` | Adds grouped values. |
-| [`stacked`](#stacked) | | Stacks series values. |
-| [`horizontal`](#horizontal) | | Turns a bar chart horizontally. |
-| [`y_axis`](#y_axis) | `NumberFormat` | Formats axis, tooltip and table values. |
-| [`locale`](#locale) | `&str` language tag | Overrides date and number formatting. |
-| [`curve`](#curve) | `Curve` | Sets line and area interpolation. |
-| [`max_height`](#max_height) | `u32` pixels | Caps drawing height. |
-| [`collapsible`](#collapsible) | | Allows the chart body to fold. |
-| [`empty_state`](#empty_state) | `EmptyState` | Replaces a chart without values. |
-| [`filter`](#filter) | `&F` | Offers typed choices above the chart. |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Chart kinds](#chart-kinds) | `new`, named constructors | `ChartType`; no argument | Chooses a drawing. |
+| [Category data](#category-data) | `labels`, `dataset` | labels; `Dataset` | Supplies series. |
+| [Trends](#trends) | `trend` | label, `&[TrendValue]` | Adds time buckets. |
+| [Partitions](#partitions) | `partition` | label, `&[PartitionValue]` | Adds labelled groups. |
+| [Stacking and direction](#stacking-and-direction) | `stacked`, `horizontal` | no argument | Stacks series or turns bars sideways. |
+| [Value formatting](#value-formatting) | `y_axis`, `locale` | `NumberFormat`; language tag | Formats dates and values. |
+| [Drawing size and lines](#drawing-size-and-lines) | `curve`, `max_height`, `collapsible` | `Curve`; pixels; no argument | Controls interpolation, height and folding. |
+| [Empty content](#empty-content) | `empty_state` | `EmptyState` | Replaces a chart without values. |
+| [Chart filters](#chart-filters) | `filter` | `&F` | Offers a typed selection. |
 
-## Kinds of chart
+Shared [widget options](write-a-widget.md#place-and-load-a-widget) control authorization, loading, refreshes and grid span.
 
-### `new`
+## Chart kinds
 
-Choose the kind with `ChartWidget::new(ChartType::Bar)`, using `halogen::schema::ChartType`. The named constructors below select the same kinds directly.
+`new(ChartType)` chooses a kind explicitly. Named constructors are `line`, `bar`, `area`, `pie`, `doughnut`, `radar`, `polar_area`, `scatter` and `bubble`.
 
-[`ChartWidget::new` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.new)
-
-### `line`, `bar`, `area`
-
-Plot one value per category label for each dataset. `line` joins the points, `bar` draws bars and `area` fills beneath the line.
+Line, bar and area charts plot one value per category:
 
 ```rust,standalone_crate {preview="A bar chart of orders on Mon, Tue and Wed, at 12, 9 and 15."}
 # use app::*;
@@ -109,11 +97,7 @@ ChartWidget::bar()
 # fn main() {}
 ```
 
-[`ChartWidget::bar` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.bar)
-
-### `pie`, `doughnut`, `polar_area` [#pie-doughnut-polar_area]
-
-Draw the first dataset as one slice per label. A doughnut leaves the center empty. Polar-area slices have equal angles and radii determined by their values. Shop uses a doughnut for its order statuses:
+Pie, doughnut and polar-area charts use the first dataset, with a slice per label. Polar-area slices have equal angles and value-dependent radii:
 
 ```rust,standalone_crate {title="src/admin/widgets/orders_by_status.rs"}
 # use app::*;
@@ -155,17 +139,7 @@ impl Widget for OrdersByStatus {
 # fn main() {}
 ```
 
-[`ChartWidget::doughnut` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.doughnut)
-
-### `radar`
-
-Assign a spoke to each label and draw one polygon per dataset.
-
-[`ChartWidget::radar` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.radar)
-
-### `scatter`, `bubble`
-
-Plot `(x, y)` coordinates from `Dataset::points`. A bubble chart uses `Dataset::bubbles`, whose tuples contain `(x, y, size)`.
+Radar charts use a spoke per label and a polygon per dataset. Scatter charts use `(x, y)` points; bubbles use `(x, y, size)` values:
 
 ```rust,standalone_crate {preview="A scatter chart of two products, one priced at 49 with 120 units sold and one at 199 with 31."}
 # use app::*;
@@ -178,19 +152,11 @@ ChartWidget::scatter()
 # fn main() {}
 ```
 
-[`ChartWidget::scatter` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.scatter)
+[Chart constructors](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html).
 
-## Data
+## Category data
 
-### `labels`
-
-Set the category labels used by axes, radar spokes or slices. Scatter and bubble charts use coordinates instead.
-
-[`labels` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.labels)
-
-### `dataset`
-
-Add a series built with `Dataset::new(label, values)`, with one value per category label. `Dataset::color` assigns a panel color. Otherwise series use the chart palette in order, with at least 3:1 contrast against light and dark cards.
+`labels` supplies categories. `dataset` appends a `Dataset::new(label, values)` series. Use `Dataset::points` and `Dataset::bubbles` for coordinates. `Dataset::color` chooses a panel color; otherwise the chart palette assigns series colors:
 
 ```rust,standalone_crate {preview="A line chart from Oct to Dec with a blue Orders line that climbs from 210 to 301, a red Returns line along the bottom, and a legend."}
 # use app::*;
@@ -205,27 +171,13 @@ ChartWidget::line()
 # fn main() {}
 ```
 
-[`Dataset` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Dataset.html)
+Keep category values aligned with the label order. A later trend or partition call replaces labels while adding its dataset.
 
-### `trend`
-
-Add a [trend](#trends) as a series and replace the chart's labels with its bucket starts. Use matching ranges when adding several trends, so each series aligns with the labels.
-
-Labels use the formatting locale: day and week buckets show their starting date, months show month and year, and years show the year. Hour and minute labels use the user's [time zone](../panels/time-zones.md). Calendar-date labels retain their named day.
-
-The final bucket, when still in progress, appears as a lighter bar or hollow point. The table marks it “so far”.
-
-[`trend` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.trend)
-
-### `partition`
-
-Add a [partition](#partitions) as a series and replace the chart's labels with its group labels.
-
-[`partition` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.partition)
+[Dataset API](https://docs.rs/halogen/latest/halogen/widgets/struct.Dataset.html).
 
 ## Trends
 
-`Trend` aggregates a query into time buckets. This example counts customer signups by month:
+`Trend::count` counts rows by a date/time column. `sum`, `avg`, `min` and `max` also take a numeric value column:
 
 ```rust,standalone_crate
 # use app::*;
@@ -249,18 +201,16 @@ Ok(ChartWidget::bar().trend("New customers", &months))
 # fn main() {}
 ```
 
-| Method | Effect |
+| Method | Behaviour |
 |---|---|
-| `Trend::count(query, date)` | Counts rows in each bucket. |
-| `Trend::sum(query, date, column)`, `avg`, `min`, `max` | Aggregates a numeric column in each bucket. |
-| `per(interval)` | Chooses `Minute`, `Hour`, `Day`, `Week`, `Month` or `Year`; defaults to `Day`. |
-| `last(count)` | Includes that many buckets ending with the current bucket; defaults to 30 and treats zero as one. |
-| `between(from, to)` | Includes every bucket from the one containing `from` through the one containing `to`, both `civil::Date`. |
-| `first_day_of_week(day)` | Sets the weekly boundary; defaults to Monday. |
+| `per(Interval)` | Minute, hour, day, week, month or year; default day. |
+| `last(count)` | Ends at the current bucket; default 30; zero means one. |
+| `between(from, to)` | Includes both boundary buckets for civil dates. |
+| `first_day_of_week(day)` | Changes the weekly boundary from Monday. |
 
-Awaiting a trend runs one aggregate query. Missing buckets receive `0`, keeping the labels evenly spaced. Buckets use UTC timestamps and have the same semantics on PostgreSQL, MySQL, MariaDB and SQLite.
+A trend runs one aggregate query and fills absent buckets with zero. Timestamp buckets use UTC. Labels follow the formatting locale; hour/minute labels use the user's time zone. The unfinished final bucket uses a lighter bar or hollow point and a “so far” table label.
 
-Each `TrendValue` contains `start`, `interval`, `aggregate` and `partial`. Values can also supply a stat's [sparkline](stats.md#chart). Several queries can supply a stacked chart:
+Several trends need matching ranges. Each runs its own query:
 
 ```rust,standalone_crate
 # use app::*;
@@ -290,13 +240,11 @@ Ok(chart)
 # fn main() {}
 ```
 
-Each trend runs its own query.
-
-[`Trend` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Trend.html)
+[Trend API](https://docs.rs/halogen/latest/halogen/widgets/struct.Trend.html).
 
 ## Partitions
 
-`Partition` groups rows by a foreign key and joins the related model to label each group. This chart totals units sold per product:
+`Partition` groups by a foreign key and joins the related model for labels. This chart totals units sold per product:
 
 ```rust,standalone_crate {title="src/admin/widgets/units_by_product.rs"}
 # use app::*;
@@ -326,29 +274,21 @@ impl Widget for UnitsByProduct {
 # fn main() {}
 ```
 
-`Partition::count(query, foreign_key)` counts rows. `sum`, `avg`, `min` and `max` also take a numeric value column after the foreign key. `labels` requires a text column from the related model; a column from another model fails to compile.
+`count` needs the query and foreign key; numeric aggregates also need a value column. `labels` takes the related model's text column. The query orders groups by label and excludes rows without a related record.
 
-The aggregate uses one grouped query. Groups are ordered by label, and rows without a related record are excluded. Each `PartitionValue` contains `label` and `aggregate`.
+[Partition API](https://docs.rs/halogen/latest/halogen/widgets/struct.Partition.html).
 
-[`Partition` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Partition.html)
+## Appearance
 
-## Look
+### Stacking and direction
 
-### `stacked`
+`stacked()` places dataset values on top of one another. `horizontal()` turns a bar chart sideways, leaving more space for long category labels.
 
-Stack dataset values to show their contribution to a combined total.
+[Stacking API](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.stacked).
 
-[`stacked` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.stacked)
+### Value formatting
 
-### `horizontal`
-
-Draw horizontal bars with labels down the side. This applies to bar charts and gives long labels more room.
-
-[`horizontal` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.horizontal)
-
-### `y_axis`
-
-Set a `halogen::schema::NumberFormat` for value-axis ticks, tooltips and table values. Its fields include `currency`, `decimal_places`, `divide_by`, `locale` and `compact`.
+`y_axis` configures ticks, tooltips and table values. `NumberFormat` supports currency, decimal places, division, locale and compact notation:
 
 ```rust,standalone_crate
 # use app::*;
@@ -365,23 +305,13 @@ ChartWidget::bar().y_axis(NumberFormat {
 # fn main() {}
 ```
 
-[`y_axis` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.y_axis)
+`locale` sets date and value formatting with a BCP 47 tag. A number format's own locale takes precedence for values. Invalid chart locale tags panic when built.
 
-### `locale`
+[Value formatting API](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.y_axis).
 
-Set the chart's date and number formatting with a BCP 47 language tag, such as `"vi-VN"`. Without it, the chart uses the page's formatting locale. A `y_axis` format with its own `locale` takes precedence for values. Invalid tags panic when the chart is built.
+### Drawing size and lines
 
-[`locale` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.locale)
-
-### `curve`
-
-Choose `Curve::Linear`, `Curve::Smooth` or `Curve::Step` for lines and areas. The default is `Linear`.
-
-[`curve` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.curve)
-
-### `max_height`
-
-Cap the drawing height in pixels. This does not enlarge a drawing beyond its normal height.
+Choose `Curve::Linear`, `Smooth` or `Step` for lines and areas; linear is the default. Cap height in pixels:
 
 ```rust,standalone_crate
 # use app::*;
@@ -392,19 +322,13 @@ ChartWidget::line().max_height(240)
 # fn main() {}
 ```
 
-[`max_height` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.max_height)
+`collapsible` adds a folding control. Folding hides the drawing and data disclosure but keeps the heading and controls.
 
-### `collapsible`
+[Drawing options](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.curve).
 
-Add a button that folds and unfolds the chart body. Folding hides both the drawing and its data disclosure; the heading and controls remain visible.
+### Empty content
 
-[`collapsible` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.collapsible)
-
-### `empty_state`
-
-Replace a chart without values with an `EmptyState`, configured like a [stats overview's empty state](stats.md#empty_state). Without one, the chart displays “No data to show.”
-
-A labelled chart needs at least one label and one dataset containing values. Scatter and bubble charts need at least one point. Zero-valued data still counts as data.
+A chart needs labels and a dataset containing values, or at least one coordinate point. Zero values count as data. Without values, use a custom empty state instead of **No data to show.**:
 
 ```rust,standalone_crate {preview="An empty chart card with a box icon, the heading Nothing sold yet and the line Units show here once an order holds the product."}
 # use app::*;
@@ -420,13 +344,11 @@ ChartWidget::bar().empty_state(
 # fn main() {}
 ```
 
-[`empty_state` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.empty_state)
+[Empty-content API](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.empty_state).
 
-## A chart's filter
+## Chart filters
 
-### `filter`
-
-Offer a typed choice above the chart. Define a unit-only enum deriving `HasLabel`, `HasOptions`, `Default`, `Serialize` and `Deserialize`. Read the selection with `context.chart_filter::<F>()`, then pass it to `filter`:
+Read the selected enum through `context.chart_filter::<F>()` and pass it to the chart:
 
 ```rust,standalone_crate {title="src/admin/widgets/revenue.rs"}
 # use app::*;
@@ -474,13 +396,13 @@ impl Widget for Revenue {
 # fn main() {}
 ```
 
-The URL stores the serde value under the widget name, such as `revenue[filter]=year`. Changing the selection reloads only this chart, after any save finishes. Missing or unrecognized values use the enum's default. A type missing the required traits fails to compile with `` `Period` can't filter a chart ``.
+Derive `HasLabel`, `HasOptions`, `Default`, `Serialize` and `Deserialize` on a unit-only enum. Its serde value travels under the widget name, such as `revenue[filter]=year`. Missing or unrecognized values use the default. A change reloads this chart after writes finish.
 
-[`filter` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.filter)
+[Filter API](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.filter).
 
 ## Testing
 
-Read chart data with `widget_data::<W>().await`. It loads deferred content and returns `schema::Chart`, including `chart_type`, `labels`, `datasets` and `interval`. [Test pages, dashboards and widgets](../testing/pages-and-widgets.md) covers the assertions.
+`widget_data::<W>().await` returns `schema::Chart` after loading deferred content. Check labels, dataset values and intervals with the [widget test kit](../testing/pages-and-widgets.md):
 
 ```rust,no_run,test_harness {title="tests/dashboard.rs"}
 use app::admin::widgets::RevenuePerWeek;
@@ -498,9 +420,9 @@ async fn the_revenue_covers_sixteen_weeks(app: Application) -> laravel::Result<(
 }
 ```
 
+
 ## See also
 
-- Guide: [Write a widget](write-a-widget.md)
-- Reference: [Stats widgets](stats.md)
-- Guide: [Build a dashboard](dashboards.md#filter-the-widgets)
+- How-to: [Write a widget](write-a-widget.md)
+- How-to: [Build a dashboard](dashboards.md)
 - Testing: [Test pages, dashboards and widgets](../testing/pages-and-widgets.md)

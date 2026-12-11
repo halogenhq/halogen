@@ -12,13 +12,13 @@ prerequisites:
 filament: Simple resource
 ---
 
-Keep the list visible while users create or edit short records in a modal.
+Keep the list visible while users create and edit short records in modals.
 
-Before you start: [Create a resource](create-a-resource.md), or generate one with `make:halogen-resource Category --simple`.
+Start with a [resource](index.md), or generate one with `make:halogen-resource Category --simple`. Use full record pages when the form and related work need more space.
 
-## Make the resource simple
+## Declare modal editing
 
-Add `simple` to a resource with a form that fits a modal. This category resource lists names and slugs and lets users choose a parent in its form:
+Add `simple` to the resource declaration:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs" preview="A Categories list showing Headphones and its headphones slug, with a New category button."}
 # use app::*;
@@ -63,32 +63,28 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-**New category**, **Edit** and a row click open the form above the list. The resource still has a View page. Standalone create and edit URLs return `404`.
+**New category**, **Edit** and row clicks open the modal. The View page remains available, while standalone Create and Edit paths return `404`.
 
-## Link to the modal
+## Link directly to a form
 
-Use these query values to open a form directly:
-
-| Form | URL |
+| Destination | URL |
 |---|---|
 | Create | `/admin/categories?create=1` |
 | Edit | `/admin/categories?edit=12` |
 
-Search, filters and pagination can remain in the same URL. Closing the modal removes its query value; visiting or reloading a link opens it. Typed `ResourcePage::Create` and `ResourcePage::Edit` links also produce these URLs, including links from notifications and toasts. [Link to a resource’s pages](linking.md) covers typed links.
+Search, filters and pagination may remain in the URL. Closing the form removes its modal query value. Typed `ResourcePage` links select these URLs automatically.
 
-A direct visit loads the list and modal data together. Opening from the list fetches only the modal data. The renderer loads form code when a modal first needs it.
+A direct visit loads List and modal data together. Opening a form from List requests only modal data and loads form code when needed.
 
-## Know what the modal guards
+## Retain the resource checks
 
-Modal forms use the [relation manager](relation-managers.md) form path. They validate as users type, then apply resource rules, hooks and events when saving. An edit carries a version for [concurrent edit checks](stale-saves.md). A [locked form](edit-page.md#lock-a-records-form) shows its reason and makes fields read-only.
+Modals use the manager form path with resource rules, typed values, hooks and events. Edit carries a version for conflicts. A `form_locked` reason makes fields read-only.
 
-After a successful save, the modal closes, the resource’s notification appears and list records reload. Search, filters and pagination remain selected. Validation errors keep the modal open. **Create & create another** clears the form for another record.
+Successful saves close the modal, flash the configured message and reload rows without losing table state. Invalid input keeps it open. Modals save through their buttons and don't autosave. Page redirect preferences don't apply because the list remains the destination.
 
-Users save through the modal’s button; modal forms do not autosave. Resource and panel save redirects do not apply because the list remains the destination.
+## Use a slide-over
 
-## Open the modal as a slide-over
-
-Configure `EditAction` in `record_actions` to place its form in a side panel:
+Configure the edit action's presentation:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -115,11 +111,11 @@ fn record_actions(actions: Actions<Self>) -> Actions<Self> {
 # fn main() {}
 ```
 
-[Ask for input in a modal](../actions/modals.md) covers width and presentation options.
+The [modal guide](../actions/modals.md) covers width and presentation. The same policy and write path protect either presentation.
 
-## Leave out "Create & create another"
+## Control repeated creation
 
-Call `without_create_another` in the resource’s `table` when each creation should close the modal:
+Remove **Create & create another** from the resource table when each successful creation should close the form:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -140,17 +136,13 @@ fn table(table: Table<Category>) -> Table<Category> {
 # fn main() {}
 ```
 
-## Replace the modal's save
+Otherwise the control clears the form for another entry. `EditAction::save_with` can replace a modal write while retaining validation, hooks and version checks; [replacement writes](replacing-writes.md) describes its signature.
 
-Supply `EditAction::save_with` to replace the action’s write. Validation, authorization, hooks, events and version checks still run. [Replace a write](replacing-writes.md) documents the replacement function.
+Test both modal query links and denied submissions. A hidden trigger doesn't prevent a user from constructing a URL.
 
-## Choose between a simple resource and pages
-
-Use modals for short forms users edit repeatedly. Give substantial forms and [relation managers](relation-managers.md) their own pages, as Shop does for products and orders.
 
 ## See also
 
-- Reference: [`#[halogen::resource]`](definition.md)
-- How-to: [Show records as a tree](../forms/tree-selects.md)
+- Reference: [Resource definition](definition.md)
+- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)
-- Tutorial: [Add categories, customers and orders](../tutorial/customers.md)

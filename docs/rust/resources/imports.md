@@ -13,13 +13,13 @@ filament: Import action
 roadmap: [P17]
 ---
 
-Create customers or update product prices from a spreadsheet, through the resource's validation and its write path.
+Create or update records from spreadsheet rows through the resource's validation, policy and write pipeline.
 
-Before you start: configure the resource's [form](edit-page.md). Import columns can write only its writable fields.
+Define the writable [form fields](../forms/index.md) first. [The life of a write](../concepts/writes.md) explains the mutations, hooks and events used for each row.
 
-## Add an import
+## Declare mapped columns
 
-Declare the columns in `import`. This import resolves customers by email, so it updates the customers it finds and creates the rest:
+This customer import resolves by email, updating existing records and creating unmatched ones:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -67,35 +67,31 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-**Import** opens a dialog for the file and its mapping. Headers match the columns' labels, names and `guess` values, whatever their case, and the user can choose another mapping. The browser reads a CSV file's headers for the preview; the server matches a workbook's. **Download example CSV** gives a file of the columns' labels with their example values.
+The dialog matches headers against names, labels and guesses without case sensitivity. Users can change mapping and download example CSV content. The browser previews CSV headers; the server reads workbook headers.
 
-The dialog sends the file to `POST /admin/customers/imports`, and its example comes from `GET /admin/customers/imports/example`: the resource's `imports`, as its `exports` are. The file runs on the queue, and the notification that it finished links a CSV of the failed rows, at `/admin/customers/imports/{import}/failures`, when rows fail.
+The plural resource routes are `POST /admin/customers/imports`, `GET /admin/customers/imports/example` and `/admin/customers/imports/{import}/failures`. The completion notification links failed rows when present.
 
-`laravel make:halogen-importer Customer` generates the columns from the form's writable fields. It uses relationship import columns for relationship selects and marks the required mappings. Entries, hidden fields and passwords are left out.
+`make:halogen-importer Customer` derives columns from writable fields, leaving entries, hidden fields and passwords out.
 
-## Shape how each column reads its cells
+## Decode cells
 
-Import values use the form's text decoding: booleans accept `true` or `1`, numbers accept numeric text, lists split on commas, and a blank cell holds no value.
-
-| API | Effect |
+| Column option | Effect |
 |---|---|
-| `ImportColumn::new(Customer::email)` | Write through the field and its validation |
-| `relationship(Product::category_id, Category::name)` | Resolve an accessible related record by name |
-| `fallback("Accessories")` | Use that related name when a relationship lookup fails |
-| `cast_with(\|cell\| ..)` | Transform the cell's text; `None` makes it blank |
-| `separator("\|")` | Change how lists split |
-| `ignore_blank_state()` | Keep the existing value for a blank cell |
-| `guess(["E-mail"])` | Accept more header names |
-| `required_mapping()` | Require a header mapping |
-| `sensitive()` | Leave the value out of the failed rows' file |
-| `example` | Give the example file's value |
-| `label` | Set the dialog's label in place of the form's |
+| `relationship(key, title)` | Resolves an accessible related record. |
+| `fallback` | Supplies a related title when lookup fails. |
+| `cast_with` | Transforms cell text; `None` makes it blank. |
+| `separator` | Changes list splitting from commas. |
+| `ignore_blank_state()` | Keeps an existing value for blank cells. |
+| `guess` | Adds accepted headers. |
+| `required_mapping()` | Requires a mapped header. |
+| `sensitive()` | Excludes the cell from failure files. |
+| `example`, `label` | Supplies example text and dialog wording. |
 
-Require mappings for the fields that a create needs, unless the import only updates. An unresolved relationship without a usable fallback fails its row.
+Boolean text accepts `true` or `1`; numbers use numeric text. Blank cells contain no value. Require mappings for fields needed on Create. Failed related lookups without a usable fallback fail the row.
 
-## Update existing records only
+## Update matching records only
 
-Combine `resolve_record` with `update_only()` to refuse rows without a match. This supplier import resolves products by SKU and normalizes the price text:
+Resolve by an imported column and refuse unmatched rows with `update_only()`:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -146,57 +142,39 @@ impl ProductResource {
 # fn main() {}
 ```
 
-`resolve_record` uses the value after the column's cast and the field's dehydration, inside the resource's scope. Without `update_only`, an unmatched row creates a record. `fill_on_create(Product::status, ProductStatus::Draft)` supplies a value only when a row creates one.
+Resolution uses the cast and dehydrated value within the resource scope. Without update-only mode, unmatched rows create records. `fill_on_create` supplies trusted creation defaults. `header_offset(2)` skips two nonblank rows before headers.
 
-`header_offset(2)` skips two nonblank rows before it reads the header.
+## Bound file parsing
 
-## How a file is read
+File bytes determine CSV or XLSX. CSV detects comma, semicolon, tab or bar delimiters, recognizes UTF-8/UTF-16 byte order marks and falls back to Windows-1252 for invalid UTF-8. XLSX reads the first sheet and cached formula results, with dates as ISO text; it requires the `xlsx` feature.
 
-The request reads and checks the file before it dispatches any row's write. The file's bytes tell a workbook from a CSV file.
+| Limit | Default |
+|---|---|
+| File bytes | 20 MiB, set by `max_bytes`. |
+| Rows | 10,000, set by `max_rows`. |
+| Columns | 200. |
+| Cell bytes | 32 KiB. |
+| Unpacked workbook bytes | Ten times the file limit. |
 
-The CSV separator is detected among comma, semicolon, tab and bar. A byte order mark selects UTF-8 or UTF-16; otherwise valid UTF-8 is read as such, with Windows-1252 as the fallback. An XLSX workbook gives its first sheet, reads dates as `2026-12-07` and takes the formulas' cached results. It needs the `xlsx` feature, which is on by default.
+Invalid files, exceeded limits, headers without data and missing required mappings return `422` before dispatching writes.
 
-| Limit | Default | Option |
-|---|---|---|
-| File size | 20 MiB | `max_bytes` |
-| Rows | 10,000 | `max_rows` |
-| Columns | 200 | Fixed |
-| Cell size | 32 KiB | Fixed |
-| Unpacked workbook | Ten times the file size | Fixed |
+## Process rows durably
 
-A file past a limit is a `422` before anything is written. So are an unsupported file, a header without data rows and a missing required mapping.
+Each row validates fields and resource rules and checks create/update access. Updates resolve within user and tenant scopes and respect form locks. Creates receive tenant ownership. Resource mutations, replacements, hooks and events run; action-specific replacements don't. Extra inputs use serde defaults.
 
-## How each row is written
+The generated durable workflow processes 100-row chunks by default, in batches of ten chunks. Each successful row's receipt commits with its write; retried jobs skip completed rows. Failed rows retain reasons while other valid rows continue.
 
-Rows pass through the fields' validation and the resource's rules. Each create or update needs its policy ability. Updates resolve within the [scope](scoping.md) and the tenant and respect the form's locks; creates take the request's tenant ownership. Unique checks follow the resource's tenant boundary.
+Only one import per user/resource runs at a time. Workflow cancellation stops further work and retains committed rows; retry resumes failed work. Configure workers, database notifications, workflow tables and `imported_rows`; the doctor reports missing tables.
 
-The write runs the resource's [hooks](lifecycle-hooks.md), data mutations and events. A [replaced write](replacing-writes.md) applies at the resource's level; an action's own replacement doesn't. Imports supply no [extra inputs](../forms/extra-inputs.md), so hooks receive their serde defaults.
+## Authorize and validate configuration
 
-A failed row records its reason and leaves the other valid rows to run.
+An optional `import(user)` ability controls entry. Otherwise creation imports use `create` and update-only imports use `view_any`. Jobs and downloads repeat checks, and each row still checks its own operation.
 
-## How the import runs
+Boot requires notifications and nonempty columns. It rejects duplicate/nonwritable columns, invalid creation defaults, fallback on ordinary columns, a resolver not imported and update-only mode without resolution.
 
-The macro generates a durable [workflow](https://laravel.com/rust/docs/0.x/workflows), such as `CustomerResourceImport`. Jobs process `chunk_size` rows, 100 by default, in batches of ten chunks. Each keeps the panel and the tenant that started it and checks access again.
+## Import related rows
 
-The workflow resumes pending work after an interruption. Each successful row is recorded in `imported_rows` in the transaction of its write, so a repeated job skips the rows that it finished.
-
-A user runs one import per resource at a time. `laravel workflow:cancel {id}` stops further work and keeps the committed rows. A failed run keeps its inputs and row receipts until pruning, and `laravel workflow:retry {id}` resumes it from the step that failed.
-
-Configure a [queue worker](../deployment/workers.md), [database notifications](../notifications/database.md), the workflow tables and `imported_rows`. The install writes the migrations for a panel with imports, and `halogen:doctor` reports missing tables.
-
-## Choose who may import
-
-The policy's optional `import(user)` method decides who may import. Without it, an import that creates records takes `create`, and an update-only import `view_any`. A user who may not import sees no **Import**.
-
-The check runs again when the import starts, in its jobs, and for the example and the failed rows' downloads. Each row's create or update authorization still applies.
-
-## What the boot checks
-
-Imports need database notifications and at least one column. The boot refuses duplicate columns, columns or create defaults that the form doesn't write, a relationship fallback on an ordinary column, resolution by a column that isn't imported, and `update_only()` without a resolver.
-
-## Import into a related list
-
-A relation manager's import writes records related to its owner:
+A manager import keeps its owner context:
 
 ```rust,ignore {title="src/admin/relation_managers/orders.rs"}
 #[halogen::relation_manager(
@@ -216,11 +194,11 @@ impl OrdersRelationManager {
 }
 ```
 
-[Manage related records](relation-managers.md) covers that boundary.
+Related policy and scope still apply.
 
-## Ask for options in the dialog
+## Collect import options
 
-Add typed, validated fields to the dialog with an input struct:
+Typed validated input adds options to the dialog:
 
 ```rust,ignore {title="src/admin/resources/customers.rs"}
 fn import(action: ImportAction<Customer>) -> ImportAction<Customer> {
@@ -230,17 +208,13 @@ fn import(action: ImportAction<Customer>) -> ImportAction<Customer> {
 }
 ```
 
-## Follow an import
+## Verify outcomes
 
-The dialog shows the expected columns before the user picks a file, and a progress toast follows the run. The import's history records the user who asked for it, its times, its written and failed row counts, its outcome and its file.
+`import::<R>(file, mapping)` exercises the same endpoint. [Import assertions](../testing/exports-and-imports.md) cover valid rows, validation failures, denied updates and failure output. History records the requester, progress, counts, outcome and input file.
 
-## Test the import
-
-`import::<CustomerResource>(file, mapping)` with an `ImportMapping` sends the dialog's request to `/admin/customers/imports`. [Test exports and imports](../testing/exports-and-imports.md) shows the assertions on each row's outcome.
 
 ## See also
 
-- How-to: [Export records](exports.md)
-- How-to: [Validate input](../forms/validation.md)
 - Testing: [Test exports and imports](../testing/exports-and-imports.md)
-- How-to: [Run queue workers, the scheduler and pruning](../deployment/workers.md)
+- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
+- Testing: [Test resource pages and writes](../testing/resources.md)

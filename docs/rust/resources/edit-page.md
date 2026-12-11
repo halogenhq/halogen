@@ -1,25 +1,24 @@
 ---
-title: Customize the Create and Edit pages
-description: Choose save destinations and notifications, arrange form actions, lock forms, and save individual sections.
+title: Customize the Edit page
+description: Choose save destinations and confirmations, arrange the edit form, lock records and save individual sections.
 type: how-to
 related:
+  - resources/create-page
   - layouts/compose
-  - forms/drafts-and-autosave
-  - resources/lifecycle-hooks
   - resources/stale-saves
-  - actions/placing-actions
+  - testing/resources
 prerequisites:
   - resources
 filament: CreateRecord, EditRecord
 ---
 
-Configure save destinations, notifications and form behavior for the team's create and edit pages.
+Give record editors an appropriate save destination, confirmation and form layout, and prevent saves when the record's state requires it.
 
-Before you start: define the resource's [form](../forms/index.md). A [simple resource](simple-resources.md) uses modals instead of these pages.
+Define the resource's [form](../forms/index.md) first. [The life of a write](../concepts/writes.md) explains the checks repeated on every save. Creation has its own [Create page guide](create-page.md).
 
-## Return to the list after a create
+## Choose save destinations
 
-Choose the save destination with `create_page_redirect` or `edit_page_redirect`. Each returns a `ResourcePage` typed by the record's route key:
+Redirect hooks return a `ResourcePage` using the model's route-key type. This save hook returns customer editors to List:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -35,7 +34,7 @@ use crate::models::{Customer, CustomerPolicy};
     record_title_attribute = Customer::name
 )]
 impl CustomerResource {
-    fn create_page_redirect(_customer: &Customer) -> ResourcePage<'_, i64> {
+    fn edit_page_redirect(_customer: &Customer) -> ResourcePage<'_, i64> {
         ResourcePage::Index
     }
 
@@ -53,7 +52,7 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-To apply a default across the panel, use `RedirectPage::Index`, `Edit` or `View`:
+For Edit, implement `edit_page_redirect(record)` with the same return shape. Edit stays on the record by default. Set panel defaults when several resources should share a destination:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -69,19 +68,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A resource function overrides that default. If the destination is unavailable to the user, Halogen tries Edit, View, then Index. **Create & create another** starts another create form. [Section saves](#save-one-section-on-its-own) and autosaves stay on Edit.
+Resource hooks override those defaults. An unavailable destination falls back through Edit, View and Index. Section saves and autosaves remain on Edit.
 
-## Know the two pages
+## Word the save confirmation
 
-Create lives at `/admin/orders/create`; Edit lives at `/admin/orders/10263/edit`. Both use the resource's form. Sections form cards, and fields between sections share a card. [Relation managers](relation-managers.md) and [widgets](widgets.md) follow the edit form in the same column.
-
-The action bar stays at the bottom of the viewport while the form extends below it. It offers **Create** or **Save changes**, plus **Cancel**, and marks unsaved changes. `Cmd+S` or `Ctrl+S` saves. `without_sticky_form_actions` places the buttons below the form instead. During a request, the save button shows progress and prevents duplicate submissions.
-
-By default, creation opens Edit and an edit stays there. The toast names the operation and record, with a **View** link when permitted.
-
-## Change the save's toast
-
-Return an `Option<Notification>` from `created_notification` or `saved_notification`. `None` suppresses the toast:
+Return a notification or suppress it with `None`:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -118,11 +109,11 @@ impl ProductResource {
 # fn main() {}
 ```
 
-These functions and redirect functions are synchronous functions of the saved record. [Toasts](../notifications/toasts.md) lists notification options.
+`saved_notification` receives the saved record synchronously. The default is **Saved.** Messages sent from hooks appear alongside it. [Notification options](../notifications/reference.md) covers content and actions.
 
-## Narrow a short form
+## Constrain the form [#narrow-a-short-form]
 
-Set `max_width` in `form` to constrain its cards and the edit page's managers:
+Limit card width in `form`:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -147,11 +138,13 @@ fn form(form: Form<Customer>) -> Form<Customer> {
 # fn main() {}
 ```
 
-The read-only form on View uses that width too. An infolist has its own layout. [Lay out a form](../layouts/compose.md) covers sections, grids and container sizes.
+Edit managers share this content column. View's read-only form also uses it; an infolist controls its own layout.
 
-## Add actions to the header
+Edit lives at `/admin/orders/10263/edit`. Its action bar offers **Save changes** and **Cancel**, marks unsaved input and remains visible below long forms. `Cmd+S` or `Ctrl+S` saves. `without_sticky_form_actions` moves buttons below the form. A pending save shows progress and prevents duplicate submission.
 
-Use `create_header_actions`, `edit_header_actions` or `view_header_actions` for the corresponding page. This edit header offers a cancellation action:
+## Add header actions
+
+Replace `edit_header_actions` to expose record operations:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="The Edit page of order 10265 with a Cancel order button and a menu of more actions in its header, above the order’s Number field."}
 # use app::*;
@@ -214,13 +207,11 @@ impl Action<OrderResource> for CancelOrder {
 # fn main() {}
 ```
 
-The function replaces its page's defaults. Edit defaults to **View** and **Delete**; Create defaults to none. The example therefore leaves out **View**. Each record action uses its own authorization.
+The default header has **View** and **Delete**. A replacement must include any defaults you want to retain. Header actions use their own authorization, while the form's save remains the primary operation. [Action placement](../actions/placing-actions.md) covers overflow and supported action kinds.
 
-Edit's primary action is the form save, so header actions are outlined. **Delete** sits separately at the end of **More**. See [Place actions on pages](../actions/placing-actions.md).
+## Lock a record's form [#lock-a-records-form]
 
-## Lock a record's form
-
-Return a reason from `form_locked` to prevent changes while a record is in a particular state:
+Return a reason from `form_locked` when the current state forbids form updates:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -258,15 +249,13 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The edit page and edit modals display read-only fields with the reason. Edit omits saving shortcuts and autosave. Updates return `409` with the reason after authorization and before validation; an [import](imports.md) update fails its row.
+Edit and edit modals show read-only fields and the reason. Saving shortcuts and autosave are omitted. The server checks after authorization and before validation, returning `409` on refusal. Import updates fail their row.
 
-The check runs again on the locked row inside the update transaction. Declaring `form_locked` forces update transactions. The hook may be async and may use the acting user.
-
-This lock governs form saves. Policies still govern page access and deletion; actions authorize themselves. Use [form conditions](../forms/conditions.md) for value-based disabling, or a [before-save hook](lifecycle-hooks.md) for a refusal involving a write.
+The check repeats on the locked row inside the update transaction. Declaring the hook requires update transactions, even when the panel preference is off. It may be async and use the acting user. Policies continue to govern page access and deletion; custom actions authorize their own work.
 
 ## Save one section on its own
 
-Put `SaveSectionAction` in a section's `footer_actions` to save its fields separately:
+Put a `SaveSectionAction` in the section footer:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs" preview="The Edit page of Pulse Sport Earbuds with a Details section of its name and description, and a Pricing and inventory section with its own Save button."}
 # use app::*;
@@ -305,21 +294,15 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The section sends only its fields and the record version through the resource update path, including authorization, validation, hooks, [version checks](stale-saves.md) and notification. Other edits remain unsaved in the form.
+The request sends that section's fields and the record version through the normal update path, including validation, hooks and conflict checks. Other form edits remain unsaved. Use [drafts and autosave](../forms/drafts-and-autosave.md) when the workflow needs automatic persistence.
 
 ## Troubleshooting
 
-### Save does nothing and the toast says the form is locked
+A lock refusal means the record entered a state your hook excludes; reload to show its reason. A merge dialog means another writer changed the version; follow [concurrent edit handling](stale-saves.md) before retrying.
 
-The record entered a state that `form_locked` refuses. Reload to display its reason above the fields.
-
-### A save asks which value to keep
-
-Another write changed the record after the form loaded. [Handle concurrent edits](stale-saves.md) explains the merge dialog.
 
 ## See also
 
 - How-to: [Keep drafts and autosave](../forms/drafts-and-autosave.md)
-- How-to: [Validate input](../forms/validation.md)
-- Concept: [The life of a write](../concepts/writes.md)
+- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

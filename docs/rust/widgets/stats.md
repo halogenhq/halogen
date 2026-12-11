@@ -1,22 +1,21 @@
 ---
 title: Stats widgets
-description: Display labelled figures with aggregates, period comparisons, sparklines and links to their records.
+description: Display scoped counts and aggregates with comparisons, sparklines, formatting and links to the measured records.
 type: reference
 related:
   - widgets/write-a-widget
   - widgets/charts
-  - widgets/dashboards
   - testing/pages-and-widgets
 prerequisites:
   - widgets
 filament: StatsOverviewWidget
 ---
 
-`StatsOverviewWidget` displays labelled figures in cards with descriptions, comparisons, sparklines and links.
+`StatsOverviewWidget` arranges labelled figures as cards with optional comparisons, descriptions and sparklines.
 
 ## Usage
 
-Shop compares revenue, orders, customer signups and average order value across consecutive 30-day periods. Define the revenue and order cards in the widget’s content:
+Build aggregates in the widget's content function, using scoped queries:
 
 ```rust,standalone_crate {title="src/admin/widgets/shop_overview.rs"}
 # use app::*;
@@ -67,42 +66,39 @@ impl Widget for ShopOverview {
 # fn main() {}
 ```
 
-Configure aggregates before `.await`. Awaiting runs the query and returns a `Stat`, whose methods set display options. Use `Stat::new` for supplied values. Numbers follow the page’s formatting locale; text displays as supplied. Missing values appear as an em dash.
+Configure the aggregate before awaiting it. The result is a `Stat` whose methods configure presentation. Numbers follow the page locale; supplied text stays text. Missing values show an em dash.
 
-The overview occupies the dashboard’s full grid unless its registration sets [`column_span`](write-a-widget.md#place-and-load-a-widget).
+**Binds to:** model queries for counts and aggregates; supplied JSON-compatible values for `Stat::new`.
 
-**Compiles only on:** integer, floating-point and `Decimal` columns, including optional columns, for `sum`, `avg`, `min` and `max`. `compare_previous` requires a date or time column.
+**Compiles only on:** numeric columns, including optional numeric columns, for sums, averages, minima and maxima. Period comparisons require a date or timestamp column.
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`StatsOverviewWidget::new`](#statsoverviewwidgetnew) | `IntoIterator<Item = Stat>` | Sets the cards in display order. |
-| [`empty_state`](#empty_state) | `EmptyState` | Replaces an overview without stats. |
-| [`Stat::new`](#statnew) | label, value | Creates a stat from a supplied value. |
-| [`Stat::count`](#statcount) | model type | Starts a record count. |
-| [`Stat::sum`, `avg`, `min`, `max`](#statsum-avg-min-max) | numeric column | Starts an aggregate. |
-| [`query`](#query) | model query | Sets the records to aggregate. |
-| [`label`](#label) | `impl Into<String>` | Sets the aggregate's label. |
-| [`compare_previous`](#compare_previous) | date column, `u32` days | Compares consecutive periods. |
-| [`money`](#money) | `&str` currency | Formats a monetary value. |
-| [`locale`](#locale) | `&str` language tag | Overrides the value's formatting locale. |
-| [`icon`](#icon) | `Icon` | Places an icon beside the label. |
-| [`description`](#description) | `impl Into<String>` | Adds text below the value. |
-| [`description_icon`](#description_icon) | `Icon` | Adds an icon to the description. |
-| [`chart`](#chart) | `IntoIterator<Item = f64>` | Supplies sparkline points. |
-| [`color`](#color) | `Color` | Colors the description and sparkline. |
-| [`description_color`](#description_color) | `Color` | Overrides the description color. |
-| [`chart_color`](#chart_color) | `Color` | Overrides the sparkline color. |
-| [`url`](#url) | `impl Into<String>` | Links the card to a page. |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Cards](#cards) | `StatsOverviewWidget::new` | iterable of `Stat` | Sets card order. |
+| [Empty content](#empty-content) | `empty_state` | `EmptyState` | Replaces an empty overview. |
+| [Supplied values](#supplied-values) | `Stat::new` | label, value | Displays application data. |
+| [Counts](#counts) | `Stat::count` | model type | Counts records. |
+| [Numeric aggregates](#numeric-aggregates) | `sum`, `avg`, `min`, `max` | numeric column | Computes a value. |
+| [Record scope](#record-scope) | `query` | model query | Chooses aggregate records. |
+| [Labels](#labels) | `label` | text | Replaces the aggregate label. |
+| [Period comparisons](#period-comparisons) | `compare_previous` | date column, days | Compares consecutive periods. |
+| [Money](#money) | `money` | currency code | Formats an amount. |
+| [Locale](#locale) | `locale` | language tag | Overrides value formatting. |
+| [Icons](#icons) | `icon` | `Icon` | Adds a label icon. |
+| [Descriptions](#descriptions) | `description`, `description_icon` | text; `Icon` | Adds supporting text and its icon. |
+| [Sparklines](#sparklines) | `chart` | iterable of `f64` | Plots a sequence. |
+| [Colors](#colors) | `color`, `description_color`, `chart_color` | `Color` | Colors descriptions and sparklines. |
+| [Links](#links) | `url` | URL | Makes a card navigable. |
 
-Shared widget options are in [Write a widget](write-a-widget.md#place-and-load-a-widget).
+Use the shared [widget registration options](write-a-widget.md#place-and-load-a-widget) for layout, loading and authorization.
 
-## The overview
+## Overview content
 
-### `StatsOverviewWidget::new`
+### Cards
 
-Supply stats in display order. Each stat becomes one card:
+Supply stats in the order the user should read them. Overviews span the full grid by default:
 
 ```rust,standalone_crate {preview="Two stat cards, Warehouses showing 2 and Carrier showing Parcelway."}
 # use app::*;
@@ -113,11 +109,11 @@ StatsOverviewWidget::new([Stat::new("Warehouses", 2), Stat::new("Carrier", "Parc
 # fn main() {}
 ```
 
-[`StatsOverviewWidget` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.StatsOverviewWidget.html)
+[Overview API](https://docs.rs/halogen/latest/halogen/widgets/struct.StatsOverviewWidget.html).
 
-### `empty_state`
+### Empty content
 
-When there are no stats, the overview displays its `EmptyState`, or nothing if none is configured. An empty state has a heading and optional `description`, `icon` and link `action`. This customer-page widget offers a way to place the customer’s first order:
+An overview with no stats displays its `EmptyState`, or nothing without one. The empty state has a heading and optional description, icon and link action:
 
 ```rust,standalone_crate {title="src/admin/widgets/customer_spend.rs"}
 # use app::*;
@@ -161,13 +157,13 @@ impl Widget for CustomerSpend {
 # fn main() {}
 ```
 
-[`EmptyState` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.EmptyState.html)
+An overview containing a zero-valued stat isn't empty. [Empty-state API](https://docs.rs/halogen/latest/halogen/widgets/struct.EmptyState.html).
 
 ## Values
 
-### `Stat::new`
+### Supplied values
 
-Provide a label and a number or text value computed by the application:
+Use `Stat::new` for values computed elsewhere or text such as the carrier name:
 
 ```rust,standalone_crate {preview="A stat card labelled Carrier that shows Parcelway."}
 # use app::*;
@@ -178,11 +174,11 @@ Stat::new("Carrier", "Parcelway")
 # fn main() {}
 ```
 
-[`Stat::new` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.new)
+[Stat constructor](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.new).
 
-### `Stat::count`
+### Counts
 
-Count the model’s records. Without a label, the card uses the model’s plural name, such as “Customers”:
+Start a count with the model type. Its plural model name supplies the default label:
 
 ```rust,standalone_crate
 # use app::*;
@@ -205,11 +201,11 @@ Stat::count::<Customer>()
 # fn main() {}
 ```
 
-[`Stat::count` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.count)
+[Count API](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.count).
 
-### `Stat::sum`, `avg`, `min`, `max` [#statsum-avg-min-max]
+### Numeric aggregates
 
-Aggregate a numeric column. Its name supplies the default label. An empty sum yields `0`; an empty average, minimum or maximum yields a missing value:
+Choose `sum`, `avg`, `min` or `max` over a typed numeric column. Empty sums yield zero; other empty aggregates yield a missing value:
 
 ```rust,standalone_crate
 # use app::*;
@@ -232,11 +228,11 @@ Stat::max(Order::total).query(orders()).label("Largest order").await?.money("USD
 # fn main() {}
 ```
 
-[`Stat::sum` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.sum)
+[Aggregate constructors](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.sum).
 
-### `query`
+### Record scope
 
-Choose the records included in an aggregate. Apply [`context.scope`](write-a-widget.md#compute-what-it-shows) before adding conditions so the resource’s user and tenant scope restricts the query. Omitting `query` uses the model’s base query:
+Pass a scoped query before awaiting the aggregate. Omitting it uses the model's base query, which doesn't inherit resource access boundaries:
 
 ```rust,standalone_crate
 # use app::*;
@@ -260,19 +256,17 @@ Stat::count::<Product>()
 # fn main() {}
 ```
 
-[`query` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.StatAggregate.html#method.query)
+[Query API](https://docs.rs/halogen/latest/halogen/widgets/struct.StatAggregate.html#method.query).
 
-### `label`
+### Labels
 
-Set an aggregate’s label before awaiting it, replacing the model or column name.
+`label` replaces the aggregate's default model or column label before the query runs. Choose wording that identifies the measured period and unit.
 
-[`label` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.StatAggregate.html#method.label)
+[Label API](https://docs.rs/halogen/latest/halogen/widgets/struct.StatAggregate.html#method.label).
 
-### `compare_previous`
+### Period comparisons
 
-Compare the last `days` with the equally long period before them. The date column assigns records to periods, and `0` days is treated as one. This runs two queries.
-
-The card displays a percentage change below the value. A rise uses success color and a fall uses danger color. No comparison appears when the earlier value is zero or missing:
+`compare_previous` compares the last number of days with the equally long preceding period. Zero days means one. It runs two queries:
 
 ```rust,standalone_crate
 # use app::*;
@@ -297,11 +291,13 @@ Stat::count::<Customer>()
 # fn main() {}
 ```
 
-[`compare_previous` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.StatAggregate.html#method.compare_previous)
+A rise uses success color and a fall danger color. Earlier zero or missing values suppress the comparison. Direction alone doesn't determine whether a business result is desirable; word the label accordingly.
 
-### `money`
+[Comparison API](https://docs.rs/halogen/latest/halogen/widgets/struct.StatAggregate.html#method.compare_previous).
 
-Use an ISO 4217 code, such as `"USD"`, to format a monetary value. Codes are uppercased and must contain three ASCII letters. An invalid code panics when building the stat:
+### Money
+
+Use a three-letter ISO 4217 currency code. The builder uppercases it and panics on other shapes:
 
 ```rust,standalone_crate {preview="A stat card labelled Shipping, this month that shows $1,250.50."}
 # use app::*;
@@ -312,19 +308,19 @@ Stat::new("Shipping, this month", 1250.5).money("USD")
 # fn main() {}
 ```
 
-[`money` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.money)
+[Money API](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.money).
 
-### `locale`
+### Locale
 
-Override value formatting with a BCP 47 language tag, such as `"vi-VN"`. Call this on the returned `Stat`, after awaiting an aggregate. A malformed tag such as `"vi_VN"` panics when building it. Comparisons continue to use the page’s formatting locale.
+`locale` takes a BCP 47 tag such as `vi-VN` after awaiting an aggregate. Invalid tags such as `vi_VN` panic while building the stat. Comparison formatting still follows the page locale.
 
-[`locale` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.locale)
+[Locale API](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.locale).
 
-## Look
+## Appearance
 
-### `icon`
+### Icons
 
-Display an icon beside the card’s label:
+Place an icon beside the label:
 
 ```rust,standalone_crate {preview="A stat card labelled Customers with a people icon, showing 60."}
 # use app::*;
@@ -336,11 +332,11 @@ Stat::new("Customers", 60).icon(Icon::Users)
 # fn main() {}
 ```
 
-[`icon` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.icon)
+[Icon API](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.icon).
 
-### `description`
+### Descriptions
 
-Display supporting text below the value and any comparison:
+Add supporting text with `description`. `description_icon` draws an icon beside that text when it exists:
 
 ```rust,standalone_crate {preview="A stat card labelled Returns showing 4, with Last 30 days under the figure."}
 # use app::*;
@@ -351,17 +347,11 @@ Stat::new("Returns", 4).description("Last 30 days")
 # fn main() {}
 ```
 
-[`description` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.description)
+[Description API](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.description).
 
-### `description_icon`
+### Sparklines
 
-Display an icon beside the description when description text is present.
-
-[`description_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.description_icon)
-
-### `chart`
-
-Provide sparkline points in sequence. At least two values produce a line. A [trend](charts.md#trends) supplies values for consecutive time buckets:
+Pass ordered points to `chart`. A line needs at least two points. A trend supplies evenly spaced buckets:
 
 ```rust,standalone_crate
 # use app::*;
@@ -389,11 +379,11 @@ let stat = Stat::count::<Order>()
 # fn main() {}
 ```
 
-[`chart` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.chart)
+[Sparkline API](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.chart).
 
-### `color`
+### Colors
 
-Give the description and sparkline one of the panel’s [colors](../panels/colors.md). Comparison colors still follow the direction of change:
+`color` colors the description and sparkline. `description_color` and `chart_color` override those parts independently; comparison colors continue to follow direction:
 
 ```rust,standalone_crate {preview="A stat card labelled Returns showing 4, with Up from 1 under the figure in red."}
 # use app::*;
@@ -405,25 +395,11 @@ Stat::new("Returns", 4).description("Up from 1").color(Color::Danger)
 # fn main() {}
 ```
 
-[`color` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.color)
-
-### `description_color`
-
-Set the description text and icon color independently of the sparkline.
-
-[`description_color` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.description_color)
-
-### `chart_color`
-
-Set the sparkline color independently of the description.
-
-[`chart_color` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.chart_color)
+[Color API](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.color).
 
 ## Links
 
-### `url`
-
-Make a card a link by supplying a URL. This card opens the pending tab on the orders list:
+Make the card lead to the records behind the figure:
 
 ```rust,standalone_crate {preview="A Pending stat card showing 12 and linking to the pending orders list."}
 # use app::*;
@@ -435,7 +411,7 @@ fn stat() -> Stat {
 # fn main() {}
 ```
 
-Inside the application, `ListUrl<R>` builds a typed resource-list URL:
+Build application links through `ListUrl<R>` rather than hard-coding panel paths:
 
 ```rust,standalone_crate
 # use app::*;
@@ -455,13 +431,13 @@ Stat::new("Archived", 3).url(
 # fn main() {}
 ```
 
-`ListUrl::tab(name)` chooses a tab. `filter(column, value)` sets a model-column filter, and `filter_named(name, value)` sets a named filter. `url()` resolves the absolute list URL; it fails when no panel is registered for the resource’s users.
+`tab` selects a tab, `filter` takes a typed column, and `filter_named` addresses another filter. `url()` fails when the resource's panel isn't registered.
 
-[`ListUrl` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ListUrl.html)
+[List URL API](https://docs.rs/halogen/latest/halogen/widgets/struct.ListUrl.html).
 
 ## Testing
 
-Fetch overview content with `widget_data::<W>().await`. The helper returns `schema::StatsOverview` and loads deferred content when necessary. [Test pages, dashboards and widgets](../testing/pages-and-widgets.md) describes data and visibility assertions:
+`widget_data::<W>().await` loads deferred content and returns `schema::StatsOverview`. Assert data as well as [widget visibility](../testing/pages-and-widgets.md):
 
 ```rust,no_run,test_harness {title="tests/dashboard.rs"}
 use app::admin::widgets::ShopOverview;
@@ -479,9 +455,9 @@ async fn the_overview_opens_on_the_revenue(app: Application) -> laravel::Result<
 }
 ```
 
+
 ## See also
 
-- Guide: [Write a widget](write-a-widget.md)
-- Reference: [Chart widgets](charts.md)
-- Guide: [Build a dashboard](dashboards.md)
+- How-to: [Build a dashboard](dashboards.md)
+- How-to: [Write a widget](write-a-widget.md)
 - Testing: [Test pages, dashboards and widgets](../testing/pages-and-widgets.md)
