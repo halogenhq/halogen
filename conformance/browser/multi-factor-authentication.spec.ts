@@ -1,7 +1,8 @@
 // The staff's second factor: a new editor, whom the panel requires one of, sets up their authenticator app before
 // anything else, from its QR code or its setup key, and keeps the recovery codes that it shows once. Their next login
 // asks for a code, and the one after takes a recovery code instead. The admin adds a passkey on their profile, with
-// the browser's virtual authenticator. axe finds no serious or critical violation on the set-up and challenge pages.
+// the browser's virtual authenticator, logs in with it, and removes it. axe finds no serious or critical violation on
+// the set-up and challenge pages.
 // The verification link comes from the emails that the `log` mailer writes to SERVER_LOG, as in auth-pages.spec.ts.
 // It adds a staff member whose email is unique to the run.
 import { readFileSync } from 'node:fs';
@@ -126,7 +127,7 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     await expect(page.getByText('This recovery code is invalid or has been used.')).toBeVisible({ timeout: 20_000 });
 });
 
-test('the admin adds a passkey on their profile, and removes it', async ({ page, browserName }) => {
+test('the admin adds a passkey on their profile, logs in with it, and removes it', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', "the virtual authenticator is Chromium's");
     await logIn(page);
 
@@ -152,7 +153,19 @@ test('the admin adds a passkey on their profile, and removes it', async ({ page,
     await expect(toast(page, 'Passkey added.')).toBeVisible();
     await expect(section.getByText('Newsroom laptop')).toBeVisible();
 
+    // The next login asks for the app's code first, and the passkey answers instead.
+    await logOut(page, 'Linh Tran');
+    await submitLogin(page, 'test@example.com', 'password');
+    await page.waitForURL(CHALLENGE);
+    await page
+        .getByRole('navigation', { name: 'Other ways to confirm' })
+        .getByRole('link', { name: 'Passkey' })
+        .click();
+    await page.getByRole('button', { name: 'Use passkey' }).click();
+    await page.waitForURL('/admin/forge');
+
     // The seed's admin keeps only their app, as every other scenario expects.
+    await page.goto('/admin/forge/profile');
     await section.getByRole('button', { name: 'Remove' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
     await expect(toast(page, 'Passkey removed.')).toBeVisible();
