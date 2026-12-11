@@ -64,3 +64,8 @@ func HTML(source string) string {
 
 	return policy.Sanitize(html)
 }
+
+// Sanitize keeps what user content may hold of html, as HTML renders it.
+func Sanitize(html string) string {
+	return policy.Sanitize(html)
+}
