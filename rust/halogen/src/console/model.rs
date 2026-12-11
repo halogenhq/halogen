@@ -1,12 +1,14 @@
 //! Reads the host's models from their source, so that a generator knows each column's exact Rust
-//! type without compiling the host or connecting to its database. The models are the `#[model]`
-//! structs of the crate's module tree, from `src/lib.rs` down through its `mod` declarations, which
-//! also leads to its resources and pages.
+//! type without compiling the host. The models are the `#[model]` structs of the crate's module tree,
+//! from `src/lib.rs` down through its `mod` declarations, which also leads to its resources and
+//! pages. `--generate` also reads each model's table from its database, for what the Rust type
+//! doesn't say: a column's length, its unique index and whether it holds long text.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use laravel::str::Str;
 use syn::punctuated::Punctuated;
 use syn::{Attribute, Expr, Fields, GenericArgument, Item, Meta, MetaNameValue, PathArguments, Token, Type};
 
@@ -15,6 +17,10 @@ use syn::{Attribute, Expr, Fields, GenericArgument, Item, Meta, MetaNameValue, P
 pub(super) struct Model {
     pub name: String,
     pub fields: Vec<Field>,
+    /// The model's table: its `#[model(table = "..")]`, or else the one `#[model]` names after it.
+    pub table: String,
+    /// The database connection of its `#[model(connection = "..")]`, or else the default one.
+    pub connection: Option<String>,
 }
 
 #[derive(Debug)]
@@ -66,11 +72,80 @@ pub(super) enum Kind {
     Other,
 }
 
+/// What the database says of a model's table, which `--generate` reads for what the model's Rust
+/// types don't say.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct Table {
+    /// Each column's type as the database names it, such as `character varying(255)` on PostgreSQL
+    /// and `varchar(255)` on MySQL, by column.
+    pub types: BTreeMap<String, String>,
+    /// The columns that a unique index other than the primary key holds alone.
+    pub unique: BTreeSet<String>,
+}
+
+impl Table {
+    /// Reads `model`'s table through its connection with laravel-rust's schema inspection. `None`
+    /// when the table doesn't exist.
+    pub(super) async fn read(model: &Model) -> laravel::Result<Option<Self>> {
+        let connection = match &model.connection {
+            Some(name) => laravel::db::connection(name)?,
+            None => laravel::db::default_connection()?,
+        };
+        let columns = connection.schema().columns(model.table.as_str()).await?;
+        if columns.is_empty() {
+            return Ok(None);
+        }
+        let indexes = connection.schema().indexes(model.table.as_str()).await?;
+        Ok(Some(Self {
+            types: columns
+                .into_iter()
+                .map(|column| (column.name, column.type_name))
+                .collect(),
+            unique: indexes
+                .into_iter()
+                .filter(|index| index.unique && !index.primary)
+                .filter_map(|index| match index.columns.as_slice() {
+                    [column] => Some(column.clone()),
+                    _ => None,
+                })
+                .collect(),
+        }))
+    }
+
+    /// The length of a `varchar(n)` or `char(n)` column, as each engine names it: PostgreSQL's
+    /// `character varying(n)` and `character(n)`, MySQL's and MariaDB's `varchar(n)` and `char(n)`.
+    /// SQLite's `varchar` has none.
+    pub(super) fn max_length(&self, column: &str) -> Option<usize> {
+        let type_name = self.types.get(column)?.to_ascii_lowercase();
+        let (base, length) = type_name.split_once('(')?;
+        if !matches!(base.trim(), "varchar" | "character varying" | "char" | "character") {
+            return None;
+        }
+        length.strip_suffix(')')?.trim().parse().ok()
+    }
+
+    /// Whether the column holds long text: `text` on every engine, and MySQL's and MariaDB's
+    /// `mediumtext` and `longtext`.
+    pub(super) fn is_long_text(&self, column: &str) -> bool {
+        self.types.get(column).is_some_and(|type_name| {
+            matches!(
+                type_name.to_ascii_lowercase().as_str(),
+                "text" | "mediumtext" | "longtext"
+            )
+        })
+    }
+
+    /// Whether a unique index holds the column alone.
+    pub(super) fn is_unique(&self, column: &str) -> bool {
+        self.unique.contains(column)
+    }
+}
+
 impl Model {
     /// Parses the struct named `name` out of a model file.
     pub(super) fn parse(source: &str, name: &str) -> Result<Self, String> {
         let file = syn::parse_file(source).map_err(|error| format!("can't parse the model file: {error}"))?;
-        let mut fields = None;
+        let mut parsed = None;
         for item in &file.items {
             if let Item::Struct(item) = item
                 && item.ident == name
@@ -78,13 +153,16 @@ impl Model {
                 let Fields::Named(named) = &item.fields else {
                     return Err(format!("`{name}` has no named fields"));
                 };
-                fields = Some(named.named.iter().filter_map(Field::parse).collect());
+                let fields = named.named.iter().filter_map(Field::parse).collect();
+                parsed = Some((fields, model_options(&item.attrs)));
             }
         }
-        let fields = fields.ok_or_else(|| format!("the model file has no `struct {name}`"))?;
+        let (fields, mut options) = parsed.ok_or_else(|| format!("the model file has no `struct {name}`"))?;
         Ok(Self {
             name: name.to_owned(),
             fields,
+            table: options.remove("table").unwrap_or_else(|| default_table(name)),
+            connection: options.remove("connection"),
         })
     }
 
@@ -541,6 +619,40 @@ fn is_text_list(ty: &Type) -> bool {
     generic_of(list, "Vec").is_some_and(|item| last_ident(item).as_deref() == Some("String"))
 }
 
+/// The table that `#[model]` gives the struct `name`: an underscore before each capital but the
+/// first, as the macro writes it rather than as `Str::snake` groups an acronym, and the last word in
+/// the plural.
+fn default_table(name: &str) -> String {
+    let mut snake = String::with_capacity(name.len() + 4);
+    for (index, character) in name.chars().enumerate() {
+        if character.is_uppercase() && index > 0 {
+            snake.push('_');
+        }
+        snake.extend(character.to_lowercase());
+    }
+    snake.plural()
+}
+
+/// The `table` and `connection` that `#[model(..)]` names.
+fn model_options(attrs: &[Attribute]) -> BTreeMap<String, String> {
+    let mut options = BTreeMap::new();
+    for attr in attrs.iter().filter(|attr| is_model(std::slice::from_ref(attr))) {
+        if !matches!(attr.meta, Meta::List(_)) {
+            continue;
+        }
+        let _ = attr.parse_nested_meta(|meta| {
+            let key = meta.path.get_ident().map(ToString::to_string).unwrap_or_default();
+            if matches!(key.as_str(), "table" | "connection") {
+                options.insert(key, meta.value()?.parse::<syn::LitStr>()?.value());
+            } else if meta.input.peek(Token![=]) {
+                meta.value()?.parse::<Expr>()?;
+            }
+            Ok(())
+        });
+    }
+    options
+}
+
 /// The type argument of `ty` when its last segment is `name`, as `T` in `Vec<T>`.
 fn generic_of<'a>(ty: &'a Type, name: &str) -> Option<&'a Type> {
     let Type::Path(path) = ty else { return None };
@@ -679,6 +791,52 @@ mod tests {
                 foreign_key: Some("mentor_id".into()),
             })
         );
+    }
+
+    #[test]
+    fn the_table_is_the_models_own_or_its_plural_name() {
+        let post = Model::parse("#[model]\nstruct BlogPost { id: i64 }", "BlogPost").unwrap();
+        assert_eq!((post.table.as_str(), post.connection), ("blog_posts", None));
+        let person = Model::parse("#[model(hooks)]\nstruct Person { id: i64 }", "Person").unwrap();
+        assert_eq!(person.table, "people");
+        let log = Model::parse("#[model]\nstruct HTTPLog { id: i64 }", "HTTPLog").unwrap();
+        assert_eq!(log.table, "h_t_t_p_logs");
+        let archived = Model::parse(
+            "#[laravel::model::model(table = \"old_posts\", connection = \"archive\", route_key = \"slug\")]\nstruct Post { id: i64 }",
+            "Post",
+        )
+        .unwrap();
+        assert_eq!(
+            (archived.table.as_str(), archived.connection.as_deref()),
+            ("old_posts", Some("archive"))
+        );
+    }
+
+    #[test]
+    fn each_engines_type_names_give_the_length_and_long_text() {
+        let table = Table {
+            types: BTreeMap::from([
+                ("postgres".to_owned(), "character varying(120)".to_owned()),
+                ("mysql".to_owned(), "varchar(80)".to_owned()),
+                ("code".to_owned(), "character(2)".to_owned()),
+                ("sqlite".to_owned(), "varchar".to_owned()),
+                ("body".to_owned(), "text".to_owned()),
+                ("long".to_owned(), "longtext".to_owned()),
+                ("medium".to_owned(), "MEDIUMTEXT".to_owned()),
+                ("tiny".to_owned(), "tinytext".to_owned()),
+                ("views".to_owned(), "integer".to_owned()),
+            ]),
+            unique: ["slug".to_owned()].into(),
+        };
+        let lengths: Vec<_> = ["postgres", "mysql", "code", "sqlite", "views", "missing"]
+            .map(|column| table.max_length(column))
+            .into();
+        assert_eq!(lengths, [Some(120), Some(80), Some(2), None, None, None]);
+        let long: Vec<_> = ["body", "long", "medium", "tiny", "mysql"]
+            .map(|column| table.is_long_text(column))
+            .into();
+        assert_eq!(long, [true, true, true, false, false]);
+        assert!(table.is_unique("slug") && !table.is_unique("body"));
     }
 
     #[test]

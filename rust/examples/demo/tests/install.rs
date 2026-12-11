@@ -739,3 +739,74 @@ async fn make_halogen_exporter_and_importer_add_to_a_resource() {
     let importer = halogen::ResourceImports::<User>::importer(&users).expect("the import");
     assert_eq!(importer.names(), ["name", "email", "email_verified_at"]);
 }
+
+/// The demo's application, whose test database has The Forge's migrated tables, with its generators
+/// writing into the skeleton that `Skeleton::new("tables")` makes.
+fn with_tables() -> Application {
+    let base = std::env::temp_dir().join(format!("halogen-skeleton-tables-{}", std::process::id()));
+    app::testing::configure()
+        .with_env("APP_BASE_PATH", base.to_string_lossy())
+        .create()
+}
+
+/// `--generate` on the magazine's own venues and meetups, whose tables the test's database migrated: the lengths,
+/// unique indexes and long text come from the tables.
+#[laravel::test(app = with_tables)]
+async fn generate_reads_the_tables(app: Application) {
+    let skeleton = Skeleton::new("tables");
+    for (file, contents) in [
+        (
+            "src/models/mod.rs",
+            "mod meetup;\nmod user;\nmod venue;\n\npub use meetup::{Audience, Level, Meetup, MeetupKind, MeetupPolicy, \
+             Speaker};\npub use user::{User, UserFactory};\npub use venue::{Amenity, Venue, VenuePolicy};\n",
+        ),
+        ("src/models/venue.rs", include_str!("../src/models/venue.rs")),
+        ("src/models/meetup.rs", include_str!("../src/models/meetup.rs")),
+    ] {
+        fs::write(skeleton.0.join(file), contents).unwrap();
+    }
+    let unwrapped = |file: &str| -> String { skeleton.read(file).split_whitespace().collect() };
+    let has = |code: &str, line: &str| {
+        let line: String = line.split_whitespace().collect();
+        assert!(code.contains(&line), "{line} in {code}");
+    };
+    // SQLite's `varchar` keeps no length.
+    let max_length = |length: usize| match cfg!(feature = "sqlite") {
+        true => String::new(),
+        false => format!(".max_length({length})"),
+    };
+
+    // The name and the country code are `varchar(255)` and `varchar(2)`.
+    app.command("make:halogen-resource Venue -G").await.assert_successful();
+    let venues = unwrapped("src/admin/resources/venues.rs");
+    for line in [
+        format!("TextInput::new(Venue::name).required(){},", max_length(255)),
+        format!("TextInput::new(Venue::country_code).required(){},", max_length(2)),
+        format!("TextInput::new(Venue::postal_code){},", max_length(255)),
+    ] {
+        has(&venues, &line);
+    }
+
+    // The cancellation's reason is `text`, which the form edits in a textarea and the list leaves out.
+    app.command("make:halogen-resource Meetup -G").await.assert_successful();
+    let meetups = unwrapped("src/admin/resources/meetups.rs");
+    has(
+        &meetups,
+        &format!("TextInput::new(Meetup::title).required(){},", max_length(255)),
+    );
+    has(&meetups, "Textarea::new(Meetup::cancellation_reason),");
+    assert!(
+        !meetups.contains("TextColumn::new(Meetup::cancellation_reason)"),
+        "{meetups}"
+    );
+
+    // The email's unique index makes the field check it.
+    app.command("make:halogen-resource User -G").await.assert_successful();
+    has(
+        &unwrapped("src/admin/resources/users.rs"),
+        &format!(
+            "TextInput::new(User::email).email().required(){}.unique(),",
+            max_length(255)
+        ),
+    );
+}
