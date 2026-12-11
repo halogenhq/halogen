@@ -6,7 +6,7 @@ related:
   - layouts/compose
   - layouts/grid-and-flex
   - layouts/tabs
-  - forms/conditions
+  - forms/expressions
 prerequisites:
   - forms
 filament: Section

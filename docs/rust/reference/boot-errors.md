@@ -381,7 +381,7 @@ The field's pattern doesn't compile. Close the character class, as in `.regex("[
 ProductResource: the expressions that hide or disable `price`, `stock` read one another in a cycle (`price` → `stock` → `price`), so the form could never settle which fields it submits: a field's `visible_when`, `hidden_when` and `disabled_when` can't read the field itself, nor a field whose own expressions read it
 ```
 
-The visibility or disabled expressions form a cycle. Remove one dependency, so each field settles on its own; see [Show, hide and disable fields](../forms/conditions.md).
+The visibility or disabled expressions form a cycle. Remove one dependency, so each field settles on its own; see [Show, hide and disable fields](../forms/expressions.md).
 
 ### A file field's names in a column no field writes
 

@@ -150,7 +150,7 @@ Collect, validate and transform input, then look up each field's options. Field 
 | `index` | Forms | explanation |  |  | `forms/index` | Fields bound to typed columns, where forms appear (resource, action modal, schema page, dashboard filters), and the server deciding what's written. |
 | `form-state` | Form values and their lifecycle | explanation |  |  | `forms/index` | How a form's values flow: defaults, hydration on Edit, live state, transformation, validation and the write, in order, with the hooks at each stage. |
 | `validation` | Validate input | how-to | Guides |  | `forms/validation` | Rules from the field, server messages, validating as the user goes. Every rule is listed in Validation rules. |
-| `conditions` | Show, hide and disable fields | how-to | Guides |  | `forms/conditions` | Conditions on other fields, keeping a hidden field's value, operation-specific fields. |
+| `expressions` | Show, hide and disable fields | how-to | Guides |  | `forms/conditions` | Conditions on other fields, keeping a hidden field's value, operation-specific fields. |
 | `dependent-options` | Make options follow other fields | how-to | Guides |  | `forms/dependent-options` | Options that depend on another field's value. |
 | `live-fields` | React to input on the server | how-to | Guides |  | `forms/live-fields` | Live fields: the server adjusts the form while the user types. |
 | `field-authorization` | Control who sees and changes a field | how-to | Guides |  | `forms/field-authorization` | Field-level authorization, values no page shows. |
@@ -529,8 +529,6 @@ Define everything both editions share, with no Rust or Go code. One canonical UR
 These outline pages have no file yet: the landing pages that no old page fed, and the halves of split pages whose content waits in their first destination or in git. They are missing from their `meta.json` until written. Writing one adds its file, its `meta.json` entry and its Shop attachment, and takes it off this list; the docs test fails until all four agree.
 
 ```text
-forms/form-state
-forms/validation-rules
 tables/client-side
 tables/text-formatting
 plugins/index
@@ -606,7 +604,7 @@ Every page under `docs/` at commit `1ae687901`, with what became of it: **K** ke
 | `forms/index` | S | `forms/index`, `forms/form-state` | `docs/rust/forms/index.md` |
 | `forms/field-basics` | K | `forms/field-basics` | `docs/rust/forms/field-basics.md` |
 | `forms/validation` | S | `forms/validation`, `forms/validation-rules` | `docs/rust/forms/validation.md` |
-| `forms/conditions` | K | `forms/conditions` | `docs/rust/forms/conditions.md` |
+| `forms/conditions` | K | `forms/expressions` | `docs/rust/forms/expressions.md` |
 | `forms/dependent-options` | K | `forms/dependent-options` | `docs/rust/forms/dependent-options.md` |
 | `forms/live-fields` | K | `forms/live-fields` | `docs/rust/forms/live-fields.md` |
 | `forms/field-authorization` | K | `forms/field-authorization` | `docs/rust/forms/field-authorization.md` |

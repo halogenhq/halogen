@@ -117,7 +117,7 @@ Collaborative edits don't start [autosave](../forms/drafts-and-autosave.md). The
 
 ## Decide who joins
 
-Joining requires access to update the scoped record, an unlocked form and a field the user can write on the edit page. The server evaluates the field against the record's saved values. [`visible_for`](../forms/field-authorization.md), read-only settings, disabled settings and [conditions](../forms/conditions.md) can prevent access.
+Joining requires access to update the scoped record, an unlocked form and a field the user can write on the edit page. The server evaluates the field against the record's saved values. [`visible_for`](../forms/field-authorization.md), read-only settings, disabled settings and [expressions](../forms/expressions.md) can prevent access.
 
 The same check runs for every sync request, attachment upload and channel subscription. A refused user gets a plain editor instead of the shared draft. Their eventual save still passes the form's access and condition checks.
 

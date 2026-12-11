@@ -186,10 +186,6 @@
       "phase": "P70"
     },
     {
-      "page": "forms/conditions",
-      "phase": "P70"
-    },
-    {
       "page": "forms/date-range-picker",
       "phase": "P70"
     },
@@ -203,6 +199,10 @@
     },
     {
       "page": "forms/drafts-and-autosave",
+      "phase": "P70"
+    },
+    {
+      "page": "forms/expressions",
       "phase": "P70"
     },
     {
@@ -223,6 +223,10 @@
     },
     {
       "page": "forms/form-actions",
+      "phase": "P70"
+    },
+    {
+      "page": "forms/form-state",
       "phase": "P70"
     },
     {
@@ -307,6 +311,10 @@
     },
     {
       "page": "forms/validation",
+      "phase": "P70"
+    },
+    {
+      "page": "forms/validation-rules",
       "phase": "P70"
     },
     {

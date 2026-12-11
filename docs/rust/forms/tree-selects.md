@@ -1,23 +1,23 @@
 ---
-title: Show records as a tree
-description: Select parents and related records from a hierarchy, with scoped options and server checks against cycles.
+title: Select parents and related records from a tree
+description: Choose a category parent or a related category from a scoped hierarchy and reject parent cycles on the server.
 type: how-to
 related:
-  - forms/relationship-select
-  - resources/simple-resources
-  - tables/relationship-columns
-  - tables/select-filter
+  - forms/form-state
+  - forms/field-basics
+  - forms/validation-rules
+  - testing/forms
 prerequisites:
-  - resources
+  - forms/form-state
 ---
 
-Let users assign category parents and select related categories from an expandable hierarchy.
+Choose a category parent or a related category from a scoped hierarchy and reject parent cycles on the server.
 
-Before you start: declare a nullable parent key and a `#[belongs_to]` relation. Shop’s `Category` uses `parent_id: Option<i64>` and `parent: BelongsTo<Option<Category>>`.
+Before you start, register the related resource. A parent tree needs a nullable key and matching belongs-to relation, such as Category’s `parent_id` and `parent`.
 
 ## Pick the parent from a tree
 
-Construct the picker with `Select::tree(key, title, parent)`. A picker for the same model needs `ignore_record()` to exclude the edited record and its descendants:
+Construct the picker with `Select::tree(key, title, parent)`. All three arguments are typed columns. A category parent picker uses its own model’s title and nullable parent column; `ignore_record()` excludes the edited category and descendants. Clearing the selection makes a root. Incompatible key and parent types fail compilation.
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -52,13 +52,9 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-The typed `key` column receives the selection. The related record’s `title` column supplies its label, and `parent` identifies its parent. Incompatible parent-key types fail to compile.
-
-A nullable key lets users clear the selection. Clearing a category’s parent makes it a root. The list displays names and slugs.
-
 ## Pick a related record from a tree
 
-Use another model’s hierarchy when choosing a relation. This product form chooses its category from the category tree:
+A product can choose from the category hierarchy without itself being hierarchical. Its key is `Product::category_id`, while title and parent come from Category. Add `required()` when every product needs a category. The related resource remains responsible for which records the user can list.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -94,9 +90,7 @@ impl ProductResource {
 
 ## Know what the tree shows
 
-The related resource’s [scope](../resources/scoping.md) and policy restrict the available records. The picker loads up to 1,000 records and sorts children by title. A record whose parent is unavailable is omitted along with its descendants.
-
-The branches leading to the selection start expanded. Call `expanded()` to open every branch:
+The related resource’s query scope and listing policy constrain choices. The tree loads at most 1,000 records, sorting siblings by title. A record whose parent is unavailable is omitted together with its descendants. Branches leading to the selected node open initially; `expanded()` opens every branch. `query_with` narrows both visible options and accepted selections.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -120,23 +114,17 @@ Select::tree(Product::category_id, Category::name, Category::parent_id)
 # fn main() {}
 ```
 
-The [relationship select](relationship-select.md) option `query_with` restricts both the available records and the selections the server accepts.
-
 ## Know what the server refuses
 
-The server validates a submitted selection independently of the picker. On a parent change, it follows the proposed parent’s ancestors. If it reaches the edited record, it returns a field error and rejects the cycle.
-
-This walk includes records outside the user’s scope. Rows read during the walk stay locked until the transaction ends. A resource with a tree form uses a transaction for updates regardless of its transaction setting.
+A direct submission must still pass related-record validation. On a parent change, the server walks the proposed ancestry and rejects a cycle as a field error. That walk includes ancestors outside the visible scope and holds row locks until the transaction ends. A resource with a tree form uses transactions for updates regardless of its configured transaction setting.
 
 ## Know the tree's limits
 
-Only the picker displays a hierarchy; the resource list is a flat table. A parent [`SelectFilter::relationship`](../tables/select-filter.md) selects direct children, without including every descendant.
-
-Use a searchable relationship select for a set larger than 1,000 records.
+The picker is hierarchical; the resource table remains flat. A parent relationship filter selects direct children rather than every descendant. Use a searchable relationship select for more than 1,000 records and a relation manager when related records need independent table operations.
 
 ## See also
 
-- Reference: [Relationship selects](relationship-select.md)
-- Reference: [Relationship and aggregate columns](../tables/relationship-columns.md)
-- How-to: [Manage records in modals](../resources/simple-resources.md)
-- Tutorial: [Add categories, customers and orders](../tutorial/customers.md)
+- Reference: [Field basics](field-basics.md)
+- Reference: [Validation rules](validation-rules.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
+- Testing: [Test forms](../testing/forms.md)

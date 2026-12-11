@@ -1,20 +1,18 @@
 ---
 title: Hidden
-description: A field that writes a value no page shows, sent by the browser or set by the server for the user who creates the record.
+description: Hidden supplies an invisible browser input or a server-assigned create value.
 type: reference
 related:
+  - forms/form-state
   - forms/field-basics
-  - forms/field-authorization
-  - forms/file-upload
-  - resources/lifecycle-hooks
+  - forms/validation
   - testing/forms
 prerequisites:
-  - forms
-  - concepts/writes
+  - forms/form-state
 filament: Hidden
 ---
 
-`Hidden` carries a value without a visible control; `Hidden::fill_on_create` assigns a value entirely on the server.
+`Hidden` supplies an invisible browser input or a server-assigned create value.
 
 ## Usage
 
@@ -50,26 +48,26 @@ impl OrderResource {
 # fn main() {}
 ```
 
-This form attributes an order to the user creating it. The request cannot choose `user_id`, and updates preserve the recorded user.
+**Binds to:** serializable values that the column’s form decoder accepts.
 
-**Binds to:** serializable columns whose values a form can write.
+**Compiles only on:** columns implementing `FormValue` for the chosen constructor. Use the server-assignment constructor when a user must not choose the value. A browser-hidden input is editable through a direct request.
 
 ## Options
 
-| Method | Takes | Does |
-|---|---|---|
-| [`Hidden::new`](#hiddennew) | a column | A hidden input the browser sends |
-| [`Hidden::fill_on_create`](#hiddenfill_on_create) | a column, `Fn(&User) -> value` | A value the server sets on create |
-| [`default`](#default) | a value | The value a create writes |
-| [`default_with`](#default_with) | `Fn(&User) -> value` | The value a create page starts with, per user |
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Browser-carried values](#hiddennew) | `Hidden::new` | a column | Create an input with no visible control. |
+| [Server assignments](#hiddenfill_on_create) | `Hidden::fill_on_create` | a column, `Fn(&User) -> value` | Assign the column from a typed user closure during create. |
+| [Initial value](#default) | `default` | A value compatible with the column | Use a fixed Create value, including when a writable field is omitted from the create request. |
+| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Compute the Create value with a typed `Fn(&User) -> V` closure. |
 
-[Field options](field-basics.md) such as expressions and rules apply to hidden inputs. Labels and helper text have no visible control to accompany.
+[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
 
-## Hidden::new
+## Browser-carried values [#hiddennew]
 
-Creates an input whose value travels through the browser. Edit forms start with the record's value; create forms use the default, if supplied. Treat its submitted value as user input.
+Create an input with no visible control. Its submitted value remains user input and passes the field’s validation.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{FileUpload, Form, Hidden};
 # use crate::models::Product;
@@ -84,27 +82,23 @@ Hidden::new(Product::manual_name)
 # fn main() {}
 ```
 
-In this upload form, [`store_file_names_in`](file-upload.md#store_file_names_in) supplies the saved manual name. It overrides the value carried by the hidden input.
-
 [`Hidden::new` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Hidden.html#method.new)
 
-## Hidden::fill_on_create
+## Server assignments [#hiddenfill_on_create]
 
-Computes a column value from the panel user when a create request runs. The closure's result converts to the column's input type, so an `i64` user key can fill `Option<i64>`.
-
-Halogen omits this field from every page and ignores submitted values for it. The assignment satisfies the boot check for a required column. A closure expecting a different user type causes a server error on create.
-
-A separate read-only field can display the assignment on Edit and View. Hide that field on Create, for example with `Select::relationship(Order::user_id, User::name).hidden_on(Operation::Create).read_only()`, and register a resource for the related users. Checks involving submitted values and the user belong in the resource's [`rules`](../resources/authorization.md).
+Assign the column from a typed user closure during create. Pages omit it, submitted values are ignored, and updates retain the stored assignment.
 
 [`Hidden::fill_on_create` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Hidden.html#method.fill_on_create)
 
 ## Values
 
-### `default`
+Create uses defaults; Edit loads the stored value. A default supplies an omitted create value only when the field is writable.
 
-Sets the hidden input's create value and supplies it when the request omits the field. A value the column cannot decode stops boot with "the default of the `shipping_method` hidden field isn't a value of its column".
+### Initial value [#default]
 
-```rust,standalone_crate
+Use a fixed Create value, including when a writable field is omitted from the create request. Edit uses the stored value.
+
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 # use halogen::form::{Form, Hidden};
 # use crate::models::{Order, ShippingMethod};
@@ -119,15 +113,15 @@ Hidden::new(Order::shipping_method).default(ShippingMethod::Pickup)
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Hidden.html#method.default)
 
-### `default_with`
+### Initial value from the user [#default_with]
 
-Computes the create default when the page opens. The browser receives this value and can change it. Use `fill_on_create` for assignments the user must not control. An invalid result causes a server error when the page opens.
+Compute the Create value with a typed `Fn(&User) -> V` closure. The result must fit the column; an incompatible result is a server error.
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Hidden.html#method.default_with)
 
 ## Testing
 
-Create an order while submitting a different user key, then verify that the server assigned the acting user's key. [Test forms](../testing/forms.md) covers the request helpers.
+Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -165,8 +159,7 @@ async fn an_order_records_who_took_it(app: Application) -> laravel::Result<()> {
 
 ## See also
 
+- How-to: [Validate input](validation.md)
 - Reference: [Field basics](field-basics.md)
-- How-to: [Control who sees and changes a field](field-authorization.md)
-- Reference: [`FileUpload`](file-upload.md), whose file names a hidden field carries
+- Explanation: [Form values and their lifecycle](form-state.md)
 - Testing: [Test forms](../testing/forms.md)
-- [`Hidden` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Hidden.html)

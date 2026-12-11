@@ -1,25 +1,25 @@
 ---
 title: Control who sees and changes a field
-description: Authorize field visibility and editing, set server-owned values, and lock a record’s form.
+description: Use policy abilities to decide which field values a user receives and which submitted values may change.
 type: how-to
 related:
   - concepts/authorization
-  - resources/authorization
-  - forms/conditions
   - forms/field-basics
+  - forms/expressions
+  - forms/hidden
   - testing/authorization
 prerequisites:
-  - concepts/authorization
+  - forms/form-state
 filament: Field visibility and authorization
 ---
 
-Use policy abilities to control which fields a user receives and which values they can change.
+Use policy abilities to decide which field values a user receives and which submitted values may change.
 
-Before you start: [Authorization](../concepts/authorization.md) explains policy abilities.
+Before you start, define the [policy abilities](../concepts/authorization.md) for the panel user and distinguish visibility from edit access.
 
 ## Let only some users change a field
 
-Attach `editable_for` to leave a field visible but read-only for denied users. Shop can reserve manual status and ship-date edits for admins:
+Use `editable_for` to keep a denied field visible and read-only. The ability accepts the panel user and returns `bool` or `Access`, synchronously or asynchronously. Halogen checks it for page construction and save. Denied fields skip validation and writes, including Create defaults. Supply required create values through model defaults, hooks or server assignments.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -60,13 +60,9 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The ability accepts the panel user and returns `bool` or `Access`, synchronously or asynchronously. It can be a policy method or an application function. Halogen checks it when building the page and again on save.
-
-Denied fields are excluded from validation and writes, including create defaults. A model default, resource hook or server assignment must supply any required create value. Submitted values cannot bypass the restriction.
-
 ## Show a field to some users
 
-`visible_for` removes both the field and its value for denied users:
+Use `visible_for` when denied users must receive neither the field nor its value. This covers Create, Edit, View, simple-resource modals, option forms and URL prefill. Direct submissions cannot restore the omitted field’s write access. A field default may satisfy boot coverage without supplying a value for a user denied access; use server assignment where the column must always be filled.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -78,13 +74,9 @@ DateTimePicker::new(Order::shipped_at).visible_for(sets_status)
 # ; }
 ```
 
-The restriction applies to Create, Edit, View, simple-resource modals, related-record [option forms](relationship-select.md) and URL-prefilled create values. Denied values never reach page props.
-
-For a required column, pair the restricted field with a [server assignment](#set-a-value-the-user-never-chooses). A field default can satisfy the boot check but does not write a value for a denied user.
-
 ## Hide a group of fields from some users
 
-Put `visible_for` on a layout to remove all of its children together:
+Attach `visible_for` to a layout to omit its children and their values together. Sections, grids, groups, fieldsets, fused groups, flex layouts, tabs and wizard steps support this restriction. Their child fields also stay out of validation and writes when the layout is denied.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -102,11 +94,9 @@ Section::new("Status").visible_for(sets_status).schema((
 # ; }
 ```
 
-This works on sections, grids, groups, fieldsets, fused groups, flex layouts, tab groups, individual tabs and wizard steps. Denied layouts and their values are omitted, and the server excludes their fields from validation and writes.
-
 ## Set a value the user never chooses
 
-`Hidden::fill_on_create` computes a value on the server from the creating user:
+`Hidden::fill_on_create` computes the column from the creating user on the server. No page exposes it and submitted input cannot override it. Edit preserves the assignment. The user closure must match the panel’s user type or create returns a server error. Display the value with a separate read-only field hidden on Create if needed; `Hidden::new` carries user-controlled input.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -117,15 +107,9 @@ Hidden::fill_on_create(Order::placed_at, |_: &User| laravel::now().timestamp())
 # ; }
 ```
 
-The value is absent from pages and ignores submitted input. Updates preserve it. This assignment satisfies the boot check for required columns. Its closure must accept the panel's user type; a mismatch causes a server error on create.
-
-To display it later, add another field for the column with `hidden_on(Operation::Create)`. `Hidden::new` instead carries browser-controlled input and provides no protection against changes.
-
-Use resource [`rules`](validation.md#check-what-depends-on-the-user-or-the-record) for checks involving both the user and submitted values.
-
 ## Lock a form
 
-Return a reason from the resource's `form_locked` method to make a record's form read-only:
+Return a reason from `form_locked` to lock a stored record’s form. Edit and simple-resource modals show the reason and omit save controls, the save shortcut and autosave. An otherwise-authorized update returns `409` with that reason before validation or writes. The decision is rechecked while the transaction holds the record lock. The hook may be async and consult the user; deletion and record actions retain their own access checks.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -157,30 +141,13 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Edit pages and simple-resource edit modals display the reason and offer no Save button, save shortcut or autosave. An authorized update returns `409` with the reason before validation or writes. The browser shows that reason if the record became locked after its page opened.
-
-Halogen rechecks the lock inside the transaction while holding the row lock. The method can be async and can consult the user, for example to allow admins through. It affects form updates; resource access, deletion and record actions retain their own authorization.
-
-Use [`Form::disabled_when`](conditions.md#disable-the-whole-form) for a lock based only on stored values that needs no reason text.
-
 ## What the server enforces
 
-These restrictions apply even to requests constructed outside the panel interface:
-
-| A field that | Is shown | Submits | Is validated and written |
-|---|---|---|---|
-| `visible_for` denies | Nowhere: neither the field nor its value reaches the browser | Nothing | No |
-| `editable_for` denies | Read-only | Nothing | No |
-| Its page hides, disables or shows read-only | As the page says | Nothing | No |
-| An expression hides | Hidden | Nothing, unless `dehydrated_when_hidden` | Only with `dehydrated_when_hidden` |
-| An expression disables | Disabled | Nothing | No |
-
-Repeater items and builder blocks enforce field restrictions within every item. [Live hooks](live-fields.md) read visible fields and patch editable ones. [Form actions](form-actions.md) require the same authorization as the page's save.
+A denied visibility ability removes values from page props. Denied editing, operation hiding, disabling and read-only settings exclude values from writes. Expression-hidden fields write only when `dehydrated_when_hidden` explicitly keeps them. These rules apply to direct requests and to fields inside list items. Live hooks expose only visible state and patch only editable fields; server form actions also require the page’s save authorization.
 
 ## See also
 
-- Concept: [Authorization](../concepts/authorization.md)
-- How-to: [Authorize a resource](../resources/authorization.md)
-- How-to: [Show, hide and disable fields](conditions.md)
-- Reference: [Policy methods](../users-and-access/policies.md)
-- Testing: [Test authorization](../testing/authorization.md)
+- Reference: [Field basics](field-basics.md)
+- Reference: [Validation rules](validation-rules.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
+- Testing: [Test forms](../testing/forms.md)
