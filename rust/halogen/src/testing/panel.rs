@@ -1036,7 +1036,8 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
 
     /// Reloads the manager's table alone, as its page does: an Inertia partial reload of the page,
     /// whose URL doesn't name the edit page's open tab, for the panel's asset `version`, which a
-    /// page's `page().version` holds.
+    /// page's `page().version` holds. Read its response with
+    /// [`assert_halogen_partial_reload`](super::AssertsHalogenPages::assert_halogen_partial_reload).
     #[track_caller]
     pub fn reload(&self, version: &str) -> TestRequest {
         let component = match self.is_page {

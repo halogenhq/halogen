@@ -51,7 +51,9 @@ const FRAMEWORK_PROPS: [&str; 2] = ["errors", "head"];
 /// Reading a page of Halogen's, a [`PageComponent`], asserts that its props are those that its
 /// props type in `halogen::schema::props` names, such as `ResourcesIndexProps`, with no other: a
 /// key renamed on the server or in the props type fails the test that reads the page, as it fails
-/// the renderer's type check. A partial reload's page holds the props it asked for.
+/// the renderer's type check. A partial reload's page, which
+/// [`assert_halogen_partial_reload`](super::AssertsHalogenPages::assert_halogen_partial_reload)
+/// reads, holds the props it asked for.
 ///
 /// [`resource::<PostResource>()`](Self::resource) asserts the page's resource and types the page by
 /// it, `R`, so that the assertions that name its model's columns take them typed:
@@ -61,14 +63,20 @@ const FRAMEWORK_PROPS: [&str; 2] = ["errors", "head"];
 pub struct AssertableHalogenPage<R = ()> {
     page: AssertablePage,
     status: StatusCode,
+    /// Whether the page is the response to a partial reload, which carries the props it asked for.
+    is_partial: bool,
     resource: PhantomData<fn() -> R>,
 }
 
 impl AssertableHalogenPage {
-    /// Reads `page`, asserting that a page of Halogen's has its [`PageComponent`]'s props.
+    /// Reads `page`, the response to a full visit or, when `is_partial`, to a partial reload,
+    /// asserting that a page of Halogen's has its [`PageComponent`]'s props.
     #[track_caller]
-    pub(super) fn new(page: AssertablePage, status: StatusCode) -> Self {
-        let page = Self::unchecked(page, status);
+    pub(super) fn new(page: AssertablePage, status: StatusCode, is_partial: bool) -> Self {
+        let page = Self {
+            is_partial,
+            ..Self::unchecked(page, status)
+        };
         page.assert_contract(None);
         page.assert_props();
         page
@@ -78,6 +86,7 @@ impl AssertableHalogenPage {
         Self {
             page,
             status,
+            is_partial: false,
             resource: PhantomData,
         }
     }
@@ -112,6 +121,7 @@ impl<R> AssertableHalogenPage<R> {
         AssertableHalogenPage {
             page: self.page.clone(),
             status: self.status,
+            is_partial: self.is_partial,
             resource: PhantomData,
         }
     }
@@ -153,10 +163,12 @@ impl<R> AssertableHalogenPage<R> {
     pub fn reload_only(&self, props: &[&str]) -> impl Future<Output = Self> + Send + use<R> {
         let reload = self.page.reload_only(props);
         let props = self.page.page().props.clone();
+        let is_partial = self.is_partial;
         async move {
             let page = Self {
                 page: reload.await,
                 status: StatusCode::OK,
+                is_partial,
                 resource: PhantomData,
             };
             page.assert_contract(Some(props));
@@ -471,8 +483,9 @@ impl<R> AssertableHalogenPage<R> {
     }
 
     /// Asserts that the page is what Halogen's contract describes, with the `contract-checks`
-    /// feature: its component and props, its flash and its validation errors. A partial reload's
-    /// props are checked over the props of the page that it reloads, `before`.
+    /// feature: its component and props, its flash and its validation errors. A reload's props are
+    /// checked over the props of the page that it reloads, `before`, as a full page's unless that
+    /// page was itself a partial reload's.
     #[track_caller]
     fn assert_contract(&self, before: Option<Map<String, Value>>) {
         let page = self.page.page();
@@ -481,15 +494,20 @@ impl<R> AssertableHalogenPage<R> {
         let errors = props.remove("errors");
         props.retain(|name, _| !FRAMEWORK_PROPS.contains(&name.as_str()));
         let what = format!("the page `{}`", page.component);
-        // A partial reload carries the props it asked for, without the shared `panel`; a page of the
-        // host's own, outside the panel, has no props of Halogen's.
-        let wire = match (page.component.starts_with("Halogen/"), props.contains_key("panel")) {
-            (_, true) => Some(Wire::PageProps(page.component.clone())),
-            (true, false) => Some(Wire::PartialPageProps(page.component.clone())),
-            (false, false) => None,
+        // A partial reload carries the props it asked for; a page of the host's own, outside the
+        // panel, has no props of Halogen's, and its partial reload isn't Halogen's to check.
+        let wire = match (page.component.starts_with("Halogen/"), self.is_partial) {
+            (true, false) => Some(Wire::PageProps(page.component.clone())),
+            (true, true) => Some(Wire::PartialPageProps(page.component.clone())),
+            (false, false) if props.contains_key("panel") => Some(Wire::PageProps(page.component.clone())),
+            (false, _) => None,
         };
         if let Some(wire) = wire {
-            assert_contract(wire, &format!("the props of {what}"), &Value::Object(props));
+            let visit = match self.is_partial {
+                true => "a partial reload",
+                false => "a full visit: read a partial reload's response with `assert_halogen_partial_reload()`",
+            };
+            assert_contract(wire, &format!("the props of {what} ({visit})"), &Value::Object(props));
         }
         if let Some(errors) = errors {
             assert_contract(Wire::ValidationErrors, &format!("the errors of {what}"), &errors);
@@ -566,6 +584,7 @@ impl<R> Clone for AssertableHalogenPage<R> {
         Self {
             page: self.page.clone(),
             status: self.status,
+            is_partial: self.is_partial,
             resource: PhantomData,
         }
     }

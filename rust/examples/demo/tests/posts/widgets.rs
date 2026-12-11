@@ -117,7 +117,7 @@ async fn the_chart_stays_above_the_list(app: Application) -> laravel::Result<()>
             .header("x-inertia-partial-data", "widget:posts-per-week")
             .acting_as_staff(&editor)
             .await
-            .assert_halogen()
+            .assert_halogen_partial_reload()
             .missing("widget:posts-per-week");
     }
     Ok(())

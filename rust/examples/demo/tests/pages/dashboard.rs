@@ -161,7 +161,7 @@ async fn a_widget_the_user_may_not_see_is_never_computed(app: Application) -> la
     reload(&app, &author, "", "widget:writer-fees,widget:new-subscribers")
         .await
         .assert_ok()
-        .assert_halogen()
+        .assert_halogen_partial_reload()
         .missing("widget:writer-fees")
         .missing("widget:new-subscribers");
     assert_eq!(queries.count(), 0);
@@ -190,7 +190,7 @@ async fn the_writers_fees_are_nothing_before_a_post_is_published(app: Applicatio
 
     reload(&app, &admin, "", "widget:writer-fees")
         .await
-        .assert_halogen()
+        .assert_halogen_partial_reload()
         .equals("widget:writer-fees.stats.0.value", 0)
         .equals("widget:writer-fees.stats.0.numeric.currency", "VND")
         .equals("widget:writer-fees.stats.1.value", Value::Null);
@@ -210,7 +210,7 @@ async fn a_widget_that_fails_is_rescued_while_the_others_load(app: Application) 
     let response = reload(&app, &admin, "", "widget:pending-comments,widget:next-meetup").await;
     response
         .assert_ok()
-        .assert_halogen()
+        .assert_halogen_partial_reload()
         .missing("widget:pending-comments")
         .equals("widget:next-meetup.title", json!(null));
     assert_eq!(
@@ -228,15 +228,24 @@ async fn the_new_subscribers_chart_is_cached_for_each_user(app: Application) -> 
     Subscriber::factory().count(2).recycle(&forge).create().await?;
     let chart = |user| reload(&app, user, "", "widget:new-subscribers");
 
-    let page = chart(&admin).await.assert_halogen();
+    let page = chart(&admin).await.assert_halogen_partial_reload();
     page.equals("widget:new-subscribers.type", "line")
         .has_count("widget:new-subscribers.labels", 30);
     assert_eq!(total(&page, "new-subscribers"), 2.0);
 
     Subscriber::factory().recycle(&forge).create().await?;
     // The chart is cached for ten minutes, for each user.
-    assert_eq!(total(&chart(&admin).await.assert_halogen(), "new-subscribers"), 2.0);
-    assert_eq!(total(&chart(&moderator).await.assert_halogen(), "new-subscribers"), 3.0);
+    assert_eq!(
+        total(&chart(&admin).await.assert_halogen_partial_reload(), "new-subscribers"),
+        2.0
+    );
+    assert_eq!(
+        total(
+            &chart(&moderator).await.assert_halogen_partial_reload(),
+            "new-subscribers"
+        ),
+        3.0
+    );
     Ok(())
 }
 
@@ -264,7 +273,7 @@ async fn the_filters_are_validated_before_any_widget_reads_them(app: Application
 
     let page = reload(&app, &admin, &format!("filters[from]={from}&filters[to]={to}"), props)
         .await
-        .assert_halogen();
+        .assert_halogen_partial_reload();
     page.equals("filters", json!({ "from": "2026-10-01", "to": "2026-10-07" }))
         .equals("filterErrors", json!({}))
         .has_count("widget:new-subscribers.labels", 7)
@@ -278,12 +287,12 @@ async fn the_filters_are_validated_before_any_widget_reads_them(app: Application
     let page = reload(&app, &admin, "filters[from]=2026-10-07&filters[to]=2026-10-01", props)
         .await
         .assert_ok()
-        .assert_halogen();
+        .assert_halogen_partial_reload();
     page.has("filterErrors.to")
         .equals("widget:posts-by-category.datasets.0.data", json!([2.0]));
     reload(&app, &admin, "filters[from]=someday", "filterErrors")
         .await
-        .assert_halogen()
+        .assert_halogen_partial_reload()
         .has("filterErrors.from");
     Ok(())
 }
@@ -306,7 +315,7 @@ async fn the_pending_comments_page_under_their_own_name(app: Application) -> lar
     // by cursor, under its own name in the query string.
     let page = reload(&app, &moderator, "sort=author_name", "widget:pending-comments")
         .await
-        .assert_halogen();
+        .assert_halogen_partial_reload();
     page.equals(
         "widget:pending-comments.query.sort",
         json!([{ "name": "created_at", "descending": true }]),
@@ -330,13 +339,13 @@ async fn the_pending_comments_page_under_their_own_name(app: Application) -> lar
         "widget:pending-comments",
     )
     .await
-    .assert_halogen()
+    .assert_halogen_partial_reload()
     .has_count("widget:pending-comments.records.data", 1)
     .equals("widget:pending-comments.records.next_cursor", Value::Null);
     // Nor is the page's own `cursor`.
     reload(&app, &moderator, &format!("cursor={next}"), "widget:pending-comments")
         .await
-        .assert_halogen()
+        .assert_halogen_partial_reload()
         .equals("widget:pending-comments.records.prev_cursor", Value::Null)
         .has_count("widget:pending-comments.records.data", 10);
     Ok(())
@@ -357,7 +366,7 @@ async fn the_pending_comments_open_the_tab_the_moderator_picks(app: Application)
     // The widget opens on the pending comments, and a click on another tab opens that one.
     tab("")
         .await
-        .assert_halogen()
+        .assert_halogen_partial_reload()
         .equals("widget:pending-comments.query.filters.tab", "pending");
     for (query, name, author) in [
         ("pending-comments[tab]=approved", "approved", "Approved"),
@@ -370,7 +379,7 @@ async fn the_pending_comments_open_the_tab_the_moderator_picks(app: Application)
     ] {
         tab(query)
             .await
-            .assert_halogen()
+            .assert_halogen_partial_reload()
             .equals("widget:pending-comments.query.filters.tab", name)
             .has_count("widget:pending-comments.records.data", 1)
             .equals("widget:pending-comments.records.data.0.author_name", author);
@@ -378,7 +387,7 @@ async fn the_pending_comments_open_the_tab_the_moderator_picks(app: Application)
     // A filter keeps the tab that the query string names, as on the queue.
     tab("pending-comments[tab]=spam&pending-comments[filter][trashed]=0")
         .await
-        .assert_halogen()
+        .assert_halogen_partial_reload()
         .equals("widget:pending-comments.query.filters.tab", "spam");
     Ok(())
 }
@@ -388,7 +397,7 @@ async fn the_next_meetup_shows_with_its_venues_place(app: Application) -> larave
     let viewer = staff(Role::Viewer).await?;
     let next = || reload(&app, &viewer, "", "widget:next-meetup");
 
-    next().await.assert_halogen().equals(
+    next().await.assert_halogen_partial_reload().equals(
         "widget:next-meetup",
         json!({ "title": null, "startsAt": null, "venue": null, "location": null, "calendarUrl": null }),
     );
@@ -398,7 +407,7 @@ async fn the_next_meetup_shows_with_its_venues_place(app: Application) -> larave
     create!(Meetup::factory() { title: "Rust Hanoi", venue_id: venue.id }).await?;
     create!(Meetup::factory() { title: "Held last month", starts_at: Timestamp::now() - (30 * 24).hours() }).await?;
     create!(Meetup::factory() { title: "Later", starts_at: Timestamp::now() + (60 * 24).hours() }).await?;
-    let page = next().await.assert_halogen();
+    let page = next().await.assert_halogen_partial_reload();
     page.equals("widget:next-meetup.title", "Rust Hanoi")
         .equals("widget:next-meetup.venue", "The Hanoi Hub")
         .equals("widget:next-meetup.location", place);
@@ -550,7 +559,7 @@ async fn the_posts_by_section_are_counted_in_one_grouped_query(app: Application)
 
     reload(&app, &admin, "", "widget:posts-by-category")
         .await
-        .assert_halogen()
+        .assert_halogen_partial_reload()
         .equals("widget:posts-by-category.type", "doughnut")
         .equals("widget:posts-by-category.labels", json!(["Guides", "News"]))
         .equals("widget:posts-by-category.datasets.0.data", json!([1.0, 2.0]));
@@ -666,7 +675,7 @@ async fn approving_from_the_dashboard_is_authorized_as_the_row_action_is(app: Ap
     // The widget offers the queue's row actions, each in the state that the queue gives it.
     reload(&app, &moderator, "", "widget:pending-comments")
         .await
-        .assert_halogen()
+        .assert_halogen_partial_reload()
         .equals(
             "widget:pending-comments.resource.table.recordActions.0.group.0.name",
             "approve",
@@ -674,7 +683,7 @@ async fn approving_from_the_dashboard_is_authorized_as_the_row_action_is(app: Ap
         .equals(&format!("{state}.optimistic"), json!({ "status": "approved" }));
     reload(&app, &author, "", "widget:pending-comments")
         .await
-        .assert_halogen()
+        .assert_halogen_partial_reload()
         .missing(&state);
 
     // It runs through the queue's own action, under the action's authorization.
@@ -745,7 +754,7 @@ async fn the_section_filter_counts_its_subsections_among_the_sections_the_user_m
     // The section sits beside the days, and the chart splits the chosen one into its subsections.
     let page = reload(&app, &admin, &format!("filters[category_id]={}", news.id), props)
         .await
-        .assert_halogen();
+        .assert_halogen_partial_reload();
     page.equals("dashboard.url", "/admin/forge")
         .equals("dashboard.persistFilters", true)
         .equals("dashboard.filters.components.1.component", "Select")
@@ -765,7 +774,7 @@ async fn the_section_filter_counts_its_subsections_among_the_sections_the_user_m
     // A section that isn't one is refused, and the chart counts every section.
     reload(&app, &admin, "filters[category_id]=999999", props)
         .await
-        .assert_halogen()
+        .assert_halogen_partial_reload()
         .has("filterErrors.category_id")
         .equals("widget:posts-by-category.labels", json!(["News", "Reviews"]));
 
@@ -792,7 +801,7 @@ async fn the_section_filter_counts_its_subsections_among_the_sections_the_user_m
     // An editor files a contributor's posts, so the filter isn't theirs, and its value is ignored.
     reload(&app, &contributor, &format!("filters[category_id]={}", news.id), props)
         .await
-        .assert_halogen()
+        .assert_halogen_partial_reload()
         .missing("dashboard.filters.components.1")
         .missing("filters.category_id");
     app.halogen()
