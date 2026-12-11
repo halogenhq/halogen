@@ -167,7 +167,7 @@ Ordinary mode returns zero despite findings; strict mode returns one when findin
 
 ## Probe a release before it takes traffic
 
-Enable `readiness_route()` for an unauthenticated probe. It returns `204` without findings and `503` with findings, without disclosing details. Inspection errors propagate.
+Enable `readiness_route()` for an unauthenticated probe. It returns `204` without findings and `503` with findings, without disclosing details. Inspection errors propagate. While `halogen:down` holds the application in [maintenance](deployment.md#hold-the-panels-in-maintenance), it returns `503` with the command's `Retry-After` before it inspects anything, so a release waits for `halogen:up`.
 
 The probe inspects tables, counts rows and writes and deletes a test file. It allows six requests per minute per address. Use it during release admission and keep frequent liveness checks on `/up`.
 
