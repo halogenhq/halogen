@@ -183,17 +183,17 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
             .collect()
     }
 
-    /// The palette's search as the pages share it: none when the panel turned it off or none of its
-    /// resources is searchable, so that the endpoint has no route and the palette searches no records.
+    /// The palette's search as the pages share it: none when the panel turned it off, or none of its
+    /// resources is searchable and it has no global search provider, so that the endpoint has no route
+    /// and the palette searches no records.
     pub(crate) fn global_search_schema(&self) -> Option<schema::GlobalSearch> {
         let search = self.global_search.as_ref()?;
-        self.resources
-            .iter()
-            .any(|resource| resource.global_search().is_some())
-            .then(|| schema::GlobalSearch {
+        (!search.providers.is_empty() || self.resources.iter().any(|resource| resource.global_search().is_some())).then(
+            || schema::GlobalSearch {
                 debounce: u64::try_from(search.debounce.as_millis()).unwrap_or(u64::MAX),
                 key_bindings: search.key_bindings.clone(),
-            })
+            },
+        )
     }
 
     pub(crate) fn brand(&self) -> &str {

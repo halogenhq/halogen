@@ -30,8 +30,8 @@ pub use auth::{
     AppAuthenticationSecret, AppAuthenticationState, AuthConfirmPasswordProps, AuthEmailVerificationPromptProps,
     AuthLoginProps, AuthMultiFactorChallengeProps, AuthRegisterProps, AuthRequestPasswordResetProps,
     AuthResetPasswordProps, AuthSetUpRequiredMultiFactorAuthenticationProps, EmailAuthenticationState,
-    MultiFactorAuthenticationState, MultiFactorChallengeInput, MultiFactorChallengeProvider, RegisteredPasskey,
-    SocialLoginProvider,
+    MultiFactorAuthenticationProviderState, MultiFactorAuthenticationState, MultiFactorChallengeInput,
+    MultiFactorChallengeProvider, RegisteredPasskey, SocialLoginProvider,
 };
 pub use pages::{DashboardProps, ErrorProps, PageError, PagesShowProps};
 pub use resources::{

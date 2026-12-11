@@ -46,12 +46,18 @@
 //! A custom URL replaces the page's for a record that the policy already admits, and must be
 //! relative or of a scheme that the panel links to: a `javascript:` URL drops the result, and is
 //! reported through `laravel::report`.
+//!
+//! Beside the resources, a [`GlobalSearchProvider`] of the host or a plugin, which
+//! [`Panel::global_search_provider`](crate::Panel::global_search_provider) adds, searches what no
+//! resource lists, such as a help center's articles or a search service's index. Its results come as
+//! a group of their own under its label, after the resources' groups.
 
 use std::marker::PhantomData;
 
 use crate::action::UrlAction;
 use crate::i18n::Label;
 use crate::model_column::{HasRelation, ModelColumn};
+use crate::resource::BoxFuture;
 use crate::schema;
 use crate::table::{SearchMode, Table};
 use crate::url::is_safe_url;
@@ -59,6 +65,70 @@ use crate::url::is_safe_url;
 /// How many records a resource's global search returns, unless `global_search_results_limit` sets
 /// another. A palette is scanned rather than paged, and each record is authorized on its own.
 pub const RESULTS_LIMIT: u64 = 10;
+
+/// A search of the host or a plugin that the panel's global search runs beside its resources', as
+/// Filament's `GlobalSearchProvider`, such as a help center's articles or a search service's index:
+///
+/// ```ignore
+/// struct HelpCenter;
+///
+/// impl GlobalSearchProvider<User> for HelpCenter {
+///     fn id(&self) -> &'static str {
+///         "help-center"
+///     }
+///
+///     fn label(&self) -> Label {
+///         "Help center".into()
+///     }
+///
+///     fn results<'a>(&'a self, user: &'a User, search: &'a str) -> BoxFuture<'a, Vec<GlobalSearchResult>> {
+///         Box::pin(async move { Ok(articles::search(search).await?.iter().map(Article::result).collect()) })
+///     }
+/// }
+///
+/// Panel::new(AdminPolicy::view_panel).global_search_provider(HelpCenter)
+/// ```
+///
+/// The search that `results` receives is trimmed and at most 1,000 characters long, and never empty.
+/// The provider decides what `user` may find, as a resource's policy does for its records. Its results
+/// come as one group under its label, after the resources' groups, in the order the panel added the
+/// providers, and a provider that finds nothing has no group. It runs within the search's budget of two
+/// seconds with the resources: one that runs over it is left out and logged, and its error fails the
+/// search, as a resource's does. A result whose URL or link has a scheme that the panel doesn't link
+/// to, such as `javascript:`, is dropped and reported through `laravel::report`.
+pub trait GlobalSearchProvider<U>: Send + Sync + 'static {
+    /// The provider's ID among the panel's providers, in kebab case, as `help-center`, which its
+    /// group names on the wire.
+    fn id(&self) -> &'static str;
+
+    /// What the palette heads the provider's group with, words or a catalog's key, worded in the
+    /// request's locale.
+    fn label(&self) -> Label;
+
+    /// What `search` finds for `user`, in the order the palette lists it.
+    fn results<'a>(&'a self, user: &'a U, search: &'a str) -> BoxFuture<'a, Vec<schema::GlobalSearchResult>>;
+}
+
+/// `results` of the provider `provider` without those whose URL or a link's URL has a scheme that
+/// the panel doesn't link to, each of which is reported.
+pub(crate) fn safe_results(
+    provider: &str,
+    results: Vec<schema::GlobalSearchResult>,
+) -> Vec<schema::GlobalSearchResult> {
+    results
+        .into_iter()
+        .filter(|result| {
+            let safe = is_safe_url(&result.url) && result.actions.iter().all(|action| is_safe_url(&action.url));
+            if !safe {
+                laravel::report(laravel::Error::msg(format!(
+                    "the global search provider `{provider}` returned a result whose URL has a scheme that the \
+                     panel doesn't link to, so it isn't a result"
+                )));
+            }
+            safe
+        })
+        .collect()
+}
 
 /// A column that a resource's global search looks in: a column of its model, or a column of the
 /// record that one of its `#[belongs_to]` relations relates.

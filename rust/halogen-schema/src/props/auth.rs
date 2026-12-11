@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use super::SharedProps;
 use crate::components::present;
-use crate::{Form, Icon};
+use crate::{Action, Form, Icon};
 
 /// The props of the login page, `Halogen/Auth/Login`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -277,9 +277,29 @@ pub struct MultiFactorAuthenticationState {
     /// The user's passkeys.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub passkeys: Option<Vec<RegisteredPasskey>>,
+    /// The host's and the plugins' own providers, in the panel's order, each with the actions that
+    /// manage it for the user.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub providers: Vec<MultiFactorAuthenticationProviderState>,
     /// Whether the panel requires the user to keep a provider on.
     #[serde(default)]
     pub is_required: bool,
+}
+
+/// A provider of the host's or a plugin's own, such as codes by text message, as the user has it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MultiFactorAuthenticationProviderState {
+    /// The provider's ID among the panel's providers, which its actions' URLs name.
+    pub id: String,
+    /// The provider's name, as the choice between providers shows it.
+    pub label: String,
+    /// Whether the user turned the provider on.
+    pub is_enabled: bool,
+    /// The actions that the user may run on the provider, such as setting it up or turning it off,
+    /// which `POST {panel}/multi-factor-authentication/{id}/actions/{action}` runs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<Action>,
 }
 
 /// The user's app authentication.

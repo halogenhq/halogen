@@ -45,6 +45,7 @@ use crate::dashboard::AnyDashboard;
 use crate::database_notifications::store::UserNotifications;
 use crate::errors::ErrorNotifications;
 use crate::form::FormDefaults;
+use crate::global_search::GlobalSearchProvider;
 use crate::http::handlers::auth as login;
 use crate::http::handlers::verification::Verification;
 use crate::i18n::{self, Translator};
@@ -209,7 +210,7 @@ pub struct AnyPanel<U> {
     pub(crate) discussions: Option<crate::discussions::Discussions<U>>,
     /// The palette's search of the resources' records, unless
     /// [`without_global_search`](Panel::without_global_search) turned it off.
-    pub(crate) global_search: Option<GlobalSearchOptions>,
+    pub(crate) global_search: Option<GlobalSearchOptions<U>>,
     /// Where the toasts show, which [`notifications_position`](Panel::notifications_position) sets.
     pub(crate) notifications_position: NotificationsPosition,
     /// The store of the users' saved views of the lists, which [`saved_views`](Panel::saved_views) chose.
@@ -269,17 +270,29 @@ impl<U> std::fmt::Debug for AnyPanel<U> {
 
 /// How the command palette searches the panel's records, which the panel's `global_search_*`
 /// methods set.
-#[derive(Debug, Clone)]
-pub(crate) struct GlobalSearchOptions {
+pub(crate) struct GlobalSearchOptions<U> {
     pub(crate) debounce: Duration,
     pub(crate) key_bindings: Vec<KeyBinding>,
+    /// The searches of the host and the plugins that run beside the resources'.
+    pub(crate) providers: Vec<Arc<dyn GlobalSearchProvider<U>>>,
 }
 
-impl Default for GlobalSearchOptions {
+impl<U> Clone for GlobalSearchOptions<U> {
+    fn clone(&self) -> Self {
+        Self {
+            debounce: self.debounce,
+            key_bindings: self.key_bindings.clone(),
+            providers: self.providers.clone(),
+        }
+    }
+}
+
+impl<U> Default for GlobalSearchOptions<U> {
     fn default() -> Self {
         Self {
             debounce: GLOBAL_SEARCH_DEBOUNCE,
             key_bindings: vec![KeyBinding::primary(Key::K)],
+            providers: Vec::new(),
         }
     }
 }

@@ -37,7 +37,7 @@ pub use self::impersonation::HasImpersonation;
 pub use self::mfa::passkey::{HasPasskeys, Passkey, PasskeyAuthentication};
 pub use self::mfa::provider::{
     BoxMultiFactorAuthenticationProvider, Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared,
-    attempt_challenge,
+    ProviderActions, attempt_challenge,
 };
 pub use self::multi_factor_authentication::MultiFactorAuthentication;
 pub(crate) use self::pages::{AuthRoutes, AuthSlugs, validate};

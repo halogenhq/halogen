@@ -1,6 +1,7 @@
 //! The panel's features that each panel turns on or tunes: database notifications, the activity log,
 //! global search, saved views, collaboration drafts, access tokens, AI access and toasts' position.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use laravel::auth::{Ability, Authenticatable};
@@ -15,6 +16,7 @@ use crate::ai::{AccessTokenStore, AccessTokens, Mcp, Oauth};
 use crate::collaboration::CollaborationDraftStore;
 use crate::collaboration::drafts::Drafts;
 use crate::database_notifications::{DatabaseNotificationStore, store};
+use crate::global_search::GlobalSearchProvider;
 use crate::panel_id::PanelId;
 use crate::resource::BoxAbility;
 use crate::saved_views::SavedViewStore;
@@ -153,6 +155,38 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         }
         if let Some(search) = &mut self.global_search {
             search.debounce = debounce;
+        }
+        self
+    }
+
+    /// Adds `provider`, a search of the host's or a plugin's own, such as a help center's articles,
+    /// whose results the palette shows as a group of their own after the resources', as Filament's
+    /// `globalSearch(GlobalSearchProvider)` does, but beside the resources' search rather than in its
+    /// place (see [`GlobalSearchProvider`]). The palette searches with a provider even when no resource
+    /// is searchable.
+    ///
+    /// The panel fails to boot when its ID isn't kebab case, when another provider has the same ID, and
+    /// when the panel has no global search, as after [`without_global_search`](Self::without_global_search).
+    pub fn global_search_provider(mut self, provider: impl GlobalSearchProvider<U>) -> Self {
+        let id = provider.id();
+        if !crate::schema::names::is_kebab(id) {
+            self.checks.problem(format!(
+                "the global search provider ID `{id}` isn't kebab case, as `help-center`"
+            ));
+        }
+        let Some(search) = &mut self.global_search else {
+            self.checks.problem(format!(
+                "the global search provider `{id}` searches in a panel without a global search: drop \
+                 `without_global_search`"
+            ));
+            return self;
+        };
+        let is_duplicate = search.providers.iter().any(|other| other.id() == id);
+        search.providers.push(Arc::new(provider));
+        if is_duplicate {
+            self.checks.problem(format!(
+                "two global search providers have the ID `{id}`: give each its own"
+            ));
         }
         self
     }

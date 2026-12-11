@@ -106,12 +106,15 @@ pub use self::events::{assert_security_event, assert_write_event};
 pub use self::form_action::TestFormAction;
 pub use self::form_data::{FormData, IntoInput};
 pub use self::form_state::{FormStateResponse, TestFormState};
-pub use self::global_search::{AssertableGlobalSearch, AssertsGlobalSearch, SearchedResource};
+pub use self::global_search::{
+    AssertableGlobalSearch, AssertsGlobalSearch, FakeGlobalSearchProvider, SearchedResource,
+};
 pub use self::http_case::{HttpCase, HttpCases};
 pub use self::impersonation::{AssertsImpersonation, ImpersonatesUsers};
 pub use self::json::AssertsHalogenJson;
 pub use self::multi_factor_authentication::{
-    EmailAuthenticationCodes, PassesMultiFactorChallenges, app_authentication_code,
+    EmailAuthenticationCodes, FakeMultiFactorAuthenticationProvider, PassesMultiFactorChallenges,
+    app_authentication_code,
 };
 pub use self::page::AssertableHalogenPage;
 pub use self::panel::{Of, TableOf, TestPanel, TestRelationManager};

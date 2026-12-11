@@ -4003,6 +4003,11 @@ export interface MultiFactorAuthenticationState {
      * The user's passkeys.
      */
     passkeys?: RegisteredPasskey[];
+    /**
+     * The host's and the plugins' own providers, in the panel's order, each with the actions that
+     * manage it for the user.
+     */
+    providers?: MultiFactorAuthenticationProviderState[];
 }
 /**
  * The user's email authentication.
@@ -4043,6 +4048,31 @@ export interface RegisteredPasskey {
      * What the user called it.
      */
     name: string;
+}
+/**
+ * A provider of the host's or a plugin's own, such as codes by text message, as the user has it.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "MultiFactorAuthenticationProviderState".
+ */
+export interface MultiFactorAuthenticationProviderState {
+    /**
+     * The actions that the user may run on the provider, such as setting it up or turning it off,
+     * which `POST {panel}/multi-factor-authentication/{id}/actions/{action}` runs.
+     */
+    actions?: Action[];
+    /**
+     * The provider's ID among the panel's providers, which its actions' URLs name.
+     */
+    id: string;
+    /**
+     * Whether the user turned the provider on.
+     */
+    isEnabled: boolean;
+    /**
+     * The provider's name, as the choice between providers shows it.
+     */
+    label: string;
 }
 /**
  * A resource that the consent page offers to narrow the scopes to.
@@ -4312,22 +4342,29 @@ export interface GlobalSearchResultDetail {
     value: string;
 }
 /**
- * The records of one resource that a global search found, under the resource's plural model label.
+ * The results of one place that a global search looked in: the records of a resource, under its
+ * navigation label, or the results of a global search provider, under its label. A group names the
+ * one or the other.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "GlobalSearchResultGroup".
  */
 export interface GlobalSearchResultGroup {
     /**
-     * The resource's navigation label, as its sidebar item names it, as "Blog Posts".
+     * The resource's navigation label, as its sidebar item names it, as "Blog Posts", or the
+     * provider's label.
      */
     label: string;
     /**
-     * The resource's slug.
+     * The provider's ID, for the results of a global search provider of the host or a plugin.
      */
-    resource: string;
+    provider?: string;
     /**
-     * The records found, in the order the resource's query returned them.
+     * The resource's slug, for the records of a resource.
+     */
+    resource?: string;
+    /**
+     * The results, in the order the resource's query or the provider returned them.
      */
     results: GlobalSearchResult[];
 }
