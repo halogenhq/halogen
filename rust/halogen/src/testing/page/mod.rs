@@ -547,7 +547,7 @@ impl<R> AssertableHalogenPage<R> {
                 read_props::<AuthSetUpRequiredMultiFactorAuthenticationProps>(props)
             }
             PageComponent::AuthConfirmPassword => read_props::<AuthConfirmPasswordProps>(props),
-            PageComponent::OAuthAuthorize => read_props::<schema::OAuthAuthorizeProps>(props),
+            PageComponent::OauthAuthorize => read_props::<schema::OauthAuthorizeProps>(props),
             PageComponent::Dashboard => read_props::<DashboardProps>(props),
             PageComponent::Error => read_props::<ErrorProps>(props),
             PageComponent::PagesShow => read_props::<PagesShowProps>(props),
