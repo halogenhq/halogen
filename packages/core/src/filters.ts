@@ -1,5 +1,25 @@
 import type { Translator } from './i18n';
-import type { Filter, FilterValue, FiltersFormComponent, FiltersLayout, Table } from './contract.gen';
+import type { CustomFilter, Filter, FilterValue, FiltersFormComponent, FiltersLayout, Table } from './contract.gen';
+
+/** The filters that Halogen draws itself, whose names no host's component takes. */
+const builtinFilters = new Set([
+    'TernaryFilter',
+    'TrashedFilter',
+    'SelectFilter',
+    'QueryFilter',
+    'QueryBuilder',
+    'DateFilter',
+]);
+
+/** Whether `name` is one of the filters that Halogen draws itself. */
+export function isBuiltinFilter(name: string): boolean {
+    return builtinFilters.has(name);
+}
+
+/** A filter whose control a component of the host's asset module renders (`halogen::custom::CustomFilter`). */
+export function isCustomFilter(filter: Filter): filter is Filter & CustomFilter {
+    return !isBuiltinFilter(filter.component) && filter.custom === 'filter';
+}
 
 /** A choice of a select or ternary filter. */
 export type FilterOption = { value: string; label: string };

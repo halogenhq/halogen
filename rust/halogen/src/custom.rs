@@ -3,8 +3,8 @@
 //!
 //! The host adds the module with [`Panel::asset_module`](crate::Panel::asset_module). Inside it,
 //! `registerHalogenComponent('MapPicker', () => import('./map-picker'))` registers the loader of the
-//! renderer's component of a [`CustomField`], [`CustomColumn`] or [`CustomEntry`] by its
-//! `COMPONENT`, `registerHalogenPage('Reports', () => import('./reports'))` the page of a
+//! renderer's component of a [`CustomField`], [`CustomColumn`], [`CustomEntry`], [`CustomFilter`]
+//! or [`CustomLayout`] by its `COMPONENT`, `registerHalogenPage('Reports', () => import('./reports'))` the page of a
 //! [`CustomPage`], and `registerHalogenElement('MapPicker', 'forge-map-picker', () =>
 //! import('./map-picker.js'))` a custom element in place of either, which every renderer hosts
 //! ([`CustomElements`](crate::CustomElements)). Each one's `Props` are described by a
@@ -26,13 +26,13 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::Panel;
-use crate::action::PageActions;
+use crate::action::{Input, PageActions};
 use crate::entries::{EntryBase, EntryKind, entry, entry_component, form_entry};
-use crate::form::{Field, FileRules, FormValue, field};
+use crate::form::{Field, FileRules, FormValue, HostLayout, LayoutChild, field};
 use crate::http::PanelUser;
 use crate::http::handlers::page_action_runs;
 use crate::http::precognition::HandlePrecognitiveRequests;
-use crate::model_column::ModelColumn;
+use crate::model_column::{ModelColumn, Searchable};
 use crate::navigation::Badge;
 use crate::options::HasLabel;
 use crate::page::{AnyPage, Navigation, PageOptions, PanelPage};
@@ -40,7 +40,8 @@ use crate::page::{AnyPage, Navigation, PageOptions, PanelPage};
 /// `futures::future::BoxFuture<'a, laravel::Result<T>>` is.
 pub use crate::resource::BoxFuture;
 use crate::schema::{self, Custom, Icon, Width};
-use crate::table::{Column, TableColumn, column};
+use crate::table::columns::CellStates;
+use crate::table::{Column, HostFilter, TableColumn, column};
 use crate::tenancy::Segments;
 use crate::{Admin, PanelId};
 
@@ -122,6 +123,9 @@ pub trait CustomColumn: 'static {
             column: Column::new(column.name()),
             component: component_name(Self::COMPONENT),
             props: props_value(props),
+            tooltip: None,
+            description: None,
+            cells: CellStates::default(),
             model: PhantomData,
         }
     }
@@ -152,6 +156,97 @@ pub trait CustomEntry: 'static {
             component: component_name(Self::COMPONENT),
             props: props_value(props),
         }
+    }
+}
+
+/// A table filter whose control is a component of the host's asset module, such as a map on which
+/// the user picks a place and a distance. The component receives the filter's schema with `Props`
+/// as `filter.props` and the filter's value, and writes back the [`Value`](Self::Value) as an object
+/// of its fields, which the list's query string carries as `filter[name][key]=value`.
+///
+/// ```ignore
+/// #[derive(Input, Serialize, Deserialize)]
+/// pub struct Near {
+///     pub venue: i64,
+///     pub km: u32,
+/// }
+///
+/// pub struct VenueRadius;
+///
+/// impl CustomFilter for VenueRadius {
+///     const COMPONENT: &'static str = "VenueRadius";
+///     type Props = VenueRadiusProps;
+///     type Value = Near;
+/// }
+///
+/// table.filters((VenueRadius::new("near", VenueRadiusProps { zoom: 11 }).label("Near a venue"),))
+///
+/// #[filter("near")]
+/// fn near(query: Builder<Meetup>, _user: &User, near: &Near) -> Builder<Meetup> { .. }
+/// ```
+///
+/// The resource's `#[filter(name)]` method receives the value typed, once it decodes as `Value`
+/// does; a value that doesn't leaves the list unfiltered by it, as a
+/// [`QueryFilter`](crate::table::QueryFilter)'s form does.
+pub trait CustomFilter: 'static {
+    /// The name that the asset module registers the component under.
+    const COMPONENT: &'static str;
+
+    /// What the component receives besides the filter's own props.
+    type Props: Serialize;
+
+    /// The value that the component writes and the resource's `#[filter(name)]` method reads, which
+    /// derives [`Input`] as an action's modal does.
+    type Value: Input + Sync;
+
+    /// The filter that reads `filter[name]`, with `props` for its component.
+    ///
+    /// # Panics
+    ///
+    /// When `props` doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    fn new<M>(name: &'static str, props: Self::Props) -> HostFilter<M, Self::Value> {
+        HostFilter::new(name, component_name(Self::COMPONENT), props_value(props))
+    }
+}
+
+/// A layout whose component of the host's asset module draws the components it holds, each of which
+/// the panel renders in a slot that the component places, such as a card with a stamp in its corner.
+/// The component receives the layout's schema with `Props` as `component.props`, and its children as
+/// slots, in their order.
+///
+/// ```ignore
+/// pub struct Postcard;
+///
+/// impl CustomLayout for Postcard {
+///     const COMPONENT: &'static str = "Postcard";
+///     type Props = PostcardProps;
+/// }
+///
+/// Postcard::new(PostcardProps { stamp: "Hà Nội".into() }).schema((TextInput::new(Meetup::title),))
+/// ```
+///
+/// Its fields are the form's own, and it shows and hides as a [`Group`](crate::form::Group) does.
+pub trait CustomLayout: 'static {
+    /// The name that the asset module registers the component under.
+    const COMPONENT: &'static str;
+
+    /// What the component receives besides the layout's own props.
+    type Props: Serialize;
+
+    /// The layout, with `props` for its component, in a form or an infolist, which Rust infers from
+    /// where it is.
+    ///
+    /// # Panics
+    ///
+    /// When `props` doesn't serialize to JSON, so that the panel fails to boot.
+    #[expect(
+        clippy::new_ret_no_self,
+        reason = "the implementing type names the component; `new` builds its layout"
+    )]
+    #[track_caller]
+    fn new<C: LayoutChild + ?Sized>(props: Self::Props) -> HostLayout<C> {
+        HostLayout::new(component_name(Self::COMPONENT), props_value(props))
     }
 }
 
@@ -207,6 +302,9 @@ pub struct HostColumn<M, V> {
     column: Column,
     component: &'static str,
     props: Value,
+    tooltip: Option<String>,
+    description: Option<&'static str>,
+    cells: CellStates<M>,
     model: PhantomData<fn() -> (M, V)>,
 }
 
@@ -225,6 +323,76 @@ impl<M, V> HostColumn<M, V> {
         self.column.set_sortable();
         self
     }
+
+    /// Includes this column in the table's search, which ignores case and accents, as a
+    /// [`TextColumn`](crate::table::TextColumn)'s does.
+    pub fn searchable(mut self) -> Self
+    where
+        V: Searchable,
+    {
+        self.column.set_searchable();
+        self
+    }
+
+    /// Searches the column for the exact text, telling case and accents apart, as for paths and
+    /// codes.
+    pub fn without_search_folding(mut self) -> Self
+    where
+        V: Searchable,
+    {
+        self.column.set_search_folded(false);
+        self
+    }
+
+    /// Gives the column a search of its own under its header, `search_columns[name]=..`, beside the
+    /// table's search. It makes the column searchable.
+    pub fn searchable_individually(mut self) -> Self
+    where
+        V: Searchable,
+    {
+        self.column.set_searchable_individually();
+        self
+    }
+
+    /// Leaves the column out of the table's search, which a column searched on its own may not need.
+    pub fn without_global_search(mut self) -> Self
+    where
+        V: Searchable,
+    {
+        self.column.set_without_global_search();
+        self
+    }
+
+    /// Shows `tooltip` on hover or focus of each cell, around the component.
+    pub fn tooltip(mut self, tooltip: impl Into<String>) -> Self {
+        self.tooltip = Some(tooltip.into());
+        self
+    }
+
+    /// Shows the text that `tooltip` gives each record on hover or focus of its cell, or none for
+    /// `None`, in place of [`tooltip`](Self::tooltip)'s. The list runs it on the server, for each row.
+    pub fn tooltip_with<R: Into<Option<String>>>(mut self, tooltip: impl Fn(&M) -> R + Send + Sync + 'static) -> Self {
+        self.cells.tooltip = Some(Box::new(move |record| tooltip(record).into()));
+        self
+    }
+
+    /// Shows the record's value of `column` below the component, smaller and muted.
+    pub fn description<C: ModelColumn<M>>(mut self, column: C) -> Self {
+        self.column.set_description(column.name());
+        self.description = Some(column.name());
+        self
+    }
+
+    /// Shows the text that `description` gives each record below the component, smaller and muted, in
+    /// place of [`description`](Self::description)'s column. The list runs it on the server, for each
+    /// row.
+    pub fn description_with<R: Into<Option<String>>>(
+        mut self,
+        description: impl Fn(&M) -> R + Send + Sync + 'static,
+    ) -> Self {
+        self.cells.description = Some(Box::new(move |record| description(record).into()));
+        self
+    }
 }
 
 column!(HostColumn<V>);
@@ -234,6 +402,8 @@ impl<M: 'static, V: 'static> TableColumn<M> for HostColumn<M, V> {
         schema::CustomColumn {
             component: self.component.into(),
             column: self.column.base(),
+            tooltip: self.tooltip.clone(),
+            description: self.description.map(Into::into),
             custom: Custom::Column,
             props: self.props.clone(),
         }
@@ -246,6 +416,10 @@ impl<M: 'static, V: 'static> TableColumn<M> for HostColumn<M, V> {
 
     fn column_mut(&mut self) -> &mut Column {
         &mut self.column
+    }
+
+    fn cell_state(&self, record: &M) -> Option<schema::CellState> {
+        self.cells.of(record)
     }
 }
 
@@ -913,6 +1087,101 @@ mod tests {
             })
         );
         assert_eq!(Entry::<Post>::name(&entry), "title");
+    }
+
+    #[test]
+    fn a_custom_field_is_live_as_a_built_in_is() {
+        let picker = <Picker as CustomField>::new(Post::BODY, PickerProps { zoom: 12 }).live_on_blur();
+        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&picker)).unwrap();
+        assert_eq!(schema["live"], json!({ "onBlur": true }));
+    }
+
+    #[test]
+    fn a_custom_column_searches_aligns_and_describes_as_a_text_column_does() {
+        let column = <Picker as CustomColumn>::new(Post::TITLE, PickerProps { zoom: 3 })
+            .searchable_individually()
+            .alignment(schema::Alignment::End)
+            .tooltip("Where it is")
+            .description(Post::BODY)
+            .description_with(|_: &Post| Some("Hà Nội".to_owned()));
+        let schema = serde_json::to_value(TableColumn::<Post>::to_schema(&column)).unwrap();
+        assert_eq!(
+            (
+                &schema["searchable"],
+                &schema["searchableIndividually"],
+                &schema["alignment"],
+                &schema["tooltip"],
+                &schema["description"],
+            ),
+            (
+                &json!(true),
+                &json!(true),
+                &json!("end"),
+                &json!("Where it is"),
+                &json!("body")
+            )
+        );
+        assert_eq!(TableColumn::<Post>::column(&column).description(), Some("body"));
+        let cell = TableColumn::<Post>::cell_state(&column, &Post).unwrap();
+        assert_eq!(cell.description.as_deref(), Some("Hà Nội"));
+        assert_eq!(cell.tooltip, None);
+    }
+
+    #[test]
+    fn custom_filters_and_layouts_name_their_component() {
+        #[derive(Serialize, serde::Deserialize)]
+        struct Near {
+            km: u32,
+        }
+
+        impl Input for Near {
+            fn decode(values: serde_json::Map<String, Value>) -> laravel::Result<Self> {
+                Ok(serde_json::from_value(Value::Object(values))?)
+            }
+        }
+
+        struct Radius;
+
+        impl CustomFilter for Radius {
+            const COMPONENT: &'static str = "VenueRadius";
+            type Props = PickerProps;
+            type Value = Near;
+        }
+
+        impl CustomLayout for Radius {
+            const COMPONENT: &'static str = "Postcard";
+            type Props = ();
+        }
+
+        let filter = <Radius as CustomFilter>::new::<Post>("near", PickerProps { zoom: 11 });
+        let schema = serde_json::to_value(crate::table::TableFilter::<Post>::to_schema(&filter)).unwrap();
+        assert_eq!(
+            (&schema["component"], &schema["custom"], &schema["props"]),
+            (&json!("VenueRadius"), &json!("filter"), &json!({ "zoom": 11 }))
+        );
+
+        let layout: HostLayout<dyn FormComponent<Post>> = <Radius as CustomLayout>::new(());
+        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&layout)).unwrap();
+        assert_eq!(
+            schema,
+            json!({ "component": "Postcard", "custom": "layout", "props": null, "children": [] })
+        );
+    }
+
+    #[test]
+    fn a_custom_widget_loads_when_visible_as_a_chart_does() {
+        use crate::widgets::{CustomWidget, WidgetContent};
+
+        #[derive(Serialize)]
+        struct ReadersMap;
+
+        impl CustomWidget for ReadersMap {
+            const COMPONENT: &'static str = "ReadersMap";
+            const WHEN_VISIBLE: bool = true;
+        }
+
+        const { assert!(<ReadersMap as WidgetContent>::WHEN_VISIBLE) };
+        assert_eq!(<ReadersMap as WidgetContent>::COMPONENT, "ReadersMap");
     }
 
     #[test]

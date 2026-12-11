@@ -11,6 +11,7 @@ import {
     filtersFormParts,
     indicatorOf,
     isCollapsible,
+    isCustomFilter,
     opensFilters,
     shownFilters,
     sidebarSide,
@@ -34,6 +35,15 @@ const stage: Filter = {
     multiple: true,
     options: { pitch: 'Pitch', ready: 'Ready' },
 };
+
+describe('isCustomFilter', () => {
+    it("tells a host's filter from Halogen's own", () => {
+        const near = { component: 'VenueRadius', name: 'near', label: 'Near', custom: 'filter', props: {} } as Filter;
+        expect(isCustomFilter(near)).toBe(true);
+        expect(isCustomFilter({ component: 'QueryFilter', name: 'mine', label: 'Mine' } as Filter)).toBe(false);
+        expect(isCustomFilter({ component: 'acme::Stars', name: 'stars', label: 'Stars' } as Filter)).toBe(false);
+    });
+});
 
 describe('filters', () => {
     it('show where the layout says, behind the trigger where the region is too narrow to hold them beside the list', () => {

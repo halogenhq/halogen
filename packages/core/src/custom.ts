@@ -1,8 +1,19 @@
-import type { CustomColumn, CustomEntry, CustomField, HostPageProps, ResourceRecord, Widget } from './contract.gen';
+import type {
+    CustomColumn,
+    CustomEntry,
+    CustomField,
+    CustomFilter,
+    CustomLayout,
+    FilterValue,
+    HostPageProps,
+    ResourceRecord,
+    Widget,
+} from './contract.gen';
 import type { FieldProps } from './types';
 
 // What the host's own components receive from the server's `CustomField`, `CustomColumn`, `CustomEntry`,
-// `CustomWidget`, `HookComponent` and `CustomPage`: data and callbacks, the same whatever renders them.
+// `CustomFilter`, `CustomLayout`, `CustomWidget`, `HookComponent` and `CustomPage`: data and callbacks, the same
+// whatever renders them.
 
 /**
  * A host's schema with its `props` typed by the server's `Props`, whose TypeScript json2ts generates from the
@@ -26,6 +37,24 @@ export type CustomColumnProps<P = unknown> = {
     value: unknown;
     record: ResourceRecord;
 };
+
+/**
+ * What a host's filter control receives: its filter's schema, its value in the list's query string, the `onChange` that
+ * writes it, an object of the fields of the server's `Value`, or `undefined` to clear the filter, and the id of the
+ * filter's label above it, which names its control. The list visits itself with each value it writes.
+ */
+export type CustomFilterProps<P = unknown> = {
+    filter: WithProps<CustomFilter, P>;
+    value: FilterValue | undefined;
+    onChange: (value: FilterValue | undefined) => void;
+    labelId: string;
+};
+
+/**
+ * What a host's layout receives: its schema, and its children, which the panel renders, one slot each in their order,
+ * as the renderer's own nodes `S`. The component places them in its own markup.
+ */
+export type CustomLayoutProps<P = unknown, S = unknown> = { component: WithProps<CustomLayout, P>; slots: S[] };
 
 /** What a host's widget receives: its schema, and its `CustomWidget`'s props as `data`. */
 export type CustomWidgetProps<P = unknown> = { widget: Widget; data: P };

@@ -1,6 +1,7 @@
 import {
     isBuiltin,
     isCustomEntry,
+    isCustomLayout,
     isEntry,
     isLayout,
     placement,
@@ -22,6 +23,7 @@ import { EntryView, type RenderSuffixAction } from '@/components/entries/entry';
 import * as grid from '@/components/fields/grid';
 import { UnknownComponent } from '@/components/host-component';
 import { SectionLayout } from '@/components/fields/section';
+import { CustomLayoutView } from '@/components/layouts/custom-layout';
 import { FieldsetLayout } from '@/components/layouts/fieldset';
 import { FlexLayout, flexItem } from '@/components/layouts/flex';
 import { TabsLayout } from '@/components/layouts/tabs';
@@ -138,6 +140,21 @@ function Items({
                         value={context.values[component.name]}
                         url={context.urls[component.name]}
                     />
+                </div>
+            );
+        }
+        if (isCustomLayout(component)) {
+            const span = grid.gridItem(columns, component, fallback);
+            const one = grid.gridColumns({});
+            // Each component it holds is a slot of its own, in a grid of one column.
+            const slots = shownComponents(component.children, 'view').map((child, slot) => (
+                <grid.GridLayout key={slot} columns={one}>
+                    <Items components={[child]} columns={one} fallback="full" context={context} />
+                </grid.GridLayout>
+            ));
+            return (
+                <div key={`layout-${index}`} className={cn('min-w-0', span.className)} style={span.style}>
+                    <CustomLayoutView component={component} slots={slots} />
                 </div>
             );
         }

@@ -1,4 +1,4 @@
-import type { BuiltinComponent, Component, CustomEntry, CustomField } from './contract.gen';
+import type { BuiltinComponent, Component, CustomEntry, CustomField, CustomLayout } from './contract.gen';
 
 /**
  * Any component a form holds: a built-in, or one that no built-in renders, such as a plugin's, whose props are
@@ -177,6 +177,11 @@ export function isCustomField(component: AnyComponent): component is CustomField
 /** An entry that a component of the host's asset module renders (`halogen::custom::CustomEntry`). */
 export function isCustomEntry(component: AnyComponent): component is CustomEntry {
     return !isBuiltin(component) && component.custom === 'entry';
+}
+
+/** A layout that a component of the host's asset module draws around its children (`halogen::custom::CustomLayout`). */
+export function isCustomLayout(component: AnyComponent): component is CustomLayout {
+    return !isBuiltin(component) && component.custom === 'layout';
 }
 
 /** A field of a form, which writes the column `name`: a built-in, or one that the host renders. */

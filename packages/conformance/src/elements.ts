@@ -23,6 +23,8 @@ const names = {
     widget: 'ConformanceWidget',
     hook: 'ConformanceHook',
     page: 'ConformancePage',
+    filter: 'ConformanceFilter',
+    layout: 'ConformanceLayout',
 } as const;
 
 const record = { id: 1, headline: 'Rust in production', reading_time: 7 };
@@ -94,6 +96,49 @@ const resource: Resource = {
 
 const column: ListScene = { resource, records: [record] };
 
+/** A list whose filter above it is the filter element, which the query string's `filter[reading][min]=5` sets. */
+const filter: ListScene = {
+    resource: {
+        ...resource,
+        table: {
+            ...resource.table,
+            filtersLayout: 'aboveContent',
+            filters: [
+                {
+                    component: names.filter,
+                    custom: 'filter',
+                    props: null,
+                    name: 'reading',
+                    label: 'Minimum reading time',
+                    alwaysOn: true,
+                },
+            ],
+        },
+    },
+    records: [record],
+    props: { query: { filters: { reading: { min: '5' } } } },
+};
+
+/** A form whose layout element holds two fields, each in a slot of its own. */
+const layout: FormScene = {
+    operation: 'edit',
+    record,
+    form: {
+        columns: { default: 1 },
+        components: [
+            {
+                component: names.layout,
+                custom: 'layout',
+                props: { stamp: 'Hà Nội' },
+                children: [
+                    { component: 'TextInput', name: 'headline', label: 'Headline' },
+                    { component: 'TextInput', name: 'reading_time', label: 'Reading time', type: 'number' },
+                ],
+            },
+        ],
+    },
+};
+
 const entry: InfolistScene = {
     record,
     infolist: {
@@ -154,7 +199,9 @@ export type ElementsOptions = {
  * `@halogenhq/conformance/elements` registered as the server's custom components: a field's label names the element's
  * control, its value arrives as a property, `halogen-change` writes the form's value and `focusout` sends a live
  * field's state; a column's and an entry's value show; a widget's and a render hook's props arrive; and a custom
- * page's `halogen-layout` sets its title, and its header shows the actions from its props, whose modal opens and runs.
+ * page's `halogen-layout` sets its title, and its header shows the actions from its props, whose modal opens and runs;
+ * a filter's label names the element's control, its value arrives as a property and `halogen-change` filters the list;
+ * and a layout places the fields it holds, which the panel renders in its slots.
  * Each test fails as `runCorpus`'s do, on a console error or an axe violation.
  */
 export function runElements({ mount }: ElementsOptions): void {
@@ -206,6 +253,28 @@ export function runElements({ mount }: ElementsOptions): void {
             await find({ role: 'columnheader', name: 'Reading time' });
             const [cell] = await find({ role: 'cell', name: '7' });
             expect(cell.querySelector(tags.column)).not.toBeNull();
+            await scene.audit();
+        });
+
+        it("as a filter's control: labelled by the filter, given its value, and filtering the list", async () => {
+            const visits = vi.spyOn(router, 'get').mockImplementation(() => {});
+            await scene.show(filter);
+            const [control] = await find({ role: 'textbox', name: 'Minimum reading time' });
+            expect(control.closest(tags.filter), "the filter's label names the element's control").not.toBeNull();
+            expect((control as HTMLInputElement).value, 'the value arrives as a property').toBe('5');
+            fireEvent.input(control, { target: { value: '10' } });
+            await waitFor(() => expect(visits).toHaveBeenCalled());
+            await scene.audit();
+        });
+
+        it('as a layout: holding the fields in its slots, each labelled and given its value', async () => {
+            await scene.show(layout);
+            const [headline] = await find({ role: 'textbox', name: 'Headline' });
+            expect(headline.closest(tags.layout), 'the field is a child of the layout element').not.toBeNull();
+            expect(headline.closest('[slot]')?.getAttribute('slot')).toBe('child-0');
+            expect((headline as HTMLInputElement).value).toBe('Rust in production');
+            const [reading] = await find({ role: 'spinbutton', name: 'Reading time' });
+            expect(reading.closest('[slot]')?.getAttribute('slot')).toBe('child-1');
             await scene.audit();
         });
 
