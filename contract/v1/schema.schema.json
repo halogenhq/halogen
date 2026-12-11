@@ -10265,6 +10265,10 @@
                         }
                     ]
                 },
+                "reorderable": {
+                    "description": "Whether the user may put the records in order, which the list sends to\n`POST {panel}/{resource}/reorderings` as the route keys of every record in their new order.",
+                    "type": "boolean"
+                },
                 "searchDebounce": {
                     "description": "How long the search input waits after the last keystroke before it searches, in\nmilliseconds: 500 without one.",
                     "minimum": 0,

@@ -108,6 +108,7 @@ impl<M: 'static> Table<M> {
                     .filter(|group| !group.columns.is_empty())
                     .collect(),
                 read_only: self.is_read_only(),
+                reorderable: self.is_reorderable() && !self.is_read_only(),
                 empty_state_actions: self.empty_state.actions.iter().map(|&name| name.to_owned()).collect(),
                 empty_state_component: self.empty_state.component.clone(),
                 record_click: self.record_click,
@@ -128,12 +129,13 @@ impl<M: 'static> Table<M> {
 
     /// What the table asks of its list that it can't have, which `owner`'s boot check refuses: pages
     /// that it can't have, as a page larger than a selection, a count limit on a table that doesn't
-    /// count, a search mode that the table's search method or paging leaves unused, and a polling
-    /// toggle on a table that doesn't poll.
+    /// count, a search mode that the table's search method or paging leaves unused, a polling
+    /// toggle on a table that doesn't poll, and an order kept across pages or groups.
     pub fn list_problems(&self, owner: &str) -> Vec<String> {
         let mut problems = self.pagination_problems(owner);
         problems.extend(self.count_problems(owner));
         problems.extend(self.search_problems(owner));
+        problems.extend(self.reorder_problems(owner));
         if self.poll_toggle && self.poll.is_none() {
             problems.push(format!(
                 "{owner}'s `polling_toggle()` toggles nothing: add `poll(..)` to the table"

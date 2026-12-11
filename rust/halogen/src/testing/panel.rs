@@ -549,6 +549,19 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.patch(url).json(body)
     }
 
+    /// Puts the records of a reorderable list in the order of `keys`, their route keys, as the list
+    /// sends the order once the user drops a row: `reorder::<CategoryResource>([news.id, events.id])`.
+    #[track_caller]
+    pub fn reorder<R>(&self, keys: impl IntoIterator<Item = impl Display>) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+    {
+        let keys: Vec<String> = keys.into_iter().map(|key| key.to_string()).collect();
+        self.app
+            .post(self.url::<R>("/reorderings"))
+            .json(json!({ "keys": keys }))
+    }
+
     /// Saves the record whose route key is `key` from the form's `input`, as the edit page of a
     /// resource that autosaves does on its own: without a toast, back to the edit page.
     #[track_caller]

@@ -117,6 +117,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
     };
     let export_ability = policy_ability("export", false);
     let import_ability = policy_ability("import", false);
+    let reorder_ability = policy_ability("reorder", false);
     let abilities_method = {
         let view = args.view.then(|| {
             let view = policy_ability("view", true);
@@ -141,6 +142,9 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 }
                 if self.import.is_some() {
                     abilities.push(#import_ability);
+                }
+                if self.table.is_reorderable() {
+                    abilities.push(#reorder_ability);
                 }
                 abilities
             }
@@ -277,6 +281,13 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 }
 
                 fn force_delete(_: &U, _: &R) -> bool
+                where
+                    Self: ::halogen::macro_support::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn reorder(_: &U) -> bool
                 where
                     Self: ::halogen::macro_support::ResourcePolicy,
                 {
@@ -729,7 +740,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
 
 /// The name of `policy`, a path to its type as the resource names it, by which
 /// `halogen::PolicyAbility` tells its abilities apart: `PostPolicy` for `crate::models::PostPolicy`.
-fn policy_name(policy: &syn::Path) -> String {
+pub(super) fn policy_name(policy: &syn::Path) -> String {
     policy
         .segments
         .last()

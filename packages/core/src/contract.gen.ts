@@ -11858,6 +11858,11 @@ export interface Table {
      */
     recordClick?: RecordClick;
     /**
+     * Whether the user may put the records in order, which the list sends to
+     * `POST {panel}/{resource}/reorderings` as the route keys of every record in their new order.
+     */
+    reorderable?: boolean;
+    /**
      * How long the search input waits after the last keystroke before it searches, in
      * milliseconds: 500 without one.
      */

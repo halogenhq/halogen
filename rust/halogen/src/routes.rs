@@ -19,8 +19,8 @@ use crate::http::handlers::{
     email_authentication_codes, exports, field_options, filter_options, form_action_runs, form_states, global_search,
     imports, locales, manifest, multi_factor_challenge, multi_factor_provider_actions, multi_factor_set_up,
     oauth_clients, oauth_consents, oauth_tokens, password_confirmations, passwords, protected_resource, recovery_codes,
-    relation_managers, relation_pages, resource_action_runs, resources, saved_views, tenant_menu_actions, undo,
-    uploads, user_menu_actions,
+    relation_managers, relation_pages, reorderings, resource_action_runs, resources, saved_views, tenant_menu_actions,
+    undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     AllowGuests, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
@@ -610,6 +610,7 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views
     route
         .post("/{resource}/bulk-actions/{action}", bulk_action_runs::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
+    route.post("/{resource}/reorderings", reorderings::store::<U, I>);
     route.post("/{resource}/undo/{id}", undo::store::<U, I>);
     route.delete("/{resource}/undo/{id}", undo::destroy::<U, I>);
     route

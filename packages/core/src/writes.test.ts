@@ -7,6 +7,7 @@ import {
     isRequesting,
     isWriting,
     retryingLockedSession,
+    withRecordOrder,
     withRecordPatch,
     withRecordsPatch,
 } from './writes';
@@ -211,5 +212,28 @@ describe('withRecordsPatch', () => {
         });
         expect(changed.data[1]).toBe(records.data[1]);
         expect(records.data[0].status).toBe('pending');
+    });
+});
+
+describe('withRecordOrder', () => {
+    it('puts the records in the order of their keys, and keeps the page', () => {
+        const records = {
+            data: [
+                { slug: 'news', name: 'News' },
+                { slug: 'events', name: 'Events' },
+                { slug: 'opinion', name: 'Opinion' },
+            ],
+            total: 3,
+        };
+        const ordered = withRecordOrder(records, 'slug', ['opinion', 'news', 'events']);
+        expect(ordered.data.map((record) => record.slug)).toEqual(['opinion', 'news', 'events']);
+        expect(ordered.total).toBe(3);
+        expect(ordered.data[1]).toBe(records.data[0]);
+        expect(records.data[0].slug).toBe('news');
+    });
+
+    it('keeps a record that the keys leave out after the others', () => {
+        const records = { data: [{ id: 1 }, { id: 2 }, { id: 3 }] };
+        expect(withRecordOrder(records, 'id', ['3', '1']).data).toEqual([{ id: 3 }, { id: 1 }, { id: 2 }]);
     });
 });

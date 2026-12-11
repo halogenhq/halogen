@@ -42,6 +42,7 @@ pub(crate) mod recovery_codes;
 pub(crate) mod registrations;
 pub(crate) mod relation_managers;
 pub(crate) mod relation_pages;
+pub(crate) mod reorderings;
 pub(crate) mod resource_action_runs;
 pub(crate) mod resources;
 pub(crate) mod saved_views;

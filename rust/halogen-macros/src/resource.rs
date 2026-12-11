@@ -44,6 +44,7 @@ mod queued;
 mod records;
 mod relation_filters;
 mod relations;
+mod reordering;
 mod resource_impl;
 mod saving;
 mod schema;
