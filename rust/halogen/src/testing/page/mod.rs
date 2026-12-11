@@ -139,17 +139,27 @@ impl<R> AssertableHalogenPage<R> {
         }
     }
 
-    /// Assert that the page is the schema page `P`, and type it by `P`, whose data's columns the
-    /// assertions on its form then take: `.schema_page::<SettingsPage>()`.
+    /// Assert that the page is the schema page `P`, at its own slug, under its cluster's path when it
+    /// joins one, and type it by `P`, whose data's columns the assertions on its form then take:
+    /// `.schema_page::<SettingsPage>()`. A page that a panel registers at a slug of its own takes
+    /// [`schema_page_at`](Self::schema_page_at).
     #[track_caller]
     pub fn schema_page<P: Page>(&self) -> AssertableHalogenPage<PageOf<P>> {
-        self.component(PageComponent::PagesShow.as_str());
         let path = match P::CLUSTER {
             Some(cluster) => cluster.path(P::SLUG),
             None => P::SLUG.to_owned(),
         };
+        self.schema_page_at::<P>(&path)
+    }
+
+    /// Assert that the page is the schema page `P` at `path` under the panel, the slug that
+    /// [`Panel::page_with`](crate::Panel::page_with) gave it there, and type it as
+    /// [`schema_page`](Self::schema_page) does: `.schema_page_at::<CalendarPage>("meetups")`.
+    #[track_caller]
+    pub fn schema_page_at<P: Page>(&self, path: &str) -> AssertableHalogenPage<PageOf<P>> {
+        self.component(PageComponent::PagesShow.as_str());
         let actual = self.expect("page.slug").as_str();
-        self.check(actual == Some(path.as_str()), || {
+        self.check(actual == Some(path), || {
             format!(
                 "expected the page at `{path}`, but it's at `{}`",
                 actual.unwrap_or_default()
