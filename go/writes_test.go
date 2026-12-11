@@ -79,6 +79,14 @@ func submit(method, body string) *web.Request {
 	return web.NewRequest(request)
 }
 
+// validating returns a precognitive request that sends body as JSON and
+// validates the fields that only names.
+func validating(body string, only ...string) *web.Request {
+	request := submit(http.MethodPost, body)
+
+	return request.WithContext(context.WithValue(request.Context(), precognitionKey{}, precognition{only: only, named: true}))
+}
+
 // columns returns the columns that a write writes.
 func columns(w written) []string {
 	var written []string
@@ -201,21 +209,31 @@ func TestAPrecognitiveRequestValidatesTheFieldsThatItNamesAndWritesNothing(t *te
 		inputs["title"].RequiredOn = []schema.Operation{OperationCreate}
 		inputs["note"].RequiredOn = []schema.Operation{OperationCreate}
 	})
-	precognitive := func(body string, only ...string) *web.Request {
-		request := submit(http.MethodPost, body)
-		return request.WithContext(context.WithValue(request.Context(), precognitionKey{}, precognition{only: only, named: true}))
-	}
 
-	_, err := resource.validate(precognitive(`{"title":"","note":""}`, "note"), OperationCreate, nil)
+	_, err := resource.validate(validating(`{"title":"","note":""}`, "note"), OperationCreate, nil)
 	invalid, ok := errors.AsType[*web.InputError](err)
 	if !ok || invalid.Fields.Messages("note") == nil || invalid.Fields.Messages("title") != nil {
 		t.Errorf("a step that names the note answers %v, not the note's error alone", err)
 	}
-	if _, err := resource.validate(precognitive(`{"title":"","note":"Keep it short"}`, "note"), OperationCreate, nil); !errors.Is(err, errPrecognitionValid) {
+	if _, err := resource.validate(validating(`{"title":"","note":"Keep it short"}`, "note"), OperationCreate, nil); !errors.Is(err, errPrecognitionValid) {
 		t.Errorf("a valid step answers %v, not that it is valid", err)
 	}
 	if !(precognition{}).validates("title") || (precognition{named: true}).validates("title") {
 		t.Error("a request without the header doesn't validate every field, or one that names none validates some")
+	}
+}
+
+func TestAPrecognitiveRequestLeavesAValueOfTheWrongTypeToTheFieldThatHoldsIt(t *testing.T) {
+	resource := stories(t, func(map[string]*bind.Input) {})
+	body := `{"title":"Rust 1.92","published":"maybe"}`
+
+	if _, err := resource.validate(validating(body, "title"), OperationCreate, nil); !errors.Is(err, errPrecognitionValid) {
+		t.Errorf("a valid title beside an unnamed flag of the wrong type answers %v, not that it is valid", err)
+	}
+	_, err := resource.validate(validating(body, "published"), OperationCreate, nil)
+	invalid, ok := errors.AsType[*web.InputError](err)
+	if !ok || invalid.Fields.Messages("published") == nil || invalid.Fields.Messages("title") != nil {
+		t.Errorf("a step that names the flag answers %v, not the flag's error alone", err)
 	}
 }
 

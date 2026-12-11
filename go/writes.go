@@ -401,7 +401,12 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 		}
 	}
 	if err := req.ValidateInto(wire.Interface(), rules...); err != nil {
-		return written{}, err
+		// The binder reports a value of the wrong type whatever the rules,
+		// and binds every field, which the rules of the named fields may
+		// read.
+		if err = precognition.failuresOf(err); err != nil {
+			return written{}, err
+		}
 	}
 	if err := r.checkDependentOptions(req, validated, input, stored); err != nil {
 		return written{}, err

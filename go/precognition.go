@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"go.laravel.com/middleware"
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 )
 
@@ -37,6 +38,24 @@ func precognitionOf(ctx context.Context) (precognition, bool) {
 // validates reports whether the request validates the field of column.
 func (p precognition) validates(column string) bool {
 	return !p.named || slices.Contains(p.only, column)
+}
+
+// failuresOf returns err, a write's failure, with only the invalid fields
+// that the request validates, or nil when it validates none of them.
+func (p precognition) failuresOf(err error) error {
+	invalid, ok := errors.AsType[*web.InputError](err)
+	if !ok || !p.named {
+		return err
+	}
+	fields := slices.DeleteFunc(slices.Clone(invalid.Fields), func(field validation.FieldError) bool {
+		column, _, _ := strings.Cut(field.Field, ".")
+		return !p.validates(column)
+	})
+	if len(fields) == 0 {
+		return nil
+	}
+
+	return &web.InputError{Fields: fields, Bag: invalid.Bag}
 }
 
 // errPrecognitionValid stops a precognitive write once its input passed.
