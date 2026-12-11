@@ -50,11 +50,9 @@ jobs:
       # longer make would stay behind: both build into an empty public/build, which holds nothing else.
       - run: rm -rf public/build && npm run build:theme && npm run build:halogen
         working-directory: rust/examples/demo
-      # halogen-schema embeds the contract from a copy inside the crate, which a published crate carries.
-      - run: rm -rf rust/halogen-schema/contract/v1 && mkdir -p rust/halogen-schema/contract && cp -R contract/v1 rust/halogen-schema/contract/v1
       - name: Commit the build output
         run: |
-          output=(rust/halogen-react/dist rust/examples/demo/public/build rust/halogen-schema/contract)
+          output=(rust/halogen-react/dist rust/examples/demo/public/build)
           if [ -z "$(git status --porcelain -- "${output[@]}")" ]; then
             echo "The build output already matches main's sources."
             exit 0
