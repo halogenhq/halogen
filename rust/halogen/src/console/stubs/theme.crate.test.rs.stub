@@ -1,0 +1,28 @@
+//! The {{ title }} theme keeps the design system's rules on {{ renderer_name }}'s stylesheet, and a panel serves and
+//! layers it, in an application of its own on Halogen's plugin harness.
+
+use halogen::testing::{FixtureUser, assert_theme_conforms, plugin_app};
+use halogen::{Panel, any_user};
+use laravel::Application;
+use laravel::testing::prelude::*;
+use {{ renderer }};
+use {{ lib }}::{{ theme }};
+
+fn create() -> Application {
+    let panel = Panel::new(any_user::<FixtureUser>)
+        .renderer::<{{ renderer_name }}>()
+        .theme_preset::<{{ theme }}>();
+    plugin_app(env!("CARGO_MANIFEST_DIR"), panel).create()
+}
+
+#[test]
+fn the_theme_conforms() {
+    assert_theme_conforms::<{{ theme }}, {{ renderer_name }}>();
+}
+
+#[laravel::test(app = create)]
+async fn the_panel_serves_and_links_the_theme(app: Application) {
+    app.get("/vendor/{{ id }}/theme.css").await.assert_ok();
+    let html = app.get("/admin/login").await.assert_ok().text();
+    assert!(html.contains("/vendor/{{ id }}/theme.css?id="), "{html}");
+}

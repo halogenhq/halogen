@@ -13,7 +13,7 @@ use crate::renderer::PanelRenderer;
 pub(super) const DIRECTORY: &str = "stubs/halogen";
 
 /// Halogen's own templates, by name. A `{{ key }}` is a value that the generator fills in.
-const STUBS: [(&str, &str); 52] = [
+const STUBS: [(&str, &str); 61] = [
     ("action.bulk.rs.stub", include_str!("stubs/action.bulk.rs.stub")),
     (
         "action.bulk.test.rs.stub",
@@ -118,6 +118,30 @@ const STUBS: [(&str, &str); 52] = [
     ),
     ("resource.rs.stub", include_str!("stubs/resource.rs.stub")),
     ("resource.test.rs.stub", include_str!("stubs/resource.test.rs.stub")),
+    (
+        "theme.crate.changelog.md.stub",
+        include_str!("stubs/theme.crate.changelog.md.stub"),
+    ),
+    ("theme.crate.ci.yml.stub", include_str!("stubs/theme.crate.ci.yml.stub")),
+    ("theme.crate.css.stub", include_str!("stubs/theme.crate.css.stub")),
+    (
+        "theme.crate.package.json.stub",
+        include_str!("stubs/theme.crate.package.json.stub"),
+    ),
+    (
+        "theme.crate.readme.md.stub",
+        include_str!("stubs/theme.crate.readme.md.stub"),
+    ),
+    (
+        "theme.crate.release.yml.stub",
+        include_str!("stubs/theme.crate.release.yml.stub"),
+    ),
+    ("theme.crate.rs.stub", include_str!("stubs/theme.crate.rs.stub")),
+    (
+        "theme.crate.test.rs.stub",
+        include_str!("stubs/theme.crate.test.rs.stub"),
+    ),
+    ("theme.crate.toml.stub", include_str!("stubs/theme.crate.toml.stub")),
     (
         "widget.chart.model.rs.stub",
         include_str!("stubs/widget.chart.model.rs.stub"),
@@ -231,7 +255,7 @@ mod tests {
         assert_eq!(
             notes,
             [Note::Done(
-                "Copied 58 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
+                "Copied 67 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
             )]
         );
         // The renderer's, by their contract's names, with a component's and a page's in its extension.

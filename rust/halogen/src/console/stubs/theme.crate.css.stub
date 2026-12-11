@@ -1,0 +1,14 @@
+/*
+ * The {{ title }} theme: overrides of Halogen's design tokens, which a panel links after its renderer's stylesheet, so
+ * that each one here wins over the renderer's. Set light mode's tokens under `:root`, dark mode's under `.dark` and a
+ * density's under `[data-halogen-density='compact']` or `[data-halogen-density='comfortable']`, and restyle a part
+ * through its `data-halogen-*` hook. A font goes in `dist/fonts/`, under a licence that lets the theme redistribute it,
+ * with its `@font-face` rule here and a URL relative to this file.
+ *
+ * shadcn's theme tools export the same token names, so the `:root` and `.dark` blocks of one of their themes are a
+ * working start. `cargo test` checks every color's contrast in both modes and every density.
+ */
+
+:root {
+    --radius: 0.5rem;
+}
