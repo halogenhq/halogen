@@ -1179,6 +1179,11 @@
         "name": "stage",
         "label": "Stage",
         "collapsible": true
+      },
+      {
+        "name": "category__name",
+        "label": "Section",
+        "collapsible": true
       }
     ],
     "importer": {

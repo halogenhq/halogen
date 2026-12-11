@@ -9,19 +9,22 @@ use laravel::time::civil;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::form::relation_name;
 use crate::i18n::{Label, timezone};
-use crate::model_column::{DateTime, label_for};
+use crate::model_column::{DateTime, HasRelation, RelationKey, RelationSource, RelationValue, label_for};
 use crate::schema::props::RecordGroup;
+use crate::table::option_text;
 use crate::{ModelColumn, schema};
 
 /// A group that a [`Table`](super::Table)'s records may be grouped by, through its
 /// [`groups`](super::Table::groups): a column of the model `M`, whose values `V` tell the groups
-/// apart, or the days of a date column.
+/// apart, the days of a date column, or the records that a relation relates.
 ///
 /// ```ignore
 /// table.groups((
 ///     Group::new(Post::stage).labels(Stage::options()).collapsible(),
 ///     Group::date(Comment::created_at).descending(),
+///     Group::relationship(Post::category, Category::name),
 /// ))
 /// ```
 pub struct Group<M, V> {
@@ -45,6 +48,16 @@ pub struct GroupSpec {
     date: bool,
     /// The labels of the values, in the order that the groups follow each other, when they have any.
     labels: Vec<(Value, String)>,
+    /// The relation whose related record's column the values are, for a group by a related record.
+    relation: Option<GroupRelation>,
+}
+
+/// The relation of a group by a related record, and the column of the related record that titles it.
+#[derive(Debug, Clone, Copy)]
+struct GroupRelation {
+    source: RelationSource,
+    /// The relation's name, as in `category`.
+    name: &'static str,
 }
 
 impl<M, V> Group<M, V> {
@@ -63,6 +76,27 @@ impl<M, V> Group<M, V> {
         Self::of(column.name(), true)
     }
 
+    /// Groups the records by the record that `relation`, a `#[belongs_to]` relation such as
+    /// `Post::category`, relates to each, in the order of `column`, the related model's column that
+    /// titles each group, as in `Group::relationship(Post::category, Category::name)`. The records
+    /// without a related record form the last group, and two related records with one title are
+    /// two groups. Write both as paths: `#[halogen::resource]` names the group after the
+    /// relationship's column, `category__name`, and the panel fails to boot when the relation isn't
+    /// a `#[belongs_to]` one.
+    pub fn relationship<R, Q, C>(_relation: R, column: C) -> Self
+    where
+        R: Fn(&M) -> Q + 'static,
+        M: HasRelation<R>,
+        C: ModelColumn<<M as HasRelation<R>>::Related, Value = V>,
+    {
+        let mut group = Self::of(column.name(), false);
+        group.spec.relation = Some(GroupRelation {
+            source: RelationSource::of::<R>(RelationValue::Column(column.name())),
+            name: relation_name::<R>(),
+        });
+        group
+    }
+
     fn of(name: &'static str, date: bool) -> Self {
         Self {
             spec: GroupSpec {
@@ -72,13 +106,14 @@ impl<M, V> Group<M, V> {
                 descending: false,
                 date,
                 labels: Vec::new(),
+                relation: None,
             },
             value: PhantomData,
         }
     }
 
     /// The group's text in the list's grouping control, its column's name in sentence case
-    /// without one.
+    /// without one, or a group by a related record's, its relation's name.
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.spec.label = Some(label.into());
         self
@@ -128,8 +163,12 @@ impl<M, V> Group<M, V> {
 /// read applies.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GroupOrder {
-    /// The model column whose values tell the groups apart.
+    /// The model column whose values tell the groups apart, or for a group by a related record, the
+    /// relationship's column, as in `category__name`.
     pub column: &'static str,
+    /// For a group by a related record, the relation, whose foreign key orders the groups after
+    /// their titles and tells apart the related records of one title.
+    pub relation: Option<&'static str>,
     /// Whether the groups run from the highest value down, or from the last label up.
     pub descending: bool,
     /// The values in the order of their labels, which come before the other values, or none to
@@ -146,9 +185,31 @@ impl GroupSpec {
         !self.labels.is_empty()
     }
 
+    /// Names a group by a related record as `keys` name its relationship's column, as in
+    /// `category__name`.
+    ///
+    /// # Panics
+    ///
+    /// When `keys` don't name the relation, which `#[halogen::resource]` reads from its path, so that
+    /// the panel fails to boot.
+    #[track_caller]
+    pub(crate) fn name_relation(&mut self, keys: &[RelationKey]) {
+        let Some(relation) = self.relation else {
+            return;
+        };
+        self.name = relation.source.key(keys).unwrap_or_else(|| {
+            panic!(
+                "a table can't name the group by `{}`'s `{}`: write its relation as a path, as in \
+                 `Group::relationship(Post::category, Category::name)`, in the `table()` of a `#[halogen::resource]`",
+                relation.name, self.name
+            )
+        });
+    }
+
     pub(crate) fn order(&self, descending: bool) -> GroupOrder {
         GroupOrder {
             column: self.name,
+            relation: self.relation.map(|relation| relation.name),
             descending,
             labels: self.labels.iter().map(|(value, _)| value.clone()).collect(),
         }
@@ -157,23 +218,28 @@ impl GroupSpec {
     pub(crate) fn to_schema(&self) -> schema::TableGroup {
         schema::TableGroup {
             name: self.name.into(),
-            label: self.label.as_ref().map_or_else(|| label_for(self.name), Label::text),
+            label: self.label.as_ref().map_or_else(
+                || label_for(self.relation.map_or(self.name, |relation| relation.name)),
+                Label::text,
+            ),
             collapsible: self.collapsible,
             date: self.date,
             descending: self.descending,
         }
     }
 
-    /// The groups of a page's records, whose values of the group's column are `values`, in order:
-    /// each run of records with one key is a group.
-    pub(crate) fn record_groups(&self, values: impl IntoIterator<Item = Value>) -> Vec<RecordGroup> {
+    /// The groups of a page's records, whose values are `values`, in order: each record's value of
+    /// the group's column and the value that titles its group, its related record's column for a
+    /// group by a related record and the same value for any other. Each run of records with one key
+    /// is a group.
+    pub(crate) fn record_groups(&self, values: impl IntoIterator<Item = (Value, Value)>) -> Vec<RecordGroup> {
         let mut groups: Vec<RecordGroup> = Vec::new();
-        for (index, value) in values.into_iter().enumerate() {
+        for (index, (value, title)) in values.into_iter().enumerate() {
             let key = self.key(&value);
             match groups.last_mut() {
                 Some(group) if group.key == key => group.count += 1,
                 _ => groups.push(RecordGroup {
-                    title: key.as_ref().map(|key| self.title(&value, key)),
+                    title: key.as_ref().and_then(|key| self.title(&title, key)),
                     key,
                     start: index as u64,
                     count: 1,
@@ -206,11 +272,16 @@ impl GroupSpec {
             .or(Some(text))
     }
 
-    fn title(&self, value: &Value, key: &str) -> String {
-        self.labels
-            .iter()
-            .find(|(labelled, _)| labelled == value)
-            .map_or_else(|| key.to_owned(), |(_, label)| label.clone())
+    /// The title of the group whose key is `key`, titled by `value`: its label, the related record's
+    /// column as text for a group by a related record, or else the key.
+    fn title(&self, value: &Value, key: &str) -> Option<String> {
+        if let Some((_, label)) = self.labels.iter().find(|(labelled, _)| labelled == value) {
+            return Some(label.clone());
+        }
+        match self.relation {
+            Some(_) => option_text(value),
+            None => Some(key.to_owned()),
+        }
     }
 }
 
@@ -257,7 +328,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::model_column::fixtures::Post;
+    use crate::model_column::fixtures::{Post, User};
 
     fn keys(groups: &[RecordGroup]) -> Vec<(Option<&str>, Option<&str>, u64, u64)> {
         groups
@@ -271,13 +342,16 @@ mod tests {
         let group = Group::<Post, String>::new(Post::TITLE)
             .labels([("draft", "Draft"), ("review", "In review")])
             .into_spec();
-        let groups = group.record_groups([
-            json!("draft"),
-            json!("draft"),
-            json!("review"),
-            json!("other"),
-            json!(null),
-        ]);
+        let groups = group.record_groups(
+            [
+                json!("draft"),
+                json!("draft"),
+                json!("review"),
+                json!("other"),
+                json!(null),
+            ]
+            .map(|value| (value.clone(), value)),
+        );
         assert_eq!(
             keys(&groups),
             [
@@ -293,11 +367,14 @@ mod tests {
     #[test]
     fn a_date_group_keeps_the_day_in_the_panel_time_zone() {
         let group = Group::<Post, Timestamp>::date(Post::CREATED_AT).into_spec();
-        let groups = group.record_groups([
-            json!("2026-03-04T10:00:00Z"),
-            json!("2026-03-04T23:30:00Z"),
-            json!("2026-03-05T08:00:00Z"),
-        ]);
+        let groups = group.record_groups(
+            [
+                json!("2026-03-04T10:00:00Z"),
+                json!("2026-03-04T23:30:00Z"),
+                json!("2026-03-05T08:00:00Z"),
+            ]
+            .map(|value| (value.clone(), value)),
+        );
         assert_eq!(
             keys(&groups),
             [
@@ -316,5 +393,41 @@ mod tests {
         let schema = group.to_schema();
         assert_eq!((schema.name.as_str(), schema.label.as_str()), ("title", "Title"));
         assert!(schema.collapsible && schema.descending && !schema.date);
+    }
+
+    #[test]
+    fn a_group_by_a_related_record_keys_it_by_its_foreign_key_and_titles_it_by_its_column() {
+        let mut group = Group::<Post, String>::relationship(Post::user, User::NAME).into_spec();
+        group.name_relation(&[RelationKey::new(
+            Post::user,
+            RelationValue::Column("name"),
+            "user__name",
+        )]);
+        let schema = group.to_schema();
+        assert_eq!((schema.name.as_str(), schema.label.as_str()), ("user__name", "User"));
+        let order = group.order(false);
+        assert_eq!((order.column, order.relation), ("user__name", Some("user")));
+        let groups = group.record_groups([
+            (json!(1), json!("Ann")),
+            (json!(1), json!("Ann")),
+            (json!(2), json!("Ann")),
+            (json!(null), json!(null)),
+        ]);
+        assert_eq!(
+            keys(&groups),
+            [
+                (Some("1"), Some("Ann"), 0, 2),
+                (Some("2"), Some("Ann"), 2, 1),
+                (None, None, 3, 1),
+            ]
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "write its relation as a path")]
+    fn a_group_by_a_related_record_needs_its_relation_named() {
+        Group::<Post, String>::relationship(Post::user, User::NAME)
+            .into_spec()
+            .name_relation(&[]);
     }
 }

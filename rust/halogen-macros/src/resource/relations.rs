@@ -112,13 +112,13 @@ pub(super) fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) 
 pub(super) struct Relations {
     /// The `RelationKey`s that name the columns, which `new` builds the table with.
     pub(super) keys: Vec<TokenStream>,
-    /// `eager`, `relation_values`, `order`, `joined`, `sort_target` and `sort_load`, and the helpers
-    /// they and `search_condition` call.
+    /// `eager`, `relation_values`, `order`, `joined`, `sort_target`, `foreign_key` and `sort_load`,
+    /// and the helpers they and `search_condition` call.
     pub(super) fns: TokenStream,
     /// The branches of `sort_value` for the relationships' columns and the counts.
     pub(super) sort_values: TokenStream,
-    /// The checks that `new` runs on the built table: that a relationship's sortable column has a
-    /// `#[belongs_to]` relation, whose foreign key the record holds.
+    /// The checks that `new` runs on the built table: that a relationship's sortable column, and a
+    /// group by a related record, has a `#[belongs_to]` relation, whose foreign key the record holds.
     pub(super) boot_checks: TokenStream,
     /// The branches of `is_nullable` for the relationships' columns.
     pub(super) nullable: TokenStream,
@@ -147,6 +147,7 @@ pub(super) fn relations(resource: &Ident, columns: &[RelationColumn], exported: 
     let mut sort_loads = Vec::new();
     let mut sort_values = Vec::new();
     let mut checks = Vec::new();
+    let mut group_checks = Vec::new();
     let mut nullable = Vec::new();
     let mut texts = Vec::new();
     let mut counts = Vec::new();
@@ -275,6 +276,15 @@ pub(super) fn relations(resource: &Ident, columns: &[RelationColumn], exported: 
                     if name == #key && foreign_key(#relation_name).is_none() {
                         problems.push(::std::format!(
                             "{} can't sort by `{name}`: a table sorts by a related record's column through a \
+                             `#[belongs_to]` relation, whose foreign key the record holds",
+                            ::core::stringify!(#resource),
+                        ));
+                    }
+                });
+                group_checks.push(quote! {
+                    if name == #key && foreign_key(#relation_name).is_none() {
+                        problems.push(::std::format!(
+                            "{} can't group by `{name}`: a table groups by a related record through a \
                              `#[belongs_to]` relation, whose foreign key the record holds",
                             ::core::stringify!(#resource),
                         ));
@@ -412,15 +422,6 @@ pub(super) fn relations(resource: &Ident, columns: &[RelationColumn], exported: 
                 }
                 ::core::result::Result::Ok(::laravel::model::Relation::exists_where(relation, matches))
             }
-
-            /// The column that holds the foreign key of the model's `#[belongs_to]` relation of
-            /// that name.
-            fn foreign_key(relation: &str) -> ::core::option::Option<&'static ::laravel::model::Field<ResourceModel>> {
-                <ResourceModel as ::laravel::model::Model>::META
-                    .columns
-                    .iter()
-                    .find(|column| column.relations.iter().any(|name| *name == relation))
-            }
         }
     });
     let (eager, read) = if loads.is_empty() {
@@ -494,6 +495,15 @@ pub(super) fn relations(resource: &Ident, columns: &[RelationColumn], exported: 
             collated(&qualified(name), name, ordering)
         }
 
+        /// The column that holds the foreign key of the model's `#[belongs_to]` relation of that
+        /// name.
+        fn foreign_key(relation: &str) -> ::core::option::Option<&'static ::laravel::model::Field<ResourceModel>> {
+            <ResourceModel as ::laravel::model::Model>::META
+                .columns
+                .iter()
+                .find(|column| column.relations.iter().any(|name| *name == relation))
+        }
+
         /// `builder` loading what `sort_value` reads of the column `name`: a relationship's related
         /// record, or a count.
         fn sort_load(
@@ -511,6 +521,9 @@ pub(super) fn relations(resource: &Ident, columns: &[RelationColumn], exported: 
         quote! {
             for name in table.sortable_columns() {
                 #(#checks)*
+            }
+            for (name, _) in table.group_columns() {
+                #(#group_checks)*
             }
         }
     });

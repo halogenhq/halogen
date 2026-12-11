@@ -274,12 +274,14 @@ impl<M: 'static> Table<M> {
             .collect()
     }
 
-    /// The groups of a page's records, whose values of `query`'s group's column are `values`, in
-    /// order, or none when `query` groups no records.
+    /// The groups of a page's records, whose values are `values`, in order, or none when `query`
+    /// groups no records: each record's value of the group's column and the value that titles its
+    /// group, which for a group by a related record is the related record's column and the value of
+    /// its foreign key the other.
     pub fn record_groups(
         &self,
         query: &TableQuery,
-        values: impl IntoIterator<Item = Value>,
+        values: impl IntoIterator<Item = (Value, Value)>,
     ) -> Option<Vec<schema::props::RecordGroup>> {
         self.query_group(query).map(|(group, _)| group.record_groups(values))
     }

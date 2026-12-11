@@ -783,7 +783,7 @@ Resources provide list, create and edit pages unless configured otherwise. These
 | `Sort::named` with a `#[sort]` method | Meetups by their next occurrence: the coming ones soonest first, then the cancelled ones, then the past | Organisers plan ahead, and an order that no column holds puts what comes next on top. | [Columns](../../../docs/rust/tables/sort.md) |
 | NULLs last in both directions, and text sorted with upper and lower case together, on every engine (D41) | Posts by Published at and by Title | A draft has no publication date and comes after the published posts in both directions, and titles sort the same way on SQLite. | [Columns](../../../docs/rust/tables/sort.md) |
 | `sort_nulls(Nulls::First)` | Issues by Sends | Unscheduled issues lead in both directions. | [Columns](../../../docs/rust/tables/sort.md) |
-| `groups`, `Group::new(..).labels(..).collapsible()`, `group=stage` | Posts by stage, in the workflow's order | The editors' weekly plan: each stage's posts together under its row, which an editor collapses once its stage is dealt with. | [Columns](../../../docs/rust/tables/grouping.md) |
+| `groups`, `Group::new(..).labels(..).collapsible()`, `group=stage`; `Group::relationship(..)`, `group=category__name` | Posts by stage, in the workflow's order, and by section, the unfiled posts last; `tests/posts/table.rs` | The editors' weekly plan: each stage's posts together under its row, which an editor collapses once its stage is dealt with. The desk plans the website's front pages a section at a time. | [Columns](../../../docs/rust/tables/grouping.md) |
 | `default_group`, `Group::date(..).descending()` | Comments by the day they arrived, in the moderator's time zone, the newest day first | Moderators work the queue a day at a time. | [Columns](../../../docs/rust/tables/grouping.md) |
 
 ### Search
@@ -1205,8 +1205,8 @@ Open phase tasks and upstream dependencies have these domain placements:
 - "Create post" in the command palette on any page, the Comments queue included (P42 T42.10's can-create flag per resource);
 - the Posts and Subscribers searches folded for case and accents on SQLite (P45 T45.3, U23);
 - the posts' Author filter, narrowed to the writers through `relationship(..).query_with(..)` with typed options, and a Stage filter of `enum_options()` (P49 T49.3's typed `SelectFilter`);
-- the posts grouped by section through `Group::relationship(Post::category, Category::name)`, and found by their author's name through a relation path in `Table::searchable` (P49 T49.1 and T49.3);
-- the comments of each day in the queue's day groups ordered by the moderator's sort rather than by the time they arrived, since `Group::date` orders by the column itself (P49 T49.1, which settles it with `Group::relationship`);
+- the posts found by their author's name through a relation path in `Table::searchable` (P49 T49.3);
+- the comments of each day in the queue's day groups ordered by the moderator's sort rather than by the time they arrived, since `Group::date` orders by the column itself, and ordering by the day needs the day in the request's time zone inside the query, which laravel-rust's `date()` doesn't give (P49's limits found in review);
 - the Venues' search finding "Hà Nội" for "Ha Noi", as the server's search does, where the client-side table folds case and not accents (P49 T49.3, which settles it with the server's search);
 - "Within N km of a venue" on the Meetups list, a custom filter that compares the coordinates of the venues' `location` as numbers (P49 T49.2, U48);
 - Staff's "Top writers by published posts this quarter", a lens of the staff list at `staff/lenses/top_writers` that reuses its table under its policy (P49 T49.5's lenses);

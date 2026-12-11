@@ -10,7 +10,7 @@ mod models {
 use halogen::ResourceIdentity;
 use halogen::entries::TextEntry;
 use halogen::form::{Form, Select, TextInput, Textarea};
-use halogen::table::{IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
+use halogen::table::{Group, IconColumn, SelectFilter, Table, TernaryFilter, TextColumn};
 use laravel::auth::policy;
 use laravel::model::{BelongsTo, HasMany, model};
 use serde_json::{Value, json};
@@ -367,6 +367,38 @@ fn a_table_sorts_by_a_related_column_only_through_a_belongs_to_relation() {
         SortedRepliesResource::new().problems(),
         [
             "SortedRepliesResource can't sort by `replies__votes`: a table sorts by a related record's column through a \
+          `#[belongs_to]` relation, whose foreign key the record holds"
+        ]
+    );
+}
+
+#[halogen::resource(model = Article, policy = ArticlePolicy)]
+impl GroupedArticleResource {
+    fn form(form: Form<Article>) -> Form<Article> {
+        form
+    }
+
+    fn table(table: Table<Article>) -> Table<Article> {
+        table.columns((TextColumn::new(Article::title),)).groups((
+            Group::relationship(Article::user, User::name).collapsible(),
+            Group::relationship(Article::replies, Reply::votes),
+        ))
+    }
+}
+
+#[test]
+fn a_table_groups_by_a_related_record_only_through_a_belongs_to_relation() {
+    let resource = GroupedArticleResource::new();
+    let groups = resource.table.to_schema().groups;
+    let names: Vec<(&str, &str)> = groups
+        .iter()
+        .map(|group| (group.name.as_str(), group.label.as_str()))
+        .collect();
+    assert_eq!(names, [("user__name", "User"), ("replies__votes", "Replies")]);
+    assert_eq!(
+        resource.problems(),
+        [
+            "GroupedArticleResource can't group by `replies__votes`: a table groups by a related record through a \
           `#[belongs_to]` relation, whose foreign key the record holds"
         ]
     );

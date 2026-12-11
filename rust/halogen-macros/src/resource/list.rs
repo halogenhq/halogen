@@ -237,7 +237,12 @@ pub(super) fn sorting(
             #index_names
             let row = |model: &ResourceModel, record: Value| #index_row_of;
             let (matching, search_capped) = filtered(table, &query, user, scope).await?;
-            let matching = eager(narrowing.narrow(matching), &shown);
+            // A group by a related record titles its groups from the related records.
+            let mut loaded = shown.clone();
+            if let ::core::option::Option::Some(group) = table.group_order(&query).filter(|group| group.relation.is_some()) {
+                loaded.push(group.column);
+            }
+            let matching = eager(narrowing.narrow(matching), &loaded);
             let sort = Sort::of(table, &query)?;
             let builder = in_order(::core::clone::Clone::clone(&matching), &sort);
             let per_page = narrowing.limit().unwrap_or_else(|| table.per_page(query.per_page));
@@ -329,7 +334,8 @@ pub(super) fn sorting(
         }
 
         /// The groups of a page's `records` when `query` groups them: each run of records with one
-        /// value of the group's column, where it starts on the page and how many it holds.
+        /// value of the group's column, or for a group by a related record, of its foreign key,
+        /// titled by the related record's column, where it starts on the page and how many it holds.
         fn record_groups(
             table: &::halogen::table::Table<ResourceModel>,
             query: &::halogen::macro_support::TableQuery,
@@ -338,12 +344,21 @@ pub(super) fn sorting(
             let ::core::option::Option::Some(group) = table.group_order(query) else {
                 return ::core::result::Result::Ok(::core::option::Option::None);
             };
+            let foreign = group.relation.and_then(foreign_key);
             let values = records
                 .iter()
                 .map(|record| {
-                    ::core::result::Result::Ok(to_json(record)?.get(group.column).cloned().unwrap_or(Value::Null))
+                    let attributes = to_json(record)?;
+                    let value = |name: &str| attributes.get(name).cloned().unwrap_or(Value::Null);
+                    ::core::result::Result::Ok(match foreign {
+                        ::core::option::Option::Some(foreign) => (
+                            value(foreign.name),
+                            relation_values(record, &[group.column])?.remove(group.column).unwrap_or(Value::Null),
+                        ),
+                        ::core::option::Option::None => (value(group.column), value(group.column)),
+                    })
                 })
-                .collect::<::laravel::Result<::std::vec::Vec<Value>>>()?;
+                .collect::<::laravel::Result<::std::vec::Vec<(Value, Value)>>>()?;
             ::core::result::Result::Ok(table.record_groups(query, values))
         }
 
@@ -376,7 +391,8 @@ pub(super) fn sorting(
                         values.into_iter().fold(builder, |builder, value| {
                             match literal(&level.name, ::core::clone::Clone::clone(value)) {
                                 ::core::option::Option::Some(value) => builder.order_by(
-                                    ::laravel::db::expr(column(&level.name).eq(value)).order(::laravel::db::Direction::Desc),
+                                    ::laravel::db::expr(sort_target(&level.name, ::core::option::Option::None).eq(value))
+                                        .order(::laravel::db::Direction::Desc),
                                 ),
                                 ::core::option::Option::None => builder,
                             }
@@ -387,8 +403,8 @@ pub(super) fn sorting(
             builder
         }
 
-        /// The order of a table's group and sort: the group's labels and column, then each level of
-        /// the sort, by its columns or its `#[sort(name)]` method, in its own direction and beyond
+        /// The order of a table's group and sort: the group's labels and column, and a group by a
+        /// related record's foreign key, then each level of the sort, by its columns or its `#[sort(name)]` method, in its own direction and beyond
         /// it as its `ordering` says, then the key unless a level holds it. The key breaks ties, so
         /// that every record has one place in the order and pages neither repeat nor skip records
         /// that sort alike.
@@ -460,6 +476,15 @@ pub(super) fn sorting(
                         ordering: ordering(group.column),
                         by: By::Column,
                     });
+                    // Two related records of one title are two groups.
+                    if let ::core::option::Option::Some(foreign) = group.relation.and_then(foreign_key) {
+                        levels.push(Level {
+                            name: foreign.name.into(),
+                            direction: group_direction,
+                            ordering: ::core::option::Option::None,
+                            by: By::Column,
+                        });
+                    }
                 }
                 // A full-text search orders what it finds by relevance, while the list asks for no sort.
                 if let ::core::option::Option::Some(search) = &query.search
@@ -735,5 +760,16 @@ mod tests {
         let sorting = sorting(&quote!(), &quote!(), &quote!(), &resource, &quote!(User)).to_string();
         assert!(sorting.contains("async fn paginate"), "{sorting}");
         assert!(sorting.contains("struct Sort"), "{sorting}");
+    }
+
+    #[test]
+    fn a_group_by_a_related_record_orders_and_keys_its_groups_by_the_foreign_key() {
+        let sorting = sorting(&quote!(), &quote!(), &quote!(), &quote!(PostResource), &quote!(User)).to_string();
+        assert_eq!(
+            sorting.matches("group . relation . and_then (foreign_key)").count(),
+            2,
+            "{sorting}"
+        );
+        assert!(sorting.contains("loaded . push (group . column)"), "{sorting}");
     }
 }

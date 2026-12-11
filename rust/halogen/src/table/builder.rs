@@ -376,8 +376,14 @@ impl<M: 'static> Table<M> {
     /// already has: the group's value orders the records before the sort, and each group's records
     /// follow each other under a row that names it. Pass a tuple of up to 32 to mix column types, or
     /// an array or `Vec` of one type.
+    ///
+    /// # Panics
+    ///
+    /// When a group by a related record has no name, as [`columns`](Self::columns) does.
+    #[track_caller]
     pub fn groups(mut self, groups: impl IntoGroups<M>) -> Self {
-        for group in groups.into_specs() {
+        for mut group in groups.into_specs() {
+            group.name_relation(&self.relation_keys);
             self.groups.retain(|known| known.name() != group.name());
             self.groups.push(group);
         }
@@ -386,8 +392,14 @@ impl<M: 'static> Table<M> {
 
     /// Groups the records by `group` while the query names no group, and offers it first among the
     /// table's groups. An empty `group=` lists the records ungrouped.
+    ///
+    /// # Panics
+    ///
+    /// When a group by a related record has no name, as [`columns`](Self::columns) does.
+    #[track_caller]
     pub fn default_group<V>(mut self, group: Group<M, V>) -> Self {
-        let group = group.into_spec();
+        let mut group = group.into_spec();
+        group.name_relation(&self.relation_keys);
         self.default_group = Some(group.name());
         self.groups.retain(|known| known.name() != group.name());
         self.groups.insert(0, group);

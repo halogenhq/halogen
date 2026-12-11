@@ -661,10 +661,16 @@ impl PostResource {
                     .badge_color(Color::Warning),
                 Tab::new("scheduled").icon(Icon::Clock).query("scheduled").badge_count(),
             ])
-            // The editors' weekly plan: every stage's posts together, in the workflow's order.
-            .groups([halogen::table::Group::new(Post::stage)
-                .labels(Stage::options())
-                .collapsible()])
+            // The editors' weekly plan: every stage's posts together, in the workflow's order, or every
+            // section's, when the desk plans the website's front pages.
+            .groups((
+                halogen::table::Group::new(Post::stage)
+                    .labels(Stage::options())
+                    .collapsible(),
+                halogen::table::Group::relationship(Post::category, Category::name)
+                    .label("Section")
+                    .collapsible(),
+            ))
             .default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])
             .search_placeholder("Search text, author, slug or ID")
             // Editors combine several of the eight filters at once, in a modal wide enough for them that

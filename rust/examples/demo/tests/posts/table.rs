@@ -1067,7 +1067,10 @@ async fn the_weekly_plan_groups_the_posts_by_stage_in_the_workflows_order(app: A
     let page = grouped("1").await.assert_halogen();
     page.equals(
         "resource.table.groups",
-        json!([{ "name": "stage", "label": "Stage", "collapsible": true }]),
+        json!([
+            { "name": "stage", "label": "Stage", "collapsible": true },
+            { "name": "category__name", "label": "Section", "collapsible": true },
+        ]),
     )
     .equals("query.group", json!({ "name": "stage", "descending": false }))
     .equals(
@@ -1115,6 +1118,57 @@ async fn the_weekly_plan_groups_the_posts_by_stage_in_the_workflows_order(app: A
         stages.is_sorted_by(|a, b| a >= b),
         "each stage's posts together: {stages:?}"
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_desk_groups_the_posts_by_section_with_the_unfiled_ones_last(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = User::factory()
+        .has(User::publications, &forge)
+        .role(Role::Editor)
+        .create()
+        .await?;
+    let opinion = Category::create()
+        .publication_id(forge.id)
+        .name("Opinion")
+        .slug("opinion")
+        .await?;
+    let news = Category::create()
+        .publication_id(forge.id)
+        .name("News")
+        .slug("news")
+        .await?;
+    for (title, category) in [
+        ("Argued", Some(opinion.id)),
+        ("Unfiled", None),
+        ("Filed", Some(news.id)),
+        ("Breaking", Some(news.id)),
+    ] {
+        create!(Post::factory() { user: &editor, title: title, category_id: category })
+            .recycle(&forge)
+            .await?;
+    }
+
+    let page = app
+        .halogen()
+        .tenant(&forge)
+        .query([("group", "category__name"), ("sort", "title")])
+        .index::<PostResource>()
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen();
+    // The sections in the order of their names, each keyed by its record, and the unfiled posts last.
+    page.equals("query.group", json!({ "name": "category__name", "descending": false }))
+        .equals(
+            "groups",
+            json!([
+                { "key": news.id.to_string(), "title": "News", "start": 0, "count": 2 },
+                { "key": opinion.id.to_string(), "title": "Opinion", "start": 2, "count": 1 },
+                { "key": null, "title": null, "start": 3, "count": 1 },
+            ]),
+        );
+    assert_eq!(titles(&page), ["Breaking", "Filed", "Argued", "Unfiled"]);
     Ok(())
 }
 

@@ -34,7 +34,8 @@ pub(super) fn record_title_attribute(title: Option<&Ident>) -> TokenStream {
 /// and `slug` in `.searchable((Post::id, Post::slug))`, which adds them to the search,
 /// `last_name` in `.sortable_by([Subscriber::last_name])`, or `published_at` in
 /// `.default_sort(Post::published_at, SortDirection::Desc)`. A column's own `searchable()` takes no
-/// argument.
+/// argument, and the relation of a `relationship(..)` call, such as
+/// `Group::relationship(Post::category, Category::name)`, is no column.
 pub(super) fn named_columns(model: &syn::Path, table: &syn::ImplItemFn, method: &str) -> Vec<Ident> {
     struct Calls<'a> {
         model: &'a Ident,
@@ -58,6 +59,16 @@ pub(super) fn named_columns(model: &syn::Path, table: &syn::ImplItemFn, method: 
     }
 
     impl<'ast> Visit<'ast> for Columns<'_, '_> {
+        fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
+            let is_relationship = matches!(
+                &*call.func,
+                Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "relationship")
+            );
+            if !is_relationship {
+                visit::visit_expr_call(self, call);
+            }
+        }
+
         fn visit_expr_path(&mut self, path: &'ast syn::ExprPath) {
             if let [.., model, column] = &path.path.segments.iter().collect::<Vec<_>>()[..]
                 && model.ident == *self.0.model
@@ -164,6 +175,10 @@ mod tests {
                     .searchable((Post::id, Post::slug))
                     .sortable_by([Post::title])
                     .default_sort(Post::published_at, SortDirection::Desc)
+                    .groups((
+                        Group::new(Post::stage),
+                        Group::relationship(Post::category, Category::name),
+                    ))
             }
         );
         let args = Args::parse(quote!(
@@ -180,7 +195,7 @@ mod tests {
         );
         assert_eq!(
             names(sort_columns(&args.model, &table, &title)),
-            ["title", "published_at"]
+            ["title", "published_at", "stage"]
         );
     }
 
