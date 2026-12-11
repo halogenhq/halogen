@@ -63,48 +63,8 @@
         },
         {
             "language": "go",
-            "declaration": "forms/form-layouts",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "forms/ai-access",
             "phase": "P54"
-        },
-        {
-            "language": "go",
-            "declaration": "infolists/text-entry",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "infolists/icon-entry",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "infolists/image-entry",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "infolists/key-value-entry",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "infolists/repeatable-entry",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "infolists/infolist-layouts",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "infolists/entry-presentation",
-            "phase": "P70"
         },
         {
             "language": "go",
