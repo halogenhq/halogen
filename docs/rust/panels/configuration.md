@@ -65,7 +65,9 @@ A dashboard and a home URL cannot both own the panel home. Duplicate and reserve
 | `form_defaults` | `FormDefaults::new()` | [Common field settings](../forms/field-basics.md) |
 | `without_history_encryption` | History encrypted | Permit unencrypted browser history |
 | `content_security_policy` | Strict panel policy | [Allowed origins](../deployment/csp.md) |
-| `readiness_route` | Disabled | Doctor-backed `/ready`, limited to six requests a minute |
+| `session_lock`, `session_lock_wait` | 10 seconds each | Hold and wait for the lock that runs [one request of a session at a time](../deployment/deployment.md#run-one-request-of-a-session-at-a-time) |
+| `without_session_lock` | Lock enabled | Let a session's requests overlap |
+| `readiness_route` | Disabled | Doctor-backed `/ready`, limited to six requests a minute, `503` during [maintenance](../deployment/deployment.md#hold-the-panels-in-maintenance) |
 | `error_notification` | Catalog wording | [Status-specific feedback](errors.md) |
 | `without_error_notifications` | Error toasts enabled | Delegate failure presentation |
 
@@ -234,7 +236,6 @@ Every model-backed resource in a tenant panel declares [ownership](../tenancy/ow
 ## Boot failures
 
 Boot checks report conflicting routes, incomplete registrations, invalid locale and appearance settings, and incompatible feature combinations before accepting requests. [Boot errors](../reference/boot-errors.md) organizes their diagnostics. Use `assert_panel_boots` in an application test and keep browser checks for visible behavior.
-
 
 ## See also
 

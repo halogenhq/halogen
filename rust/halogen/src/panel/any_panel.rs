@@ -553,6 +553,7 @@ impl<U> Clone for AnyPanel<U> {
             exports_retention: self.exports_retention,
             allows_public_files_disk: self.allows_public_files_disk,
             has_readiness_route: self.has_readiness_route,
+            session_lock: self.session_lock,
             tenancy: self.tenancy.clone(),
         }
     }

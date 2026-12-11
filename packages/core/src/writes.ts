@@ -1,9 +1,10 @@
-import { http, router, type Page } from '@inertiajs/core';
+import { http, HttpResponseError, router, type HttpClient, type Page } from '@inertiajs/core';
 import type { ResourceRecord } from './contract.gen';
 
-// laravel-rust saves the whole session at the end of each request, so of two requests that overlap, the one that
-// finishes last writes back the session it read: a save's flashed toast or errors are lost, or both responses carry
-// them and they show twice. The panel keeps its requests apart both ways. A background request (a lazy prop, a poll, a
+// laravel-rust saves the whole session at the end of each request. The panel's session lock runs one request of a
+// session at a time, so that none writes back a session that another changed meanwhile, but a flashed toast or errors
+// still go to whichever request of the session comes next, such as a poll that slipped in between a save and the page
+// it leads to. The panel keeps its requests apart in the browser as well. A background request (a lazy prop, a poll, a
 // field's options) waits until no write visit is in flight, and a save waits until no other request is, such as the
 // badges that each page reloads as it lands, just as a save that another overtook sends itself again.
 let writes = 0;
@@ -30,6 +31,29 @@ http.onResponse((response) => {
     return response;
 });
 http.onError(() => track({ requests: -1 }));
+
+/**
+ * `client`, which sends a request once more when the panel answers `423 Locked` with `Retry-After`, after waiting that
+ * long: the request waited longer than the panel lets it for another request of its session, which held the session's
+ * lock. A `423` without the header, such as a password confirmation's, fails as it is.
+ */
+export function retryingLockedSession(client: HttpClient): HttpClient {
+    return {
+        async request(config) {
+            try {
+                return await client.request(config);
+            } catch (error) {
+                const retryAfter =
+                    error instanceof HttpResponseError && error.response.status === 423
+                        ? Number.parseInt(error.response.headers['retry-after'] ?? '', 10)
+                        : Number.NaN;
+                if (!(retryAfter >= 0) || config.signal?.aborted) throw error;
+                await new Promise((resolve) => setTimeout(resolve, retryAfter * 1000));
+                return client.request(config);
+            }
+        },
+    };
+}
 
 /** Whether a visit that writes (any method but GET) is in flight. */
 export function isWriting(): boolean {

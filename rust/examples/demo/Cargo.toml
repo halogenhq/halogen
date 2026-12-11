@@ -41,7 +41,11 @@ flate2 = "1"
 # it generates (`tests/panel/enterprise_authorization.rs`).
 getrandom = "0.4.4"
 jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
+# The keys of that identity provider and of the passkey that the second factor's tests register and sign with,
+# whose CBOR and hashes they write as WebAuthn does (`tests/panel/multi_factor_authentication.rs`).
 p256 = { version = "0.14.0", features = ["pkcs8"] }
+serde_cbor_2 = "0.13.0"
+sha2 = "0.11.3"
 # The meetups' Excel sign-up sheets that the audience's import tests write (`tests/audience/import.rs`).
 rust_xlsxwriter = "0.105.0"
 # The benchmark's runtime, and the OAuth tests' refresh token replayed while it rotates (`tests/staff/oauth.rs`).

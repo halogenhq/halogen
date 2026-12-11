@@ -51,6 +51,7 @@ use crate::form::FormDefaults;
 use crate::global_search::GlobalSearchProvider;
 use crate::http::handlers::auth as login;
 use crate::http::handlers::verification::Verification;
+use crate::http::middleware::BlockSession;
 use crate::i18n::{self, Translator};
 use crate::navigation::{BoxNavigationBuilder, MenuItem, NavigationGroup, NavigationItem, Shell};
 use crate::page::AnyPage;
@@ -269,6 +270,10 @@ pub struct AnyPanel<U> {
     pub(crate) allows_public_files_disk: bool,
     /// Whether the panel answers `GET {path}/ready` with the outcome of `halogen:doctor`.
     pub(crate) has_readiness_route: bool,
+    /// The lock that runs one request of a session at a time, which
+    /// [`session_lock`](Panel::session_lock) and [`session_lock_wait`](Panel::session_lock_wait) set
+    /// and [`without_session_lock`](Panel::without_session_lock) turns off.
+    pub(crate) session_lock: Option<BlockSession>,
     /// The panel's tenants, which [`tenant`](Panel::tenant) names, and their routes and menu.
     pub(crate) tenancy: Tenancy<U>,
 }
@@ -443,6 +448,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             exports_retention: EXPORTS_RETENTION_SECONDS,
             allows_public_files_disk: false,
             has_readiness_route: false,
+            session_lock: Some(BlockSession::default()),
             tenancy: Tenancy::default(),
         };
         Self {
