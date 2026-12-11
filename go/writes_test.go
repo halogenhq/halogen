@@ -285,6 +285,63 @@ func TestADependentSelectChoosesAmongTheOptionsOfItsParentsValues(t *testing.T) 
 	}
 }
 
+func TestADependentMultipleSelectChoosesEachValueAmongItsParentsOptions(t *testing.T) {
+	topics := map[string][]string{"Rust": {"Traits", "Async"}, "Go": {"Goroutines"}}
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		note := inputs["note"]
+		note.Wire = reflect.TypeFor[[]string]()
+		note.Dehydrate = func(wire, column reflect.Value) error {
+			column.SetString(strings.Join(wire.Interface().([]string), ","))
+			return nil
+		}
+		note.Format = func(stored jsontext.Value) (jsontext.Value, error) {
+			var text string
+			if err := json.Unmarshal(stored, &text); err != nil {
+				return nil, err
+			}
+			return json.Marshal(strings.FieldsFunc(text, func(r rune) bool { return r == ',' }))
+		}
+		note.Parents = []string{"title"}
+		note.Options = func(_ context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error) {
+			var options []schema.SelectOption
+			for _, topic := range topics[query.Parents[0]] {
+				options = append(options, schema.SelectOption{Value: topic, Label: topic})
+			}
+			return options, nil
+		}
+	})
+	record := &story{ID: 5, Title: "Rust", Note: "Traits,Async"}
+
+	for _, test := range []struct {
+		operation schema.Operation
+		body      string
+		valid     bool
+	}{
+		{OperationCreate, `{"title":"Rust","note":["Traits","Async"]}`, true},
+		{OperationCreate, `{"title":"Rust","note":["Traits","Goroutines"]}`, false},
+		{OperationCreate, `{"title":"Go","note":[]}`, true},
+		{OperationEdit, `{"note":["Traits"]}`, true},
+		{OperationEdit, `{"note":["Async","Goroutines"]}`, false},
+		{OperationEdit, `{"title":"Go"}`, false},
+		{OperationEdit, `{"title":"Go","note":["Goroutines"]}`, true},
+		{OperationEdit, `{"title":"Go","note":[]}`, true},
+	} {
+		var stored *story
+		method := http.MethodPost
+		if test.operation == OperationEdit {
+			stored, method = record, http.MethodPatch
+		}
+		_, err := resource.validate(submit(method, test.body), test.operation, stored)
+		invalid, ok := errors.AsType[*web.InputError](err)
+		switch {
+		case test.valid && err != nil:
+			t.Errorf("%s answers %v", test.body, err)
+		case !test.valid && (!ok || !slices.Equal(invalid.Fields.Messages("note"), []string{"The selected note is invalid."})):
+			t.Errorf("%s answers %v, not that the note is invalid", test.body, err)
+		}
+	}
+}
+
 func TestACreateWritesTheDefaultThatItsFunctionGivesTheRequest(t *testing.T) {
 	resource := stories(t, func(inputs map[string]*bind.Input) {
 		inputs["note"].DefaultFunc = func(context.Context) (jsontext.Value, error) { return jsontext.Value(`"Written for you"`), nil }

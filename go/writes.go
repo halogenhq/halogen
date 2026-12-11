@@ -509,11 +509,12 @@ func (r *Resource[M, U]) input(column string, operation Operation) (bind.Input, 
 }
 
 // checkDependentOptions checks that each select whose options follow other
-// fields, of those that the request validates, chooses one of the options of
+// fields, of those that the request validates, chooses among the options of
 // their values: each one's value in the input, or else on an edit, in
 // stored, the record as it is, so that a parent that the input leaves out
-// keeps the record's. A select without a value isn't checked, and neither is
-// an edit that keeps both the select's value and its parents'.
+// keeps the record's. A multiple select's every value is one of them. A
+// select that chooses nothing isn't checked, and neither is an edit that
+// keeps both the select's values and its parents'.
 func (r *Resource[M, U]) checkDependentOptions(ctx context.Context, inputs []bind.Input, input map[string]any, stored schema.ResourceRecord) error {
 	current := func(column string) (any, bool) {
 		if value, ok := input[column]; ok {
@@ -532,15 +533,16 @@ func (r *Resource[M, U]) checkDependentOptions(ctx context.Context, inputs []bin
 		}
 		var was any
 		start, ok := stored[column]
-		return ok && json.Unmarshal(start, &was) == nil && optionText(was) == optionText(value)
+		return ok && json.Unmarshal(start, &was) == nil && slices.Equal(optionValues(was), optionValues(value))
 	}
 	var invalid validation.Errors
 	for _, field := range inputs {
 		if field.Options == nil || field.Related != nil || len(field.Parents) == 0 {
 			continue
 		}
-		value, ok := current(field.Field.Column)
-		if !ok || optionText(value) == "" {
+		value, _ := current(field.Field.Column)
+		chosen := optionValues(value)
+		if len(chosen) == 0 {
 			continue
 		}
 		parents := make([]string, len(field.Parents))
@@ -558,7 +560,10 @@ func (r *Resource[M, U]) checkDependentOptions(ctx context.Context, inputs []bin
 		if err != nil {
 			return err
 		}
-		if !slices.ContainsFunc(options, func(option schema.SelectOption) bool { return option.Value == optionText(value) }) {
+		offered := func(value string) bool {
+			return slices.ContainsFunc(options, func(option schema.SelectOption) bool { return option.Value == value })
+		}
+		if slices.ContainsFunc(chosen, func(value string) bool { return !offered(value) }) {
 			message := "The selected :attribute is invalid."
 			if custom, ok := field.Messages["in"]; ok {
 				message = custom
@@ -571,6 +576,23 @@ func (r *Resource[M, U]) checkDependentOptions(ctx context.Context, inputs []bin
 	}
 
 	return nil
+}
+
+// optionValues returns the values of the options that a submitted value
+// chooses: each of a multiple select's list, or a select's one, or none.
+func optionValues(value any) []string {
+	list, ok := value.([]any)
+	if !ok {
+		list = []any{value}
+	}
+	var values []string
+	for _, item := range list {
+		if text := optionText(item); text != "" {
+			values = append(values, text)
+		}
+	}
+
+	return values
 }
 
 // optionText returns a submitted value as an option's value, which is text,
