@@ -204,7 +204,7 @@ impl QueuedExport {
         M: Send + Sync + 'static,
         F: Fn(&M) -> laravel::Result<Value> + Send + 'static,
     {
-        if sheet.queued_columns() != self.columns {
+        if sheet.exported_columns() != self.columns {
             return Err(changed_columns());
         }
         let written = Arc::new(AtomicU64::new(0));

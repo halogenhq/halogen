@@ -42,11 +42,14 @@ const CSV_CHUNK_BYTES: usize = 64 * 1024;
 ///         "application/jsonl"
 ///     }
 ///
-///     fn write(&self, columns: Vec<ExportedColumn>, rows: BoxStream<'static, laravel::Result<Vec<Value>>>)
-///         -> BoxStream<'static, laravel::Result<Bytes>>
-///     {
+///     fn write(
+///         &self,
+///         columns: Vec<ExportedColumn>,
+///         rows: BoxStream<'static, laravel::Result<Vec<Value>>>,
+///     ) -> BoxStream<'static, laravel::Result<Bytes>> {
+///         let names: Vec<String> = columns.iter().map(|column| column.name().to_owned()).collect();
 ///         Box::pin(rows.map_ok(move |cells| {
-///             let line: Map<String, Value> = columns.iter().map(|column| column.name().to_owned()).zip(cells).collect();
+///             let line: Map<String, Value> = names.iter().cloned().zip(cells).collect();
 ///             Bytes::from(format!("{}\n", Value::Object(line)))
 ///         }))
 ///     }

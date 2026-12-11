@@ -1,5 +1,3 @@
-#[cfg(test)]
-use std::borrow::Cow;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -10,8 +8,6 @@ use serde::de::DeserializeOwned;
 use serde_json::{Number, Value};
 
 use super::ExportedColumn;
-#[cfg(test)]
-use super::csv;
 use crate::i18n::Label;
 use crate::model_column::{HasRelation, Numeric, RelationKey, RelationSource, RelationValue, label_for};
 use crate::schema::{self, BuiltinColumn};
@@ -406,28 +402,6 @@ impl<M: 'static> Sheet<M> {
             .collect()
     }
 
-    /// The first line of the sheet's CSV file: the byte order mark and the headers.
-    #[cfg(test)]
-    pub(crate) fn header(&self) -> String {
-        let headers = self
-            .columns
-            .iter()
-            .map(|column| (Cow::Borrowed(column.label.as_str()), column.is_protected));
-        format!("{}{}", csv::BOM, csv::line(headers))
-    }
-
-    /// The CSV line of `model`, whose JSON, with the values of its relation columns, is `record`.
-    #[cfg(test)]
-    pub(crate) fn row(&self, model: &M, record: &Value) -> String {
-        let cells = self.cells(model, record);
-        csv::line(
-            cells
-                .iter()
-                .zip(&self.columns)
-                .map(|(cell, column)| (Cow::Owned(cell_text(cell)), column.is_protected)),
-        )
-    }
-
     /// The cells of `model`'s row, whose JSON, with the values of its relation columns, is `record`:
     /// a number that its column writes as it is stays a number, which a workbook keeps as one, and
     /// any other cell is its text.
@@ -451,8 +425,8 @@ impl<M: 'static> Sheet<M> {
             .collect()
     }
 
-    /// The columns as a queued export keeps them until it writes its file.
-    pub(crate) fn queued_columns(&self) -> Vec<ExportedColumn> {
+    /// The columns as the export's format writes them, and as a queued export keeps them until then.
+    pub(crate) fn exported_columns(&self) -> Vec<ExportedColumn> {
         self.columns
             .iter()
             .map(|column| ExportedColumn {
@@ -638,14 +612,37 @@ fn fixed(number: &Number, places: u8) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::borrow::Cow;
+
     use serde_json::json;
 
     use super::*;
+    use crate::export::csv;
     use crate::model_column::fixtures::{Comment, Post, Tag};
     use crate::table::{IconColumn, ImageColumn, TextColumn};
 
     fn sheet(table: Table<Post>, overrides: impl IntoExportColumns<Post>) -> Sheet<Post> {
         Sheet::new(&table, &overrides.into_export_columns(), true)
+    }
+
+    /// The first line of the sheet's CSV file, as `Csv` writes it: the byte order mark and the headers.
+    fn header(sheet: &Sheet<Post>) -> String {
+        let headers = sheet
+            .columns
+            .iter()
+            .map(|column| (Cow::Borrowed(column.label.as_str()), column.is_protected));
+        format!("{}{}", csv::BOM, csv::line(headers))
+    }
+
+    /// The CSV line of the post whose JSON is `record`, as `Csv` writes it.
+    fn row(sheet: &Sheet<Post>, record: &Value) -> String {
+        let cells = sheet.cells(&Post, record);
+        csv::line(
+            cells
+                .iter()
+                .zip(&sheet.columns)
+                .map(|(cell, column)| (Cow::Owned(cell_text(cell)), column.is_protected)),
+        )
     }
 
     fn keys() -> [RelationKey; 3] {
@@ -666,9 +663,9 @@ mod tests {
         ));
         let sheet = sheet(table, Vec::<ExportColumn<Post>>::new());
         assert_eq!(sheet.names(), ["title", "published", "shout"]);
-        assert_eq!(sheet.header(), "\u{feff}Headline,Published,Shout\r\n");
+        assert_eq!(header(&sheet), "\u{feff}Headline,Published,Shout\r\n");
         let record = json!({ "title": "Hello, world", "published": true, "body": "covers/a.png" });
-        assert_eq!(sheet.row(&Post, &record), "\"Hello, world\",true,HELLO\r\n");
+        assert_eq!(row(&sheet, &record), "\"Hello, world\",true,HELLO\r\n");
     }
 
     #[test]
@@ -681,7 +678,7 @@ mod tests {
             TextColumn::new(Post::CREATED_AT).date_time(),
         ));
         let sheet = sheet(table, Vec::<ExportColumn<Post>>::new());
-        assert_eq!(sheet.header(), "\u{feff}Title,Views,Rating (VND),Tags,Created at\r\n");
+        assert_eq!(header(&sheet), "\u{feff}Title,Views,Rating (VND),Tags,Created at\r\n");
         let record = json!({
             "title": "draft",
             "views": 1234,
@@ -690,11 +687,11 @@ mod tests {
             "created_at": "2026-12-04T10:00:00Z",
         });
         assert_eq!(
-            sheet.row(&Post, &record),
+            row(&sheet, &record),
             "Draft,~1234.00 views,0.5,\"rust, web\",2026-12-04T10:00:00+00:00\r\n"
         );
         let record = json!({ "title": "gone", "views": 2.5, "rating": 1500, "tags": [], "created_at": null });
-        assert_eq!(sheet.row(&Post, &record), "gone,~2.50 views,1500,,\r\n");
+        assert_eq!(row(&sheet, &record), "gone,~2.50 views,1500,,\r\n");
     }
 
     #[test]
@@ -728,9 +725,9 @@ mod tests {
             table,
             [ExportColumn::new(Post::BODY).without_formula_injection_protection()],
         );
-        assert_eq!(sheet.header(), "\u{feff}'=Title,Body\r\n");
+        assert_eq!(header(&sheet), "\u{feff}'=Title,Body\r\n");
         let record = json!({ "title": "=1+1", "body": "=1+1" });
-        assert_eq!(sheet.row(&Post, &record), "'=1+1,=1+1\r\n");
+        assert_eq!(row(&sheet, &record), "'=1+1,=1+1\r\n");
     }
 
     #[test]
@@ -746,7 +743,7 @@ mod tests {
             ),
         );
         assert_eq!(sheet.names(), ["title", "body"]);
-        assert_eq!(sheet.header(), "\u{feff}Headline,Body\r\n");
+        assert_eq!(header(&sheet), "\u{feff}Headline,Body\r\n");
     }
 
     #[test]

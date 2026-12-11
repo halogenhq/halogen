@@ -14,9 +14,9 @@
 //! The rows are read a page at a time and sent as they are written, so the export needs no queue
 //! worker, no table of its own and no notification, and never holds the whole file in memory. An
 //! export above the row cap, an export that is [`queued`](ExportAction::queued) and an export to a
-//! format that can't stream, as XLSX can't, run over a queue batch instead: the file waits on the panel's files disk, or the action's
-//! [`file_disk`](ExportAction::file_disk), and a database notification links its initiator, and only
-//! them, to it (see [`QueuedExport`]).
+//! format that can't stream, as XLSX can't, run over a queue batch instead: the file waits on the
+//! panel's files disk, or the action's [`file_disk`](ExportAction::file_disk), and a database
+//! notification links its initiator, and only them, to it (see [`QueuedExport`]).
 
 mod bulk;
 mod column;
@@ -323,7 +323,7 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
         F: Fn(&M) -> laravel::Result<Value> + Send + 'static,
     {
         let (max_rows, timeout) = (self.max_rows, self.timeout);
-        let columns = sheet.queued_columns();
+        let columns = sheet.exported_columns();
         let deadline = Instant::now() + timeout;
         let remaining = move || match deadline.saturating_duration_since(Instant::now()) {
             Duration::ZERO => Err(laravel::abort_with(
