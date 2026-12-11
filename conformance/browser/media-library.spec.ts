@@ -2,15 +2,12 @@
 // Newsroom desk, finds the seeded photos of the Hanoi write-up by size and by name, renames one from its edit page and
 // back, and sees Delete ask first, while a writer gets the panel's 403. It leaves the seeded images as it found them.
 // The editor reads the panel in Vietnamese, so the panel's own words are the demo's `vi` catalog's.
-import { readFileSync } from 'node:fs';
-
 import type { Page } from '@playwright/test';
 
+import { catalog } from './backend';
 import { expect, logIn, navigation, records, test, toast } from './support';
 
-const vi: Record<string, string> = JSON.parse(
-    readFileSync(new URL('../resources/lang/halogen/vi.json', import.meta.url), 'utf8'),
-);
+const vi = catalog('vi');
 
 const images = (page: Page) => page.getByRole('table', { name: 'Media', exact: true });
 

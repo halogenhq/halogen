@@ -16,8 +16,8 @@ export type Conditions = Pick<
 export type FieldState = { hidden: boolean; required: boolean; disabled: boolean };
 
 /**
- * Whether `expr` holds over `values`. It agrees with the server's evaluator on every case of
- * `rust/halogen-schema/fixtures/expr-cases.json`, so keep the two in step.
+ * Whether `expr` holds over `values`. It agrees with every backend's evaluator on every case of
+ * `conformance/vectors/expr-cases.json`, which each of them runs too.
  */
 export function evaluate(expr: Expr, values: FormValues): boolean {
     switch (expr.op) {

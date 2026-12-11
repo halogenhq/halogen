@@ -2,7 +2,7 @@
 import { usePage } from '@inertiajs/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import translations from '../../../../../rust/halogen/resources/lang/en.json';
+import translations from '@halogenhq/core/lang/en.json';
 import { SheetContent } from '@/components/patterns/sheet';
 import { Sheet, SheetTitle } from '@/components/ui/sheet';
 

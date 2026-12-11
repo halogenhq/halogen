@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
  */
 
 const contract = join(import.meta.dirname, '../../../contract/v1');
-const corpus = join(import.meta.dirname, '../corpus');
+const corpus = join(import.meta.dirname, '../../../conformance/corpus');
 const presence = join(import.meta.dirname, '../../../conformance/contract/v1');
 
 const ajv = new Ajv2020({ strict: true, allowUnionTypes: true, allErrors: true });

@@ -14,10 +14,9 @@ type StateCase = {
     unsettled?: string[];
 };
 
-const fixture = (name: string) =>
-    readFileSync(new URL(`../../../rust/halogen-schema/fixtures/${name}`, import.meta.url), 'utf8');
-const { cases } = JSON.parse(fixture('expr-cases.json')) as { cases: Case[] };
-const { cases: stateCases } = JSON.parse(fixture('field-state-cases.json')) as { cases: StateCase[] };
+const vector = (name: string) => readFileSync(new URL(`../../../conformance/vectors/${name}`, import.meta.url), 'utf8');
+const { cases } = JSON.parse(vector('expr-cases.json')) as { cases: Case[] };
+const { cases: stateCases } = JSON.parse(vector('field-state-cases.json')) as { cases: StateCase[] };
 
 describe('evaluate', () => {
     it.each(cases)('$name', ({ expr, values, expected }) => {

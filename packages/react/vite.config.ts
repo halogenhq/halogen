@@ -84,7 +84,8 @@ export default defineConfig({
         conditions: ['@halogenhq/source', ...defaultClientConditions],
     },
     build: {
-        outDir: '../../rust/halogen-react/dist',
+        // The panel's bundle, which CI copies into each backend's renderer package, as `rust/halogen-react/dist`.
+        outDir: 'dist/panel',
         emptyOutDir: true,
         // The manifest of every entry and chunk, which the renderer contract requires beside the entries.
         manifest: 'manifest.json',

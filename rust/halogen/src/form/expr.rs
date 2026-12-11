@@ -837,7 +837,7 @@ mod tests {
             cases: Vec<StateCase>,
         }
         let fixture: Fixture =
-            serde_json::from_str(include_str!("../../../halogen-schema/fixtures/field-state-cases.json")).unwrap();
+            serde_json::from_str(include_str!("../../../../conformance/vectors/field-state-cases.json")).unwrap();
         for case in fixture.cases {
             let fields: Vec<Field> = case
                 .fields

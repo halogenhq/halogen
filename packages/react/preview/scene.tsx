@@ -21,7 +21,7 @@ import type {
 import { usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { Loading, Suspense } from '@/components/suspense';
-import translations from '../../../rust/halogen/resources/lang/en.json';
+import translations from '@halogenhq/core/lang/en.json';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { HeaderActionBar, useResourceActions } from '@/components/actions/header-actions';

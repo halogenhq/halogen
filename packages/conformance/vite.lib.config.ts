@@ -2,9 +2,10 @@ import dts from 'unplugin-dts/vite';
 import { defineConfig } from 'vite';
 import pkg from './package.json' with { type: 'json' };
 
-// The library build of `@halogenhq/conformance`, into `dist/`: the suites, and the element fixtures as
-// `@halogenhq/conformance/elements`. The suites read the corpus from the package's `corpus/` as they run, under Vitest
-// in Node, and import the renderer's test framework, Testing Library, axe, Inertia and core from beside the package.
+// The library build of `@halogenhq/conformance`, into `dist/`: the suites, with the schema corpus of
+// `conformance/corpus` bundled in, and the element fixtures as `@halogenhq/conformance/elements`. The suites run under
+// Vitest in Node, and import the renderer's test framework, Testing Library, axe, Inertia and core from beside the
+// package.
 const external = [...Object.keys(pkg.peerDependencies), ...Object.keys(pkg.dependencies)];
 
 export default defineConfig({

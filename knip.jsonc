@@ -2,7 +2,7 @@
 // check` runs it. The Forge and its E2E are the reference app, which ships nothing, so they are left out.
 {
     "$schema": "https://unpkg.com/knip@6/schema.json",
-    "ignoreWorkspaces": ["rust/examples/demo", "rust/examples/demo/e2e"],
+    "ignoreWorkspaces": ["rust/examples/demo", "conformance/browser"],
     // The registry's primitives are shadcn's files as its CLI writes them (`ui:check`), exports and all.
     "ignoreIssues": { "packages/react/src/components/ui/**": ["exports"] },
     "workspaces": {

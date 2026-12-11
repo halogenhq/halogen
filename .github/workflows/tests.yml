@@ -12,9 +12,9 @@ permissions:
   contents: read
 
 jobs:
-  # The frontend built from this commit's sources, which the Rust and E2E jobs below test against: the React
-  # renderer's bundle, which halogen-react embeds, and The Forge's theme and asset module. The committed output lags
-  # behind a pull request's sources, since the build workflow commits it only after the merge.
+  # The frontend built from this commit's sources, which the Rust and browser jobs below test against: the React
+  # renderer's bundle and the catalog, which the crates embed as copies, and The Forge's theme and asset module. The
+  # committed output lags behind a pull request's sources, since the build workflow commits it only after the merge.
   frontend:
     runs-on: ubuntu-latest
     steps:
@@ -25,6 +25,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # The renderer builds into its own package and the catalog lives in core, while a published crate holds no file
+      # outside its directory: each backend embeds copies of them and of the contract, held here to their sources.
+      - name: Copy the panel's bundle and the catalog into the crates
+        run: |
+          rm -rf rust/halogen-react/dist
+          cp -R packages/react/dist/panel rust/halogen-react/dist
+          cp packages/core/lang/en.json rust/halogen/resources/lang/en.json
+      - name: Check that each backend's copies are their sources
+        run: |
+          diff -r packages/react/dist/panel rust/halogen-react/dist
+          diff packages/core/lang/en.json rust/halogen/resources/lang/en.json
+          diff -r contract/v1 rust/halogen-schema/contract/v1
       # The asset module's build keeps its directory, which holds the theme too, so a chunk that the sources no
       # longer make would stay behind: both build into an empty public/build, which holds nothing else.
       - run: rm -rf public/build && npm run build:theme && npm run build:halogen
@@ -34,6 +46,7 @@ jobs:
           name: frontend-build
           path: |
             rust/halogen-react/dist
+            rust/halogen/resources/lang/en.json
             rust/examples/demo/public/build
           if-no-files-found: error
           retention-days: 7
@@ -72,9 +85,6 @@ jobs:
         working-directory: rust
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # halogen-schema embeds the contract from a copy inside the crate, which a published crate carries.
-      - name: Check that halogen-schema's copy of the contract is the contract
-        run: diff -r ../contract/v1 halogen-schema/contract/v1
       - name: Replace the committed build output with this commit's
         run: rm -rf halogen-react/dist examples/demo/public/build
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -258,14 +268,14 @@ jobs:
       - name: Give the demo its .env and an APP_KEY
         run: cp .env.example .env && ../../target/debug/halogen-demo key:generate
         working-directory: rust/examples/demo
-      # The E2E is a workspace of the root, which installs it from the root lock file.
+      # The browser suite is a workspace of the root, which installs it from the root lock file.
       - run: npm ci
         working-directory: .
       - run: npx playwright install --with-deps --only-shell chromium
-        working-directory: rust/examples/demo/e2e
-      - name: Run the E2E smoke
+        working-directory: conformance/browser
+      - name: Run the browser smoke
         run: npx playwright test ${{ matrix.smoke || 'posts-table relation-managers conflict-merge dashboard' }}
-        working-directory: rust/examples/demo/e2e
+        working-directory: conformance/browser
         env:
           DATABASE_URL: ${{ matrix.e2e || matrix.url }}
       - name: Keep the traces of failed scenarios
@@ -273,7 +283,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-traces-${{ matrix.feature }}-${{ strategy.job-index }}
-          path: rust/examples/demo/e2e/test-results
+          path: conformance/browser/test-results
           if-no-files-found: ignore
 
   # The application that `laravel new --rust` creates, from the skeleton's 0.x branch, with Halogen installed as
@@ -380,8 +390,8 @@ jobs:
           tar -xzf "$archive" --strip-components=1 -C "$HOME/.cargo/bin" "${archive%.tar.gz}/cargo-deny"
       - run: cargo deny check advisories licenses sources
 
-  # Every scenario in rust/examples/demo/e2e, in Chromium against the demo, which the Playwright config serves on port
-  # 8001 over a fresh `migrate:fresh --seed`. The screenshots come from Playwright's Linux image, which the config runs
+  # Every scenario of the browser suite, conformance/browser, in Chromium against the Rust Forge, which the Playwright
+  # config serves on port 8001 over a fresh `migrate:fresh --seed`. The screenshots come from Playwright's Linux image, which the config runs
   # in Docker; the baselines were rendered by its arm64 build, as on an Apple silicon Mac, so the job runs on arm64 too.
   e2e:
     needs: frontend
@@ -403,7 +413,7 @@ jobs:
       DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen_demo
     defaults:
       run:
-        working-directory: rust/examples/demo/e2e
+        working-directory: conformance/browser
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Replace the committed build output with this commit's
@@ -422,11 +432,13 @@ jobs:
         with:
           workspaces: rust -> target
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The Rust Forge, which the browser suite runs against by default (`HALOGEN_BACKEND`).
       - run: cargo build -p halogen-demo --locked
+        working-directory: rust
       - name: Give the demo its .env and an APP_KEY
         run: cp .env.example .env && ../../target/debug/halogen-demo key:generate
         working-directory: rust/examples/demo
-      # The E2E is a workspace of the root, which installs it from the root lock file.
+      # The browser suite is a workspace of the root, which installs it from the root lock file.
       - run: npm ci
         working-directory: .
       - run: npm run types:check
@@ -437,7 +449,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-traces
-          path: rust/examples/demo/e2e/test-results
+          path: conformance/browser/test-results
           if-no-files-found: ignore
 
   # The MCP conformance suite's authorization-server scenarios against The Forge's OAuth 2.1 server (P54 T54.5): the

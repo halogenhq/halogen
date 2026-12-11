@@ -7,16 +7,13 @@
 // read as it opens; the `Publish` action's persistent toast, which stays until it is closed; and axe on the page with
 // the drawer open, in light and dark mode. The contributor's drafts carry titles unique to the run, and the contributor
 // ends with no notifications, as the seed has them.
-import { readFileSync } from 'node:fs';
-
 import type { Browser, Page, Request } from '@playwright/test';
 
+import { catalog } from './backend';
 import { audit, expect, logIn, test, toast } from './support';
 
 const COUNT = 'unreadDatabaseNotificationsCount';
-const vi: Record<string, string> = JSON.parse(
-    readFileSync(new URL('../resources/lang/halogen/vi.json', import.meta.url), 'utf8'),
-);
+const vi = catalog('vi');
 
 /** The contributor's Vietnamese for `key`, with `count` in it. Vietnamese has one plural form. */
 const t = (key: string, count?: number) => (vi[key] ?? vi[`${key}.other`]).replace(':count', String(count));

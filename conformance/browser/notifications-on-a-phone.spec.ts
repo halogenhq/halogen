@@ -2,13 +2,10 @@
 // title of a draft, which an editor publishes. On a 390 px phone, the drawer fills the screen's width, and the
 // notification's body, which holds the title, breaks the URL rather than pushing the drawer wider. The draft's title is
 // unique to the run, and the contributor ends with no notifications, as the seed has them.
-import { readFileSync } from 'node:fs';
-
+import { catalog } from './backend';
 import { expect, logIn, records, test, toast } from './support';
 
-const vi: Record<string, string> = JSON.parse(
-    readFileSync(new URL('../resources/lang/halogen/vi.json', import.meta.url), 'utf8'),
-);
+const vi = catalog('vi');
 const BELL = vi['notifications.heading'];
 const contributor = 'contributor@example.com';
 const PHONE = { width: 390, height: 800 };
