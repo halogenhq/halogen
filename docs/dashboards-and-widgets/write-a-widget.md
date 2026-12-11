@@ -132,10 +132,24 @@ The widget's name keys its data in the page's props and its state in the URL, su
 
 Declare the name with `#[widget(name = "..")]` to keep a URL that people have bookmarked after you rename the type, or when the type's name has letters outside ASCII:
 
-```rust,ignore {title="src/admin/widgets/orders_to_ship.rs"}
+```rust,standalone_crate {title="src/admin/widgets/orders_to_ship.rs"}
+# use app::*;
+# use halogen::widgets::{Context, StatsOverviewWidget};
+# use crate::models::User;
+use halogen::widgets::Widget;
+
 #[derive(Widget)]
 #[widget(name = "orders-to-ship")]
 pub struct ShippingQueue;
+# impl Widget for ShippingQueue {
+#     type User = User;
+#     type Filters = ();
+#     type Content = StatsOverviewWidget;
+#     async fn content(_: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
+#         Ok(StatsOverviewWidget::new([]))
+#     }
+# }
+# fn main() {}
 ```
 
 A name is in kebab case: lowercase ASCII letters and digits in words joined by single dashes. A name that isn't fails to compile.

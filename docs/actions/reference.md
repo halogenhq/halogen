@@ -38,10 +38,30 @@ Authorization and handling are async and return `laravel::Result`. The synchrono
 
 Declare the ID with `#[action(id = "..")]` to keep a URL that links and tests use after you rename the type, or when the type's name has letters outside ASCII:
 
-```rust,ignore {title="src/admin/actions/mark_as_shipped.rs"}
+```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
+# use app::*;
+# use halogen::{ActionDefinition, ActionResult};
+# use laravel::auth::Access;
+# use crate::admin::resources::OrderResource;
+# use crate::models::{Order, User};
+use halogen::Action;
+
 #[derive(Action)]
 #[action(id = "mark-as-shipped")]
 pub struct ShipOrder;
+# impl Action<OrderResource> for ShipOrder {
+#     type Input = ();
+#     fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
+#         definition
+#     }
+#     async fn authorize(_user: &User, _order: &Order) -> laravel::Result<Access> {
+#         Ok(Access::allow())
+#     }
+#     async fn handle(_order: &mut Order, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+#         Ok(ActionResult::none())
+#     }
+# }
+# fn main() {}
 ```
 
 An ID is in kebab case: lowercase ASCII letters and digits in words joined by single dashes. A declared ID that isn't, or a derived one from a name with letters outside ASCII, fails to compile. Two actions with one ID in the same list panic at registration, with a message that asks you to declare another for one of them.
