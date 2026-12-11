@@ -5,8 +5,9 @@ use serde_json::{Map, Value};
 
 use crate::{Notification, SelectOption};
 
-/// What a live field's `after_state_updated` changed in its form, which the form merges into what
-/// the user sees: the values it set, and what it changed in how the page shows each field.
+/// What a live field's `after_state_updated` or a wizard step's `after_validation` changed in its
+/// form, which the form merges into what the user sees: the values it set, and what it changed in
+/// how the page shows each field.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct FormStatePatch {
     /// The values set, by field, as the fields submit them.

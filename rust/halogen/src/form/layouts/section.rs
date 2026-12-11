@@ -1,6 +1,8 @@
+use super::wizard::Step;
 use super::{
     Layout, LayoutChild, Shown, bind_children, children_actions, children_entries, children_fields,
-    children_restrictions, children_schema, hide_children, infolist_entries, infolist_schema, visibility,
+    children_restrictions, children_schema, children_steps, hide_children, infolist_entries, infolist_schema,
+    visibility,
 };
 use crate::action::SaveSectionAction;
 use crate::action::form_action::FormActionEntry;
@@ -377,6 +379,10 @@ impl<M: 'static> FormComponent<M> for Section<dyn FormComponent<M>> {
     fn restrictions(&self) -> Vec<Restriction<'_>> {
         let own = self.shown.restriction(self.fields());
         own.into_iter().chain(children_restrictions(&self.components)).collect()
+    }
+
+    fn steps(&self) -> Vec<&Step<dyn FormComponent<M>>> {
+        children_steps(&self.components)
     }
 }
 

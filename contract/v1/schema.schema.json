@@ -5658,7 +5658,7 @@
         },
         "FormStatePatch": {
             "title": "FormStatePatch",
-            "description": "What a live field's `after_state_updated` changed in its form, which the form merges into what\nthe user sees: the values it set, and what it changed in how the page shows each field.",
+            "description": "What a live field's `after_state_updated` or a wizard step's `after_validation` changed in its\nform, which the form merges into what the user sees: the values it set, and what it changed in\nhow the page shows each field.",
             "properties": {
                 "fields": {
                     "additionalProperties": {

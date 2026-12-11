@@ -16,6 +16,7 @@ import {
     runTransform,
     shownFields,
     siblingChoices,
+    stepPatch,
     textValue,
 } from './form-store';
 import type { AnyComponent, FieldComponent } from './components';
@@ -464,5 +465,20 @@ describe('fieldFocus', () => {
 
     it('tells nothing of a field that some users may not see, nor of an unknown one', () => {
         for (const name of ['fee', 'featured', 'note', 'unknown']) expect(fieldFocus(fields, name)).toBeUndefined();
+    });
+});
+
+describe('stepPatch', () => {
+    it("reads the patch of a step's after_validation from its header", () => {
+        const patch = { state: { capacity: 120, note: 'Bài viết, 50%' }, fields: { capacity: { required: true } } };
+        const header = encodeURIComponent(JSON.stringify(patch)).replace(
+            /[^A-Za-z0-9%]/g,
+            (character) => `%${character.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`,
+        );
+        expect(stepPatch({ 'precognition-success': 'true', 'halogen-form-state': header })).toEqual(patch);
+    });
+
+    it('is undefined without the header', () => {
+        expect(stepPatch({ 'precognition-success': 'true' })).toBeUndefined();
     });
 });

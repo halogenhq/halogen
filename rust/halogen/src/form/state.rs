@@ -9,7 +9,7 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::{Field, FieldAccess, Form, FormValue, Operation};
+use super::{Field, FieldAccess, Form, FormValue, Operation, Step};
 use crate::model_column::ModelColumn;
 use crate::resource::BoxFuture;
 use crate::schema::{FieldPatch, FormStatePatch, SelectOption};
@@ -166,29 +166,28 @@ where
 
 type HookFn = dyn for<'s> Fn(&'s mut FormState<()>, &'s (dyn Any + Send + Sync)) -> BoxFuture<'s, ()> + Send + Sync;
 
-/// A field's `after_state_updated`, with the form's model and the user's type erased: a user of
-/// another type than the one it takes is a server error.
+/// A field's `after_state_updated` or a wizard step's `after_validation`, with the form's model and
+/// the user's type erased: a user of another type than the one it takes is a server error.
 #[derive(Clone)]
 pub(crate) struct StateHook(Arc<HookFn>);
 
 impl StateHook {
-    pub(crate) fn new<M, U, F>(name: &'static str, hook: F) -> Self
+    /// `hook`, which `owner` names in its error, such as "the `title` field's `after_state_updated`".
+    pub(crate) fn new<M, U, F>(owner: String, hook: F) -> Self
     where
         M: 'static,
         U: Send + Sync + 'static,
         F: for<'s> StateUpdated<'s, M, U> + Send + Sync + 'static,
     {
         let hook = Arc::new(hook);
+        let owner: Arc<str> = owner.into();
         Self(Arc::new(move |state, user| {
-            let hook = Arc::clone(&hook);
+            let (hook, owner) = (Arc::clone(&hook), Arc::clone(&owner));
             Box::pin(async move {
                 let user = user.downcast_ref::<U>().ok_or_else(|| {
                     laravel::abort_with(
                         500,
-                        format!(
-                            "the `{name}` field's `after_state_updated` takes a `{}`, not the panel's user",
-                            type_name::<U>()
-                        ),
+                        format!("{owner} takes a `{}`, not the panel's user", type_name::<U>()),
                     )
                 })?;
                 let mut typed = std::mem::replace(state, FormState::new(Operation::Create, Map::new())).of::<M>();
@@ -197,6 +196,13 @@ impl StateHook {
                 updated
             })
         }))
+    }
+}
+
+impl StateHook {
+    /// Runs the hook on `state` for `user`.
+    pub(crate) async fn run(&self, state: &mut FormState<()>, user: &(dyn Any + Send + Sync)) -> laravel::Result<()> {
+        (self.0)(state, user).await
     }
 }
 
@@ -294,7 +300,7 @@ pub(crate) async fn update_state(
         return Err(laravel::abort(403));
     }
     let mut state = reach.state(input);
-    (hook.0)(&mut state, user).await?;
+    hook.run(&mut state, user).await?;
     Ok(reach.patch(state))
 }
 
@@ -318,19 +324,37 @@ pub(crate) fn hydrate_extra_inputs(fields: &[&Field], record: &mut Value) -> lar
 }
 
 /// Why nothing would run the `after_state_updated` of the fields of `form`, `owner`'s, such as
-/// "the action `publish`'s modal": only the create and edit forms of a resource send their state.
-/// `None` when no field of the form has one.
+/// "the action `publish`'s modal", nor the `after_validation` of its wizard's steps: only the
+/// create and edit forms of a resource send their state. `None` when the form has neither.
 pub fn live_fields_problem<M: 'static>(form: &Form<M>, owner: &str) -> Option<String> {
-    let names: Vec<String> = form
+    let quoted = |names: Vec<&str>| {
+        names
+            .iter()
+            .map(|name| format!("`{name}`"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let fields: Vec<&str> = form
         .fields()
         .filter(|field| field.state_hook().is_some())
-        .map(|field| format!("`{}`", field.name()))
+        .map(Field::name)
         .collect();
-    (!names.is_empty()).then(|| {
+    let steps: Vec<&str> = form
+        .steps()
+        .filter(|step| step.after_validation_hook().is_some())
+        .map(Step::label)
+        .collect();
+    let mut hooks = Vec::new();
+    if !fields.is_empty() {
+        hooks.push(format!("the `after_state_updated` of {}", quoted(fields)));
+    }
+    if !steps.is_empty() {
+        hooks.push(format!("the `after_validation` of the step {}", quoted(steps)));
+    }
+    (!hooks.is_empty()).then(|| {
         format!(
-            "{owner} can't run the `after_state_updated` of {}: only a resource's create and edit forms send their \
-             state",
-            names.join(", ")
+            "{owner} can't run {}: only a resource's create and edit forms send their state",
+            hooks.join(" or ")
         )
     })
 }
@@ -343,7 +367,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::{FormComponent, Select, TextInput, Toggle};
+    use crate::form::{FormComponent, Select, Step, TextInput, Toggle, Wizard};
     use crate::model_column::fixtures::Post;
 
     fn ready<F: Future>(future: F) -> F::Output {
@@ -475,5 +499,19 @@ mod tests {
              and edit forms send their state"
         );
         assert!(live_fields_problem(&Form::<Post>::new().components((TextInput::new(Post::TITLE),)), "x").is_none());
+    }
+
+    #[test]
+    fn a_form_that_sends_no_state_names_its_steps_after_validation() {
+        let wizard = Wizard::new().step(
+            Step::new("Write")
+                .schema((TextInput::new(Post::TITLE),))
+                .after_validation(fill_views),
+        );
+        assert_eq!(
+            live_fields_problem(&Form::<Post>::new().components((wizard,)), "the page `settings`'s form").unwrap(),
+            "the page `settings`'s form can't run the `after_validation` of the step `Write`: only a resource's \
+             create and edit forms send their state"
+        );
     }
 }

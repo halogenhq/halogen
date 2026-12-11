@@ -1,19 +1,19 @@
 ---
 title: "Wizard"
-description: Collect typed input in ordered steps with server validation before advancing and a final complete-form submit.
+description: Collect typed input in ordered steps, each validated on the server before the next opens, and submit the whole form from the last.
 type: reference
 related:
   - layouts/tabs
   - forms/validation
+  - forms/live-fields
   - layouts/section-and-fieldset
   - actions/modals
 prerequisites:
   - forms
 filament: Wizard
-roadmap: [P29]
 ---
 
-`Wizard` guides users through a form in validated steps and submits from the last step.
+`Wizard` splits a form into ordered steps. Each step is validated on the server before the next one opens, and the last step submits the whole form.
 
 ## Usage
 
@@ -80,11 +80,11 @@ impl OrderResource {
 # fn main() {}
 ```
 
-**Binds to:** fields of the containing form's model. **Compiles only on:** matching form components in every step.
+**Binds to:** fields of the containing form's model. **Compiles only on:** form components of that model in every step.
 
-**Next** sends Precognition to the form's store or update endpoint for the current fields. Save authorization and field restrictions run, but the request writes nothing. A `204` advances; `422` retains the step and marks its errors. These requests share the live-field budget of 60 per minute.
+**Next** sends a Precognition request for the open step's fields to the form's `store` or `update` route. The save's authorization and the fields' restrictions run, and nothing is written. A `204` opens the next step; a `422` keeps the step open, marks its errors and moves the focus to the first one. These requests share the live fields' budget of 60 a minute.
 
-The selected step is stored in `?step=` using the label's contract-derived key. Final submission validates the entire form and reveals an earlier failing step. A View page presents the steps for reading rather than requiring write validation.
+The open step is kept in `?step=`, under the key that the contract derives from its label. The final submit validates the whole form and opens the first earlier step that has an error. The View page shows every step under one another, since nothing there is filled in.
 
 ## Options
 
@@ -92,57 +92,56 @@ The selected step is stored in `?step=` using the label's contract-derived key. 
 |---|---|---|---|
 | [Steps](#step) | `step` | `Step` | Append a step. |
 | [Free navigation](#skippable) | `skippable` | Flag | Open any step. |
-| [Operation-specific navigation](#skippable_on) | `skippable_on` | `Operation` | Open any step for an operation. |
-| [Initial step](#start_on_step) | `start_on_step` | One-based `usize` | Choose fallback selection. |
+| [Operation-specific navigation](#skippable_on) | `skippable_on` | `Operation` | Open any step on one operation's page. |
+| [Initial step](#start_on_step) | `start_on_step` | One-based `usize` | Choose the step that opens first. |
 | [Submit wording](#submit_label) | `submit_label` | Text | Name the final button. |
 | [Completed marker](#completed_icon) | `completed_icon` | `Icon` | Replace the check. |
-| [Step label](#stepnew) | `Step::new` | Text | Name the step and key. |
-| [Step content](#stepschema) | `Step::schema` | Components | Append child fields. |
+| [Step label](#stepnew) | `Step::new` | Text | Name the step and its key. |
+| [Step content](#stepschema) | `Step::schema` | Components | Append the step's components. |
 | [Step description](#stepdescription) | `Step::description` | Text | Explain the step. |
 | [Step icon](#stepicon) | `Step::icon` | `Icon` | Replace its number. |
-| [Step columns](#stepcolumns) | `Step::columns` | Columns | Set a child grid. |
-| [After validation](#stepafter_validation) | `Step::after_validation` | Typed server hook | Run after successful step validation. |
+| [Step columns](#stepcolumns) | `Step::columns` | Columns | Set the step's grid. |
+| [After validation](#stepafter_validation) | `Step::after_validation` | Typed server hook | Run once the step's fields are valid. |
 | [Placement](#placement) | `column_span / column_span_full / column_start / column_order` | Responsive values | Place the wizard. |
 | [Visibility](#visibility) | `hidden_on / visible_when / hidden_when / visible_for` | Operation, expression or ability | Skip hidden steps and restrict their fields. |
 
-Use [Field basics](../forms/field-basics.md) for child options and [section visibility](section-and-fieldset.md#visibility) for inherited restrictions.
+Use [Field basics](../forms/field-basics.md) for the options of the fields inside, and [section visibility](section-and-fieldset.md#visibility) for the restrictions they take on.
 
 ## Navigation
 
-
 ### Steps [#step]
 
-Append a step in the order users complete the task.
+Append the steps in the order users complete the task.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.step).
 
 ### Free navigation [#skippable]
 
-Permit direct navigation on Create and Edit. Final submission still validates every field.
+Let users open any step on Create and Edit. The final submit still validates every field.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.skippable).
 
 ### Operation-specific navigation [#skippable_on]
 
-Permit direct navigation on one operation, such as Edit for an already completed order.
+Let users open any step on one operation's page, such as Edit for an order that was completed once.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.skippable_on).
 
 ### Initial step [#start_on_step]
 
-Use a one-based initial position when the URL names no step. Missing or hidden positions fall back to the first visible step.
+Open a one-based position when the URL names no step. A position that is missing or hidden falls back to the first step shown.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.start_on_step).
 
 ### Submit wording [#submit_label]
 
-Replace the final button label with the outcome of submission.
+Name the final button after what submitting does.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.submit_label).
 
 ### Completed marker [#completed_icon]
 
-Use an icon in place of the completed-step check.
+Show an icon in place of a completed step's check.
 
 ```rust,standalone_crate {preview="A two-step wizard open on Review with a Total of 378.00, its Customer step marked done with a circled check."}
 # use app::*;
@@ -164,61 +163,92 @@ Wizard::new()
 
 ## Step content
 
-
 ### Step label [#stepnew]
 
-A label names the step and derives its query-string key. Keep labels distinct.
+The label names the step and derives its key in the query string. Keep the labels of one wizard distinct.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.new).
 
 ### Step content [#stepschema]
 
-Append typed fields; their validation rules also run on final submission.
+Append the step's typed fields and layouts. Their rules run when the step is validated and again on the final submit.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.schema).
 
 ### Step description [#stepdescription]
 
-Show supporting text below the step label.
+Show supporting text below the step's label.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.description).
 
 ### Step icon [#stepicon]
 
-Replace the step’s number with an icon while retaining its label.
+Replace the step's number with an icon, beside its label.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.icon).
 
 ### Step columns [#stepcolumns]
 
-Set a child grid. Without it, the step inherits the form grid.
+Set the step's grid. Without it, the step lays out in the form's columns.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.columns).
 
 ### After validation [#stepafter_validation]
 
-Run a typed hook after the step passes Precognition validation and before returning success. The hook receives validated state and can return field errors or patch following state.
+Run a typed hook on the server once **Next** finds the step's fields valid, before the next step opens. The hook takes `&mut FormState<Order>` with the step's values as they validated and the panel's user, returns `laravel::Result<()>`, and may await queries. Here the order ships to its customer's country unless the user changes it on the next step:
+
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+# use app::*;
+use halogen::form::{Form, FormState, Select, Step, TextInput, Wizard};
+
+use crate::models::{Customer, Order, User};
+
+async fn ship_to_customer(state: &mut FormState<Order>, _user: &User) -> laravel::Result<()> {
+    if let Some(id) = state.get(Order::customer_id)
+        && let Some(customer) = Customer::find(id).await?
+    {
+        state.set(Order::shipping_country, customer.country);
+    }
+    Ok(())
+}
+
+fn form(form: Form<Order>) -> Form<Order> {
+    form.components((Wizard::new()
+        .step(
+            Step::new("Customer")
+                .schema((Select::relationship(Order::customer_id, Customer::name).required(),))
+                .after_validation(ship_to_customer),
+        )
+        .step(Step::new("Shipping").schema((TextInput::new(Order::shipping_country).required(),))),))
+}
+# fn main() {}
+```
+
+What the hook sets and changes reaches the page as a live field's `after_state_updated` does (see [Live fields](../forms/live-fields.md)): the values of the fields the user may change, and how the page shows the fields they see. The page takes them before it opens the next step, and keeps a value the user typed since **Next** was pressed. Nothing is written: the final submit validates every field again.
+
+To fail the step, the hook returns an `InvalidInput` on the step's fields, such as `Err(InvalidInput::new().with("customer_id", "…").into())`, and the step shows it as it shows their rules' errors.
+
+The hook runs on the Precognition request that validates exactly the step's fields that the page shows the user, which is what **Next** sends. A step of one field whose live validation runs as the user leaves it runs the hook then as well. Only a resource's create and edit forms run it: the panel refuses to boot with one in an action's modal or a page's form. A hook that takes another user type than the panel's is a server error.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.after_validation).
 
 ## Restrictions
 
-
 ### Placement [#placement]
 
-Use parent-grid span, start and visual order setters with fixed or responsive values.
+Place the wizard in the parent's grid with span, start and order setters, fixed or responsive.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.column_span).
 
 ### Visibility [#visibility]
 
-Empty and expression-hidden steps are skipped. Policy-denied steps and values are omitted. Final validation applies to the fields the user is allowed to submit.
+A step that is empty or that its expressions hide is skipped. A step that a policy denies is left out with its values. The final submit validates the fields the user may submit.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.visible_for).
 
 ## Testing
 
-Send Precognition headers naming the step fields, assert the field errors and verify the database remains unchanged:
+Send the Precognition headers that **Next** sends, naming the step's fields, then assert the field errors and that nothing was written. A step whose `after_validation` ran answers its patch in the `halogen-form-state` header, as percent-encoded JSON.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -247,6 +277,7 @@ async fn the_customer_step_needs_a_customer(app: Application) -> laravel::Result
 ## See also
 
 - How-to: [Compose sections, columns and tabs](compose.md)
+- Reference: [Live fields](../forms/live-fields.md)
 - Reference: [Field basics](../forms/field-basics.md)
 - Explanation: [Layout components](index.md)
 - Testing: [Test forms](../testing/forms.md)
