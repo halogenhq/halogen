@@ -47,6 +47,17 @@
 // with its frozen file, with the values of the case's "go" override in place, and validates each
 // part of each case it builds, as [CorpusParts] lists them, against the contract.
 //
+// # Lists
+//
+// [AssertCanSeeTableRecords], [AssertCanNotSeeTableRecords], [AssertCountTableRecords],
+// [AssertTableColumnExists] and [AssertTableFilterExists] read a resource's list page, a full
+// visit or an Inertia one, check its props against the contract, and assert the records that its
+// table shows by route key, how many it matches, and its columns and filters by name:
+//
+//	list := editor.Get("/admin/forge/posts?filter[stage]=draft").AssertOK()
+//	halogentest.AssertCanSeeTableRecords(t, list, 58, 2)
+//	halogentest.AssertTableFilterExists(t, list, "stage")
+//
 // # Events
 //
 // A panel dispatches a write event for each record that it creates, saves or deletes, and a
