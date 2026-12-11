@@ -1,10 +1,13 @@
 package table
 
 import (
+	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"reflect"
+
+	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -42,8 +45,27 @@ type column[C any] struct {
 	visibleFrom            schema.ContainerSize
 	headerTooltip          string
 	alignment              schema.Alignment
+	hidden                 bool
+	visibleFor             func(ctx context.Context) (bool, error)
+	card                   schema.CardRole
+	wrapHeader             bool
+	verticalAlignment      schema.VerticalAlignment
+	grow                   bool
+	nulls                  Nulls
 	problems               []error
 }
+
+// Nulls is where a sort puts the records without a value.
+type Nulls int
+
+// The places of the records without a value.
+const (
+	// NullsLast puts them after the others, in both directions: the
+	// default on every database.
+	NullsLast Nulls = iota
+	// NullsFirst puts them before the others, in both directions.
+	NullsFirst
+)
 
 // columnKind is what a column shows of each record.
 type columnKind int
@@ -149,6 +171,167 @@ func (c *column[C]) Alignment(alignment schema.Alignment) C {
 
 // resolve resolves the column over probe and returns what it shows and its
 // base schema.
+// cells is what a column's functions give each record's cell, over the
+// model's records.
+type cells struct {
+	model       reflect.Type
+	tooltip     func(record any) string
+	color       func(record any) schema.Color
+	icon        func(record any) schema.Icon
+	description func(record any) string
+	problems    []error
+}
+
+// over records m as the model of a function's records.
+func (c *cells) over(m reflect.Type, setter string) {
+	if c.model != nil && c.model != m {
+		c.problems = append(c.problems, fmt.Errorf("its %s takes a *%s, but another of its functions a *%s: write them over the same model", setter, m.Name(), c.model.Name()))
+	}
+	c.model = m
+}
+
+// state returns what gives each record's cell its state, or nil for a
+// column without functions, or a problem when they take another model than
+// probe's.
+func (c *cells) state(probe *bind.Probe, column string) (func(record any) *schema.CellState, error) {
+	if c.model == nil {
+		return nil, nil
+	}
+	if c.model != probe.Type() {
+		return nil, fmt.Errorf("the %s column's functions take a *%s, but the table lists %s: write them over *%s", column, c.model.Name(), probe.Model(), probe.Model())
+	}
+	if err := errors.Join(c.problems...); err != nil {
+		return nil, fmt.Errorf("the %s column: %w", column, err)
+	}
+
+	return func(record any) *schema.CellState {
+		state := schema.CellState{}
+		if c.tooltip != nil {
+			if tooltip := c.tooltip(record); tooltip != "" {
+				state.Tooltip = &tooltip
+			}
+		}
+		if c.color != nil {
+			state.Color = c.color(record)
+		}
+		if c.icon != nil {
+			state.Icon = c.icon(record)
+		}
+		if c.description != nil {
+			if description := c.description(record); description != "" {
+				state.Description = &description
+			}
+		}
+		if state == (schema.CellState{}) {
+			return nil
+		}
+
+		return &state
+	}, nil
+}
+
+// options returns what the column's setters set beside its schema.
+func (c *column[C]) options() columnOptions {
+	return columnOptions{hidden: c.hidden, nullsFirst: c.nulls == NullsFirst, visibleFor: c.visibleFor}
+}
+
+// columnOptions is what a column's setters set beside its schema: whether
+// Hidden leaves it out, whether its sorts put nulls first, and the users
+// whom VisibleFor shows it to.
+type columnOptions struct {
+	hidden     bool
+	nullsFirst bool
+	visibleFor func(ctx context.Context) (bool, error)
+}
+
+// Hidden leaves the column out of the table: out of its schema, the records
+// the page receives, and its search, sorts and filters.
+func (c *column[C]) Hidden() C {
+	c.hidden = true
+
+	return c.self
+}
+
+// VisibleFor shows the column only to the users whom ability allows, a
+// policy's function without a record, which the panel asks on each request.
+// For any other user the column is Hidden: out of the table's schema, the
+// records the page receives, and its search, sorts and filters:
+//
+//	table.NewTextColumn(&p.Fee).VisibleFor(policies.ViewFee)
+func (c *column[C]) VisibleFor[U any](ability func() auth.Ability[U]) C {
+	c.visibleFor = func(ctx context.Context) (bool, error) { return auth.Can(ctx, ability()) }
+
+	return c.self
+}
+
+// CardTitle makes the column the heading of the record's card, which shows
+// the record where the table's container is too narrow for its rows. Once a
+// column of the table takes a place on the card, the card shows only the
+// columns that take one.
+func (c *column[C]) CardTitle() C {
+	c.card = schema.CardRoleTitle
+
+	return c.self
+}
+
+// CardDescription shows the column as a line of text under the title of the
+// record's card.
+func (c *column[C]) CardDescription() C {
+	c.card = schema.CardRoleDescription
+
+	return c.self
+}
+
+// CardBadge shows the column as the badge beside the title of the record's
+// card.
+func (c *column[C]) CardBadge() C {
+	c.card = schema.CardRoleBadge
+
+	return c.self
+}
+
+// CardMeta shows the column among the short facts at the foot of the
+// record's card.
+func (c *column[C]) CardMeta() C {
+	c.card = schema.CardRoleMeta
+
+	return c.self
+}
+
+// WrapHeader wraps the header onto more lines rather than widen the column
+// for it, for a long label over short values.
+func (c *column[C]) WrapHeader() C {
+	c.wrapHeader = true
+
+	return c.self
+}
+
+// VerticalAlignment sets where the cells' content sits within the height of
+// their rows, such as schema.VerticalAlignmentStart for a column beside one
+// of several lines. It defaults to the middle.
+func (c *column[C]) VerticalAlignment(alignment schema.VerticalAlignment) C {
+	c.verticalAlignment = alignment
+
+	return c.self
+}
+
+// Grow lets the column take the width that the other columns leave, where
+// the others take the width of their content.
+func (c *column[C]) Grow() C {
+	c.grow = true
+
+	return c.self
+}
+
+// SortNulls puts the records without a value where nulls says when the table
+// is sorted by this column, in both directions. They come last by default,
+// on every database.
+func (c *column[C]) SortNulls(nulls Nulls) C {
+	c.nulls = nulls
+
+	return c.self
+}
+
 func (c *column[C]) resolve(probe *bind.Probe) (source, schema.ColumnBase, error) {
 	shown, err := c.source(probe)
 	if err != nil {
@@ -175,6 +358,13 @@ func (c *column[C]) resolve(probe *bind.Probe) (source, schema.ColumnBase, error
 	}
 	if c.headerTooltip != "" {
 		base.HeaderTooltip = new(c.headerTooltip)
+	}
+	base.Card, base.VerticalAlignment = c.card, c.verticalAlignment
+	if c.wrapHeader {
+		base.WrapHeader = new(true)
+	}
+	if c.grow {
+		base.Grow = new(true)
 	}
 
 	return shown, base, errors.Join(c.problems...)
@@ -335,6 +525,14 @@ type bound struct {
 	image bool
 	// storage is the disk that an image column reads its paths from.
 	storage *files.Storage
+	// render, when set, is what the column makes of a record's text before
+	// the page receives it.
+	render func(text string) string
+	// cell, when set, gives each record's cell its state.
+	cell func(record any) *schema.CellState
+	// action is the record action that a click on the cell runs, which the
+	// resource checks it offers.
+	action string
 }
 
 // ValueColor returns the color of the cells whose value is value.

@@ -201,6 +201,19 @@ func TestAResourceRefusesRulesOfAColumnThatNoFieldWritesAndATitleOutsideTheModel
 	}
 }
 
+func TestAResourceRefusesAColumnThatRunsAnActionItsRowsLack(t *testing.T) {
+	err := halogen.NewResource[entry, user]().
+		Policy(open[entry]()).
+		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title).Action[archive]()) }).
+		Boot()
+	if want := "its table's column runs the archive action on a click, which isn't among its RecordActions"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
+	}
+}
+
+// archive is a record action that no row of the entries offers.
+type archive struct{}
+
 func TestAFillHookChangesTheEditPageAndNotTheRecord(t *testing.T) {
 	resource := halogen.NewResource[entry, user]().
 		Policy(open[entry]()).

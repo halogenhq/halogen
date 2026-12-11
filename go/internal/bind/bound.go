@@ -3,6 +3,7 @@ package bind
 import (
 	"context"
 	"encoding/json/jsontext"
+	"maps"
 	"reflect"
 	"slices"
 
@@ -221,6 +222,92 @@ type Table struct {
 	// Images are the image columns that read their images' paths from a
 	// disk, whose URLs the list sends in their place.
 	Images []ImageColumn
+	// NullsFirst are the columns whose sorts put the records without a
+	// value first.
+	NullsFirst []string
+	// Render are what the columns that render their text, such as from
+	// Markdown, make of a record's text, by column.
+	Render map[string]func(text string) string
+	// Cells are the columns whose functions give each record's cell its
+	// state, which the row carries under schema.CellStates.
+	Cells []Cell
+	// ClickActions are the record actions that a click on a column's cell
+	// runs, which the resource checks it offers.
+	ClickActions []string
+	// VisibleFor are the columns that show only to some users, by name,
+	// each with what reports whether the user on ctx is one of them.
+	VisibleFor map[string]func(ctx context.Context) (bool, error)
+}
+
+// For returns the table as the user on ctx sees it, with the names of the
+// columns that their VisibleFor withholds from the user, which it leaves
+// out of its search, sorts, filters and rows. It is t when it withholds
+// none.
+func (t *Table) For(ctx context.Context) (*Table, []string, error) {
+	var withheld []string
+	for name, visible := range t.VisibleFor {
+		shown, err := visible(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !shown {
+			withheld = append(withheld, name)
+		}
+	}
+	if len(withheld) == 0 {
+		return t, nil, nil
+	}
+	slices.Sort(withheld)
+	out := func(name string) bool { return slices.Contains(withheld, name) }
+	narrowed := *t
+	narrowed.Sortable = slices.DeleteFunc(slices.Clone(t.Sortable), out)
+	narrowed.Searchable = slices.DeleteFunc(slices.Clone(t.Searchable), out)
+	narrowed.SearchRelated = slices.DeleteFunc(slices.Clone(t.SearchRelated), func(column RelatedColumn) bool {
+		for _, name := range withheld {
+			if related, ok := t.Related[name]; ok && related == column {
+				return true
+			}
+		}
+		return false
+	})
+	narrowed.Filters = slices.DeleteFunc(slices.Clone(t.Filters), func(filter Filter) bool { return out(filter.Column) })
+	narrowed.Counts = maps.Clone(t.Counts)
+	narrowed.Related = maps.Clone(t.Related)
+	narrowed.Render = maps.Clone(t.Render)
+	for _, name := range withheld {
+		delete(narrowed.Counts, name)
+		delete(narrowed.Related, name)
+		delete(narrowed.Render, name)
+	}
+	narrowed.Aggregates = slices.DeleteFunc(slices.Clone(t.Aggregates), func(aggregate Aggregate) bool { return out(aggregate.Name()) })
+	narrowed.Computed = slices.DeleteFunc(slices.Clone(t.Computed), func(computed Computed) bool { return out(computed.Name) })
+	narrowed.Cells = slices.DeleteFunc(slices.Clone(t.Cells), func(cell Cell) bool { return out(cell.Name) })
+	narrowed.Images = slices.DeleteFunc(slices.Clone(t.Images), func(image ImageColumn) bool { return out(image.Name) })
+
+	return &narrowed, withheld, nil
+}
+
+// Withhold returns declared, the table's schema, without the columns and
+// the filters that withheld names.
+func Withhold(declared schema.Table, withheld []string, filters []Filter) schema.Table {
+	if len(withheld) == 0 {
+		return declared
+	}
+	declared.Columns = slices.DeleteFunc(slices.Clone(declared.Columns), func(column schema.Column) bool {
+		return slices.Contains(withheld, nameOf(schema.Component{Props: column.Props}))
+	})
+	declared.Filters = slices.DeleteFunc(slices.Clone(declared.Filters), func(filter schema.Filter) bool {
+		return !slices.ContainsFunc(filters, func(kept Filter) bool { return kept.Name == filter.Name })
+	})
+
+	return declared
+}
+
+// Cell is a column whose State gives each record's cell its state, or nil
+// for none.
+type Cell struct {
+	Name  string
+	State func(record any) *schema.CellState
 }
 
 // ImageColumn is an image column whose values are paths on Storage.
@@ -234,6 +321,16 @@ type ImageColumn struct {
 // Column, which sum and avg name.
 type Aggregate struct {
 	Fn, Relation, Column string
+}
+
+// Name returns the aggregate's attribute, as in author_sum_id.
+func (a Aggregate) Name() string {
+	name := a.Relation + "_" + a.Fn
+	if a.Column != "" {
+		name += "_" + a.Column
+	}
+
+	return name
 }
 
 // Computed is a column whose value State computes from each record, a

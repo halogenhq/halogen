@@ -16,6 +16,9 @@ import (
 type Filter struct {
 	// Name is the filter's key in the query string.
 	Name string
+	// Column is the model's column that the filter keeps, or "" for a
+	// filter of a relationship or of a query.
+	Column string
 	// Default is the value that the filter takes while the query string
 	// sets none, if any.
 	Default *schema.FilterValue
@@ -254,6 +257,17 @@ func containsSQL(dialect db.Dialect, column string) string {
 // OrderBy orders b's records by column, with its nulls last in both
 // directions on every database (D41), through a key of Halogen's own until
 // Laravel for Go orders nulls itself (LG8).
+// OrderByNullsFirst orders b by column, as OrderBy does, with the records
+// without a value first in both directions.
+func OrderByNullsFirst[M any](ctx context.Context, b *model.Builder[M], column string, descending bool) *model.Builder[M] {
+	b = b.OrderByRaw("case when " + db.From(ctx).Dialect().Quote(column) + " is null then 0 else 1 end")
+	if descending {
+		return b.OrderByDesc(column)
+	}
+
+	return b.OrderBy(column)
+}
+
 func OrderBy[M any](ctx context.Context, b *model.Builder[M], column string, descending bool) *model.Builder[M] {
 	quoted := db.From(ctx).Dialect().Quote(column)
 	b = b.OrderByRaw("case when " + quoted + " is null then 1 else 0 end")

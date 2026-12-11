@@ -78,6 +78,7 @@ type Table struct {
 	selectCurrentPageOnly bool
 	withoutCreateAnother  bool
 	emptyHeading          string
+	searchPlaceholder     string
 	emptyDescription      string
 	emptyIcon             schema.Icon
 	problems              []error
@@ -96,6 +97,8 @@ const (
 type Column interface {
 	// bind resolves the column's field over probe.
 	bind(probe *bind.Probe) (bound, error)
+	// options returns what the column's setters set beside its schema.
+	options() columnOptions
 }
 
 // New returns a table of columns.
@@ -265,6 +268,14 @@ func (t *Table) WithoutCreateAnother() *Table {
 	return t
 }
 
+// SearchPlaceholder sets the search input's placeholder, in place of the
+// one that names the searched columns, as in "Search title or slug".
+func (t *Table) SearchPlaceholder(placeholder string) *Table {
+	t.searchPlaceholder = placeholder
+
+	return t
+}
+
 // EmptyStateHeading sets the heading that an empty list shows.
 func (t *Table) EmptyStateHeading(heading string) *Table {
 	t.emptyHeading = heading
@@ -297,10 +308,16 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	table := bind.Table{Model: probe.Type(), Cursor: cursor, Simple: t.pages == pagingSimple}
 	problems := slices.Clone(t.problems)
 	var columns []bound
+	var hidden []string
 	for i, declared := range t.columns {
 		column, err := declared.bind(probe)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("the table's column %d: %w", i+1, err))
+			continue
+		}
+		options := declared.options()
+		if options.hidden {
+			hidden = append(hidden, column.base.Name)
 			continue
 		}
 		if slices.ContainsFunc(columns, func(other bound) bool { return other.base.Name == column.base.Name }) {
@@ -310,6 +327,27 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		problems = append(problems, list(&table, column))
 		if column.storage != nil {
 			table.Images = append(table.Images, bind.ImageColumn{Name: column.base.Name, Storage: *column.storage})
+		}
+		if options.nullsFirst {
+			table.NullsFirst = append(table.NullsFirst, column.base.Name)
+		}
+		if options.visibleFor != nil {
+			if table.VisibleFor == nil {
+				table.VisibleFor = map[string]func(context.Context) (bool, error){}
+			}
+			table.VisibleFor[column.base.Name] = options.visibleFor
+		}
+		if column.render != nil {
+			if table.Render == nil {
+				table.Render = map[string]func(string) string{}
+			}
+			table.Render[column.base.Name] = column.render
+		}
+		if column.cell != nil {
+			table.Cells = append(table.Cells, bind.Cell{Name: column.base.Name, State: column.cell})
+		}
+		if column.action != "" {
+			table.ClickActions = append(table.ClickActions, column.action)
 		}
 		columns = append(columns, column)
 	}
@@ -385,6 +423,9 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	if t.poll > 0 {
 		table.Schema.PollingInterval = new(t.poll.Milliseconds())
 	}
+	if t.searchPlaceholder != "" {
+		table.Schema.SearchPlaceholder = new(t.searchPlaceholder)
+	}
 	if t.emptyHeading != "" {
 		table.Schema.EmptyStateHeading = new(t.emptyHeading)
 	}
@@ -417,6 +458,12 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if err != nil {
 			problems = append(problems, err)
 			continue
+		}
+		if bound.Column != "" && slices.Contains(hidden, bound.Column) {
+			continue
+		}
+		if key := declared.key(); key != "" {
+			filter.Name, bound.Name = key, key
 		}
 		if bound.Name == bind.TabKey || slices.ContainsFunc(table.Filters, func(other bind.Filter) bool { return other.Name == bound.Name }) {
 			problems = append(problems, fmt.Errorf("the table has two filters named %s, or one named as the open tab's key: keep one", bound.Name))
