@@ -8,13 +8,13 @@ import (
 )
 
 // Renderer draws a panel's pages in the browser from the schema and props
-// that the panel sends: a bundle that a renderer's package embeds, such as
-// react.New() of halogenhq.dev/halogen/react. The application lists the
+// that the panel sends: a bundle that a renderer's package embeds and
+// constructs a Renderer around. The application lists the
 // renderer in laravel.Options.Packages, which serves its bundle at
 // /vendor/halogen-<id>/, and the panel's pages load it from there.
 type Renderer interface {
-	// ID names the renderer, such as "react", and its bundle's vendor
-	// namespace, halogen-react.
+	// ID names the renderer, a plain name such as "fixture", and its bundle's
+	// vendor namespace, halogen-fixture.
 	ID() string
 	// Assets returns the built bundle: app.js, app.css, fonts.css and Vite's
 	// manifest.json, beside the chunks they load.

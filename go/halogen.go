@@ -2,12 +2,14 @@
 // with typed builders over a model's fields, drawn by a renderer from the
 // schema that Halogen's contract describes.
 //
-// A panel is a Laravel package, which bootstrap/app.go installs:
+// A panel is a Laravel package, which bootstrap/app.go installs beside the
+// renderer that draws it, the value that a renderer's package constructs:
 //
 //	laravel.Options{
 //		Packages: []laravel.Package{
+//			renderer,
 //			halogen.NewPanel("admin", policies.ViewPanel).
-//				Renderer(react.New()).
+//				Renderer(renderer).
 //				Resources(admin.Products()),
 //		},
 //	}

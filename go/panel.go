@@ -71,9 +71,9 @@ func (p *Panel[U]) LoginField(field string) *Panel[U] {
 	return p
 }
 
-// Renderer sets the renderer that draws the panel's pages, such as
-// react.New() of halogenhq.dev/halogen/react, which the application also
-// lists as a package.
+// Renderer sets the renderer that draws the panel's pages: the value that a
+// renderer's package constructs, which the application also lists as a
+// package.
 func (p *Panel[U]) Renderer(renderer Renderer) *Panel[U] {
 	p.renderer = renderer
 
@@ -138,7 +138,7 @@ func (p *Panel[U]) problems() []error {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel has no access ability: pass NewPanel the ability that lets its users in", p.id))
 	}
 	if p.renderer == nil {
-		problems = append(problems, fmt.Errorf("halogen: the %s panel has no renderer: set one with Renderer, such as react.New()", p.id))
+		problems = append(problems, fmt.Errorf("halogen: the %s panel has no renderer: set one with Renderer, and list the same renderer in the application's packages", p.id))
 	}
 	slugs := map[string]bool{}
 	for _, resource := range p.resources {
