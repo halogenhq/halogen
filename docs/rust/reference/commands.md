@@ -11,7 +11,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Run panel commands through the application console with `laravel <command>` or `cargo run -- <command>`. Installation and generators require the `generators` capability. Use `--help` for arguments matched to your release. The development MCP server, `halogen:mcp`, is described in [Build with coding agents](../getting-started/coding-agents.md), and the API document's export, `halogen:openapi`, in [Serve an HTTP API](../integrations/http-api.md).
+Run panel commands through the application console with `laravel <command>` or `cargo run -- <command>`. Installation and generators require the `generators` capability. Use `--help` for arguments matched to your release. The integrations' own commands are on their pages: `halogen:mcp`, the development MCP server, on [Build with coding agents](../getting-started/coding-agents.md#register-the-inspection-server), and `halogen:openapi`, the API document's export, on [Serve an HTTP API](../integrations/http-api.md#export-the-api-description).
 
 ## The flags every generator shares
 
@@ -43,7 +43,7 @@ laravel halogen:install
 | `--collaboration` | The model and migration of the [collaborative fields'](../realtime/collaborative-editing.md) drafts |
 | `--ai` | The models and migrations of the [personal access tokens](../integrations/access.md) and the [OAuth server's](../integrations/oauth.md) clients, consents, codes and tokens |
 | `--assistant` | The model and the `halogen_conversations` migration of the [assistant's](../integrations/assistant.md) conversations |
-| `--agents` | The `halogen` agent skill in `.agents/skills/halogen/`, with links to the version-matched site index and per-page Markdown, and prints the command that registers the [development MCP server](../getting-started/coding-agents.md) with your agent |
+| `--agents` | The `halogen` agent skill in `.agents/skills/halogen/`, with links to the version-matched site index and per-page Markdown, and prints the command that registers the [development MCP server](../getting-started/coding-agents.md#register-the-inspection-server) with your agent |
 
 ## User creation [#makehalogen-user]
 

@@ -47,6 +47,13 @@
 // with its frozen file, with the values of the case's "go" override in place, and validates each
 // part of each case it builds, as [CorpusParts] lists them, against the contract.
 //
+// # Events
+//
+// A panel dispatches a write event for each record that it creates, saves or deletes, and a
+// security event for each login, failed login, lockout and logout. [AssertWriteEvent] and
+// [AssertSecurityEvent] assert them on Laravel's event fake, [eventtest.New], with a function
+// that the event must match.
+//
 // # The contract
 //
 // [Validate] checks JSON against a definition of the contract, such as

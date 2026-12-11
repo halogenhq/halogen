@@ -4,12 +4,16 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
+	"slices"
 	"strconv"
 	"testing"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -68,14 +72,89 @@ func TestAResourceAnswersWithThePolicysOwnDenial(t *testing.T) {
 	resource := entries(t, halogen.Policy[entry, user]{Update: hidden, Delete: hidden})
 	ctx := auth.WithUser(context.Background(), &user{ID: 1})
 
-	for _, ability := range []schema.RecordAbility{schema.RecordAbilityUpdate, schema.RecordAbilityDelete} {
+	// A policy without View lets a user view the records they may update.
+	for _, ability := range []schema.RecordAbility{schema.RecordAbilityView, schema.RecordAbilityUpdate, schema.RecordAbilityDelete} {
 		var denial *auth.Denial
 		err := resource.Authorize(ctx, ability, &entry{ID: 1})
 		if !errors.As(err, &denial) || denial.StatusCode() != http.StatusNotFound {
 			t.Errorf("%s answers %v, not the policy's 404", ability, err)
 		}
 	}
-	if err := resource.Authorize(ctx, schema.RecordAbilityView, &entry{ID: 1}); err != nil {
-		t.Errorf("a policy without view denies it: %v", err)
+}
+
+// draft is a fixture of a list's query string: a stage that a filter and
+// the tabs keep, and a flag that a filter's default keeps.
+type draft struct {
+	ID       int64  `json:"id"`
+	Title    string `json:"title"`
+	Stage    string `json:"stage"`
+	Featured bool   `json:"featured"`
+}
+
+func drafts(t *testing.T) *halogen.Resource[draft, user] {
+	t.Helper()
+	resource := halogen.NewResource[draft, user]().
+		Table(func(d *draft) *table.Table {
+			return table.New(table.NewTextColumn(&d.Title).Sortable()).
+				DefaultSort(&d.Stage, table.SortDirectionDesc).
+				Filters(
+					table.NewSelectFilter(&d.Stage).Options(form.Option("draft", "Draft"), form.Option("ready", "Ready")),
+					table.NewTernaryFilter(&d.Featured).Default(true),
+				).
+				Tabs(table.NewTab("all"), table.NewTab("drafts").Filter(&d.Stage, "draft"))
+		})
+	if err := resource.Boot(); err != nil {
+		t.Fatal(err)
+	}
+
+	return resource
+}
+
+// list returns the list's query that query asks of resource.
+func list(resource *halogen.Resource[draft, user], query string) schema.TableQuery {
+	return resource.Query(web.NewRequest(httptest.NewRequest(http.MethodGet, "/admin/drafts?"+query, nil)))
+}
+
+func TestAListWithoutASortTakesItsDefaultSort(t *testing.T) {
+	resource := drafts(t)
+	if got := list(resource, "").Sort; !slices.Equal(got, []schema.SortLevel{{Name: "stage", Descending: true}}) {
+		t.Errorf("a list without a sort sorts by %v, not its default", got)
+	}
+	if got := list(resource, "sort=title").Sort; !slices.Equal(got, []schema.SortLevel{{Name: "title"}}) {
+		t.Errorf("a list sorted by title sorts by %v", got)
+	}
+	// The default sort's column is the table's to sort by.
+	if got := list(resource, "sort=stage").Sort; !slices.Equal(got, []schema.SortLevel{{Name: "stage"}}) {
+		t.Errorf("a list sorted by its default sort's column sorts by %v", got)
+	}
+}
+
+func TestAListTakesItsFiltersDefaultsUntilTheQuerySetsOne(t *testing.T) {
+	resource := drafts(t)
+	filters := list(resource, "").Filters
+	if got := filters["featured"]; got.Value != "1" {
+		t.Errorf("a list that sets no filter keeps the featured filter at %+v, not its default", got)
+	}
+	if got := filters["tab"]; got.Value != "all" {
+		t.Errorf("a list that names no tab opens %+v, not its first", got)
+	}
+
+	filters = list(resource, "filter[stage]=draft&filter[tab]=drafts&filter[unknown]=1").Filters
+	if _, ok := filters["featured"]; ok {
+		t.Errorf("a list that sets a filter keeps the featured filter's default: %+v", filters)
+	}
+	if got := filters["stage"]; got.Value != "draft" {
+		t.Errorf("the stage filter is %+v, not draft", got)
+	}
+	if got := filters["tab"]; got.Value != "drafts" {
+		t.Errorf("the open tab is %+v, not drafts", got)
+	}
+	if _, ok := filters["unknown"]; ok {
+		t.Errorf("a filter that the table doesn't have reaches the query: %+v", filters)
+	}
+
+	// The tab alone sets no filter, so the defaults hold.
+	if got := list(resource, "filter[tab]=nowhere").Filters; got["featured"].Value != "1" || got["tab"].Value != "all" {
+		t.Errorf("a list on an unknown tab has the filters %+v, not the defaults on the first tab", got)
 	}
 }

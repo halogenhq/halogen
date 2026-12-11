@@ -10,7 +10,7 @@ prerequisites:
   - testing/set-up
 ---
 
-[`halogen::testing`](https://docs.rs/halogen/latest/halogen/testing/index.html) supplies panel requests, assertions and stand-ins; the tables map each helper to its purpose.
+[`halogen::testing`](https://docs.rs/halogen/latest/halogen/testing/index.html) supplies panel requests, assertions and stand-ins; the tables map each helper to its purpose. The clients of the MCP server, the HTTP API and the assistant are listed on their own guides: [Test the MCP server](mcp.md), [Test the HTTP API](http-api.md) and [Test the assistant](assistant.md).
 
 ## Requests to a resource
 
@@ -302,17 +302,6 @@ These traits add session states, authentication codes and mail links to framewor
 | [`response.impersonation_url()`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsImpersonation.html#tymethod.impersonation_url), [`assert_impersonated_by(&admin)`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsImpersonation.html#tymethod.assert_impersonated_by), [`assert_not_impersonating()`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsImpersonation.html#tymethod.assert_not_impersonating) | Read and check an impersonation |
 | [`mail.email_change_verification_url(email)`](https://docs.rs/halogen/latest/halogen/testing/trait.EmailChangeLinks.html#tymethod.email_change_verification_url), [`mail.email_change_revert_url(&user)`](https://docs.rs/halogen/latest/halogen/testing/trait.EmailChangeLinks.html#tymethod.email_change_revert_url) | The links an email change mails |
 | [`request.submitted_from(page)`](https://docs.rs/halogen/latest/halogen/testing/trait.SubmitsHalogenForms.html#tymethod.submitted_from) | Sends the request as an Inertia form from `page`, so errors redirect back |
-
-## AI clients, the API and the assistant
-
-Credential helpers ship with AI access. Tool, API and assistant helpers follow their feature guides: [MCP](mcp.md), [HTTP API](http-api.md) and [assistant](assistant.md).
-
-| Helper | Does |
-|---|---|
-| [`app.halogen().access_token(&user)`](mcp.md#create-an-access-token) | Creates a personal access token with `scopes`, `only::<R>()` and `expires_in`, and returns its plain text |
-| [`app.halogen().mcp(&user).scopes(..)`](mcp.md#call-the-mcp-servers-tools) | A client over the panel's MCP server, with `tool`, `tools`, `accept` and `decline` |
-| [`app.halogen().api(&user).scopes(..)`](http-api.md#call-the-http-api) | A client over the panel's HTTP API, with `get`, `patch` and `action` |
-| [`fake_assistant()`](assistant.md#provider-replies) | Scripts the assistant's provider with no network |
 
 ## HTTP conformance cases
 

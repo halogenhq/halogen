@@ -43,6 +43,9 @@ type ResourceIdentity interface {
 	RouteKeyName() string
 	// RouteKey returns the record's segment in the resource's URLs.
 	RouteKey(record any) (string, error)
+	// IsSimple reports whether the resource creates and edits its records in
+	// its list's modal, with no create or edit page.
+	IsSimple() bool
 }
 
 // ResourceNavigation is how a resource shows in its panel's navigation.
@@ -58,7 +61,9 @@ type ResourceSchema interface {
 	Declared() schema.Resource
 }
 
-// ResourceReads is how a resource reads its records.
+// ResourceReads is how a resource reads its records, each read within the
+// resource's scope: the records of the request's tenant that its query
+// function keeps for the user.
 type ResourceReads interface {
 	// Query returns the list's query that r's query string asks for, within
 	// what the table allows: its search, sort, page and page size.
@@ -66,18 +71,20 @@ type ResourceReads interface {
 	// Index returns the page of records that query asks for, which r's URL
 	// carries, and the records themselves.
 	Index(r *web.Request, query schema.TableQuery) (Listing, error)
-	// Find returns the record whose route key is the route parameter param,
-	// or an error that answers 404 when there's none.
-	Find(r *web.Request, param string) (any, error)
-	// Attributes returns the record's attributes, by their columns, as a page
-	// sends them.
+	// Find returns the record whose route key is key, or an error that
+	// answers 404 when the scope holds none.
+	Find(ctx context.Context, key string) (any, error)
+	// Attributes returns the record as its edit and View pages receive it:
+	// its route key and its form's fields, by their columns, and its
+	// version.
 	Attributes(record any) (schema.ResourceRecord, error)
 }
 
 // Listing is a page of a resource's records: as the list's records prop
-// sends them, and as the resource reads them.
+// sends them, each with its route key and its table's columns, and as the
+// resource reads them.
 type Listing struct {
-	Records schema.Paginator
+	Records schema.Records
 	Rows    []any
 }
 
@@ -89,7 +96,9 @@ type ResourceWrites interface {
 	// failure is a *web.InputError.
 	Store(r *web.Request) (any, error)
 	// Update validates the request's input and writes the form's fields that
-	// the edit page writes to record.
+	// the edit page writes to record. A save from a version of the record
+	// that another save overtook writes nothing and fails with a
+	// *ConflictError.
 	Update(r *web.Request, record any) error
 	// Delete deletes record.
 	Delete(ctx context.Context, record any) error

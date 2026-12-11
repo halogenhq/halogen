@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An admin walks the catalog's products through their list, pages and delete; the staff read them and delete none.",
+    "description": "An admin walks the catalog's products through their list, pages, create and delete, and reads a new product's defaults back; the staff read them and create or delete none.",
     "persona": "admin",
     "steps": [
         {
@@ -43,6 +43,98 @@
                 "component": "Halogen/Resources/Edit",
                 "props": {
                     "record": {
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/products",
+                "persona": "staff",
+                "inertia": true,
+                "from": "/admin/products",
+                "json": {
+                    "name": "Bamboo Cutting Board",
+                    "slug": "bamboo-cutting-board",
+                    "sku": "KIT-2004",
+                    "price": "35.00",
+                    "category_id": 8
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/products"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/products",
+                "persona": "staff"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "danger",
+                            "title": "Only an admin changes the catalog."
+                        }
+                    ]
+                },
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/products",
+                "inertia": true,
+                "from": "/admin/products/create",
+                "json": {
+                    "name": "Bamboo Cutting Board",
+                    "slug": "bamboo-cutting-board",
+                    "sku": "KIT-2004",
+                    "price": "35.00",
+                    "category_id": 8
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/products/bamboo-cutting-board/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/products/bamboo-cutting-board/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "success",
+                            "title": "Product created",
+                            "$etc": true
+                        }
+                    ]
+                },
+                "props": {
+                    "record": {
+                        "name": "Bamboo Cutting Board",
+                        "slug": "bamboo-cutting-board",
+                        "sku": "KIT-2004",
+                        "category_id": 8,
+                        "stock": 0,
+                        "featured": false,
                         "$etc": true
                     },
                     "$etc": true

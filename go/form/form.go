@@ -17,7 +17,7 @@ import (
 // Form is a resource's form: its components, laid out in a grid of columns.
 type Form struct {
 	components []Component
-	columns    int
+	columns    schema.Responsive[int]
 }
 
 // Component is a part of a form: a field, such as a [TextInput].
@@ -30,12 +30,22 @@ type Component interface {
 // New returns a form of components, which lays them out in as many of two
 // columns as its container fits.
 func New(components ...Component) *Form {
-	return &Form{components: components, columns: 2}
+	return &Form{components: components, columns: grid.Columns(2)}
 }
 
 // Columns lays the form out in as many of columns as its container fits,
-// one on a narrow screen.
+// each at least 14rem wide, one on a narrow screen.
 func (f *Form) Columns(columns int) *Form {
+	f.columns = grid.Columns(columns)
+
+	return f
+}
+
+// ResponsiveColumns lays the form out in columns that follow the
+// container's size:
+//
+//	form.New(...).ResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSizeMD, 2))
+func (f *Form) ResponsiveColumns(columns schema.Responsive[int]) *Form {
 	f.columns = columns
 
 	return f
@@ -45,7 +55,7 @@ func (f *Form) Columns(columns int) *Form {
 // resource's form function received. The panel calls it when it registers,
 // and fails with every field that isn't a column.
 func (f *Form) BindForm(probe *bind.Probe) (bind.Form, error) {
-	bound := bind.Form{Schema: schema.Form{Columns: grid.Columns(f.columns)}}
+	bound := bind.Form{Schema: schema.Form{Columns: f.columns}}
 	var problems []error
 	names := map[string]bool{}
 	for i, component := range f.components {

@@ -6,12 +6,11 @@ related:
   - actions/modals
   - users-and-access/password-confirmation
   - actions/reference
-  - testing/mcp
+  - testing/actions
 prerequisites:
   - actions
   - concepts/authorization
 filament: Action
-roadmap: [P55]
 ---
 
 Ask the team to review a consequential action before submitting it, or require recent identity confirmation. Define an [action](write-an-action.md) with its own authorization before adding either requirement.
@@ -194,7 +193,7 @@ impl Action<OrderResource> for RefundOrder {
 
 `requires_password_confirmation` runs after action authorization and before rate limiting and input validation. A browser that lacks confirmation is sent through the panel's identity confirmation flow. The completed check is carried into queued work. Read [password confirmation](../users-and-access/password-confirmation.md) for its lifetime and account-method configuration.
 
-Confirmation doesn't grant permission. The handler's authorization still decides whether this user may refund this order.
+Confirmation doesn't grant permission. The handler's authorization still decides whether this user may refund this order. An MCP client that runs the action asks its user to confirm in the same way, which [Serve an MCP server](../integrations/mcp-server.md#confirm-destructive-runs) declares.
 
 ## Show what a denied user may not do
 
@@ -238,22 +237,6 @@ fn definition(
 ```
 
 `authorization_tooltip` shows the denial on a disabled trigger. `authorization_notification` shows it in a toast when triggered. `authorization_message` supplies fallback wording when the policy gives none. These options change presentation; the endpoint still refuses the operation.
-
-## Confirm runs that come from AI clients
-
-Mark destructive work for the MCP interface as well:
-
-```rust,ignore {title="src/admin/actions/refund_order.rs"}
-fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
-    definition
-        .label("Refund")
-        .color(Color::Danger)
-        .requires_password_confirmation()
-        .destructive()
-}
-```
-
-MCP confirmation binds the user and exact arguments for five minutes. A credential grant alone does not confirm an operation. [MCP tools](../../shared/mcp-tools.md) describes the client exchange; [Serve an MCP server](../integrations/mcp-server.md) owns the resource declaration.
 
 ## See also
 

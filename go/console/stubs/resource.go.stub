@@ -1,0 +1,25 @@
+package {{.Package}}
+
+import (
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/table"
+
+	"{{.Module}}/models"
+)
+
+// {{.Function}} is the {{.Label}} resource: the list that searches and sorts
+// them, and the form that writes them.
+func {{.Function}}() *halogen.Resource[models.{{.Model}}, models.User] {
+	return halogen.NewResource[models.{{.Model}}, models.User]().
+		Form(func(p *models.{{.Model}}) *form.Form {
+			return form.New({{range .Fields}}
+				{{.}},{{end}}
+			)
+		}).
+		Table(func(p *models.{{.Model}}) *table.Table {
+			return table.New({{range .Columns}}
+				{{.}},{{end}}
+			)
+		})
+}

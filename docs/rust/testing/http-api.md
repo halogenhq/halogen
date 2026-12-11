@@ -64,6 +64,14 @@ async fn a_script_ships_the_orders_it_read(app: Application) -> laravel::Result<
 
 Assert the problem response and the stored record together. A validation problem must identify the intended JSON Pointer while leaving storage unchanged. Use a record outside the resource scope to verify that a credential cannot reach it. The [shared API reference](../../shared/http-api.md) defines the response envelope.
 
+## Helpers
+
+The API client starts from `app.halogen()`, beside the [testing helpers and assertions](reference.md) of the rest of the panel, and the [access token](mcp.md#create-an-access-token) helper that creates its credential.
+
+| Helper | Does |
+|---|---|
+| [`app.halogen().api(&user).scopes(..)`](#call-the-http-api) | A client over the panel's HTTP API, with `get`, `patch` and `action` |
+
 ## See also
 
 - Explanation: [One panel, three interfaces](../concepts/three-doors.md)

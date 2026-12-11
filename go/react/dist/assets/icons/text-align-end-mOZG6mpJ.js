@@ -1,0 +1,1 @@
+import{n as e}from"../rolldown-runtime-BLXQ4ufn.js";import{t}from"../icon-runtime-B1QTy6HN.js";var n=e({__iconData:()=>r,default:()=>i}),r={name:`text-align-end`,size:24,node:[[`path`,{d:`M21 5H3`,key:`1fi0y6`}],[`path`,{d:`M21 12H9`,key:`dn1m92`}],[`path`,{d:`M21 19H7`,key:`4cu937`}]],aliases:[`align-right`]};r.node;var i=t(r);export{n,i as t};

@@ -585,7 +585,7 @@ type ResourcesIndexProps struct {
 	// RecordVersions is the version of each record that a bulk action requiring versions may select.
 	RecordVersions Nullable[RecordVersions] `json:"recordVersions,omitzero"`
 	// Records is the page of records that the query asks for.
-	Records Records `json:"records"`
+	Records Records `json:"records,omitzero"`
 	// Resource is the resource, as the user may see it. A once prop: a visit from a page that has the
 	// same schema leaves it out.
 	Resource *Resource `json:"resource,omitzero"`

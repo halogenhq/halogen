@@ -70,10 +70,11 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The Go module, halogenhq.dev/halogen, and Shop's Go edition, on this commit's copies of the bundle and the catalog,
-  # with no Node: vet, golangci-lint and govulncheck at the versions that go/tools/go.mod pins, the contract's suite,
-  # builder parity and the renderer's test in go/, and Shop's smoke cases on SQLite and PostgreSQL. Each leg runs
-  # against one release of Laravel for Go: the minimum that go/go.mod requires, the latest tag and the 0.x branch.
+  # The Go module, halogenhq.dev/halogen, and the Go editions of Shop and The Forge, on this commit's copies of the
+  # bundle and the catalog, with no Node: vet, golangci-lint and govulncheck at the versions that go/tools/go.mod pins,
+  # the contract's suite, builder parity and the renderer's test in go/, Shop's smoke cases, and The Forge's tests and
+  # HTTP cases, each app on SQLite and PostgreSQL. Each leg runs against one release of Laravel for Go: the minimum that
+  # go/go.mod requires, the latest tag and the 0.x branch.
   go:
     name: go (Laravel for Go ${{ matrix.laravel }})
     needs: frontend
@@ -110,17 +111,17 @@ jobs:
         with:
           go-version-file: go/go.mod
           cache-dependency-path: go/**/go.sum
-      # Shop requires the module from its directory, so each leg moves both to the same Laravel for Go.
+      # Shop and The Forge require the module from its directory, so each leg moves all three to the same Laravel for Go.
       - name: Use the latest Laravel for Go
         if: matrix.laravel == 'latest'
         run: |
-          for module in . examples/shop; do
+          for module in . examples/shop examples/demo; do
             (cd "$module" && go get go.laravel.com@latest && go mod tidy)
           done
       - name: Use Laravel for Go from the framework's 0.x branch
         if: matrix.laravel == '0.x'
         run: |
-          for module in . examples/shop; do
+          for module in . examples/shop examples/demo; do
             (cd "$module" && go get go.laravel.com@0.x && go mod tidy)
           done
       - run: go vet ./...
@@ -137,6 +138,19 @@ jobs:
         working-directory: go/examples/shop
         env:
           DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen_shop
+      - name: Run The Forge's tests and HTTP cases on SQLite
+        run: go vet ./... && go test ./...
+        working-directory: go/examples/demo
+        env:
+          DATABASE_URL: 'sqlite::memory:'
+      # The Forge's test databases are copies beside a database of its own, apart from Shop's.
+      - name: Create The Forge's database
+        run: psql postgres://postgres:password@127.0.0.1:5432/halogen_shop -c 'CREATE DATABASE halogen_demo'
+      - name: Run The Forge's tests and HTTP cases on PostgreSQL
+        run: go test ./...
+        working-directory: go/examples/demo
+        env:
+          DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen_demo
 
   rust:
     name: rust (laravel-rust ${{ matrix.laravel }})

@@ -118,6 +118,78 @@ func (c *HTTPCases) Case(t testing.TB, name string) *HTTPCase {
 	return found
 }
 
+// KnownMissing is the cases that a backend doesn't pass yet, by name, each with the roadmap's phase
+// that will pass it, as a runner's known-missing.json lists them.
+type KnownMissing map[string]string
+
+// ReadKnownMissing reads the file at path, a description and the cases missing, each with its phase:
+//
+//	{
+//	    "description": "The cases that The Forge in Go doesn't pass yet.",
+//	    "missing": [{ "case": "authentication/login", "phase": "P70" }]
+//	}
+//
+// It fails t when the file can't be read, holds a key it doesn't describe, or lists a case twice or
+// without its phase.
+func ReadKnownMissing(t testing.TB, path string) KnownMissing {
+	t.Helper()
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Description string `json:"description"`
+		Missing     []struct {
+			Case  string `json:"case"`
+			Phase string `json:"phase"`
+		} `json:"missing"`
+	}
+	if err := json.Unmarshal(content, &file, json.RejectUnknownMembers(true)); err != nil {
+		t.Fatalf("%s can't be read: %v", path, err)
+	}
+	missing := KnownMissing{}
+	for _, entry := range file.Missing {
+		if _, listed := missing[entry.Case]; listed {
+			t.Fatalf("%s lists %s twice", path, entry.Case)
+		}
+		if entry.Phase == "" {
+			t.Fatalf("%s lists %s without the phase that will pass it", path, entry.Case)
+		}
+		missing[entry.Case] = entry.Phase
+	}
+
+	return missing
+}
+
+// RunEach runs each case of names as a subtest of t, through the client and the [ActAs] that open
+// returns for it, such as a client of the application on its seed in a database of its own. A case
+// that missing lists is skipped with its phase while it fails, and fails its subtest once it
+// passes, so that the list shrinks as the backend catches up; every other case runs as
+// [HTTPCase.Run] does. RunEach fails t when missing lists a case that names doesn't hold.
+func (c *HTTPCases) RunEach(t *testing.T, names []string, missing KnownMissing, open func(t *testing.T) (*webtest.Client, ActAs)) {
+	t.Helper()
+	for _, name := range slices.Sorted(maps.Keys(missing)) {
+		if !slices.Contains(names, name) {
+			t.Errorf("the known-missing cases list %s, which isn't a case that this runner runs", name)
+		}
+	}
+	for _, name := range names {
+		t.Run(name, func(t *testing.T) {
+			client, actAs := open(t)
+			err := c.Case(t, name).Check(client, actAs)
+			phase, listed := missing[name]
+			switch {
+			case listed && err == nil:
+				t.Errorf("%s passes: take it off the known-missing cases, which list it for %s", name, phase)
+			case listed:
+				t.Skipf("passes from %s; until then: %v", phase, err)
+			case err != nil:
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 // HTTPCase is one HTTP conformance case, which [ReadHTTPCases] reads.
 type HTTPCase struct {
 	name string
@@ -134,17 +206,6 @@ func (c *HTTPCase) Persona() string {
 	return c.c.Persona
 }
 
-// ActAs returns a browser that sends its requests as the seeded staff member who first took the
-// persona's role, such as through a context that names the user:
-//
-//	func(browser *webtest.Client, persona string) *webtest.Client {
-//		user := staff[persona]
-//		return browser.WithContext(func(ctx context.Context) context.Context {
-//			return auth.WithUser(ctx, user)
-//		})
-//	}
-type ActAs func(browser *webtest.Client, persona string) *webtest.Client
-
 // Run sends each step's request in turn, as the step's persona or the case's, through a browser of
 // that persona's own that client opens and actAs logs in, and fails t at the first step whose
 // response differs from the one the step expects, naming the case, the step and each difference. A
@@ -152,6 +213,14 @@ type ActAs func(browser *webtest.Client, persona string) *webtest.Client
 // are checked against the contract on the way.
 func (c *HTTPCase) Run(t testing.TB, client *webtest.Client, actAs ActAs) {
 	t.Helper()
+	if err := c.Check(client, actAs); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Check sends the case's steps as [HTTPCase.Run] does, and returns the first step's difference
+// instead of failing a test, or nil when every step answers as the case expects.
+func (c *HTTPCase) Check(client *webtest.Client, actAs ActAs) error {
 	browsers := map[string]*webtest.Client{}
 	version := ""
 	for i, step := range c.c.Steps {
@@ -167,7 +236,7 @@ func (c *HTTPCase) Run(t testing.TB, client *webtest.Client, actAs ActAs) {
 		}
 		request, err := step.Request.build(version)
 		if err != nil {
-			t.Fatalf("%s: %v", at, err)
+			return fmt.Errorf("%s: %w", at, err)
 		}
 		if !step.Request.FollowRedirects {
 			browser = browser.WithoutRedirects()
@@ -175,14 +244,16 @@ func (c *HTTPCase) Run(t testing.TB, client *webtest.Client, actAs ActAs) {
 		response := browser.Do(request)
 		expected, err := step.Response.expected()
 		if err != nil {
-			t.Fatalf("%s: %v", at, err)
+			return fmt.Errorf("%s: %w", at, err)
 		}
 		problems, pageVersion := expected.check(&step.Request, response)
 		if len(problems) > 0 {
-			t.Fatalf("%s (%s):\n  %s", at, c.c.Description, strings.Join(problems, "\n  "))
+			return fmt.Errorf("%s (%s):\n  %s", at, c.c.Description, strings.Join(problems, "\n  "))
 		}
 		version = cmpOr(pageVersion, version)
 	}
+
+	return nil
 }
 
 func cmpOr(values ...string) string {

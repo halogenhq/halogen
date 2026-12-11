@@ -1,0 +1,1 @@
+import{n as e}from"../rolldown-runtime-BLXQ4ufn.js";import{t}from"../icon-runtime-B1QTy6HN.js";var n=e({__iconData:()=>r,default:()=>i}),r={name:`columns-2`,size:24,node:[[`rect`,{width:`18`,height:`18`,x:`3`,y:`3`,rx:`2`,key:`afitv7`}],[`path`,{d:`M12 3v18`,key:`108xh3`}]],aliases:[`columns`]};r.node;var i=t(r);export{n,i as t};

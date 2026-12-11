@@ -1,0 +1,1 @@
+function e(e,t){if(!t)return e;let{title:n,subheading:r,breadcrumb:i}=t;return{...e,title:n??e.title,heading:t.heading??void 0,description:r??e.description,breadcrumbs:i?[...(e.breadcrumbs??[]).slice(0,-1),{title:i}]:e.breadcrumbs}}export{e as t};

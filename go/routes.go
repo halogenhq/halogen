@@ -1,49 +1,81 @@
 package halogen
 
 import (
-	"go.laravel.com/auth"
+	"context"
+
+	"go.laravel.com/inertia"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 )
 
 // routes registers the panel's routes under its path, each named
-// halogen.<panel>.<slug>.<verb> with Laravel's resource verbs: index,
-// create, store, edit and update, and actions for the endpoint that runs a
-// record's action. Every route runs the panel's own stack, and lets in the
-// users whom the panel's access ability allows.
+// halogen.<panel>.<name>: the login page for guests, login, and for the
+// users whom the panel's access ability allows, logout, dashboard and each
+// resource's, halogen.<panel>.<slug>.<verb> with Laravel's resource verbs
+// (index, create, store, show, edit and update), actions for the
+// endpoint that runs a record's action, and fields.options and
+// filters.options for the endpoints of the options that a form's select or
+// a table's filter loads. In a
+// panel with tenants, the dashboard and the resources' routes move under
+// {tenant}, and the panel's own path, home, leads to the user's default
+// tenant. Every route runs the panel's own stack.
 func (p *Panel[U]) routes(route *routing.Router) {
 	route.Prefix(p.path).Name("halogen." + p.id + ".").Middleware(p.stack()...).Group(func(route *routing.Router) {
-		route = route.Middleware(auth.Authenticate{}, web.MiddlewareFunc(p.admit))
-		route.Get("/", p.home).Name("home")
-		for _, resource := range p.resources {
-			pages := &resourcePages[U]{panel: p, resource: resource}
-			slug := resource.Labels().Slug
-			route.Prefix("/" + slug).Name(slug + ".").Group(func(route *routing.Router) {
-				route.Get("/", pages.index).Name("index")
-				route.Get("/create", pages.create).Name("create")
-				route.Post("/", pages.store).Name("store")
-				route.Get("/{record}/edit", pages.edit).Name("edit")
-				route.Match([]string{"PUT", "PATCH"}, "/{record}", pages.update).Name("update")
-				route.Post("/{record}/actions/{action}", pages.action).Name("actions")
-			})
+		route.Middleware(web.MiddlewareFunc(p.guest)).Group(func(route *routing.Router) {
+			route.Get("/login", p.showLogin).Name("login")
+			route.Post("/login", p.login)
+		})
+		member := route.Middleware(web.MiddlewareFunc(p.authenticate), web.MiddlewareFunc(p.admit))
+		member.Post("/logout", p.logout).Name("logout")
+		if p.tenancy == nil {
+			member.Get("/", p.dashboard).Name("dashboard")
+			p.resourceRoutes(member)
+			return
 		}
+		member.Get("/", p.defaultTenant).Name("home")
+		member.Prefix("/{tenant}").Middleware(web.MiddlewareFunc(p.identifyTenant)).Group(func(route *routing.Router) {
+			route.Get("/", p.dashboard).Name("dashboard")
+			p.resourceRoutes(route)
+		})
 	})
 }
 
-// home sends the user to the first resource that they may list.
-func (p *Panel[U]) home(r *web.Request) *web.Response {
-	panel, err := p.panel(r)
-	if err != nil {
-		return web.Fail(err)
+// resourceRoutes registers each resource's routes under its slug.
+func (p *Panel[U]) resourceRoutes(route *routing.Router) {
+	for _, resource := range p.resources {
+		pages := &resourcePages[U]{panel: p, resource: resource}
+		slug := resource.Labels().Slug
+		route.Prefix("/" + slug).Name(slug + ".").Group(func(route *routing.Router) {
+			route.Get("/", pages.index).Name("index")
+			route.Get("/create", pages.create).Name("create")
+			route.Post("/", pages.store).Name("store")
+			route.Get("/fields/{field}/options", pages.fieldOptions).Name("fields.options")
+			route.Get("/filters/{filter}/options", pages.filterOptions).Name("filters.options")
+			route.Get("/{record}", pages.show).Name("show")
+			route.Get("/{record}/edit", pages.edit).Name("edit")
+			route.Patch("/{record}", pages.update).Name("update")
+			route.Post("/{record}/actions/{action}", pages.action).Name("actions")
+		})
 	}
-	if url, ok := panel.HomeURL.Value(); ok {
-		return web.Redirect(url)
-	}
+}
 
-	return web.Fail(auth.DenyAsNotFound())
+// dashboard answers the panel's home, its dashboard, under the request's
+// tenant in a panel with tenants.
+func (p *Panel[U]) dashboard(*web.Request) *web.Response {
+	return inertia.Render(pageDashboard, inertia.Props{})
 }
 
 // routeName returns the name of a resource's route.
 func (p *Panel[U]) routeName(slug, verb string) string {
 	return "halogen." + p.id + "." + slug + "." + verb
+}
+
+// routeParams returns params, a route's parameters, with the request's
+// tenant's first in a panel with tenants.
+func routeParams(ctx context.Context, params ...any) []any {
+	if tenant, ok := tenantOf(ctx); ok {
+		return append([]any{"tenant", tenant.segment}, params...)
+	}
+
+	return params
 }

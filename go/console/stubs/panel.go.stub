@@ -1,0 +1,35 @@
+// Package {{.Package}} is the application's admin panel.
+package {{.Package}}
+
+import (
+	"context"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/config"
+
+	"halogenhq.dev/halogen"
+	"{{.Renderer}}"
+
+	"{{.Module}}/models"
+)
+
+// Panel returns the admin panel at /{{.Package}}, which {{.RendererName}} draws.
+// List it in Packages in bootstrap/app.go, after {{.RendererName}}.New().
+func Panel() *halogen.Panel[models.User] {
+	return halogen.NewPanel("{{.Package}}", viewPanel()).
+		Renderer({{.RendererName}}.New())
+}
+
+// viewPanel lets signed-in users in while the application runs locally or
+// in its tests, and nobody in any other environment. Replace it with the
+// application's own rule, such as an admin role, before deploying.
+func viewPanel() auth.Ability[models.User] {
+	return func(ctx context.Context, _ *models.User) error {
+		switch config.From(ctx).App.Env {
+		case config.Local, config.Testing:
+			return nil
+		default:
+			return auth.Deny("The admin panel admits nobody outside local development and tests until the application sets its access rule.")
+		}
+	}
+}

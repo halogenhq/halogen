@@ -1,0 +1,48 @@
+package admin
+
+import (
+	"go.laravel.com/validation/rule"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
+
+	"demo/models"
+	"demo/policies"
+)
+
+// Tags is each title's topics, which the editors curate and tag posts with.
+// A tag is a name and its hashtag, so the list creates and edits them in its
+// modal, with no page of their own: a list that searches and sorts them by
+// name, whose handle an editor copies to paste the hashtag into a social
+// post, and the form that names them, deriving the handle from the name.
+func Tags() *halogen.Resource[models.Tag, models.User] {
+	return halogen.NewResource[models.Tag, models.User]().
+		TenantOwnershipRelationship(func(t *models.Tag) *int64 { return &t.PublicationID }).
+		Simple().
+		Policy(halogen.Policy[models.Tag, models.User]{
+			ViewAny: policies.ViewAnyTags,
+			Create:  policies.CreateTag,
+			Update:  policies.UpdateTag,
+			Delete:  policies.DeleteTag,
+		}).
+		Form(func(t *models.Tag) *form.Form {
+			return form.New(
+				form.NewTextInput(&t.Name).Required().MaxLength(255).Unique(),
+				form.NewTextInput(&t.Handle).
+					DeriveFrom(&t.Name, schema.DeriveTransformLowercase).
+					Prefix("#").
+					Required().
+					MaxLength(255).
+					Rules(rule.AlphaNum).
+					Unique(),
+			)
+		}).
+		Table(func(t *models.Tag) *table.Table {
+			return table.New(
+				table.NewTextColumn(&t.Name).Sortable().Searchable(),
+				table.NewTextColumn(&t.Handle).Prefix("#").Copyable(),
+			)
+		})
+}

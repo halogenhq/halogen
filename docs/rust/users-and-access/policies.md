@@ -97,7 +97,7 @@ For an Order resource, record arguments are `&Order`:
 | `moderate_discussion` | User, record | Denied | Other authors' messages |
 | `revoke_ai_access` | User, record | Denied | Another user's clients and tokens |
 
-Resource and tenant scopes resolve records before these checks. Write policies receive the stored record; validated input restrictions belong in rules and field authorization. Export and import authorization repeats when queued work and downloads run.
+Resource and tenant scopes resolve records before these checks. Write policies receive the stored record; validated input restrictions belong in rules and field authorization. Export and import authorization repeats when queued work and downloads run. How a client's grant meets these abilities, and what `revoke_ai_access` lets an admin end, is on [Give clients scoped access](../integrations/access.md#how-a-grant-meets-the-policies).
 
 ### Related records
 
@@ -148,17 +148,13 @@ Context read access controls discussion reads and mention candidates. Resource `
 
 `HasImpersonation::can_impersonate` controls the actor and `can_be_impersonated` the target. Starting also checks target panel admission. Both are user-model methods rather than resource policy methods.
 
-## AI access
-
-Client grants, resource AI configuration and the equivalent panel ability must all allow an operation. Record checks still apply. A grant can narrow the user's access but cannot expand it. Users manage their own grants on the profile; `revoke_ai_access` controls another user's grants.
-
 ## Guests
 
 Nullable user arguments run with `None` under guest access. Methods requiring `&User` deny guests without running. Resource read policies and query, filter, search, tab, column, entry and navigation rules follow that distinction.
-
 
 ## See also
 
 - How-to: [Authorize resources](../resources/authorization.md)
 - How-to: [Control field access](../forms/field-authorization.md)
+- How-to: [Open pages to guests](guest-access.md)
 - Testing: [Test authorization](../testing/authorization.md)

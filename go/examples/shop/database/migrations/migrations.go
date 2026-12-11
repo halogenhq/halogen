@@ -1,6 +1,6 @@
 // Package migrations creates Shop's tables: its team and their sessions,
-// and the catalog's categories and products, as Rust Shop's first
-// migrations do.
+// and the catalog's categories, products and tags, under the names and in
+// the order of Rust Shop's migrations of those tables.
 package migrations
 
 import (
@@ -17,6 +17,7 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000001_create_sessions_table", Run: session.CreateTable},
 	{Name: "0001_01_01_000004_create_categories_table", Run: createCategoriesTable},
 	{Name: "0001_01_01_000005_create_products_table", Run: createProductsTable},
+	{Name: "2026_12_10_006000_create_tags_table", Run: createTagsTable},
 }
 
 func createUsersTable(ctx context.Context) error {
@@ -57,5 +58,14 @@ func createProductsTable(ctx context.Context) error {
 		table.Boolean("featured").Default(false)
 		table.Timestamps()
 		table.Index("name")
+	})
+}
+
+func createTagsTable(ctx context.Context) error {
+	return schema.Create(ctx, "tags", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("name").Unique()
+		table.String("slug").Unique()
+		table.Timestamps()
 	})
 }

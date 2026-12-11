@@ -1,0 +1,106 @@
+package halogen
+
+import (
+	"encoding/json/jsontext"
+)
+
+// A panel dispatches an event for each write of its resources and for each
+// moment of its security, with Laravel's event.Dispatch, which an
+// application's listeners receive, such as an audit log's. A write's event
+// is dispatched inside the write's database transaction when it has one, so
+// that its listeners run once the write commits and never for a write that
+// rolled back. halogentest's AssertWriteEvent and AssertSecurityEvent assert
+// them on Laravel's event fake.
+
+// masked is the value of a change that the panel keeps from the events: a
+// column that the model doesn't write to JSON, such as a password's hash.
+var masked = jsontext.Value(`"[redacted]"`)
+
+// FieldChange is the change that a write made to one of its form's fields:
+// the column's value before and after, as the record's JSON writes it.
+type FieldChange struct {
+	Field string
+	Old   jsontext.Value
+	New   jsontext.Value
+}
+
+// RecordCreated is a record that a resource's create page created.
+type RecordCreated struct {
+	// Panel is the panel's path, such as /admin.
+	Panel string
+	// Resource is the resource's slug.
+	Resource string
+	// Key is the record's ID.
+	Key any
+	// Actor is the ID of the user who wrote it, as auth.ID gives it.
+	Actor string
+	// Changes is the form's fields that the create wrote, each from null.
+	Changes []FieldChange
+}
+
+// RecordUpdated is a record that a resource's edit page saved, which
+// changed at least one of its form's fields.
+type RecordUpdated struct {
+	Panel    string
+	Resource string
+	Key      any
+	Actor    string
+	// Changes is the form's fields whose values the save changed.
+	Changes []FieldChange
+}
+
+// RecordDeleted is a record that a resource deleted.
+type RecordDeleted struct {
+	Panel    string
+	Resource string
+	Key      any
+	Actor    string
+}
+
+// Change returns the change of the field, if the write changed it.
+func (e RecordCreated) Change(field string) (FieldChange, bool) {
+	return changeOf(e.Changes, field)
+}
+
+// Change returns the change of the field, if the save changed it.
+func (e RecordUpdated) Change(field string) (FieldChange, bool) {
+	return changeOf(e.Changes, field)
+}
+
+func changeOf(changes []FieldChange, field string) (FieldChange, bool) {
+	for _, change := range changes {
+		if change.Field == field {
+			return change, true
+		}
+	}
+
+	return FieldChange{}, false
+}
+
+// LoginFailed is a login to the panel whose password or login didn't match.
+type LoginFailed struct {
+	Panel string
+	// Login is the login as the form sent it.
+	Login string
+	IP    string
+}
+
+// Lockout is a login to the panel that its throttle refused.
+type Lockout struct {
+	Panel string
+	Login string
+	IP    string
+}
+
+// LoggedIn is a user who logged in to the panel.
+type LoggedIn struct {
+	Panel string
+	Actor string
+	IP    string
+}
+
+// LoggedOut is a user who logged out of the panel.
+type LoggedOut struct {
+	Panel string
+	Actor string
+}

@@ -9,10 +9,11 @@ import (
 	"shop/policies"
 )
 
-// Panel returns the admin panel at /admin, which the whole team enters.
+// Panel returns the admin panel at /admin, which the whole team enters, with
+// the catalog's products, categories and tags.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel()).
 		BrandName("Shop").
 		Renderer(react.New()).
-		Resources(Products())
+		Resources(Products(), Categories(), Tags())
 }
