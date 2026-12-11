@@ -193,7 +193,7 @@ func (p *Panel[U]) defaultTenant(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !ok {
-		return web.Fail(web.Errorf(http.StatusForbidden, "%s", p.trans("tenancy.waiting", nil)))
+		return web.Fail(web.Errorf(http.StatusForbidden, "%s", p.trans(r, "tenancy.waiting", nil)))
 	}
 
 	return web.Redirect(urls.To(r, p.path+"/"+segment))

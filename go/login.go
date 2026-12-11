@@ -1,9 +1,9 @@
 package halogen
 
 import (
+	"context"
 	"errors"
 	"reflect"
-	"strconv"
 	"strings"
 	"time"
 
@@ -41,7 +41,7 @@ var loginLimit = rate.PerMinute(5)
 // showLogin answers the login page.
 func (p *Panel[U]) showLogin(r *web.Request) *web.Response {
 	return render(pageLogin, schema.AuthLoginProps{
-		Form:                    p.loginForm(),
+		Form:                    p.loginForm(r),
 		URL:                     urls.To(r, p.path+"/login"),
 		RequestPasswordResetURL: schema.Null[string](),
 		RegistrationURL:         schema.Null[string](),
@@ -52,21 +52,21 @@ func (p *Panel[U]) showLogin(r *web.Request) *web.Response {
 // loginForm returns the login form: the login, as an email address when the
 // panel's users log in with one, the password, revealable, and "Remember
 // me".
-func (p *Panel[U]) loginForm() schema.Form {
+func (p *Panel[U]) loginForm(ctx context.Context) schema.Form {
 	login := &schema.TextInput{
-		FieldBase:    schema.FieldBase{Name: p.loginField, Label: p.loginLabel(), Required: true, Autofocus: new(true)},
+		FieldBase:    schema.FieldBase{Name: p.loginField, Label: p.loginLabel(ctx), Required: true, Autofocus: new(true)},
 		Autocomplete: schema.AutocompleteUsername,
 	}
 	if p.loginField == "email" {
 		login.Type = schema.TextInputTypeEmail
 	}
 	password := &schema.TextInput{
-		FieldBase:    schema.FieldBase{Name: "password", Label: p.trans("auth.login.fields.password", nil), Required: true},
+		FieldBase:    schema.FieldBase{Name: "password", Label: p.trans(ctx, "auth.login.fields.password", nil), Required: true},
 		Autocomplete: schema.AutocompleteCurrentPassword,
 		Revealable:   new(true),
 		Type:         schema.TextInputTypePassword,
 	}
-	remember := &schema.Checkbox{FieldBase: schema.FieldBase{Name: "remember", Label: p.trans("auth.login.fields.remember", nil)}}
+	remember := &schema.Checkbox{FieldBase: schema.FieldBase{Name: "remember", Label: p.trans(ctx, "auth.login.fields.remember", nil)}}
 	var components []schema.Component
 	for _, builtin := range []schema.BuiltinComponent{{TextInput: login}, {TextInput: password}, {Checkbox: remember}} {
 		component, err := schema.ComponentOf(builtin)
@@ -82,9 +82,9 @@ func (p *Panel[U]) loginForm() schema.Form {
 
 // loginLabel returns the login field's label: "Email address", or the
 // field's name in words.
-func (p *Panel[U]) loginLabel() string {
+func (p *Panel[U]) loginLabel(ctx context.Context) string {
 	if p.loginField == "email" {
-		return p.trans("auth.login.fields.email", nil)
+		return p.trans(ctx, "auth.login.fields.email", nil)
 	}
 
 	return upperFirst(strings.ReplaceAll(p.loginField, "_", " "))
@@ -115,8 +115,8 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 		loginRules = append(loginRules, rule.Email)
 	}
 	if err := r.ValidateInto(input,
-		rule.Field(login, loginRules...).Label(strings.ToLower(p.loginLabel())),
-		rule.Field(password, rule.Required).Label(strings.ToLower(p.trans("auth.login.fields.password", nil))),
+		rule.Field(login, loginRules...).Label(strings.ToLower(p.loginLabel(r))),
+		rule.Field(password, rule.Required).Label(strings.ToLower(p.trans(r, "auth.login.fields.password", nil))),
 	); err != nil {
 		return web.Fail(err)
 	}
@@ -129,7 +129,7 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 		if _, err := rate.Check(r, key, loginLimit); err != nil {
 			if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 				dispatch(r, Lockout{Panel: p.path, Login: *login, IP: r.IP()})
-				return web.Invalid(p.loginField, p.throttled(tooMany.RetryAfter))
+				return web.Invalid(p.loginField, p.throttled(r, tooMany.RetryAfter))
 			}
 			return web.Fail(err)
 		}
@@ -157,7 +157,7 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 			}
 		}
 		dispatch(r, LoginFailed{Panel: p.path, Login: *login, IP: r.IP()})
-		return web.Invalid(p.loginField, p.trans("auth.login.failed", nil))
+		return web.Invalid(p.loginField, p.trans(r, "auth.login.failed", nil))
 	}
 	if err := rate.Clear(r, keys[0]); err != nil {
 		return web.Fail(err)
@@ -177,14 +177,10 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 
 // throttled returns the message of a login over its limit, which names the
 // seconds to wait, rounded up.
-func (p *Panel[U]) throttled(wait time.Duration) string {
+func (p *Panel[U]) throttled(ctx context.Context, wait time.Duration) string {
 	seconds := max((wait+time.Second-1)/time.Second, 1)
-	form := "other"
-	if seconds == 1 {
-		form = "one"
-	}
 
-	return p.trans("auth.throttled."+form, map[string]string{"count": strconv.FormatInt(int64(seconds), 10)})
+	return p.transChoice(ctx, "auth.throttled", int(seconds))
 }
 
 // logout logs the user out, clears the pages that the browser's history

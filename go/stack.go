@@ -74,12 +74,14 @@ func (p *Panel[U]) panelPath() string {
 }
 
 // stack returns the panel's middleware stack, around every route of the
-// panel: the application's session, the user's guard, Inertia, the root
-// view's data, the request's toasts and the CSRF check.
+// panel: the application's session, the user's guard, the request's locale
+// and time zone, Inertia, the root view's data, the request's toasts and the
+// CSRF check.
 func (p *Panel[U]) stack() web.Stack {
 	session, csrf := sessionStack(p.web)
 	stack := append(session,
 		auth.Session[U]{Username: p.loginField},
+		web.MiddlewareFunc(p.localize),
 		inertia.Middleware{
 			RootView:       p.viewNamespace() + "::app",
 			Share:          p.share,
@@ -127,7 +129,7 @@ func (p *Panel[U]) expirePage(csrf web.Middleware) func(r *web.Request, next web
 			return res
 		}
 		if r.Header.Get("X-Inertia") != "" && r.Header.Get("Precognition") == "" {
-			NewNotification(p.trans("errors.expired", nil)).Status(StatusDanger).Send(r)
+			NewNotification(p.trans(r, "errors.expired", nil)).Status(StatusDanger).Send(r)
 
 			return web.Back()
 		}
